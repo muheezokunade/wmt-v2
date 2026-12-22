@@ -71,6 +71,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { handle: { title: "Family" }, path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
+      // SHARED-WITH-YOU: entries members chose to share from Close your day (D-18).
+      { handle: { title: "Shared with you · Family" }, path: '/community/shared', lazy: () => import('../routes/community/SharedWithYou') },
       // F-10 (#263): owners and admins pass a second sign-in step (authenticator app) first.
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
