@@ -140,7 +140,7 @@ export function Component() {
   );
 
   return (
-    <div style={{ maxWidth: 900, margin: '0 auto' }}>
+    <div data-wmt-app-main="" style={{ maxWidth: 900, margin: '0 auto' }}>
       <TabHeader title="Grow" subline="Qur'an, learning and money" unread={0} />
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
