@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 
 /** Community → Voice notes: the missed-day notes everyone in the Space can hear, newest first. */
@@ -42,6 +42,42 @@ export function useDeleteVoiceNote(spaceId: string) {
     onSuccess: async (_, id) => {
       qc.removeQueries({ queryKey: ['file-link', id] });
       await Promise.all([qc.invalidateQueries({ queryKey: voiceNotesKey(spaceId) }), qc.invalidateQueries({ queryKey: ['files', spaceId] })]);
+    },
+  });
+}
+
+/**
+ * STAR-NOTE (Reviewer, 22 Dec): Privacy says voice notes go after 90 days "unless you star them". `files.starred`
+ * and the nightly clean-up already keep a starred note; this is the star. Only her own: the policy on files lets
+ * the owner change `starred` and nothing else, so an admin who can see other members' files never sees a star here.
+ */
+export const starredKey = (spaceId: string, userId: string) => ['starred-voice-notes', spaceId, userId] as const;
+
+export function useMyStarred(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: starredKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase().from('files').select('id')
+        .eq('space_id', spaceId).eq('owner_id', userId as string).eq('starred', true);
+      if (error) throw error;
+      return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+    },
+  });
+}
+
+export function useStarVoiceNote(spaceId: string, userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, starred }: { id: string; starred: boolean }) => {
+      const { data, error } = await supabase().from('files').update({ starred })
+        .eq('id', id).eq('owner_id', userId as string).select('id');
+      if (error) throw error;
+      // Nothing changed: not hers, or already deleted.
+      if (!data || data.length !== 1) throw new Error('not_starred');
+    },
+    onSuccess: (_, { id, starred }) => {
+      qc.setQueryData<string[]>(starredKey(spaceId, userId ?? 'none'), (ids = []) => (starred ? [...new Set([...ids, id])] : ids.filter((x) => x !== id)));
     },
   });
 }

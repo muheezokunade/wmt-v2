@@ -90,7 +90,7 @@ describe('MT-05: a paused Space', () => {
   it('tells its owner why, and offers the other Space she’s in', async () => {
     answers(null, { why_paused: () => 'Checking a report' });
     renderApp('/you', { spaces: [{ ...paused, role: 'owner' }, { id: 's2', slug: 's2', name: 'Second', role: 'member' }] });
-    expect(await screen.findByText(/WMT paused it: Checking a report/)).toBeTruthy();
+    expect(await screen.findByText(/WMT paused your group\. The reason: Checking a report/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Second' })).toBeTruthy();
   });
   it('a tick sent to it is dropped, so it can’t hold up ticks for her other Spaces', async () => {

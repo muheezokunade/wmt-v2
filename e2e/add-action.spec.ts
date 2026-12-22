@@ -18,9 +18,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
-    await expect(page.getByText(/You can add an action any day/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    await page.getByRole('textbox', { name: 'Your goal' }).fill('Pray all five in the masjid');
+    await expect(page.getByText(/You can still add an action\./)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Add an action' }).click();
     // UX Auditor (22 Dec): with the form open, a refused name is said on screen, by the button, and its field is marked.
     await page.getByRole('button', { name: 'Add the action' }).click();
@@ -31,7 +30,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('button', { name: 'Add the action' })).toBeEnabled();
-    await expect(page.getByText(/Only the new action will be saved/)).toBeVisible();
+    await expect(page.getByText(/^Your new action counts from/)).toBeVisible();
     await checkScreen(page, testInfo, seen, `add-action-${look}`, 'Edit goal');
     await page.evaluate(axe);
     expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({
