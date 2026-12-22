@@ -58,6 +58,8 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    // Vite 8's CSS minifier drops prefixes and writes newer syntax unless it's told which phones to keep working.
+    cssTarget: ['es2022', 'safari15', 'ios15'],
     sourcemap: true,
   },
   test: {
