@@ -19,7 +19,8 @@ type Props = {
   /** D-16: an empty day shows tomorrow's count instead of a percentage. */
   unit?: string;
   subline: string;
-  lockLabel: string;
+  /** None before her first day (RULES-FIRST): nothing locks. */
+  lockLabel?: string;
 };
 
 const W = 358;
@@ -105,12 +106,14 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
             </g>
           );
         })}
-        <text x={end.x} y={end.y + 22} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--look-label, var(--ink-muted))">
-          Lock
-        </text>
-        <text x={end.x} y={end.y + 36} textAnchor="middle" fontSize="11" fill="var(--look-label, var(--ink-muted))">
-          {lockLabel}
-        </text>
+        {lockLabel && <>
+          <text x={end.x} y={end.y + 22} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--look-label, var(--ink-muted))">
+            Lock
+          </text>
+          <text x={end.x} y={end.y + 36} textAnchor="middle" fontSize="11" fill="var(--look-label, var(--ink-muted))">
+            {lockLabel}
+          </text>
+        </>}
       </svg>}
       <div className={s.arcCenter}>
         <div className={s.pct}>
@@ -164,7 +167,7 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, lockLabel }
         const second = outside.indexOf(p) % 2 === 1;
         return <PrayerLabel key={p.label} {...q} name={p.label} time={p.time} place={second ? 'outsideDown' : 'outsideUp'} />;
       })}
-      <PrayerLabel x={end.x} y={end.y} name="Lock" time={lockLabel} place="under" />
+      {lockLabel && <PrayerLabel x={end.x} y={end.y} name="Lock" time={lockLabel} place="under" />}
       <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />
     </svg>
   );

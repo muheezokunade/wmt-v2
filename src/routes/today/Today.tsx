@@ -331,9 +331,10 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
-  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted.
+  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing locks.
+  const noFirstDay = Boolean(data.rules_first) && total === 0;
   const preview =
-    total === 0 && !data.rules_first && tmr && tmr.tasks.length > 0
+    total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
@@ -370,7 +371,7 @@ export function Component() {
         : data.day_off === 'free'
           ? 'A free day for everyone. Nothing counts today.'
           : "You're paused. Nothing counts until your pause ends.";
-  } else if (total === 0 && data.rules_first) {
+  } else if (noFirstDay) {
     subline = 'Nothing counts yet.';
   } else if (total === 0) {
     subline = preview
@@ -604,7 +605,7 @@ export function Component() {
         }
       />
       <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day from 5am to the ${lockLabel} lock`}>
           {preview ? (
             // D-16: tomorrow on the arc: its actions as open dots and the five prayers, timed once a city is set.
             <DayArc
@@ -633,7 +634,7 @@ export function Component() {
               tasks={[...tasks, ...bonus].map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
               pct={sc.pct}
               subline={subline}
-              lockLabel={lockLabel}
+              lockLabel={noFirstDay ? undefined : lockLabel}
             />
           )}
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
@@ -735,6 +736,8 @@ export function Component() {
                 </div>
               )}
             </>
+          ) : noFirstDay ? (
+            <p className={s.empty}>Your actions show here from your first day.</p>
           ) : (
           <>
           <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -769,8 +772,7 @@ export function Component() {
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
-                {data.rules_first ? 'Your actions show here from your first day.'
-                  : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
+                {data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
               </p>
             ) : (
               groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] }).map((g) => (
