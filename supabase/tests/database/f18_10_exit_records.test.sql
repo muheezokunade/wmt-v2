@@ -27,6 +27,10 @@ grant select on f18_10_q to authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'f1810100-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true) is null;
 set local role authenticated;
 select public.cancel_membership('f1810100-0000-4000-8000-000000000001', (select q from f18_10_q));
+reset role;
+-- NO-EXIT-CHARGE: leaving owes nothing now, so her exit is given the charge it would have had before 22 Dec.
+update public.membership_exits set amount_kobo = 6500000, voice_notes = 13 where user_id = 'f1810100-0000-4000-8000-0000000000a1';
+set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'f1810100-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text, true) is null;
 select public.admin_settle_membership_exit('f1810100-0000-4000-8000-000000000001',
   (select id from public.membership_exits where user_id = 'f1810100-0000-4000-8000-0000000000a1'), 'collected', 'F18-10 synthetic cash');

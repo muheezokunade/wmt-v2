@@ -114,12 +114,12 @@ select is((select amount_kobo || '/' || (access_until = now() + interval '2 days
             where user_id = '91a00000-0000-4000-8000-0000000000a1'), '0/true', 'PLANS-01: her exit is recorded with nothing owed');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id
             where p.user_id = '91a00000-0000-4000-8000-0000000000a1'), 0, 'PLANS-01: and nothing is refunded');
--- Monthly keeps DEC-23: C, monthly with 10 days left, owes the fee for each day.
+-- NO-EXIT-CHARGE: C, monthly with 10 days left, owes nothing either.
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
 values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', '91a00000-0000-4000-8000-000000000002', 'active',
         now() - interval '20 days', now() + interval '10 days', now() + interval '10 days');
 select is((select (q ->> 'amount_kobo')::bigint from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
-            '91a00000-0000-4000-8000-0000000000c1') q) x), 500000::bigint * 10, 'PLANS-01: monthly still owes N5,000 for each day left (DEC-23)');
+            '91a00000-0000-4000-8000-0000000000c1') q) x), 0::bigint, 'NO-EXIT-CHARGE: monthly owes nothing either');
 
 -- A new 12-month price is for new payments only: A keeps hers.
 select pg_temp.as_user('91a00000-0000-4000-8000-0000000000f1');
