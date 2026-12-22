@@ -7,7 +7,7 @@
 .heroLine { margin-top: 4px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
 .pair { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .picker { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-.input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background: var(--surface); color: var(--ink); }
+.input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background-color: var(--surface); color: var(--ink); }
 /* PAUSE-REQUEST: fixed heights, so the request form is the same height in every browser engine. */
 .reasonBox { height: 120px; padding: 12px; resize: vertical; line-height: 1.375rem; }
 .fileRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

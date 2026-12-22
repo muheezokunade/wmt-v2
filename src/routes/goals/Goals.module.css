@@ -120,7 +120,7 @@
   padding: 0 14px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-button);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
