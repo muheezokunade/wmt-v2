@@ -40,10 +40,27 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `you-new-${look}`, 'You');
     await noViolations(page);
 
-    // At twice the text size nothing runs off the side.
+    // TABLET: from 768 to 1023 who she is sits beside what she opens; a phone and a laptop keep one column.
     await page.goto('/dev/you?week&member&paid');
+    const beside = async () => {
+      const [who, open] = await Promise.all([page.getByRole('region', { name: 'Belt journey' }).boundingBox(), page.getByRole('region', { name: 'Your buddy' }).boundingBox()]);
+      return open!.x >= who!.x + who!.width && open!.y < who!.y;
+    };
+    await expect(page.getByRole('region', { name: 'Your buddy' })).toBeVisible();
+    expect(await beside()).toBe(testInfo.project.name === '820');
+    if (testInfo.project.name === '820') {
+      for (const [width, two] of [[767, false], [768, true], [1023, true], [1024, false]] as const) {
+        await page.setViewportSize({ width, height: 1000 });
+        expect(await beside(), `at ${width}`).toBe(two);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `at ${width}`).toBe(true);
+      }
+      await page.setViewportSize({ width: 820, height: 1180 });
+    }
+
+    // At twice the text size nothing runs off the side, and there is only room for one column.
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await beside()).toBe(false);
     expect(seen.pageErrors).toEqual([]);
   });
 }

@@ -116,8 +116,10 @@ export function Component() {
   return (
     <>
       <TabHeader title="You" unread={unread} settingsTo="/you/settings" initials={myInitials} />
-      <div className={s.body}>
-        <section className={s.lookProfile} aria-label="Profile" data-sky-end="" ref={skyEnd}>
+      {/* TABLET: who she is on the left, everything she opens on the right. One after the other on a phone. */}
+      <div className={`${s.body} ${m.columns}`} data-tablet="">
+        <div>
+        <section className={`${s.lookProfile} ${m.profile}`} aria-label="Profile" data-sky-end="" data-sky-panel="" ref={skyEnd}>
           {avatar}
           {who}
           {stats}
@@ -161,6 +163,8 @@ export function Component() {
         </section>
         )}
 
+        </div>
+        <div>
         {/* MY-BUDDY: who your buddy is, on a card of its own; no buddy yet says what happens next. */}
         {family.isSuccess && (
           <section className={`${m.card} ${m.buddy}`} aria-label="Your buddy">
@@ -257,6 +261,7 @@ export function Component() {
         >
           <Icon name="leave" size={18} /> Sign out
         </HoldButton>
+        </div>
       </div>
     </>
   );
