@@ -38,6 +38,34 @@ AGREED.push(
   },
 );
 
+/* 22 Dec's release, several agreed changes in one pull request. #704's digits and naira sign are on most of these; the rest are #668, #677, #692,
+   #699, #708, #714, #715, #726 and #727. Compared with main + #704 as well, where every difference left belonged to one of them (#27, 22 Dec). */
+AGREED.push({
+  pr: 774,
+  pages: ['member-today', 'member-close', 'member-goals', 'member-goals-new', 'member-goals-plan',
+    'member-goals-review', 'member-goals-wrapped', 'member-goal-edit', 'member-missed-note', 'member-grow',
+    'member-quran-revision', 'member-quran-check', 'member-learn', 'member-money', 'member-donations',
+    'member-money-budget', 'member-money-plan', 'member-you', 'member-membership', 'member-grace',
+    'member-certificates', 'member-welcome-5'],
+  states: ['certificate: earned, in the list', 'early exit: cancelled', 'early exit: cancelling', 'early exit: charge shown', 'early exit: couldn’t cancel',
+    'early exit: still in the trial', 'long text: Today', 'long text: a goal open', 'long text: a post and reply', 'long text: editing a goal',
+    'long text: family and thread', 'long text: goals', 'long text: month recap', 'offline and errors: bail-out refused', 'offline and errors: early-exit charge didn’t load', 'offline and errors: goal not saved',
+    'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: donation proof chosen', 'photo: photo that can’t open',
+    'recap: month recap', 'recap: month recap, couldn’t save', 'recap: month recap, review filled', 'recap: month so far', 'recap: year Wrapped',
+    'recap: year Wrapped, big numbers', 'voice: voice rant, playing', 'voice: voice rant, ready'],
+  admin: [
+    // On every width.
+    ...['Members, long name open', 'Members, one open', 'Missed days, all', 'Missed days, donations', 'Missed days, note playing',
+      'Missed days, overdue', 'Missed days, to confirm', 'Payments, All payments', 'Payments, CSV downloaded', 'Payments, Disputes',
+      'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds', 'Payments, a member open with refund and mark paid', 'Payments, as an admin',
+      'Payments, early-exit fee', 'Payments, no match', 'Payments, with the nightly check']
+      .flatMap((name) => [`390 ${name}`, `820 ${name}`, `1440 ${name}`]),
+    // On a laptop only: "Who signed up" is new in the menu.
+    ...['Extensions', 'Extensions, as an admin', 'Families', 'Free days', 'Free days, remove asked',
+      'Members', 'Members, no match', 'Problems', 'Problems, handled', 'Second step, code asked'].map((name) => `1440 ${name}`),
+  ],
+});
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
