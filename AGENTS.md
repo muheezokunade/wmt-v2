@@ -38,6 +38,7 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 ## Releases (RELEASE-SAFETY, 21 Dec)
 
 - Merges to main go live at the 23:10 Lagos nightly release, after the 11pm lock. Only a real member-facing breakage gets **URGENT** in its PR title, which releases at once.
+- **Muheez approves every UI change before it reaches production (Muheez, 22 Dec).** That's anything a member, admin or visitor sees or taps differently, wording included. Once it's green, code-approved and passed by the UX Auditor, label it **`needs-muheez`**, with before and after screenshots and one plain sentence, by 18:00 Lagos to make that night's release. The reviewer shows him the batch and merges only what he approves, between 06:00 and 22:59, so it goes out at 23:10. Until then it stays off `main`, because `main` goes live by itself. **URGENT doesn't skip this.**
 - The production database goes first: a release whose migrations production lacks is held until they're applied.
 - One-off scripts that change data (`scripts/oneoff/`) wait for the full end-to-end run before merge. Read-only ones may merge on the build check.
 
