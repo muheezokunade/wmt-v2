@@ -68,23 +68,39 @@ Muheez runs it from GitHub; no terminal is needed.
 - `create-accounts.mjs users_to_move.csv --confirm` (step 4 below);
 - `psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql`.
 
-### On 1 Jan: everyone else
+### Night of 29 December: everyone else (Muheez, 22 Dec)
 
-The switch above, with two changes:
+This replaces "On 1 Jan". Everyone still on the old app moves after its day locks at 11pm on 29 December, so they plan January in the new app at the Goal-Setting Night (30 Dec, 8:30pm). **The old app isn't frozen:** its sign-up stays open, so step 1 of "On the day" doesn't apply.
 
-- Accounts: `old_users.csv` as usual. The beta members' accounts are counted as `existing`.
-- **Go live → `move`** with families empty and **moved_before `2027-01-01`** does steps 2–6 in one run. Or, from a terminal, step 5 runs `move.sql` with `-v moved_before=2027-01-01` instead of the four `select`s:
-  ```bash
-  psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='' -v moved_before=2027-01-01 -f scripts/migration/move.sql
-  ```
-  This leaves out the members moved in the beta. Otherwise their history would be run again over the days they have lived in v2 since 20 Dec. A re-run on 1 Jan still finishes anyone that day's run left half done.
-- **The beta families' payments (Dec-58).** They kept paying in the old app until 1 Jan. The same run, because `moved_before` is given, also runs `migration.rerun_beta_payments`. For every member moved before that date it:
-  - adds each confirmed old-app payment not yet in v2 (once each);
-  - moves their paid-until on to the end of their latest paid month, when that's later. A past-due or blocked membership paid this way is active again.
+**Before the night**
+- [ ] By 23 Dec: the rehearsal is green (Actions → Migration dry run, families `Falah, Himmah, Sabr`, **then_rest** ticked). It uses a throwaway database in the runner.
+- [ ] By 28 Dec: goals no longer say "(moved from old app)", and the sign-up switch is live and rehearsed.
+- [ ] 28 Dec: Muheez agrees the message to members, and who has a buddy and who doesn't.
+- [ ] 29 Dec, afternoon: the rehearsal again, on that day's data. Then the Reviewer asks Muheez for the final yes. **Without it, nothing runs.**
 
-  Nothing else of theirs runs again. The log shows counts only: beta members, payments added, paid-until moved on. The rehearsal (**then_rest**) runs it too and should add 0, because nothing new has been paid. **Run the move before adding `payments` to `LIVE_WORKERS`**, so no renewal is claimed from an out-of-date paid-until.
+**On the night (Lagos time)**
+1. **22:40** Back up production, and check that the backup finished.
+2. **23:00** The old app's day locks.
+3. **23:10** The nightly release. Wait for it to finish and pass its smoke check, or skip it that night.
+4. **After that** Go live → **`move`**: families empty, **cutover `2026-12-30`**, **moved_before `2026-12-29`**.
+   - `moved_before` leaves out everyone moved on 20 Dec, whose days in v2 must not be run again. It isn't `2026-12-30` or later: a re-run that night has to finish anyone the first run left half done.
+   - Because `moved_before` is given, it also brings over the beta members' old-app payments since their move (`migration.rerun_beta_payments`, Dec-58).
+   - No email is sent. Accounts that already exist are kept and linked.
+5. **Compare** with that afternoon's rehearsal. Read `migration.issues` by kind. If the totals don't match, nobody is told, and we fix it or restore the backup before morning.
+6. **Media** (step 7 above), then pair anyone without a buddy.
+7. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
 
-The rehearsal for both is Actions → Migration dry run, families `Falah, Himmah, Sabr`, with **then_rest** ticked. It moves the families, then everyone else as on 1 Jan, and compares everyone.
+**Needs its own yes from Muheez, because it touches the old app or members**
+- Deactivating the moved members' old accounts, so nobody ticks in two places (done for the beta families).
+- Pointing the old app's sign-up at the new one once the new sign-up is open.
+- Whether 30 Dec is a free day for the members who just moved.
+
+**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`** and **moved_before `2027-01-01`**, after a rehearsal and Muheez's yes. It moves anyone who signed up in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
+
+From a terminal, `move.sql` takes the same values:
+```bash
+psql "$PRODUCTION_DB_URL" -v step=move -v cutover=2026-12-30 -v families='' -v moved_before=2026-12-29 -f scripts/migration/move.sql
+```
 
 ## Step 4: creating the accounts
 
