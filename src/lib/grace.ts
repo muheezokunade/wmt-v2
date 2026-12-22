@@ -75,6 +75,7 @@ const FAILURES: Record<string, string> = {
   too_far: 'Leave can be booked for this month or next.',
   already_free: "That's already a free day.",
   already_booked: "You've already booked that day.",
+  paused_day: 'You’re paused that day, so you don’t need a leave day.',
   no_leave_left: 'No leave days left for that month.',
   day_started: 'That day has started, so it can’t be cancelled.',
   own_pardon: 'Only your buddy can ask for a pardon for you.',
