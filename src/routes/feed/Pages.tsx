@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -379,14 +379,9 @@ export function DetailView({
           ))}
         </section>
         <form onSubmit={submit} className={s.form}>
-          <FieldHelp
-            label={
-              <label htmlFor="reply-text">
+          <label htmlFor="reply-text">
                 {parent ? 'Reply to ' + parent.author : 'Write a reply'}
               </label>
-            }
-            help="Keep your reply kind and relevant to the post."
-          />
           <textarea
             id="reply-text"
             value={draft}
@@ -516,11 +511,11 @@ export function Moderation() {
     return (
       <>
         <SubHeader title="Moderation queue" backTo="/community" />
-        <p className={s.body}>
-          {query.isError
-            ? 'This queue is available to moderators.'
-            : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {query.isError && query.error.message === 'moderator_required' ? 'This queue is available to moderators.'
+            : notLoaded(query) ? <LoadError what="the reports" reads={[query]} />
+              : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <ModerationView posts={query.data} write={write} />;
@@ -543,7 +538,7 @@ export function SavedView({ posts, write, base = '/community' }: { posts: PhotoP
       <SubHeader title="Saved posts" subline="Only you see these" backTo={base} />
       <div className={`${s.body} ${s.feed}`}>
         {posts.length ? posts.map((post) => <FeedCard key={post.id} post={post} write={write} base={base} />)
-          : <p>Nothing saved yet. Tap Save on a post to keep it here.</p>}
+          : <EmptyState art="saved" action={<ButtonLink variant="secondary" to={base}>Go to Community</ButtonLink>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>}
       </div>
     </>
   );
@@ -562,9 +557,9 @@ export function Saved() {
     return (
       <>
         <SubHeader title="Saved posts" backTo="/community" />
-        <p className={s.body} role={query.isError ? 'alert' : 'status'}>
-          {query.isError ? 'Couldn’t load your saved posts.' : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {notLoaded(query) ? <LoadError what="your saved posts" reads={[query]} /> : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <SavedView posts={query.data} write={write} />;

@@ -41,6 +41,103 @@
           { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' }[look];
       })();
     </script>
+    <!-- BOOT-RECOVERY: opening the app never ends on a blank page or a splash. It's here because the app's own script may be
+         what didn't load. Until a screen is up (#root has something in it): a word by 5 s, a button by 10 s, both at once
+         when something failed. The app may reload itself once in two minutes; keep that rule in sync with lib/reload.ts. -->
+    <script>
+      (() => {
+        const $ = (id) => document.getElementById(id);
+        const KEY = 'wmt.reloadedForNewVersion', EVERY = 120000;
+        const FILES = 'script[type="module"][src], link[rel="stylesheet"]';
+        let up = false, failed = '', again, page, unstyled = 0;
+        // One of the files the page itself names, not one the app asked for later.
+        const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
+        // The app's "Skip to content" link comes before any page and isn't one. lib/newVersion.ts asks the same.
+        const began = () => Boolean(document.querySelector('#root > :not(a[href="#root"])'));
+        const clearSplash = () => {
+          const splash = $('wmt-splash');
+          if (!splash) return;
+          splash.style.opacity = '0';
+          setTimeout(() => splash.remove(), 250);
+        };
+        const opened = () => {
+          if (up || unstyled || !began()) return;
+          up = true;
+          clearTimeout(again);
+          $('wmt-boot')?.remove();
+          requestAnimationFrame(clearSplash);
+        };
+        const show = (title, lead, button) => {
+          if (up) return;
+          if (!$('wmt-boot-page')) { setTimeout(show, 50, title, lead, button); return; } // The page is still being read.
+          // Not in the page until it's needed, so no screen has a second heading.
+          if (!$('wmt-boot')) document.body.append($('wmt-boot-page').content.cloneNode(true));
+          $('wmt-boot-title').textContent = title;
+          $('wmt-boot-lead').textContent = lead;
+          $('wmt-boot-again').hidden = !button;
+          $('wmt-splash')?.remove();
+          // A stylesheet still on its way would keep all of this from being painted. The app waits behind this until it's here.
+          for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+            if (link.sheet || link.media === 'print') continue;
+            const late = link.cloneNode();
+            late.media = 'print';
+            unstyled += 1;
+            late.onload = () => { late.media = 'all'; unstyled -= 1; opened(); };
+            late.onerror = () => fail('update');
+            link.replaceWith(late);
+          }
+        };
+        const wait = () => {
+          let last;
+          try { last = Number(sessionStorage.getItem(KEY) || 0); } catch { return Infinity; }
+          return Math.max(0, last + EVERY - Date.now());
+        };
+        const reload = () => {
+          if (up || navigator.onLine === false || wait() > 0) return false;
+          try { sessionStorage.setItem(KEY, String(Date.now())); } catch { return false; }
+          location.reload();
+          return true;
+        };
+        const explain = () => {
+          if (navigator.onLine === false) show("You're offline", 'WMT will open when your connection is back.', true);
+          else if (failed === 'update') show('WMT is updating', 'A new version is on its way. Try again in a moment.', true);
+          else show("WMT couldn't open", 'Check your connection, then try again.', true);
+        };
+        const fail = async (kind) => {
+          if (up || failed) return;
+          failed = kind;
+          if (kind === 'update' && navigator.onLine !== false && wait() === 0) {
+            // A worker from an older version would answer with the same old page: let it look for the new one first.
+            const workers = navigator.serviceWorker?.getRegistrations().then((all) => Promise.all(all.map((r) => r.update()))).catch(() => {});
+            await Promise.race([workers, new Promise((done) => setTimeout(done, 3000))]);
+            if (reload()) return;
+          }
+          explain();
+          // Still here when it may reload again: once more, by itself.
+          if (kind === 'update' && wait() < Infinity) again = setTimeout(() => { if (!reload()) explain(); }, wait() + 1000);
+        };
+        const slow = (button) => {
+          if (!up && !failed) show('Still opening…', button ? 'Check your connection, or try again.' : "This is taking longer than usual. It opens by itself when it's ready.", button);
+        };
+        setTimeout(slow, 5000, false);
+        setTimeout(slow, 10000, true);
+        // The first script or the styles are gone. (What the app loads later has its own check, in main.tsx.)
+        addEventListener('error', ({ target }) => {
+          if (!up && first(target)) fail('update');
+          // A crash after the first screen that took everything down with it.
+          else if (up && target === window) setTimeout(() => { if (!began()) { up = false; failed = 'crash'; explain(); } });
+        }, true);
+        addEventListener('wmt:boot-failed', ({ detail }) => fail(detail.update ? 'update' : 'crash'));
+        addEventListener('online', () => { if (failed && !reload()) explain(); });
+        addEventListener('offline', () => { if (failed) explain(); });
+        document.addEventListener('click', ({ target }) => { if (target === $('wmt-boot-again')) location.reload(); });
+        // The page is read, and its scripts haven't run yet.
+        document.addEventListener('readystatechange', () => {
+          page = [...document.querySelectorAll(FILES)];
+          new MutationObserver(opened).observe($('root'), { childList: true });
+        }, { once: true });
+      })();
+    </script>
     <meta name="description" content="We Move Tomorrow: one day, one goal, one another." />
     <title>WMT</title>
 
@@ -67,7 +164,7 @@
 
     <style>
       /* Launch splash for the installed app only: the coloured logo on near-black.
-         Removed by src/main.tsx once the app has rendered. */
+         Removed by the script above once a screen is up. */
       #wmt-splash { display: none; }
       @media (display-mode: standalone) {
         #wmt-splash {
@@ -81,10 +178,27 @@
         }
         #wmt-splash img { width: 42vw; max-width: 220px; height: auto; }
       }
+      /* The recovery screen: its own colours and font, as nothing else may have loaded. */
+      #wmt-boot { --page: #fff; --text: #171a20; display: grid; position: fixed; inset: 0; z-index: 9998; overflow: auto; padding: 2rem; align-content: center;
+        justify-items: center; text-align: center; font: 1rem/1.5 system-ui, -apple-system, sans-serif; background: var(--page); color: var(--text); }
+      [data-look="dawn"] #wmt-boot { --page: #f6f1e8; --text: #1c2433; }
+      [data-look="dusk"] #wmt-boot { --page: #141118; --text: #fff; }
+      #wmt-boot h1 { margin: 0 0 .5rem; font-size: 1.4rem; line-height: 1.3; }
+      #wmt-boot p { max-width: 20rem; margin: 0; }
+      #wmt-boot button { margin-top: 1.25rem; min-height: 48px; padding: 0 1.75rem; border: 0; border-radius: 999px; font: inherit; font-weight: 600;
+        background: var(--text); color: var(--page); cursor: pointer; }
+      #wmt-boot button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     </style>
   </head>
   <body>
     <div id="wmt-splash" aria-hidden="true"><img src="/brand/wmt-coloured.svg" alt="" width="372" height="275" /></div>
+    <template id="wmt-boot-page">
+      <main id="wmt-boot">
+        <h1 id="wmt-boot-title"></h1>
+        <p id="wmt-boot-lead" role="status"></p>
+        <button id="wmt-boot-again" type="button" hidden>Try again</button>
+      </main>
+    </template>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

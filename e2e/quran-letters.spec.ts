@@ -33,9 +33,9 @@ test('the same verse by verse, in the ayah’s sheet, in Memorise and while open
   await expect(page.locator('[lang="ar"]').first()).toBeVisible();
   expect(await machineFonts(page, '[lang="ar"]')).toEqual([]);
   await page.goto('/dev/quran/memorise?page=604');
-  await page.getByRole('button', { name: /^Reveal ayah/ }).first().click();
-  await expect(page.locator('p[lang="ar"]').first()).toBeVisible();
-  expect(await machineFonts(page, 'p[lang="ar"]')).toEqual([]);
+  await page.getByRole('button', { name: /^Reveal .+, ayah/ }).first().click();
+  await expect(page.locator('li [lang="ar"]').first()).toBeVisible();
+  expect(await machineFonts(page, 'li [lang="ar"]')).toEqual([]);
 });
 
 test('the font that stands in can draw every letter, mark and sign of the Hafs text', async ({ page }) => {

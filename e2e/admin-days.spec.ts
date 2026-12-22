@@ -1,0 +1,95 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// M-64, N-113, N-114, N-115, N-123, P-43 and P-45, with sample data (no sign-in), at 390, 820 and 1440, in Plain,
+// Dawn and Dusk: Missed days, Extensions and Slept-off days for admins.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+async function noViolations(page: Page) {
+  await page.evaluate(axe);
+  const violations = await page.evaluate(async () =>
+    (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => v.id));
+  expect(violations).toEqual([]);
+}
+
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`M-64: the admin's day pages in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    const phone = (page.viewportSize()?.width ?? 0) < 1024;
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.goto('/dev/you/missed-days');
+    const shown = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    if (process.env.LOOKS_ON === '1') expect(shown).toBe(look);
+    else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    const item = page.getByRole('region', { name: 'Item to confirm' });
+    const donation = page.getByRole('button', { name: /Donation ₦5,000/ });
+    if (phone) await expect(item).toBeHidden();
+    else await expect(item).toBeVisible();
+    await page.getByRole('button', { name: /^All / }).click();
+    await checkScreen(page, testInfo, seen, `missed-list-${look}`, 'Missed days');
+    await noViolations(page);
+
+    // CLEAR-OWED: Clear beside the name, a comfortable tap, asking first.
+    const clear = page.getByRole('button', { name: /^Clear \w{3} \d+ \w{3} for / }).first();
+    await clear.scrollIntoViewIfNeeded();
+    expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await clear.click();
+    await expect(page.getByRole('dialog', { name: /^Clear .+\?$/ })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `missed-clear-${look}`, 'Missed days');
+    await noViolations(page);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    // The item opens in view, not far below the list, and Back returns to the same place.
+    await donation.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    await donation.click();
+    await expect(item.getByRole('img', { name: 'The donation proof' })).toBeVisible();
+    await expect(item.getByText('Tap to enlarge')).toBeVisible();
+    await expect(item.getByText(/^Missed /)).toBeInViewport();
+    await checkScreen(page, testInfo, seen, `missed-item-${look}`, 'Missed days');
+    await noViolations(page);
+    if (phone) {
+      await expect(donation).toBeHidden();
+      await expect(page.getByText('Undo a missed day')).toBeHidden(); // the item is a page of its own
+      await item.getByRole('button', { name: 'Back to the list' }).click();
+      await expect(item).toBeHidden();
+      await expect(donation).toBeVisible();
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(4);
+      await donation.click();
+      await page.goBack(); // the phone's own Back does the same
+      await expect(donation).toBeVisible();
+      await donation.click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click(); // and the arrow at the top
+      await expect(donation).toBeVisible();
+    } else {
+      await expect(donation).toBeVisible();
+      await expect(item.getByRole('button', { name: 'Back to the list' })).toBeHidden();
+    }
+
+    await page.goto('/dev/you/missed-days?noproof');
+    await page.getByRole('button', { name: /Donation ₦5,000/ }).click();
+    await expect(item.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `missed-noproof-${look}`, 'Missed days');
+
+    await page.goto('/dev/you/extensions');
+    await checkScreen(page, testInfo, seen, `extensions-${look}`, 'Extensions');
+    await noViolations(page);
+    const approve = await page.getByRole('button', { name: 'Approve' }).first().boundingBox();
+    const decline = await page.getByRole('button', { name: 'Decline' }).first().boundingBox();
+    expect(decline!.x - (approve!.x + approve!.width)).toBeGreaterThanOrEqual(16);
+    expect(approve!.width).toBeGreaterThan(decline!.width * 2);
+    await page.getByRole('button', { name: 'Decline' }).first().click();
+    await expect(page.getByLabel('Tell Halimah why')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `extensions-decline-${look}`, 'Extensions');
+    await noViolations(page);
+
+    await page.goto('/dev/you/slept-off');
+    await expect(page.getByText(/Halimah reopened/)).toBeVisible();
+    await checkScreen(page, testInfo, seen, `slept-off-days-${look}`, 'Slept-off days');
+    await noViolations(page);
+    expect(seen.pageErrors).toEqual([]);
+  });
+}
