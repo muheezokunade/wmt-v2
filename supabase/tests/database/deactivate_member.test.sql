@@ -21,6 +21,19 @@ create function pg_temp.sub(p text) returns public.subscriptions language sql as
   select s from public.subscriptions s where s.user_id = pg_temp.u(p) order by s.created_at desc limit 1 $$;
 create function pg_temp.items(p text) returns integer language sql as $$
   select count(*)::int from public.miss_items where owner_id = pg_temp.u(p) and status <> 'void' $$;
+-- The day-close job takes at most 200 days a run, so on a copy of staging, with its long queue, a few runs may never reach
+-- these people. Close this group's own days, all of them, as f20 and 10_day_engine do.
+create function pg_temp.close_days() returns void language plpgsql as $$
+declare r jsonb;
+begin
+  for i in 1..61 loop
+    perform private.enqueue_day_closes(private.rules_now(), 60, 500, pg_temp.u('a0'));
+    r := private.process_day_close_batch(private.rules_now(), 500, pg_temp.u('a0'));
+    if (r->>'failed')::int <> 0 then raise exception 'a day failed to close: %', r; end if;
+    if (r->>'closed')::int = 0 and (r->>'skipped')::int = 0 then return; end if;
+  end loop;
+  raise exception 'days still waiting after 61 passes';
+end $$;
 create function pg_temp.days(p text, p_from date, p_to date) returns text language sql as $$
   select string_agg(distinct status::text, ',') || ':' || count(*) from public.day_results where user_id = pg_temp.u(p) and day between p_from and p_to $$;
 
@@ -163,7 +176,7 @@ update public.subscriptions set status = 'active' where user_id = pg_temp.u('e3'
 select is((select count(*)::int from public.claim_renewals(50) r join public.subscriptions s on s.id = r.subscription_id where s.user_id = pg_temp.u('e3')), 0,
   'DEACTIVATE-26: even if a late payment had made the subscription active again');
 update public.subscriptions set status = 'paused' where user_id = pg_temp.u('e3');
-do $$ begin for i in 1..12 loop perform private.close_due_days(); end loop; end $$;
+select pg_temp.close_days();
 select is((select count(*)::int from public.day_results where user_id = pg_temp.u('e3') and day > '2027-03-10'), 0, 'DEACTIVATE-27: no day closes');
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u('e3')), (select n::int from told), 'DEACTIVATE-28: nothing is sent to them');
 select private.queue_notification(pg_temp.u('a0'), pg_temp.u('e3'), 'system', 'Hello', 'Anything', '/today', 'any:1', true);
@@ -195,7 +208,7 @@ select is((select due_at from public.miss_items where owner_id = pg_temp.u('e3')
   '2027-03-10 09:00+00'::timestamptz, 'DEACTIVATE-42: one already overdue is still overdue');
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u('e3') and dedupe_key like 'reactivated:%'), 1, 'DEACTIVATE-43: they''re told their days count from tomorrow');
 select pg_temp.at('2027-03-22 06:00+00');
-do $$ begin for i in 1..5 loop perform private.close_due_days(); end loop; end $$;
+select pg_temp.close_days();
 select is((select status::text from public.day_results where user_id = pg_temp.u('e3') and day = '2027-03-21'), 'paused', 'DEACTIVATE-44: the day they came back is neutral too');
 select is((select count(*)::int from public.day_results where user_id = pg_temp.u('e3') and day > '2027-03-21'), 0, 'DEACTIVATE-45: and the next one is open');
 select pg_temp.at('2027-03-27 08:00+00');
@@ -206,14 +219,14 @@ select is((select count(*)::int from public.claim_renewals(50) r join public.sub
 select pg_temp.at('2027-04-20 09:00+00');
 reset role;
 select set_config('request.jwt.claims', '', true);
-select private.trial_payments(), private.block_lapsed_memberships(), private.close_due_days();
+select private.trial_payments(), private.block_lapsed_memberships(), pg_temp.close_days();
 select is((pg_temp.sub('e5')).status::text, 'paused', 'DEACTIVATE-47: a trial doesn''t run out while they''re away');
 select pg_temp.act_as('e1');
 select pg_temp.back('e5');
 reset role;
 select set_config('request.jwt.claims', '', true);
 select is(pg_temp.days('e5', '2027-03-11', '2027-04-19'), 'paused:40', 'DEACTIVATE-48: forty days away make no missed day');
-do $$ begin for i in 1..12 loop perform private.close_due_days(); end loop; end $$;
+select pg_temp.close_days();
 select is((select count(*)::int from public.day_results where user_id = pg_temp.u('e5') and status = 'missed'), 0, 'DEACTIVATE-49: nor after the day-close job has run');
 select is(pg_temp.items('e5'), (select n from t_items), 'DEACTIVATE-50: no voice notes or donations are owed');
 select is((select streak from public.member_stats where user_id = pg_temp.u('e5')), 10, 'DEACTIVATE-51: the streak is kept');

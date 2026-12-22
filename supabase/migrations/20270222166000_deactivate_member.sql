@@ -267,6 +267,9 @@ grant execute on function public.deactivate_member(uuid, uuid, text), public.rea
 
 -- Four existing functions learn about it (joining again is already refused in private.join_membership, for an invite
 -- link and for Join WMT alike). Each is patched where it stands; if the text has changed, this stops.
+-- Every migration of one update runs in the same session, so a helper another left behind would clash (CI, 23 Dec).
+drop function if exists pg_temp.patch(regprocedure, text, text);
+drop function if exists pg_temp.patch(regprocedure, text, text, integer);
 create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare def text := pg_get_functiondef(p_fn);
 begin
@@ -300,3 +303,4 @@ select pg_temp.patch('public.export_my_data()',
   '(''pause_requests'',        ''user_id = $1''),',
   '(''pause_requests'',        ''user_id = $1''),
       (''member_deactivations'',  ''user_id = $1''),');
+drop function pg_temp.patch(regprocedure, text, text);
