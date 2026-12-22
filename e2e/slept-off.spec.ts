@@ -72,6 +72,9 @@ test('D-21: use I slept off on a missed day and tick it', async ({ page }, testI
   await signIn(page);
   await page.goto('/you/grace');
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  // FLAKY (22 Dec): "I slept off" comes from its own read, after Recent. Wait for it (its rule row), or a run that
+  // looked too early took the "already spent" path and then found the button (run 50937701820).
+  await expect(page.getByRole('button', { name: /^I slept off\s*Once a month/ })).toBeVisible();
   const offer = page.getByRole('button', { name: 'I slept off', exact: true });
   if (!(await offer.first().isVisible().catch(() => false))) {
     // Already spent this month (an earlier run): the button is gone and history says so.
@@ -91,6 +94,8 @@ test('D-21: use I slept off on a missed day and tick it', async ({ page }, testI
     await expect(first).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
   }
   await page.goto('/you/grace');
+  // Its state read first, so "none" means spent and not "not loaded yet".
+  await expect(page.getByRole('button', { name: /^I slept off\s*Once a month/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'I slept off', exact: true })).toHaveCount(0);
   expect(seen.pageErrors).toEqual([]);
 });
