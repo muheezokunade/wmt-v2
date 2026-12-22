@@ -91,16 +91,31 @@ const isSignIn = (url: string) => /\/auth\/v1\/(token|verify)(\?|$)/.test(url);
 /** Not a decision about the sign-in: too slow, too early, too many. */
 const NOT_AN_ANSWER = [408, 425, 429];
 
+/** The database's "this sign-in has ended" (PT401), or Auth's. An expired token is a 401 too, and says nothing of the kind. */
+async function saysEnded(response: Response): Promise<boolean> {
+  if (response.status !== 401 && response.status !== 403) return false;
+  try {
+    const body = (await response.clone().json()) as { message?: string; error_code?: string } | null;
+    return body?.message === 'session_ended' || body?.error_code === 'session_not_found';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Wraps the fetch under the Supabase client (supabase.ts) and notes what the server says about the sign-in. The answer
- * itself passes through untouched. Only sign-in calls count: a read that works proves the access token, which goes on
- * working for up to an hour after the sign-in was ended.
+ * itself passes through untouched. Only a sign-in call can say yes: a read that works proves no more than the access token.
+ * Any call can say no: once a sign-in is ended ("Sign out everywhere" on another phone, or an admin), the database
+ * answers `session_ended` to everything (F-19), up to an hour before the next refresh is refused.
  */
 export function noteSignIn(send: typeof fetch): typeof fetch {
   return async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const response = await send(input, init);
-    if (!isSignIn(url)) return response;
+    if (!isSignIn(url)) {
+      if (await saysEnded(response)) endPass();
+      return response;
+    }
     if (response.ok) {
       try {
         // A Wi-Fi sign-in page also answers 200, but not with a member in it.

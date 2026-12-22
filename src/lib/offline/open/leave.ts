@@ -28,7 +28,7 @@ export const OLD_DRAFT = 'wmt.journal-draft.v1';
 export const SHARED_KEYS = [PENDING_TICKS, PENDING_JOURNAL, DRAFTS, OLD_DRAFT] as const;
 /** About this phone or this visit, not about a member: these stay. leave.test.ts fails when a new key is in neither list. */
 export const PHONE_KEYS = [
-  'wmt.look', 'wmt-reader-theme', 'wmt-reader-bismillah', 'wmt.store.bag', 'wmt.friend', 'wmt.next', 'wmt.join', 'wmt.bootRetries',
+  'wmt.look', 'wmt-reader-theme', 'wmt-reader-bismillah', 'wmt.store.bag', 'wmt.friend', 'wmt.next', 'wmt.join', 'wmt.join-intent', 'wmt.join-email', 'wmt.bootRetries',
   'wmt.reloadedForNewVersion', 'wmt.sentrySeen', 'wmt:install-later', 'wmt.offline.pass', 'wmt.offline.members', 'wmt.offline.leaving',
   // The store's own (OFFLINE-1): its clear() removes this member's.
   'wmt.offline-item:', 'wmt-offline:', 'wmt-offline-send:',

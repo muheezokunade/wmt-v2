@@ -105,6 +105,27 @@ describe('OFFLINE-2: what counts as the server saying yes or no', () => {
     expect(openPass()).not.toBeNull();
   });
 
+  it('ends when the database says the sign-in has ended, before any refresh is refused', async () => {
+    signedIn();
+    acceptSignIn('u1');
+    const body = { code: 'PT401', details: 'This sign-in has ended. Sign in again.', hint: null, message: 'session_ended' };
+    const answer = await says(401, body)('https://x.supabase.co/rest/v1/profiles?select=id');
+    expect(await answer.json()).toEqual(body);
+    expect(openPass()).toBeNull();
+    acceptSignIn('u1');
+    await says(403, { code: 403, error_code: 'session_not_found', msg: 'gone' })('https://x.supabase.co/auth/v1/user');
+    expect(openPass()).toBeNull();
+  });
+
+  it('an expired token, or a page she may not see, is not that', async () => {
+    signedIn();
+    acceptSignIn('u1');
+    await says(401, { code: 'PGRST303', message: 'JWT expired' })('https://x.supabase.co/rest/v1/profiles');
+    await says(403, { code: '42501', message: 'not_allowed' })('https://x.supabase.co/rest/v1/rpc/admin_members');
+    await noteSignIn(vi.fn(async () => new Response('<html>', { status: 403 })))('https://x.supabase.co/rest/v1/profiles');
+    expect(openPass()).not.toBeNull();
+  });
+
   it('a wrong email code says nothing about the sign-in that is saved', async () => {
     signedIn();
     acceptSignIn('u1');

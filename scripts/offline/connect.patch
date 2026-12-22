@@ -1,5 +1,5 @@
 diff --git a/e2e/journal-owner.spec.ts b/e2e/journal-owner.spec.ts
-index e3e07a0..365c827 100644
+index e3e07a00..365c8279 100644
 --- a/e2e/journal-owner.spec.ts
 +++ b/e2e/journal-owner.spec.ts
 @@ -72,6 +72,19 @@ class Phone {
@@ -112,7 +112,7 @@ index e3e07a0..365c827 100644
    const phone = new Phone(page);
    await phone.start();
 diff --git a/src/App.tsx b/src/App.tsx
-index b36abc3..37a05ef 100644
+index b36abc38..37a05efc 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
 @@ -6,6 +6,8 @@ import { routes } from './app/routes';
@@ -136,7 +136,7 @@ index b36abc3..37a05ef 100644
      </QueryClientProvider>
    );
 diff --git a/src/app/AppShell.tsx b/src/app/AppShell.tsx
-index 8064a65..ae8ff17 100644
+index 8064a656..ae8ff176 100644
 --- a/src/app/AppShell.tsx
 +++ b/src/app/AppShell.tsx
 @@ -1,12 +1,16 @@
@@ -167,7 +167,7 @@ index 8064a65..ae8ff17 100644
          </div>
        )}
 diff --git a/src/lib/supabase.ts b/src/lib/supabase.ts
-index bdaef7c..5689f82 100644
+index bdaef7c3..5689f823 100644
 --- a/src/lib/supabase.ts
 +++ b/src/lib/supabase.ts
 @@ -1,5 +1,6 @@
@@ -187,46 +187,63 @@ index bdaef7c..5689f82 100644
    }
    return client;
 diff --git a/src/routes/auth/Gate.tsx b/src/routes/auth/Gate.tsx
-index 5cda4df..1e03e99 100644
+index 82349060..5f2ba780 100644
 --- a/src/routes/auth/Gate.tsx
 +++ b/src/routes/auth/Gate.tsx
-@@ -1,7 +1,8 @@
--import { useEffect, useState } from 'react';
-+import { useEffect } from 'react';
+@@ -1,11 +1,12 @@
+ import { useCallback, useEffect, useRef, useState } from 'react';
+ import { useQueryClient } from '@tanstack/react-query';
  import { useNavigate } from 'react-router-dom';
 -import { signOut, useAuth } from '../../lib/auth';
 +import { useAuth } from '../../lib/auth';
- import { setNext } from '../../app/next';
+ import { nextInvite, setNext } from '../../app/next';
+ import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
+ import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
+ import { mySpacesKey } from '../../lib/spaces';
 +import { useLeavePhone } from '../offline/useLeavePhone';
  import { useCanCreateSpace } from '../../lib/createSpace';
  import { AuthScreen } from './AuthScreen';
  import { APP_HOST } from '../../lib/spaceHost';
-@@ -26,6 +27,7 @@ export function Waiting() {
- export function NoSpace() {
+@@ -35,6 +36,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
    const auth = useAuth();
    const navigate = useNavigate();
+   const queryClient = useQueryClient();
 +  const { leave, sheet } = useLeavePhone();
    const canCreate = useCanCreateSpace(true).data === true;
-   return (
-     <AuthScreen
-@@ -40,14 +42,12 @@ export function NoSpace() {
-         <button
-           type="button"
-           className={`${s.button} ${s.glassButton}`}
--          onClick={async () => {
--            await signOut();
--            navigate('/signin', { replace: true });
--          }}
-+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
-         >
-           Sign out
-         </button>
+   const join = useJoinOpen(true);
+   const [busy, setBusy] = useState(false);
+@@ -106,10 +108,9 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
+             <button
+               type="button"
+               className={`${s.button} ${s.glassButton}`}
+-              onClick={async () => {
++              onClick={() => {
+                 keepJoinIntent();
+-                await signOut();
+-                navigate('/signin', { replace: true });
++                void leave(() => navigate('/signin', { replace: true }));
+               }}
+             >
+               Use a different account
+@@ -129,15 +130,13 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
+           <button
+             type="button"
+             className={`${s.button} ${s.glassButton}`}
+-            onClick={async () => {
+-              await signOut();
+-              navigate('/signin', { replace: true });
+-            }}
++            onClick={() => void leave(() => navigate('/signin', { replace: true }))}
+           >
+             Sign out
+           </button>
+         )}
        </div>
 +      {sheet}
      </AuthScreen>
    );
  }
-@@ -55,6 +55,7 @@ export function NoSpace() {
+@@ -145,6 +144,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
  /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
  export function AccountDeleting() {
    const navigate = useNavigate();
@@ -234,7 +251,7 @@ index 5cda4df..1e03e99 100644
    return (
      <AuthScreen
        documentTitle="Account being deleted"
-@@ -66,14 +67,12 @@ export function AccountDeleting() {
+@@ -156,14 +156,12 @@ export function AccountDeleting() {
          <button
            type="button"
            className={`${s.button} ${s.glassButton}`}
@@ -251,15 +268,15 @@ index 5cda4df..1e03e99 100644
      </AuthScreen>
    );
  }
-@@ -84,6 +83,7 @@ export function AccountDeleting() {
+@@ -174,6 +172,7 @@ export function AccountDeleting() {
   */
  export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
    const navigate = useNavigate();
 +  const { leave, sheet } = useLeavePhone();
    return (
-     <AuthScreen documentTitle="Not your Space" title="You're not in this Space" lead="Check the address, or open the invite link you were sent.">
+     <AuthScreen documentTitle="Not your group" title="You're not in this group" lead="Check the address, or open the invite link you were sent.">
        <div className={s.actions}>
-@@ -91,14 +91,12 @@ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
+@@ -181,14 +180,12 @@ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
          <button
            type="button"
            className={`${s.button} ${s.glassButton}`}
@@ -276,7 +293,7 @@ index 5cda4df..1e03e99 100644
      </AuthScreen>
    );
  }
-@@ -136,7 +134,7 @@ const STEADY_MS = 1500;
+@@ -226,7 +223,7 @@ const STEADY_MS = 1500;
   */
  export function Reconnecting() {
    const navigate = useNavigate();
@@ -285,7 +302,7 @@ index 5cda4df..1e03e99 100644
    useEffect(() => {
      // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
      let held: number | undefined;
-@@ -155,16 +153,13 @@ export function Reconnecting() {
+@@ -245,16 +242,13 @@ export function Reconnecting() {
          <button
            type="button"
            className={`${s.button} ${s.glassButton}`}
@@ -307,37 +324,44 @@ index 5cda4df..1e03e99 100644
    );
  }
 diff --git a/src/routes/spaces/PausedSpace.tsx b/src/routes/spaces/PausedSpace.tsx
-index 7bc2b4f..44e63b0 100644
+index 630198d4..bfec7ad2 100644
 --- a/src/routes/spaces/PausedSpace.tsx
 +++ b/src/routes/spaces/PausedSpace.tsx
-@@ -1,5 +1,5 @@
+@@ -1,6 +1,6 @@
  import { Link, useNavigate } from 'react-router-dom';
+ import { JoinLink } from '../website/JoinLink';
 -import { signOut } from '../../lib/auth';
 +import { useLeavePhone } from '../offline/useLeavePhone';
  import { useWhyPaused } from '../../lib/platform';
- import { otherSpaceUrl, rememberSpace, type MySpace } from '../../lib/spaces';
+ import { otherSpaceUrl, rememberSpace, useWhoRuns, type MySpace } from '../../lib/spaces';
  import { AuthScreen } from '../auth/AuthScreen';
-@@ -11,6 +11,7 @@ import s from '../auth/AuthScreen.module.css';
+@@ -12,6 +12,7 @@ import s from '../auth/AuthScreen.module.css';
   */
  export function PausedSpace({ space, others, onRefresh }: { space: MySpace; others: MySpace[]; onRefresh: () => void }) {
    const navigate = useNavigate();
 +  const { leave, sheet } = useLeavePhone();
    const closed = space.status === 'archived';
    const why = useWhyPaused(space.id, space.role === 'owner' && !closed).data;
-   const open = others.filter((x) => !x.status || x.status === 'active');
-@@ -28,8 +29,9 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
-           <button key={x.id} type="button" className={s.button} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>Open {x.name}</button>
-         ))}
-         {!closed && <button type="button" className={`${s.button} ${open.length ? s.glassButton : ''}`} onClick={onRefresh}>Check again</button>}
--        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
-+        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
+   const runs = useWhoRuns(space.id, space.role !== 'owner' && !closed).data;
+@@ -26,7 +27,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
+       lead={closed ? 'Your record is kept. If you have a question about a payment or anything else, message WMT.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}
+       footer={
+         <>
+-          <button type="button" onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
++          <button type="button" onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
+           <br />
+           <Link className={s.quiet} to="/you/delete">Delete my account</Link>
+         </>
+@@ -42,6 +43,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
+         {closed && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
+         {!closed && <button type="button" className={`${s.button} ${open.length || asks ? s.glassButton : ''}`} onClick={onRefresh}>See if it’s open</button>}
        </div>
 +      {sheet}
      </AuthScreen>
    );
  }
 diff --git a/src/routes/tabs/You.tsx b/src/routes/tabs/You.tsx
-index 00a4b85..52469aa 100644
+index df51a102..7b2ed3fe 100644
 --- a/src/routes/tabs/You.tsx
 +++ b/src/routes/tabs/You.tsx
 @@ -4,7 +4,8 @@ import { WatchHow } from '../../components/HowTo';
@@ -373,10 +397,10 @@ index 00a4b85..52469aa 100644
      </>
    );
 diff --git a/src/routes/today/Today.tsx b/src/routes/today/Today.tsx
-index c81cb08..3ee698d 100644
+index a1eb92ae..820ed301 100644
 --- a/src/routes/today/Today.tsx
 +++ b/src/routes/today/Today.tsx
-@@ -370,6 +370,8 @@ export function Component() {
+@@ -374,6 +374,8 @@ export function Component() {
        : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
        : r === 'leave' ? 'A leave day. Your streak is safe.'
        : r === 'free' ? 'A free day for everyone.'
@@ -386,7 +410,7 @@ index c81cb08..3ee698d 100644
    } else if (data.day_off) {
      subline =
 diff --git a/src/routes/you/DeleteAccount.tsx b/src/routes/you/DeleteAccount.tsx
-index dea81e1..1da3461 100644
+index dea81e16..1da34616 100644
 --- a/src/routes/you/DeleteAccount.tsx
 +++ b/src/routes/you/DeleteAccount.tsx
 @@ -3,11 +3,16 @@ import { useNavigate } from 'react-router-dom';
@@ -418,7 +442,7 @@ index dea81e1..1da3461 100644
        setError('Something went wrong on our side. Nothing was deleted. Please try again.');
        setBusy(false);
 diff --git a/src/routes/you/SignOutEverywhere.tsx b/src/routes/you/SignOutEverywhere.tsx
-index 8c718be..905fb80 100644
+index 8c718bed..905fb806 100644
 --- a/src/routes/you/SignOutEverywhere.tsx
 +++ b/src/routes/you/SignOutEverywhere.tsx
 @@ -2,25 +2,19 @@ import { useState } from 'react';

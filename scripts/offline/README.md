@@ -4,10 +4,11 @@ For OFFLINE-2, 3 and 5 until they are connected. A made-up Supabase (`server.mjs
 
 **`connect.patch` is the real connection,** ready for after the release of 22 December: opening (`App.tsx`, `supabase.ts`), the
 line (`AppShell.tsx`), every way to sign out, Today's sentence the next morning, and `e2e/journal-owner.spec.ts` for the
-switch. Written on this branch with `tonight-22dec` (`776fe518`) and Claude 6's half, `offline-store` (`edf36fcd`), merged in.
+switch. Written on this branch with `tonight-2` (`a8f5cec8`) and Claude 6's half, `offline-store` (`a2b567c2`), merged in.
 
 1. Merge `main`, then `offline-store`, then `git apply --3way scripts/offline/connect.patch`. If `offline-store` doesn't have
-   the release yet, six files clash, only because #766 is in both: `git merge-file` with `7a8cbe8f` as the base settles all six.
+   the release yet, six files clash, only because #766 is in both: `git merge-file` with `7a8cbe8f` as the base settles all but
+   one block in `Today.tsx`: keep `offline-store`'s `sayRefused`, with "that group is paused" for "that Space is paused".
 2. `VITE_OFFLINE=true VITE_LOOKS=true VITE_SUPABASE_URL=https://trial.invalid VITE_SUPABASE_ANON_KEY=trial npx vite build --outDir /tmp/on && npx vite preview --outDir /tmp/on --port 4181`
 3. `node scripts/offline/trial.mjs` runs the checks, about a minute. For the app with the switch off, build without
    `VITE_OFFLINE` and run `OFF=1 node scripts/offline/trial.mjs`.
