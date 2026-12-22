@@ -57,6 +57,8 @@ export type Action = {
   target?: string | null;
   /** EXCUSED-2: a sister's "Excused-days action", set aside on her excused days. */
   excused?: boolean;
+  /** A saved action's first day, "YYYY-MM-DD". Never sent back. */
+  starts?: string;
 };
 
 export type Goal = {
@@ -156,9 +158,9 @@ export function addStarts(now: Date, month: string): Date | null {
   return monthStart(starts) === month ? starts : null;
 }
 
-/** The Goals tab's one short line (UI audit finding 37): "You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
+/** The Goals tab's one short line (UI audit finding 37): "You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
 export function windowShort(win: GoalWindow): string {
-  return `You can change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+  return `You can add an action any day, and change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
 }
 
 /** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
@@ -233,6 +235,14 @@ function clock(time: string): string {
   return `${hour}:${String(m).padStart(2, '0')}${suffix}`;
 }
 
+/**
+ * " · Starts Thu 11 Feb" until a new action's first day (Today doesn't show it before then). Not in the change
+ * window: there a later version of an action that already counts would say it too.
+ */
+export function startsLine(action: Pick<Action, 'starts'>, now: Date): string {
+  return action.starts && action.starts > isoDate(now) && !goalWindow(now).open ? ` · Starts ${shortDay(new Date(`${action.starts}T12:00:00`))}` : '';
+}
+
 /** "Daily · 5:24am", "Weekdays · after Fajr", "Mon, Thu · evening" (canvas Edit goal). */
 export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'at_time'>): string {
   const how =
@@ -283,7 +293,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 

@@ -22,7 +22,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     await page.getByRole('textbox', { name: 'Your goal' }).fill('Pray all five in the masjid');
     await page.getByRole('button', { name: 'Add an action' }).click();
+    // UX Auditor (22 Dec): with the form open, a refused name is said on screen, by the button, and its field is marked.
+    await page.getByRole('button', { name: 'Add the action' }).click();
+    await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByPlaceholder(/Read 2 pages/)).toHaveAttribute('aria-invalid', 'true');
+    await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/add-action-refused-${look}.png` });
     await page.getByPlaceholder(/Read 2 pages/).fill('Evening dhikr');
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('button', { name: 'Add the action' })).toBeEnabled();
     await expect(page.getByText(/Only the new action will be saved/)).toBeVisible();

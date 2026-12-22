@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useMotion } from '../../lib/motion';
@@ -16,6 +16,7 @@ import {
   useGoalProgress,
   useGoals,
   usePastMonths,
+  startsLine,
   windowShort,
   type Goal,
 } from '../../lib/goals';
@@ -39,8 +40,16 @@ const VIEWS = [
 export function Component() {
   const unread = useUnreadCount();
   const myInitials = useMyInitials();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
+  // What the last screen saved ("Added. It starts …"), said once: a reload or coming back doesn't repeat it.
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const line = (state as { said?: string } | null)?.said;
+    if (!line) return;
+    setSaid(line);
+    navigate(pathname, { replace: true, state: null });
+  }, [state, pathname, navigate]);
   const here = pathname.replace(/^\/dev/, '');
   const view = VIEWS.some((v) => v.id === here) ? here : '/goals';
   const space = useSpace();
@@ -79,6 +88,7 @@ export function Component() {
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
+        {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
         {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
         {view === '/goals/year' && (cards.on ? (
           <>
@@ -269,7 +279,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>
               {action.must && <span className={s.must}>MUST</span>}
-              <span className={s.when}>{actionWhen(action)}</span>
+              <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
           <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>

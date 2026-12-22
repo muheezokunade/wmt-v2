@@ -49,6 +49,26 @@ describe('ADD-ACTION', () => {
     expect(goal).toBe('goal-1');
     expect(sent.map((a) => [a.id, a.title])).toEqual([[undefined, 'Evening dhikr']]);
     expect(goals.saveGoal).not.toHaveBeenCalled();
+    // UX Auditor (22 Dec): Goals says it was added and when it starts, since Today won't show it until then.
+    expect((await screen.findByText('Added. It starts Thu 11 Feb.')).getAttribute('role')).toBe('status');
+  });
+
+  it('ADD-ACTION-UI-7: until its first day, a new action says when it starts', async () => {
+    const view = renderApp('/goals/goal-1/edit');
+    const pending = { ...GOAL.actions[0]!, id: 't2', title: 'Evening dhikr', target: '20 mins', starts: '2027-02-11' };
+    view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [{ ...GOAL, actions: [{ ...GOAL.actions[0]!, starts: '2027-02-01' }, pending] }]);
+    expect(await screen.findByText('20 mins · Daily · any time · Starts Thu 11 Feb')).toBeTruthy();
+    expect(screen.getByText('Daily · any time')).toBeTruthy();
+    // In the window a changed action is a new version of one that already counts, so nothing is said.
+    expect(goals.startsLine(pending, new Date(2027, 1, 28, 13, 0))).toBe('');
+  });
+
+  it('ADD-ACTION-UI-8: a non-negotiable added mid-month says it stays until the window', async () => {
+    open();
+    await add('Evening dhikr');
+    expect(screen.queryByText(/You can't change or remove this/)).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: /Non-negotiable/ }));
+    expect(screen.getByText("You can't change or remove this until noon on Sun 28 Feb.")).toBeTruthy();
   });
 
   it('ADD-ACTION-UI-2: with other edits made too, it says only the new action is saved', async () => {
@@ -73,7 +93,11 @@ describe('ADD-ACTION', () => {
     open();
     await add('Pray Fajr on time');
     fireEvent.click(screen.getByRole('button', { name: 'Add the action' }));
-    expect(await screen.findByText('That action is already on this goal.')).toBeTruthy();
+    // The message sits with the button, which is always on screen, and the action it's about is marked.
+    const said = await screen.findByText('That action is already on this goal.');
+    expect(said.closest('[data-save-bar]')).toBe(screen.getByRole('button', { name: 'Add the action' }).closest('[data-save-bar]'));
+    expect(said.closest('[data-save-bar]')).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Read 2 pages/).getAttribute('aria-invalid')).toBe('true');
     expect(isOff('Add the action')).toBe(false);
   });
 
