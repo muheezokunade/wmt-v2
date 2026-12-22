@@ -167,3 +167,29 @@ The filter "Rules not accepted", with its number, and the same words on each per
 | Plain | Dawn | Dusk |
 |---|---|---|
 | ![](editor-words/plan-1440-plain.png) | ![](editor-words/plan-1440-dawn.png) | ![](editor-words/plan-1440-dusk.png) |
+
+## The new Today, before the rules are accepted (`c9-wed`)
+
+No closing time on the arc, no "Start excused days".
+
+**390**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](wed/1-today-before-390-plain.png) | ![](wed/1-today-before-390-dawn.png) | ![](wed/1-today-before-390-dusk.png) |
+
+**820**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](wed/1-today-before-820-plain.png) | ![](wed/1-today-before-820-dawn.png) | ![](wed/1-today-before-820-dusk.png) |
+
+**1440**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](wed/1-today-before-1440-plain.png) | ![](wed/1-today-before-1440-dawn.png) | ![](wed/1-today-before-1440-dusk.png) |
+
+## Joining: the name is there on the same visit (`c9-join-answers`)
+
+![](join-answers/same-visit.png)
