@@ -40,6 +40,13 @@ ok "URGENT-CI: the report starts when a browser run ends, not as a job inside it
   'grep -q "workflows: \[\"End-to-end (local Supabase)\"\]" "$report_wf" && [ -z "$(job "$local_wf" report)" ]'
 ok "URGENT-CI: a newer result for the same pull request replaces one still waiting, and nothing queues across pull requests" \
   'grep -q "^  cancel-in-progress: true$" "$report_wf" && ! grep -q "e2e-screens-branch" "$report_wf" "$local_wf"'
+looks_wf=.github/workflows/th01-states.yml
+pics_wf=.github/workflows/th01-pictures.yml
+ok "URGENT-CI: the TH-01 captures start when its run ends, not as a job inside it, and keep their own folder" \
+  'grep -q "workflows: \\[\"TH-01 states and browsers (local)\"\\]" "$pics_wf" && [ -z "$(job "$looks_wf" pictures)" ] && grep -q "pr-\$PR-looks" "$pics_wf"'
+ok "URGENT-CI: the TH-01 captures leave out the off and Plain pictures, and run none of the pull request's code" \
+  'grep -q "! -name .\*-off.png. ! -name .\*-plain.png." "$pics_wf" && ! grep -q -E "actions/checkout|npm |npx " "$pics_wf"'
+ok "URGENT-CI: nothing waits on one queue shared by every pull request" '! grep -l "e2e-screens-branch" .github/workflows/*.yml >/dev/null'
 ok "AP-04: the local e2e job can only read the repository" \
   '! job "$local_wf" e2e | grep -q -E "contents: write|pull-requests: write"'
 ok "AP-04: the reader speed check runs no test suite, and one run at a time on staging" \
