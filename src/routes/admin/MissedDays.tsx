@@ -9,7 +9,7 @@ import { initials } from '../../lib/families';
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import s from './Admin.module.css';
-import { formatTimeIn } from '../../lib/time';
+import { formatDateTimeIn, formatTimeIn, zoneName } from '../../lib/time';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -234,7 +234,7 @@ export function Component() {
                 {current.pct !== null ? ` · ${current.pct}%` : ''}
               </h2>
               <p className={s.detailLine}>
-                Due {clock(current.due_at, current.owner.time_zone)} {shortDay(current.due_at.slice(0, 10))}, their time ({current.owner.time_zone}) · sent{' '}
+                Due {formatDateTimeIn(new Date(current.due_at), current.owner.time_zone)}, {zoneName(current.owner.time_zone)} · sent{' '}
                 {clock(current.submitted_at ?? current.due_at, current.owner.time_zone)}
                 {current.min_seconds ? ` · needs at least ${Math.round(current.min_seconds / 60)} minutes` : ''}
               </p>

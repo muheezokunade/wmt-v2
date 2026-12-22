@@ -139,3 +139,6 @@
 
 /* Dawn's chips are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.detail, .lookCard) { --chip: var(--line); }
+
+/* N-118: what's only for whoever fixes the problem, quieter than the member's own words. */
+.quiet > summary { min-height: 44px; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); justify-content: flex-start; gap: 6px; }

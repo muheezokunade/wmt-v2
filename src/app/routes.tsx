@@ -1,7 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
-import type { RouteTitle } from './RouteFocus';
+import type { RouteTitle } from './routeTitle';
 import { devRoutes } from './devRoutes';
 import { storeRoutes } from './storeRoutes';
 
