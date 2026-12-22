@@ -124,6 +124,8 @@ describe('Today (D-02)', () => {
     open(day({ result: { status: 'met', pct: 92 } as never, family: { ...base, members: [who('Zaynab'), who('Hafsa'), who('Yusuf', { buddy: true }), who('Amina', { me: true, pct: 62 })] } }));
     const row = await screen.findByRole('link', { name: /Open family/ });
     expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track, 92%', 'Yusuf, not yet, 50%', 'Hafsa, not yet, 50%', 'Zaynab, not yet, 50%']);
+    // My own ring is orange in Dawn and Dusk, as in Community.
+    expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([true, false, false, false]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
