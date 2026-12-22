@@ -77,11 +77,11 @@ describe('PLACE-ACTIONS: Place your actions', () => {
 });
 
 describe('PLACE-ACTIONS: When do you usually do this?', () => {
-  it('··· on an action opens the sheet; Save sets its time from today', async () => {
+  it('the time on an action opens the sheet; Save sets its time from today', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(`wmt.place-actions.${TEST_USER.id}`, JSON.stringify({ saved: true }));
     open(day(MOVED));
-    await user.click(await screen.findByRole('button', { name: 'When do you usually do Gym workout?' }));
+    await user.click(await screen.findByRole('button', { name: /^When do you usually do Gym workout\?/ }));
     const sheet = screen.getByRole('dialog', { name: 'When do you usually do this?' });
     expect(within(sheet).getByText(/what counts doesn.t change/)).toBeTruthy();
     await user.click(within(sheet).getByRole('radio', { name: 'At a time' }));
@@ -92,11 +92,11 @@ describe('PLACE-ACTIONS: When do you usually do this?', () => {
     expect(screen.queryByRole('dialog', { name: 'When do you usually do this?' })).toBeNull();
   });
 
-  it('the built-in prayers have no ···', async () => {
+  it('a built-in prayer\'s time is only a time', async () => {
     open(day(MOVED));
     await screen.findByRole('checkbox', { name: /^Gym workout/ });
-    expect(screen.getByRole('button', { name: 'When do you usually do Gym workout?' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'When do you usually do Fajr?' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^When do you usually do Gym workout\?/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /do Fajr\?/ })).toBeNull();
   });
 
   it('a long press on the row opens it too, without ticking', async () => {

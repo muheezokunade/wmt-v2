@@ -24,15 +24,6 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
 /** "Aisha · Falah family": the You row's line. */
 export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
-/** "90% done today", or a plain line when the buddy's day can't be shown (no actions, or they haven't agreed to share). */
-export const buddyProgress = (pct: number | null) => (pct === null ? 'No progress to show today' : `${pct}% done today`);
-
-/** 21 Dec (a member): the buddy's % big on the right, coloured, readable at a glance: red means reach out. */
-export function buddyTone(pct: number | null): 'low' | 'mid' | 'good' | 'none' {
-  if (pct === null) return 'none';
-  return pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'low';
-}
-
 export type BuddyAction = { text: string; label: string; to: string };
 
 /**

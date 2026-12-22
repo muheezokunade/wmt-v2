@@ -47,23 +47,19 @@ function today(fam: MyDay['family'], items: MissItem[] = [], forMe: MissItem | n
 }
 
 describe('MY-BUDDY: Today', () => {
-  it('MY-BUDDY-1: a "Your buddy" card names the buddy, their family and progress, and opens the family', async () => {
+  it('MY-BUDDY-1b: at the standard or over, it says on track', async () => {
+    const at = family(true)!;
+    today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90 } : m)) });
+    expect(within(await screen.findByRole('region', { name: 'Your buddy' })).getByText('On track · 90% today')).toBeTruthy();
+  });
+
+  it('MY-BUDDY-1: a "Your buddy" card names the buddy, and their progress, and opens the family', async () => {
     today(family(true));
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     const who = within(card).getByRole('link', { name: /Aisha/ });
     expect(who.getAttribute('href')).toBe('/community/family');
-    expect(who.textContent).toContain('Falah family');
-    // 21 Dec: the % sits big on the right, coloured; screen readers hear "75% done today".
-    const score = within(who).getByTestId('buddy-score');
-    expect(score.textContent).toBe('75%today75% done today');
-    expect(score.getAttribute('data-tone')).toBe('mid');
-    expect(within(card).getByRole('link', { name: 'Check on them' }).getAttribute('href')).toBe('/community/family');
-  });
-
-  it('MY-BUDDY-1b: red below 50%, teal from 80%, a dash with no progress', async () => {
-    const { buddyTone } = await import('../../lib/buddy');
-    expect([buddyTone(0), buddyTone(49), buddyTone(50), buddyTone(79), buddyTone(80), buddyTone(100), buddyTone(null)])
-      .toEqual(['low', 'low', 'mid', 'mid', 'good', 'good', 'none']);
+    expect(who.textContent).toBe('AIAisha75% today');
+    expect(within(card).getByRole('link', { name: 'Check in' }).getAttribute('href')).toBe('/community/family');
   });
 
   it('MY-BUDDY-2: a voice note owed to the buddy is the action due now', async () => {
@@ -100,7 +96,7 @@ describe('MY-BUDDY: the rules', () => {
     expect(buddyAction(buddy, [late], heard, 'Africa/Lagos', Date.parse('2027-03-10T09:00:00Z')))
       .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Record voice note', to: '/today/item/n1' });
     // A note owed to someone else in the family isn't the buddy's.
-    expect(buddyAction(buddy, [{ ...owed, member_id: 'm2' }], null, 'Africa/Lagos').label).toBe('Check on them');
+    expect(buddyAction(buddy, [{ ...owed, member_id: 'm2' }], null, 'Africa/Lagos').label).toBe('Check in');
   });
 });
 

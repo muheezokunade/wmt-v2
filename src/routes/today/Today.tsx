@@ -361,7 +361,7 @@ export function Component() {
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
   const showPlan = () => {
     setWholePlan(true);
-    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   function tick(taskId: string, isDone: boolean) {
@@ -662,6 +662,9 @@ export function Component() {
         </section>
 
         {notice && <p className={s.notice} role="alert">{notice}</p>}
+
+        {/* B-01: what's due couldn't be read. Said out loud, or a deadline would pass unseen. */}
+        {(missItems.isError || overdue.isError) && <LoadError what="what’s due" reads={[missItems, overdue]} />}
 
         {/* UI audit finding 1: the way back to ticking, as one slim alert right above the list. */}
         {card && urgent && (
@@ -983,7 +986,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
     press.current.timer = null;
   };
   const time = onMore
-    ? <button type="button" className={`${s.when} ${s.whenEdit}`} aria-label={`${when}. When do you usually do ${title}?`} onClick={onMore}>{when}</button>
+    ? <button type="button" className={`${s.when} ${s.whenEdit}`} aria-label={`When do you usually do ${title}? ${when}`} onClick={onMore}>{when}</button>
     : <span className={s.when} aria-hidden="true">{when}</span>;
   return <>
     <div className={`${s.row} ${big ? s.big : ''}`}>
