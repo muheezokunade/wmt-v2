@@ -260,18 +260,21 @@ export function Reconnecting() {
         <button type="button" className={s.button} onClick={() => window.location.reload()}>
           Try again
         </button>
-        <button
-          type="button"
-          className={`${s.button} ${s.glassButton}`}
-          disabled={leaving}
-          onClick={async () => {
-            setLeaving(true);
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
-        >
-          {leaving ? 'Signing out…' : 'Sign out'}
-        </button>
+        {/* Not while offline: they couldn't sign back in, and ticks may still be waiting to be sent. */}
+        {(!offline || leaving) && (
+          <button
+            type="button"
+            className={`${s.button} ${s.glassButton}`}
+            disabled={leaving}
+            onClick={async () => {
+              setLeaving(true);
+              await signOut();
+              navigate('/signin', { replace: true });
+            }}
+          >
+            {leaving ? 'Signing out…' : 'Sign out'}
+          </button>
+        )}
       </div>
     </AuthScreen>
   );

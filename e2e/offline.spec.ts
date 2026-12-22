@@ -99,7 +99,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await context.setOffline(true);
     await page.goto('/today');
     await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible({ timeout: 3000 });
-    for (const name of ['Try again', 'Sign out']) expect((await page.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByRole('button', { name: 'Try again' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     // It stays: the reads that fail behind it don't turn it into "Something went wrong".
     await page.waitForTimeout(10_000);

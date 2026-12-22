@@ -377,9 +377,11 @@ describe('M-01: opening the app without a connection', () => {
     expect(await screen.findByRole('heading', { level: 1, name: "You're offline" })).toBeTruthy();
     expect(screen.getByText(/You're still signed in/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    // They couldn't sign back in, and ticks may still wait to be sent.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     online(true);
     expect(screen.getByRole('heading', { level: 1, name: 'Reconnecting…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     act(() => void vi.advanceTimersByTime(2000));
     expect(reload).toHaveBeenCalledTimes(1);
   });
