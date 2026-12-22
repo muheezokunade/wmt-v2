@@ -97,7 +97,7 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
   return (
     <div className={s.lastAction}>
       <div className={s.detailLabel}>INACTIVE</div>
-      <p className={s.detailLine}>Since {longDay(d.deactivated_at)}{d.by?.first_name ? `, by ${d.by.first_name}` : ''}: “{d.reason}”</p>
+      <p className={s.detailLine}>Away since {longDay(d.deactivated_at)}{d.by?.first_name ? `, by ${d.by.first_name}` : ''}: “{d.reason}”</p>
       {allowed
         ? <div style={{ marginTop: 12 }}><Button onClick={() => { clear(); setOpen(true); }}>Reactivate {m.first_name ?? 'member'}</Button></div>
         : <p className={s.muted}>Only the group&apos;s owner can bring an admin back.</p>}
@@ -116,8 +116,9 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
               <span>Back into {old.name} ({old.members.length} of 10)</span>
             </label>
           )}
-          {old && !room && <p className={s.itemLine}>{old.name}, the old family, is full now. Choose another in Families afterwards.</p>}
-          {old && <p className={s.itemLine}>The old buddy pair doesn&apos;t come back by itself. Pair {name} again here once the family has started.</p>}
+          {old && !room && <p className={s.itemLine}>{old.name}, the old family, is full now.</p>}
+          {!(old && room && toFamily) && <p className={s.itemLine}>{name} comes back with no family. Add them to one from Move family.</p>}
+          {old && room && toFamily && <p className={s.itemLine}>The old buddy pair doesn&apos;t come back by itself. Pair {name} again here once the family has started.</p>}
           {error && <p className={s.errors} role="alert">{error}</p>}
           <div style={{ marginTop: 14 }}>
             <Button block disabled={busy} onClick={() => void run(() => reactivateMember(spaceId, m.user_id, room && toFamily ? old.id : null), () => setOpen(false))}>

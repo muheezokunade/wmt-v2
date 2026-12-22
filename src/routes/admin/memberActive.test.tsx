@@ -89,13 +89,40 @@ describe('DEACTIVATE: Admin › Members', () => {
     renderApp('/admin/members', as('admin'));
     await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
     await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
-    expect(screen.getByText('Since 11 March 2027, by Muheez: “Asked for a break.”')).toBeTruthy();
+    expect(screen.getByText('Away since 11 March 2027, by Muheez: “Asked for a break.”')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Reactivate Ruqayyah' }));
     const sheet = screen.getByRole('dialog', { name: 'Bring Ruqayyah back?' });
     expect(sheet.textContent).toContain('days count from tomorrow');
     expect(within(sheet).getByRole<HTMLInputElement>('checkbox', { name: 'Back into Ihsan (9 of 10)' }).checked).toBe(true);
     await user.click(within(sheet).getByRole('button', { name: 'Reactivate' }));
     expect(deactivate.reactivateMember).toHaveBeenCalledWith(TEST_SPACE.id, 'r', 'f1');
+  });
+
+  it('without the old family, says they come back with none and where to add them', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', as('admin'));
+    await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
+    await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate Ruqayyah' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Bring Ruqayyah back?' }));
+    expect(sheet.getByText(/The old buddy pair doesn.t come back/)).toBeTruthy();
+    await user.click(sheet.getByRole('checkbox'));
+    expect(sheet.queryByText(/The old buddy pair/)).toBeNull();
+    expect(sheet.getByText('Ruqayyah comes back with no family. Add them to one from Move family.')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Reactivate' }));
+    expect(deactivate.reactivateMember).toHaveBeenCalledWith(TEST_SPACE.id, 'r', null);
+  });
+
+  it('shows no 7-day average for someone who is away', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', as('admin'));
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    expect(screen.getByText('7-DAY AVERAGE')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Inactive 1' }));
+    await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
+    expect(screen.queryByText('7-DAY AVERAGE')).toBeNull();
+    expect(screen.queryByText(/missed days? in 7/)).toBeNull();
+    expect(screen.getByText(/^Away since 11 March 2027/)).toBeTruthy();
   });
 
   it('doesn\'t offer the old family when it is full', async () => {
