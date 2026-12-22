@@ -76,7 +76,7 @@ export function AyahShare({ ayah, arabic, words, translation, credit, name, text
   return <CardSheet picture={picture} failed={result === 'failed'} onSaved={onSaved} onClose={onClose}
     choices={<div className={s.choices}>
       <SegmentedControl label="Where it’s going" options={sizes} value={size} onChange={(next) => { setSize(next); setArabicOnly(false); setNote(''); }} />
-      {wordCard && <SegmentedControl label="What’s on the card" value={layout} onChange={setLayout}
+      {wordCard && !tooLong && !arabicOnly && <SegmentedControl label="What’s on the card" value={layout} onChange={setLayout}
         options={[{ id: 'words', name: 'With word meanings' }, { id: 'plain', name: 'Ayah and translation' }]} />}
     </div>}
     instead={tooLong && <div className={s.tooLong}>
