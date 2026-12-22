@@ -32,9 +32,13 @@ describe('Qur’an practice', () => {
       focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
     }} /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Open the Mushaf' }).getAttribute('href')).toBe('/grow/quran/read');
-    expect(screen.getByText(/4-day practice streak/)).toBeTruthy();
-    // UX-GROW: Memorising names the next step.
-    expect(screen.getByText('Next: memorise more of Al-Mulk')).toBeTruthy();
+    // UX-GROW (Qur'an home board): where she is, the month against her goal, and the focus with its next verse.
+    expect(screen.getByText("Surah Al-An'am · 14 of 60 pages this month")).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Surah Al-Mulk' })).toBeTruthy();
+    expect(screen.getByText('12 of 30 verses · 4 days in a row')).toBeTruthy();
+    expect(screen.getByRole('img', { name: '40% memorised' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Practise verse 13' }).getAttribute('href')).toMatch(/^\/grow\/quran\/memorise/);
+    expect(screen.getByText('60 pages a month · Al-Mulk')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Log pages read elsewhere' }));
     const pages = screen.getByLabelText('Pages read today');
     await user.clear(pages);

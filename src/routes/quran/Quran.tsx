@@ -73,8 +73,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     <div className={s.body}>
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
         logs={quran.data.logs} space={quran.space} user={quran.user} />
-      <section className={`${s.block} ${s.lookCircle}`}>
-        <h2>Qur’an Circle</h2>
+      <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+      <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
         {circle && !browse ? <>
           {notLoaded(details) && <LoadError what="this circle" reads={[details]} />}
           {details.isPending && <p role="status">Loading the circle…</p>}

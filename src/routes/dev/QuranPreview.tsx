@@ -28,7 +28,8 @@ const details: CircleDetails = {
     { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null },
     { id: 'check-2', member_id: '0', checker_id: '1', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null },
   ],
-  meetings: [], notes: [],
+  // A meeting three days from whenever the preview is opened, so "Circle meeting" shows.
+  meetings: [{ id: 'm1', title: 'Circle meeting', starts_at: new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 3 * 86_400_000).toISOString(), quran_attendance: [] }], notes: [],
 };
 
 const logs: HifdhLog[] = [
@@ -143,11 +144,11 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place}
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
           week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
-        <section className={`${s.block} ${s.lookCircle}`}>
-          <h2>Qur’an Circle</h2>
+        <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+        <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
           <CircleWorkspace circle={circle}
             details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>
