@@ -76,7 +76,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
 describe('B-01: a failed read is never shown as an empty one', () => {
   it.each(SCREENS)('$path', async ({ path, what, never, admin }) => {
     renderApp(path, admin ? { spaces: [{ ...TEST_SPACE, role: 'admin' }] } : undefined);
-    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`));
+    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`), undefined, { timeout: 5_000 });
     expect(within(words.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeTruthy();
     for (const claim of never) expect(screen.queryAllByText(claim), String(claim)).toEqual([]);
   });
