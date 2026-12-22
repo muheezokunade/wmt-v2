@@ -71,7 +71,7 @@ export const secondHalf = [
   ['money-goals-open', L + 'grow/money/goals', [['open', 'Emergency fund'], ['open', 'Add a goal']]],
   ['money-goals-empty', L + 'grow/money/goals?state=empty'],
   ['money-zakat', L + 'grow/money/zakat'],
-  ['money-zakat-result', L + 'grow/money/zakat', [['fill', 'Savings to check (₦)', '5000000'], ['fill', 'Price per gram of silver (₦)', '1500'], ['fill', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
+  ['money-zakat-result', L + 'grow/money/zakat', [['fill', /^(How much have you saved\?|Savings to check \(₦\))$/, '5000000'], ['fill', /^(Today’s price for 1|Price per) gram of silver/, '1500'], ['fill if shown', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
   // Leave and grace, missed days, donations, certificates, seasons, story, feed
   ['grace', L + 'grace'],
   ['grace-pick', L + 'grace', [['click', 'button', 'Take a leave day']]],
@@ -166,6 +166,8 @@ export async function runSteps(page, steps = []) {
     if (kind === 'click') await page.getByRole(a, { name: b }).first().click({ timeout: 5000 });
     else if (kind === 'open') await page.locator('details:not([open]) > summary', { hasText: a }).first().click({ timeout: 5000 });
     else if (kind === 'fill') await page.locator('input, select, textarea').and(page.getByLabel(a)).first().fill(b, { timeout: 5000 });
+    // A field one side of the comparison no longer has.
+    else if (kind === 'fill if shown') { if (await page.getByLabel(a).count()) await runSteps(page, [['fill', a, b]]); }
     else throw new Error('Unknown step ' + kind);
   }
   if (steps.length) await page.waitForTimeout(250);
