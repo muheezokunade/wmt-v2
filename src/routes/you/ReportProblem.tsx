@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
+import { screenName } from '../../app/screenName';
 import { lastScreen, problemMessage, reportProblem } from '../../lib/problems';
 import s from './You.module.css';
 import look from './Account.module.css';
@@ -66,7 +67,7 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
             onChange={(e) => setMessage(e.target.value)}
           />
           <p className={s.help}>
-            {screen ? `We'll add the screen you were on (${screen}), ` : "We'll add "}the app version and the time. Nothing else.
+            {screen ? `We'll add the screen you were on (${screenName(screen)}), ` : "We'll add "}the app version and the time. Nothing else.
           </p>
           {error && (
             <p className={s.error} role="alert">

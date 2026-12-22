@@ -2,6 +2,7 @@ import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, SubHeader } from '../../components/ui';
+import { screenName } from '../../app/screenName';
 import { useSpace } from '../../app/space';
 import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
 import s from './Admin.module.css';
@@ -77,9 +78,13 @@ export function Component() {
             <li key={r.id} className={s.tile}>
               <p className={s.itemName}>{r.member?.first_name ?? 'A member'} · {when(r.created_at)}</p>
               <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
-              <p className={s.itemLine}>
-                {r.screen ? `Screen ${r.screen}` : 'No screen'} · Version {r.app_version ?? 'unknown'}
-              </p>
+              {r.screen && <p className={s.itemLine}>On: {screenName(r.screen)}</p>}
+              <details className={s.quiet}>
+                <summary>Details</summary>
+                <p className={s.itemLine} style={{ overflowWrap: 'anywhere' }}>
+                  For whoever fixes it: {r.screen ? `page ${r.screen}, ` : ''}app version {r.app_version ?? 'not known'}
+                </p>
+              </details>
               <div style={{ marginTop: 10 }}>
                 <Button variant="secondary" disabled={busy === r.id} onClick={() => void mark(r, !r.handled_at)}>
                   {r.handled_at ? 'Move back to look at' : 'Mark handled'}

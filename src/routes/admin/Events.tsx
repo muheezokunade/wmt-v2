@@ -45,7 +45,7 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
         </span>
       </div>
       <p className={s.cardLine}>{eventWhen(event.starts_at)}</p>
-      <p className={s.cardLine}><strong>{event.count}</strong> registered · <a href={'/events/' + event.key}>/events/{event.key}</a></p>
+      <p className={s.cardLine}><strong>{event.count}</strong> registered{event.published ? <> · <a className={s.publicPage} href={'/events/' + event.key} aria-label={`View public page: ${event.title}`}>View public page</a></> : ' · No public page until you publish it'}</p>
       {error && <p role="alert" className={s.error}>{error}</p>}
       <div className={s.cardActions}>
         <Button variant="secondary" onClick={onEdit} disabled={busy}>Edit</Button>
