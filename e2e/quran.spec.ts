@@ -7,16 +7,16 @@ test('Qur’an preview logs pages and opens the revision bank without sideways s
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   await page.goto('/dev/quran');
-  // UI audit finding 38: the hero shows the page number alone, with "PAGE · JUZ …" as its label.
-  const khatm = page.getByRole('region', { name: /^PAGE · JUZ \d+ OF 30$/ });
+  // UI audit finding 38: the hero shows the page number, with "YOUR KHATM · JUZ …" as its label.
+  const khatm = page.getByRole('region', { name: /^YOUR KHATM · JUZ \d+ OF 30$/ });
   await expect(khatm).toContainText('134');
-  await page.getByRole('button', { name: 'Log today’s pages' }).click();
+  await page.getByRole('button', { name: 'Log pages read elsewhere' }).click();
   await page.getByLabel('Pages read today', { exact: true }).fill('2');
   await page.getByRole('button', { name: 'Save pages' }).click();
   await expect(khatm).toContainText('136');
-  await expect(page.getByRole('heading', { name: 'Qur’an Circle' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your Qur’an circle' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Revision bank' }).click();
+  await page.getByRole('link', { name: /^Revision/ }).click();
   await expect(page.getByText('Al-Mulk 10–12', { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back' }).click();
@@ -33,7 +33,7 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   await page.goto('/dev/quran');
-  await page.getByRole('link', { name: 'Open Mushaf' }).click();
+  await page.getByRole('link', { name: 'Open the Mushaf' }).click();
   await expect(page.getByText(/^(.+ · Juz 30 · Page 604|Pages 603–604 of 604( · Juz 30)?)$/) /* 603|604 is the spread on wide screens */).toBeVisible();
   await expect(page.locator('[dir="rtl"][translate="no"]').first()).toBeVisible();
   // On wide screens page 604 shows with 603 beside it (an even page's spread); check 604 itself.
