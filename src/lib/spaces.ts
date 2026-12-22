@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
+import { addressSlug, lastSpaceId, rememberSpace } from './lastSpace';
 import { clearFriendCode, readFriendCode } from './friendCode';
 import { supabase } from './supabase';
 
@@ -79,26 +80,7 @@ export async function joinSpace(code: string): Promise<string> {
   return data as string;
 }
 
-const LAST_SPACE_KEY = 'wmt.space';
-
-/** The app opens the Space the member used last (01 Engineering Design 5.2). */
-export function lastSpaceId(): string | null {
-  try {
-    return window.localStorage.getItem(LAST_SPACE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function rememberSpace(spaceId: string): void {
-  try {
-    window.localStorage.setItem(LAST_SPACE_KEY, spaceId);
-  } catch {
-    // Private window: the app falls back to the member's first Space.
-  }
-}
-
-const spaceHostsOn = import.meta.env.VITE_SPACE_HOSTS === 'true';
+export { addressSlug, lastSpaceId, rememberSpace };
 
 /**
  * Where to open another Space. On a Space's own address that Space's address (the app's own if that name has no
@@ -109,9 +91,6 @@ export function otherSpaceUrl(other: Pick<MySpace, 'slug'>, path = '/today', onA
   const host = `${other.slug}.${SPACE_DOMAIN}`;
   return `https://${spaceSlugFromHost(host) ? host : APP_HOST}${path}`;
 }
-
-/** MT-08: the Space this address is for, or null on the app's own address and while Space addresses are off. */
-export const addressSlug = (hostname = window.location.hostname, on = spaceHostsOn): string | null => (on ? spaceSlugFromHost(hostname) : null);
 
 /**
  * On a Space's own address: that Space, or none if the member isn't in it (never another one under its name).
