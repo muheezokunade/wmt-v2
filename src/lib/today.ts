@@ -21,6 +21,8 @@ export type DayTask = {
 };
 export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
+/** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
+export type MissedReason = 'overdue' | 'must' | 'under';
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
 
 export type MyDay = {
@@ -30,7 +32,7 @@ export type MyDay = {
   time_zone: string;
   standard_pct: number;
   tasks: DayTask[];
-  result: { status: DayStatus; pct: number } | null;
+  result: { status: DayStatus; pct: number; reason?: MissedReason | null } | null;
   yesterday: { status: DayStatus; pct: number } | null;
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
@@ -171,6 +173,13 @@ export function score(done: number, total: number, standard: number, mustLeft = 
   const met = total > 0 && !mustOpen && done * 100 >= standard * total;
   const need = Math.max(0, Math.ceil((standard * total) / 100) - done);
   return { pct, perfect, met, need, mustOpen };
+}
+
+/** MISS-REASON: a closed missed day, with the close's own reason. Without one (an older read), only what the % shows. */
+export function missedLine(result: { pct: number; reason?: MissedReason | null }, standard: number): string {
+  if (result.reason === 'overdue') return 'Something overdue: a missed day.';
+  if (result.reason === 'must') return 'A MUST not done: a missed day.';
+  return result.reason === 'under' || result.pct < standard ? `Under ${standard}%: a missed day.` : 'A missed day.';
 }
 
 /** A real Space id (uuid). The /dev previews use made-up ids like 'dev-space', which the API refuses (400). */
