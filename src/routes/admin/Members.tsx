@@ -407,15 +407,20 @@ function MemberDetail({
         </span>
       </div>
 
-      <div className={s.detailLabel} style={{ marginTop: 18 }}>
-        7-DAY AVERAGE
-      </div>
-      <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
-      <p className={s.detailLine} style={{ marginTop: 0 }}>
-        {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
-        {m.blocked ? " · ticking blocked" : ""}
-        {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
-      </p>
+      {/* DEACTIVATE: nothing counts while they're away, so there is no average to show. */}
+      {m.membership_status !== "deactivated" && (
+        <>
+          <div className={s.detailLabel} style={{ marginTop: 18 }}>
+            7-DAY AVERAGE
+          </div>
+          <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
+          <p className={s.detailLine} style={{ marginTop: 0 }}>
+            {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
+            {m.blocked ? " · ticking blocked" : ""}
+            {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
+          </p>
+        </>
+      )}
 
       <dl className={s.facts}>
         <dt>Role</dt>
