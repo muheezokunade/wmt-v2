@@ -36,6 +36,17 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');
 
+    // Both of us missed: mine is a card under the list, theirs is on their card. Overdue, theirs is asked for at the top only.
+    await page.goto('/dev/today?missed=both');
+    await expect(page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
+    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    await page.goto('/dev/today?overdue=buddy');
+    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveCount(1);
+    await expect(card.getByText(/^Missed \w{3} \d+ \w{3}$/)).toBeVisible();
+    const [face, box] = [(await card.locator('[data-missed] > span').first().boundingBox())!, (await card.boundingBox())!];
+    expect(face.x - box.x, 'their ring stays on the left').toBeLessThan(24);
+    await noAxeFailures(page, 'today with an overdue note to my buddy');
+
     await page.goto('/dev/today?heard');
     await expect(card.getByText('On track · 90% today')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your buddy' }).getByRole('link', { name: 'Listen' })).toHaveAttribute('href', '/today/item/dev-heard');

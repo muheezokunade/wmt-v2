@@ -28,7 +28,12 @@
 
 .stats { margin: 16px 0 0; display: flex; flex-wrap: wrap; justify-content: center; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--look-on-sky-muted, var(--ink-soft)); }
 .stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.stats > span + span::before { content: '·'; margin: 0 7px 0 11px; }
+.stats > span:not(:last-child)::after { content: '·'; margin: 0 11px 0 7px; }
+/* No room for three: the belt has a line of its own, and no dot is left hanging. */
+@media (max-width: 350px) {
+  .stats > span:last-child { flex: 1 0 100%; justify-content: center; }
+  .stats > span:nth-last-child(2)::after { content: none; }
+}
 .stats b { color: var(--ink); font-weight: 700; }
 /* The belt as a small belt, with an edge so White doesn't read as an empty box. */
 .beltDot { width: 16px; height: 8px; margin-right: 4px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
@@ -131,7 +136,7 @@ p.foot { padding: 11px 16px; }
 .card { display: grid; gap: 12px; padding: 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
 .cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.cardActions > * { padding-inline: 8px; }
+.cardActions > * { padding-inline: 8px; text-align: center; }
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
 /* D-21: "I slept off" goes under the two buttons, full width. */
 .cardActions > :nth-child(3) { grid-column: 1 / -1; }
