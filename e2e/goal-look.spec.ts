@@ -112,3 +112,34 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+test('UX-GOALS: the goal’s box fits its words again once our font has loaded, and when the screen narrows', async ({ page }) => {
+  // Our font arrives late: the words are first set, and measured, in the phone's own.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/*.woff2*', async (route) => {
+    if (route.request().resourceType() === 'font') await held;
+    await route.continue();
+  });
+  await page.goto('/dev/goals/new', { waitUntil: 'domcontentloaded' });
+  const why = page.getByRole('textbox', { name: /Why it matters/ });
+  await why.fill('Finish memorising with tajwid and revise every page with my teacher before Ramadan begins, in shaa Allaah. '.repeat(4));
+  const fits = () => why.evaluate((el) => {
+    const shown = el.getBoundingClientRect().height;
+    const probe = el.cloneNode() as HTMLTextAreaElement;
+    probe.value = (el as HTMLTextAreaElement).value;
+    probe.style.cssText = `width:${el.offsetWidth}px;height:0;min-height:0;position:absolute;field-sizing:fixed`;
+    el.after(probe);
+    const needed = probe.scrollHeight;
+    probe.remove();
+    return Math.abs(shown - needed) <= 1;
+  });
+  expect(await fits()).toBe(true);
+  // The late font is wider or narrower than the phone's own; make sure the lines really change.
+  await page.addStyleTag({ content: 'textarea { letter-spacing: .5px; }' });
+  release();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(fits).toBe(true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect.poll(fits).toBe(true);
+});
