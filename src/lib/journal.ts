@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { pendingEntries } from './journalQueue';
+import { offlineOn, openOffline } from './offline';
 import { supabase } from './supabase';
 import { taskWhen } from './today';
 
@@ -110,8 +111,11 @@ export function useClosedToday(spaceId: string, userId: string | null, day: stri
   return useQuery({
     queryKey: ['journal-closed', spaceId, userId, day],
     enabled: Boolean(userId && day) && enabled,
+    // OFFLINE-1: the phone may know, without a connection.
+    ...(offlineOn && { networkMode: 'offlineFirst' as const }),
     queryFn: async () => {
-      if (pendingEntries(userId as string).some((e) => e.space_id === spaceId && e.day === day)) return true;
+      if (offlineOn && (await (await openOffline(userId as string)).store.isClosed(spaceId, day as string))) return true;
+      if (!offlineOn && pendingEntries(userId as string).some((e) => e.space_id === spaceId && e.day === day)) return true;
       const { count, error } = await supabase()
         .from('journal_entries')
         .select('id', { count: 'exact', head: true })

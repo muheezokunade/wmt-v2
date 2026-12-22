@@ -71,6 +71,9 @@ export type AddOptions = {
   now?: Date;
 };
 
+/** A tap, as it was the moment it was made (madeTick in oldQueues.ts). `onPhone`: written down already, in that moment. */
+export type MadeTick = { send: TickSend; onPhone: boolean };
+
 // Saved copies of server data ----------------------------------------------------------------------------------------
 
 /**
@@ -98,7 +101,8 @@ export interface MemberStore {
   readonly memberId: string;
 
   // The member's own work
-  addTick(spaceId: string, tick: { taskId: string; day: string; done: boolean }, options?: AddOptions): Promise<Added<TickSend>>;
+  /** `made`: this tap was written down before the store was there (Today does). Without it, that happens here, before anything is waited for. */
+  addTick(spaceId: string, tick: { taskId: string; day: string; done: boolean }, options?: AddOptions & { made?: MadeTick }): Promise<Added<TickSend>>;
   /** One entry per Space and day: a later one replaces it, even while the earlier one is being sent. */
   addEntry(entry: Omit<JournalEntry, 'client_id'> & { client_id?: string }, options?: AddOptions): Promise<Added<EntrySend>>;
 

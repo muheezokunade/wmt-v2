@@ -15,7 +15,7 @@ const vite = await createServer({
   configFile: false,
   logLevel: 'error',
   cacheDir: join(tmpdir(), 'wmt-offline-check-vite'),
-  define: { 'import.meta.env.VITE_SUPABASE_URL': 'location.origin', 'import.meta.env.VITE_SUPABASE_ANON_KEY': '"public"' },
+  define: { 'import.meta.env.VITE_OFFLINE': '"true"', 'import.meta.env.VITE_SUPABASE_URL': 'location.origin', 'import.meta.env.VITE_SUPABASE_ANON_KEY': '"public"' },
   optimizeDeps: { include: ['@supabase/supabase-js', '@tanstack/react-query'], entries: [] },
   server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
   plugins: [{

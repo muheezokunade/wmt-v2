@@ -1,6 +1,6 @@
 // The page that proof.mjs drives. It uses the real store, sender and transport, and the real old queues.
-import type { JournalEntry } from '../../src/lib/journal';
-import { TIDY_MS } from '../../src/lib/offline/oldQueues';
+import { queueEntry } from '../../src/lib/journalQueue';
+import { madeTick, TIDY_MS } from '../../src/lib/offline/oldQueues';
 import { createSender } from '../../src/lib/offline/sender';
 import { openQueueStore } from '../../src/lib/offline/store';
 import { toServer } from '../../src/lib/offline/transport';
@@ -53,18 +53,6 @@ const inLocalStorage = (...names: string[]) => Object.entries(localStorage).some
 const signIn = (member: string, session: number) =>
   localStorage.setItem('wmt-auth', JSON.stringify({ access_token: `token.${member}~${session}`, refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: Math.floor(Date.now() / 1000) + 1e6, user: { id: member } }));
 
-/**
- * The old journal queue as JOURNAL-OWNER leaves it: each entry says whose it is, one per member, Space and day. (Before
- * that, a second member's entry took the place of the first one's. Offline only goes on after it.)
- */
-function queueEntry(member: string, entry: Omit<JournalEntry, 'client_id'>) {
-  const slot = 'wmt.pending-journal.v1';
-  const list = JSON.parse(localStorage.getItem(slot) ?? '[]') as Array<JournalEntry & { user_id: string }>;
-  const same = list.find((e) => e.user_id === member && e.space_id === entry.space_id && e.day === entry.day);
-  const full = { ...entry, client_id: same?.client_id ?? crypto.randomUUID(), user_id: member };
-  localStorage.setItem(slot, JSON.stringify([...list.filter((e) => e !== same), full]));
-}
-
 /** An older version of the app, which only knows the old queue, leaves something behind. */
 async function before({ member, session, seed, ops, spaces, days }: Run) {
   const chance = random(seed);
@@ -110,10 +98,11 @@ async function run({ member, session, tab, seed, ops, faults, spaces, days }: Ru
       const taskId = `${member}|tab${tab}-${Math.floor(chance() * 12)}|${chance() < 0.1 ? 'locked' : 'open'}`;
       const done = chance() < 0.6;
       note({ op, member, kind: 'tick', slot: `${taskId}|${day}`, value: done, step: 'begun' });
-      adding = store.addTick(space, { taskId, day, done }).then((a) => {
-        note({ op, step: 'named', id: a.send.id });
-        return a;
-      });
+      // As Today does it. From this moment on it's a promise: the page may go before the store has done anything.
+      const made = madeTick(member, space, { taskId, day, done });
+      note({ op, step: 'named', id: made.send.id });
+      if (made.onPhone) note({ op, step: 'kept', on: 'phone', old: true });
+      adding = store.addTick(space, { taskId, day, done }, { made });
     } else {
       note({ op, member, kind: 'entry', slot: `${member}|${space}|${day}`, value: op, step: 'begun' });
       adding = store.addEntry({ space_id: space, day, mood: 3, gratitude: '', reflection: op, prompt: '', share_with: [] });

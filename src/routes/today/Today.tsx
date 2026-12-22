@@ -22,6 +22,8 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
+import { offlineOn } from '../../lib/offline';
+import { usePhoneTicks } from '../../lib/offline/usePhoneTicks';
 import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
@@ -200,8 +202,40 @@ export function Component() {
     void queryClient.invalidateQueries({ queryKey: overdueKey(space.id, userId) });
   }, [queryClient, space.id, userId]);
 
+  /** Why the server didn't take a tick, in words. */
+  const sayRefused = useCallback(async (reasons: string[]) => {
+    if (!userId) return;
+    // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
+    const paused = reasons.includes('space_paused');
+    if (paused) void queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
+    const blockedTick = !paused && reasons.includes('ticking_blocked');
+    // OVERDUE-UX: name what refused it, read afresh by the server's own rule.
+    let owed: Awaited<ReturnType<typeof fetchOverdue>> = [];
+    if (blockedTick) {
+      try {
+        owed = await queryClient.fetchQuery({ queryKey: overdueKey(space.id, userId), queryFn: () => fetchOverdue(space.id), staleTime: 0 });
+      } catch {
+        // The general words below still say why.
+      }
+    }
+    setNotice(
+      paused
+        ? "A tick wasn't saved: that group is paused, and days don't count while it is."
+        : blockedTick
+        ? blockedNotice(owed)
+        : reasons.includes('day_locked') || reasons.includes('too_old')
+          ? "A tick wasn't saved: that day had already locked."
+          : "A tick wasn't saved: that action isn't on that day any more.",
+    );
+  }, [queryClient, space.id, userId]);
+
+  // OFFLINE-1: with it on, the ticks are in the phone's store, and it sends them (null with it off).
+  const phone = usePhoneTicks(space.id, userId, data?.day ?? null, query.dataUpdatedAt, (reasons) => void sayRefused(reasons));
+  const phoneFlush = phone?.flush;
+
   const flush = useCallback(async () => {
     if (!userId) return;
+    if (phoneFlush) return phoneFlush();
     const key = myDayKey(space.id, userId);
     const result = await flushTicks(userId, Date.now(), async (sent) => {
       // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
@@ -212,37 +246,15 @@ export function Component() {
         d && d.day === sent.day ? { ...d, tasks: d.tasks.map(mark), bonus: d.bonus?.map(mark) } : d,
       );
     });
-    if (result.refused.length) {
-      // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
-      const paused = result.refused.some((r) => r.reason === 'space_paused');
-      if (paused) void queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
-      const blockedTick = !paused && result.refused.some((r) => r.reason === 'ticking_blocked');
-      // OVERDUE-UX: name what refused it, read afresh by the server's own rule.
-      let owed: Awaited<ReturnType<typeof fetchOverdue>> = [];
-      if (blockedTick) {
-        try {
-          owed = await queryClient.fetchQuery({ queryKey: overdueKey(space.id, userId), queryFn: () => fetchOverdue(space.id), staleTime: 0 });
-        } catch {
-          // The general words below still say why.
-        }
-      }
-      setNotice(
-        paused
-          ? "A tick wasn't saved: that group is paused, and days don't count while it is."
-          : blockedTick
-          ? blockedNotice(owed)
-          : result.refused.some((r) => r.reason === 'day_locked')
-            ? "A tick wasn't saved: that day had already locked."
-            : "A tick wasn't saved: that action isn't on that day any more.",
-      );
-    }
+    if (result.refused.length) await sayRefused(result.refused.map((r) => r.reason));
     if (result.sent || result.refused.length) refresh();
     // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
     setVersion((v) => v + 1);
-  }, [queryClient, refresh, space.id, userId]);
+  }, [queryClient, refresh, sayRefused, phoneFlush, space.id, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
   useEffect(() => {
+    if (offlineOn) return undefined; // The store's own sender does (lib/offline/run.ts).
     void flush();
     const onVisible = () => document.visibilityState === 'visible' && void flush();
     window.addEventListener('online', flush);
@@ -269,10 +281,10 @@ export function Component() {
     }
   }, [data, locked, lockAt, now, refresh]);
 
-  const pending = data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>();
+  const pending = phone?.pending ?? (data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>());
   // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
   // for an update: that would lose them.
-  const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
+  const unsaved = phone?.unsaved ?? (data && userId ? unsavedFor(userId, data.day) : new Set<string>());
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
@@ -344,6 +356,7 @@ export function Component() {
   function tick(taskId: string, isDone: boolean) {
     if (!userId || !data || locked || blocked) return;
     setNotice(null);
+    if (phone) return phone.tick(taskId, !isDone);
     queueTick({ userId, taskId, day: data.day, done: !isDone });
     setVersion((v) => v + 1);
     void flush();
