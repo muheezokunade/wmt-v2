@@ -39,6 +39,9 @@ begin
   v_request := public.request_extension('donation', 'd20e0000-0000-4000-8000-000000000001', 'My salary comes in on Friday.');
   perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform public.decide_extension(v_request, true, v_today + 6, 'Thank you for asking early.');
+  -- Between 11:30pm and 5am Lagos the answer waits for the end of quiet hours, so a run at night found no notification
+  -- to open. The test is about the answer, not the hour: it's in the inbox now, as in the day.
+  update public.notifications set send_after = now() where user_id = v_user and title = 'You have more time';
 end $$;
 commit;
 select 'The more-time test member has four donations, one already given more time' as done;
