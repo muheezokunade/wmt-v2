@@ -52,7 +52,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'one');
     await page.goto('/dev/medals?none');
     await expect(page.getByText('360 XP to go', { exact: true })).toBeVisible();
-    await expect(page.getByText('18 days to go', { exact: true })).toBeVisible();
+    await expect(page.getByText('12 of 30 days in a row', { exact: true })).toBeVisible(); // N-87: streaks say how far along
     await checkScreen(page, testInfo, seen, `medals-none-${look}`, 'Medals');
     await noAxeFailures(page, 'none');
   });

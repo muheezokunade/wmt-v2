@@ -169,12 +169,12 @@ export function totalsByMonth(xp: LedgerRow[], coins: LedgerRow[]): MonthTotals[
 /** The key a correction settles: day:2027-03-10:c2 → day:2027-03-10. */
 export const baseKey = (key: string) => key.replace(/(:[cf]\d+)+$/, '');
 
-export type CoinKind = 'day' | 'buddy' | 'bail' | 'pardon' | 'shop' | 'old' | 'other';
+export type CoinKind = 'day' | 'buddy' | 'bail' | 'pardon' | 'shop' | 'invite' | 'old' | 'other';
 export type CoinEntry = { key: string; kind: CoinKind; amount: number; day: string; month: string; reason: string | null };
 
 const kindOf = (key: string): CoinKind => {
   const p = key.split(':')[0];
-  if (p === 'day' || p === 'buddy' || p === 'bail' || p === 'pardon' || p === 'shop') return p;
+  if (p === 'day' || p === 'buddy' || p === 'bail' || p === 'pardon' || p === 'shop' || p === 'invite') return p;
   if (p === 'legacy') return 'old';
   return 'other';
 };
@@ -211,24 +211,45 @@ export function memberReason(reason: string | null | undefined): string | null {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
+const dayLine = (amount: number) => (amount === 3 ? 'A perfect day' : amount === 1 ? 'A day on track' : 'Your day');
+
+/**
+ * N-84, N-101: every line says what the coins were for, in the words the earn list and Grace use: "A day on track",
+ * "A perfect day", "Your buddy's perfect day", "A friend you invited joined"; a bail-out is "Coins used for a missed
+ * day" (Grace's "Use coins instead"). A moved day's "daily check-in" reads as the day it was.
+ */
 export function coinLine(e: CoinEntry): string {
   switch (e.kind) {
-    case 'day': return e.amount === 3 ? 'A perfect day' : e.amount === 1 ? 'A day on track' : 'Your day';
+    case 'day': return dayLine(e.amount);
     case 'buddy': return 'Your buddy’s perfect day';
-    case 'bail': return e.amount < 0 ? 'Bail-out for a missed day' : 'Bail-out refunded';
+    case 'bail': return e.amount < 0 ? 'Coins used for a missed day' : 'Coins back for a missed day';
     case 'pardon': return e.amount < 0 ? 'Stood in for your buddy’s pardon' : 'Pardon coins back';
     case 'shop': return e.amount < 0 ? 'Coin shop reward' : 'Coin shop, returned';
-    case 'old': return memberReason(e.reason) ?? 'Coins from your history';
-    default: return e.amount < 0 ? 'Coins spent' : 'Coins earned';
+    case 'invite': return e.amount > 0 ? 'A friend you invited joined' : 'Your friend’s payment was refunded';
+    case 'old': return /^(old app:\s*)?daily check-?in$/i.test((e.reason ?? '').trim()) ? dayLine(e.amount) : memberReason(e.reason) ?? 'Coins from your history';
+    default: return memberReason(e.reason) ?? (e.amount < 0 ? 'Coins spent' : 'Coins earned');
   }
 }
 
-export type CalendarMonth = { month: string; lead: number; days: Array<{ day: string; mark: Mark | null }> };
+/**
+ * A calendar cell. `mark` is the closed day's; `uncounted` is a past day since she joined with no closed day on record
+ * (M-46: the hero counts only closed days, so these show as "Not counted"); `today` is the day still open.
+ * `closing` is yesterday with nothing closed yet: days close in a run every 15 minutes after the 11pm lock, so just
+ * after midnight it isn't closed yet, and isn't "Not counted" either (Reviewer, #748).
+ */
+export type CalendarCell = { day: string; mark: Mark | null; uncounted: boolean; today: boolean; closing: boolean };
+export type CalendarMonth = { month: string; lead: number; days: CalendarCell[] };
 
-/** Month grids, newest first, from her first day to her last closed day. lead = blank cells before the 1st (Monday first). */
-export function calendarOf(days: HistoryDay[], sleptOff: string[]): CalendarMonth[] {
-  const first = days[0]?.day; const last = days[days.length - 1]?.day;
-  if (!first || !last) return [];
+/**
+ * Month grids, newest first, from her first day to today (or her last closed day, if that's later).
+ * lead = blank cells before the 1st (Monday first).
+ */
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+export function calendarOf(days: HistoryDay[], sleptOff: string[], today?: string): CalendarMonth[] {
+  const first = days[0]?.day; const lastClosed = days[days.length - 1]?.day;
+  if (!first || !lastClosed) return [];
+  const last = today && today > lastClosed ? today : lastClosed;
   const slept = new Set(sleptOff);
   const marks = new Map(days.map((d) => [d.day, markOf(d.status, slept.has(d.day))] as const));
   const out: CalendarMonth[] = [];
@@ -237,9 +258,12 @@ export function calendarOf(days: HistoryDay[], sleptOff: string[]): CalendarMont
   while (y < endY || (y === endY && m <= endM)) {
     const month = `${y}-${String(m).padStart(2, '0')}`;
     const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const cells = Array.from({ length }, (_, i) => {
+    const cells = Array.from({ length }, (_, i): CalendarCell => {
       const day = `${month}-${String(i + 1).padStart(2, '0')}`;
-      return { day, mark: marks.get(day) ?? null };
+      const mark = marks.get(day) ?? null;
+      const isToday = day === today;
+      const closing = !mark && Boolean(today) && day === dayBefore(today as string);
+      return { day, mark, today: isToday, closing, uncounted: !mark && !isToday && !closing && day > first && day <= last && (!today || day < today) };
     });
     out.push({ month, lead: weekdayOf(`${month}-01`), days: cells });
     m += 1; if (m > 12) { m = 1; y += 1; }

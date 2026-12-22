@@ -17,7 +17,7 @@ test('missed-day donation periods, history, and proof fit the viewport', async (
   await expect(page.getByText(/Confirmed · Proof sent/)).toBeVisible();
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('link', { name: 'Mark as paid' }).click();
+  await page.getByRole('link', { name: 'I’ve paid: add proof' }).click();
   await expect(page.getByRole('heading', { name: 'Upload the proof' })).toBeVisible();
   expect(await fits()).toBe(true);
   expect(errors).toEqual([]);

@@ -211,8 +211,8 @@ export function Component() {
               <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
             </div>
           )}
-          {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
-          {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
+          {platform && <Row title="All groups" subline="Every group on WMT: prices, pausing" to="/admin/platform" />}
+          {ownerSettings && <Row title="Group settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && (
             <Row
               title="Members"
@@ -221,7 +221,7 @@ export function Component() {
             />
           )}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
@@ -229,7 +229,7 @@ export function Component() {
             <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
               value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
           )}
-          {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}

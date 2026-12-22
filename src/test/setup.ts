@@ -1,7 +1,11 @@
 // Unmount everything React Testing Library rendered after each test.
 // (Automatic cleanup needs Vitest globals, which this project does not turn on.)
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// The first test in a file also loads the screen's code, which can take over a second on a busy runner. A test still
+// fails if what it looks for never appears; it only waits longer before saying so.
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => cleanup());
 

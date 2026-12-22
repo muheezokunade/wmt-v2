@@ -1,15 +1,41 @@
 import { notLoaded } from '../../lib/loaded';
 import { LoadError, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { sleptOffDayName, useSleptOffUses } from '../../lib/sleptOff';
+import { sleptOffDayName, sleptOffOutcome, useSleptOffUses, type SleptOffUse } from '../../lib/sleptOff';
+import { formatDateTimeIn, formatTimeIn } from '../../lib/time';
 import s from './Admin.module.css';
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }).format(new Date(iso));
+const sameDay = (a: string, b: string, timeZone: string) => {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone });
+  return day.format(new Date(a)) === day.format(new Date(b));
+};
+const OUTCOME = {
+  on_track: { text: 'Now on track', tone: s.chipGood },
+  open: { text: 'Still open', tone: s.chipWarn },
+  missed: { text: 'Still missed', tone: s.chipQuiet },
+} as const;
+
+/** P-45: one use: who, which day, when, and what came of it, on the member's own clock. */
+function Use({ use }: { use: SleptOffUse }) {
+  const outcome = sleptOffOutcome(use);
+  const until = new Date(use.open_until);
+  return (
+    <li className={`${s.item} ${s.itemStill}`}>
+      <span className={s.itemBody}>
+        <span className={s.itemName}>{use.first_name ?? 'A member'} reopened <span style={{ whiteSpace: 'nowrap' }}>{sleptOffDayName(use.day)}</span></span>
+        <span className={`${s.itemLine} ${s.dotted}`}>
+          <span>Used {formatDateTimeIn(new Date(use.used_at), use.time_zone)}</span>{' '}
+          <span>Open until {sameDay(use.used_at, use.open_until, use.time_zone) ? formatTimeIn(until, use.time_zone) : formatDateTimeIn(until, use.time_zone)}</span>
+        </span>
+      </span>
+      {outcome && <span className={`${s.status} ${OUTCOME[outcome].tone}`}>{OUTCOME[outcome].text}</span>}
+    </li>
+  );
+}
 
 /**
  * /admin/slept-off (D-21): every "I slept off" in the Space, newest first: who, the missed day it
- * reopened and when they used it. Each use is also in the audit log. Members get one a month.
+ * reopened, when they used it and what came of it. Each use is also in the audit log. Members get one a month.
  */
 export function Component() {
   const space = useSpace();
@@ -19,9 +45,9 @@ export function Component() {
   if (!allowed) {
     return (
       <>
-        <SubHeader title="I slept off" backTo="/you" />
+        <SubHeader title="Slept-off days" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can see who used I slept off.
+          Only the group owner and admins can see who used I slept off.
         </p>
       </>
     );
@@ -30,21 +56,12 @@ export function Component() {
   const list = uses.data ?? [];
   return (
     <>
-      <SubHeader title="I slept off" subline="One a month: a missed day reopened to tick" backTo="/you" />
+      <SubHeader title="Slept-off days" subline="Once a month a member can reopen a missed day they slept through." backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
         {uses.isPending && <p className={s.empty}>Loading…</p>}
         {notLoaded(uses) && <LoadError what="the list" reads={[uses]} />}
-        {uses.data?.length === 0 && <p className={s.empty}>Nobody has used I slept off yet.</p>}
-        <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
-          {list.map((u) => (
-            <li key={u.id} className={s.tile}>
-              <p className={s.itemName}>
-                {u.first_name ?? 'A member'} · {sleptOffDayName(u.day)}
-              </p>
-              <p className={s.itemLine}>Used {when(u.used_at)} · open until {when(u.open_until)}</p>
-            </li>
-          ))}
-        </ul>
+        {uses.data?.length === 0 && <p className={s.empty}>Nobody has used it yet. When a member does, you&apos;ll see who, which day and when here. Nothing for you to approve.</p>}
+        {list.length > 0 && <ul className={`${s.lookList} ${s.plainList}`}>{list.map((u) => <Use key={u.id} use={u} />)}</ul>}
       </div>
     </>
   );
