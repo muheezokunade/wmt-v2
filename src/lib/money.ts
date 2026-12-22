@@ -29,7 +29,14 @@ export function naira(kobo: string | bigint | number) {
 
 export function koboInput(kobo: string | bigint | number | null | undefined) {
   if (kobo == null) return '';
-  return (BigInt(kobo) / 100n).toString() + '.' + String(BigInt(kobo) % 100n).padStart(2, '0');
+  return naira(kobo).replace('₦', '');
+}
+
+/** "1250000" as "1,250,000". Anything that isn't an amount yet is left as it was typed. */
+export function groupNaira(typed: string) {
+  const [, whole, fraction = ''] = /^([\d,]+)(\.\d*)?$/.exec(typed.replace(/[₦\s]/g, '')) ?? [];
+  const digits = whole?.replaceAll(',', '').replace(/^0+(?=\d)/, '');
+  return digits ? digits.replace(/\B(?=(\d{3})+$)/g, ',') + fraction : typed;
 }
 
 export function parseNaira(value: string): bigint | null {
@@ -45,7 +52,7 @@ export const labelMoneyDate = (date: string) => new Intl.DateTimeFormat('en-GB',
 export const moneyField = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 export function requiredKobo(data: FormData, name: string, allowZero = false) {
   const parsed = parseNaira(moneyField(data, name));
-  if (parsed === null || (!allowZero && parsed === 0n)) throw new Error('Enter a valid amount in naira and kobo.');
+  if (parsed === null || (!allowZero && parsed === 0n)) throw new Error('Enter an amount in naira, like 5,000.');
   return parsed.toString();
 }
 export const optionalKobo = (data: FormData, name: string) => moneyField(data, name) ? requiredKobo(data, name, true) : null;

@@ -10,8 +10,8 @@ export function MoneyField({ label, help, children }: { label: string; help: str
   </div>;
 }
 
-export function MoneyForm({ children, button, onSave, confirmation = 'Saved.' }: {
-  children: ReactNode; button: string; confirmation?: string | null; onSave: (data: FormData) => Promise<void> | void;
+export function MoneyForm({ children, button, onSave, confirmation = 'Saved.', secondary }: {
+  children: ReactNode; button: string; secondary?: boolean; confirmation?: string | null; onSave: (data: FormData) => Promise<void> | void;
 }) {
   const [posting, setPosting] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -34,7 +34,7 @@ export function MoneyForm({ children, button, onSave, confirmation = 'Saved.' }:
   return <form className={s.form} onSubmit={submit}>
     <fieldset disabled={posting}>
       {children}
-      <Button type="submit" block>{posting ? 'Saving…' : button}</Button>
+      <Button type="submit" block variant={secondary ? 'secondary' : 'primary'}>{posting ? 'Saving…' : button}</Button>
     </fieldset>
     {saved && confirmation && <p role="status">{confirmation}</p>}
     {error && <p role="alert">{error}</p>}
