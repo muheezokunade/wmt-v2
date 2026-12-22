@@ -8,11 +8,12 @@ import { TEST_SPACE, renderApp } from '../test/renderApp';
 import { SleptOffSheet } from '../routes/today/SleptOffSheet';
 
 describe('HOWTO-VIDEOS', () => {
-  it('You has a How-to videos row near the top', async () => {
+  it('You has a How-to videos row, first under Help and settings (YOU-LOOK)', async () => {
     renderApp('/you');
-    const rows = await screen.findAllByRole('link', { name: /How-to videos|Leave and grace/ });
-    expect(rows[0]!.textContent).toMatch(/^How-to videos/);
-    expect(rows[0]!.getAttribute('href')).toBe('/you/how-to');
+    const help = await screen.findByRole('region', { name: 'Help and settings' });
+    const first = help.querySelector('a')!;
+    expect(first.textContent).toMatch(/^How-to videos/);
+    expect(first.getAttribute('href')).toBe('/you/how-to');
   });
 
   it('plays a video in a sheet: inline, with controls, nothing loaded until play, poster, subtitles on, no autoplay', async () => {

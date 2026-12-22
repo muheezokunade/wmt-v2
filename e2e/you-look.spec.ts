@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// YOU-LOOK (approved by Muheez, 22 Dec), with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk:
+// a member with a week behind them, a new member's first evening, and larger text.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+async function noViolations(page: Page) {
+  await page.evaluate(axe);
+  const violations = await page.evaluate(async () =>
+    (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => v.id));
+  expect(violations).toEqual([]);
+}
+
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`YOU-LOOK: You in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.goto('/dev/you?week&member&paid');
+    const shown = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    if (process.env.LOOKS_ON === '1') expect(shown).toBe(look);
+    else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await expect(page.getByRole('region', { name: 'Last 7 days' })).toContainText('4 of 5 days on track');
+    await expect(page.getByRole('link', { name: /^Your buddy/ })).toContainText('on track today');
+    await expect(page.getByRole('link', { name: /^Membership/ })).toContainText('Paid to');
+    await expect(page.getByText('ADMIN')).toHaveCount(0);
+    for (const target of await page.locator('main a, main button, [data-wmt-app-main] a, [data-wmt-app-main] button').all()) {
+      const box = await target.boundingBox();
+      if (box) expect(Math.round(box.height), (await target.textContent()) ?? '').toBeGreaterThanOrEqual(44);
+    }
+    await checkScreen(page, testInfo, seen, `you-member-${look}`, 'You');
+    await noViolations(page);
+
+    await page.goto('/dev/you?new&member&nobuddy&trial&zero');
+    await expect(page.getByText('Your first day is tomorrow')).toBeVisible();
+    await expect(page.getByText('An admin will pair you within 24 hours.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
+    await checkScreen(page, testInfo, seen, `you-new-${look}`, 'You');
+    await noViolations(page);
+
+    // At twice the text size nothing runs off the side.
+    await page.goto('/dev/you?week&member&paid');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(seen.pageErrors).toEqual([]);
+  });
+}
