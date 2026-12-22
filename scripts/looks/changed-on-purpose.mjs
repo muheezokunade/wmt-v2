@@ -7,6 +7,9 @@ const AGREED = [
   { // DELETE-STOPS-PAYMENTS and M-49 (UX Auditor, 22 Dec): what happens to the membership and card, the download, and a way out.
     pr: 722, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], admin: [],
   },
+  { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
+    pr: 669, states: [], pages: ['member-pause'], // check.mjs
+  },
 ];
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
