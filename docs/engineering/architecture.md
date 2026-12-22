@@ -31,8 +31,8 @@ story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`,
 `src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the coin shop (`src/routes/shop`, behind the `coin_shop` flag), starting a Space (`src/routes/spaces`, behind the `create_space` flag), the merch store (`src/routes/store`, public, behind the `merch_store` flag), the inbox (`src/routes/notifications`),
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
-`/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
-first bundle (first route ≤ 200 KB compressed, checked in CI).
+`/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy. CI adds up all the JavaScript each opening
+downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200 KB compressed; Today is over that and held at 230 KB until it is lighter.
 
 ## Database
 
@@ -242,7 +242,7 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 | Group | Workflows |
 |---|---|
-| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `db-functions.yml` (each function's current body, on the `db-functions` branch), `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
 | Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml`, `production-readiness.yml` (AUD2-10: run by hand, read-only: production's secrets by name, Workers, watchdog, newest backup, migrations dry run and sign-in settings, as one pass/fail table), `actionlint.yml` (AUD3-ACTIONLINT: lints every workflow when one changes, so one GitHub would refuse fails its pull request) |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
 | Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |

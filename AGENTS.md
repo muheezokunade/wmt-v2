@@ -32,11 +32,13 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 - Name: `supabase/migrations/YYYYMMDDHHMMSS_<name>.sql`. Staging refuses any migration **older than the newest one already on main**.
 - **Before labelling ready**: run `git fetch origin && git ls-tree --name-only origin/main supabase/migrations/ | tail -1`, and rename yours so it's **later**. Update from `main` and re-run the tests.
 - Never edit a migration that's already on main; add a new one.
+- **What a function does now:** read it on the [`db-functions`](https://github.com/muheezokunade/wmt-v2/tree/db-functions) branch, one file per function. Migrations often patch a function in place, so the newest migration that names it may not hold all of it. On a PR, the **Database functions** check's summary shows each function before and after.
 - Functions: `security definer`, `set search_path = ''`, check the caller (`private.current_user_id()`, `private.require_admin`), and `revoke ... from public, anon`.
 
 ## Releases (RELEASE-SAFETY, 21 Dec)
 
 - Merges to main go live at the 23:10 Lagos nightly release, after the 11pm lock. Only a real member-facing breakage gets **URGENT** in its PR title, which releases at once.
+- **Muheez approves every UI change before it reaches production (Muheez, 22 Dec).** That's anything a member, admin or visitor sees or taps differently, wording included. Once it's green, code-approved and passed by the UX Auditor, label it **`needs-muheez`**, with before and after screenshots and one plain sentence, by 18:00 Lagos to make that night's release. The reviewer shows him the batch and merges only what he approves, between 06:00 and 22:59, so it goes out at 23:10. Until then it stays off `main`, because `main` goes live by itself. **URGENT doesn't skip this.**
 - The production database goes first: a release whose migrations production lacks is held until they're applied.
 - One-off scripts that change data (`scripts/oneoff/`) wait for the full end-to-end run before merge. Read-only ones may merge on the build check.
 
