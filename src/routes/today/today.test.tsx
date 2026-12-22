@@ -652,6 +652,19 @@ describe('Month review card (G-13)', () => {
   });
 });
 
+describe('B-01: what’s due couldn’t be read', () => {
+  it('says so, with Try again, so a deadline never passes unseen', async () => {
+    const view = open(day());
+    await screen.findByText('Wed 10 Mar');
+    expect(screen.queryByText(/We couldn't load/)).toBeNull();
+    await act(async () => {
+      await view.queryClient.fetchQuery({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id), queryFn: () => Promise.reject(new Error('down')), retry: false }).catch(() => undefined);
+    });
+    expect(await screen.findByText("We couldn't load your missed days. Check your connection and try again.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
 describe('Share cards on Today (G-11)', () => {
   it('offers to share a perfect day and a streak milestone', async () => {
     const all = day({ stats: { coins: 0, xp: 0, streak: 30, best_streak: 30 } });

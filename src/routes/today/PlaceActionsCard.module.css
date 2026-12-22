@@ -13,6 +13,6 @@
   scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .chips::-webkit-scrollbar { display: none; }
-.chips > * { flex: none; }
+.chips > * { flex: none; min-height: 44px; }
 .problem { margin: 12px 0 0; color: var(--danger); font-size: var(--fs-meta); }
 .actions { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

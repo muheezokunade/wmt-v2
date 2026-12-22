@@ -189,7 +189,7 @@ export function TodayPreview() {
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
-    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
+    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();

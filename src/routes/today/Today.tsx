@@ -566,9 +566,9 @@ export function Component() {
         key={t.id}
         big={big}
         title={title}
-        note={big ? undefined : note}
+        note={note}
         target={t.builtin ? undefined : targets.data?.get(t.id)}
-        when={[...(big && remember ? [note] : []), whenOf(t, prayers), ...(big && !remember ? [note] : [])].filter(Boolean).join(' · ')}
+        when={whenOf(t, prayers)}
         done={t.done}
         tags={[...(t.must ? ['Must do'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
         describedBy={t.bonus ? 'bonus-note' : undefined}
@@ -661,10 +661,11 @@ export function Component() {
           )}
         </section>
 
+        <div className={s.side}>
         {notice && <p className={s.notice} role="alert">{notice}</p>}
 
         {/* B-01: what's due couldn't be read. Said out loud, or a deadline would pass unseen. */}
-        {(missItems.isError || overdue.isError) && <LoadError what="what’s due" reads={[missItems, overdue]} />}
+        {(missItems.isError || overdue.isError) && <LoadError what="your missed days" reads={[missItems, overdue]} />}
 
         {/* UI audit finding 1: the way back to ticking, as one slim alert right above the list. */}
         {card && urgent && (
@@ -832,6 +833,10 @@ export function Component() {
           )}
         </div>
 
+        {/* The one card that can wait: a missed day, a fee, a review. */}
+        {nextStep}
+        </div>
+
         {!family && tmr?.first_day ? (
           <section className={`${s.box} ${s.pad} ${s.soon}`} aria-label="Your buddy and family">
             <p className={s.soonTitle}>Your buddy and family</p>
@@ -866,9 +871,7 @@ export function Component() {
           </Link>
         )}
 
-        {/* Everything else waits under the list: the next step (no ink button), the week. */}
-        {nextStep}
-
+        <div className={s.more}>
         {/* QA-1e: not before she's had a full week. */}
         {week.data && hadFullWeek(week.data, firstDay.data) && (
           <Link to="/today/week" className={`${s.box} ${s.weekRow}`}>
@@ -881,6 +884,7 @@ export function Component() {
         )}
 
         <InstallCard />
+        </div>
 
         {confirm &&
           (() => {
@@ -979,7 +983,8 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
   onMore?: () => void;
 }) {
   const inactive = paused || locked;
-  const name = [title, note, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
+  const or = note?.startsWith('or ');
+  const name = [or ? `${title} ${note}` : title, or ? null : note, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
   const press = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
   const stopPress = () => {
     if (press.current.timer !== null) window.clearTimeout(press.current.timer);
@@ -987,7 +992,8 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
   };
   const time = onMore
     ? <button type="button" className={`${s.when} ${s.whenEdit}`} aria-label={`When do you usually do ${title}? ${when}`} onClick={onMore}>{when}</button>
-    : <span className={s.when} aria-hidden="true">{when}</span>;
+    // The next action has it all on one line: "Asr time · 4:03pm", "12:42pm · or Dhuhr".
+    : <span className={s.when} aria-hidden="true">{big ? (or ? [when, note] : [note, when]).filter(Boolean).join(' · ') : when}</span>;
   return <>
     <div className={`${s.row} ${big ? s.big : ''}`}>
       {!big && time}
@@ -1016,11 +1022,11 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
           {tags.map((tag) => <span key={tag} className={s.tag}>{tag}</span>)}
-          {[note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
+          {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>
       </button>
-      {big && when && time}
+      {big && (when || note) && time}
     </div>
     {onRetry && <NotSaved title={title} onRetry={onRetry} />}
   </>;
