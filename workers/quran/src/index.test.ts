@@ -258,3 +258,42 @@ it('G-15d speed: a member token signed with the project key is checked in the Wo
   expect((await call(await sign(member, 'rotated-away'))).status).toBe(200);
   expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(2);
 });
+
+// 22 Dec: Quran.com lists 56 ayat under one page and prints their words on the one beside it, so they were on neither.
+it('puts each ayah on the page its words are printed on, once: page 598 starts with the end of Al-Alaq', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  // What Quran.com answers for these pages: ayah, the page printed on its words, their first line. No Qur'an text.
+  const listed: Record<number, [string, number, number][]> = {
+    596: [['93:1', 596, 3]],
+    597: [['95:1', 597, 5], ['95:2', 597, 5], ['95:3', 597, 5], ['95:4', 597, 6], ['95:5', 597, 6], ['95:6', 597, 7], ['95:7', 597, 8], ['95:8', 597, 8], ['96:1', 597, 11], ['96:2', 597, 11], ['96:3', 597, 11], ['96:4', 597, 12], ['96:5', 597, 12], ['96:6', 597, 13], ['96:7', 597, 13], ['96:8', 597, 14], ['96:9', 597, 14], ['96:10', 597, 14], ['96:11', 597, 15], ['96:12', 597, 15], ['96:13', 598, 1], ['96:14', 598, 1], ['96:15', 598, 1], ['96:16', 598, 2], ['96:17', 598, 2], ['96:18', 598, 3], ['96:19', 598, 3]],
+    598: [['97:1', 598, 6], ['97:2', 598, 6], ['97:3', 598, 7], ['97:4', 598, 7], ['97:5', 598, 8], ['98:1', 598, 11], ['98:2', 598, 12], ['98:3', 598, 12], ['98:4', 598, 13], ['98:5', 598, 14], ['98:6', 599, 1], ['98:7', 599, 2]],
+  };
+  const asked: number[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    if (!url.includes('/by_page/')) return new Response('{}', { status: 404 });
+    const page = Number(/by_page\/(\d+)/.exec(url)![1]);
+    asked.push(page);
+    return Response.json({ pagination: { next_page: null }, verses: listed[page]!.map(([verse_key, page_number, line_number]) => ({
+      verse_key, juz_number: 30, text_qpc_hafs: 'fixture', words: [{ code_v2: 'x', text_qpc_hafs: 'fixture', page_number, line_number, position: 1 }],
+    })) });
+  }));
+  const cache = { match: async () => undefined, put: async () => {} } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const read = async (page: number) => {
+    const response = await fresh(new Request('https://worker.example.test/v1/mushaf/' + page, {
+      headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer app-token' },
+    }), env, { waitUntil: vi.fn() }, cache);
+    const data = await response.json() as { verses: { key: string }[]; lines: { key: string }[][] };
+    return { verses: data.verses.map((v) => v.key), printed: data.lines.flat().map((w) => w.key) };
+  };
+  const [before, after] = [await read(597), await read(598)];
+  expect(before.printed.at(-1)).toBe('96:12');
+  expect(after.printed.slice(0, 8)).toEqual(['96:13', '96:14', '96:15', '96:16', '96:17', '96:18', '96:19', '97:1']);
+  // What's printed on a page is also what its verse view, audio and ayah sheets have, in order.
+  expect(before.verses).toEqual(before.printed);
+  expect(after.verses).toEqual(after.printed);
+  expect(asked.sort()).toEqual([596, 597, 597, 598]);
+});
