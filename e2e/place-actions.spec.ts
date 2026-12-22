@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
 // PLACE-ACTIONS (Reviewer, 19 Dec): a member moved from the old app has eight "Any time" actions, which Today showed
-// in one "DURING THE DAY" block. The one-time "Place your actions" card and "When do you usually do this?" (···), at
+// in one "DURING THE DAY" block. The one-time "Set times" row and "When do you usually do this?" (···), at
 // 390 px in Plain, Dawn and Dusk. Sample data (/dev/today?moved), no sign-in; the two database calls are answered here.
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const LOOKS = ['plain', 'dawn', 'dusk'] as const;
@@ -60,8 +60,12 @@ for (const look of LOOKS) {
     else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
     // The card: every moved action, each starting on "Any time"; the built-in prayers aren't in it.
-    const card = page.getByRole('region', { name: 'Place your actions' });
-    await expect(card).toBeVisible();
+    // M-30: Today has one row for them; the choices are in its sheet.
+    const row = page.getByRole('region', { name: 'Actions with no time yet' });
+    await expect(row).toContainText('8 actions have no time yet.');
+    await checkScreen(page, testInfo, seen, `place-actions-row-${look}`, 'Today');
+    await row.getByRole('button', { name: 'Set times' }).click();
+    const card = page.getByRole('dialog', { name: 'When do you do these?' });
     for (const title of MOVED) {
       await expect(card.getByRole('radiogroup', { name: title }).getByRole('radio', { name: 'Any time' })).toHaveAttribute('aria-checked', 'true');
     }
@@ -76,6 +80,7 @@ for (const look of LOOKS) {
     await card.getByRole('radiogroup', { name: 'Journal' }).getByRole('radio', { name: 'Evening' }).click();
     await card.getByRole('button', { name: 'Save' }).click();
     await expect(card).toHaveCount(0);
+    await expect(row).toHaveCount(0);
     expect(calls).toEqual([
       { p_task: 'm1', p_anchor: 'after_fajr', p_at_time: null },
       { p_task: 'm4', p_anchor: 'after_asr', p_at_time: null },
@@ -106,7 +111,7 @@ for (const look of LOOKS) {
     // Reload: saved means it doesn't come back.
     await page.reload();
     await expect(page.getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Place your actions' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Actions with no time yet' })).toHaveCount(0);
     expect(seen.pageErrors).toEqual([]);
   });
 }
