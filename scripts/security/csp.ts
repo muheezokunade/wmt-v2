@@ -4,8 +4,8 @@
  * report back.
  *
  * It's made with the build, not typed into public/_headers: the addresses of Supabase and our Workers differ
- * between staging and production, and the small script in index.html is allowed by its fingerprint, which
- * changes whenever it does. docs/security/content-security-policy.md says what each entry is for.
+ * between staging and production, and the small scripts in index.html are allowed by their fingerprints, which
+ * change whenever they do. docs/security/content-security-policy.md says what each entry is for.
  */
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';

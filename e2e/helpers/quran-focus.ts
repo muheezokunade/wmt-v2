@@ -9,10 +9,10 @@ export async function checkFocusSession(page: Page) {
   await page.goto('/dev/quran/read');
   await page.getByRole('link', { name: 'Start focus session' }).click();
   await expect(page.getByRole('heading', { name: 'Set a reading goal' })).toBeVisible();
-  await expect(page.getByLabel('Verse goal', { exact: true })).toHaveValue('10');
+  await expect(page.getByLabel('Ayah goal', { exact: true })).toHaveValue('10');
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Start reading' }).click();
-  const firstAyah = page.getByRole('region', { name: 'Ayah 112:1' });
+  const firstAyah = page.getByRole('region', { name: 'Al-Ikhlas, ayah 1' });
   await expect(firstAyah).toBeVisible();
 
   const readingBox = await firstAyah.locator('[lang="ar"]').boundingBox();
@@ -22,22 +22,22 @@ export async function checkFocusSession(page: Page) {
   await page.mouse.down();
   await page.mouse.move(x + width * .2, y + height / 2, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByRole('region', { name: 'Ayah 112:2' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Al-Ikhlas, ayah 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Next ayah' }).click();
-  await expect(page.getByRole('region', { name: 'Ayah 112:3' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Al-Ikhlas, ayah 3' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Ayah 112:3' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Al-Ikhlas, ayah 3' })).toBeVisible();
   await page.getByRole('button', { name: 'Previous ayah' }).click();
   await page.getByRole('button', { name: 'Next ayah' }).click();
-  await expect(page.getByText('2/10 verses · 20%')).toBeVisible();
+  await expect(page.getByText('2/10 ayat · 20%')).toBeVisible();
 
   await page.getByRole('button', { name: 'Write a note' }).click();
   await page.getByLabel('Qur’an journal note', { exact: true }).fill('A synthetic private reflection.');
   await page.getByRole('button', { name: 'Save private note' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close note' }).click();
-  await page.getByRole('button', { name: 'Add to revision bank' }).click();
-  await expect(page.getByText('Added to your revision bank.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save for revision' }).click();
+  await expect(page.getByText('Saved for revision.')).toBeVisible();
   expect(await fits()).toBe(true);
 
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Next ayah' }).click();
@@ -56,7 +56,7 @@ export async function checkFocusTimer(page: Page) {
   await page.getByLabel('Goal type', { exact: true }).selectOption('minutes');
   await page.getByLabel('Minutes', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Start reading' }).click();
-  await expect(page.getByRole('region', { name: 'Ayah 112:1' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Al-Ikhlas, ayah 1' })).toBeVisible();
   // Fast-forward fires each interval at most once, like a throttled background tab.
   await page.clock.fastForward(65_000);
   await expect(page.getByRole('heading', { name: 'Goal reached' })).toBeVisible();

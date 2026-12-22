@@ -39,7 +39,7 @@ export function setStaySignedIn(stay: boolean): void {
 }
 
 /** True when the session must not outlive the open app, because the member chose that. */
-function endsWithTheApp(): boolean {
+export function endsWithTheApp(): boolean {
   return attempt(() => store('session')?.getItem(SESSION_ONLY) === '1', false);
 }
 
@@ -92,6 +92,12 @@ export function savedAccess(now = Date.now()): { token: string; userId: string }
     if (!saved?.access_token || !saved.user?.id || !saved.expires_at || saved.expires_at * 1000 < now + 60_000) return null;
     return { token: saved.access_token, userId: saved.user.id };
   }, null);
+}
+
+/** Whose sign-in is saved on this device, whether or not its token is still good. */
+export function savedUserId(): string | null {
+  const raw = authStorage.getItem(AUTH_STORAGE_KEY);
+  return attempt(() => (JSON.parse(raw ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null, null);
 }
 
 export function hasSavedSession(key: string): boolean {

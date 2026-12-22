@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -423,9 +424,11 @@ export function Post() {
     return (
       <>
         <SubHeader title="Post" backTo="/community" />
-        <p className={s.body}>
-          {query.isError ? 'This post is unavailable.' : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {query.isError && query.error.message === 'post_unavailable' ? 'This post is unavailable.'
+            : notLoaded(query) ? <LoadError what="this post" reads={[query]} />
+              : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <DetailView detail={query.data} write={write} />;
@@ -513,11 +516,11 @@ export function Moderation() {
     return (
       <>
         <SubHeader title="Moderation queue" backTo="/community" />
-        <p className={s.body}>
-          {query.isError
-            ? 'This queue is available to moderators.'
-            : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {query.isError && query.error.message === 'moderator_required' ? 'This queue is available to moderators.'
+            : notLoaded(query) ? <LoadError what="the reports" reads={[query]} />
+              : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <ModerationView posts={query.data} write={write} />;
@@ -559,9 +562,9 @@ export function Saved() {
     return (
       <>
         <SubHeader title="Saved posts" backTo="/community" />
-        <p className={s.body} role={query.isError ? 'alert' : 'status'}>
-          {query.isError ? 'Couldn’t load your saved posts.' : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {notLoaded(query) ? <LoadError what="your saved posts" reads={[query]} /> : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <SavedView posts={query.data} write={write} />;

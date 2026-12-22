@@ -10,13 +10,13 @@
 .arcSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 200; overflow: visible; }
 /* 43% of the arc's height is 24% of its width (200 / 358). */
 .arcCenter { grid-area: 1 / 1; align-self: start; padding-top: 24%; text-align: center; }
-.pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: lining-nums tabular-nums; }
+.pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; }
 .pctUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
 .arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
 .stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
 /* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
 .stats > div { min-width: 0; }
-.statValue { flex-wrap: wrap; overflow-wrap: anywhere; font-size: min(1.875rem, 8vw); line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.statValue { flex-wrap: wrap; overflow-wrap: anywhere; font-size: min(1.875rem, 8vw); line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .statLabel { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 /* The belt as a small belt (a pill with a 1px edge and a knot), so White doesn't read as an empty checkbox. */
 .beltDot { position: relative; width: 22px; height: 8px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
@@ -232,3 +232,9 @@
 .setAside { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .setAsideTitle { font-size: 1rem; line-height: 1.375rem; color: var(--ink-muted); }
 .setAsideNote { font-size: var(--fs-small); line-height: 1rem; color: var(--ink-muted); }
+
+/* TICK-STORAGE: under an action whose tap is neither on the phone nor on the server. */
+.taskWrap:has(+ .unsaved) > * { border-bottom: 0; }
+.unsaved { display: flex; align-items: center; gap: 4px; margin: -8px 0 0; padding-left: 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
+.unsaved button { min-width: 44px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.unsaved button:disabled { text-decoration: none; color: var(--ink-muted); cursor: default; }

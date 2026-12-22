@@ -1,0 +1,103 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+
+// BOOT-RECOVERY (#27, 22 Dec): when the app can't open, the member sees why and has a way out, and it never reloads in a loop.
+// /signin needs no sign-in. The service worker is refused, so every file really comes from here.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const ENTRY = /\/assets\/index-[^/]+\.js$/;
+const APP = /\/assets\/App-[^/]+\.js$/;
+const STYLES = /\/assets\/index-[^/]+\.css$/;
+const STAMP = 'wmt.reloadedForNewVersion';
+const notice = (page: Page) => page.locator('#wmt-boot');
+
+/** Counts how often the page is opened, the first time included. */
+async function ready(page: Page): Promise<() => number> {
+  let opened = 0;
+  await page.route('**/sw.js', (route) => route.fulfill({ status: 404, body: '' }));
+  page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) opened += 1; });
+  return () => opened;
+}
+const gone = (page: Page, file: RegExp) => page.route(file, (route) => route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html>' }));
+const hangs = (page: Page, file: RegExp) => page.route(file, () => new Promise(() => undefined));
+/** As the installed app: its launch splash covers the page until something takes it away. */
+const installed = (page: Page) => page.addInitScript(() => {
+  document.addEventListener('DOMContentLoaded', () => document.getElementById('wmt-splash')?.setAttribute('style', 'display:grid;position:fixed;inset:0;z-index:9999;background:#0c0d10'));
+});
+
+test.beforeEach(({ baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== '390' && !/ in (plain|dawn|dusk)$/.test(testInfo.title), 'the same at every width');
+  test.skip(/:51\d\d\b/.test(baseURL ?? ''), 'needs a build: a dev server has other file names');
+});
+
+for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP]] as const) {
+  test(`BOOT-RECOVERY: ${what} is gone: one reload, then a way out that the splash doesn't cover`, async ({ page }) => {
+    const opened = await ready(page);
+    await installed(page);
+    await gone(page, file);
+    await page.goto('/signin', { waitUntil: 'commit' });
+    await expect(notice(page).getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#wmt-splash')).toHaveCount(0);
+    // Longer than all the reloads that used to follow, seconds apart.
+    await page.waitForTimeout(10_000);
+    expect(opened()).toBe(2);
+    // Her own tap always works, and once the files are there the app opens.
+    await page.unroute(file);
+    await notice(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+    await expect(notice(page)).toBeHidden();
+  });
+}
+
+for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP], ['the styles', STYLES]] as const) {
+  test(`BOOT-RECOVERY: ${what} never arrives: a word by 5 seconds, a button by 10`, async ({ page }) => {
+    const opened = await ready(page);
+    await installed(page);
+    await hangs(page, file);
+    await page.goto('/signin', { waitUntil: 'commit' });
+    await expect(notice(page)).toContainText('Still opening', { timeout: 6_000 });
+    await expect(notice(page).getByRole('button')).toHaveCount(0);
+    await expect(notice(page).getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 6_000 });
+    expect(opened()).toBe(1);
+  });
+}
+
+test('BOOT-RECOVERY: offline, it says so and waits for the connection instead of reloading', async ({ page, context }) => {
+  const opened = await ready(page);
+  // The page is here, its app is not, and the connection has gone.
+  await page.route(APP, async (route) => { await context.setOffline(true); await route.abort('internetdisconnected'); });
+  await page.goto('/signin', { waitUntil: 'commit' });
+  await expect(notice(page)).toContainText("You're offline", { timeout: 10_000 });
+  expect(opened()).toBe(1);
+  await page.unroute(APP);
+  await context.setOffline(false);
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  expect(opened()).toBe(2);
+});
+
+test('BOOT-RECOVERY: nothing extra shows when the app opens as it should', async ({ page }) => {
+  await ready(page);
+  await installed(page);
+  await page.goto('/signin');
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await expect(page.locator('#wmt-splash')).toHaveCount(0);
+  await expect(notice(page)).toBeHidden();
+});
+
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`BOOT-RECOVERY: the recovery screen in ${look}`, async ({ page }, testInfo) => {
+    await ready(page);
+    await page.addInitScript(([choice, stamp]) => { localStorage.setItem('wmt.look', choice); sessionStorage.setItem(stamp, String(Date.now())); }, [look, STAMP] as const);
+    await gone(page, APP);
+    await page.goto('/signin', { waitUntil: 'commit' });
+    const button = notice(page).getByRole('button', { name: 'Try again' });
+    await expect(button).toBeVisible();
+    const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/boot-recovery-${look}.png` });
+    await page.evaluate(axe);
+    expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string }> }> } }).axe.run()).violations.map((v) => v.id))).toEqual([]);
+  });
+}

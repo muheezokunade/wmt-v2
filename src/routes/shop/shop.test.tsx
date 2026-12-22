@@ -74,7 +74,7 @@ describe('G-05: the member’s shop', () => {
     await user.click(await screen.findByRole('button', { name: 'Redeem Sample tote' }));
     await user.type(screen.getByLabelText('How can we get it to you?'), 'Ikeja');
     await user.click(screen.getByRole('button', { name: 'Redeem for 1,000 coins' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The last one has just gone. Your coins are still yours.');
+    expect((await screen.findByText('The last one has just gone. Your coins are still yours.')).getAttribute('role')).toBe('alert');
     expect((screen.getByLabelText('How can we get it to you?') as HTMLTextAreaElement).value).toBe('Ikeja');
   });
 
