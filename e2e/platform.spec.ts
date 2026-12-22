@@ -41,7 +41,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: 'Cancel membership' })).toBeVisible();
     await check('notice', 'Membership');
     await page.goto('/dev/paused-space?owner&others');
-    await expect(page.getByText('WMT paused it: Checking a report. Only WMT can open it again.')).toBeVisible();
+    await expect(page.getByText(/WMT paused your group\. The reason: Checking a report\./)).toBeVisible();
     await check('paused-owner', 'Sample Circle is paused');
     await page.goto('/dev/paused-space');
     await check('paused-member', 'Sample Circle is paused');

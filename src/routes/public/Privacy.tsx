@@ -11,7 +11,7 @@ export function Component() {
     <PublicPage
       documentTitle="Privacy"
       eyebrow="Your information"
-      title="Privacy at We Move Tomorrow"
+      title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
       meta="Last updated 1 December 2026."
     >

@@ -1,5 +1,5 @@
 import { BELTS } from '../../lib/beltDefinitions';
-import { imageSet } from './imageSet';
+import { COVERS_SCREEN, imageSet } from './imageSet';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Logo } from '../../components/Logo';
@@ -100,10 +100,10 @@ export function SiteNav() {
     </header>
   );
 }
-export function Footer() {
+export function Footer({ tagline = true }: { tagline?: boolean }) {
   return (
     <footer className={s.footer}>
-      <p>One day. One goal. One another.</p>
+      {tagline && <p>One day. One goal. One another.</p>}
       <nav aria-label="Footer">
         <Link to="/about">About</Link>
         <Link to="/how-it-works">How it works</Link>
@@ -126,6 +126,31 @@ export function BeltProgression() {
         </li>
       ))}
     </ol>
+  );
+}
+
+const DAY = [['After Fajr', 'Read Qur’an'], ['After Dhuhr', 'Drink water'], ['After Asr', 'Walk 20 minutes'], ['After Maghrib', 'Study'], ['After Isha', 'Plan tomorrow']] as const;
+const DONE = 4;
+/** N-133: a sample day in one look: five small tasks, four ticked, so the day counts. */
+function SampleDay() {
+  return (
+    <div className={s.day} role="img" aria-label={`A sample day: ${DONE} of ${DAY.length} tasks ticked, 80%. The day counts.`}>
+      <div className={s.ring}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" />
+          <circle className={s.ringDone} cx="50" cy="50" r="44" pathLength="100" strokeDasharray="80 100" />
+        </svg>
+        <strong>80%</strong>
+      </div>
+      <ul>
+        {DAY.map(([when, what], i) => (
+          <li key={when} className={i < DONE ? s.ticked : undefined}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" />{i < DONE && <path d="M7.5 12.5l3 3 6-6.5" />}</svg>
+            <span>{what}<small>{when}</small></span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -181,8 +206,8 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const placeholder = { '--ph': `url(/img/website/${name}-1x.webp)` } as CSSProperties;
   return <picture className={s.art} aria-hidden="true" ref={picture} style={opening || !visible ? undefined : placeholder}>
-    {opening && <source media="(min-width: 760px) and (orientation: landscape)" srcSet={imageSet('wide')} />}
-    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)}
+    {opening && <source media="(min-width: 760px) and (orientation: landscape)" srcSet={imageSet('wide')} sizes="max(100vw, 178vh)" />}
+    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)} sizes={COVERS_SCREEN}
       alt="" loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'}
       data-loaded={opening || loaded ? '' : undefined}
       ref={(img) => { if (!opening && img?.complete && img.naturalWidth) setLoaded(true); }}
@@ -205,7 +230,7 @@ export function Landing() {
           return (
             <section
               key={scene.art}
-              className={s.scene + ' ' + (i === 0 ? s.opening : '')}
+              className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : ''].filter(Boolean).join(' ')}
               aria-labelledby={'scene-' + i}
             >
               {scene.art !== 'belt' && <SceneArt name={scene.art} opening={i === 0} />}
@@ -214,6 +239,7 @@ export function Landing() {
                 <Heading id={'scene-' + i}>{scene.title}</Heading>
                 <p>{scene.sub}</p>
               </div>
+              {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
                 <div className={s.buttons + ((i === 0 && !next) || (!open && i > 1) ? ' ' + s.single : '')}>

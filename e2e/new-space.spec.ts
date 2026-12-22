@@ -25,10 +25,12 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Group name' }).fill('a');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Give it a name of 3 to 60 letters.')).toBeVisible();
     await check('1-name', 'Name your group');
-    await page.getByRole('textbox', { name: 'Name' }).fill('Sample Circle');
+    await page.getByRole('textbox', { name: 'Group name' }).fill('Sample Circle');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText(/donation/i)).toHaveCount(0);
     await check('2-rules', 'Set the rules');
@@ -53,12 +55,12 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   await signIn(page, fixtureSession('space'));
   await page.goto('/today');
   await page.getByRole('button', { name: 'Start your own group' }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('We Move Tomorrow 2');
+  await page.getByRole('textbox', { name: 'Group name' }).fill('We Move Tomorrow 2');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Make my group' }).click();
   await expect(page.getByRole('alert')).toHaveText(/too close to We Move Tomorrow’s/);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('Sample Circle');
+  await page.getByRole('textbox', { name: 'Group name' }).fill('Sample Circle');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Make my group' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Circle is ready' })).toBeVisible();

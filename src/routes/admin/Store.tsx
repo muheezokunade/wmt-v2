@@ -245,7 +245,7 @@ function ProductForm({ product, all, onClose, onSave }: {
           <input id={`${id}-share`} className={s.input} inputMode="decimal" placeholder="Not decided" value={share} onChange={(e) => setShare(e.target.value)} />
         </div>
       </div>
-      <p className={s.summary}>Left empty, buyers see “A defined portion of every purchase”, with no number.</p>
+      <p className={s.summary}>Left empty, buyers see “Part of every purchase”, with no number.</p>
       <label className={s.label} htmlFor={`${id}-drop`}>On sale from (optional)</label>
       <input id={`${id}-drop`} className={s.input} type="datetime-local" value={drop} onChange={(e) => setDrop(e.target.value)} />
       <Toggle title="Limited" subline="Says “Limited” next to the price" checked={limited} onChange={setLimited} />

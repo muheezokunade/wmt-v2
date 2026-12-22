@@ -103,7 +103,7 @@ const skyRoutes: Record<string, string> = {
   '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
   '/goals/year': 'goals', '/goals/archive': 'goals',
   '/you': 'you', '/community/family': 'family', '/today/close': 'close',
-  '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto',
+  '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto', '/spaces/new': 'new-group',
   ...(devOnly ? devSkyRoutes() : {}),
 };
 /** The same skies for the /dev sample pages, in previews only. */
@@ -113,7 +113,7 @@ function devSkyRoutes(): Record<string, string> {
     '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
     '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
     '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
-    '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto',
+    '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto', '/dev/new-space': 'new-group',
   };
 }
 

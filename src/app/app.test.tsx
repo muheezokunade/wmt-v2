@@ -51,8 +51,8 @@ describe('install prompt', () => {
 
 describe('public pages', () => {
   it.each([
-    ['/privacy', 'Privacy at We Move Tomorrow'],
-    ['/privacy/', 'Privacy at We Move Tomorrow'],
+    ['/privacy', 'Privacy'],
+    ['/privacy/', 'Privacy'],
     ['/terms', 'Terms of Service'],
     ['/terms/', 'Terms of Service'],
     ['/contact', 'Contact WMT'],

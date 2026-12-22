@@ -56,10 +56,10 @@ describe('MT-01: the four steps', () => {
     answers(true, () => ({ space_id: 's9', slug: 'x', code: 'abc123', charging: 'waiting' }));
     renderApp('/spaces/new');
     await screen.findByRole('heading', { name: 'Name your group' });
-    await userEvent.type(screen.getByLabelText('Name'), ' a ');
+    await userEvent.type(screen.getByLabelText('Group name'), ' a ');
     await userEvent.click(next());
     expect(screen.getByText('Give it a name of 3 to 60 letters.')).toBeTruthy();
-    await userEvent.type(screen.getByLabelText('Name'), 'b   circle');
+    await userEvent.type(screen.getByLabelText('Group name'), 'b   circle');
     await userEvent.click(next());
     await pick('A day counts when this much is done', '70%');
     await pick('The day closes at', '10pm');
@@ -93,7 +93,7 @@ describe('MT-01: the four steps', () => {
     let refuse = true;
     answers(true, () => { if (refuse) throw { message: 'too_many_spaces' }; return { space_id: 's9', slug: 'x', code: 'c', charging: 'off' }; });
     renderApp('/spaces/new');
-    await userEvent.type(await screen.findByLabelText('Name'), 'Sample Circle');
+    await userEvent.type(await screen.findByLabelText('Group name'), 'Sample Circle');
     for (let i = 0; i < 3; i++) await userEvent.click(next());
     await userEvent.click(screen.getByRole('button', { name: 'Make my group' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/already run 3 groups/);

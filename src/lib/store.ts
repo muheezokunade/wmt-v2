@@ -154,7 +154,7 @@ export function priceBag(bag: BagLine[], catalogue: Catalogue): { lines: PricedL
 
 /** What this sale gives to Educate an Orphan, in words. Until the share is set, only that there is one. */
 export function contributionLine({ basis, value }: Contribution): string {
-  if (value === null || value <= 0) return 'A defined portion of every purchase supports Educate an Orphan.';
+  if (value === null || value <= 0) return 'Part of every purchase supports Educate an Orphan.';
   if (basis === 'fixed') return `${naira(value)} from each one supports Educate an Orphan.`;
   return basis === 'revenue' ? `${value}% of the price supports Educate an Orphan.` : `${value}% of WMT’s profit on this supports Educate an Orphan.`;
 }

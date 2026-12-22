@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { JoinLink } from './JoinLink';
 import { FieldError } from '../../components/ui';
 import {
   EVENT_FIELDS, GOING_SHOWN_FROM, calendarLink, checkEventForm, emptyEventForm, eventWhen, googleCalendarLink,
@@ -7,7 +8,7 @@ import {
   type EventField, type EventForm, type EventGoing, type PublicEvent, type Registered,
 } from '../../lib/events';
 import { dayOfMonth, timesElsewhere } from '../../lib/eventWhen';
-import { imageSet } from './imageSet';
+import { COVERS_SCREEN, imageSet } from './imageSet';
 import { Footer, SiteNav } from './Website';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
@@ -38,7 +39,7 @@ function Art({ name, opening }: { name: string; opening: boolean }) {
   const position = { '--focus': FOCUS[name] ?? '50%' } as CSSProperties;
   const placeholder = { ...position, '--ph': `url(/img/website/${name}-1x.webp)` } as CSSProperties;
   return <picture className={s.art + ' ' + e.art} aria-hidden="true" ref={picture} style={opening || !visible ? position : placeholder}>
-    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)} alt=""
+    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)} sizes={COVERS_SCREEN} alt=""
       loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'}
       data-loaded={opening || loaded ? '' : undefined}
       ref={(img) => { if (!opening && img?.complete && img.naturalWidth) setLoaded(true); }}
@@ -145,7 +146,7 @@ function Done({ event, done, name }: { event: PublicEvent; done: Registered; nam
 const NEXT = { title: 'Every day counts', text: 'Small tasks around your five prayers. Tick off 80% by 11pm.', image: 'day', chips: undefined };
 
 function JoinNext() {
-  return <Link className={s.button} to="/join/2027">Join WMT 2027</Link>;
+  return <JoinLink className={s.button} />;
 }
 
 /** The page itself, also used by tests and the /dev preview. */

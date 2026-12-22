@@ -8,7 +8,7 @@ import { useUpcoming } from '../../lib/publicEvents';
 import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
-import { joinSoon, useJoinOpen } from '../../lib/joinOpen';
+import { JoinLink } from './JoinLink';
 
 function RouterLink(props: Props) {
   return <Link {...props} />;
@@ -23,8 +23,8 @@ export function SiteNav() {
   return <RoutedLinks link={RouterLink}><Navigation key={pathname + hash} /></RoutedLinks>;
 }
 
-export function Footer() {
-  return <RoutedLinks link={RouterLink}><SiteFooter /></RoutedLinks>;
+export function Footer({ tagline }: { tagline?: boolean }) {
+  return <RoutedLinks link={RouterLink}><SiteFooter tagline={tagline} /></RoutedLinks>;
 }
 
 /** EVENTS: the next one to three open events, from the database. Nothing when none is open. */
@@ -46,15 +46,32 @@ function Upcoming() {
   );
 }
 
-const info: Record<string, { title: string; body: ReactNode }> = {
+const PRICE = '10 days free from your first check-in, then ₦5,000 a month.';
+
+const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
-    title: 'About We Move Tomorrow',
+    title: 'We Move Tomorrow',
+    small: 'About',
+    price: true,
     body: (
       <>
         <p>
           We Move Tomorrow is a Muslim accountability community for showing up
           in faith, health, learning and work.
         </p>
+        <img className={s.band} src="/img/website/family-1x.webp" srcSet={imageSet('family')} sizes="(min-width: 720px) 626px, 100vw" alt="" />
+        <h2>What we do</h2>
+        <p>
+          Each member picks small daily actions and ticks them off around the five prayers. A day counts at 80% by 11pm.
+        </p>
+        <h2>Who you do it with</h2>
+        <p>
+          You join a family of ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
+        </p>
+        <h2>Who runs it</h2>
+        <p>We Move Tomorrow is run by Muheez, with about 80 members today.</p>
+        <h2>What we believe</h2>
+        <p>Reasons don’t change results. We name the reason, then we move anyway.</p>
         <p>
           <Link to="/manifesto">Read our manifesto</Link>
         </p>
@@ -64,9 +81,16 @@ const info: Record<string, { title: string; body: ReactNode }> = {
   },
   'how-it-works': {
     title: 'How it works',
+    price: true,
+    wide: true,
     // UI audit finding 44: one section per idea, each with its photo and two lines of copy.
     body: (
       <>
+        <ol className={s.three}>
+          <li>Pick your daily actions.</li>
+          <li>Tick them off by 11pm.</li>
+          <li>Your family of ten keeps you going.</li>
+        </ol>
         <InfoSection photo="day" title="Your day" id="day">
           Choose small daily actions across faith, health, learning and work.
           Tick them off around your prayers. Aim for at least 80% by 11pm.
@@ -126,43 +150,39 @@ const info: Record<string, { title: string; body: ReactNode }> = {
 };
 function InfoSection({ photo, title, id, children }: { photo: string; title: string; id: string; children: ReactNode }) {
   return (
-    <section className={s.infoSection} aria-labelledby={id}>
-      <img className={s.infoPhoto} src={'/img/website/' + photo + '-1x.webp'} srcSet={imageSet(photo)} alt="" loading="lazy" />
+    <section className={s.infoSection + ' ' + s.pair} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
+      <img className={s.infoPhoto} data-photo={photo} src={'/img/website/' + photo + '-1x.webp'} srcSet={imageSet(photo)} sizes="(min-width: 720px) 460px, 100vw" alt="" loading="lazy" />
       <p>{children}</p>
     </section>
   );
 }
 
-export function WebsitePage({ children }: { children: ReactNode }) {
+export function WebsitePage({ children, wide, tagline }: { children: ReactNode; wide?: boolean; tagline?: boolean }) {
   return (
     <div className={s.site}>
       <SiteNav />
-      <main id="main" className={s.info}>{children}</main>
-      <Footer />
+      <main id="main" className={wide ? s.info + ' ' + s.wide : s.info}>{children}</main>
+      <Footer tagline={tagline} />
     </div>
   );
 }
 
 /** JOIN-SWITCH: says when sign-ups open while they're closed. */
-function JoinButton() {
-  const { open } = useJoinOpen();
-  return <Link className={s.button} to="/join/2027">{open ? 'Join WMT 2027' : joinSoon()}</Link>;
-}
-
 export function Info() {
   const { pathname, hash } = useLocation();
   const page = pathname.slice(1).replace(/\/$/, '');
   const content = info[page ?? ''] ?? info.about!;
   useEffect(() => {
-    document.title = content.title + ' · WMT';
+    document.title = (content.small ? content.small + ' ' : '') + content.title + ' · WMT';
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [content.title, hash]);
+  }, [content.small, content.title, hash]);
   return (
-    <WebsitePage>
-      <h1>{content.title}</h1>
+    <WebsitePage wide={content.wide}>
+      <h1>{content.small && <small>{content.small} </small>}{content.title}</h1>
       {content.body}
-      <JoinButton />
+      {content.price && <p className={s.price}>{PRICE}</p>}
+      <JoinLink className={s.button} />
     </WebsitePage>
   );
 }
@@ -173,9 +193,11 @@ export function ManifestoPage() {
     document.title = MANIFESTO_TITLE + ' · WMT';
   }, []);
   return (
-    <WebsitePage>
-      <ManifestoText level={1} />
-      <JoinButton />
+    // Its own last line is the website's, so the footer doesn't say it again.
+    <WebsitePage tagline={false}>
+      <ManifestoText level={1}>
+        <JoinLink className={s.button} />
+      </ManifestoText>
     </WebsitePage>
   );
 }

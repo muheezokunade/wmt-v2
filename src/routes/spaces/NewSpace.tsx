@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldError, Toggle } from '../../components/ui';
+import { Logo } from '../../components/Logo';
+import { Button, FieldError, Toggle, skyEnd, useThemed } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { naira } from '../../lib/membership';
 import { rememberSpace } from '../../lib/spaces';
@@ -55,6 +56,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<MadeSpace | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const dusk = useThemed() === 'dusk';
   const first = useRef(true);
   useEffect(() => {
     document.title = made ? 'Your group is ready · WMT' : `Start a group: ${STEPS[step]} · WMT`;
@@ -83,7 +85,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
 
   if (made) return <Ready made={made} name={tidy} heading={heading} onOpen={() => navigate('/today', { replace: true })} />;
 
-  const titled = (title: string, lead: ReactNode) => (<><h1 ref={heading} tabIndex={-1} className={s.title}>{title}</h1><p className={s.lead}>{lead}</p></>);
+  const titled = (title: string, lead: ReactNode) => (<div data-sky-end="" ref={skyEnd}><h1 ref={heading} tabIndex={-1} className={s.title}>{title}</h1><p className={s.lead}>{lead}</p></div>);
   return (
     <div className={s.page}>
       <header className={s.head}>
@@ -93,17 +95,16 @@ export function Wizard({ make }: { make: typeof createSpace }) {
             <path d={step ? 'M15 5l-7 7 7 7' : 'M6 6l12 12M18 6L6 18'} />
           </svg>
         </button>
-        <div className={s.dots} role="img" aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
-          {STEPS.map((x, i) => <span key={x} className={`${s.dot} ${i < step ? s.dotDone : ''} ${i === step ? s.dotNow : ''}`} />)}
-        </div>
-        <span className={s.side} />
+        <p className={s.count}>Step {step + 1} of {STEPS.length}</p>
+        <Logo variant={dusk ? 'coloured' : 'coloured-on-light'} height={32} />
       </header>
       <main className={s.main}>
         {step === 0 && (
           <>
             {titled('Name your group', 'It’s yours to run: your people, your rules. You can change the name later.')}
-            <label className={s.label} htmlFor={`${id}-name`}>Name</label>
-            <input id={`${id}-name`} className={s.input} value={name} maxLength={60} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-name-e` : undefined}
+            <label className={s.label} htmlFor={`${id}-name`}>Group name</label>
+            <p id={`${id}-name-h`} className={s.hint}>For example, Abuja Sisters</p>
+            <input id={`${id}-name`} className={s.input} value={name} maxLength={60} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-name-h ${id}-name-e` : `${id}-name-h`}
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void next(); }} />
             <FieldError id={`${id}-name-e`}>{problem}</FieldError>
           </>
@@ -151,7 +152,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         )}
         <div className={s.spacer} />
         {error && <p className={s.error} role="alert">{error}</p>}
-        <Button block disabled={busy} onClick={() => void next()}>{busy ? 'Making your group…' : step < STEPS.length - 1 ? 'Next' : 'Make my group'}</Button>
+        <Button block disabled={busy || (step === 0 && !tidy)} onClick={() => void next()}>{busy ? 'Making your group…' : step < STEPS.length - 1 ? 'Next' : 'Make my group'}</Button>
       </main>
     </div>
   );
@@ -172,8 +173,10 @@ function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string;
   }
   return (
     <div className={s.page}><main className={s.main}>
-      <h1 ref={heading} tabIndex={-1} className={s.title}>{name} is ready</h1>
-      <p className={s.lead}>Send this link to the people you want in it. You can make more links later.</p>
+      <div data-sky-end="" ref={skyEnd}>
+        <h1 ref={heading} tabIndex={-1} className={s.title}>{name} is ready</h1>
+        <p className={s.lead}>Send this link to the people you want in it. You can make more links later.</p>
+      </div>
       <label className={s.label} htmlFor="invite-link">Invite link</label>
       <input id="invite-link" className={s.input} readOnly value={link} onFocus={(e) => e.target.select()} />
       <div className={s.share}><Button block variant="secondary" onClick={() => void share()}>{'share' in navigator ? 'Share the link' : 'Copy the link'}</Button></div>
