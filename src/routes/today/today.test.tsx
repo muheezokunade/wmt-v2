@@ -365,7 +365,10 @@ describe('An empty day previews tomorrow (D-16)', () => {
     view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: true, tasks: [] });
     view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), { step: 3, focus: [], blockers: [], completed_at: null });
     expect(await screen.findByText(/Your first day starts the day after you accept the rules/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Finish setting up' }).getAttribute('href')).toBe('/welcome/3');
+    const finish = screen.getByRole('link', { name: 'Finish setting up' });
+    expect(finish.getAttribute('href')).toBe('/welcome/3');
+    expect(finish.className).toMatch(/primary/); // the main button; Later is the quiet one
+    expect(screen.getByRole('button', { name: 'Later' }).className).not.toMatch(/primary/);
     expect(screen.getByText('Nothing counts yet.')).toBeTruthy();
     expect(screen.queryByText(/tomorrow/i)).toBeNull();
   });
