@@ -674,7 +674,7 @@ describe('B-01: what’s due couldn’t be read', () => {
     await act(async () => {
       await view.queryClient.fetchQuery({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id), queryFn: () => Promise.reject(new Error('down')), retry: false }).catch(() => undefined);
     });
-    expect(await screen.findByText("We couldn't load your missed days. Check your connection and try again.")).toBeTruthy();
+    expect(await screen.findByText("We couldn't load your missed days.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
