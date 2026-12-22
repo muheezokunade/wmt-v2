@@ -31,8 +31,8 @@ story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`,
 `src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the coin shop (`src/routes/shop`, behind the `coin_shop` flag), starting a Space (`src/routes/spaces`, behind the `create_space` flag), the merch store (`src/routes/store`, public, behind the `merch_store` flag), the inbox (`src/routes/notifications`),
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
-`/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
-first bundle (first route ≤ 200 KB compressed, checked in CI).
+`/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy. CI adds up all the JavaScript each opening
+downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200 KB compressed; Today is over that and held at 250 KB until it is lighter.
 
 ## Database
 
