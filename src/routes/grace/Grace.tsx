@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Sheet, SubHeader, LoadError } from '../../components/ui';
+import { Button, ButtonLink, Sheet, SubHeader, LoadError, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -67,7 +67,7 @@ export function Component() {
       <SubHeader title="Leave and grace" subline="For the days that go wrong" backTo="/you" />
       <div className={s.body}>
         {notLoaded(grace) ? <LoadError what="your leave days" reads={[grace]} /> : (
-        <section className={s.hero} aria-label="Leave days">
+        <section className={s.hero} aria-label="Leave days" data-sky-end="" ref={skyEnd}>
           <div className={s.heroLabel}>{month}</div>
           <div className={s.heroNum}>
             {g ? left : '…'}

@@ -70,7 +70,7 @@ export function Component() {
       )}
       {!waiting && data && !data.open && (
         <>
-          {coins !== undefined && <Hero tint="rewards" label="Your coins" value={count(coins)} line="Coins can’t be bought." />}
+          {coins !== undefined && <Hero sky tint="rewards" label="Your coins" value={count(coins)} line="Coins can’t be bought." />}
           <div className={s.body}>
             <p className={s.closed}>The coin shop isn’t open yet. Your coins keep adding up until it is.</p>
             {coinSections}
@@ -79,7 +79,7 @@ export function Component() {
       )}
       {data?.open && (
         <>
-          <Hero tint="rewards" label="Your coins" value={count(data.coins)}
+          <Hero sky tint="rewards" label="Your coins" value={count(data.coins)}
             line={data.used_this_month ? `You’ve redeemed this month. You can again from ${monthStart(data.next_month)}.` : 'One reward a month. Coins can’t be bought.'} />
           <div className={s.body}>
             {data.overdue && !data.used_this_month && (

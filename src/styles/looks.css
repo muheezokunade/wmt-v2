@@ -158,6 +158,16 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
+/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
+   Community and Qur’an keep theirs until their redesign. */
+@media (min-width: 480px) {
+  html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"]) {
+    --look-skyline: calc(.1956 * min(100vw, 600px) + 56px);
+  }
+  /* The small photo is 470px wide: anything wider gets the large one, whatever the screen's pixel density. */
+  html[data-look="dawn"] { --look-sky: url('/img/theme/dawn-sunrise-2x.webp'); }
+  html[data-look="dusk"] { --look-sky: url('/img/sign-in-2x.webp'); }
+}
 /* Learn and Money put longer, smaller labels over the lower sky than Qur’an. */
 html[data-look="dawn"][data-look-sky="grow"] {
   --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.25) 0%, rgba(246,241,232,.34) 48%, rgba(246,241,232,.66) 70%, rgba(246,241,232,.45) 86%, transparent 100%);

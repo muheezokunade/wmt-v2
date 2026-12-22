@@ -61,7 +61,7 @@ export function Component() {
       )}
       {data?.on && (
         <>
-          <Hero tint="rewards" label="FOR EACH FRIEND" value={data.reward} unit=" coins"
+          <Hero sky tint="rewards" label="FOR EACH FRIEND" value={data.reward} unit=" coins"
             line="When a friend you invite finishes their trial and pays." />
           <div className={s.body}>
             <h2 className={s.h2}>Your link</h2>

@@ -89,7 +89,7 @@ export function Component() {
         ) : (
           <>
             <div className={s.heroBleed}>
-              <Hero
+              <Hero sky
                 label={`${monthLabel(month).toUpperCase()}${r.ready ? '' : ' · SO FAR'}`}
                 value={String(r.days_on_track)}
                 unit={` of ${r.days_counted} days`}

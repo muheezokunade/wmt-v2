@@ -292,7 +292,7 @@ export function Component() {
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={s.body}>
-        <div className={`${s.heroBleed} ${look.hero}`}>
+        <div className={s.heroBleed}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
@@ -303,6 +303,7 @@ export function Component() {
             line={exempt ? 'Owners and admins of a Space have no membership fee.'
               : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
+            sky
           >
             {!choosing && canPay && m?.plan && owed && (
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
