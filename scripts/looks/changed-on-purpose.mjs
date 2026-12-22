@@ -135,7 +135,7 @@ AGREED.push(
       'member-week', 'member-goals', 'member-goals-year', 'member-goals-archive', 'member-goals-new', 'member-goals-plan', 'member-goals-review',
       'member-goals-wrapped', 'member-goal-edit', 'member-missed-note', 'member-community', 'member-community-new', 'member-seasons-view',
       'member-family', 'member-notifications', 'member-quran-index', 'member-money', 'member-money-budget', 'member-money-plan',
-      'member-money-goals', 'member-donations', 'member-settings', 'member-grace', 'member-pause', 'member-comeback', 'member-certificates',
+      'member-money-goals', 'member-you', 'member-settings', 'member-grace', 'member-pause', 'member-comeback', 'member-certificates',
       'member-welcome-1', 'member-welcome-2', 'member-welcome-3', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6',
     ],
     admin: ['390', '820', '1440'].flatMap((width) => [
