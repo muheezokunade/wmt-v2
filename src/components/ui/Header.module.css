@@ -204,6 +204,8 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader .count { top: -3px; right: -5px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; box-shadow: none; }
 .logo { flex: none; }
+/* LEFT-MENU (M-02): from 1024px the logo is at the top of the menu on the left. */
+@media (min-width: 1024px) { .logo { display: none; } }
 .logo + div { flex: 1 1 9rem; min-width: 0; }
 
 /* Today has an unused left action slot. Do not let it force the bell and avatar onto another row. */

@@ -220,35 +220,45 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   mask-image: var(--look-melt);
 }
 
-/* TABLET: beside a second column the sky stays phone-wide, inside a rounded panel (data-sky-panel), and leaves the page.
-   The photo is drawn for a phone, so it isn't stretched across the screen. sky.ts measures it from the panel then. */
+/* TABLET and LEFT-MENU: beside a second column the sky stays phone-wide, inside a rounded panel (data-sky-panel), and
+   leaves the page. The photo is drawn for a phone, so it isn't stretched across the screen. sky.ts measures it from the
+   panel then. On a tablet every panel carries it; on a laptop, only in a page laid out for one (data-laptop). */
 @media (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: calc(.1956 * 50vw + 58px); /* M-10's room for the minaret, for a panel half the page wide */
+  }
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-sky-panel])
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
-  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
-    --look-sky-in-panel: 1;
-    --look-skyline: calc(.1956 * 50vw + 58px); /* M-10's room for the minaret, for a panel half the page wide */
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    border-radius: var(--look-card-radius);
+}
+@media (min-width: 82em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] :is([data-laptop] [data-sky-panel], [data-laptop][data-sky-panel]) {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: 138px; /* the same, for the 408px panel of the laptop boards */
   }
-  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel]::before {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: calc(100% + var(--look-sky-drop));
-    clip-path: inset(0 0 var(--look-sky-drop) 0);
-    content: '';
-    pointer-events: none;
-    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-    background-position: top center, top center, bottom center;
-    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
-    background-repeat: no-repeat;
-    --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
-    -webkit-mask-image: var(--look-melt);
-    mask-image: var(--look-melt);
-  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop] [data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+}
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
+  position: relative;
+  isolation: isolate;
+}
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel]::before {
+  display: var(--look-panel-sky, none);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: calc(100% + var(--look-sky-drop));
+  clip-path: inset(0 0 var(--look-sky-drop) 0 round var(--look-card-radius));
+  content: '';
+  pointer-events: none;
+  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: top center, top center, bottom center;
+  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+  background-repeat: no-repeat;
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+  -webkit-mask-image: var(--look-melt);
+  mask-image: var(--look-melt);
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
