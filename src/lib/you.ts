@@ -64,10 +64,15 @@ export async function setMyTimeZone(timeZone: string): Promise<string | null> {
   return (data as string | null) ?? null;
 }
 
-/** All IANA zones the browser knows, with Lagos first. */
+/** A time zone as members know it: its city. "Africa/Lagos" reads "Lagos". */
+export function zoneCity(zone: string): string {
+  return (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
+}
+
+/** All IANA zones the browser knows: Lagos first, then by city, the way they're shown. */
 export function timeZones(): string[] {
   const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Africa/Lagos', 'Europe/London', 'UTC'];
-  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
+  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos').sort((a, b) => zoneCity(a).localeCompare(zoneCity(b)))];
 }
 
 /**

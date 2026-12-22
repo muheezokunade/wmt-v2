@@ -11,7 +11,7 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { UseMyLocation } from '../../components/UseMyLocation';
@@ -267,13 +267,13 @@ export function Component() {
             <select id="time-zone" className={s.input} value={zoneShown} onChange={(e) => setZone(e.target.value)}>
               {timeZones().map((z) => (
                 <option key={z} value={z}>
-                  {z.replace(/_/g, ' ')}
+                  {zoneCity(z)}
                 </option>
               ))}
             </select>
             {zonePending && profile.data?.time_zone_from && (
               <p className={s.readOnly}>
-                Changes from {zoneNow.replace(/_/g, ' ')} to {zonePending.replace(/_/g, ' ')} on {shortDate(profile.data.time_zone_from)}.
+                Changes from {zoneCity(zoneNow)} to {zoneCity(zonePending)} on {shortDate(profile.data.time_zone_from)}.
               </p>
             )}
             <p className={s.help}>A change starts the next day, once every 30 days.</p>
