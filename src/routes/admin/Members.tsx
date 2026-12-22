@@ -30,6 +30,8 @@ import {
   useFamiliesAdmin,
 } from "../../lib/families";
 import { MemberGender } from "./MemberGender";
+import { useAuth } from "../../lib/auth";
+import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -63,6 +65,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
+  const me = useAuth().user?.id;
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -240,6 +243,7 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -329,12 +333,15 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  mayDeactivate,
   families,
   onChanged,
 }: {
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
+  mayDeactivate: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -550,6 +557,10 @@ function MemberDetail({
         <p className={s.summary} role="status">
           {notice}
         </p>
+      )}
+      {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
+      {m.membership_status === "deactivated" && (
+        <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />
       )}
     </section>
   );
