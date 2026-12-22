@@ -155,3 +155,8 @@ details > summary:focus-visible { outline: 2px solid var(--accent); outline-offs
   details::details-content { height: 0; overflow: clip; transition: height 200ms ease, content-visibility 200ms allow-discrete; }
   details[open]::details-content { height: auto; }
 }
+
+/* TABLET: the sample pages set a phone's width inline; one that lays itself out for a tablet gets it, as in the app (AppShell). */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  [data-wmt-app-main]:has([data-tablet]) { max-width: none !important; }
+}

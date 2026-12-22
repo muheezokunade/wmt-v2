@@ -27,6 +27,26 @@ describe('TH-01: the sky ends under the top section', () => {
   });
 });
 
+describe('TABLET: the sky inside a panel', () => {
+  const screen = (style: string) => <main data-wmt-app-main=""><div data-sky-panel=""><style>{style}</style><section data-sky-end="" ref={skyEnd} /></div></main>;
+  const boxes = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.hasAttribute('data-sky-end')) return box(80, 430);
+    return this.hasAttribute('data-sky-panel') ? { ...box(80, 430), width: 390 } : { ...box(0, 900), width: 820 };
+  });
+  it('measures the sky from the panel while the panel carries it', () => {
+    boxes();
+    render(screen('[data-sky-panel] { --look-sky-in-panel: 1; }'));
+    expect(root.style.getPropertyValue('--look-sky-height')).toBe('350px');
+    expect(root.style.getPropertyValue('--look-sky-drop')).toBe('54px');
+  });
+  it('and from the page everywhere else', () => {
+    boxes();
+    render(screen(''));
+    expect(root.style.getPropertyValue('--look-sky-height')).toBe('430px');
+    expect(root.style.getPropertyValue('--look-sky-drop')).toBe('169px');
+  });
+});
+
 describe('TH-01: what differs from Plain in more than style', () => {
   it('draws the pictures’ arc in Dawn and Dusk, and today’s in Plain, also when the look changes while it shows', async () => {
     const { container } = render(arc);
