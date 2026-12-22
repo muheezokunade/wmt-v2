@@ -13,11 +13,14 @@ import {
   useSupportPlan,
   moveFamilyMember,
   setPardonReviewer,
-  statusLabel,
+  byNeed,
+  needsLine,
+  statusChip,
   useAdminMembers,
   isUnpaired,
   type AdminMember,
   type MemberStatus,
+  type Tone,
 } from "../../lib/adminMembers";
 import {
   familyMessage,
@@ -48,7 +51,7 @@ function byFamily(a: AdminMember, b: AdminMember): number {
   return fa.localeCompare(fb) || Number(unpaired(b)) - Number(unpaired(a)) || (a.gender ?? "~").localeCompare(b.gender ?? "~")
     || (a.first_name ?? "").localeCompare(b.first_name ?? "");
 }
-const BAD: MemberStatus[] = ["at_risk", "blocked"];
+const TONE: Record<Tone, string | undefined> = { bad: s.chipBad, warn: s.chipWarn, good: s.chipGood, quiet: s.chipQuiet };
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const sinceLabel = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }).format(
@@ -129,11 +132,12 @@ export function Component() {
       )
     );
   });
-  shown.sort(byFamily);
+  // M-58: whoever needs the admin first. "No buddy" keeps Dec-57's order, family by family, which is for pairing.
+  shown.sort(filter === "unpaired" ? byFamily : byNeed);
   const current = all.find((m) => m.user_id === selected) ?? null;
 
   const FILTERS: Array<[Filter, string, number]> = [
-    ["all", "All", counts.all],
+    ["all", "Active", counts.all],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
@@ -173,6 +177,8 @@ export function Component() {
         </div>
 
 
+        {members.data && <p className={s.needLine} role="status">{needsLine(all)}</p>}
+
         <div className={`${s.split} ${s.membersSplit}`}>
           <div className={`${s.lookList} ${s.membersList}`}>
             <div
@@ -181,7 +187,7 @@ export function Component() {
             >
               <span>MEMBER</span>
               <span>FAMILY</span>
-              <span>7-DAY</span>
+              <span>LAST 7 DAYS</span>
               <span>STATUS</span>
               <span>MEMBERSHIP</span>
             </div>
@@ -203,13 +209,10 @@ export function Component() {
                     <span className={s.itemName} title={m.first_name ?? undefined}>
                       {m.first_name ?? "No name yet"}
                     </span>
-                    <span className={s.itemLine} style={{ display: "block" }}>
-                      {m.gender === "sister"
-                        ? "Sister"
-                        : m.gender === "brother"
-                          ? "Brother"
-                          : "Not set"}{" "}
-                      · {unpaired(m) ? "No buddy · " : ""}{sinceLabel(m.joined_at)}
+                    <span className={`${s.itemLine} ${s.dotted}`}>
+                      <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
+                      {unpaired(m) && <><span>No buddy</span>{" "}</>}
+                      <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
                   </span>
                 </span>
@@ -219,18 +222,15 @@ export function Component() {
                 <span className={s.memberPct}>
                   {m.avg7 === null ? "—" : `${m.avg7}%`}
                 </span>
-                <span
-                  className={`${s.badge} ${BAD.includes(m.status) ? s.badgeBad : m.status === "on_track" ? s.badgeOk : ""}`}
-                >
-                  {statusLabel(m)}
+                <span className={s.badge}>
+                  <span className={`${s.status} ${TONE[statusChip(m).tone]}`}>{statusChip(m).label}</span>
                 </span>
                 <span className={s.badge}>{membershipLabel(m).short}</span>
               </button>
             ))}
             <p className={s.summary}>
-              Showing {shown.length} of {all.length}. Select a member to open
-              them. At risk means 3 or more missed days in the last 7. Blocked
-              days count as missed.
+              {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
+              At risk = 3 or more missed days in the last 7 (blocked days count).
             </p>
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>
@@ -251,7 +251,7 @@ export function Component() {
                 }}
               />
             ) : (
-              <p className={s.empty}>
+              <p className={`${s.empty} ${s.wideOnly}`}>
                 Select a member to see their week, family, buddy and membership.
               </p>
             )}
