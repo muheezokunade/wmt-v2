@@ -161,8 +161,8 @@ AGREED.push(
 
 AGREED.push(
   { // WED-FINAL (the new Today and Community, 22 Dec), measured against main at 390, 820 and 1440. Put the pull request's number in
-    // place of 9999 when it opens. Admin doesn't change.
-    pr: 9999, admin: [],
+    // the joined set (wed-all).
+    pr: 788, admin: [],
     pages: ['today', 'today-first-day', 'today-overdue', 'today-locked', 'today-long-name', 'close',
       'community', 'community-new', 'community-post', 'community-moderation', 'family', 'seasons', 'feed-options', 'feed-reply', 'feed-new-record',
       'welcome-4', 'welcome-4-error', 'welcome-5', 'welcome-6-family', 'welcome-6-long', 'welcome-6-waiting', 'terms-excluded',
