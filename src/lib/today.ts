@@ -178,10 +178,12 @@ export function isSpaceId(spaceId: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(spaceId);
 }
 
+export const mustRuleKey = (spaceId: string) => ['must-rule', spaceId] as const;
+
 /** Whether an open MUST action fails the day in this Space (space_settings; on unless an owner turned it off). */
 export function useMustRule(spaceId: string) {
   return useQuery({
-    queryKey: ['must-rule', spaceId],
+    queryKey: mustRuleKey(spaceId),
     staleTime: 10 * 60_000,
     // Reviewer 15 Dec: /dev/today has no real Space, so ask nothing; Today then uses the default (on).
     enabled: isSpaceId(spaceId),
