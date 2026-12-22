@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(13);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('fd000000-0000-4000-8000-0000000000e1', 'dsp-u1@example.test'),
@@ -71,6 +71,23 @@ select is((select count(*)::int from public.subscriptions where user_id = 'fd000
   'a payment already on its way starts no new membership');
 select is((select count(*)::int from public.audit_log l join public.payments p on p.id = l.target_id
             where p.reference = 'wmt_dsplate' and l.action = 'payment.after_cancel'), 1, 'and is flagged for a refund by hand');
+
+-- The same with the card in it, as Paystack sends it: the saved one, then one they hadn't used before. Both stay off.
+create function pg_temp.late(p_ref text, p_id bigint, p_code text) returns void language plpgsql as $$
+begin
+  insert into public.payments (space_id, user_id, reference, amount_kobo, currency, kind, status, created_at, plan_id)
+  values ('fd000000-0000-4000-8000-0000000000a1', 'fd000000-0000-4000-8000-0000000000e1', p_ref, 500000, 'NGN', 'membership', 'pending',
+          '2027-03-01 08:56+00', 'fd000000-0000-4000-8000-0000000000b1');
+  perform public.apply_payment_success(p_ref, jsonb_build_object('id', p_id, 'status', 'success', 'amount', 500000, 'currency', 'NGN',
+    'paid_at', '2027-03-01T09:02:00Z', 'channel', 'card', 'customer', jsonb_build_object('email', 'dsp-u1@example.test', 'customer_code', 'CUS_dsp1'),
+    'authorization', jsonb_build_object('authorization_code', p_code, 'signature', 'SIG_' || p_code, 'channel', 'card', 'last4', '4081', 'reusable', true)));
+end $$;
+select pg_temp.late('wmt_dsplate2', 987654322, 'AUTH_dsp1');
+select isnt((select disabled_at from public.payment_methods where id = 'fd000000-0000-4000-8000-0000000000d1'), null, 'a late payment with the saved card leaves it off');
+select pg_temp.late('wmt_dsplate3', 987654323, 'AUTH_dsp1new');
+select is((select count(*)::int from public.payment_methods where authorization_code = 'AUTH_dsp1new'), 1, 'a late payment with another card keeps its record');
+select is((select count(*)::int from public.payment_methods m join public.billing_customers c on c.id = m.customer_id
+            where c.user_id = 'fd000000-0000-4000-8000-0000000000e1' and m.disabled_at is null), 0, 'and that one is off too');
 
 -- Asking twice is one request, and only their own membership is touched.
 select lives_ok($$ select pg_temp.ask('fd000000-0000-4000-8000-0000000000e1') $$, 'asking twice is fine');
