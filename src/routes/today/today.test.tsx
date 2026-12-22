@@ -151,6 +151,27 @@ describe('Today (D-02)', () => {
     expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
   });
 
+  it('MISS-REASON: a missed day says why the close made it one', async () => {
+    const locked = '2027-03-10T22:05:00Z';
+    // Exactly 80%, with a MUST left undone: not "under 80%".
+    let view = open(day({ result: { status: 'missed', pct: 80, reason: 'must' } }, locked));
+    expect(await screen.findByText('A MUST not done: a missed day.')).toBeTruthy();
+    expect(screen.queryByText(/Under 80%/)).toBeNull();
+    view.unmount();
+
+    view = open(day({ result: { status: 'missed', pct: 100, reason: 'overdue' } }, locked));
+    expect(await screen.findByText('Something overdue: a missed day.')).toBeTruthy();
+    view.unmount();
+
+    view = open(day({ result: { status: 'missed', pct: 79, reason: 'under' } }, locked));
+    expect(await screen.findByText('Under 80%: a missed day.')).toBeTruthy();
+    view.unmount();
+
+    // A database without the reason yet: never claim "under" at exactly the standard.
+    open(day({ result: { status: 'missed', pct: 80 } }, locked));
+    expect(await screen.findByText('A missed day.')).toBeTruthy();
+  });
+
   it('asks for a plan in the month-end window, and a first goal when there is none', async () => {
     const view = open(day({ plan_month: '2027-04-01' }));
     expect(await screen.findByText('Plan April: keep, change or drop your goals by noon on the 1st.')).toBeTruthy();
@@ -270,15 +291,15 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const user = userEvent.setup();
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
-    const lines = await screen.findAllByText(/Not praying these days\? Remember Allah at this time and tick it\./);
+    const lines = await screen.findAllByText(/Not praying these days\? Remember Allaah at this time and tick it\./);
     expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
     expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: /Remember Allah/ })).toBeNull();
-    // EXCUSED-2: once her account has excused days, the five read "Remember Allah"; other actions are unchanged.
+    expect(screen.queryByRole('checkbox', { name: /Remember Allaah/ })).toBeNull();
+    // EXCUSED-2: once her account has excused days, the five read "Remember Allaah"; other actions are unchanged.
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...salahDay(), excused: { ends_on: '2027-03-13' } });
-    expect(await screen.findByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
   });
 });
@@ -601,6 +622,13 @@ describe('Share cards on Today (G-11)', () => {
     open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
     expect(await screen.findByText('Perfect day, alhamdulillah. Share it?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+  });
+
+  it('MISS-REASON: with everything ticked but the day missed, no perfect day is offered', async () => {
+    const all = day({ result: { status: 'missed', pct: 100, reason: 'overdue' } }, '2027-03-10T22:05:00Z');
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByText(/overdue: a missed day\.$/)).toBeTruthy();
+    expect(screen.queryByText('Perfect day, alhamdulillah. Share it?')).toBeNull();
   });
 });
 

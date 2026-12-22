@@ -43,10 +43,10 @@ const SECTIONS: Section[] = [
         source: "(Qur'an 13:11, Sahih International)",
       },
       {
-        quote: 'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allah. He said: "Tie it, and trust in Allah."',
+        quote: 'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allaah. He said: "Tie it, and trust in Allaah."',
         source: '(Tirmidhi)',
       },
-      'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allah.',
+      'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allaah.',
     ],
   },
   {
