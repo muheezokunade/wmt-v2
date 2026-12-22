@@ -170,9 +170,22 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
     size: 'feed', credit: 'Yoruba translation', photo: null });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share your card' })).toBeNull());
   // N-75: too long to read on one card with its translation: as text, or a card with the Arabic alone.
-  vi.mocked(ayahCard.ayahCardFits).mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  // On a post, a status that holds all of it comes first.
+  const longer = (card: ayahCard.AyahCard) => Promise.resolve(card.size === 'story' && Boolean(card.translation));
+  vi.mocked(ayahCard.ayahCardFits).mockImplementation(longer);
   await user.click(screen.getByRole('button', { name: 'Share' }));
   step = within(screen.getByRole('dialog', { name: 'Share your card' }));
+  expect(await step.findByText('This ayah is too long for a post. It fits a status or story.')).toBeTruthy();
+  vi.mocked(ayahCard.drawAyahCard).mockRejectedValueOnce(new Error('canvas')).mockResolvedValue({ blob: new Blob(['png'], { type: 'image/png' }) });
+  await user.click(step.getByRole('button', { name: 'Make a status card' }));
+  expect((step.getByRole('radio', { name: 'Status / story' })).getAttribute('aria-checked')).toBe('true');
+  // A card that couldn't be drawn is only about that card.
+  expect(await step.findByRole('alert')).toBeTruthy();
+  await user.click(step.getByRole('radio', { name: 'Post (WhatsApp, feed)' }));
+  expect(await step.findByText(/too long for a post/)).toBeTruthy();
+  expect(step.queryByRole('alert')).toBeNull();
+  // Neither holds the translation.
+  vi.mocked(ayahCard.ayahCardFits).mockImplementation((card) => Promise.resolve(!card.translation));
   await user.click(step.getByRole('radio', { name: 'Status / story' }));
   expect(await step.findByText('With its translation, this ayah is too long to read on one card.')).toBeTruthy();
   expect(step.getByRole('button', { name: 'Make a card with the Arabic only' })).toBeTruthy();

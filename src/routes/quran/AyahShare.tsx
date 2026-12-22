@@ -9,6 +9,9 @@ import s from './AyahSheet.module.css';
 
 const sizes = (Object.keys(CARD_SIZES) as CardSize[]).map((id) => ({ id, name: CARD_SIZES[id].label }));
 
+/** `story`: too long for a post, but a status holds all of it. `arabic`: the Arabic alone fits this size. */
+type Fit = 'fits' | 'failed' | { story: boolean; arabic: boolean };
+
 /**
  * N-74: Share, as a step of its own: the card as it will look, where it's going, and Share. N-75: an ayah that
  * couldn't be read on a card isn't squeezed onto one. It goes as text, or as a card with the Arabic alone if that fits.
@@ -28,7 +31,7 @@ export function AyahShare({ ayah, arabic, words, translation, credit, name, text
   const [size, setSize] = useState<CardSize>('feed');
   const [layout, setLayout] = useState<'words' | 'plain'>('words');
   const [arabicOnly, setArabicOnly] = useState(false);
-  const [fit, setFit] = useState<{ card: AyahCard; result: 'fits' | 'arabic' | 'none' | 'failed' } | null>(null);
+  const [fit, setFit] = useState<{ card: AyahCard; result: Fit } | null>(null);
   const [note, setNote] = useState('');
   const wordCard = canUseWordCard(words);
   const card = useMemo((): AyahCard => ({
@@ -40,10 +43,12 @@ export function AyahShare({ ayah, arabic, words, translation, credit, name, text
   useEffect(() => {
     let live = true;
     void (async () => {
-      let result: 'fits' | 'arabic' | 'none' | 'failed' = 'none';
+      let result: Fit;
       try {
-        if (await ayahCardFits(card)) result = 'fits';
-        else if (card.translation && await ayahCardFits({ key: card.key, arabic: card.arabic, size: card.size })) result = 'arabic';
+        result = await ayahCardFits(card) ? 'fits' : {
+          story: card.size === 'feed' && await ayahCardFits({ ...card, size: 'story' }),
+          arabic: Boolean(card.translation) && await ayahCardFits({ key: card.key, arabic: card.arabic, size: card.size }),
+        };
       } catch { result = 'failed'; }
       if (live) setFit({ card, result });
     })();
@@ -72,17 +77,20 @@ export function AyahShare({ ayah, arabic, words, translation, credit, name, text
     }
   }
 
-  const tooLong = result === 'none' || result === 'arabic';
+  const tooLong = typeof result === 'object' ? result : null;
+  const change = (next: CardSize) => { setSize(next); setArabicOnly(false); setNote(''); };
   return <CardSheet picture={picture} failed={result === 'failed'} onSaved={onSaved} onClose={onClose}
     choices={<div className={s.choices}>
-      <SegmentedControl label="Where it’s going" options={sizes} value={size} onChange={(next) => { setSize(next); setArabicOnly(false); setNote(''); }} />
+      <SegmentedControl label="Where it’s going" options={sizes} value={size} onChange={change} />
       {wordCard && !tooLong && !arabicOnly && <SegmentedControl label="What’s on the card" value={layout} onChange={setLayout}
         options={[{ id: 'words', name: 'With word meanings' }, { id: 'plain', name: 'Ayah and translation' }]} />}
     </div>}
     instead={tooLong && <div className={s.tooLong}>
-      <p role="status">{result === 'arabic' ? 'With its translation, this ayah is too long to read on one card.' : 'This ayah is too long to read on one card.'}</p>
-      <Button block onClick={() => void shareText()}>Share as text</Button>
-      {result === 'arabic' && <Button block variant="secondary" onClick={() => setArabicOnly(true)}>Make a card with the Arabic only</Button>}
+      <p role="status">{tooLong.story ? 'This ayah is too long for a post. It fits a status or story.'
+        : tooLong.arabic ? 'With its translation, this ayah is too long to read on one card.' : 'This ayah is too long to read on one card.'}</p>
+      {tooLong.story && <Button block onClick={() => change('story')}>Make a status card</Button>}
+      <Button block variant={tooLong.story ? 'secondary' : 'primary'} onClick={() => void shareText()}>Share as text</Button>
+      {tooLong.arabic && <Button block variant="secondary" onClick={() => setArabicOnly(true)}>Make a card with the Arabic only</Button>}
       {note && <p role="status">{note}</p>}
     </div>} />;
 }

@@ -110,8 +110,15 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     queryFn: ({ signal }) => load<Tafsir>('/v1/ayah/' + ayah + '/tafsir/' + source, signal),
   });
 
-  // It opens under the actions, which may be at the foot of the sheet.
-  useEffect(() => { if (tafsirOpen) tafsirArea.current?.scrollIntoView?.({ block: 'nearest' }); }, [tafsirOpen, tafsir.data]);
+  // It opens under the actions, which may be at the foot of the sheet. Once only: another ayah or another tafsir
+  // leaves the sheet where they've scrolled it.
+  const toTafsir = useRef(false);
+  const tafsirRead = !tafsir.isPending;
+  useEffect(() => {
+    if (!tafsirOpen || !toTafsir.current) return;
+    tafsirArea.current?.scrollIntoView?.({ block: 'nearest' });
+    if (tafsirRead) toTafsir.current = false;
+  }, [tafsirOpen, tafsirRead]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -171,7 +178,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
 
   function stepKeys(event: KeyboardEvent<HTMLDialogElement>) {
     if (!onStep || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (!(event.target instanceof Element) || event.target.closest('input, select, textarea, [role="tab"], [contenteditable="true"]')) return;
+    if (!(event.target instanceof Element) || event.target.closest('input, select, textarea, [role="tab"], [role="radiogroup"], [contenteditable="true"]')) return;
     // As on the page: the next ayah is to the left in the Mushaf's right-to-left order.
     const key = event.key === 'ArrowLeft' ? next : event.key === 'ArrowRight' ? previous : null;
     if (!key) return;
@@ -246,7 +253,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       </>}
     </section>}
     <div className={s.actions + (hideCard ? ' ' + s.three : '')} role="group" aria-label={'With ' + ayahName(ayah)}>
-      <Button variant="secondary" aria-expanded={tafsirOpen} onClick={() => setTafsirOpen(!tafsirOpen)}>Tafsir</Button>
+      <Button variant="secondary" aria-expanded={tafsirOpen} onClick={() => { toTafsir.current = !tafsirOpen; setTafsirOpen(!tafsirOpen); }}>Tafsir</Button>
       <Button variant="secondary" disabled={saved || savedHere || saving} onClick={() => void save()}>
         {saved || savedHere ? 'Saved for revision' : saving ? 'Saving…' : 'Save for revision'}
       </Button>

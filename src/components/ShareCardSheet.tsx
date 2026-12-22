@@ -77,6 +77,9 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
   const problem = error || (failed ? "We couldn't make the card. Check your connection and try again." : '');
 
   useEffect(() => {
+    // "Card saved" and a problem are about the picture that was here before.
+    setNote('');
+    setError('');
     if (!picture) return;
     let live = true;
     let url = '';

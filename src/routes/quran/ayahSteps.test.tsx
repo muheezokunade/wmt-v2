@@ -72,6 +72,23 @@ it('G-15c: the study sheet moves to the next and previous ayah by button or arro
   await user.keyboard('{ArrowLeft}');
   expect(within(sheet).getByRole('heading', { name: 'Al-Fatihah, ayah 7' })).toBeTruthy();
 
+  // And on a set of choices, like whose tafsir. The sheet goes to the tafsir when it opens, and then stays put.
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  await user.click(within(sheet).getByRole('button', { name: 'Tafsir' }));
+  await within(sheet).findByText('Tafsir is unavailable.', { exact: false });
+  const before = scrolled.mock.calls.length;
+  expect(before).toBeGreaterThan(0);
+  within(sheet).getByRole('radio', { name: 'Ibn Kathir' }).focus();
+  await user.keyboard('{ArrowRight}');
+  expect(within(sheet).getByRole('radio', { name: 'As-Sa’di' }).getAttribute('aria-checked')).toBe('true');
+  expect(within(sheet).getByRole('heading', { name: 'Al-Fatihah, ayah 7' })).toBeTruthy();
+  await within(sheet).findByText('Tafsir is unavailable.', { exact: false });
+  await user.click(within(steps).getByRole('button', { name: 'Previous ayah, Al-Fatihah, ayah 6' }));
+  await user.click(within(steps).getByRole('button', { name: 'Next ayah, Al-Fatihah, ayah 7' }));
+  await within(sheet).findByText('Tafsir is unavailable.', { exact: false });
+  expect(scrolled.mock.calls.length).toBe(before);
+
   await within(sheet).findByText('Meaning of 1:7');
   await user.click(within(sheet).getByRole('button', { name: 'Copy Al-Fatihah, ayah 7' }));
   expect(await within(sheet).findByText('Al-Fatihah, ayah 7 copied.')).toBeTruthy();
