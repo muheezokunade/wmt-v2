@@ -13,6 +13,7 @@
 const CHECK_EVERY_MS = 30_000;
 
 let ready = false;
+let putOff = false;
 let holds = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -45,6 +46,17 @@ export function updateReady(): boolean {
   return ready;
 }
 
+/** Whether to show the bar: a new version is ready and the member hasn't said "Later" to it. */
+export function updateOffered(): boolean {
+  return ready && !putOff;
+}
+
+/** "Later": the bar goes until the next version, or the app takes this one while it's out of sight. */
+export function putUpdateOff(): void {
+  putOff = true;
+  notify();
+}
+
 export function subscribeUpdate(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -70,6 +82,7 @@ export function safeWhileAway(doc: Document = document, path: string = window.lo
 /** A new version has taken over: say so. Never reload here, the member may be looking. */
 export function onNewVersion(): void {
   ready = true;
+  putOff = false;
   notify();
 }
 
