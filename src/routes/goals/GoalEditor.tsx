@@ -15,7 +15,10 @@ import {
   SCHEDULES,
   WEEKDAYS,
   GoalError,
+  actionProblems,
   actionWhen,
+  addGoalActions,
+  addStarts,
   GOAL_TEMPLATES,
   draftProblems,
   dropGoal,
@@ -25,6 +28,7 @@ import {
   goalChange,
   goalWindow,
   shortDay,
+  startsLine,
   tomorrowOf,
   useGoals,
   windowSentence,
@@ -58,6 +62,8 @@ const WHY: Record<string, string> = {
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
+  already_there: 'That action is already on this goal.',
+  no_days_left: 'This month has no days left. Add it when you plan next month.',
 };
 
 /** Add a goal (/goals/new) and Edit goal (/goals/:id/edit): canvas GoalEditor (07 C7). */
@@ -87,6 +93,8 @@ export function Component() {
   });
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
   const [problems, setProblems] = useState<string[]>([]);
+  // The action a problem is about, opened and marked.
+  const [badAction, setBadAction] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
   const [timeFor, setTimeFor] = useState<number | null>(null);
@@ -115,27 +123,51 @@ export function Component() {
 
   const change = goalChange(today, draft.month, draft.id ? { id: draft.id } : undefined);
   const starts = change.starts;
+  // ADD-ACTION: outside the window a saved goal still takes new actions, on their own.
+  const addFrom = draft.id && !change.allowed ? addStarts(today, draft.month) : null;
+  const added = draft.actions.filter((a) => !a.id);
+  const adding = Boolean(addFrom && added.length);
+  const otherEdits = adding && existing && JSON.stringify({ ...draft, actions: draft.actions.filter((a) => a.id) }) !== JSON.stringify(existing);
   const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
-  const updateAction = (index: number, patch: Partial<Action>) =>
+  const updateAction = (index: number, patch: Partial<Action>) => {
+    if (index === badAction) {
+      setBadAction(null);
+      setProblems([]);
+    }
     update({ actions: draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
+  };
+  const mark = (index: number) => {
+    if (index < 0) return;
+    setBadAction(index);
+    setOpenAction(index);
+  };
 
   async function onSave() {
-    if (!draft || !change.allowed) return;
-    const found = draftProblems(draft);
+    if (!draft || !(change.allowed || adding)) return;
+    const found = adding ? actionProblems(added) : draftProblems(draft);
     setProblems(found);
-    if (found.length) return;
+    setBadAction(null);
+    if (found.length) {
+      mark(draft.actions.findIndex((a) => (!adding || !a.id) && !a.title.trim()));
+      return;
+    }
     setBusy(true);
     try {
-      await saveGoal(space.id, draft);
+      if (adding) await addGoalActions(draft.id!, added);
+      else await saveGoal(space.id, draft);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
       if (motion) {
         tick.flash();
         await new Promise((done) => window.setTimeout(done, 450));
       }
-      navigate('/goals', { replace: true });
+      navigate('/goals', { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
+      if (err instanceof GoalError && err.reason === 'already_there') {
+        const same = (a: Action, b: Action) => a.title.trim().toLowerCase() === b.title.trim().toLowerCase();
+        mark(draft.actions.findIndex((a, i) => !a.id && draft.actions.some((b, j) => j < i && same(a, b))));
+      }
       setBusy(false);
     }
   }
@@ -156,9 +188,12 @@ export function Component() {
   }
 
   const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
-  const windowText = !change.allowed
-    ? windowSentence(goalWindow(today))
-    : starts.toDateString() === today.toDateString()
+  const win = goalWindow(today);
+  const windowText = addFrom
+    ? `You can add an action any day. One you add now counts from ${shortDay(addFrom)}. Changing or deleting opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`
+    : !change.allowed
+      ? windowSentence(win)
+      : starts.toDateString() === today.toDateString()
       ? `Changes start today, ${shortDay(starts)}.`
       : starts.toDateString() === tomorrowOf(today).toDateString()
         ? `Changes start tomorrow, ${shortDay(starts)}.`
@@ -297,6 +332,8 @@ export function Component() {
               <Fragment key={index}>
               <ActionEditor
                 action={action}
+                invalid={badAction === index}
+                stuckUntil={!action.id && addFrom ? shortDay(win.opens) : undefined}
                 sister={sister}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
@@ -318,8 +355,7 @@ export function Component() {
                 <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
                   <span>
                     <span className={s.actionName}>{action.title || 'New action'}</span>
-                    {cleanTarget(action.target) && <span className={s.when}>{cleanTarget(action.target)}</span>}
-                    <span className={s.when}>{actionWhen(action)}</span>
+                    <span className={s.when}>{cleanTarget(action.target) ? `${cleanTarget(action.target)} · ` : ''}{actionWhen(action)}{startsLine(action, today)}</span>
                   </span>
                   {action.must && <span className={s.mustPill}>MUST</span>}
                 </button>
@@ -337,6 +373,7 @@ export function Component() {
         <button
           type="button"
           className={s.addAction}
+          disabled={!change.allowed && !addFrom}
           onClick={() => {
             update({ actions: [...draft.actions, { ...NEW_ACTION }] });
             setOpenAction(draft.actions.length);
@@ -372,6 +409,11 @@ export function Component() {
           </p>
         </div>
 
+        {otherEdits && <p className={s.onlyNew} role="status">Only the new {added.length === 1 ? 'action' : 'actions'} will be saved. Your other changes can't be saved until the window opens.</p>}
+      </div>
+
+      {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
+      <div className={s.saveBar} data-save-bar="">
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
             <ul>
@@ -381,11 +423,8 @@ export function Component() {
             </ul>
           </div>
         )}
-      </div>
-
-      <div className={s.saveBar}>
-        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
-          {busy ? 'Saving…' : draft.id ? 'Save changes' : 'Save goal'}
+        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !(change.allowed || adding)} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+          {busy ? 'Saving…' : adding ? (added.length === 1 ? 'Add the action' : `Add ${added.length} actions`) : draft.id ? 'Save changes' : 'Save goal'}
         </Button>
       </div>
     </>
@@ -446,8 +485,14 @@ export function ActionEditor({
   onRemove,
   onSaveTarget,
   sister = false,
+  invalid = false,
+  stuckUntil,
 }: {
   action: Action;
+  /** The save was refused because of this action's name. */
+  invalid?: boolean;
+  /** ADD-ACTION: added mid-month, it can't be changed again until this day. */
+  stuckUntil?: string | undefined;
   sister?: boolean;
   onChange: (patch: Partial<Action>) => void;
   /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
@@ -483,6 +528,7 @@ export function ActionEditor({
         placeholder="e.g. Read 2 pages of Qur'an"
         value={action.title}
         maxLength={120}
+        aria-invalid={invalid || undefined}
         autoFocus={Boolean(onDone)}
         onChange={(e) => onChange({ title: e.target.value })}
       />
@@ -599,6 +645,7 @@ export function ActionEditor({
           onChange={(must) => onChange({ must })}
           help={HELP.must}
         />
+        {action.must && stuckUntil && <p className={s.note}>You can&apos;t change or remove this until noon on {stuckUntil}.</p>}
       </div>
 
       {sister && (

@@ -216,6 +216,9 @@
   font-size: var(--fs-meta);
   line-height: 1.25rem;
 }
+.saveBar > .errors { margin: 0 0 10px; }
+.input[aria-invalid] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.said { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
 .errors ul {
   margin: 0;
   padding-left: 18px;
@@ -665,6 +668,8 @@
   cursor: pointer;
 }
 
+.addAction:disabled { opacity: .5; cursor: not-allowed; }
+.onlyNew { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .windowCard {
   display: flex;
   align-items: flex-start;
