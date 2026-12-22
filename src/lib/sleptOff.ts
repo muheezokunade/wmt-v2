@@ -34,10 +34,10 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 export const sleptOffKey = (spaceId: string) => ['slept-off', spaceId] as const;
 export const sleptOffDayKey = (spaceId: string, day: string) => ['slept-off-day', spaceId, day] as const;
 
-export function useSleptOff(spaceId: string, userId: string | null) {
+export function useSleptOff(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: sleptOffKey(spaceId),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && enabled,
     queryFn: () => rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
   });
 }

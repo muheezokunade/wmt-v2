@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
+import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { PausedSpace } from '../routes/spaces/PausedSpace';
@@ -21,11 +22,14 @@ import { useLookPrayers } from './useLookPrayers';
 export function AppGate() {
   const auth = useAuth();
   const location = useLocation();
-  const spaces = useMySpaces(auth.user?.id ?? null);
-  const profile = useProfile(auth.user?.id ?? null);
+  // TODAY-FAST: opened on Today, one read brings all of this. Ask for it separately only once that has answered.
+  const started = useTodayStart(auth.user?.id ?? null);
+  const userId = started ? (auth.user?.id ?? null) : null;
+  const spaces = useMySpaces(userId);
+  const profile = useProfile(userId);
   useLookPrayers(profile.data);
   const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
-  const onboarding = useOnboarding(space?.id ?? 'none', space ? (auth.user?.id ?? null) : null);
+  const onboarding = useOnboarding(space?.id ?? 'none', space ? userId : null);
 
   useEffect(() => {
     if (space) clearNext();

@@ -7,13 +7,14 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
+import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembership } from '../../lib/membership';
+import { isPaymentsConfigured, naira, useMembershipNow } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
@@ -125,21 +126,25 @@ export function Component() {
   const mustRule = useMustRule(space.id);
   // G-04: the reached belt (never lower) and a promotion to celebrate.
   const myBelt = useMyBelt(space.id, userId);
-  const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
-  const missItems = useMyMissItems(space.id, userId);
+  // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
+  const later = useAfterPaint(Boolean(query.data));
+  const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
-  const sleptOff = useSleptOff(space.id, userId);
+  // The voucher only matters when a missed day of her own is open.
+  const ownMissed = Boolean(overdue.data?.some((o) => o.kind === 'reflection_note' || o.kind === 'donation')
+    || missItems.data?.some((i) => i.status === 'open' && i.member_id === userId));
+  const sleptOff = useSleptOff(space.id, userId, ownMissed);
   const onboarding = useOnboarding(space.id, userId);
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
-  const monthRecap = useMonthRecap(space.id, userId, reviewMonth);
+  const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
-  const membership = useMembership(space.id, userId);
-  const familyLive = useFamilySpace(space.id, userId);
+  const membership = useMembershipNow(space.id, userId, later);
+  const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
   const buddy = myBuddy(query.data?.family);
-  const noteForMe = useBuddyNoteForMe(space.id, userId, buddy?.userId ?? null, query.data?.day);
+  const noteForMe = useBuddyNoteForMe(space.id, userId, later ? (buddy?.userId ?? null) : null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
   // EXCUSED-2: excused days live on her account now, with the day she's back (my_day says).
@@ -169,9 +174,12 @@ export function Component() {
   const tmrTimes = tmrRaw && query.data ? inZone(tmrRaw, query.data.time_zone) : tmrRaw;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
-  const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
+  const week = useWeeklyStory(space.id, userId ?? undefined, later);
   const firstDay = useMyFirstDay(space.id, userId ?? undefined, Boolean(week.data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
+  // Evening close (C4): only from 8pm does Today ask whether she has closed the day.
+  const evening = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= 20;
+  const closedToday = useClosedToday(space.id, userId, data?.day ?? null, evening);
   const [, setVersion] = useState(0);
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -385,7 +393,7 @@ export function Component() {
     .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
   const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
-  const sub = membership.data?.subscription;
+  const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
@@ -404,7 +412,7 @@ export function Component() {
   const sleptOffDay = ownDay && sleptOff.data?.enabled && sleptOff.data.available ? ownDay : null;
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
-  const fee = membership.data?.plan ? naira(membership.data.plan.amount_kobo) : null;
+  const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
   if (sub && feeDue) {
     const graceOver = feeOverdue;
     const by = sub.grace_ends_at ? shortDate(sub.grace_ends_at) : null;
@@ -418,7 +426,7 @@ export function Component() {
           : 'Ticking is paused until your membership is renewed.'
         : afterTrial
           ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
-          : membership.data?.card
+          : membership?.card
             ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
@@ -459,7 +467,7 @@ export function Component() {
     });
   }
   // Evening close (C4): from 8pm, until the day is closed or locked.
-  if (!locked && total > 0 && hoursIn(data.time_zone, new Date(now), data.day) >= 20 && closedToday.data === false) {
+  if (!locked && total > 0 && evening && closedToday.data === false) {
     cards.push({ id: 'close', text: 'Close your day in 60 seconds.', action: { label: 'Close my day', to: '/today/close' } });
   }
   if (data.plan_month) {

@@ -26,9 +26,12 @@ export type Membership = { subscription: Subscription | null; plan: Plan | null;
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
-export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
+/** Where a membership stands: all Today needs. */
+export type MembershipNow = Omit<Membership, 'payments'>;
+
+export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
-  const [sub, plan, card, payments] = await Promise.all([
+  const [sub, plan, card] = await Promise.all([
     db.from('subscriptions')
       // '*': under_notice only exists once its migration is on the database, and a build ahead of it must still load.
       .select('*')
@@ -39,17 +42,26 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
       .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
     db.from('payment_methods').select('card_brand, last4, channel')
       .eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
-    db.from('payments').select('id, amount_kobo, currency, paid_at, channel')
-      .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
-      .order('paid_at', { ascending: false }).limit(12),
   ]);
-  for (const r of [sub, plan, card, payments]) if (r.error) throw r.error;
+  for (const r of [sub, plan, card]) if (r.error) throw r.error;
   return {
     subscription: (sub.data as Subscription | null) ?? null,
     plan: (plan.data as Plan | null) ?? null,
     card: (card.data as Card | null) ?? null,
-    payments: (payments.data as PaymentRow[] | null) ?? [],
   };
+}
+
+/** With her last payments, for You › Membership. */
+export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
+  const db = supabase();
+  const [now, payments] = await Promise.all([
+    fetchMembershipNow(spaceId, userId),
+    db.from('payments').select('id, amount_kobo, currency, paid_at, channel')
+      .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
+      .order('paid_at', { ascending: false }).limit(12),
+  ]);
+  if (payments.error) throw payments.error;
+  return { ...now, payments: (payments.data as PaymentRow[] | null) ?? [] };
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
@@ -58,6 +70,21 @@ export function useMembership(spaceId: string, userId: string | null) {
     enabled: Boolean(userId),
     queryFn: () => fetchMembership(spaceId, userId as string),
   });
+}
+
+/**
+ * TODAY-FAST: the same without the payment history, for Today. If You › Membership has read (or just changed) it since,
+ * that copy is the newer one and wins, so Today never says "renew" to someone who has just paid.
+ */
+export function useMembershipNow(spaceId: string, userId: string | null, enabled = true): MembershipNow | undefined {
+  const key = membershipKey(spaceId, userId ?? 'none');
+  const full = useQuery({ queryKey: key, enabled: false, queryFn: () => fetchMembership(spaceId, userId as string) });
+  const now = useQuery({
+    queryKey: [...key, 'now'],
+    enabled: Boolean(userId) && enabled && !(full.data && Date.now() - full.dataUpdatedAt < 60_000),
+    queryFn: () => fetchMembershipNow(spaceId, userId as string),
+  });
+  return full.data && full.dataUpdatedAt >= now.dataUpdatedAt ? full.data : now.data;
 }
 
 // Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------
