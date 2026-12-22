@@ -110,14 +110,15 @@ test('reading view: tap to hide the controls, Translation only, and dark', async
   await settings.getByLabel('Theme', { exact: true }).selectOption('dark');
   await settings.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByLabel(/^Page \d+ translation$/).first()).toContainText('Say: He is Allah, the One.');
-  // What's behind the words: the whole page in Plain, the card they're on in Dawn and Dusk.
+  // What's behind the words: the whole page in Plain, the card they're on in Dawn and Dusk (Dusk's own card colour, M-44).
+  const dusk = await page.evaluate(() => document.documentElement.dataset.look === 'dusk');
   expect(await page.getByLabel(/^Page \d+ translation$/).first().evaluate((el) => {
     for (let at: Element | null = el; at; at = at.parentElement) {
       const colour = getComputedStyle(at).backgroundColor;
       if (colour !== 'rgba(0, 0, 0, 0)') return colour;
     }
     return 'none';
-  })).toBe('rgb(21, 24, 28)');
+  })).toBe(dusk ? 'rgb(33, 30, 39)' : 'rgb(21, 24, 28)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
