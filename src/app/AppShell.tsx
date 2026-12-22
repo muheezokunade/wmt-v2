@@ -1,11 +1,13 @@
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { BottomNav, ButtonLink } from '../components/ui';
-import { AdminNav } from './AdminNav';
 import { OfflineBar } from './OfflineBar';
 import { useSpace } from './space';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
+
+// Only for people who run a group, on admin screens: its code isn't in what every opening downloads (Today's size).
+const AdminNav = lazy(() => import('./AdminNav').then((m) => ({ default: m.AdminNav })));
 
 /** The member app: one column, the tab's screen, and the five-tab bottom navigation (07 Part B). */
 export function AppShell() {
@@ -24,7 +26,8 @@ export function AppShell() {
   const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|[^/]+\/edit)$/.test(pathname);
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
-      {admin && <AdminNav />}
+      {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}
+      {admin && <Suspense fallback={<div className={s.adminNav} />}><AdminNav /></Suspense>}
       <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
           <Outlet />

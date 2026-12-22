@@ -111,7 +111,7 @@ export const secondHalf = [
   ...[2, 3, 4, 5].map((n) => ['story-card-' + n, '/dev/weekly-story', [['click', 'button', 'Card ' + n]]]),
   ['feed-options', '/dev/community/post/sample', [['click', 'button', 'More options'], ['click', 'button', 'Report post']]],
   ['feed-reply', '/dev/community/post/sample', [['click', 'button', 'Reply to Aisha']]],
-  ['feed-new-record', '/dev/community/new', [['click', 'button', 'Record a voice rant']]],
+  ['feed-new-record', '/dev/community/new?kind=rant', [['click', 'button', 'Record a voice rant']]],
   // You sub-pages
   ['membership-unpaid', '/dev/you/membership'],
   ['membership-owner', '/dev/you/membership?owner'],
