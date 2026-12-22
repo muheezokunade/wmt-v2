@@ -146,6 +146,11 @@ export function YouPreview() {
       ],
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
     });
+    // M-64: a made-up receipt, so the open donation shows a proof. ?noproof leaves it out, as when it can't be read.
+    if (!params.has('noproof')) {
+      qc.setQueryData(['file-link', 'f2'], `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480"><rect width="360" height="480" fill="#f4f1ea"/><text x="32" y="64" font-family="sans-serif" font-size="22" fill="#222">Sample receipt</text><text x="32" y="120" font-family="sans-serif" font-size="32" fill="#222">₦5,000</text><text x="32" y="160" font-family="sans-serif" font-size="16" fill="#555">A charity (made up)</text></svg>')}`);
+      qc.setQueryData(['file-link', 'f1'], 'data:audio/webm;base64,');
+    }
     const member = (user_id: string, first_name: string, gender: 'brother' | 'sister', extra: Record<string, unknown>) => ({
       user_id, first_name, gender, email: `${first_name.toLowerCase()}@example.test`, role: 'member', membership_status: 'active',
       joined_at: '2026-05-04T09:00:00Z', time_zone: 'Africa/Lagos', family_id: 'fam-1', family_name: 'Ihsan', buddy_id: null, buddy_name: null,
@@ -188,8 +193,9 @@ export function YouPreview() {
     ]);
     // D-21: who used "I slept off" (/dev/you/slept-off).
     qc.setQueryData(['admin-slept-off', SPACE.id], [
-      { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah' },
-      { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
+      { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah', time_zone: 'Africa/Lagos', status: 'met' },
+      { id: 's3', user_id: 'u3', day: inDays(-1).slice(0, 10), used_at: inDays(-0.05), open_until: inDays(0.4), first_name: 'Zainab', time_zone: 'Africa/Lagos', status: 'missed' },
+      { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde', time_zone: 'Africa/Lagos', status: 'missed' },
     ]);
     if (window.location.pathname.endsWith('/space')) seedOwnerSettings(qc, SPACE.id, params);
     if (window.location.pathname.endsWith('/platform')) seedPlatform(qc, params);
@@ -206,7 +212,7 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600, margin: '0 auto' }}>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
           </div>
         </SpaceContext.Provider>
