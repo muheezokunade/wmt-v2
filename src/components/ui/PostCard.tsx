@@ -7,7 +7,8 @@ type PostCardProps = {
   kind: PostKind;
   /** Null for an anonymous Rant or Du'a (anonymous to members, never to moderators). */
   author: { name: string; initials: string } | null;
-  meta: string;
+  /** The quiet lines under the name. */
+  meta: string[];
   text: string;
   attachment?: ReactNode;
   reacted: boolean;
@@ -82,12 +83,10 @@ function Head(p: PostCardProps & { ring?: boolean }) {
       )}
       <div className={s.who}>
         <div className={s.nameRow}>
-          <span className={s.name}>{p.author ? p.author.name : 'Anonymous'}</span>
-          {/* P-14: an anonymous post has only its time to show, so it stays on the name's line. */}
-          {!p.author && p.meta && <span className={s.meta}>{p.meta}</span>}
+          <span className={s.name}>{p.author ? p.author.name : 'Anonymous member'}</span>
           <span className={s.label}>{k.label}</span>
         </div>
-        {p.author && p.meta && <div className={s.meta}>{p.meta}</div>}
+        {p.meta.map((line) => <div key={line} className={s.meta}>{line}</div>)}
       </div>
       {p.onMore && (
         <button type="button" className={s.iconBtn} aria-label="More options" onClick={p.onMore}>···</button>
@@ -104,7 +103,7 @@ function Head(p: PostCardProps & { ring?: boolean }) {
 function PhotoPostCard(p: PostCardProps) {
   const k = POST_KINDS[p.kind];
   const count = p.othersCount + (p.reacted ? 1 : 0);
-  const name = p.author ? p.author.name : 'Anonymous';
+  const name = p.author ? p.author.name : 'Anonymous member';
   return (
     <article className={`${s.post} ${s.photoCard} ${s[p.kind]}`}>
       <Head {...p} ring={Boolean(p.author)} />
@@ -139,14 +138,15 @@ function PhotoPostCard(p: PostCardProps) {
 
 /** One comment: a small avatar and a grey bubble. The same on the feed and on the post's own page (M-39). */
 export function Comment({ name, text, nested, onReply }: { name: string; text: string; nested?: boolean; onReply?: () => void }) {
+  const anonymous = name === 'Anonymous';
   return (
     <div className={nested ? `${s.reply} ${s.nestedReply}` : s.reply}>
       <span className={`${s.avatar} ${s.replyAvatar}`} aria-hidden="true">
-        {name === 'Anonymous' ? <PersonIcon /> : name.slice(0, 1).toUpperCase()}
+        {anonymous ? <PersonIcon /> : name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
       </span>
       <div className={s.replyMain}>
-        <p className={s.replyBubble}><b>{name}</b> {text}</p>
-        {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + name} onClick={onReply}>Reply</button>}
+        <div className={s.replyBubble}><b>{anonymous ? 'Anonymous member' : name}</b><p>{text}</p></div>
+        {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + (anonymous ? 'Anonymous member' : name)} onClick={onReply}>Reply</button>}
       </div>
     </div>
   );
@@ -195,9 +195,8 @@ export function PostCard(p: PostCardProps) {
           </button>
         )}
         {p.onSave && (
-          <button type="button" className={s.action} aria-pressed={Boolean(p.saved)} onClick={p.onSave}>
+          <button type="button" className={`${s.action} ${s.saveAction}`} aria-pressed={Boolean(p.saved)} aria-label={p.saved ? 'Saved' : 'Save'} onClick={p.onSave}>
             <ActionIcon d={SAVE_PATH} filled={Boolean(p.saved)} />
-            <span>{p.saved ? 'Saved' : 'Save'}</span>
           </button>
         )}
       </div>

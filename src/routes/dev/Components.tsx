@@ -100,7 +100,7 @@ export function Components() {
               label="Community sections"
               value={communityTab}
               onChange={setCommunityTab}
-              tabs={[{ id: 'rant', label: 'Rant' }, { id: 'dua', label: "Du'a" }, { id: 'seasons', label: 'Seasons' }, { id: 'wins', label: 'Wins' }, { id: 'deeds', label: 'Good deeds' }, { id: 'family', label: 'Ihsan family' }]}
+              tabs={[{ id: 'rant', label: 'Rant' }, { id: 'dua', label: "Du'a" }, { id: 'seasons', label: 'Seasons' }, { id: 'wins', label: 'Wins' }, { id: 'deeds', label: 'Deeds' }, { id: 'family', label: 'Ihsan family' }]}
             />
           </div>
         </Card>
@@ -219,13 +219,13 @@ export function Components() {
           <EmptyState art="coins">No coins yet. Your first come when a day closes on track.</EmptyState>
         </Card>
 
-        <Card title="PostCard" sub="Rant, Du'a, Wins and Good deeds" flush>
+        <Card title="PostCard" sub="Rant, Du'a, Win and Deed" flush>
           {POSTS.map((p) => (
             <PostCard
               key={p.id}
               kind={p.kind}
               author={p.author}
-              meta={p.meta}
+              meta={[p.meta]}
               text={p.text}
               reacted={!!reacted[p.id]}
               othersCount={p.others}

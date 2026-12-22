@@ -1,16 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BottomNav, TabHeader, skyEnd } from '../../components/ui';
+import { BottomNav } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
+import { PinnedPost } from '../feed/PinnedPost';
+import { WallFilter } from '../feed/WallFilter';
+import { CommunityHead } from '../community/CommunityHead';
+import { FamilyStrip } from '../community/FamilyStrip';
 import { VoiceNotes } from '../community/VoiceNotes';
+import type { Family } from '../../lib/families';
+import type { FamilySpaceData } from '../../lib/familySpace';
 import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
 
 const base = '/dev/community';
+const DEV_TABS = { feed: base, family: '/dev/family', voices: base + '/voices', seasons: '/dev/seasons' };
+const FAMILY: Family = { id: 'f', name: 'Ihsan', pairs: [], members: [['me', 'Aisha'], ['u1', 'Abdullah'], ['u2', 'Yusuf'], ['u3', 'Halimah'], ['u4', 'Zainab']].map(([userId, firstName]) => ({ userId: userId!, firstName: firstName!, gender: null })) };
+const LIVE: FamilySpaceData = { id: 'f', name: 'Ihsan', target: 80, week_pct: 74, members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: i === 1, pct: [53, 90, 20, 85, null][i] ?? null, quiet_days: i === 4 ? 2 : 0 })) };
 const sample: CommunityPost = {
   id: 'sample',
   kind: 'rant',
@@ -35,6 +44,7 @@ const named: CommunityPost & { belt: string; family_name: string; saved: boolean
 const VOICE_USER = { id: 'me', email: 'member@example.test' };
 /** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. STAR-NOTE: `?starred` has her note starred. */
 function VoiceNotesPreview() {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const params = new URLSearchParams(window.location.search);
   const note = (id: string, name: string, kind: SpaceVoiceNote['kind'], seconds: number, recorded_at: string, for_name: string | null = null, mine = false): SpaceVoiceNote =>
@@ -52,12 +62,11 @@ function VoiceNotesPreview() {
   qc.setQueryDefaults(starredKey('sample', VOICE_USER.id), { staleTime: Infinity });
   if (!qc.getQueryData(starredKey('sample', VOICE_USER.id))) qc.setQueryData(starredKey('sample', VOICE_USER.id), params.has('starred') ? ['n2'] : []);
   return (
-    <>
-      <TabHeader title="Community" subline="Your family and all of WMT" unread={0} />
+    <CommunityHead tab="voices" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
       <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}>
         <div style={{ padding: '16px var(--page-x) 96px' }}><VoiceNotes spaceId="sample" /></div>
       </AuthContext.Provider>
-    </>
+    </CommunityHead>
   );
 }
 export function Component() {
@@ -72,6 +81,7 @@ export function Component() {
   };
   const stored = useRef<Blob[]>([]);
   const [hidden, setHidden] = useState(false);
+  const [wall, setWall] = useState('all');
   const write: CommunityWrite = async (action, args) => {
     if (action === 'react_community_post')
       setPost((p) => ({
@@ -145,20 +155,15 @@ export function Component() {
         />
       ) : (
         <>
-          <TabHeader
-            title="Community"
-            unread={0}
-            add={{ label: 'New post', onClick: () => navigate(base + '/new') }}
-          />
-          {/* N-48: the sky ends above the start-a-post card, as it does on the real screen. */}
-          <div data-sky-end="" ref={skyEnd} style={{ height: 24 }} />
+          <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
+          <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" />
           <FeedView
-            kind="rant"
+            kind={wall}
+            above={<><PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} /><WallFilter wall={wall} onWall={setWall} /></>}
             me={{ firstName: 'Aisha', initials: 'A' }}
             onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
-            savedTo="/community/saved"
             feed={{
-              posts: hidden ? [] : [post, named],
+              posts: hidden ? [] : [post, named].filter((p) => wall === 'all' || p.kind === wall),
               more: false,
               can_moderate: true,
               prompt: 'What helped you show up today?',
@@ -169,6 +174,7 @@ export function Component() {
             base={base}
             loadMedia={loadMedia}
           />
+          </CommunityHead>
         </>
       )}
       <BottomNav />

@@ -16,12 +16,14 @@ type TabHeaderProps = {
   /** The member's initials for the avatar; You shows a settings gear instead. */
   initials?: string;
   settingsTo?: string;
+  /** Community: a round link in the first slot (Saved posts). */
+  link?: { label: string; to: string; icon: ReactNode };
   /** Today: the WMT logo before the title, in Dawn and Dusk only. */
   logo?: boolean;
 };
 
 /** Header of each of the five tabs (07 A3): title, one subline, then + or gear, bell, avatar. */
-export function TabHeader({ title, subline, unread, add, initials, settingsTo, logo }: TabHeaderProps) {
+export function TabHeader({ title, subline, unread, add, initials, settingsTo, link, logo }: TabHeaderProps) {
   const themed = useThemed();
   return (
     <header className={s.tabHeader}>
@@ -40,6 +42,8 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo, l
           <button type="button" className={s.iconBtn} aria-label={add.label} onClick={add.onClick}>
             <PlusIcon />
           </button>
+        ) : link ? (
+          <Link to={link.to} className={s.iconBtn} aria-label={link.label}>{link.icon}</Link>
         ) : settingsTo ? (
           <Link to={settingsTo} className={s.iconBtn} aria-label="Settings">
             <GearIcon />

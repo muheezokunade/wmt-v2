@@ -1,0 +1,8 @@
+.strip { padding: 14px var(--page-x) 16px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.head h2 { flex: 1 1 10rem; margin: 0; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-today)); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.head a { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -8px; color: var(--ink); font-size: var(--fs-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.faces { display: flex; justify-content: space-between; gap: 4px; min-height: 92px; margin-top: 8px; }
+.skeleton { width: 60px; flex: none; display: grid; justify-items: center; align-content: start; gap: 8px; }
+.skeletonFace { width: 52px; height: 52px; border-radius: var(--radius-pill); }
+.skeletonLine { width: 40px; height: 12px; }

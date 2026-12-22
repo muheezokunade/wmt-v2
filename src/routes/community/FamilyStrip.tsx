@@ -1,0 +1,39 @@
+import { Link } from 'react-router-dom';
+import { Skeleton, StoryCircle, storyStatus } from '../../components/ui';
+import { familyTitle, initials, type Family } from '../../lib/families';
+import { QUIET_DAYS, type FamilySpaceData } from '../../lib/familySpace';
+import s from './FamilyStrip.module.css';
+
+/** Today's status of one member, the same rule on the feed and in the Family tab. */
+export const statusOf = (stat: FamilySpaceData['members'][number] | undefined, me: boolean) =>
+  storyStatus({ pct: stat?.pct, target: 80, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused) });
+
+/** How many of the family are on track today. */
+export const onTrackCount = (family: Family, live: FamilySpaceData | null | undefined, user: string | null) =>
+  family.members.filter((m) => statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user) === 'onTrack').length;
+
+/** The top of the feed: the family's day at a glance, and the way into the Family tab. */
+export function FamilyStrip({ family, live, loading, user, to }: {
+  family: Family | null | undefined; live: FamilySpaceData | null | undefined; loading: boolean; user: string | null; to: string;
+}) {
+  const ready = family && !loading;
+  const faces = family ? [...family.members.filter((m) => m.userId === user), ...family.members.filter((m) => m.userId !== user)].slice(0, 5) : [];
+  return (
+    <section className={s.strip} aria-label="Your family today" aria-busy={!ready}>
+      <div className={s.head}>
+        <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? ` · ${onTrackCount(family, live, user)} of ${family.members.length} on track` : ''}</h2>
+        <Link to={to}>Open family</Link>
+      </div>
+      <div className={s.faces}>
+        {ready
+          ? faces.map((m) => (
+              <StoryCircle key={m.userId} size="sm" me={m.userId === user} name={m.userId === user ? 'You' : (m.firstName ?? 'Member')} face={initials(m.firstName)}
+                status={statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user)} to={to} />
+            ))
+          : Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className={s.skeleton} aria-hidden="true"><Skeleton className={s.skeletonFace} /><Skeleton className={s.skeletonLine} /></span>
+            ))}
+      </div>
+    </section>
+  );
+}

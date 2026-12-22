@@ -19,7 +19,8 @@ import {
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
 import { useMyInitials } from '../../lib/you';
-import { PersonIcon, ShareIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
+import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { FeedCard, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
@@ -28,23 +29,22 @@ const VoiceRecorder = lazy(() => import('../../components/VoiceRecorder').then((
 
 const MAX_POST = 2000;
 
-/** RANT-COMPOSE: each wall's title, prompt and colour in the composer (Muheez, 19 Dec). */
-const prompts: Record<CommunityKind, { title: string; big: string; small: string }> = {
-  rant: { title: 'New rant', big: 'What’s on your mind?', small: 'Let it out. This is your space.' },
-  dua: { title: 'New du’a request', big: 'What should we pray for?', small: 'Share your du’a request. The community will make du’a for you.' },
-  wins: { title: 'New win', big: 'What did you win today?', small: 'Big or small, share it. Your win can lift someone else.' },
-  deeds: { title: 'New good deed', big: 'What good did you do?', small: 'Inspire someone else to do good too.' },
-  announcement: { title: 'New announcement', big: 'What’s the news?', small: 'Everyone in WMT will see this.' },
+/** One question for each kind, inside the box, and what the button says. */
+const prompts: Record<CommunityKind, { ask: string; publish: string }> = {
+  rant: { ask: 'What’s on your mind?', publish: 'Publish rant' },
+  dua: { ask: 'What should we pray for?', publish: 'Publish du’a' },
+  wins: { ask: 'What went well?', publish: 'Publish win' },
+  deeds: { ask: 'What good did you do?', publish: 'Publish deed' },
+  announcement: { ask: 'What’s the news?', publish: 'Publish announcement' },
 };
-
-/** N-42: opened from "+" with no type picked yet. */
-const unpicked = { title: 'New post', big: 'What’s on your mind?', small: 'Pick what kind of post it is, then write.' };
+/** N-42: no type picked yet. */
+const unpicked = { ask: 'What’s on your mind?', publish: 'Publish' };
 
 const types: { value: CommunityKind; label: string }[] = [
   { value: 'rant', label: 'Rant' },
   { value: 'dua', label: 'Du’a' },
   { value: 'wins', label: 'Win' },
-  { value: 'deeds', label: 'Good deed' },
+  { value: 'deeds', label: 'Deed' },
   { value: 'announcement', label: 'Announcement' },
 ];
 
@@ -150,6 +150,8 @@ export function NewPostView({
   const [anonymous, setAnonymous] = useState(true);
   const [audience, setAudience] = useState<'space' | 'family'>('space');
   const form = useRef<HTMLFormElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useAboveTabBar(bar);
   const words = kind ? prompts[kind] : unpicked;
   // Only a rant holds photos or a voice note, so adding one before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
@@ -158,17 +160,14 @@ export function NewPostView({
   return (
     <div className={c.page}>
       <header className={c.head}>
-        <button type="button" className={c.back} aria-label="Back" onClick={() => navigate(base)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        <button type="button" className={c.back} aria-label="Close" onClick={() => navigate(base)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
-        <h1 className={c.title}>{words.title}</h1>
-        <button type="submit" form="new-post" className={c.publish} disabled={busy || preparingPhoto || record || !ready}>
-          {busy ? 'Posting…' : posted.current ? 'Attach photos' : 'Publish'}
-        </button>
+        <h1 className={c.title}>New post</h1>
       </header>
       <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
         <fieldset className={c.types} disabled={preparingPhoto || busy}>
-          <legend>What kind of post is it?</legend>
+          <legend className={s.said}>What kind of post is it?</legend>
           {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
             <label key={x.value} className={`${c.type} ${c[x.value]}`}>
               <input type="radio" name="kind" value={x.value} checked={kind === x.value} onChange={() => pick(x.value)} />
@@ -177,57 +176,26 @@ export function NewPostView({
             </label>
           ))}
         </fieldset>
-        {canBeAnonymous && (
-          <div className={c.who}>
-            <span className={c.whoIcon} aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
-            </span>
-            <div className={c.whoText}>
-              <p className={c.whoTitle}>{anonymous ? 'Posting anonymously' : 'Posting with your name'}</p>
-              <p className={c.whoSub}>{anonymous ? 'Your name is hidden from members. Moderators can see it if they review a report.' : 'Members will see your name.'}</p>
-            </div>
-            <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post anonymously"
-              checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-          </div>
-        )}
-        <div className={c.chips}>
-          <label className={c.chip}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              {audience === 'space'
-                ? <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z" /></>
-                : <><circle cx="9" cy="9" r="3" /><circle cx="17" cy="10" r="2.5" /><path d="M3 20c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5M15 15.5c2.4 0 4.3 1.3 5 3.5" /></>}
-            </svg>
-            {audience === 'space' ? 'All of WMT' : 'My family only'}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-            <select name="audience" aria-label="Who can see it?" value={audience} onChange={(e) => setAudience(e.target.value as 'space' | 'family')}>
-              <option value="space">All of WMT</option>
-              <option value="family">My family only</option>
-            </select>
-          </label>
-        </div>
-        <div className={kind ? `${c.box} ${c[kind]}` : c.box}>
-          {!text && (
-            <div className={c.hint} aria-hidden="true">
-              <p className={c.hintBig}>{words.big}</p>
-              <p className={c.hintSmall}>{words.small}</p>
-            </div>
-          )}
+        {!kind && <p className={c.note}>Pick what kind of post it is.</p>}
+        <div className={c.box}>
           <textarea
             id="post-body"
             className={c.text}
             name="body"
             aria-label="Your post"
             aria-describedby="post-help"
+            placeholder={words.ask}
             minLength={2}
             maxLength={MAX_POST}
             required={!attached}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-        </div>
-        <div className={c.tools}>
-          {mayAttach && !voice && !record && photos.length < 4 && (
-            <label className={c.tool} title={photoLabel}>
+          {/* Only near the limit, so nobody meets it without warning. */}
+          <p className={c.count} aria-live="polite">{text.length > MAX_POST - 100 && `${(MAX_POST - text.length).toLocaleString('en-GB')} characters left`}</p>
+          <div className={c.tools}>
+            {mayAttach && !voice && !record && photos.length < 4 && (
+              <label className={c.tool}>
               <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
                 aria-label={photoLabel}
                 disabled={preparingPhoto || busy || posted.current}
@@ -250,62 +218,82 @@ export function NewPostView({
                     setPreparingPhoto(false);
                   }
                 }} />
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
-            </label>
-          )}
-          {mayAttach && !voice && !record && photos.length === 0 && (
-            <button type="button" className={c.tool} aria-label="Record a voice rant" title="Record a voice rant"
-              disabled={preparingPhoto || busy} onClick={() => { setKind('rant'); setRecord(true); }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg>
-            </button>
-          )}
-          <span className={c.count} data-near={text.length > MAX_POST - 100 || undefined} aria-live="polite">
-            {text.length.toLocaleString('en-GB')} / {MAX_POST.toLocaleString('en-GB')}
-          </span>
-        </div>
-        {kind === 'rant' && (photos.length > 0 || record || voice) && (
-          <div className={c.attached}>
-            {photos.length > 0 && (
-              <ul className={s.thumbs} aria-label="Photos to post">
-                {photos.map((blob, n) => (
-                  <li key={n}>
-                    <PhotoThumb blob={blob} label={`Photo ${n + 1} of ${photos.length}`} />
-                    <Button variant="soft" disabled={busy || posted.current}
-                      onClick={() => setPhotos((list) => list.filter((x) => x !== blob))}>
-                      {photos.length === 1 ? 'Remove photo' : `Remove photo ${n + 1}`}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+                <PhotoIcon size={20} /><span aria-hidden="true">{photos.length ? 'Add another' : 'Add photos'}</span>
+              </label>
             )}
-            {photos.length > 0 && (
-              <p role="status" className={c.note}>{photos.length === 1 ? 'Photo attached.' : `${photos.length} photos attached.`} Up to 4. People may recognise what’s in them.</p>
-            )}
-            {record && (
-              <>
-                <p className={c.note}>People who know you may recognise your voice.</p>
-                <Suspense fallback={<Skeleton width="100%" height={56} />}>
-                  <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
-                    setVoice({ blob, seconds });
-                    setRecord(false);
-                  }} />
-                </Suspense>
-                <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
-              </>
-            )}
-            {voice && (
-              <div className={s.actions}>
-                <p>Voice rant attached.</p>
-                <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
-              </div>
+            {mayAttach && !voice && !record && photos.length === 0 && (
+              <button type="button" className={c.tool} aria-label="Record a voice rant"
+                disabled={preparingPhoto || busy} onClick={() => { setKind('rant'); setRecord(true); }}>
+                <MicIcon size={20} /><span aria-hidden="true">Voice rant</span>
+              </button>
             )}
           </div>
-        )}
-        {error && <p role="alert" className={c.error}>{error}</p>}
-        <p id="post-help" className={c.mindful}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
-          Express yourself freely. Be mindful of others, and keep their personal details private.
-        </p>
+          {kind === 'rant' && (photos.length > 0 || record || voice) && (
+            <div className={c.attached}>
+              {photos.length > 0 && (
+                <ul className={s.thumbs} aria-label="Photos to post">
+                  {photos.map((blob, n) => (
+                    <li key={n}>
+                      <PhotoThumb blob={blob} label={`Photo ${n + 1} of ${photos.length}`} />
+                      <Button variant="soft" disabled={busy || posted.current}
+                        onClick={() => setPhotos((list) => list.filter((x) => x !== blob))}>
+                        {photos.length === 1 ? 'Remove photo' : `Remove photo ${n + 1}`}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {photos.length > 0 && (
+                <p role="status" className={c.note}>{photos.length === 1 ? 'Photo attached.' : `${photos.length} photos attached.`} Up to 4. People may recognise what’s in them.</p>
+              )}
+              {record && (
+                <>
+                  <p className={c.note}>People who know you may recognise your voice.</p>
+                  <Suspense fallback={<Skeleton width="100%" height={56} />}>
+                    <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
+                      setVoice({ blob, seconds });
+                      setRecord(false);
+                    }} />
+                  </Suspense>
+                  <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
+                </>
+              )}
+              {voice && (
+                <div className={s.actions}>
+                  <p>Voice rant attached.</p>
+                  <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className={c.card}>
+          <fieldset className={c.audience}>
+            <legend>Who sees it?</legend>
+            <div>
+              {([['space', 'All of WMT'], ['family', 'My family only']] as const).map(([value, label]) => (
+                <label key={value}><input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} />{label}</label>
+              ))}
+            </div>
+          </fieldset>
+          {canBeAnonymous && (
+            <label className={c.who}>
+              <span>
+                <b>Post without my name</b>
+                <small id="post-name-help">Moderators can see your name if a post is reported.</small>
+              </span>
+              <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post without my name" aria-describedby="post-name-help"
+                checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+            </label>
+          )}
+        </div>
+        <p id="post-help" className={c.note}>Be mindful of others, and keep their personal details private.</p>
+        <div ref={bar} className={c.publishBar}>
+          {error && <p role="alert" className={c.error}>{error}</p>}
+          <button type="submit" className={c.publish} disabled={busy || preparingPhoto || record || !ready}>
+            {busy ? 'Posting…' : posted.current ? 'Attach photos' : words.publish}
+          </button>
+        </div>
       </form>
     </div>
   );
@@ -350,13 +338,7 @@ export function DetailView({
   }, [draft]);
   // The row sits on top of the tab bar, which is taller at large text sizes.
   const row = useRef<HTMLFormElement>(null);
-  useLayoutEffect(() => {
-    const bar = document.querySelector('nav[aria-label="Main"]');
-    if (!bar || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => row.current?.style.setProperty('--tab-bar', `${bar.getBoundingClientRect().height}px`));
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, []);
+  useAboveTabBar(row);
   const answer = (reply: CommunityReply | null) => {
     setParent(reply);
     box.current?.focus();
@@ -389,7 +371,7 @@ export function DetailView({
       <div className={s.body}>
         <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} />
         <section className={s.comments}>
-          <h2>Comments</h2>
+          <h2>{detail.replies.length ? `${detail.replies.length} ${detail.replies.length === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
           {detail.replies.length ? detail.replies.map((reply) => (
             <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)} onReply={() => answer(reply)} />
           )) : <p>No comments yet. Yours can be the first.</p>}
@@ -397,7 +379,7 @@ export function DetailView({
         <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
             <div className={s.replyingTo}>
-              <span>Replying to {parent.author}</span>
+              <span>Replying to {parent.author === 'Anonymous' ? 'Anonymous member' : parent.author}</span>
               <button type="button" onClick={() => answer(null)}>Cancel</button>
             </div>
           )}

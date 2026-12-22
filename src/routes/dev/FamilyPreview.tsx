@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
+import { BottomNav } from '../../components/ui';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
@@ -59,6 +60,7 @@ export function FamilyPreview() {
         <SpaceContext.Provider value={SPACE}>
           <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
+            <BottomNav />
           </div>
         </SpaceContext.Provider>
       </AuthContext.Provider>

@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, POST_KINDS, PostCard } from '../../components/ui';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button, ButtonLink, EmptyState, KindIcon, POST_KINDS, PostCard } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
+import { PhotoIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import s from './Feed.module.css';
@@ -181,40 +182,29 @@ export function FeedCard({
   );
 }
 
-const TAB_PROMPTS: Record<string, string | undefined> = {
-  rant: 'What’s weighing on you today?',
-  dua: 'What should your family and WMT make du’a for?',
-  wins: 'What’s one win you want to remember?',
-  deeds: 'What small kindness did you do today?',
-};
 const QUICK: Array<{ kind: PostKind; label: string }> = [
-  { kind: 'rant', label: 'Rant' }, { kind: 'dua', label: "Du'a" }, { kind: 'wins', label: 'Win' }, { kind: 'deeds', label: 'Good deed' },
+  { kind: 'rant', label: 'Rant' }, { kind: 'dua', label: "Du'a" }, { kind: 'wins', label: 'Win' }, { kind: 'deeds', label: 'Deed' },
 ];
 
-/** RANT-LINKEDIN: "What's on your mind, <name>?" on every wall (N-47) into the composer (#609), four quick kinds as tinted pills (COMMUNITY-MOCKUP), and Saved posts. */
-export function StartPost({ kind, me, onCompose, savedTo }: {
+/** The one way to write a post: the prompt, a photo, or one of the four kinds. */
+function StartPost({ kind, me, onCompose }: {
   kind?: string;
   me: { firstName: string | null; initials: string };
   onCompose: (kind?: PostKind) => void;
-  savedTo?: string;
 }) {
   const wall = kind && kind in POST_KINDS ? (kind as PostKind) : undefined;
-  const ask = me.firstName ? `What’s on your mind, ${me.firstName}?` : 'What’s on your mind?';
   return (
     <section className={s.start} aria-label="Start a post">
       <div className={s.startTop}>
         <span className={s.startAvatar} aria-hidden="true">{me.initials || '·'}</span>
-        <button type="button" className={s.startBox} onClick={() => onCompose(wall)}>{ask}</button>
-        {savedTo && (
-          <Link className={s.startMore} aria-label="Saved posts" to={savedTo}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z" /></svg>
-          </Link>
-        )}
+        <button type="button" className={s.startBox} onClick={() => onCompose(wall)}>{me.firstName ? `Share with WMT, ${me.firstName}` : 'Share with WMT'}</button>
+        {/* Only a rant holds photos. */}
+        <button type="button" className={s.startMore} aria-label="Add photos" onClick={() => onCompose('rant')}><PhotoIcon size={24} /></button>
       </div>
       <div className={s.quick}>
         {QUICK.map((q) => (
           <button key={q.kind} type="button" className={`${s.quickButton} ${s['quick_' + q.kind]}`} onClick={() => onCompose(q.kind)}>
-            {q.label}
+            <KindIcon kind={q.kind} />{q.label}
           </button>
         ))}
       </div>
@@ -232,15 +222,19 @@ export function FeedView({
   kind,
   me,
   onCompose,
-  savedTo,
+  above,
+  waiting,
 }: {
-  /** The wall on show; its own prompt replaces the general one. */
+  /** The kind of post on show. */
   kind?: string;
-  /** RANT-LINKEDIN: the start-a-post card, when the screen can open the composer. */
+  /** The start-a-post card, when the screen can open the composer. */
   me?: { firstName: string | null; initials: string };
   onCompose?: (kind?: PostKind) => void;
-  savedTo?: string;
-  feed: CommunityFeed;
+  /** Between the start-a-post card and the posts: the pinned announcement and the filters. */
+  above?: ReactNode;
+  /** What stands in for the posts until they arrive, or if they can't. */
+  waiting?: ReactNode;
+  feed: CommunityFeed | undefined;
   write: CommunityWrite;
   page: number;
   onPage: (page: number) => void;
@@ -249,11 +243,9 @@ export function FeedView({
 }) {
   return (
     <div className={`${s.body} ${s.feed}`}>
-      {/* UI audit finding 18: a wall without the start-a-post box asks its own question; moderation lives on You. */}
-      {me && onCompose
-        ? <StartPost kind={kind} me={me} onCompose={onCompose} savedTo={savedTo} />
-        : (kind ? TAB_PROMPTS[kind] : feed.prompt) && <p className={s.prompt}>{kind && kind !== 'all' ? TAB_PROMPTS[kind] : feed.prompt}</p>}
-      {feed.posts.length ? (
+      {me && onCompose && <StartPost kind={kind} me={me} onCompose={onCompose} />}
+      {above}
+      {!feed ? waiting : feed.posts.length ? (
         feed.posts.map((post) => (
           <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />
         ))
@@ -262,22 +254,10 @@ export function FeedView({
           Nothing has been posted here yet.
         </EmptyState>
       )}
-      {(page > 1 || feed.more) && (
-        <div className={s.actions}>
-          <Button
-            variant="secondary"
-            disabled={page === 1}
-            onClick={() => onPage(page - 1)}
-          >
-            Previous posts
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!feed.more}
-            onClick={() => onPage(page + 1)}
-          >
-            Next posts
-          </Button>
+      {feed && (page > 1 || feed.more) && (
+        <div className={s.pages}>
+          {page > 1 && <button type="button" onClick={() => onPage(page - 1)}>See newer posts</button>}
+          {feed.more && <button type="button" onClick={() => onPage(page + 1)}>See earlier posts</button>}
         </div>
       )}
     </div>

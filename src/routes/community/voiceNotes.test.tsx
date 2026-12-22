@@ -57,9 +57,9 @@ describe('Community → Voice notes', () => {
     open();
     const [first, second] = await screen.findAllByRole('listitem') as [HTMLElement, HTMLElement];
     expect(within(first).getByRole('heading', { name: 'Aisha' })).toBeTruthy();
-    expect(first.textContent).toContain('Reflection · Wed 16 Dec · 5:005 minutes');
+    expect(first.textContent).toContain('Reflection · Wed 16 Dec · 5 minutes');
     expect(within(second).getByRole('heading', { name: 'You' })).toBeTruthy();
-    expect(second.textContent).toContain('Buddy note for Aisha · Tue 15 Dec · 2:052 minutes 5 seconds');
+    expect(second.textContent).toContain('Note to Aisha · Tue 15 Dec · 2 minutes 5 seconds');
   });
 
   it('asks for a recording only when someone taps Play, and says when it can’t be loaded', async () => {
@@ -82,6 +82,8 @@ describe('Community → Voice notes', () => {
     open();
     await screen.findByRole('heading', { name: 'Aisha' });
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'More options for your voice note from Tue 15 Dec' }));
     await user.click(screen.getByRole('button', { name: 'Delete your voice note from Tue 15 Dec' }));
     const sheet = screen.getByRole('dialog', { name: 'Delete your voice note?' });
     expect(rpc).toHaveBeenCalledTimes(1);
@@ -111,6 +113,37 @@ describe('Community → Voice notes', () => {
     expect(pause).toHaveBeenCalledTimes(1);
     play.mockRestore();
     pause.mockRestore();
+  });
+
+  it('COMMUNITY-LOOK: shows only the reflections, the buddy notes or her own', async () => {
+    rpc.mockResolvedValue(page([AISHA, MINE]));
+    open();
+    await screen.findByRole('heading', { name: 'Aisha' });
+    const names = () => screen.queryAllByRole('listitem').map((li) => within(li).getByRole('heading').textContent);
+    for (const [chip, who] of [['Reflections', ['Aisha']], ['Buddy notes', ['You']], ['Yours', ['You']], ['All', ['Aisha', 'You']]] as const) {
+      await userEvent.click(screen.getByRole('button', { name: chip }));
+      expect(names()).toEqual(who);
+    }
+  });
+
+  it('COMMUNITY-LOOK: a filter with nothing yet still offers to look further back', async () => {
+    rpc.mockResolvedValue(page([AISHA], true));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Yours' }));
+    expect(screen.getByText(/None in the newest voice notes/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+  });
+
+  it('COMMUNITY-LOOK: a note plays at 1×, 1.5× and 2×', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    rpc.mockResolvedValue(page([AISHA]));
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: /^Play Aisha/ }));
+    for (const [now, next] of [[1, 1.5], [1.5, 2], [2, 1]]) {
+      await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Speed ${now}×`) }));
+      expect(document.querySelector('audio')!.playbackRate).toBe(next);
+    }
+    play.mockRestore();
   });
 
   it('an admin can remove anyone’s', async () => {
@@ -149,6 +182,7 @@ describe('STAR-NOTE: star your own voice notes to keep them', () => {
     open();
     const [first, second] = await screen.findAllByRole('listitem') as [HTMLElement, HTMLElement];
     expect(within(first).queryByRole('button', { name: /^Star/ })).toBeNull();
+    await userEvent.click(within(second).getByRole('button', { name: /^More options/ }));
     const starButton = await within(second).findByRole('button', { name: /^Star(red)? your voice note/ });
     expect(starButton.getAttribute('aria-pressed')).toBe('true');
     // UX pass: the word says it too, not only the colour.
@@ -161,6 +195,7 @@ describe('STAR-NOTE: star your own voice notes to keep them', () => {
     const user = userEvent.setup();
     rpc.mockResolvedValue(page([MINE]));
     open();
+    await user.click(await screen.findByRole('button', { name: /^More options/ }));
     const button = await screen.findByRole('button', { name: /^Star(red)? your voice note/ });
     expect(button.getAttribute('aria-pressed')).toBe('false');
     await user.click(button);
@@ -178,6 +213,7 @@ describe('STAR-NOTE: star your own voice notes to keep them', () => {
     files.fail = true;
     rpc.mockResolvedValue(page([MINE]));
     open();
+    await user.click(await screen.findByRole('button', { name: /^More options/ }));
     const button = await screen.findByRole('button', { name: /^Star(red)? your voice note/ });
     await user.click(button);
     expect(await screen.findByRole('alert')).toBeTruthy();

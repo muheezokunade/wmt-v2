@@ -24,9 +24,10 @@ it.each([[true, 'Announcement'], [false, null]])(
         <NewPostView space="test" canModerate={canModerate} save={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('radio', { checked: true })).toBe(picked && screen.getByRole('radio', { name: picked }));
+    const kinds = screen.getAllByRole('radio').filter((r) => r.getAttribute('name') === 'kind') as HTMLInputElement[];
+    expect(kinds.find((r) => r.checked) ?? null).toBe(picked && screen.getByRole('radio', { name: picked }));
     expect(screen.queryAllByRole('radio', { name: 'Announcement' })).toHaveLength(canModerate ? 1 : 0);
-    expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: canModerate ? 'Publish announcement' : 'Publish' })).toHaveProperty('disabled', true);
   },
 );
 

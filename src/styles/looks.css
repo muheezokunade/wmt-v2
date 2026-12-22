@@ -172,6 +172,13 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
+/* Community (approved boards, 22 Dec): only the top of the sky stands behind the title and tabs, with no skyline. Seasons,
+   which opens with a big number, marks its own end (data-sky-end) and keeps the whole photo. */
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="community"], [data-look-sky="family"]):not(:has([data-sky-end])) {
+  --look-sky-height: 13.125rem;
+  --look-sky-drop: 0px;
+  --look-sky-at: top center;
+}
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
    Community and Qur’an keep theirs until their redesign. */
@@ -204,7 +211,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   content: '';
   pointer-events: none;
   background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: top center, top center, bottom center;
+  background-position: top center, top center, var(--look-sky-at, bottom center);
   background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
   background-repeat: no-repeat;
   /* P-01: the sky melts into the page itself. Ending it in --look-base left a line across Dusk, whose page is lighter there. */

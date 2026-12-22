@@ -78,7 +78,7 @@ export function PhotoRantsPreview() {
       <TabHeader title="Community" unread={0} />
       <FeedView kind="rant" feed={{ posts, more: false, can_moderate: false, prompt: '' }} write={write} page={1} onPage={() => {}}
         base="/dev/community" loadMedia={loadMedia}
-        me={{ firstName: 'Aisha', initials: 'A' }} onCompose={(kind) => navigate('/dev/community/new' + (kind ? '?kind=' + kind : ''))} savedTo="/community/saved" />
+        me={{ firstName: 'Aisha', initials: 'A' }} onCompose={(kind) => navigate('/dev/community/new' + (kind ? '?kind=' + kind : ''))} />
     </>
   );
 }

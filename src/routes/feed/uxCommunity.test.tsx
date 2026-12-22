@@ -1,5 +1,5 @@
 // UX-COMMUNITY (the UX Auditor's findings on #27, 22 Dec): the feed, the post page and New post.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ describe('UX-COMMUNITY: New post', () => {
   it('N-42: opened without a type it is "New post", with the four types to pick from and none picked', async () => {
     const save = compose();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New post');
-    expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false, false]);
+    expect(screen.getAllByRole('radio', { name: /^(Rant|Du’a|Win|Deed)$/ }).map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false, false]);
     expect(screen.queryByRole('switch')).toBeNull();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'I read all of it');
     const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement;
@@ -44,10 +44,25 @@ describe('UX-COMMUNITY: New post', () => {
     expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('P-17: the count is shown against its limit, and there is no third prompt', () => {
+  it('COMMUNITY-LOOK: one question that follows the kind, a button that names it, and a count only near the limit', async () => {
     compose('?kind=rant');
-    expect(screen.getByText('0 / 2,000')).toBeTruthy();
-    expect(screen.queryByText('Take your time. Find your words.')).toBeNull();
+    const box = screen.getByRole('textbox', { name: 'Your post' }) as HTMLTextAreaElement;
+    expect(box.placeholder).toBe('What’s on your mind?');
+    expect(screen.getByRole('button', { name: 'Publish rant' })).toBeTruthy();
+    await userEvent.click(type('Win'));
+    expect(box.placeholder).toBe('What went well?');
+    expect(screen.getByRole('button', { name: 'Publish win' })).toBeTruthy();
+    expect(screen.queryByText(/characters left/)).toBeNull();
+    fireEvent.change(box, { target: { value: 'a'.repeat(1950) } });
+    expect(screen.getByText('50 characters left')).toBeTruthy();
+  });
+  it('COMMUNITY-LOOK: who sees it is one of two, and goes with the post', async () => {
+    const save = compose('?kind=deeds');
+    expect((screen.getByRole('radio', { name: 'All of WMT' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'My family only' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'Fed a neighbour');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish deed' }));
+    expect(save).toHaveBeenCalledWith('create_community_post', expect.objectContaining({ p_family: true, p_anonymous: false }));
   });
 });
 
@@ -57,20 +72,21 @@ describe('UX-COMMUNITY: the feed', () => {
     expect(screen.queryByText(/^0 /)).toBeNull();
   });
 
-  it('P-14: an anonymous post has its name and time on one line', () => {
-    render(<MemoryRouter><FeedCard post={post} write={vi.fn()} /></MemoryRouter>);
-    expect(screen.getByText('Anonymous').parentElement).toBe(screen.getByText('2m').parentElement);
+  it('COMMUNITY-LOOK: an anonymous post says so, and who sees it, but no belt or family', () => {
+    render(<MemoryRouter><FeedCard post={{ ...post, belt: 'green', family_name: 'Sabr' }} write={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('Anonymous member')).toBeTruthy();
+    expect(screen.getByText('2m · Only members see this')).toBeTruthy();
+    expect(screen.queryByText(/Sabr|Green belt/)).toBeNull();
   });
 
-  it('N-47, P-15, P-16: one prompt on every wall, "Good deed" in full, and a named way to saved posts', async () => {
+  it('N-47: one prompt on every wall', async () => {
     const onCompose = vi.fn();
-    render(<MemoryRouter><FeedView kind="all" me={{ firstName: 'Aisha', initials: 'A' }} onCompose={onCompose} savedTo="/community/saved"
+    render(<MemoryRouter><FeedView kind="all" me={{ firstName: 'Aisha', initials: 'A' }} onCompose={onCompose}
       feed={{ posts: [], more: false, can_moderate: false, prompt: '' }} write={vi.fn()} page={1} onPage={() => {}} /></MemoryRouter>);
     const start = within(screen.getByRole('region', { name: 'Start a post' }));
-    await userEvent.click(start.getByRole('button', { name: 'What’s on your mind, Aisha?' }));
+    await userEvent.click(start.getByRole('button', { name: 'Share with WMT, Aisha' }));
     expect(onCompose).toHaveBeenLastCalledWith(undefined);
-    expect(start.getByRole('button', { name: 'Good deed' })).toBeTruthy();
-    expect(start.getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
+    expect(start.getByRole('button', { name: 'Deed' })).toBeTruthy();
   });
 });
 
@@ -85,9 +101,9 @@ describe('UX-COMMUNITY: the post page', () => {
     return write;
   };
 
-  it('M-39, N-43: comments are bubbles under "Comments", each shown once', () => {
+  it('M-39, N-43: comments are bubbles under their number, each shown once', () => {
     open();
-    expect(screen.getByRole('heading', { name: 'Comments' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '2 comments' })).toBeTruthy();
     expect(screen.getAllByText('Same here')).toHaveLength(1);
     expect(screen.queryByText('Write a reply')).toBeNull();
   });

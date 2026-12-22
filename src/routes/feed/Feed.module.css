@@ -33,17 +33,7 @@
 .form textarea {
   min-height: 90px;
 }
-.actions,
-.families {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  min-height: 104px;
-  overflow: hidden;
-}
-.storySkeleton { width: 60px; flex: none; display: grid; justify-items: center; gap: 8px; }
-.storySkeletonFace { width: 52px; height: 52px; border-radius: 999px; }
-.storySkeletonLine { width: 40px; height: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .prompt {
   padding: 14px;
   background: var(--tint-today);
@@ -238,23 +228,29 @@
 .file:focus-visible + .fileButton { outline: 2px solid var(--ink); outline-offset: 2px; }
 .file:disabled + .fileButton { opacity: .45; cursor: not-allowed; }
 
-/* The sky ends right above the Community tabs, and the first field has room under them. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .families { margin-bottom: -18px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :global([role="tablist"]) + .body { padding-top: 14px; }
-/* Room above the minaret where the circles would be. */
-.noFamily { padding-top: 1.5rem; }
-
 /* RANT-LINKEDIN (#27, 20 Dec): posts 10px apart, and the start-a-post card above them. */
 /* COMMUNITY-MOCKUP-ZOOM: one column that can shrink below its content. At 200% text the start box's one-line prompt
    otherwise sets the column's minimum, and the posts run past the screen. */
 .feed { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.start {
-  margin: 0 calc(-1 * var(--page-x));
-  padding: 12px var(--page-x) 4px;
-  background: var(--look-post, var(--surface));
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
+.start { padding: 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
+.tabbed { padding-top: 18px; }
+/* The newest announcement. */
+.pinned { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 8px 12px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); color: var(--ink); text-decoration: none; }
+.pinned > svg { flex: none; color: var(--ink-muted); }
+.pinned:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pinnedIcon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--look-tag-wins-bg, var(--tint-rewards)); color: var(--look-tag-wins-fg, var(--label-rewards)); }
+.pinnedText { flex: 1; min-width: 0; display: grid; }
+.pinnedText b { font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-rewards)); }
+.pinnedText span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.375rem; font-weight: 600; }
+/* Which posts show: filters, each on or off. */
+.walls { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.wall { min-width: var(--tap); min-height: var(--tap); padding: 0 13px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.wall[aria-pressed='true'] { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
+.wall:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (forced-colors: active) { .wall[aria-pressed='true'] { outline: 3px solid Highlight; } }
+.wallTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; }
+.pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; }
+.pages button { min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: .875rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .startTop { display: flex; align-items: center; gap: 10px; container-type: inline-size; }
 .startAvatar {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
@@ -268,13 +264,14 @@
   white-space: normal; overflow-wrap: anywhere;
 }
 .startBox:focus-visible, .startMore:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.startMore { width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; margin-right: -10px; border-radius: var(--radius-pill, 999px); color: var(--ink); }
+.startMore { padding: 0; border: 0; background: none; cursor: pointer; width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; margin-right: -10px; border-radius: var(--radius-pill, 999px); color: var(--ink); }
 /* COMMUNITY-MOCKUP: the four kinds as tinted pills, in the same colours as their tags on the posts. */
-.quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-bottom: 8px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .quickButton {
-  display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 16px;
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 8px;
   border: 0; border-radius: var(--radius-pill, 999px); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
 }
+.quickButton svg { width: 18px; height: 18px; }
 .quickButton:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .quick_rant { background: var(--look-tag-rant-bg, var(--tint-money)); color: var(--look-tag-rant-fg, var(--label-money)); }
 .quick_dua { background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
@@ -282,9 +279,10 @@
 .quick_deeds { background: var(--look-tag-deeds-bg, var(--tint-learn)); color: var(--look-tag-deeds-fg, var(--label-learn)); }
 
 /* M-39: comments like the feed's, on the same white as the post, and one row to write in above the tab bar. */
-.comments { margin: -6px calc(-1 * var(--page-x)) 0; padding: 14px 0; background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.comments h2 { margin: 0 0 6px; padding: 0 var(--page-x); font-size: 1rem; line-height: 1.375rem; }
+.comments { display: grid; gap: 10px; margin: 0 calc(-1 * var(--page-x)); padding: 8px 0 14px; }
+.comments h2 { margin: 0; padding: 0 var(--page-x); font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-quran)); }
 .comments > p { margin: 0; padding: 0 var(--page-x); color: var(--ink-muted); }
+.comments { --bubble: var(--look-post, var(--surface)); --bubble-line: var(--look-card-border, var(--line)); --face: 40px; }
 .write {
   position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); /* measured in DetailView: the bar grows with the text size */
   margin: 0 calc(-1 * var(--page-x)); padding: 8px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line);
