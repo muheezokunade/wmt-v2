@@ -100,6 +100,9 @@
   cursor: default;
 }
 
+/* A footer link nobody should be drawn to: Delete my account under a paused or closed group. */
+.footer a.quiet { color: var(--on-photo-muted); font-weight: 400; }
+
 /* Fields and buttons on the photo */
 .field {
   display: block;
@@ -289,6 +292,7 @@
   color: var(--ink);
   caret-color: var(--ink);
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .footer a.quiet { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or, .codeTip) { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .button, .codeInput, .paste, .footer a, .footer button):focus-visible {
   outline-color: var(--ink);

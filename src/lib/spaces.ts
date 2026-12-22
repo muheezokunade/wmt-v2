@@ -59,6 +59,24 @@ export async function fetchMySpaces(userId: string): Promise<MySpace[]> {
   return ((data ?? []) as unknown as Row[]).map((row) => ({ ...row.space, role: row.role }));
 }
 
+/** The first name of whoever runs a Space ("Aisha", "Aisha or Yusuf"), for a member looking at its paused page. */
+export function useWhoRuns(spaceId: string, wanted: boolean) {
+  return useQuery({
+    queryKey: ['who-runs', spaceId], enabled: wanted,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase().from('memberships').select('user_id').eq('space_id', spaceId)
+        .eq('role', 'owner').eq('status', 'active').order('created_at').limit(2);
+      if (error) throw error;
+      const ids = (data ?? []).map((m) => m.user_id as string);
+      if (!ids.length) return null;
+      const people = await supabase().from('profiles').select('id, first_name').in('id', ids);
+      if (people.error) throw people.error;
+      const names = ids.map((id) => people.data?.find((p) => p.id === id)?.first_name as string | null | undefined).filter(Boolean);
+      return names.join(' or ') || null;
+    },
+  });
+}
+
 export function useMySpaces(userId: string | null) {
   return useQuery({
     queryKey: mySpacesKey(userId ?? 'none'),
