@@ -32,7 +32,7 @@ export function LookPicker() {
   if (!looksEnabled) return null;
   return (
     <section className={section.section} aria-labelledby="settings-look">
-      <h2 id="settings-look">Look</h2>
+      <h3 id="settings-look">Look</h3>
       <p className={section.help}>Your choice is saved on this device.</p>
       <div ref={grid} className={s.choices} role="radiogroup" aria-labelledby="settings-look" data-pill={(motion && box) ? '' : undefined}>
         {motion && box && (

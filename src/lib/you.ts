@@ -86,6 +86,12 @@ export async function savePrayerPlace(userId: string, city: string, country: str
   }
 }
 
+/** Only how the times are worked out: where she prays, her location included, stays as it is. */
+export async function savePrayerMethod(userId: string, method: number): Promise<void> {
+  const { error } = await supabase().from('profiles').update({ prayer_method: method }).eq('id', userId);
+  if (error) throw new Error(error.message);
+}
+
 export async function requestAccountDeletion(): Promise<void> {
   const { error } = await supabase().rpc('request_account_deletion');
   if (error) throw error;
