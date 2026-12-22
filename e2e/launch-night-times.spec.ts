@@ -20,6 +20,9 @@ for (const t of TIMES) {
   test(`FIRST-NIGHT: joining at ${t.name} on launch night, from Join to the first Today`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await page.clock.install({ time: new Date(t.at) });
+    // Sign-ups are open on launch night. The database says so (season_open); before midnight in Lagos the page's own
+    // guess, without an answer, is "closed", so a build with a database address must be given the answer.
+    await page.route('**/rest/v1/rpc/season_open', (route) => route.fulfill({ json: true }));
 
     // 1. The Join page saves the place and leads straight into the app.
     await page.goto('/dev/join/2027');

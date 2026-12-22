@@ -55,6 +55,14 @@ const press = (page, name) => page.getByRole('button', { name }).first().click()
 const unfold = (page, text) => page.locator('details:not([open]) > summary', { hasText: text }).first().click();
 /** The payment lists are behind Members | Payments; on a main without that switch they're already there. */
 const paymentLists = async (page) => { const lists = page.getByRole('radio', { name: 'Payments' }); if (await lists.count()) await lists.click(); };
+/** On a phone or tablet the voice note opens as a page of its own (#754); on a laptop, and on a main without it, it's there already. */
+const openNote = async (page) => {
+  const play = page.getByRole('button', { name: 'Play the voice note' });
+  const item = page.locator('section button[class*="groupItem"]').filter({ hasText: /voice note/i }).first();
+  await expect(play.or(item).first()).toBeVisible();
+  if (!(await play.isVisible())) await item.click();
+  await expect(play).toBeVisible();
+};
 const tone = { '/link': { url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' } };
 /** New on #456 (A-03); these run once it is merged. */
 const filters = ['All payments', 'Possible duplicates', 'Refunds', 'Disputes', 'Pending or failed'];
@@ -64,9 +72,9 @@ const states = [
   ['Members, one open', '/admin/members', (page) => press(page, /Halimah/)],
   ['Members, long name open', '/admin/members', (page) => press(page, /Abdulrahmaniyyah/)],
   ['Members, no match', '/admin/members', (page) => page.getByLabel('Search members').first().fill('zzz')],
-  ['Families', '/admin/families', async (page) => { await expect(page.getByText('TH01 Ihsan').first()).toBeVisible(); }],
-  ['Missed days, to confirm', '/admin/missed-days', async (page) => { await expect(page.getByRole('button', { name: 'Play the voice note' })).toBeVisible(); }],
-  ['Missed days, note playing', '/admin/missed-days', async (page) => { await press(page, 'Play the voice note'); await expect(page.getByRole('button', { name: 'Pause the voice note' })).toBeVisible(); }],
+  ['Families', '/admin/families', async (page) => { await expect(page.getByRole('heading', { name: 'TH01 Ihsan' })).toBeVisible(); }],
+  ['Missed days, to confirm', '/admin/missed-days', async (page) => { await openNote(page); }],
+  ['Missed days, note playing', '/admin/missed-days', async (page) => { await openNote(page); await press(page, 'Play the voice note'); await expect(page.getByRole('button', { name: 'Pause the voice note' })).toBeVisible(); }],
   ['Missed days, overdue', '/admin/missed-days', (page) => press(page, /^Overdue/)],
   ['Missed days, all', '/admin/missed-days', (page) => press(page, /^All/)],
   ['Missed days, donations', '/admin/missed-days', (page) => press(page, /^Donations/)],

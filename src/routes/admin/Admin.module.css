@@ -178,11 +178,12 @@
 :global(html[data-look="dusk"]) .chipQuiet { background: #3a3f4a; color: #e4e6ea; }
 @media (max-width: 1023px) { .wideOnly { display: none; } }
 
+.undoRow { margin-top: 16px; }
 /* M-64: under 1024px a chosen item is a page of its own; from 1024px it sits beside the list. */
 @media (max-width: 1023.98px) {
   .pages:not([data-open]) .detail { display: none; }
   .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
-  .pages[data-open] :is(.tiles, .filters, .summary, .lookList) { display: none; }
+  .pages[data-open] :is(.tiles, .undoRow, .filters, .summary, .lookList) { display: none; }
 }
 .toList { margin: -10px 0 4px; }
 .toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }

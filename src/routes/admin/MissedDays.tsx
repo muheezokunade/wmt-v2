@@ -167,7 +167,7 @@ export function Component() {
         </div>
 
         {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
-        <div style={{ marginTop: 16 }}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
+        <div className={s.undoRow}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (

@@ -47,6 +47,20 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(within(menu).getByText('Its daily actions stop tomorrow. Your history stays.')).toBeTruthy();
   });
 
+  it('a moment with no width leaves the goal and why boxes the height they were', async () => {
+    let width = 358;
+    const size = (name: 'clientWidth' | 'scrollHeight', get: () => number) => vi.spyOn(Element.prototype, name, 'get').mockImplementation(get);
+    size('clientWidth', () => width);
+    size('scrollHeight', () => (width ? 118 : 2692)); // with no width, every word is a line of its own
+    open('/goals/goal-1/edit');
+    const title = await screen.findByLabelText('Your goal');
+    await waitFor(() => expect(title.style.height).toBe('118px'));
+    width = 0;
+    fireEvent(window, new Event('resize'));
+    expect(title.style.height).toBe('118px');
+    vi.restoreAllMocks();
+  });
+
   it('GOAL-LOOK: deleting from the menu still asks first and drops the goal', async () => {
     vi.mocked(goals.dropGoal).mockResolvedValue(undefined as never);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);

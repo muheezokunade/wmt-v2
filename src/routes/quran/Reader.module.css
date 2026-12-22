@@ -188,7 +188,8 @@
 .printed * {
   transition: none;
 }
-.printed[data-settling] { visibility: hidden; }
+/* Not visibility: Chromium then sometimes never draws the stars beside a surah's name. */
+.printed[data-settling] { opacity: 0; pointer-events: none; }
 
 .printed[data-text] {
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
