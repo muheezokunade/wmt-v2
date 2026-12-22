@@ -2,14 +2,13 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, Hero, Row, skyEnd } from '../../components/ui';
 import { BackIcon, ChevronIcon } from '../../components/ui/icons';
-import { labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
+import { categoryLimits, labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
 import { Amount } from './Naira';
 import s from './Money.module.css';
 
 export function MoneyOverview({ money, base, onMonth, donations }: { money: Money; base: string; onMonth: (month: string) => void; donations?: ReactNode }) {
   const spent = BigInt(money.spent);
-  const budget = money.plan?.budget_kobo ?? (money.budget_items.length
-    ? money.budget_items.reduce((sum, item) => sum + BigInt(item.amount_kobo), 0n) : null);
+  const budget = money.plan?.budget_kobo ?? categoryLimits(money).total;
   const left = budget === null ? BigInt(money.income) - spent - BigInt(money.saved) : BigInt(budget) - spent;
   const overspent = left < 0n;
   const used = budget && BigInt(budget) > 0n ? Number((spent * 100n + BigInt(budget) / 2n) / BigInt(budget)) : undefined;

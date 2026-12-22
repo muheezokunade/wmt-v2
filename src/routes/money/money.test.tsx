@@ -1,4 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -100,9 +101,16 @@ describe('UX-GROW: Money', () => {
     expect(limit.value).toBe('500,000');
     await user.type(screen.getByLabelText('Expected income'), 'lots');
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
-    expect(screen.getByRole('alert').textContent).toBe('Enter an amount in naira, like 5,000.');
+    expect(screen.getByRole('alert').textContent).toBe('Expected income: enter an amount in naira, like 5,000.');
+    // Three amounts, so the wrong one is marked and has the cursor.
+    const wrong = screen.getByLabelText('Expected income');
+    expect(wrong.getAttribute('aria-invalid')).toBe('true');
+    expect(limit.getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(wrong);
     expect(save).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText('Expected income'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(wrong.getAttribute('aria-invalid')).toBeNull();
     await user.type(screen.getByLabelText('Expected income'), '640000');
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
     expect(save.mock.calls.map((call) => call[1])).toEqual([
@@ -124,6 +132,48 @@ describe('UX-GROW: Money', () => {
     await user.type(screen.getByLabelText('Limit for the month'), '20000');
     await user.click(screen.getAllByRole('button', { name: 'Save limit' }).at(-1)!);
     expect(save).toHaveBeenCalledWith('set_money_budget_item', { p_month: '2026-11-01', p_category: 'Bills', p_amount: '2000000' });
+  });
+
+  it('a month whose last category limit was removed has no budget, so it is not overspent', () => {
+    show(<MoneyOverview money={{ ...money, spent: '3000000', plan: null, budget_items: [{ category: 'Food', amount_kobo: 0, spent_kobo: '3000000' }] }} base="/grow/money" onMonth={() => {}} />);
+    expect(screen.queryByText('Overspent')).toBeNull();
+    expect(screen.queryByText('Monthly budget is ₦0')).toBeNull();
+    expect(screen.getByText('After spending and saving')).toBeTruthy();
+  });
+
+  it('a digit typed into the middle of an amount is saved, not refused', async () => {
+    const user = userEvent.setup();
+    const save = vi.fn().mockResolvedValue(undefined);
+    show(<MoneyPlan money={money} back="/grow/money" save={save} />);
+    const limit = screen.getByLabelText('Spending limit') as HTMLInputElement;
+    await user.type(limit, '1{Enter}', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+    expect(save.mock.calls[0]![1]).toMatchObject({ p_budget: '510000000' });
+  });
+
+  it('saving, adding and removing a category limit each say so once the new amounts are in', async () => {
+    const user = userEvent.setup();
+    function Live() {
+      const [now, setNow] = useState(money);
+      return <MoneyPlan money={now} back="/grow/money" save={async (_name, body) => {
+        const { p_category: category, p_amount: amount } = body as { p_category: string; p_amount: string };
+        setNow((old) => ({ ...old, budget_items: [...old.budget_items.filter((item) => item.category !== category), { category, amount_kobo: Number(amount), spent_kobo: '0' }] }));
+      }} />;
+    }
+    show(<Live />);
+    const food = screen.getByLabelText('Limit for Food');
+    await user.clear(food);
+    await user.type(food, '95000');
+    await user.click(within(food.closest('form')!).getByRole('button', { name: 'Save limit' }));
+    expect(await screen.findByText('Food limit saved.')).toBeTruthy();
+    expect(screen.getByLabelText('Limit for Food')).toBe(food); // the same field, still there
+    await user.click(screen.getByText('Add a category limit'));
+    await user.type(screen.getByLabelText('Limit for the month'), '20000{Enter}');
+    expect(await screen.findByText('Transport limit saved.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Transport limit saved.'));
+    await user.clear(food);
+    await user.type(food, '0{Enter}');
+    expect(await screen.findByText('Food limit removed.')).toBeTruthy();
+    expect(screen.queryByLabelText('Limit for Food')).toBeNull();
   });
 
   it('N-60: an empty month says what the plan is for', () => {
@@ -160,13 +210,14 @@ describe('UX-GROW: Money', () => {
     expect(screen.getByRole('heading', { name: 'Check your date' })).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await check();
-    expect(screen.getByRole('heading', { name: 'Zakat on these savings: ₦2,500' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Estimated zakat on these savings: ₦2,500' })).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await check();
     expect(screen.getByRole('heading', { name: 'Not due yet' })).toBeTruthy();
     await user.clear(screen.getByLabelText('How much have you saved?'));
     await user.type(screen.getByLabelText('How much have you saved?'), '1000');
     await check();
-    expect(screen.getByRole('heading', { name: 'No zakat is due on these savings' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'These savings on their own are below nisab' })).toBeTruthy();
+    expect(screen.getByText(/Gold, silver or business stock can change that\./)).toBeTruthy();
   });
 });

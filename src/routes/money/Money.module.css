@@ -178,3 +178,5 @@
   border: 0; border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
+.saidHere { margin: 0; outline: none; }
+.saidHere:empty { display: none; }

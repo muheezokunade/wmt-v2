@@ -11,8 +11,8 @@ type Result = ReturnType<typeof calculateZakat> & { date: string; metal: Metal; 
 const HELD: { id: Held; name: string }[] = [{ id: 'yes', name: 'Yes' }, { id: 'no', name: 'No' }, { id: 'unknown', name: 'Not sure' }];
 
 function answer({ aboveNisab, held, due }: Result) {
-  if (!aboveNisab) return { title: 'No zakat is due on these savings', line: 'They’re below nisab, the least that zakat is due on.' };
-  if (held === 'yes') return { title: 'Zakat on these savings: ' + naira(due), line: 'That’s 2.5%.' };
+  if (!aboveNisab) return { title: 'These savings on their own are below nisab', line: 'Nisab is the least that zakat is due on. Gold, silver or business stock can change that.' };
+  if (held === 'yes') return { title: 'Estimated zakat on these savings: ' + naira(due), line: 'That’s 2.5%.' };
   return { title: held === 'no' ? 'Not due yet' : 'Check your date', line: 'Your savings are above nisab. Zakat is due once you’ve held them for a full Islamic year.' };
 }
 

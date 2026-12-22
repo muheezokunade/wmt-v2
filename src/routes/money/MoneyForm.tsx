@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, FieldHelp } from '../../components/ui';
+import { FieldProblem } from '../../lib/money';
 import s from './Money.module.css';
 
 export function MoneyField({ label, help, children }: { label: string; help: string; children: (id: string) => ReactNode }) {
@@ -16,9 +17,20 @@ export function MoneyForm({ children, button, onSave, confirmation = 'Saved.', s
   const [posting, setPosting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const errorId = useId();
+  // The field the problem is about: named in the message, marked, and given the cursor.
+  const wrong = useRef<HTMLInputElement | null>(null);
+  const settle = () => {
+    wrong.current?.removeAttribute('aria-invalid');
+    wrong.current?.removeAttribute('aria-describedby');
+    wrong.current = null;
+  };
+  useEffect(() => { if (error && !posting) wrong.current?.focus(); }, [error, posting]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const fields = event.currentTarget.elements;
     const data = new FormData(event.currentTarget);
+    settle();
     setPosting(true);
     setError('');
     setSaved(false);
@@ -26,17 +38,24 @@ export function MoneyForm({ children, button, onSave, confirmation = 'Saved.', s
       await onSave(data);
       setSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save. Check your entries and try again.');
+      const field = e instanceof FieldProblem ? fields.namedItem(e.field) : null;
+      const name = field instanceof HTMLInputElement ? field.labels?.[0]?.textContent : null;
+      if (field instanceof HTMLInputElement) {
+        wrong.current = field;
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-describedby', errorId);
+      }
+      setError(e instanceof Error ? (name ? name + ': ' + e.message.charAt(0).toLowerCase() + e.message.slice(1) : e.message) : 'Could not save. Check your entries and try again.');
     } finally {
       setPosting(false);
     }
   }
-  return <form className={s.form} onSubmit={submit}>
+  return <form className={s.form} onSubmit={submit} onInput={(event) => { if (event.target === wrong.current) { settle(); setError(''); } }}>
     <fieldset disabled={posting}>
       {children}
       <Button type="submit" block variant={secondary ? 'secondary' : 'primary'}>{posting ? 'Saving…' : button}</Button>
     </fieldset>
     {saved && confirmation && <p role="status">{confirmation}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" id={errorId}>{error}</p>}
   </form>;
 }
