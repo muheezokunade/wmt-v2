@@ -63,7 +63,7 @@ describe('public pages', () => {
 
   it('terms state the early-exit charge and never say cancel anytime', async () => {
     open('/terms');
-    expect(await screen.findByText(/Early-exit charge\./)).toBeTruthy();
+    expect(await screen.findByText(/Early-exit charge \(monthly plan\)\./)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/cancel any ?time/i);
     expect(document.body.textContent).toMatch(/18 or over/);
   });

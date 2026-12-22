@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="For the new WMT app. Last updated 1 December 2026."
+      meta="For the new WMT app. Last updated 22 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -38,6 +38,11 @@ export function Component() {
         <li>You can clear your own voice note with 100 coins, or the donation with 50 coins. A buddy's voice note can't be cleared with coins.</li>
         <li>While anything is overdue, you can't tick tasks.</li>
         <li>
+          I slept off: once a calendar month you can reopen one missed day and tick it as if it were before 11pm. If the day
+          reaches 80%, anything still owed for it is cleared and any coins you paid to clear it come back. If not, it&apos;s still
+          owed. Your buddy is told, and an unused one doesn&apos;t carry over to the next month.
+        </li>
+        <li>
           <Link to="/rules">Our rules</Link> explain leave (days off you book ahead) and pardons (your buddy asks for a missed day
           to be forgiven). Comeback mode puts up to 3 actions first for 3 days; everything else still counts. A support plan pairs you
           with a mentor.
@@ -59,6 +64,12 @@ export function Component() {
       <ul>
         <li>WMT membership is ₦5,000 a month. It is an administrative fee and is separate from donations.</li>
         <li>Your first 10 days are free from your first check-in. No card is needed to start; from day 8 you'll be asked to pay.</li>
+        <li>
+          Where WMT offers them, you can choose a 3, 6 or 12-month plan instead of paying monthly. It&apos;s one payment, at the
+          price shown before you pay, and covers that many months. If you&apos;re already paying monthly, you move to it from your
+          next payment: nothing is charged early. A longer plan has no early-exit charge and no refund for leaving early: your
+          access continues to the end of the period you paid for.
+        </li>
         <li>Your membership renews on the same date each month as your first payment. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
         <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
         <li>Every day on which ticking is blocked, whether by an overdue item or an unpaid fee, counts as a missed day, with its own voice notes and donation.</li>
@@ -68,7 +79,7 @@ export function Component() {
       <h2>Pausing and leaving</h2>
       <div className={s.callout}>
         <p>
-          <strong>Early-exit charge.</strong> If you leave after your 10-day free trial, before the end of your membership
+          <strong>Early-exit charge (monthly plan).</strong> If you pay monthly and leave after your 10-day free trial, before the end of your membership
           period, you owe ₦5,000 for each day remaining in that period, plus your buddy voice notes for each day remaining. This
           is shown again on the cancel screen before you confirm.
         </p>
