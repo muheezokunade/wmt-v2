@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
-import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { Button, ScreenSkeleton, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useAuth } from '../../lib/auth';
 import { issuedOn, useMyCertificates, verifyUrl, type Certificate } from '../../lib/certificates';
 import { canShareFile, certificateFileName, isStandaloneApp, renderCertificate } from '../../lib/certificateImage';
@@ -28,7 +29,7 @@ export function Component() {
       </div>
       <div className={s.body}>
         {!c ? (
-          list.isLoading ? <ScreenSkeleton label="Loading the certificate" rows={2} /> : <p className={s.muted}>This certificate isn’t in your list.</p>
+          notLoaded(list) ? <LoadError what="this certificate" reads={[list]} /> : !list.data ? <ScreenSkeleton label="Loading the certificate" rows={2} /> : <p className={s.muted}>This certificate isn’t in your list.</p>
         ) : (
           <>
             <article className={s.paper} aria-label={`Certificate: ${c.title}`}>

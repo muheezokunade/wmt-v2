@@ -214,6 +214,14 @@ describe('SIGN-IN (UX audit, 22 Dec)', () => {
     expect(screen.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
   });
 
+  it('JOIN-SWITCH: while sign-ups are closed, the Join button says when they open', async () => {
+    window.history.replaceState(null, '', '/?closed');
+    try {
+      renderApp('/signin', { auth: signedOut });
+      expect((await screen.findByRole('link', { name: /^Sign-ups open (on 30 December|very soon)$/ })).getAttribute('href')).toBe('/join/2027');
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
   it('M-68: a page that needs signing in says so; the sign-in page itself says welcome back', async () => {
     const { unmount } = renderApp('/goals/year', { auth: signedOut });
     expect(await screen.findByText(/^Sign in to continue\./)).toBeTruthy();

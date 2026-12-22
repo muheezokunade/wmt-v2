@@ -7,6 +7,7 @@ import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
 import { AuthScreen } from './AuthScreen';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -15,6 +16,7 @@ import { WatchHow } from '../../components/HowTo';
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const join = useJoinOpen();
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +205,7 @@ export function Component() {
         <div className={s.newHere}>
           <p className={s.newHereText}>New to WMT?</p>
           <a className={`${s.button} ${s.glassButton}`} href={JOIN_URL}>
-            Join WMT 2027
+            {join.open ? 'Join WMT 2027' : `Sign-ups open ${joinWhen()}`}
           </a>
         </div>
       )}
