@@ -234,7 +234,7 @@ export function Component() {
         }
         await addGoalActions(draft.id!, added);
       }
-      else await saveGoal(space.id, draft);
+      else await saveGoal(space.id, draft, auth.user?.id);
       forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.

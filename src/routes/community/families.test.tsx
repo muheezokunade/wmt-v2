@@ -109,7 +109,7 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
+    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all', { familyId: FAMILY.id, me: TEST_USER.id, newest: '2027-03-11T08:00:00Z' });
     // HOURLY-LIMIT: the 61st in an hour is refused, says why, and keeps what was typed.
     vi.mocked(familySpace.postFamilyMessage).mockRejectedValueOnce(new Error('too_many'));
     await user.type(screen.getByLabelText('Message to your family'), 'And again');

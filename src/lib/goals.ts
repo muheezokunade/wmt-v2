@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { lostSaves, mayHaveArrived } from './notTwice';
 import { supabase } from './supabase';
 
 /** Goals and daily actions (D-01, 07 App Spec C1 and C7). Writes go through database functions. */
@@ -471,7 +472,10 @@ function actionFields(a: Action) {
   };
 }
 
-export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
+/** NOT-TWICE: the same new goal, saved again after an answer that never came, is looked for first. */
+const sameTap = lostSaves();
+
+export async function saveGoal(spaceId: string, draft: GoalDraft, mine?: string): Promise<string> {
   const payload = {
     id: draft.id ?? '',
     space_id: spaceId,
@@ -483,8 +487,22 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
     target_unit: draft.target_unit.trim(),
     actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
+  const same = JSON.stringify(payload);
+  if (mine && !draft.id && sameTap.unsure(same)) {
+    const { data: there, error: down, status: code } = await supabase().from('goals').select('id').eq('space_id', spaceId).eq('owner_id', mine).eq('month', draft.month)
+      .eq('title', payload.title).eq('target_value', payload.target_value).eq('target_unit', payload.target_unit).is('dropped_from', null).limit(1);
+    if (down) throw toGoalError(down, code);
+    if (there?.[0]) {
+      sameTap.settled(same);
+      return there[0].id as string;
+    }
+  }
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
-  if (error) throw toGoalError(error, status);
+  sameTap.settled(same);
+  if (error) {
+    if (!draft.id && mayHaveArrived(status)) sameTap.lost(same);
+    throw toGoalError(error, status);
+  }
   return data as string;
 }
 
