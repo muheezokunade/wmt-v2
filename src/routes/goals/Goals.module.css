@@ -220,7 +220,9 @@ textarea.input,
   font-size: var(--fs-meta);
   line-height: 1.25rem;
 }
-.saveBar > .errors { margin: 0 0 10px; }
+/* A long list, or large text, scrolls here rather than covering the fields it's about. */
+.saveBar > .errors { margin: 0 0 10px; max-height: 22vh; overflow-y: auto; overscroll-behavior: contain; }
+.saveBar > .errors:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .input[aria-invalid] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .said { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
 .errors ul {
@@ -243,6 +245,8 @@ textarea.input,
 }
 .planTitle > span:nth-child(2) {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-row);
   font-weight: 600;
 }
@@ -471,7 +475,7 @@ textarea.input,
    so the last action row and the window card always scroll clear of it (Reviewer, #615 fix 4). */
 .editorBody { padding-bottom: calc(var(--button-h, 48px) + 24px + env(safe-area-inset-bottom, 0px) + 16px); }
 /* A field reached with Tab stops above the pinned Save bar, not under it. */
-.editorBody :is(input, textarea, select, button, a) { scroll-margin-bottom: 120px; }
+.editorBody :is(input, textarea, select, button, a) { scroll-margin-bottom: calc(var(--save-bar, 108px) + 12px); }
 .capsLabel {
   display: block;
   margin: 26px 0 8px;

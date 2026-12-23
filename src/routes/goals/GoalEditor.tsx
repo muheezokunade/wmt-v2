@@ -42,6 +42,7 @@ import {
   withOwnId,
 } from '../../lib/goals';
 import s from './Goals.module.css';
+import { useAboveSaveBar } from './useAboveSaveBar';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
 import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
@@ -166,6 +167,9 @@ export function Component() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the goals load
   }, [arrived]);
 
+  const form = useRef<HTMLDivElement>(null);
+  const bar = useAboveSaveBar(form);
+
   if (id && !written) {
     return (
       <>
@@ -217,8 +221,10 @@ export function Component() {
   };
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
-      setBadAction(null);
-      setProblems([]);
+      // Marked for having no name, it stays marked until it has one. Marked by a refusal, any change may be the answer.
+      if ([draft.actions[index]?.title, patch.title].some((t) => t && named(t))) setBadAction(null);
+      const ours = problemsIn(draft);
+      setProblems((all) => all.filter((p) => ours.includes(p)));
     }
     update({ actions: draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
   };
@@ -235,7 +241,7 @@ export function Component() {
     setProblems(found);
     setBadAction(null);
     if (found.length) {
-      mark(draft.actions.findIndex((a) => (!adding || !a.id) && !a.title.trim()));
+      mark(draft.actions.findIndex((a) => (!adding || !a.id) && !named(a.title)));
       return;
     }
     setBusy(true);
@@ -333,7 +339,7 @@ export function Component() {
         </Sheet>
       )}
 
-      <div className={`${s.body} ${s.editorBody}`}>
+      <div ref={form} className={`${s.body} ${s.editorBody}`}>
         {restored && (
           <div className={`${s.planNote} ${s.keptNote}`} role="status">
             <span>We kept what you’d started.</span>
@@ -550,7 +556,7 @@ export function Component() {
       </div>
 
       {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
-      {(!locked || adding || problems.length > 0) && <div className={s.saveBar} data-save-bar="">
+      {(!locked || adding || problems.length > 0) && <div ref={bar} className={s.saveBar} data-save-bar="">
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
             <ul>
@@ -594,6 +600,7 @@ function GrowingText(props: ComponentProps<'textarea'>) {
 }
 
 const TARGET_TOP = 100000;
+const named = (title: string) => title.trim().length >= 2; // as actionProblems asks
 
 function DotsIcon({ size = 22 }: { size?: number }) {
   return (

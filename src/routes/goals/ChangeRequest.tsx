@@ -37,7 +37,7 @@ function RequestCard({ r, busy, onCancel }: { r: MyActionRequest; busy: boolean;
     <section className={s.card} aria-label={`${r.kind === 'delete' ? 'Delete' : 'Change'} request: ${STATUS_WORD[r.status]}`}>
       <p className={`${s.tag} ${tone}`}>{STATUS_WORD[r.status].toUpperCase()}</p>
       {r.kind === 'delete' ? (
-        <p className={s.cardText}>Delete “{r.before.title}”</p>
+        <p className={`${s.cardText} ${c.name}`}>Delete “{r.before.title}”</p>
       ) : (
         r.after && <BeforeAfter caption="Your change" rows={changes(r.before, r.after)} />
       )}
@@ -143,7 +143,7 @@ export function Component() {
         <p className={s.help}>
           Goals change in the month-end window. Outside it, ask here: an admin approves or doesn&apos;t, and an approved change starts the next day.
         </p>
-        <h2 className={s.h2}>{action.title}</h2>
+        <h2 className={`${s.h2} ${c.name}`}>{action.title}</h2>
         <dl className={c.summary}>
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
@@ -175,7 +175,7 @@ export function Component() {
                 )}
               </>
             ) : (
-              <p className={s.help}>“{action.title}” stops from the day after it&apos;s approved. Your past days stay as they are.</p>
+              <p className={`${s.help} ${c.name}`}>“{action.title}” stops from the day after it&apos;s approved. Your past days stay as they are.</p>
             )}
 
             <label className={s.h2} htmlFor="change-reason" style={{ display: 'block' }}>Why?</label>
