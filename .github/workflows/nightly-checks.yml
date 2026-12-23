@@ -50,6 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none # REPO-SIZE: other branches' pictures aren't downloaded
           persist-credentials: false
       - name: Staging only
         run: |
