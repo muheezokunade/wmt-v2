@@ -85,7 +85,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/goals');
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
     await page.evaluate(() => document.querySelector('main > *')!.setAttribute('data-laptop', ''));
-    for (const [width, box, inside] of [[1280, 600, 600], [1311, 600, 600], [1312, 1072, 1072], [1440, 1200, 1072], [1920, 1680, 1072]] as const) {
+    for (const [width, box, inside] of [[1280, 1040, 600], [1311, 1071, 600], [1312, 1072, 1072], [1440, 1200, 1072], [1920, 1680, 1072]] as const) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => {
         const main = document.querySelector('main')!;
@@ -158,3 +158,49 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.screenshot({ path: `test-results/screens/1440/laptop-menu-large-text-${look}.png` });
   });
 }
+
+// The Auditor's Sunday check (#27, 23 Dec): bars that stood on the tab bar floated in the middle of a laptop's screen, the
+// menu went away on the short flows, and the sky stopped at the column's edges.
+test('LEFT-MENU: bars stay at the bottom, the menu stays, and the sky runs to both edges', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === '820', 'a phone and a laptop');
+  const laptop = testInfo.project.name === '1440';
+  const look = process.env.LOOKS_ON === '1' ? 'dawn' : 'plain';
+  await signIn(page, look);
+  await page.goto('/community/new');
+  const publish = page.getByRole('button', { name: 'Publish' });
+  await expect(publish).toBeVisible();
+  for (const [width, height] of laptop ? [[1440, 640], [1024, 640], [1024, 768]] as const : [[390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const bar = (await publish.boundingBox())!;
+    const floor = laptop ? height : (await menu(page).boundingBox())!.y;
+    expect(bar.y + bar.height, `${width}x${height}: in view`).toBeLessThanOrEqual(floor + 1);
+    // How far above the bottom of the screen it's held: the tab bar's height on a phone, nothing on a laptop.
+    const held = await publish.evaluate((el) => {
+      let row: Element | null = el;
+      while (row && getComputedStyle(row).position !== 'sticky') row = row.parentElement;
+      return row ? Math.round(parseFloat(getComputedStyle(row).bottom)) : null;
+    });
+    expect(held, `${width}x${height}: held above the bottom`).toBe(Math.round(height - floor));
+  }
+  if (!laptop) return;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const column = async () => page.locator('main > *').first().evaluate((el) => { const b = el.getBoundingClientRect(); return [b.x, b.width]; });
+  await page.goto('/goals');
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  const goals = await column();
+  expect(goals[1]).toBe(600);
+  expect(await page.getByRole('main').evaluate((el) => { const b = el.getBoundingClientRect(); return [b.x, b.width]; })).toEqual([240, 1200]);
+  if (look === 'dawn') {
+    expect(await page.getByRole('main').evaluate((el) => getComputedStyle(el, '::before').width)).toBe('1200px');
+    // The photo keeps the column's width, so the city stays where the words leave room for it.
+    expect(await page.getByRole('main').evaluate((el) => getComputedStyle(el, '::before').backgroundSize)).toContain('600px');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--look-sky-drop').trim())).toBe('110px');
+  }
+  for (const path of ['/goals/new', '/today/close']) {
+    await page.goto(path);
+    await expect(menu(page)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await column(), `${path}: in the same place as Goals`).toEqual(goals);
+  }
+});
