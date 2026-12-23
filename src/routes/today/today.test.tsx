@@ -90,7 +90,7 @@ describe('Today (D-02)', () => {
     open(day({ tasks: five }));
     expect(await screen.findByText('80')).toBeTruthy();
     expect(screen.queryByText(/· on track$/)).toBeNull();
-    expect(screen.getByText('4 of 5 done · 1 must do left')).toBeTruthy();
+    expect(screen.getByText('4 of 5 done · 1 MUST left')).toBeTruthy();
   });
 
   it('shows the day: ring, stats, what is next, what is done and the family', async () => {
@@ -108,7 +108,7 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('1 done').parentElement!.textContent).toBe('1 done · Pray Fajr on time');
     await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Must do')).toBeTruthy();
+    expect(screen.getByText('MUST')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('checkbox', { name: "Read 2 pages of Qur'an, After Fajr" })).toBeTruthy();
     const list = screen.getByRole('region', { name: "Today's actions" });
     expect(within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Walk 6,000 steps, Evening']);
@@ -116,6 +116,16 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
     expect(screen.getByRole('link', { name: /Ihsan family · 1 of 3 on track Open family.*Halimah.*Yusuf/ }).getAttribute('href'))
       .toBe('/community/family');
+  });
+
+  it('the family: me, my buddy, then the rest by name; and mine is the figure on the dial once the day has closed', async () => {
+    const base = day().family!;
+    const who = (first_name: string, more = {}) => ({ user_id: first_name, first_name, me: false, buddy: false, pct: 50, ...more });
+    open(day({ result: { status: 'met', pct: 92 } as never, family: { ...base, members: [who('Zaynab'), who('Hafsa'), who('Yusuf', { buddy: true }), who('Amina', { me: true, pct: 62 })] } }));
+    const row = await screen.findByRole('link', { name: /Open family/ });
+    expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track, 92%', 'Yusuf, not yet, 50%', 'Hafsa, not yet, 50%', 'Zaynab, not yet, 50%']);
+    // My own ring is orange in Dawn and Dusk, as in Community.
+    expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([true, false, false, false]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {

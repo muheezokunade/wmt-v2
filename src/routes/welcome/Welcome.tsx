@@ -419,7 +419,7 @@ export function Component() {
       r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
     const list: Array<[string, ReactNode]> = [
-      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a non-negotiable and the day is missed, however much you ticked.'}</>],
+      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
       [`Under ${r.standard}%? That’s a missed day.`,
         owed.length
           ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
@@ -548,7 +548,7 @@ export function Component() {
             })
           }
         >
-          I agree
+          I agree, my family can see my day
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>

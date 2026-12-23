@@ -52,7 +52,7 @@ export const shortDay = (day: string) =>
 export function whyMissed(d: Pick<MissedDay, 'blocked' | 'must_missed' | 'done' | 'total' | 'pct'>): string {
   const score = d.total ? `${d.done} of ${d.total} done · ${d.pct}%` : 'No actions that day';
   if (d.blocked) return `${score} · ticking was blocked by something overdue`;
-  if (d.must_missed) return `${score} · a non-negotiable was left`;
+  if (d.must_missed) return `${score} · a MUST action was left`;
   return score;
 }
 

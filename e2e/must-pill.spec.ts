@@ -15,10 +15,10 @@ async function noAxeFailures(page: Page, name: string) {
   expect(violations, name).toEqual([]);
 }
 
-// Design 1 (Muheez, 22 Dec): MUST DO is a filled pill in each look's own colours, wherever it's drawn. Sample data at 390.
+// Design 1 (Muheez, 22 Dec): MUST is a filled pill in each look's own colours, wherever it's drawn. Sample data at 390.
 const COLOURS = { plain: ['rgb(138, 90, 43)', 'rgb(244, 239, 232)'], dawn: ['rgb(99, 45, 2)', 'rgb(247, 223, 181)'], dusk: ['rgb(255, 212, 151)', 'rgb(57, 41, 23)'] };
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
-  test(`Design 1: the MUST DO pill in ${look}`, async ({ page }, testInfo) => {
+  test(`Design 1: the MUST pill in ${look}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'phone width');
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
@@ -26,7 +26,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    const pill = page.getByText('Must do', { exact: true }).first();
+    const pill = page.getByText('MUST', { exact: true }).first();
     await expect(pill).toBeVisible();
     const style = await pill.evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor, c.textTransform, c.borderRadius]; });
     expect(style.slice(0, 2)).toEqual(COLOURS[look]);

@@ -173,7 +173,7 @@ AGREED.push(
       'member-community-new', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6'], // check.mjs
     states: ['long text: Today', 'long text: family and thread', 'long text: a post and reply', 'long text: a goal open', 'long text: editing a goal',
       'offline and errors: Close your day, saved on this phone', 'offline and errors: Community, not in a family yet',
-      '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST DO pill is behind Save
+      '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST pill is behind Save
       'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: photo that can’t open', 'photo: a file that isn’t a photo',
       'photo: one photo, before posting', 'photo: four photos, before posting', 'voice: voice rant, playing', 'voice: voice rant, ready'], // run.mjs
   },
@@ -196,6 +196,41 @@ AGREED.push(
         'Payments, Disputes', 'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds', 'Payments, a member open with refund and mark paid',
         'Payments, as an admin', 'Payments, early-exit fee', 'Payments, no match', 'Payments, with the nightly check', 'Second step, code asked'].map((name) => `1440 ${name}`)], // states/admin.mjs
   },
+);
+
+AGREED.push(
+  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. #802.
+    // (Muheez's yes: 23 Dec.)
+    pr: 802, admin: [],
+    states: ['photo: donation proof chosen', 'long text: family and thread', 'long text: month recap', 'early exit: cancelled',
+      'recap: month recap', 'recap: month so far', 'recap: month recap, review filled', 'recap: month recap, couldn’t save',
+      'recap: year Wrapped', 'recap: year Wrapped, big numbers', '820 offline and errors: bail-out refused', '1440 offline and errors: bail-out refused'],
+    pages: ['weekly-story', 'story-card-2', 'story-card-3', 'story-card-4', 'story-card-5', 'today-locked', 'goal-new', 'goals-plan',
+      'welcome-1', 'welcome-1-empty', 'welcome-1-moved', 'welcome-2', 'welcome-2-chosen', 'welcome-3', 'welcome-3-chosen', 'welcome-4',
+      'welcome-4-error', 'welcome-5', 'welcome-6', 'welcome-6-family', 'welcome-6-long', 'welcome-6-waiting',
+      'money-new', 'money-new-error', 'money-entry', 'money-plan', 'money-budget', 'renewal', 'missed-voice', 'missed-donation', 'missed-again',
+      'grace-pause', 'grace-pause-some', 'grace-paused', 'you-move', 'you-move-error', 'you-move-queued', 'you-move-kept', 'you-report', 'you-report-error',
+      '390 admin-member-open', '1440 admin-member-open', '820 terms-excluded', '1440 terms-excluded', '820 public-excluded', '1440 public-excluded', // shorter lines on wide screens
+      '1440 admin-members', '1440 admin-members-none', // more room between two rows of chips
+      'member-today', // a missed day further back than yesterday is named
+      'member-week', 'member-goals-archive', 'member-goals-new', 'member-goals-review', 'member-goals-wrapped', 'member-money-budget', 'member-money-plan',
+      'member-membership', 'member-missed-note', 'member-pause',
+      ...[1, 2, 3, 4, 5, 6].map((step) => `member-welcome-${step}`)],
+  },
+);
+
+AGREED.push(
+  // FRI-SMALL (after Thursday's set): one (i) on the savings goal form in place of six. #807.
+  { pr: 807, admin: [], states: [
+    'long text: Today', 'long text: a goal open', 'long text: editing a goal',
+    '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST pill is behind Save
+  ], pages: [
+    'money-goals-open',
+    // One word, MUST, in place of "Must do" and "non-negotiable" (Muheez, 23 Dec).
+    'today', 'today-long-name', 'today-overdue', 'welcome-5', '390 close', '820 close',
+    'terms-excluded', 'public-excluded', // Terms and Privacy
+    'member-today', 'member-goal-edit', 'member-welcome-5', '820 member-close', '1440 member-close',
+  ] },
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */

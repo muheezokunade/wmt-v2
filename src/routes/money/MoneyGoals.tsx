@@ -25,26 +25,26 @@ function GoalForm({ goal, save, after }: { goal?: MoneyGoal; save: MoneyWrite; a
     if (!goal) setId(crypto.randomUUID());
     after?.();
   }}>
-    <MoneyField label="Goal type" help="Choose how you want to track your goal.">
+    <MoneyField label="Goal type">
       {(field) => <select id={field} value={kind} onChange={(event) => setKind(event.target.value as MoneyGoal['kind'])}>
         {GOAL_TYPES.map((type) => <option value={type.id} key={type.id}>{type.name}</option>)}
       </select>}
     </MoneyField>
-    <MoneyField label="Goal title" help="Give yourself a clear goal you can recognise later.">
+    <MoneyField label="Goal title">
       {(field) => <input id={field} name="title" defaultValue={goal?.title} maxLength={120} required />}
     </MoneyField>
     {kind !== 'habit' && <>
-      <MoneyField label="Target amount" help="The full amount you want to save or pay off.">
+      <MoneyField label="Target amount">
         {(field) => <NairaInput id={field} name="target" defaultValue={koboInput(goal?.target_kobo)} required />}
       </MoneyField>
       <MoneyField label="Progress so far" help="Enter the amount you have already saved or paid towards the target.">
         {(field) => <NairaInput id={field} name="progress" defaultValue={koboInput(goal?.progress_kobo)} />}
       </MoneyField>
     </>}
-    <MoneyField label="Target date (optional)" help="The date you hope to reach this goal.">
+    <MoneyField label="Target date (optional)">
       {(field) => <input id={field} name="date" type="date" defaultValue={goal?.due_on ?? ''} />}
     </MoneyField>
-    <MoneyField label="Goal note (optional)" help="Keep the reason or next action here.">
+    <MoneyField label="Goal note (optional)">
       {(field) => <textarea id={field} name="note" maxLength={2000} defaultValue={goal?.note} />}
     </MoneyField>
   </MoneyForm>;

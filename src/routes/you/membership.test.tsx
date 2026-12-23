@@ -40,7 +40,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(await screen.findByText(/Payment not finished, so nothing has changed/)).toBeTruthy();
     expect(membership.fetchMembership).not.toHaveBeenCalled();
     expect(membership.verifyPayment).not.toHaveBeenCalled(); // closed early: nothing to verify
-    expect(screen.getByText('No payments yet.')).toBeTruthy();
+    expect(screen.getByText('No payments yet. Each one you make shows here, with what it paid for.')).toBeTruthy();
   });
 
   it('after Paystack says paid, it waits for the verified webhook, then shows the new date', async () => {

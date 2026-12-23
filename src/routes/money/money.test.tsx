@@ -182,6 +182,11 @@ describe('UX-GROW: Money', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
+  it('Adding a goal keeps one (i): on Progress so far, where a debt could be read either way', () => {
+    show(<MoneyGoals money={{ ...money, goals: [] }} back="/grow/money" save={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: /^(About|What.s this)/, hidden: true })).toHaveLength(1);
+  });
+
   it('N-62, P-29: Savings goals show how far each one is', () => {
     show(<MoneyGoals money={money} back="/grow/money" save={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Savings goals' })).toBeTruthy();

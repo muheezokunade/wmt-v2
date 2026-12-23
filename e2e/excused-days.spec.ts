@@ -37,7 +37,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/today?sister');
     await page.getByRole('button', { name: 'Start excused days' }).click();
     const sheet = page.getByRole('dialog', { name: 'When do you expect to be back?' });
-    await expect(sheet.getByLabel('Back on')).toBeVisible();
+    await expect(sheet.getByLabel('Back on', { exact: true })).toBeVisible();
     await noAxeFailures(page, 'start excused days');
 
     await page.goto('/dev/today');

@@ -19,8 +19,8 @@ export type MonthRecap = {
 /** "1 day", "2 days" (M-36). */
 export const count = (n: number, one: string) => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
 /** What "on track" and "perfect" mean, without a percentage: each Space sets its own, and whether a missed MUST fails the day. */
-export const onTrackMeans = (mustRule = true) =>
-  `On track: you did enough of your actions that day${mustRule ? ', and every MUST' : ''}. Perfect: you did them all.`;
+export const onTrackOnly = (mustRule = true) => `On track: you did enough of your actions that day${mustRule ? ', and every MUST' : ''}.`;
+export const onTrackMeans = (mustRule = true) => `${onTrackOnly(mustRule)} Perfect: you did them all.`;
 
 export const monthRecapKey = (spaceId: string, userId: string, month: string) => ['month-recap', spaceId, userId, month] as const;
 

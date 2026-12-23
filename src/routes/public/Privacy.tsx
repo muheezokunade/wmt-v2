@@ -56,7 +56,7 @@ export function Component() {
       <div className={s.callout}>
         <p>
           <strong>Your family sees your day.</strong> The members of your family of ten can see your goals, your daily
-          tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
+          tasks and whether each is done, your MUST actions, your day percentage, your streak and your status. You agree to
           this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
           Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
         </p>

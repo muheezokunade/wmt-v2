@@ -21,6 +21,7 @@
 .block { width: 100%; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .link {
+  min-width: var(--tap); /* M-07: "Stop" and "Copy" are narrower than a fingertip */
   padding: 0;
   border: none;
   background: none;
