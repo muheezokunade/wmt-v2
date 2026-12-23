@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, ButtonLink, HoldButton, SubHeader } from '../../components/ui';
-import { useSpace } from '../../app/space';
+import { SpaceContext } from '../../app/space';
 import { signOut, signOutEverywhere, useAuth } from '../../lib/auth';
 import { useMyCertificates } from '../../lib/certificates';
 import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
@@ -19,13 +19,14 @@ import s from './You.module.css';
  */
 export function Component() {
   const navigate = useNavigate();
-  const space = useSpace();
+  // DEACTIVATE: someone away from every group can still delete, and has no group here. Then nothing is counted.
+  const space = useContext(SpaceContext);
   const userId = useAuth().user?.id ?? null;
   // What goes, counted. Deleting takes every group with it and these reads are for one, so more than one gets words only;
   // so does a count that can't be read, and a zero.
   const one = useMySpaces(userId).data?.length === 1;
-  const history = useMyHistory(space.id, userId);
-  const day = useMyDay(space.id, userId);
+  const history = useMyHistory(space?.id ?? 'none', space ? userId : null);
+  const day = useMyDay(space?.id ?? 'none', space ? userId : null);
   const certificates = useMyCertificates(userId);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);

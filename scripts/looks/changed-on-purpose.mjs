@@ -198,6 +198,13 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // M-49: Delete my account to its approved board, with what happens to the membership and card. Measured against main a1cbd328 (Claude 1, 23 Dec).
+    pr: 811, states: [], admin: [],
+    pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], // check.mjs
+  },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
