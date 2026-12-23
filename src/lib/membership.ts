@@ -21,7 +21,10 @@ export type Subscription = {
   under_notice?: boolean;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
-export type Card = { card_brand: string | null; last4: string | null; channel: string };
+export type Card = {
+  card_brand: string | null; last4: string | null; channel: string;
+  id?: string; exp_month?: number | null; exp_year?: number | null;
+};
 export type PaymentRow = {
   id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null;
   reference?: string; kind?: 'membership' | 'early_exit' | 'other';
@@ -32,12 +35,16 @@ export type Membership = {
   ended?: boolean;
   /** FREE-DAYS: before their first check-in, when their free days would end if they started today. */
   freeUntil?: string | null;
+  /** PAY-WRONG: a payment they started in the last day that hasn't arrived: perhaps a transfer on its way. */
+  waiting?: { reference: string; created_at: string } | null;
+  /** PAY-WRONG: the saved card is the one the last renewal was refused on. */
+  refused?: boolean;
 };
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
 /** Where a membership stands: all Today needs. */
-export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil'>;
+export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' | 'waiting' | 'refused'>;
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
@@ -50,7 +57,7 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
       .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
-    db.from('payment_methods').select('card_brand, last4, channel')
+    db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year')
       .eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
   ]);
   for (const r of [sub, plan, card]) if (r.error) throw r.error;
@@ -64,18 +71,26 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
 /** With her last payments, for You › Membership. */
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
-  const [now, payments, ended] = await Promise.all([
+  const [now, payments, ended, open, failed] = await Promise.all([
     fetchMembershipNow(spaceId, userId),
     db.from('payments').select('id, amount_kobo, currency, paid_at, channel, reference, kind')
       .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
       .order('paid_at', { ascending: false }).limit(12),
     db.from('subscriptions').select('id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'ended').limit(1),
+    // Not a card renewal (wmt_r…): nobody has to do anything about those.
+    db.from('payments').select('reference, created_at').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'pending')
+      .eq('kind', 'membership').not('reference', 'like', 'wmt_r%').gt('created_at', new Date(Date.now() - 86_400_000).toISOString())
+      .order('created_at', { ascending: false }).limit(1),
+    db.from('payments').select('payment_method_id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'failed')
+      .eq('kind', 'membership').order('created_at', { ascending: false }).limit(1),
   ]);
-  for (const r of [payments, ended]) if (r.error) throw r.error;
+  for (const r of [payments, ended, open, failed]) if (r.error) throw r.error;
   // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
   const free = now.subscription ? null : await db.rpc('my_free_days', { p_space: spaceId });
   return {
     ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
+    waiting: (open.data as Membership['waiting'][] | null)?.[0] ?? null,
+    refused: Boolean(now.card?.id && failed.data?.[0]?.payment_method_id === now.card.id),
     freeUntil: free && !free.error ? (free.data as string | null) : null,
   };
 }
