@@ -79,8 +79,8 @@ select private.queue_due_notifications();
 select is(pg_temp.got(1, 'voice_notes_waiting'), null, 'NOTIF-1: nothing before 9pm in the Space''s time');
 select pg_temp.at('2027-03-10 20:05+00');   -- 21:05
 select private.queue_due_notifications();
-select is(pg_temp.got(1, 'voice_notes_waiting'), '2 WhatsApp voice notes are waiting | Waiting for you to confirm before 11pm.', 'NOTIF-1: at 9pm the owner hears how many');
-select is(pg_temp.got(2, 'voice_notes_waiting'), '1 WhatsApp voice note is waiting | Waiting for you to confirm before 11pm.', 'NOTIF-1: an admin, never counting her own');
+select is(pg_temp.got(1, 'voice_notes_waiting'), '2 WhatsApp voice notes are waiting | Find them in the group, then confirm each one or ask for it again.', 'NOTIF-1: at 9pm the owner hears how many');
+select is(pg_temp.got(2, 'voice_notes_waiting'), '1 WhatsApp voice note is waiting | Find them in the group, then confirm each one or ask for it again.', 'NOTIF-1: an admin, never counting her own');
 select is((select url from public.notifications where user_id = pg_temp.u(1) and topic = 'voice_notes_waiting'), '/admin/missed-days', 'NOTIF-1: it opens the confirm screen');
 select is(pg_temp.got(3, 'voice_notes_waiting'), null, 'NOTIF-1: members get nothing');
 select pg_temp.at('2027-03-10 20:35+00');

@@ -53,8 +53,6 @@ export function dueLabel(dueAt: string, timeZone: string): string {
   return `${formatTimeIn(at, timeZone)} ${dateIn(at, timeZone)}`;
 }
 
-const waitingForCheck = (i: OverdueItem) => i.status === 'submitted' && i.submitted_via === 'whatsapp';
-
 /** "your voice note for Thu 17 Dec": the item named in a sentence. */
 export function overdueName(i: OverdueItem): string {
   switch (i.kind) {
@@ -93,9 +91,6 @@ export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: 
     };
   }
   const name = capital(overdueName(item));
-  if (waitingForCheck(item)) {
-    return { text: `${name} is waiting for an admin to check it on WhatsApp. You can tick again once they confirm it.${more}`, action: { label: 'See it', to } };
-  }
   const due = `due ${dueLabel(item.due_at, timeZone)}`;
   if (item.note) {
     return { text: `${name}, ${due}: an admin asked you to send it again: ${item.note}${more}`, action: { label: item.kind === 'donation' ? 'Donate' : 'Record again', to } };
@@ -111,6 +106,5 @@ export function blockedNotice(items: OverdueItem[]): string {
   const item = items[0];
   if (!item) return "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed).";
   if (item.kind === 'membership_fee') return `A tick wasn't saved: ticking is paused until ${overdueName(item)} is ${item.after_trial ? 'paid' : 'renewed'}.`;
-  if (waitingForCheck(item)) return `A tick wasn't saved: ${overdueName(item)} is waiting for an admin's check.`;
   return `A tick wasn't saved: ${overdueName(item)} is overdue. Ticking is paused until it's done.`;
 }
