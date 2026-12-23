@@ -13,7 +13,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 23 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -56,11 +56,15 @@ export function Component() {
       <h2>Who can see what</h2>
       <div className={s.callout}>
         <p>
-          <strong>Your family sees your day.</strong> The members of your family of ten can see your goals, your daily
-          tasks and whether each is done, your MUST actions, your day percentage, your streak and your status. You agree to
-          this on its own screen in your first 10 days, and there is no setting to turn it off. When you leave a family, that family
-          loses access from the next day.
-          Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
+          <strong>Your family sees how your day is going.</strong> The members of your family of ten can see your percentage,
+          how many MUST actions you have left once you&apos;re at 80% or more (never which), if you&apos;re paused, and if you
+          haven&apos;t ticked for a couple of days. They can&apos;t see your goals or your actions. You agree to this on its own screen
+          in your first 10 days, and there is no setting to turn it off. When you leave a family, that family loses access from
+          the next day.
+        </p>
+        <p>
+          Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
+          or pause, and your actions on a day you missed. No other member can.
         </p>
       </div>
       <ul>
