@@ -1,5 +1,5 @@
 import { notLoaded } from '../../lib/loaded';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd, Tag } from '../../components/ui';
 import { useTick } from '../../lib/motion';
@@ -62,6 +62,14 @@ function CloseDay({ userId }: { userId: string | null }) {
   const tick = useTick();
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<{ streak: number | null; offline: boolean } | null>(null);
+
+  // The thank-you takes the form's place. She was at the form's last button, so without this it is off the top of a small phone.
+  const thanks = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!closed) return;
+    window.scrollTo({ top: 0 });
+    thanks.current?.focus({ preventScroll: true });
+  }, [closed]);
 
   // Pick up a draft for this day (a refresh or a lost connection keeps what was typed).
   useEffect(() => {
@@ -159,7 +167,7 @@ function CloseDay({ userId }: { userId: string | null }) {
         <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
         <div className={`${s.body} ${s.done}`}>
           <div data-sky-end="" ref={skyEnd}>
-            <h2 className={s.doneTitle}>Jazaakumullahu khayran for showing up today.</h2>
+            <h2 className={s.doneTitle} ref={thanks} tabIndex={-1}>Jazaakumullahu khayran for showing up today.</h2>
             <p className={s.doneLine} role="status">
               {closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."
