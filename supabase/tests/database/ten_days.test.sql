@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(34);
+select plan(45);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('2f200000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '2f200000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -11,7 +11,7 @@ create function pg_temp.at(p_ts text) returns void language sql as $$ select set
 create function pg_temp.as_user(n int, p_sql text) returns text language plpgsql as $$
 declare v text;
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(n), 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(n), 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
   execute p_sql into v;
   execute 'reset role';
@@ -31,6 +31,13 @@ begin
   insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, amount, effective_from)
   values (pg_temp.s(), pg_temp.u(n), v, 'Read 2 pages of Qur''an', 'daily', 'after_fajr', 1, p_month + 5);
   return v;
+end $$;
+-- A goal saved at a given moment.
+create function pg_temp.late(n int, p_title text, p_at text, p_month date default '2027-03-01') returns void language plpgsql as $$
+declare v uuid := pg_temp.goal(n, p_month, p_title);
+begin
+  update public.goals set created_at = p_at::timestamptz where id = v;
+  update public.tasks set created_at = p_at::timestamptz where goal_id = v;
 end $$;
 create function pg_temp.goals(n int, p_month date) returns text language sql as $$
   select coalesce(string_agg(title, ', ' order by title), 'none') from public.goals
@@ -52,21 +59,27 @@ create function pg_temp.decide(n int, p_goal uuid, p_decision text, p_month date
 $$;
 
 select pg_temp.at('2027-03-10 09:00+00');
-insert into auth.users (id, email) select pg_temp.u(n), 'td-u' || n || '@example.test' from generate_series(1, 7) n;
-update public.profiles set gender = 'sister', first_name = (array['Amina', 'Bilqis', 'Hafsa', 'Maryam', 'Safiya', 'Zainab', 'Khadijah'])[right(id::text, 1)::int]
- where id in (select pg_temp.u(n) from generate_series(1, 7) n);
+insert into auth.users (id, email) select pg_temp.u(n), 'td-u' || n || '@example.test' from generate_series(1, 9) n;
+update public.profiles set gender = 'sister', first_name = (array['Amina', 'Bilqis', 'Hafsa', 'Maryam', 'Safiya', 'Zainab', 'Khadijah', 'Ruqayyah', 'Sumayyah'])[right(id::text, 1)::int]
+ where id in (select pg_temp.u(n) from generate_series(1, 9) n);
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'td-one', 'Ten days');
 insert into public.space_settings (space_id, salah_built_in, use_member_time_zone, lock_time) values (pg_temp.s(), false, true, '23:00');
 insert into public.memberships (space_id, user_id, role, created_at)
-select pg_temp.s(), pg_temp.u(n), case when n = 7 then 'admin' else 'member' end::public.space_role, '2027-03-01 09:00+00' from generate_series(1, 7) n;
+select pg_temp.s(), pg_temp.u(n), case when n = 7 then 'admin' else 'member' end::public.space_role, '2027-03-01 09:00+00' from generate_series(1, 9) n;
+select pg_temp.at('2027-03-10 09:00+00');
 
 -- ---- 420000: goals carry on -------------------------------------------------------------
--- 1 does nothing; 2 has planned April already; 3 dropped a goal; 4 will drop at 11am on the 1st; 5 added an April goal.
+-- 1 does nothing; 2 has planned April already; 3 dropped a goal; 4 will drop at 11am on the 1st; 5 added an April goal;
+-- 8 is saving a plan as the job runs; 9 is deactivated over the 1st.
 create temp table g as select 1 as n, pg_temp.goal(1, '2027-03-01', 'One') as id
   union all select 2, pg_temp.goal(2, '2027-03-01', 'Two') union all select 3, pg_temp.goal(3, '2027-03-01', 'Three')
   union all select 4, pg_temp.goal(4, '2027-03-01', 'Four') union all select 5, pg_temp.goal(5, '2027-03-01', 'Five');
 grant select on g to authenticated;
 update public.goals set dropped_from = '2027-03-20' where id = (select id from g where n = 3);
+
+select pg_temp.goal(9, '2027-03-01', 'Nine');
+select pg_temp.at('2027-03-28 09:00+00');
+select pg_temp.as_user(7, format('select public.deactivate_member(%L, %L, %L)::text', pg_temp.s(), pg_temp.u(9), 'Asked for a short break.'));
 
 select pg_temp.at('2027-03-31 10:50+00');  -- 11:50am
 select pg_temp.job();
@@ -83,9 +96,25 @@ select is(pg_temp.told(1, 'month-plan:%'), 'Your goals carry on into April | Not
   'and they are told, once');
 select is(pg_temp.goals(2, '2027-04-01') || ' / ' || coalesce(pg_temp.told(2, 'month-plan:%'), 'not told'), 'none / not told', 'a month they planned stays as they planned it, even with nothing kept');
 select is(pg_temp.goals(3, '2027-04-01'), 'none', 'a goal they dropped does not come back');
-select is(pg_temp.goals(5, '2027-04-01'), 'New in April', 'a month that already has a goal is left alone');
+select is(pg_temp.goals(5, '2027-04-01'), 'Five, New in April', 'adding an April goal isn''t planning April: theirs carries on beside it');
 select is(pg_temp.today(1, 'plan_month') || ' ' || pg_temp.today(1, 'plan_carried'), '2027-04-01 true', 'Today still offers the plan, and says they carry on');
 select is(pg_temp.asked(1, '2027-04-01'), 1, 'the action is there on the 1st');
+
+-- A plan being saved as the job runs: one goal of three is in at 12:04, the rest a minute later.
+select is(pg_temp.goals(8, '2027-04-01') || pg_temp.goals(9, '2027-04-01'), 'nonenone', 'setup: 8 has no goals yet, and 9 is away');
+select pg_temp.late(8, 'Goal A', '2027-03-31 11:19+00');
+select pg_temp.at('2027-03-31 11:20+00'); select pg_temp.job();
+select is(pg_temp.goals(8, '2027-04-01'), 'none', 'someone in the middle of saving is left until they finish');
+select pg_temp.late(8, 'Goal B', '2027-03-31 11:21+00'); select pg_temp.late(8, 'Goal C', '2027-03-31 11:21+00');
+select pg_temp.at('2027-03-31 11:35+00'); select pg_temp.job();
+select is(pg_temp.goals(8, '2027-04-01'), 'Goal A, Goal B, Goal C', 'then all three are copied');
+select pg_temp.late(8, 'Goal D', '2027-03-31 14:00+00'); select pg_temp.late(8, 'Walk', '2027-03-31 14:00+00'); select pg_temp.late(8, 'walk ', '2027-03-31 14:00+00', '2027-04-01');
+select pg_temp.at('2027-03-31 14:20+00'); select pg_temp.job(); select pg_temp.job();
+select is(pg_temp.goals(8, '2027-04-01'), 'Goal A, Goal B, Goal C, Goal D, walk ', 'one added at 3pm is copied too, and not one the new month already has');
+select is(array_length(string_to_array(pg_temp.told(8, 'month-plan:%'), ' // '), 1), 1, 'and they are told once');
+select pg_temp.as_user(8, format('select public.drop_goal(%L)::text', (select id from public.goals where owner_id = pg_temp.u(8) and month = '2027-04-01' and title = 'Goal B')));
+select pg_temp.at('2027-03-31 16:05+00'); select pg_temp.job();
+select is(pg_temp.goals(8, '2027-04-01'), 'Goal A, Goal C, Goal D, walk ', 'a copy they dropped does not come back');
 
 select pg_temp.at('2027-04-01 08:00+00');
 select is(pg_temp.today(1, 'plan_month') || ' ' || pg_temp.today(1, 'has_goals'), '2027-04-01 true', 'on the morning of the 1st the plan is still offered');
@@ -102,6 +131,23 @@ select pg_temp.decide(1, (select id from g where n = 1), 'keep', '2027-04-01');
 select is(pg_temp.goals(1, '2027-04-01'), 'One', 'keeping one that carried on makes no second copy');
 select pg_temp.at('2027-04-01 11:30+00');
 select ok(pg_temp.today(5, 'plan_month') is null, 'after noon there is nothing to plan');
+
+-- Brought back on the 2nd, and on the 5th of a later month.
+select pg_temp.at('2027-04-02 09:00+00');
+select is(pg_temp.goals(9, '2027-04-01'), 'none', 'away over the 1st: nothing was copied');
+select pg_temp.as_user(7, format('select public.reactivate_member(%L, %L)::text', pg_temp.s(), pg_temp.u(9)));
+select is(pg_temp.goals(9, '2027-04-01') || ': ' || pg_temp.asked(9, '2027-04-02') || ' then ' || pg_temp.asked(9, '2027-04-03'), 'Nine: 0 then 1', 'brought back: their goals too, from the day their days count again');
+select pg_temp.at('2027-04-10 09:00+00');
+select pg_temp.as_user(7, format('select public.deactivate_member(%L, %L, %L)::text', pg_temp.s(), pg_temp.u(9), 'Asked for a long break.'));
+select pg_temp.at('2027-04-12 09:00+00');
+select pg_temp.as_user(7, format('select public.reactivate_member(%L, %L)::text', pg_temp.s(), pg_temp.u(9)));
+select is((select count(*)::int from public.goals where owner_id = pg_temp.u(9) and month = '2027-04-01'), 1, 'back in the same month: no second copy');
+select pg_temp.as_user(7, format('select public.deactivate_member(%L, %L, %L)::text', pg_temp.s(), pg_temp.u(9), 'Asked for a long break.'));
+select pg_temp.at('2027-06-05 09:00+00');
+select pg_temp.as_user(7, format('select public.reactivate_member(%L, %L)::text', pg_temp.s(), pg_temp.u(9)));
+select is(pg_temp.goals(9, '2027-06-01') || ' / ' || pg_temp.goals(9, '2027-05-01') || ' / ' || pg_temp.asked(9, '2027-06-06'), 'Nine / none / 1', 'two months away: the last goals they had');
+select is(pg_temp.told(9, 'month-plan:%'), null, 'and no message about planning a month they were away for');
+select pg_temp.at('2027-04-01 11:30+00');
 
 -- ---- 430000: two pages count two ----------------------------------------------------------
 -- The migration's own statement, run on goals made before it: this month's change, last month's and other units don't.

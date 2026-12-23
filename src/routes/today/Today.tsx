@@ -13,7 +13,7 @@ import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
-import { justStarted, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
+import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
@@ -524,7 +524,7 @@ export function Component() {
   // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
   // hour of the last day closing).
   // TEN-DAYS: not in a month someone was here for less than 4 days of: their first day was yesterday.
-  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !justStarted(monthRecap.data)) {
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !tooFewDays(monthRecap.data)) {
     const name = monthLabel(reviewMonth).split(' ')[0];
     cards.push({
       id: `month-review:${reviewMonth}`,

@@ -9,7 +9,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthName } from '../../lib/goals';
 import { useMustRule } from '../../lib/today';
-import { justStarted, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { tooFewDays, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
@@ -85,7 +85,7 @@ export function Component() {
 
   const noDays = r?.days_counted === 0;
   // TEN-DAYS: a perfect first day isn't "0 of 3 goals hit" and three goals "Missed".
-  const early = Boolean(r?.ready && r.days_counted > 0 && justStarted(r));
+  const early = Boolean(r?.ready && r.days_counted > 0 && tooFewDays(r));
   const hit = r?.goals.filter((g) => g.hit).length ?? 0;
   if (asked && asked !== param) return <Navigate to={`/goals/review/${asked}`} replace />;
   if (!asked) {
@@ -138,7 +138,7 @@ export function Component() {
                 </div>
               ))}
             </div>
-            {r.goals.length > 0 && <p className={s.empty}>{early ? `You had only just started in ${monthName(month)}, so these goals aren’t judged.` : 'A goal counts as hit at 80% of its target.'}</p>}
+            {r.goals.length > 0 && <p className={s.empty}>{early ? `Too few days counted in ${monthName(month)} to judge these goals.` : 'A goal counts as hit at 80% of its target.'}</p>}
             {/* G-WR (Muheez, 3 B): the weekly reviews of the month, and what she wrote in them. */}
             {r.weekly && (
               <section className={s.weekly} aria-label="Weekly reviews">

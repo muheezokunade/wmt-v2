@@ -3,7 +3,11 @@
 -- Now, when planning opens at noon on the month's last day, their goals are copied into the new month as they are. They can
 -- still keep, change or drop them until noon on the 1st; if they do nothing, they carry on. It replaces #768.
 --
--- Left alone: a month they've planned, or already have a goal in. A goal they dropped isn't copied.
+-- Until they plan the month or planning closes, a goal without a copy yet is copied too (one added at 3pm that day). Someone in
+-- the middle of saving waits until their newest goal or action is 10 minutes old, so half a plan is never taken for all of it.
+-- Left alone: a month they've planned. Never copied: a goal they dropped, one whose copy they dropped, or one the new month
+-- already has by the same name.
+-- Someone deactivated over the 1st gets their last goals back when an admin brings them back (REVIEW, 23 Dec).
 
 create table private.month_plans (
   space_id uuid not null references public.spaces (id) on delete cascade,
@@ -22,10 +26,11 @@ create function private.goals_carry_for(p_space uuid, p_user uuid, p_month date)
 language sql stable security definer set search_path = '' as $$ select true $$;
 revoke all on function private.goals_carry_for(uuid, uuid, date) from public, anon, authenticated;
 
--- Copies one member's goals into p_month, once. Returns how many.
-create function private.carry_goals(p_space uuid, p_user uuid, p_month date) returns integer
+-- Copies one member's goals from p_from into p_month, each once, to count from p_start. Returns how many it copied now.
+create function private.carry_goals(p_space uuid, p_user uuid, p_from date, p_month date, p_start date) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
+  v_last date := (p_from + interval '1 month')::date - 1;
   v_old public.goals%rowtype;
   v_new uuid;
   v_count integer := 0;
@@ -33,29 +38,45 @@ begin
   if not private.goals_carry_for(p_space, p_user, p_month) then return 0; end if;
   -- One at a time: the job, and the member confirming the same month.
   perform pg_advisory_xact_lock(hashtextextended('month-plan:' || p_space || ':' || p_user || ':' || p_month, 0));
-  if exists (select 1 from private.month_plans where space_id = p_space and user_id = p_user and month = p_month)
-     or exists (select 1 from public.goals where space_id = p_space and owner_id = p_user and month = p_month) then
+  if exists (select 1 from private.month_plans where space_id = p_space and user_id = p_user and month = p_month and planned_at is not null) then
     return 0;
   end if;
-  for v_old in select * from public.goals
-                where space_id = p_space and owner_id = p_user and month = (p_month - interval '1 month')::date
-                  and dropped_from is null order by position, created_at
+  for v_old in select * from public.goals g
+                where g.space_id = p_space and g.owner_id = p_user and g.month = p_from and g.dropped_from is null
+                  and not exists (select 1 from public.goals n
+                                   where n.space_id = p_space and n.owner_id = p_user and n.month = p_month
+                                     and (n.kept_from = g.id
+                                          or (n.kept_from is null and n.dropped_from is null and lower(btrim(n.title)) = lower(btrim(g.title)))))
+                order by g.position, g.created_at
   loop
     insert into public.goals (space_id, owner_id, month, pillar, title, why, target_value, target_unit, position, kept_from)
     values (p_space, p_user, p_month, v_old.pillar, regexp_replace(v_old.title, '^(Faith|Health|Learning|Work) \(moved from old app\)$', '\1'),
             v_old.why, v_old.target_value, v_old.target_unit, v_old.position, v_old.id)
     returning id into v_new;
     insert into public.tasks
-    select c.* from public.tasks t cross join lateral private.task_copy(t, v_new, p_month) c
-     where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= p_month - 1) and t.effective_from < p_month;
+    select c.* from public.tasks t cross join lateral private.task_copy(t, v_new, p_start) c
+     where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= v_last) and t.effective_from <= v_last;
     v_count := v_count + 1;
   end loop;
   if v_count > 0 then
-    insert into private.month_plans (space_id, user_id, month, carried_at) values (p_space, p_user, p_month, private.rules_now());
+    insert into private.month_plans (space_id, user_id, month, carried_at) values (p_space, p_user, p_month, private.rules_now())
+    on conflict (space_id, user_id, month) do nothing;
   end if;
   return v_count;
 end $$;
-revoke all on function private.carry_goals(uuid, uuid, date) from public, anon, authenticated;
+revoke all on function private.carry_goals(uuid, uuid, date, date, date) from public, anon, authenticated;
+
+-- Brought back by an admin: if the month their days start again in has no goals, the last ones they had come back.
+create function private.goals_come_back(p_space uuid, p_user uuid, p_start date) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_month date := date_trunc('month', p_start)::date;
+  v_from date := (select max(month) from public.goals where space_id = p_space and owner_id = p_user and month < v_month and dropped_from is null);
+begin
+  if v_from is null or exists (select 1 from public.goals where space_id = p_space and owner_id = p_user and month = v_month) then return; end if;
+  perform private.carry_goals(p_space, p_user, v_from, v_month, p_start);
+end $$;
+revoke all on function private.goals_come_back(uuid, uuid, date) from public, anon, authenticated;
 
 -- From the notifications job, every 15 minutes for each member: does something only while planning is open.
 create function private.carry_month(p_space uuid, p_user uuid, p_now timestamptz) returns integer
@@ -63,8 +84,18 @@ language plpgsql security definer set search_path = '' as $$
 declare
   -- The 1st that is nearest: tomorrow on a month's last day, today on the 1st.
   v_month date := date_trunc('month', (p_now at time zone private.profile_time_zone(p_user))::date + 1)::date;
+  v_from date := (v_month - interval '1 month')::date;
 begin
-  if not private.goal_window_open(v_month, p_user) or private.carry_goals(p_space, p_user, v_month) = 0 then return 0; end if;
+  if not private.goal_window_open(v_month, p_user) then return 0; end if;
+  -- Still saving: the welcome and the goal editor write a plan in several requests.
+  if exists (select 1 from public.goals where space_id = p_space and owner_id = p_user and month in (v_from, v_month) and kept_from is null
+                and created_at > p_now - interval '10 minutes' and created_at < p_now + interval '1 hour')
+     or exists (select 1 from public.tasks t join public.goals g on g.id = t.goal_id
+                 where g.space_id = p_space and g.owner_id = p_user and g.month = v_from
+                   and t.created_at > p_now - interval '10 minutes' and t.created_at < p_now + interval '1 hour') then
+    return 0;
+  end if;
+  if private.carry_goals(p_space, p_user, v_from, v_month, v_month) = 0 then return 0; end if;
   -- Nobody who hasn't accepted the rules, or is away that day, is hurried.
   if not private.counts_on(p_space, p_user, v_month) then return 0; end if;
   perform private.queue_notification(p_space, p_user, 'system',
@@ -95,6 +126,11 @@ $n$    -- GOALS-CARRY: on a month's last day, from noon.
     v_queued := v_queued + private.carry_month(m.space_id, m.user_id, v_now);
     -- NOTIF-1 and NOTIF-3.
 $n$);
+
+select pg_temp.patch('public.reactivate_member(uuid,uuid,uuid)'::regprocedure,
+$o$  update public.member_deactivations set reactivated_by$o$,
+$n$  perform private.goals_come_back(p_space, p_user, v_until + 1);   -- GOALS-CARRY
+  update public.member_deactivations set reactivated_by$n$);
 
 -- Confirming the plan: a goal that carried on can be dropped, and one dropped then kept comes back.
 select pg_temp.patch('public.confirm_month_plan(uuid,date,jsonb)'::regprocedure,

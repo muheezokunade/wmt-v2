@@ -109,9 +109,9 @@ describe('Month review (G-13)', () => {
     expect(screen.queryByText(/counts as hit/)).toBeNull();
     view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 1, days_counted: 1, perfect_days: 1, goals: RECAP.goals.slice(0, 1) });
     expect(await screen.findByText('of 1 day on track')).toBeTruthy();
-    // TEN-DAYS: someone who started yesterday isn't told what they hit or missed.
+    // TEN-DAYS: someone with a day or two in the month isn't told what they hit or missed.
     expect(screen.getByText(/^1 perfect day/).textContent).not.toMatch(/goal/);
-    expect(screen.getByText('You had only just started in March, so these goals aren’t judged.')).toBeTruthy();
+    expect(screen.getByText('Too few days counted in March to judge these goals.')).toBeTruthy();
     expect(screen.queryByText('Missed')).toBeNull();
     view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 4, days_counted: 4, perfect_days: 1, goals: RECAP.goals.slice(0, 1) });
     expect(await screen.findByText(/^1 perfect day · 1 of 1 goal hit/)).toBeTruthy();

@@ -25,6 +25,8 @@ begin
     return;
   end if;
   url := '/today/item/' || i.id;
+  -- A WhatsApp note waiting for an admin. If Muheez decides it no longer pauses ticking, private.overdue_items stops returning
+  -- it and these two lines are never reached: nothing else here says it.
   if i.status <> 'open' then
     line := 'An admin is checking your voice note. You can tick again once they confirm it.';
     return;
