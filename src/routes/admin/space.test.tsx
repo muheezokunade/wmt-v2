@@ -70,7 +70,7 @@ describe('MT-02: saving', () => {
     // N-128: before saving, the changes in plain words, and that they count for everyone from today.
     await userEvent.click(saveButton());
     expect(screen.getByText('Save these 2 changes?')).toBeTruthy();
-    expect(screen.getByText('Name: New Name (was Sample Circle)')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Save these 2 changes?' })).getByText('Name: New Name (was Sample Circle)')).toBeTruthy();
     expect(screen.getByText('A day counts at: 70% (was 80%)')).toBeTruthy();
     expect(screen.getByText('The rules count from today, for everyone in the group.')).toBeTruthy();
     expect(said('save_owner_settings')).toEqual([]);

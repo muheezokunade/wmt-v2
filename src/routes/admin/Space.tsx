@@ -14,11 +14,11 @@ import p from './Space.module.css';
 
 const day = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at));
 const when = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
-/** What's chosen now is always on offer, even if it isn't one of ours. */
 /** M-65: a link is named by a short part of its code, not its long web address. */
 const shortCode = (code: string) => code.slice(0, 6).toUpperCase();
 /** N-128: "5000" shows as "5,000"; the decimals, if any, stay as typed. */
 const grouped = (digits: string) => { const [whole = '', part] = digits.split('.'); const g = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ','); return part === undefined ? g : `${g}.${part}`; };
+/** What's chosen now is always on offer, even if it isn't one of ours. */
 const withNow = (list: readonly number[], now: number | null) => (now === null || list.includes(now) ? [...list] : [...list, now].sort((a, b) => a - b));
 
 /** /admin/space (MT-02): the owner's name, rules, price, invite links, and a record of every change. */
@@ -155,7 +155,7 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
       <div className={`${p.save} ${count ? p.saveOn : ''}`}>
         {error && <p className={s.errors} role="alert">{error}</p>}
         {checking && count > 0 && (
-          <div className={p.check} aria-labelledby={`${id}-check`}>
+          <div className={p.check} role="group" aria-labelledby={`${id}-check`}>
             <p id={`${id}-check`} className={p.checkHead}>Save {count === 1 ? 'this change' : `these ${count} changes`}?</p>
             <ul className={p.checkList}>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
             {changesRules(changes) && <p className={s.muted}>The rules count from today, for everyone in the group.</p>}
