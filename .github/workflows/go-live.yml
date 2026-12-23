@@ -20,8 +20,8 @@ name: Go live (production)
 #                  (no email sent), move one member at a time, compare. No email address leaves the runner
 #                  or reaches the log: counts only. docs/runbooks/migration-switch.md.
 #   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
-#                  Without "apply" it only checks the list. With it: accounts, a practice run that is undone, then the
-#                  real one, all or nothing. Before 29 December.
+#                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
+#                  accounts, then the real one, all or nothing. Before 29 December.
 #
 # LOG-PRIVACY (23 Dec): these logs are public. psql runs through scripts/go-live/private-log.sh, which shows an error's
 # code and place only and encrypts the rest to the Reviewer.
@@ -374,13 +374,13 @@ jobs:
           bash "$log" psql "$DB_URL" -q -f load-export.sql
           bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
           echo "The list is right: ${BASH_REMATCH[1]} old accounts."
+          echo "2. The practice run: all of it, every check, then undone"
+          bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
           if [ "$APPLY" != "yes" ]; then echo "::notice::Dry run: no account made and nobody moved."; exit 0; fi
-          echo "2. Accounts (no email sent; counts only)"
+          echo "3. Accounts (no email sent; counts only)"
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
             node create-accounts.mjs users_to_move.csv --confirm
           rm -f ./*.csv
-          echo "3. The practice run, undone at the end"
-          bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
           echo "4. The real one"
           bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
           echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."

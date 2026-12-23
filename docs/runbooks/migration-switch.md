@@ -114,8 +114,8 @@ Old accounts that were deactivated, moved by a list, before 29 December. They ke
 certificates and payments. They bring no family, pair, open item or running goal.
 
 1. Rehearse: **Migration dry run**, `refs` = how many, a colon, then `md5(old user id)` of each with commas. Never a name or an email.
-2. **Go live**, step `returning`, the same `refs`, `apply` off: checks the list and changes nothing.
-3. The same with `apply` on: accounts, a practice run that is undone, then the real one. One failed check undoes all of it.
+2. **Go live**, step `returning`, the same `refs`, `apply` off: a practice run on production with every check, then undone. No account is made.
+3. The same with `apply` on: the practice run again, the accounts, then the real one. One failed check undoes all of it.
 
 After it: they can sign in, go through the whole Welcome and set goals. They're paused to 31 December, and no day counts until the
 day after they agree to the rules. ₦5,000 is due on 1 January, with the usual 5 days' grace. No message is sent to anyone.

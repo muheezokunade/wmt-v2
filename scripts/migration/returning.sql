@@ -55,6 +55,18 @@ begin
   if v_n > 0 then raise exception '% of them are already in WMT in the new app', v_n; end if;
 end $$;
 
+\echo 'The list (counts only):'
+select count(*) as members, count(a.id) as have_an_account, count(x.id) as moved_once_already,
+       count(*) filter (where p.last_tick is null) as never_ticked, count(*) filter (where p.last_tick >= date '2026-12-01') as ticked_in_december,
+       count(*) filter (where exists (select 1 from public.profiles o where o.id is distinct from a.id and lower(btrim(o.first_name)) = lower(n.name))) as first_name_taken,
+       count(*) filter (where n.name is null) as no_name, count(*) filter (where n.gender is null) as no_gender
+  from returning_people p
+  left join auth.users a on lower(a.email) = lower(p.email)
+  left join lateral (select 1 as id from migration.id_map m where m.old_table = 'users' and m.old_id = p.id::text) x on true
+  left join migration.old_user_profiles up on up.user_id = p.id
+  left join migration.old_onboarding_profiles op on op.user_id = p.id
+  cross join lateral (select nullif(btrim(coalesce(op.preferred_name, split_part(btrim(up.display_name), ' ', 1))), '') as name, coalesce(op.gender, up.gender) as gender) n;
+
 select :'step' = 'emails' as returning_emails \gset
 \if :returning_emails
   \copy (select email from returning_people order by email) to 'users_to_move.csv' with (format csv, header)
@@ -67,6 +79,10 @@ select set_config('returning.cutover', :'cutover', false) as a, set_config('retu
 
 begin;
 alter table returning_people add uid uuid;
+-- A practice run makes the missing accounts itself, only inside this transaction, so it leaves none behind.
+insert into auth.users (id, email) select gen_random_uuid(), lower(btrim(p.email))
+  from returning_people p
+ where current_setting('returning.apply') <> 'yes' and not exists (select 1 from auth.users a where lower(a.email) = lower(p.email));
 update returning_people p set uid = a.id from auth.users a where lower(a.email) = lower(p.email);
 do $$
 declare
