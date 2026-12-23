@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
@@ -651,6 +652,7 @@ export function Component() {
     <>
       <TabHeader
         title="Today"
+        groups={<GroupSwitch />}
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
         subline={[

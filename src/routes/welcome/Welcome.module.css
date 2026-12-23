@@ -13,6 +13,7 @@
 .dotNow { width: 24px; background: var(--ink); }
 .later { min-height: var(--tap); padding: 0 4px; margin-right: -4px; font-size: 0.875rem; font-weight: 600; color: var(--ink-muted); text-decoration: none; background: none; border: none; cursor: pointer; font-family: inherit; }
 .main { flex: 1; padding: 24px 20px 20px; display: flex; flex-direction: column; }
+.forGroup { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); overflow-wrap: anywhere; }
 .title { margin: 0; font-size: 1.875rem; line-height: 2.3125rem; font-weight: 700; letter-spacing: -0.015em; }
 .lead { margin: 12px 0 0; font-size: 1rem; line-height: 1.5rem; color: var(--ink-muted); }
 .label { display: block; margin: 24px 0 8px; font-size: 0.9375rem; font-weight: 600; }

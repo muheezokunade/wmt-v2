@@ -231,7 +231,7 @@ describe('Settings (G-10)', () => {
   it('only shows the Space switcher to members of more than one Space', async () => {
     open('/you/settings');
     await screen.findByLabelText('First name');
-    expect(screen.queryByRole('heading', { name: 'Your Spaces' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Your groups' })).toBeNull();
   });
 
   it('downloads my data as a zip, saying "Preparing your data…" then "Downloaded." by the button', async () => {

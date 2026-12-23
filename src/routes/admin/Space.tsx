@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, FieldError, ScreenSkeleton, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { Button, FieldError, HoldButton, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { closeGroup, closeMessage, closedByOwnerKey } from '../../lib/closeGroup';
 import { inviteUrl, LOCK_TIMES, PLEDGES, STANDARDS, TRIALS } from '../../lib/createSpace';
 import { naira } from '../../lib/membership';
 import {
@@ -139,6 +140,7 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
 
       <Invites space={space} invites={data.invites} took={took} />
       <Changes changes={data.changes} />
+      {data.slug !== 'wmt' && <Close space={space} name={was.name} />}
     </>
   );
 }
@@ -190,6 +192,42 @@ function Invites({ space, invites, took }: { space: string; invites: SpaceInvite
       <div className={p.make}><Button variant="secondary" disabled={busy} onClick={() => void run(() => makeInvite(space, uses, days), 'Your new link is ready.')}>Make a link</Button></div>
       {error && <p className={s.errors} role="alert">{error}</p>}
       <p role="status" className={s.summary}>{said}</p>
+    </section>
+  );
+}
+
+/** SPACES-EXIT: close the group. AppGate then shows its closed page, where the owner can open it again. */
+function Close({ space, name }: { space: string; name: string }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function close() {
+    setBusy(true); setError(null);
+    try {
+      await closeGroup(space);
+      queryClient.setQueryData(closedByOwnerKey(space), true);
+      await queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
+    } catch (err) { setError(closeMessage(err)); }
+    setBusy(false);
+  }
+  return (
+    <section className={p.section} aria-labelledby={id}>
+      <h2 id={id}>Close this group</h2>
+      <p className={s.muted}>Nothing is deleted, and you can open it again whenever you like.</p>
+      <div className={p.make}><Button variant="secondary" onClick={() => { setError(null); setAsking(true); }}>Close this group</Button></div>
+      {asking && (
+        <Sheet title={`Close ${name}?`} closeLabel="Keep it open" onClose={() => { if (!busy) setAsking(false); }}>
+          {error && <p className={s.errors} role="alert">{error}</p>}
+          <ul className={p.what}>
+            <li>Nobody can use it, join it or pay for it while it’s closed. Everyone in it is told.</li>
+            <li>Nothing is missed or charged. When you open it again, each payment date moves on by the time it was closed.</li>
+            <li>Everyone’s record is kept.</li>
+          </ul>
+          <HoldButton block disabled={busy} onConfirm={() => void close()}>{busy ? 'Closing…' : `Close ${name}`}</HoldButton>
+        </Sheet>
+      )}
     </section>
   );
 }

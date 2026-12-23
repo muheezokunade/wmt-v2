@@ -15,6 +15,7 @@ import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
+import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
@@ -175,6 +176,9 @@ export function TodayPreview() {
     const first = closedAsMissed(sample());
     const day = isNew() ? { ...first, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
+    // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
+    const two = new URLSearchParams(window.location.search).has('groups');
+    qc.setQueryData(mySpacesKey(USER.id), [SPACE, ...(two ? [{ id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }] : [])]);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
     // (?moved), none otherwise.
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),

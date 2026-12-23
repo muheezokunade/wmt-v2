@@ -62,8 +62,12 @@
 .danger { background: var(--danger) !important; color: #ffffff !important; }
 .dangerLink { margin-top: 24px; display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
 .aboutLink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--look-accent-text, var(--accent)); } /* MAN-01: a 44 px target */
-.spaceRow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.spaceRow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }
+.spaceRow > button { min-width: 44px; }
+.spaceRow > .help { margin: 0; }
+/* A group they run has a second line under its name: "Open now" is level with the name, not between the two. */
+.spaceRow[data-runs] > .help { align-self: flex-start; padding-top: 1px; }
 .readOnly { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink); }
 
 /* PAY-02: Membership payments. */

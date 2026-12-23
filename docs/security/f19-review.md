@@ -24,7 +24,7 @@ Root cause of R2 and R3: when a membership becomes `left` or `removed`, nothing 
 
 ## 1. Member-callable functions in Tier 1 and Tier 2
 
-All 30 run with `search_path = ''`. Members can execute them and `anon` can't (checked live with `has_function_privilege`). None writes before its checks.
+All of them run with `search_path = ''`. Members can execute them and `anon` can't (checked live with `has_function_privilege`). None writes before its checks.
 
 When a function takes a row id, it reads the Space from the row. When it takes both a Space and a row id, it filters the row on `space_id = p_space`. So a mismatched pair can't steer any of them into another Space.
 
@@ -83,6 +83,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |
+| `leave_space` | `is_member`; the row is locked, and it's refused if the date shown has changed | self; never the owner, or their only group | OK (SPACES-EXIT) |
+| `close_space`, `reopen_space` | p_space, row locked; WMT is refused | owner; one WMT paused stays WMT's to open | OK (SPACES-EXIT) |
 
 Helpers:
 

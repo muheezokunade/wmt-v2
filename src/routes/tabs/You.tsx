@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
@@ -117,7 +118,7 @@ export function Component() {
 
   return (
     <>
-      <TabHeader title="You" unread={unread} settingsTo="/you/settings" initials={myInitials} />
+      <TabHeader title="You" groups={<GroupSwitch />} unread={unread} settingsTo="/you/settings" initials={myInitials} />
       <div className={s.body}>
         {themed ? (
           <section className={s.lookProfile} aria-label="Profile" data-sky-end="" ref={skyEnd}>
