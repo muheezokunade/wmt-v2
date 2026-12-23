@@ -20,6 +20,7 @@ import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
+import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
 
 /**
@@ -185,6 +186,15 @@ export function Component() {
   useEffect(() => {
     if (step === 4 && userId && profile.data) void queryClient.prefetchQuery({ ...haveGoals, retry: false });
   }, [step, userId, profile.data, haveGoals, queryClient]);
+
+  // Today is next: its code and its day come while she reads the manifesto.
+  useEffect(() => {
+    if (!reading || !userId) return undefined;
+    let here = true;
+    void import('../tabs/Today').catch(() => undefined);
+    warmToday(queryClient, space.id, userId, () => here).catch(() => undefined);
+    return () => { here = false; };
+  }, [reading, userId, space.id, queryClient]);
 
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
@@ -532,6 +542,8 @@ export function Component() {
               onClick={() =>
                 void run(async () => {
                   const doneAt = await completeOnboarding(space.id);
+                  // An early read still on its way would put back the day from before she finished.
+                  await queryClient.cancelQueries({ queryKey: ['my-tomorrow'] });
                   setFinished(true);
                   // Mark it done here first, so the gate doesn't send the member back before the refetch.
                   queryClient.setQueryData(onboardingKey(space.id, userId as string), (o: Onboarding | null | undefined) => ({

@@ -21,7 +21,7 @@ import {
   sendCodeMessage,
   signInMessage,
 } from './signInMessages';
-import { warmJoin } from './warmJoin';
+import { useWarmJoin } from './warmJoin';
 import s from './AuthScreen.module.css';
 
 function secondsLeft(resendAt: number, now: number): number {
@@ -52,7 +52,7 @@ export function Component() {
   const submitted = useRef('');
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => warmJoin(), []);
+  useWarmJoin();
 
   const wait = secondsLeft(resendAt, now);
   useEffect(() => {

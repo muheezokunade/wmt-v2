@@ -4,7 +4,7 @@ import { callbackError, callbackFailure, forgetGoogleStart, useAuth } from '../.
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { NotConfigured, Reconnecting } from './Gate';
-import { warmJoin } from './warmJoin';
+import { useWarmJoin } from './warmJoin';
 import s from './AuthScreen.module.css';
 
 /** Google (and any old email link) sends members back here. The Supabase client finishes sign-in from the address. */
@@ -15,7 +15,7 @@ export function Component() {
   // #27 item 7: say which sign-in failed and what to do next.
   const failure = useMemo(() => callbackFailure(location.search, location.hash), [location.search, location.hash]);
   useEffect(() => () => forgetGoogleStart(), []);
-  useEffect(() => warmJoin(), []);
+  useWarmJoin();
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;

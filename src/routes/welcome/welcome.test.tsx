@@ -28,9 +28,14 @@ vi.mock('../../lib/you', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/you')>()),
   setMyTimeZone: vi.fn().mockResolvedValue('2027-03-11'),
 }));
+const db = vi.hoisted(() => ({ rpc: null as unknown }));
+vi.mock('../../lib/supabase', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/supabase')>();
+  return { ...real, supabase: () => (db.rpc ? { rpc: db.rpc } : real.supabase()) };
+});
 const device = vi.hoisted(() => ({ zone: 'Africa/Lagos' as string | null }));
 vi.mock('../../lib/deviceZone', () => ({ deviceTimeZone: () => device.zone }));
-beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; });
+beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; });
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -360,6 +365,22 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(view.queryClient.getQueryState(plan)?.isInvalidated).toBe(true);
     expect(view.queryClient.getQueryState(['goals', TEST_SPACE.id])?.isInvalidated).toBe(true);
+  });
+
+  it('asks for Today while she reads the manifesto, and a late answer never undoes finishing', async () => {
+    const user = userEvent.setup();
+    let answer: (value: unknown) => void = () => {};
+    const rpc = vi.fn((name: string) => (name === 'today_start' ? new Promise((done) => { answer = done; }) : Promise.resolve({ data: null, error: new Error('off') })));
+    db.rpc = rpc;
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    const done = await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 });
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('today_start', { p_space: TEST_SPACE.id, p_slug: null }));
+    await user.click(done);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    await act(async () => answer({ data: { spaces: [], space_id: TEST_SPACE.id, profile: null, location: null, unread: 0, onboarding: { step: 6, completed_at: null } }, error: null }));
+    expect(view.router.state.location.pathname).toBe('/today');
+    expect(view.queryClient.getQueryData<onb.Onboarding>(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.completed_at).toBeTruthy();
   });
 
   it('MAN-01: a member who has finished joining is never shown the manifesto step again', async () => {
