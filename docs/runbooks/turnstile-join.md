@@ -17,6 +17,15 @@ The app must send tokens before the Worker asks for them, or every sign-up is re
 3. **The Worker:** Go live → `registration` (production), or the Registration Worker workflow on staging.
 4. **Check:** a sign-up on a phone saves as before. Then a request without a token is refused with `robot_check` (staging: a `curl` like the one in `turnstile.md`, to `/v1/register`).
 
+## The secret survives every deploy
+
+Go live's `registration` step uploads only `SUPABASE_SERVICE_KEY` with `--secrets-file`. At the wrangler version we pin (4.170.0), that keeps every other secret:
+- Wrangler's own help for `--secrets-file` says it "Applies additively with secrets from previous deployments - omitted secrets will not be deleted".
+- The help for `--keep-vars` says: "Note that secrets are never deleted by deployments".
+- In its code, the deploy upload is sent with `keepSecrets: true`, which keeps the existing `secret_text` bindings.
+
+Only the variables are replaced on each deploy. That's why `TURNSTILE_JOIN` is passed with `--var` every time.
+
 ## Switching off (the Worker first, then the app)
 
 1. Delete `JOIN_TURNSTILE`, or set it to anything but `on`.
@@ -31,6 +40,22 @@ Quickest of all: remove `TURNSTILE_SECRET` from the Worker in Cloudflare (Settin
 - **If Cloudflare wants a click:** a small box above the button, then the sign-up carries on by itself.
 - **If the browser can't be checked**, or the Worker refuses: "We couldn’t check this browser just now. Try again in a moment." Nothing is saved, and nothing they typed is lost.
 - **If Cloudflare itself is down** (`siteverify` unreachable, a 5xx or `internal-error`): the sign-up goes ahead, as if the check were off. A robot can't cause Cloudflare's outage, and the per-address limit is still in front.
+- **If our secret key is wrong or missing** (`invalid-input-secret`, `missing-input-secret`, for example a wrong paste in Muheez's step 2): the same, the sign-up goes ahead. Sentry also gets an error at once: "Join robot check: Cloudflare refused our secret key …", with no address or token. **Fix it the same day:** copy the widget's Secret key again into `TURNSTILE_SECRET` (`turnstile-join-steps.md`, step 2).
+
+## How we know it's working
+
+Each sign-up writes one log line with the result and the form only, never the address, token or person:
+`{"robot_check":"pass","form":"join"}`. The result is one of:
+- `off`: the switch is off, or there's no secret;
+- `pass`: checked, and the browser passed;
+- `fail`: refused with `robot_check`;
+- `unchecked`: Cloudflare was down, or refused our key.
+
+To read them: Cloudflare → **Workers & Pages** → `wmt-registration-production` → **Logs** → the live log (real-time logs), then sign up once on a phone. Or, from a terminal signed in to the account: `npx wrangler tail wmt-registration-production --format pretty --search robot_check`.
+- **Once switched on,** nearly every line should say `pass`.
+- **`off` after switching on:** the variable or the secret isn't there.
+- **`unchecked`:** look in Sentry. A key problem shows there by name.
+- **Many `fail` lines in a row:** robots being turned away. If real people say they can't join, look at the box on a phone.
 
 ## Tests
 

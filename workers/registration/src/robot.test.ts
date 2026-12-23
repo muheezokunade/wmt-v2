@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import * as Sentry from '@sentry/cloudflare';
+
+vi.mock('@sentry/cloudflare', () => ({ captureMessage: vi.fn() }));
 import { handleRegistration, type Env } from './index';
 import { handleEvents } from './events';
 import { SITEVERIFY } from './robot';
@@ -110,6 +113,41 @@ describe('TURNSTILE-JOIN: switched on', () => {
     for (const verdict of ['down', 'http500', { success: false, 'error-codes': ['internal-error'] }] as Verdict[]) {
       const f = fixture({}, verdict);
       expect((await handleRegistration(join({ ...season, turnstile: TOKEN }), f.env, f.send)).status).toBe(204);
+    }
+  });
+
+  it('a wrong or missing secret key never refuses anyone: unchecked, and Sentry hears at once with no personal detail', async () => {
+    for (const code of ['invalid-input-secret', 'missing-input-secret']) {
+      vi.mocked(Sentry.captureMessage).mockClear();
+      const f = fixture({}, { success: false, 'error-codes': [code] });
+      expect((await handleRegistration(join({ ...season, turnstile: TOKEN }), f.env, f.send)).status).toBe(204);
+      expect((await handleEvents(signUp({ ...event, turnstile: TOKEN }), f.env, f.send)).status).toBe(200);
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+      const [message, context] = vi.mocked(Sentry.captureMessage).mock.calls[0]!;
+      expect(message).toContain(code);
+      expect(context).toMatchObject({ level: 'error', fingerprint: ['turnstile-join-secret', code] });
+      const said = JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls);
+      for (const secret of [TOKEN, SECRET, '203.0.113.9', season.email, event.email]) expect(said).not.toContain(secret);
+    }
+  });
+
+  it('each result is one log line with the result and the form only: never the token, the address or the person', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const passed = fixture();
+      await handleRegistration(join({ ...season, turnstile: TOKEN }), passed.env, passed.send);
+      const refused = fixture();
+      await handleRegistration(join(season), refused.env, refused.send);
+      const off = fixture({ TURNSTILE_JOIN: 'off' });
+      await handleRegistration(join(season), off.env, off.send);
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      expect(lines).toEqual([
+        '{"robot_check":"pass","form":"join"}',
+        '{"robot_check":"fail","form":"join"}',
+        '{"robot_check":"off","form":"join"}',
+      ]);
+    } finally {
+      log.mockRestore();
     }
   });
 

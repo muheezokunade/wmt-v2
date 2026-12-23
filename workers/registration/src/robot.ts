@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/cloudflare';
 import type { Env } from './shared';
 
 /**
@@ -9,9 +10,15 @@ import type { Env } from './shared';
  *
  *   pass       Cloudflare says this browser passed, on one of our own sites, for this form.
  *   fail       no token, a token Cloudflare refuses, or one made on another site or for another form: refused.
- *   unchecked  Cloudflare couldn't be reached (an outage of theirs). The sign-up goes ahead, as it would with the
- *              check off: a robot can't cause their outage, and the per-address limit is still in front.
+ *   unchecked  Cloudflare couldn't be reached (an outage of theirs), or it refused OUR secret key (a wrong paste in
+ *              step 2). The sign-up goes ahead, as it would with the check off: a robot can't cause either, the
+ *              per-address limit is still in front, and refusing every newcomer would be the worse fault. A refused
+ *              key is also sent to Sentry at once (no address, no token), so it's fixed the same minute.
+ *
+ * Every result is one log line, `{"robot_check":"pass","form":"join"}`: the result and the form only, never the address
+ * or the token. docs/runbooks/turnstile-join.md says how to read them.
  */
+const OUR_KEY_REFUSED = ['invalid-input-secret', 'missing-input-secret'];
 export type RobotResult = 'off' | 'pass' | 'fail' | 'unchecked';
 export const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const PREVIEW_HOST = /^[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
@@ -34,6 +41,12 @@ function ourHost(env: Env, hostname: unknown) {
 }
 
 export async function robotCheck(env: Env, token: unknown, action: 'join' | 'event', address: string, send: typeof fetch): Promise<RobotResult> {
+  const result = await decide(env, token, action, address, send);
+  console.log(JSON.stringify({ robot_check: result, form: action }));
+  return result;
+}
+
+async function decide(env: Env, token: unknown, action: 'join' | 'event', address: string, send: typeof fetch): Promise<RobotResult> {
   if (!robotCheckOn(env)) return 'off';
   if (typeof token !== 'string' || token.length < 10 || token.length > 2048) return 'fail';
   let response: Response;
@@ -49,7 +62,17 @@ export async function robotCheck(env: Env, token: unknown, action: 'join' | 'eve
   if (!response.ok) return 'unchecked';
   const result = (await response.json().catch(() => null)) as { success?: unknown; hostname?: unknown; action?: unknown; 'error-codes'?: unknown } | null;
   if (!result) return 'unchecked';
+  const codes = Array.isArray(result['error-codes']) ? result['error-codes'].filter((c): c is string => typeof c === 'string') : [];
+  // Our key, not the browser: a wrong or missing TURNSTILE_SECRET must never turn every newcomer away. Loud, at once.
+  const ourKey = codes.find((code) => OUR_KEY_REFUSED.includes(code));
+  if (ourKey) {
+    Sentry.captureMessage(`Join robot check: Cloudflare refused our secret key (${ourKey}). Sign-ups go ahead unchecked until TURNSTILE_SECRET is fixed.`, {
+      level: 'error',
+      fingerprint: ['turnstile-join-secret', ourKey],
+    });
+    return 'unchecked';
+  }
   // Cloudflare's own fault, not the browser's: treat like an outage.
-  if (Array.isArray(result['error-codes']) && result['error-codes'].includes('internal-error')) return 'unchecked';
+  if (codes.includes('internal-error')) return 'unchecked';
   return result.success === true && ourHost(env, result.hostname) && result.action === action ? 'pass' : 'fail';
 }
