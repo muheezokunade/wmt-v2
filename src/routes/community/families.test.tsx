@@ -389,7 +389,7 @@ describe('Building families (D-07, owners and admins)', () => {
 });
 
 describe('FAMILY-MUST on the Feed strip', () => {
-  it('a member with a non-negotiable open isn’t counted on track; yourself, never', async () => {
+  it('a member with a MUST action open isn’t counted on track; yourself, never', async () => {
     const { statusOf } = await import('./FamilyStrip');
     const at = (must_left: number | null) => ({ user_id: 'x', first_name: 'A', me: false, buddy: false, pct: 90, quiet_days: 0, must_left });
     expect(statusOf(at(null), false)).toBe('onTrack');
