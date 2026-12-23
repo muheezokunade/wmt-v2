@@ -94,7 +94,7 @@ describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-    expect(await screen.findByText("A tick wasn't saved: your voice note for Tue 9 Mar is overdue. Ticking is paused until it's done.")).toBeTruthy();
+    expect(await screen.findByText("A tick is waiting. Do your voice note for Tue 9 Mar before ticking closes, and it will count.")).toBeTruthy();
     expect(overdue.fetchOverdue).toHaveBeenCalledWith(TEST_SPACE.id);
     // And the card the server named comes up with it.
     expect(await screen.findByRole('region', { name: 'Ticking is paused' })).toBeTruthy();

@@ -12,8 +12,11 @@ import { supabase } from './supabase';
  * TICK-STORAGE (second audit): the phone's storage can be full or blocked. A tap that can't be written there
  * is kept in memory and sent straight away, and `unsavedFor` tells the screen to say "Not saved" until the
  * server has it: a reload before then would lose it.
+ *
+ * OFFLINE-REFUSED: a tick that arrives while something is overdue is refused, but only for now. It stays here as `held`:
+ * not shown as done, and sent again until ticking opens. If its day has locked by then, it's refused as any late tick is.
  */
-export type PendingTick = { id: string; userId: string; taskId: string; day: string; done: boolean; tickedAt: string };
+export type PendingTick = { id: string; userId: string; taskId: string; day: string; done: boolean; tickedAt: string; spaceId?: string; held?: boolean };
 
 const KEY = 'wmt.pending-ticks.v1';
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
@@ -22,6 +25,9 @@ const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
 let memory: PendingTick[] = [];
 /** Ticks that are finished with, but that the phone couldn't remove from its storage. */
 const finished = new Set<string>();
+/** Held ticks that the phone couldn't mark as held. */
+const heldHere = new Set<string>();
+const isHeld = (t: PendingTick) => t.held || heldHere.has(t.id);
 
 function stored(): PendingTick[] {
   try {
@@ -62,6 +68,11 @@ function remove(id: string): void {
   if (!store(stored().filter((t) => t.id !== id))) finished.add(id);
 }
 
+function hold(id: string): void {
+  heldHere.add(id);
+  store(stored().map((t) => (t.id === id ? { ...t, held: true } : t)));
+}
+
 export const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
@@ -79,7 +90,7 @@ export function queueTick(tick: Omit<PendingTick, 'id' | 'tickedAt'>, now = new 
 export function pendingFor(userId: string, day: string): Map<string, boolean> {
   const out = new Map<string, boolean>();
   for (const t of read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) {
-    if (t.userId === userId && t.day === day) out.set(t.taskId, t.done);
+    if (t.userId === userId && t.day === day && !isHeld(t)) out.set(t.taskId, t.done);
   }
   return out;
 }
@@ -122,7 +133,7 @@ const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allow
 /**
  * Sends the unsent ticks, oldest first. Stops at the first connection problem (they wait for the
  * next try); drops a tick the database refuses (locked day, action no longer on that day) and
- * reports it; drops ticks older than 14 days, which the database refused long ago.
+ * reports it; holds one refused because ticking is paused, reporting it once; drops ticks older than 14 days, which the database refused long ago.
  *
  * G-03 rapid taps (#27, 15 Dec): one send at a time, each reading the queue afresh, and a tick leaves
  * the queue by its own id. Every tap starts a send; a send that started earlier used to write its old
@@ -141,9 +152,14 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
   const result: FlushResult = { sent: 0, refused: [], offline: false };
   storeMemory();
   const list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
+  // Groups found paused in this run: their other held ticks wait for the next one.
+  const paused = new Set<string | undefined>();
   for (const tick of list.filter((t) => t.userId === userId)) {
+    const held = isHeld(tick);
     if (now - Date.parse(tick.tickedAt) > FOURTEEN_DAYS) {
       result.refused.push({ tick, reason: 'day_locked' });
+    } else if (held && paused.has(tick.spaceId)) {
+      continue;
     } else {
       let error: { message: string } | null;
       try {
@@ -163,7 +179,12 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
           result.offline = true;
           break;
         }
-        result.refused.push({ tick, reason });
+        if (!held || reason !== 'ticking_blocked') result.refused.push({ tick, reason });
+        if (reason === 'ticking_blocked') {
+          paused.add(tick.spaceId);
+          hold(tick.id);
+          continue;
+        }
       } else {
         result.sent += 1;
         try {
