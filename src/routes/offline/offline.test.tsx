@@ -113,6 +113,23 @@ describe('OFFLINE-5: signing out', () => {
     expect(end).toHaveBeenCalledTimes(1);
   });
 
+  // The store takes a moment to open, and "Reconnecting" has none at all.
+  it.each([[false, 0, 1], [true, 1, 0]])('tapped before the store is open (connected: %s): it is opened, and she is warned all the same', async (connected, sends, warnings) => {
+    online = connected;
+    window.localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r', user: { id: 'u1' } }));
+    const kit = kitWith({ waiting: [tick('w1')] });
+    const said = vi.fn(() => ({ status: 'sent' as const }));
+    kit.answer = said;
+    const end = vi.fn(async () => {});
+    function Out() { const { leave, sheet } = useLeavePhone(end); return <><button onClick={() => void leave(() => {})}>Sign out</button>{sheet}</>; }
+    render(<OfflineContext.Provider value={{ store: null, sender: null, openedHere: false, open: kit.open }}><Out /></OfflineContext.Provider>);
+    await act(async () => { fireEvent.click(screen.getByText('Sign out')); });
+    if (warnings) expect((await screen.findByRole('dialog')).textContent).toContain('1 thing hasn’t been sent');
+    else await waitFor(() => expect(end).toHaveBeenCalledTimes(1));
+    expect(said).toHaveBeenCalledTimes(sends);
+    expect(end).toHaveBeenCalledTimes(1 - warnings);
+  });
+
   it('a phone that can’t say what is waiting is not one with nothing waiting', async () => {
     const kit = kitWith({ waiting: [tick('w1')] });
     const { end, out } = await show(kit, undefined, (s) => { s.waiting = () => Promise.reject(new Error('closed')); });

@@ -56,7 +56,7 @@ export function OfflineOpen({ open, keepSending, children }: { open: OpenOffline
     return opened === undefined ? { status: 'loading', user: null } : auth;
   }, [auth, opened, stuck]);
   const fromCopy = !signedIn && Boolean(opened);
-  const now = useMemo(() => ({ store: held?.store ?? null, sender: held?.sender ?? null, openedHere: fromCopy }), [held, fromCopy]);
+  const now = useMemo(() => ({ store: held?.store ?? null, sender: held?.sender ?? null, openedHere: fromCopy, open }), [held, fromCopy, open]);
   return (
     <OfflineContext.Provider value={now}>
       {Work && <Work {...{ open, keepSending, auth, offline, candidate, opened, setOpened, memberId, held, setHeld }} />}

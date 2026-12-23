@@ -29,6 +29,7 @@ app repeats a few rules only to answer instantly (see Known debt).
 story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`, `src/routes/learn`,
 `src/routes/money`, `src/routes/donations`), missed days and grace (`src/routes/missed`,
 `src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the coin shop (`src/routes/shop`, behind the `coin_shop` flag), starting a Space (`src/routes/spaces`, behind the `create_space` flag), the merch store (`src/routes/store`, public, behind the `merch_store` flag), the inbox (`src/routes/notifications`),
+what waits to be sent and signing out with it (`src/routes/offline`, behind `VITE_OFFLINE`),
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
 `/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy. CI adds up all the JavaScript each opening
@@ -234,7 +235,7 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 **App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
 `src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
 `src/routes/grace`, `src/routes/learn`, `src/routes/manifesto`, `src/routes/medals`, `src/routes/missed`, `src/routes/money`,
-`src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`, `src/routes/shop`, `src/routes/spaces`,
+`src/routes/notifications`, `src/routes/offline`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`, `src/routes/shop`, `src/routes/spaces`,
 `src/routes/store`, `src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
 `src/routes/you`.
 

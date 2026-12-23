@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MemberStore, Sender } from '../types';
+import type { OpenOffline } from './kit';
 
 export type OfflineNow = {
   /** Null while the switch is off or nobody is signed in: every offline screen then stays away. */
@@ -7,6 +8,8 @@ export type OfflineNow = {
   sender: Sender | null;
   /** Today was opened from the copy on the phone, and the server hasn't confirmed the sign-in since. */
   openedHere: boolean;
+  /** Opens a member's store. For signing out, which can be asked before `store` is there, or where nothing opens it ("Reconnecting"). */
+  open?: OpenOffline;
 };
 export const OfflineContext = createContext<OfflineNow>({ store: null, sender: null, openedHere: false });
 export const useOfflineNow = (): OfflineNow => useContext(OfflineContext);
