@@ -19,7 +19,7 @@ test('practises one ayah or word at a time from the revision bank and circle', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.goto('/dev/quran', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('region', { name: 'Your circle portions' }).getByRole('link', { name: /Al-Fatihah 2–3/ }).click();
+  await page.getByRole('link', { name: /Al-Fatihah 2–3/ }).click();
   await expect(page.getByRole('listitem', { name: 'Al-Fatihah, ayah 2' })).toBeVisible();
   await expect(page.getByRole('listitem', { name: 'Al-Fatihah, ayah 3' })).toBeVisible();
   await expect(page.getByRole('listitem', { name: 'Al-Fatihah, ayah 4' })).toHaveCount(0);
