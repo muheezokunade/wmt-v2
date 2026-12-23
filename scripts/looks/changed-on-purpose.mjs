@@ -234,6 +234,11 @@ AGREED.push(
   { // FAMILY-MUST: Settings says the family sees how many MUST actions are left. The rest shows only when someone has one open.
     pr: 770, states: [], admin: [], pages: ['settings', 'member-settings'],
   },
+  { // ADMIN-ROLE: the Role fact and "Change role" on a member's open panel. Measured against main a1cbd328 (Claude 1, 23 Dec).
+    pr: 717, states: [],
+    pages: ['admin-member-open'], // check.mjs
+    admin: ['390', '820', '1440'].flatMap((width) => ['Members, one open', 'Members, long name open'].map((name) => `${width} ${name}`)), // states/admin.mjs
+  },
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
