@@ -93,3 +93,36 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(seen.pageErrors).toEqual([]);
   });
 }
+
+// The Auditor's walk, 23 Dec: after Clear on a short phone the line that says what was cleared was below the screen, and
+// at 200% text the due time left the words 119px.
+for (const big of [false, true]) {
+  test(`CLEAR-SOME: on a 360 by 640 phone${big ? ' at 200% text' : ''}, the words have room and the "Cleared" line is on the screen`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== '390', 'the same at every width: it sets its own size');
+    await page.setViewportSize({ width: 360, height: 640 });
+    let line = false;
+    await page.route('**/rest/v1/rpc/clear_missed_items*', (r) => !line ? r.abort('connectionreset') : r.fulfill({ json: null, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
+    await page.goto('/dev/you/missed-days');
+    if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.getByRole('button', { name: /^All / }).click();
+    await page.getByRole('button', { name: /^Clear \w{3} \d+ \w{3} for / }).first().click();
+    const row = page.getByRole('dialog').getByRole('listitem').first();
+    const [words, due] = await row.locator('label span:not(:has(span))').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, bottom: r.bottom }; }));
+    if (big) {
+      expect(due!.y, 'the due time is under the words').toBeGreaterThanOrEqual(words!.bottom - 1);
+      expect(Math.abs(due!.x - words!.x), 'and starts where they start').toBeLessThan(2);
+    }
+    expect(words!.width, 'the words are never squeezed').toBeGreaterThan(big ? 230 : 127);
+    const clear = page.getByRole('dialog').getByRole('button', { name: /^Clear / });
+    await clear.click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    // The button goes off while it sends, and the browser then drops the keyboard to the top of the page.
+    await expect(clear, 'after a failed Clear the keyboard is back on the button').toBeFocused();
+    line = true;
+    await clear.click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    const said = page.getByText(/^Cleared( for .+:|\. Nothing)/);
+    await expect(said).toBeFocused();
+    await expect(said).toBeInViewport({ ratio: 0.9 });
+  });
+}

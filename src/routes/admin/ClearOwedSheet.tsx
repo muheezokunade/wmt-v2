@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -23,6 +23,9 @@ export function ClearOwedSheet({ name, items, own, onClose, onDone }: {
   const [off, setOff] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The button goes off while it sends, and the browser drops the focus: after a failure the keyboard is back on it.
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (error) foot.current?.querySelector('button')?.focus(); }, [error]);
   const { member_id: member, day } = items[0]!;
   const chosen = items.filter((i) => !off.includes(i.id));
   const left = leftWords([...items.filter((i) => off.includes(i.id)), ...own], userId);
@@ -33,7 +36,7 @@ export function ClearOwedSheet({ name, items, own, onClose, onDone }: {
     try {
       await clearMissedDay(space.id, member, day, off.length ? chosen.map((i) => i.id) : undefined);
       await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
-      onDone(left ? `Cleared for ${shortDay(day)}: ${chosen.map((i) => owedWords(i, userId)).join(', ')}. ${left}` : `Cleared. Nothing more is owed for ${name}'s missed day on ${shortDay(day)}.`);
+      onDone(left ? `Cleared for ${shortDay(day)}: ${chosen.map((i) => owedWords(i, userId)).join(', ')}. ${left}` : `Cleared. Nothing more is owed for ${name}’s missed day on ${shortDay(day)}.`);
     } catch (err) {
       setError(clearErrorMessage(err));
       setBusy(false);
@@ -49,13 +52,15 @@ export function ClearOwedSheet({ name, items, own, onClose, onDone }: {
             <label className={s.check}>
               <input type="checkbox" checked={!off.includes(i.id)} disabled={busy}
                 onChange={(e) => { setError(null); setOff(e.target.checked ? off.filter((id) => id !== i.id) : [...off, i.id]); }} />
-              <span>{first(owedWords(i, userId))}</span>
-              <span className={s.muted}>{i.status === 'submitted' ? 'Sent, so it’s confirmed' : itemState(i) === 'overdue' ? 'Overdue' : `Due ${formatDateTimeIn(new Date(i.due_at), i.owner.time_zone)}`}</span>
+              <span className={s.pickWords}>
+                <span>{first(owedWords(i, userId))}</span>
+                <span className={s.muted}>{i.status === 'submitted' ? 'Sent, so it’s confirmed' : itemState(i) === 'overdue' ? 'Overdue' : `Due ${formatDateTimeIn(new Date(i.due_at), i.owner.time_zone)}`}</span>
+              </span>
             </label>
           </li>
         ))}
       </ul>
-      <div className={s.pickFoot} data-foot>
+      <div ref={foot} className={s.pickFoot} data-foot>
         {error && <p className={s.errors} role="alert">{error}</p>}
         <Button block disabled={busy || chosen.length === 0} onClick={() => void clear()}>
           {busy ? 'Clearing…' : items.length === 1 ? 'Clear it' : chosen.length === items.length ? `Clear all ${items.length}` : `Clear ${chosen.length} of ${items.length}`}

@@ -111,7 +111,7 @@ describe('Admin missed-day queue (A-01)', () => {
     expect(admin.clearMissedDay).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Clear all 2' }));
     await waitFor(() => expect(admin.clearMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'm1', '2027-03-09', undefined));
-    const said = await screen.findByText("Cleared. Nothing more is owed for Halimah's missed day on Tue 9 Mar.");
+    const said = await screen.findByText('Cleared. Nothing more is owed for Halimah’s missed day on Tue 9 Mar.');
     await waitFor(() => expect(document.activeElement, 'not back on the button far down the list').toBe(said));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

@@ -69,7 +69,7 @@ export function Component() {
     if (!notice || !goToNotice.current) return;
     goToNotice.current = false;
     said.current?.focus();
-    window.scrollTo?.({ top: 0 });
+    said.current?.scrollIntoView?.({ block: 'center' }); // at the top of the page it was below a short phone's screen
   }, [notice]);
   const [clearing, setClearing] = useState<{ name: string; items: QueueItem[]; own: QueueItem[] } | null>(null);
   // M-64: on a phone or tablet the item opens as a page of its own, so Back leads to the list and the same place in

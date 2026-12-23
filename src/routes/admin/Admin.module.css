@@ -234,6 +234,10 @@
 .pickList .check { min-height: 48px; padding: 6px 4px; }
 .pickList .check > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
 .pickList .check > :last-child, .pairRow > :last-child { margin-left: auto; flex: none; max-width: 45%; text-align: right; font-weight: 400; }
+/* Clear: what is owed, then when it's due. The words keep 8rem at least; with less room, on a small phone or at large text, the time goes under them. */
+.pickList .check > .pickWords { flex: 1; max-width: none; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; text-align: left; font-weight: 600; }
+.pickWords > :first-child { flex: 1 1 8rem; min-width: 0; }
+.pickWords > :last-child { flex: none; max-width: 100%; font-weight: 400; }
 .pairRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-weight: 600; }
 .pickFoot { display: grid; gap: 10px; }
 .pickFoot > p { margin: 0; }
