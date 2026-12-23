@@ -1,5 +1,6 @@
 -- Muheez, 23 Dec: "delete the new account completely": the second account one member signed up with by mistake, and the
--- group it made for itself. The moved account in WMT stays. It uses the app's own deletion (private.delete_account).
+-- group it made for itself. The moved account in WMT stays, and takes the daily notes they wrote in the second one, shared
+-- with nobody. It uses the app's own deletion (private.delete_account).
 -- It stops, changing nothing, if the group has or had anyone else in it, if money touched either, if files are stored, or
 -- if the moved account's two days aren't in place yet.
 -- Names nobody here. PRIVATE: go-live encrypts the whole output to ops/oneoff-recipient.pem. Delete after use.
@@ -27,6 +28,7 @@ declare
   v_group uuid;
   v_moved_before jsonb;
   v_members integer;
+  v_notes integer;
 begin
   -- One group, theirs, with nobody else in it now or before.
   select m.space_id into strict v_group from public.memberships m where m.user_id = v_own;
@@ -51,10 +53,16 @@ begin
     into v_moved_before from public.memberships m where m.space_id = v_wmt and m.user_id = v_moved;
   select count(*) into v_members from public.memberships where space_id = v_wmt;
 
+  -- Their daily notes first: same person, now under the account that stays. Shared with nobody there.
+  select count(*) into v_notes from public.journal_entries where user_id = v_own;
+  update public.journal_entries set space_id = v_wmt, user_id = v_moved, share_with = '{}', share_with_family = false where user_id = v_own;
+  if exists (select 1 from public.journal_entries where user_id = v_own) then raise exception 'A note stayed behind'; end if;
+
   update public.profiles set deletion_requested_at = now() where id = v_own;
   if private.delete_account(v_own) is not true then raise exception 'Not deleted'; end if;
   delete from public.spaces where id = v_group;
 
+  if (select count(*) from public.journal_entries where user_id = v_moved and space_id = v_wmt and share_with = '{}') < v_notes then raise exception 'A note is missing'; end if;
   if exists (select 1 from auth.users where id = v_own) or exists (select 1 from public.profiles where id = v_own)
      or exists (select 1 from public.spaces where id = v_group) then raise exception 'Something is left'; end if;
   if v_members is distinct from (select count(*)::integer from public.memberships where space_id = v_wmt)
@@ -65,6 +73,7 @@ begin
 end $$;
 
 select (select count(*) from auth.users where id = :'own') as second_account_left,
+       (select count(*) from public.journal_entries where user_id = :'moved') as notes_kept,
        (select count(*) from auth.users where id = :'moved') as moved_account_kept,
        (select count(*) from public.task_days where owner_id = :'moved') as moved_ticks,
        (select count(*) from public.day_results where user_id = :'moved' and day >= date '2026-12-21' and status = 'perfect') as perfect_days_since_21;
