@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** Free days (DEC-17, D-12): days that don't count for anyone in the Space. */
 export type FreeDay = { day: string; reason: string; created_at: string };
@@ -33,5 +34,5 @@ const FAILURES: Record<string, string> = {
 export function freeDayMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }

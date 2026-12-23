@@ -9,6 +9,7 @@ import { useMyHistory } from '../../lib/history';
 import { useMyDay } from '../../lib/today';
 import { useMySpaces } from '../../lib/spaces';
 import { requestAccountDeletion } from '../../lib/you';
+import { NO_CONNECTION, wentWrong } from '../../lib/wentWrong';
 import d from './DeleteAccount.module.css';
 import s from './You.module.css';
 
@@ -56,8 +57,9 @@ export function Component() {
       // The account is going, so every sign-in ends now. If that can't be done, this one still does.
       await signOutEverywhere().catch(signOut);
       navigate('/signin', { replace: true });
-    } catch {
-      setError('Something went wrong on our side. Nothing was deleted. Please try again.');
+    } catch (err) {
+      const why = wentWrong(err);
+      setError(why === NO_CONNECTION ? why : 'Something went wrong on our side. Nothing was deleted. Please try again.');
       setBusy(false);
     }
   }

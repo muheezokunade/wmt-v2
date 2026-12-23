@@ -10,6 +10,8 @@ import { useGroupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
+  TOO_MANY,
+  tooMany,
   encodePostPhoto,
   useCommunityWrite,
   type CommunityKind,
@@ -153,7 +155,7 @@ export function NewPostView({
             ? 'This group is closed or paused, so nothing can be posted until it opens again.'
           : posted.current
             ? 'Your post is up with its first photo, but the others didn’t attach. Tap Attach photos to try again.'
-            : 'Couldn’t post. Try again.',
+            : tooMany(e) ? TOO_MANY : 'Couldn’t post. Try again.',
       );
     } finally {
       setBusy(false);
@@ -365,7 +367,7 @@ export function DetailView({
     box.current?.focus();
   };
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
   const post = useHiding('post', [detail.post], moderate('post'));
   const comments = useHiding('comment', detail.replies, moderate('comment'));
@@ -374,7 +376,7 @@ export function DetailView({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError(false);
+    setError('');
     try {
       await write('reply_community_post', {
         p_post: detail.post.id,
@@ -385,8 +387,8 @@ export function DetailView({
       setDraft('');
       setParent(null);
       setId(crypto.randomUUID());
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(tooMany(e) ? TOO_MANY : 'Couldn’t send that. Try again.');
     } finally {
       setBusy(false);
     }
@@ -414,7 +416,7 @@ export function DetailView({
               <button type="button" onClick={() => answer(null)}>Cancel</button>
             </div>
           )}
-          {error && <p role="alert">Couldn’t send that. Try again.</p>}
+          {error && <p role="alert">{error}</p>}
           <div className={s.writeRow}>
             <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
@@ -512,7 +514,7 @@ export function ModerationView({
                   ))}
                 </ul>
               </div>
-              {me && post.author_id === me ? <p>Someone else has to decide this one.</p> : <div className={s.actions}>
+              {me && post.author_id === me ? <p>This is yours, so someone else has to decide.</p> : <div className={s.actions}>
                 <Button
                   disabled={busy}
                   onClick={() => void decide(post.what ?? 'post', post.id, 'hide')}
@@ -537,10 +539,10 @@ export function ModerationView({
             <h2 id="hidden-h">Hidden in the last 30 days</h2>
             {hidden.map((m) => (
               <article className={s.hiddenOwn} key={m.id}>
-                <strong>{m.author}{m.anonymous ? ' · posted anonymously' : ''}</strong>
+                <strong>{m.author ?? 'Anonymous member'}</strong>
                 <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
                 <p>{m.body || 'Voice note'}</p>
-                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
+                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
                   : <small>This is yours, so someone else has to decide.</small>}
               </article>
             ))}

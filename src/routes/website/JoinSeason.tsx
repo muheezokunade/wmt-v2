@@ -63,7 +63,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const join = useJoinOpen(true);
   // The database said no after the form was filled in: closed since the page was opened.
   const [refused, setRefused] = useState(false);
-  const open = (join.open || preview) && !refused;
+  // No answer isn't a no: the form opens, and the database has the last word when she sends it.
+  const open = (!join.closed || preview) && !refused;
   const group = joinGroupLink(import.meta.env.VITE_WMT_2027_WHATSAPP_GROUP);
   useEffect(() => {
     document.title = 'Join WMT ' + season;

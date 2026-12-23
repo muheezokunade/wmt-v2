@@ -66,7 +66,7 @@ describe('Membership: join and pay (PAY-02)', () => {
   it('PAY-WRONG: a payment made twice says so on its receipt, and only there', async () => {
     const one = ACTIVE.payments[0]!;
     open({ ...ACTIVE, payments: [{ ...one, id: 'second' }, one], twice: ['second'] });
-    const said = await screen.findAllByText('Paid twice. An admin can see this one.');
+    const said = await screen.findAllByText('Paid twice. An admin will refund this one.');
     expect(said).toHaveLength(1);
     expect(said[0]!.closest('summary')).toBeTruthy();
   });

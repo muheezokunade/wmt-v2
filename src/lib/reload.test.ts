@@ -1,66 +1,82 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdUpdates, RELOADED, RELOAD_EVERY_MS, reloadIfAllowed } from './reload';
+import { askServer, holdUpdates, isBusy, openAfresh } from './reload';
 import { onNewVersion, updateOffered } from '../app/appUpdate';
 import { BOOT_FAILED_EVENT } from './newVersion';
 
+const page = (entry: string) => new Response(`<script type="module" src="${entry}"></script>`);
+const server = vi.fn<typeof fetch>();
 beforeEach(() => {
-  window.sessionStorage.clear();
-  document.body.innerHTML = '';
+  document.head.innerHTML = '<script type="module" src="/assets/index-a.js"></script>';
+  vi.stubGlobal('fetch', server.mockReset());
 });
 afterEach(() => {
+  document.head.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-describe('BOOT-RECOVERY: whether the app may reload itself', () => {
-  it('once in two minutes', () => {
-    vi.useFakeTimers({ now: 1_800_000_000_000 });
-    const reload = vi.fn();
-    expect(reloadIfAllowed(reload)).toBe(true);
-    vi.advanceTimersByTime(RELOAD_EVERY_MS - 1);
-    expect(reloadIfAllowed(reload)).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1);
-    expect(reloadIfAllowed(reload)).toBe(true);
+describe('what our server says now', () => {
+  it('the version she has, or a new one, asked past every cache', async () => {
+    server.mockResolvedValueOnce(page('/assets/index-a.js'));
+    expect(await askServer()).toBe('same');
+    server.mockResolvedValueOnce(page('/assets/index-b.js'));
+    expect(await askServer()).toBe('new');
+    expect(server).toHaveBeenLastCalledWith(expect.stringMatching(/^\/\?asked=\d+$/), expect.objectContaining({ cache: 'no-store' }));
   });
 
-  it('a new version is never a reason: it only shows the bar (NO-SELF-RELOAD)', () => {
+  it('nothing: refused, an error of its own, no reply in 8 seconds, or offline', async () => {
+    server.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await askServer()).toBe('none');
+    server.mockResolvedValueOnce(new Response('', { status: 503 }));
+    expect(await askServer()).toBe('none');
+    vi.useFakeTimers();
+    server.mockImplementationOnce((_, init) => new Promise((_, no) => init!.signal!.addEventListener('abort', () => no(new DOMException('late', 'AbortError')))));
+    const late = askServer();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(await late).toBe('none');
+    server.mockClear();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await askServer()).toBe('none');
+    expect(server).not.toHaveBeenCalled();
+  });
+});
+
+describe('NO-SELF-RELOAD', () => {
+  it('her tap opens the app afresh only when WMT answers', async () => {
+    const open = vi.fn();
+    server.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    expect(await openAfresh(undefined, open)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    server.mockResolvedValueOnce(page('/assets/index-a.js'));
+    expect(await openAfresh('/today', open)).toBe(true);
+    expect(open).toHaveBeenCalledExactlyOnceWith('/today');
+  });
+
+  it('the installed app opens from the phone, line or no line', async () => {
+    vi.stubGlobal('navigator', { onLine: false, serviceWorker: { controller: {} } });
+    const open = vi.fn();
+    expect(await openAfresh(undefined, open)).toBe(true);
+    expect(server).not.toHaveBeenCalled();
+  });
+
+  it('a new version only shows the bar', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     onNewVersion();
     expect(updateOffered()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
-    expect(window.sessionStorage.getItem(RELOADED)).toBeNull();
-    vi.unstubAllGlobals();
   });
 
-  it('never while a voice note is being recorded or waits to be sent', () => {
-    const reload = vi.fn();
+  it('knows a voice note is being recorded or waits to be sent', () => {
     const sent = holdUpdates();
-    expect(reloadIfAllowed(reload)).toBe(false);
+    expect(isBusy()).toBe(true);
     sent();
-    expect(reloadIfAllowed(reload)).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(isBusy()).toBe(false);
   });
 
-  it('never offline', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const reload = vi.fn();
-    expect(reloadIfAllowed(reload)).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it('never when it could not remember having done so', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
-    const reload = vi.fn();
-    expect(reloadIfAllowed(reload)).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it('index.html, which runs before any of this has loaded, keeps the same rule', () => {
-    const page = readFileSync('index.html', 'utf8');
-    expect(page).toContain(`KEY = '${RELOADED}', EVERY = ${RELOAD_EVERY_MS};`);
-    expect(page).toContain(`addEventListener('${BOOT_FAILED_EVENT}'`);
+  it('index.html, which runs before any of this has loaded, listens for the same event', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain(`addEventListener('${BOOT_FAILED_EVENT}'`);
   });
 });

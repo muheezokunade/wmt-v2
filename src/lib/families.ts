@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
 
@@ -144,7 +145,7 @@ export function familyMessage(error: unknown): string {
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
   if (key) return FAILURES[key] ?? '';
   if (/duplicate key.*name/i.test(message)) return 'A family with that name already exists.';
-  return 'Something went wrong on our side. Please try again.';
+  return wentWrong(error);
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {

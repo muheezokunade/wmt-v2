@@ -63,7 +63,7 @@ export type ReviewPost = {
   attachment?: CommunityAttachment | null;
   images?: number;
 };
-export type HiddenMessage = { what: HideWhat; id: string; body: string; author: string; anonymous: boolean; family: string | null; hidden_at: string; can_show: boolean };
+export type HiddenMessage = { what: HideWhat; id: string; body: string; /** Null when it was posted anonymously. */ author: string | null; anonymous: boolean; family: string | null; hidden_at: string; can_show: boolean };
 export type CommunityWrite = (
   action: string,
   args: Record<string, unknown>,
@@ -82,6 +82,10 @@ export function communitySession() {
   }
   return newSession;
 }
+
+/** HOURLY-LIMIT: 20 posts, 60 comments and 60 family messages in an hour for each member (database: private.hourly_limit). */
+export const TOO_MANY = 'That’s a lot in one hour. Try again a little later.';
+export const tooMany = (error: unknown) => error instanceof Error && error.message === 'too_many';
 
 export async function communityRpc<T>(
   name: string,

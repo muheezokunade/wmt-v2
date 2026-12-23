@@ -17,7 +17,6 @@ import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
-import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
@@ -41,11 +40,12 @@ import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 
-// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the install card sits below the first screen, and
+// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits below the first screen, and
 // "I slept off" shows only on a missed day's card.
-const TickSheet = lazy(() => import('./TickSheet').then((m) => ({ default: m.TickSheet })));
+const tickSheet = () => import('./TickSheet').then((m) => ({ default: m.TickSheet }));
+const TickSheet = lazy(tickSheet);
 const SleptOffButton = lazy(() => import('../grace/SleptOffButton').then((m) => ({ default: m.SleptOffButton })));
-const InstallCard = lazy(() => import('../../app/InstallCard').then((m) => ({ default: m.InstallCard })));
+const TodayMore = lazy(() => import('./TodayMore').then((m) => ({ default: m.TodayMore })));
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
@@ -140,6 +140,8 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
+  // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
+  useEffect(() => { if (later) void tickSheet().catch(() => undefined); }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -187,8 +189,6 @@ export function Component() {
   const tmrTimes = tmrRaw && query.data ? inZone(tmrRaw, query.data.time_zone) : tmrRaw;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
-  const week = useWeeklyStory(space.id, userId ?? undefined, later);
-  const firstDay = useMyFirstDay(space.id, userId ?? undefined, Boolean(week.data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   // Evening close (C4): only from 8pm does Today ask whether she has closed the day.
   const evening = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= 20;
@@ -646,6 +646,8 @@ export function Component() {
   const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
   // FAMILY-MUST: at 80% or more with a MUST action open isn't on track: that one open makes the day missed.
   const mustOpen = (family?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left));
+  // Only my buddy has one left, and the buddy card just above already says it. (After a missed day that card says the miss instead.)
+  const buddySaysIt = mustOpen.length === 1 && mustOpen[0]!.buddy && !buddyDue?.missed;
   const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
@@ -907,7 +909,7 @@ export function Component() {
               <span className={s.familyOpen}>Open family</span>
             </span>
             {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
-            {mustOpen.length > 0 && (
+            {mustOpen.length > 0 && !buddySaysIt && (
               <span className={s.familyMust}>
                 {mustOpen.length === 1
                   ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
@@ -933,22 +935,7 @@ export function Component() {
           </Link>
         )}
 
-        <div className={s.more}>
-        {/* QA-1e: not before she's had a full week. */}
-        {week.data && hadFullWeek(week.data, firstDay.data) && (
-          <Link to="/today/week" className={`${s.box} ${s.weekRow}`}>
-            <span className={s.planTitle}>
-              Your week is ready
-              {/* P-04: "0% average" isn't an invitation; an empty week says so here as it does inside (N-19). */}
-              {week.data.average === null ? <span className={s.sub}>Nothing was tracked</span>
-                : week.data.average > 0 && <span className={s.sub}>{week.data.average}% average</span>}
-            </span>
-            <Chevron />
-          </Link>
-        )}
-
-        <Suspense fallback={null}><InstallCard /></Suspense>
-        </div>
+        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} /></Suspense>}
 
         {confirm &&
           (() => {

@@ -67,4 +67,4 @@ export function useHiding<T extends { id: string }>(what: HideWhat, list: T[], a
   return { rows, ask: setAsking, undo, sheet };
 }
 
-export const HIDDEN_WORDS = 'An admin has hidden this.';
+export const HIDDEN_WORDS = 'An admin has hidden this. Other members can’t see it.';

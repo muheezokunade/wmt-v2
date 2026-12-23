@@ -251,6 +251,8 @@
 /* DEACTIVATE: the end of a member's panel, and what its sheets say. */
 .lastAction { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .lastAction > .muted { margin: 8px 0 0; }
+.hiddenSet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.hiddenSet p { margin: 0; flex: 1 1 180px; color: var(--ink); }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--ink); }
 .check input { width: 22px; height: 22px; accent-color: var(--ink); }
 
