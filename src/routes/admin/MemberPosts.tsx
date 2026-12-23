@@ -12,7 +12,7 @@ const when = (iso: string) => {
 
 /**
  * HIDE-ALL: hides everything a member posted in the last 24 hours, and undoes exactly that. Shown only when there is something to
- * hide or to undo. The Undo stays for 30 days, so it is still here after leaving the page.
+ * hide or to undo, and the server says nothing under 10, so a single anonymous post isn't given away. The Undo stays for 30 days, so it is still here after leaving the page.
  */
 export function MemberPosts({ member: m, spaceId }: { member: AdminMember; spaceId: string }) {
   const queryClient = useQueryClient();
@@ -31,8 +31,8 @@ export function MemberPosts({ member: m, spaceId }: { member: AdminMember; space
       await queryClient.invalidateQueries({ queryKey: recentPostsKey(spaceId, m.user_id) });
       void queryClient.invalidateQueries({ queryKey: ['community'] });
       void queryClient.invalidateQueries({ queryKey: ['admin-counts'] });
-    } catch {
-      setError(failed);
+    } catch (e) {
+      setError(e instanceof Error && e.message === 'too_few' ? 'There are fewer than 10 now, so hide them one at a time in Community.' : failed);
     } finally {
       setBusy(false);
     }
@@ -72,7 +72,7 @@ export function MemberPosts({ member: m, spaceId }: { member: AdminMember; space
         <Sheet title={`Hide everything ${m.first_name ?? 'this member'} posted in the last 24 hours?`} onClose={() => { setOpen(false); setError(null); }} closeLabel="Keep them">
           <ul className={s.effects}>
             <li>{words ? `That’s ${words}. Nobody else will see ${d.posts + d.comments === 1 ? 'it' : 'them'}.` : 'There’s nothing left to hide.'}</li>
-            <li>{name} still sees what they wrote, marked “An admin has hidden this.” No message is sent.</li>
+            <li>{name} still sees what they wrote, marked “An admin has hidden this. Only you can see it.” No message is sent.</li>
             <li>Messages in their family&apos;s chat stay.</li>
             {m.membership_status === 'active' && <li>{name} can still post. To stop that, deactivate them.</li>}
             <li>You can undo this for 30 days.</li>

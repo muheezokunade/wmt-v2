@@ -48,7 +48,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await seen('comment-undo');
 
     await page.goto('/dev/community?hidden');
-    await expect(page.getByText('An admin has hidden this.')).toBeVisible();
+    await expect(page.getByText('An admin has hidden this. Only you can see it.')).toBeVisible();
     await seen('author-post');
     await page.goto('/dev/community/post?hidden');
     await page.getByText('My reply to it is still here.').scrollIntoViewIfNeeded();
@@ -57,7 +57,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/family?hidden');
     const options = page.getByRole('button', { name: /^Options for/ }).last();
-    await page.getByText('An admin has hidden this.').scrollIntoViewIfNeeded();
+    await page.getByText('An admin has hidden this. Only you can see it.').scrollIntoViewIfNeeded();
     await seen('family-chat');
     await options.click();
     await seen('family-menu');

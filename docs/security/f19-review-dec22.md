@@ -78,6 +78,6 @@ Nothing that lets a member reach another member's data, another Space, money or 
 
 | Function | How it checks the caller |
 |---|---|
-| `recent_posts` | Owner or admin of the Space, with the second sign-in step. Counts only, and it doesn't say how many were anonymous. |
-| `hide_recent_posts` | The same. Not for oneself. Only that person's posts and comments in that Space from the last 24 hours, each logged. |
+| `recent_posts` | Owner or admin of the Space, with the second sign-in step. Counts only, and zero until there are 10 or more, so one anonymous post isn't given away. |
+| `hide_recent_posts` | The same. Not for oneself. Refused under 10. Only that person's posts and comments in that Space from the last 24 hours, each logged. |
 | `show_recent_posts` | The same. Not for oneself. Only what that press hid, for that person, in that Space. Logged. |

@@ -13,11 +13,13 @@ const rpc = vi.mocked(communityRpc);
 const member = { user_id: 'h', first_name: 'Halimah', membership_status: 'active' } as AdminMember;
 let now: { posts: number; comments: number; sets: unknown[] };
 let fails: string | null;
+let why: string;
 beforeEach(() => {
   fails = null;
+  why = 'nope';
   rpc.mockReset();
   rpc.mockImplementation(async (name) => {
-    if (name === fails) throw new Error('nope');
+    if (name === fails) throw new Error(why);
     if (name === 'hide_recent_posts') now = { posts: 0, comments: 0, sets: [{ id: 's1', hidden_at: '2026-12-31T19:05:00Z', posts: now.posts, comments: now.comments }] };
     if (name === 'show_recent_posts') now = { posts: 12, comments: 1, sets: [] };
     return now;
@@ -54,17 +56,28 @@ describe('HIDE-ALL: Admin › Members', () => {
 
   it('keeps the sheet open and says so when hiding fails', async () => {
     const user = userEvent.setup();
-    now = { posts: 2, comments: 0, sets: [] };
+    now = { posts: 12, comments: 0, sets: [] };
     fails = 'hide_recent_posts';
     show({ ...member, membership_status: 'deactivated' });
     await user.click(await screen.findByRole('button', { name: 'Hide them all' }));
     expect(screen.queryByText(/can still post/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Hide 2 posts' }));
+    await user.click(screen.getByRole('button', { name: 'Hide 12 posts' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t hide them. Try again.');
   });
 
+  it('says to hide them one at a time when there are fewer than ten by then', async () => {
+    const user = userEvent.setup();
+    now = { posts: 10, comments: 0, sets: [] };
+    fails = 'hide_recent_posts';
+    why = 'too_few';
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Hide them all' }));
+    await user.click(screen.getByRole('button', { name: 'Hide 10 posts' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^There are fewer than 10 now/);
+  });
+
   it('says so when it couldn’t check', async () => {
-    now = { posts: 2, comments: 0, sets: [] };
+    now = { posts: 12, comments: 0, sets: [] };
     fails = 'recent_posts';
     show();
     expect((await screen.findByRole('alert')).textContent).toBe('Couldn\'t check what Halimah posted lately.');
