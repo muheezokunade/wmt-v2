@@ -18,8 +18,12 @@ begin
    order by r.created_at desc limit 1;
   if v_place.id is null then return; end if;
 
-  update public.profiles set first_name = left(btrim(v_place.first_name), 40)
-   where id = p_user and coalesce(btrim(first_name), '') = '' and btrim(v_place.first_name) <> '';
+  -- UNIQUE-NAMES: somebody may have that name already. That must never stop them joining: the welcome asks for another.
+  begin
+    update public.profiles set first_name = left(btrim(v_place.first_name), 40)
+     where id = p_user and coalesce(btrim(first_name), '') = '' and btrim(v_place.first_name) <> '';
+  exception when unique_violation then null;
+  end;
 
   -- The Join page's words (src/lib/seasonJoin.ts) as the welcome's own names for them (src/lib/onboarding.ts).
   select coalesce(array_agg(f.id order by f.n), '{}') into v_focus
