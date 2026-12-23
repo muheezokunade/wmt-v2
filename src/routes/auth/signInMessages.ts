@@ -26,6 +26,34 @@ const EMAIL_KEY = 'wmt.signin.email';
 const SENT_AT_KEY = 'wmt.signin.sent_at';
 const SENDS_KEY = 'wmt.signin.sends';
 const RESEND_AT_KEY = 'wmt.signin.resend_at';
+const REST_KEY = 'wmt.signin.email_rest';
+
+/** EMAIL-LIMIT: nothing was sent, and a minute won't help, so it never says "check your email" or "try again in a minute". */
+export const EMAIL_REFUSED =
+  'We can’t send codes by email right now, so no code is on its way. Continue with Google: it needs no code. No Google account? Try your email again tomorrow.';
+/** How long the email button rests after a refusal: each refused try uses up the hour's allowance too. */
+export const EMAIL_REST_MINUTES = 60;
+
+/** The mail service refused: remember it in this tab, so both sign-in screens keep to Google for a while. */
+export function restEmail(now = Date.now()): void {
+  try {
+    session()?.setItem(REST_KEY, String(now + EMAIL_REST_MINUTES * 60_000));
+  } catch {
+    // React state still holds it.
+  }
+}
+
+export function emailResting(now = Date.now()): boolean {
+  try {
+    return Number(session()?.getItem(REST_KEY) ?? 0) > now;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether Google is the only way in for now, so its button belongs beside the message. */
+export const needsGoogle = (error: unknown) =>
+  error instanceof SignInError && (error.kind === 'email-refused' || error.kind === 'email-capacity');
 
 export function signInMessage(error: unknown): string {
   const kind = error instanceof SignInError ? error.kind : 'unknown';
@@ -38,6 +66,8 @@ export function signInMessage(error: unknown): string {
     }
     case 'email-capacity':
       return 'We can’t send sign-in emails right now. Continue with Google, or try again in an hour.';
+    case 'email-refused':
+      return EMAIL_REFUSED;
     case 'rate-limited':
       return 'Too many codes asked for. Continue with Google, or wait a minute and try again.';
     case 'bad-code':

@@ -2,18 +2,20 @@
 // AUD-05: the watchdog throws when a scheduled job is late, missing or failing, or when the database doesn't answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import entry from './entry';
-import { WatchdogError, ignored, missingFrom, problems } from './index';
+import { CODES_PROBLEM, CODES_WARN, WatchdogError, ignored, missingFrom, problems } from './index';
 
 const env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_KEY: 'sb_secret_example' };
 const AT = Date.parse('2026-12-18T10:05:00Z');
 
 let health: Array<() => Response | Promise<Response>>;
+let codes: () => Response;
 const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
 const rows = (...list: Array<[string, string]>) => () => Response.json(list.map(([job, state]) => ({ job, state })));
 
 beforeEach(() => {
   calls.length = 0;
   health = [];
+  codes = () => Response.json(0);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (input: string | Request | URL, init?: { body?: string | Uint8Array }) => {
@@ -21,6 +23,7 @@ beforeEach(() => {
     const body = typeof init?.body === 'string' ? init.body : new TextDecoder().decode(init?.body);
     calls.push({ url, body: JSON.parse(body) as Record<string, unknown> });
     if (url.endsWith('/rpc/read_job_health')) return (health.length > 1 ? health.shift()! : health[0]!)();
+    if (url.endsWith('/rpc/sign_in_codes_sent')) return codes();
     return new Response(null, { status: 204 });
   }));
 });
@@ -30,11 +33,30 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 const scheduled = entry.scheduled as unknown as (event: object, env: object, ctx: object) => Promise<void>;
 const run = (more: object = {}) => scheduled({ scheduledTime: AT, cron: '*/5 * * * *' }, { ...env, ...more }, { waitUntil: vi.fn(), passThroughOnException: vi.fn() });
 
+describe('EMAIL-LIMIT: the sign-in emails', () => {
+  it('says so once enough people were sent a code, in words that stay the same all day', async () => {
+    health = [rows()];
+    codes = () => Response.json(CODES_WARN - 1);
+    await expect(run()).resolves.toBeUndefined();
+    for (const n of [CODES_WARN, CODES_WARN + 20]) {
+      codes = () => Response.json(n);
+      await expect(run()).rejects.toMatchObject({ message: `WMT watchdog: ${CODES_PROBLEM}`, fingerprint: ['watchdog', '2026-12-18', CODES_PROBLEM] });
+    }
+  });
+  it('never hides a job\'s problem, and is quiet when the count can\'t be read', async () => {
+    health = [rows(['wmt-close-due-days', 'late'])];
+    codes = () => new Response('no such function', { status: 404 });
+    await expect(run()).rejects.toThrow(/^WMT watchdog: wmt-close-due-days is late$/);
+    codes = () => Response.json(99);
+    await expect(run()).rejects.toThrow(`wmt-close-due-days is late; ${CODES_PROBLEM}`);
+  });
+});
+
 describe('AUD-05: the watchdog', () => {
   it('is quiet when every job is on time, and leaves its own receipt first', async () => {
     health = [rows()];
     await expect(run()).resolves.toBeUndefined();
-    expect(calls.map((c) => c.url.split('/rpc/')[1])).toEqual(['record_job_run', 'read_job_health']);
+    expect(calls.map((c) => c.url.split('/rpc/')[1])).toEqual(['record_job_run', 'read_job_health', 'sign_in_codes_sent']);
     expect(calls[0]!.body).toMatchObject({ p_job: 'watchdog', p_ok: true });
   });
 

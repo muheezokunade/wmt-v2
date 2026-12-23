@@ -28,6 +28,25 @@ async function failure(promise: Promise<unknown>): Promise<SignInError> {
 }
 
 describe('sign-in email failures (F-06)', () => {
+  it('EMAIL-LIMIT: a server that answers with an error is never called "no connection"', async () => {
+    for (const status of [502, 503, 504]) {
+      signInWithOtp.mockResolvedValue({ error: gatewayError(status) });
+      expect((await failure(sendCode('amina@example.test'))).kind).toBe('unknown');
+    }
+    // As supabase-js 2.119 really raises Auth's 500: the retryable kind, with Auth's words.
+    signInWithOtp.mockResolvedValue({ error: Object.assign(gatewayError(500), { message: 'Error sending confirmation email' }) });
+    expect((await failure(sendCode('amina@example.test'))).kind).toBe('email-refused');
+  });
+
+  it('EMAIL-LIMIT: knows when the mail service refused, so no code was sent (Auth v2.200.0\'s own words)', async () => {
+    for (const words of ['Error sending confirmation email', 'Error sending magic link email']) {
+      signInWithOtp.mockResolvedValue({ error: authError(500, 'unexpected_failure', words) });
+      expect((await failure(sendCode('amina@example.test'))).kind).toBe('email-refused');
+    }
+    signInWithOtp.mockResolvedValue({ error: authError(500, 'unexpected_failure', 'Database error saving new user') });
+    expect((await failure(sendCode('amina@example.test'))).kind).toBe('unknown');
+  });
+
   it('tells the shared email allowance running out apart from a too-soon resend', async () => {
     signInWithOtp.mockResolvedValue({ error: authError(429, 'over_email_send_rate_limit', 'email rate limit exceeded') });
     const capacity = await failure(sendCode('amina@example.test'));

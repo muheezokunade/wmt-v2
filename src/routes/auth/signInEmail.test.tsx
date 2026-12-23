@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
+import * as monitoring from '../../lib/monitoring';
 import { renderApp } from '../../test/renderApp';
 
 // F-06 (#259): WMT sends sign-in codes through a small shared email allowance, so the screens have to
@@ -131,5 +132,50 @@ describe('sign-in email (F-06)', () => {
     codeScreenAfter(1);
     await user.click(await screen.findByRole('button', { name: 'Send it again' }));
     expect((await screen.findByRole('alert')).textContent).toBe(SEND_FAILED);
+  });
+});
+
+describe('EMAIL-LIMIT: the day\'s sign-in emails have run out', () => {
+  const REFUSED = 'We can’t send codes by email right now, so no code is on its way. Continue with Google: it needs no code. No Google account? Try your email again tomorrow.';
+
+  it('says no code was sent, points to Google, rests the email button and tells Muheez without the address', async () => {
+    const report = vi.spyOn(monitoring, 'reportError').mockImplementation(() => {});
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('email-refused', 'Error sending confirmation email'));
+    renderApp('/signin', { auth: signedOut });
+    await user.type(await screen.findByLabelText('Email'), 'amina@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
+    expect((screen.getByRole('button', { name: 'Send me a code' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Continue with Google' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify([String(report.mock.calls[0]![0]), report.mock.calls[0]!.slice(1)])).not.toContain('amina');
+  });
+
+  it('still says so after the page is opened again, and lets the email be tried once the rest is over', async () => {
+    window.sessionStorage.setItem('wmt.signin.email_rest', String(Date.now() + 60_000));
+    const { unmount } = renderApp('/signin', { auth: signedOut });
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
+    unmount();
+    window.sessionStorage.setItem('wmt.signin.email_rest', String(Date.now() - 1));
+    renderApp('/signin', { auth: signedOut });
+    expect(((await screen.findByRole('button', { name: 'Send me a code' })) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('puts Google on the code screen when no new code can go, and a code already here still works', async () => {
+    vi.spyOn(monitoring, 'reportError').mockImplementation(() => {});
+    const user = userEvent.setup();
+    codeScreenAfter(1);
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('email-refused', 'Error sending magic link email'));
+    await user.click(await screen.findByRole('button', { name: 'Send it again' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
+    expect((screen.getByRole('button', { name: 'Send it again' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(auth.signInWithGoogle).toHaveBeenCalled();
+    vi.mocked(auth.verifyCode).mockResolvedValue();
+    await user.type(screen.getByLabelText('8-digit code'), '12345678');
+    expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true);
   });
 });

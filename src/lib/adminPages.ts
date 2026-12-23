@@ -110,6 +110,23 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
   });
 }
 
+/** EMAIL-LIMIT: from this many people sent a sign-in code in 24 hours, the admin home says so (about 1.2 emails each, of 100). */
+export const CODES_WARN = 70;
+
+/** How many people were sent a sign-in code by email in the last 24 hours; null when it can't be read. */
+export function useSignInCodes(spaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin-sign-in-codes', spaceId],
+    enabled,
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: async (): Promise<number | null> => {
+      const { data, error } = await supabase().rpc('admin_sign_in_codes', { p_space: spaceId });
+      return error || typeof data !== 'number' ? null : data;
+    },
+  });
+}
+
 export type NeedsYouRow = { to: string; label: string; count: number };
 /**
  * The "Needs you" rows this person decides, most urgent first, each with what was read, and whether every count was

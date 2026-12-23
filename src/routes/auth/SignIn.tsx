@@ -10,8 +10,9 @@ import { errorId, useFormErrors } from '../../components/ui';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
-import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
+import { CODE_LENGTH, EMAIL_REFUSED, JOIN_URL, emailResting, holdResendUntil, pendingEmail, restEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
+import { reportError } from '../../lib/monitoring';
 import { WatchHow } from '../../components/HowTo';
 
 /** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
@@ -23,7 +24,9 @@ export function Component() {
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
   useEffect(() => clearJoinEmail(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // EMAIL-LIMIT: the mail service refused a moment ago. The email button rests; Google is the way in.
+  const [resting, setResting] = useState(emailResting);
+  const [error, setError] = useState<string | null>(resting ? EMAIL_REFUSED : null);
   // M-68: say it's an invite, and whether the link works, before she signs in.
   const [inviteCode] = useState(nextInvite);
   const [sentHere] = useState(() => peekNext('') !== '');
@@ -124,6 +127,12 @@ export function Component() {
         navigate('/signin/code');
         return;
       }
+      if (err instanceof SignInError && err.kind === 'email-refused') {
+        // Tells Muheez (Sentry emails once for a new problem). Auth's words only: never the address.
+        reportError(new Error('Sign-in codes: the mail service refused an email'));
+        restEmail();
+        setResting(true);
+      }
       setError(sendCodeMessage(err));
       setBusy(null);
     }
@@ -205,7 +214,7 @@ export function Component() {
         )}
         <div className={s.actions}>
           {/* M-67: filled like Google's. As clear glass it read as a second empty field in Dawn, and as switched off in Plain. */}
-          <button type="submit" className={s.button} disabled={busy !== null}>
+          <button type="submit" className={s.button} disabled={busy !== null || resting}>
             {busy === 'code' ? (verify ? 'Waiting for the tick above…' : 'Sending…') : 'Send me a code'}
           </button>
         </div>
