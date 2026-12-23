@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
+import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
+import { Logo } from '../components/Logo';
 import { BottomNav, ButtonLink } from '../components/ui';
 import { OfflineBar } from './OfflineBar';
 import { useSpace } from './space';
+import { useLaptop } from './useLaptop';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
 
@@ -24,17 +26,31 @@ export function AppShell() {
   // Close your day, with its sticky button (finding 30).
   // GOAL-LOOK (#27, 20 Dec): Add and Edit goal pin their Save button to the bottom, so they have no tab bar either.
   const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|[^/]+\/edit)$/.test(pathname);
+  // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left, first for the keyboard too. An
+  // admin page has its own menu there, never both.
+  const laptop = useLaptop();
+  const rail = laptop && !flow && !admin;
   return (
-    <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
+    <div className={`${s.shell} ${admin ? s.adminShell : ''} ${rail ? s.laptopShell : ''}`}>
       {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}
       {admin && <Suspense fallback={<div className={s.adminNav} />}><AdminNav /></Suspense>}
+      {rail && (
+        <header className={s.rail}>
+          <Link to="/today" className={s.railLogo} aria-label="We Move Tomorrow, Today">
+            <span className={s.logoLight}><Logo variant="coloured-on-light" height={48} alt="" /></span>
+            <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
+          </Link>
+          <BottomNav rail />
+          <div className={s.railOffline}><OfflineBar on="device" /></div>
+        </header>
+      )}
       <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
           <Outlet />
         </Suspense>
         {adminPage && !admin && <div className={s.wayBack}><ButtonLink to="/today" variant="secondary" block>Back to Today</ButtonLink></div>}
       </main>
-      {!flow && (
+      {!flow && !laptop && (
         <div className={s.nav}>
           <OfflineBar />
           <BottomNav />

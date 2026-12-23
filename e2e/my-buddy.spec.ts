@@ -60,14 +60,18 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/you');
     const row = page.getByRole('link', { name: /^Your buddy/ });
-    await expect(row).toContainText('Abdullah · Ihsan family');
+    await expect(row).toContainText('Abdullah');
+    await expect(row).toContainText('Ihsan family');
     await expect(row).toHaveAttribute('href', '/community/family');
     await checkScreen(page, testInfo, seen, `my-buddy-you-${look}`, 'You');
     await noAxeFailures(page, 'you with a buddy');
 
     await page.goto('/dev/you?support');
-    await expect(page.getByText(NO_BUDDY)).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
+    // The sample page is an admin's: no buddy, and the card opens the page where buddies are paired. A member's doesn't open.
+    await expect(page.getByRole('link', { name: /^Your buddy.*No buddy yet/ })).toHaveAttribute('href', '/admin/families');
     await noAxeFailures(page, 'you with only a support pair');
+    await page.goto('/dev/you?support&member');
+    await expect(page.getByText('No buddy yet')).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
   });
 }

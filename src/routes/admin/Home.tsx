@@ -1,7 +1,9 @@
 import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
 import { adminGroupsFor, needsYou, useAdminCounts } from '../../lib/adminPages';
+import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
 
 /**
@@ -15,6 +17,9 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   const { rows, complete } = needsYou(counts.data, who);
   const waiting = rows.reduce((n, r) => n + r.count, 0);
   const groups = adminGroupsFor(who);
+  // MY-BUDDY: how many members have no buddy, beside the page that lists them.
+  const members = useAdminMembers(space.id, who.admin);
+  const unpaired = members.data ? unpairedCount(members.data) : 0;
   return (
     <>
       <SubHeader title="Admin" subline={space.name} backTo={href('/you')} />
@@ -44,11 +49,18 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
             )}
           </section>
         )}
+        {/* HOWTO-VIDEOS: the two admin videos, moved here from You with the rest of the admin tools. */}
+        {who.admin && (
+          <div className={s.howTo}>
+            <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
+            <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
+          </div>
+        )}
         <div className={s.groups}>
           {groups.map((g) => (
             <section key={g.title} aria-labelledby={`admin-home-${g.title}`}>
               <h2 className={s.h2} id={`admin-home-${g.title}`}>{g.title}</h2>
-              {g.pages.map((p) => <Row key={p.to} title={p.label} subline={p.subline} to={href(p.to)} />)}
+              {g.pages.map((p) => <Row key={p.to} title={p.label} subline={p.to === '/admin/members' && unpaired ? `${unpaired} without a buddy · everyone’s week and membership` : p.subline} to={href(p.to)} />)}
             </section>
           ))}
         </div>

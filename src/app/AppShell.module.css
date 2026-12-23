@@ -37,6 +37,13 @@
   min-height: 50vh;
 }
 
+/* TABLET (the boards Muheez approved; tablet widths, 22 Dec): a page that says data-tablet has the whole width of a
+   tablet, tab bar included, and lays itself out in it. Every other page keeps the 600px column, and so does a laptop.
+   em, so someone who has set larger text in the browser keeps one column for longer. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .shell:has([data-tablet]) { max-width: none; border-inline: 0; }
+}
+
 /* UI audit finding 7: the admin console on a laptop. Below 1024px admin stays in the phone column. */
 .adminNav { display: none; }
 @media (min-width: 1024px) {
@@ -69,6 +76,30 @@
   .adminLink[aria-current='page'] { background: var(--ink); color: var(--surface); }
   .adminBack { margin-top: auto; padding-top: 16px; font-weight: 400; color: var(--ink-muted); }
   .adminHome { font-weight: 700; }
+}
+
+/* LEFT-MENU (M-02; the laptop boards Muheez approved, 22 Dec): the tabs on the left, the page beside them. */
+.laptopShell { max-width: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); border: 0; }
+/* The phone's column until a page lays itself out for a laptop. */
+.laptopShell .main { width: 100%; min-width: 0; max-width: 600px; justify-self: center; }
+.rail {
+  position: sticky; top: 0; z-index: 10; align-self: start; box-sizing: border-box; height: 100vh; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-right: 1px solid var(--line); background: var(--look-nav, var(--surface));
+}
+.railLogo { align-self: flex-start; display: flex; align-items: center; min-height: 48px; border-radius: 4px; }
+.railLogo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logoDark { display: none; }
+:global(html[data-look="dusk"]) .logoLight { display: none; }
+:global(html[data-look="dusk"]) .logoDark { display: block; }
+.railOffline { margin-top: auto; border-radius: var(--radius-button); overflow: hidden; }
+/* A page that says data-laptop has the whole width beside the menu, from where there is room for two columns (em: later
+   with larger text). Its content stops at 1,072px and stays in the middle; its sky runs the full width. */
+@media (min-width: 82em) {
+  .laptopShell .main:has([data-laptop]) { max-width: none; box-sizing: border-box; padding-inline: max(0px, calc((100% - 1072px) / 2)); }
+}
+/* data-laptop="from-1024": its two tablet columns also fit beside the menu on a small laptop. */
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  .laptopShell .main:has([data-laptop='from-1024']) { max-width: none; }
 }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }

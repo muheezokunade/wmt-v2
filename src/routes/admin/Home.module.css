@@ -13,3 +13,10 @@
 @media (min-width: 1024px) {
   .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
 }
+.howTo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+/* P-44: each admin video is an outlined button, 44px tall, with its play icon; not a small underlined link. */
+.howTo > button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--surface);
+  color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-decoration: none;
+}
