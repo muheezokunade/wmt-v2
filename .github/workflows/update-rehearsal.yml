@@ -117,7 +117,7 @@ jobs:
           unset SUPABASE_DB_PASSWORD SUPABASE_ACCESS_TOKEN DB_URL PROJECT_REF
           echo "Updates from \`$UPDATES\` ($(git -C updates rev-parse --short=8 HEAD)), on a copy of $TARGET." | tee -a "$GITHUB_STEP_SUMMARY"
           status=0
-          bash scripts/rehearsal/update-rehearsal.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" updates/supabase/migrations \
+          REHEARSAL_TARGET="$TARGET" bash scripts/rehearsal/update-rehearsal.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" updates/supabase/migrations \
             > "$RUNNER_TEMP/report.md" || status=$?
           cat "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"

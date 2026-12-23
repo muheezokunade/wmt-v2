@@ -174,8 +174,13 @@ count_rows > "$work/after.txt"
 echo
 echo '| Table | Rows before | Rows after the updates |'
 echo '|---|---|---|'
+# Production's log is public and its people are real (#815 review): only the tables whose count changed, then how many
+# others didn't. Totals of accounts, payments or posts stay out of it. Staging prints every table.
 join -a1 -a2 -e '-' -o '0,1.2,2.2' <(sort "$work/before.txt") <(sort "$work/after.txt") |
-  awk '{ printf "| %s | %s | %s |\n", $1, $2, $3 }'
+  awk -v only_changed="$([ "${REHEARSAL_TARGET:-}" = production ] && echo 1)" '
+    only_changed && $2 == $3 { same++; next }
+    { printf "| %s | %s | %s |\n", $1, $2, $3 }
+    END { if (only_changed) printf "\n%d other tables unchanged.\n", same }'
 [ "$status" -eq 0 ] || exit "$status"
 
 # 6. The first night on the copy (#815 review, change 3): each scheduled job's command once, by hand, in the order the
@@ -197,6 +202,14 @@ night=$(psql "$APP_URL" -XAt -v ON_ERROR_STOP=1 -c "
   echo '\set VERBOSITY sqlstate'
   echo 'set client_min_messages = error;'
   echo "set wmt.test_now = '$night';"
+  # A dedupe key's first part, or a kind, is printed only when it's a plain word, never a name, an id or a whole key.
+  echo "create function pg_temp.plain_word(p text) returns text language sql immutable as \$\$
+          select case when p ~ '^[a-z][a-z0-9_-]{0,30}\$' and p !~ '^[0-9a-f]{8}-[0-9a-f]{4}-' then p
+                      when coalesce(p, '') = '' then '' else 'other' end \$\$;"
+  # Only the part before a ':' can be a word the code chose. A key with no ':' could be anything, so it's 'other'.
+  echo "create function pg_temp.key_prefix(k text) returns text language sql immutable as \$\$
+          select case when k is null or k = '' then '' when strpos(k, ':') = 0 then 'other'
+                      else pg_temp.plain_word(split_part(k, ':', 1)) end \$\$;"
   i=0
   while IFS=$'\t' read -r job command; do
     i=$((i + 1))
@@ -206,7 +219,7 @@ night=$(psql "$APP_URL" -XAt -v ON_ERROR_STOP=1 -c "
     echo '\o'
     echo 'begin;'
     echo 'create temp table rehearsal_before on commit drop as select relid, n_tup_ins, n_tup_upd, n_tup_del from pg_stat_xact_all_tables;'
-    echo "create temp table rehearsal_notes on commit drop as select kind, split_part(coalesce(dedupe_key, ''), ':', 1) as prefix, count(*) as n from public.notifications group by 1, 2;"
+    echo "create temp table rehearsal_notes on commit drop as select pg_temp.plain_word(kind) as kind, pg_temp.key_prefix(dedupe_key) as prefix, count(*) as n from public.notifications group by 1, 2;"
     echo 'select extract(epoch from clock_timestamp()) as t0, (select coalesce(max(id), 0) from private.job_runs) as runs0 \gset'
     echo "\\i $work/job-$i.sql"
     echo '\if :ERROR'
@@ -223,7 +236,7 @@ night=$(psql "$APP_URL" -XAt -v ON_ERROR_STOP=1 -c "
            where (s.n_tup_ins - coalesce(b.n_tup_ins, 0)) + (s.n_tup_upd - coalesce(b.n_tup_upd, 0)) + (s.n_tup_del - coalesce(b.n_tup_del, 0)) > 0
              and s.schemaname in ('public', 'private', 'auth', 'storage', 'migration') order by s.schemaname, s.relname;"
     echo "  select 'NOTES ' || '$job' || ' ' || a.kind || '/' || (case when a.prefix = '' then '-' else a.prefix end) || ' ' || (a.n - coalesce(b.n, 0))
-            from (select kind, split_part(coalesce(dedupe_key, ''), ':', 1) as prefix, count(*) as n from public.notifications group by 1, 2) a
+            from (select pg_temp.plain_word(kind) as kind, pg_temp.key_prefix(dedupe_key) as prefix, count(*) as n from public.notifications group by 1, 2) a
             left join rehearsal_notes b on b.kind = a.kind and b.prefix = a.prefix
            where a.n - coalesce(b.n, 0) <> 0 order by 1;"
     echo '  \o'
