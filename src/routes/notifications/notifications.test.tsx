@@ -93,9 +93,15 @@ describe('Notifications screen (G-20)', () => {
   });
 });
 
+// The missed day is yesterday in Lagos, whatever today is. A fixed date only read as "yesterday" while missedWhen called
+// every later day "yesterday"; with DAY-ONE's "today" (c9-day-one-laptop) a date still to come reads "today" (c4-launch join).
+function lagosYesterday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() - 86_400_000);
+}
+
 describe('what a missed day still asks for (B-02)', () => {
   const owed: MissItem = {
-    id: 'm1', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: '2027-03-09', kind: 'reflection_note',
+    id: 'm1', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: lagosYesterday(), kind: 'reflection_note',
     due_at: new Date(Date.now() + 3_600_000).toISOString(), min_seconds: 120, amount_kobo: null, status: 'open', note: null, submitted_at: null, member: null,
   };
   function open(path: string, items: MissItem[], unread = 0) {
