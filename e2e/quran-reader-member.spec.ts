@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hasMember, signIn, watch } from './support';
+import { canTick as tickable, hasMember, showDone, signIn, watch } from './support';
 import { installReaderSamples } from './local/reader';
 
 // G-15 and G-16 acceptance on a PR preview, signed in as the staging e2e member (not /dev).
@@ -12,17 +12,17 @@ const READING_ACTION = /Read 2 pages of Qur/;
 /** The current khatm page and this month's pages, as Grow → Qur'an shows them. */
 async function progress(page: Page) {
   await page.goto('/grow/quran');
-  const hero = page.getByRole('region', { name: /^PAGE · JUZ \d+ OF 30$/ });
+  const hero = page.getByRole('region', { name: /^YOUR KHATM · JUZ \d+ OF 30$/ });
   await expect(hero).toBeVisible();
-  const text = (await hero.innerText()).replace(/PAGE · JUZ \d+ OF 30/i, '');
-  const month = page.getByText(/^\d+ pages this month · goal \d+$/);
-  return { page: Number(text.match(/\d+/)?.[0]), month: Number((await month.innerText()).match(/^\d+/)?.[0]) };
+  const text = (await hero.innerText()).replace(/YOUR KHATM · JUZ \d+ OF 30/i, '');
+  const month = page.getByText(/^(Surah .+ · )?\d+ of \d+ pages this month$/);
+  return { page: Number(text.match(/\d+/)?.[0]), month: Number((await month.innerText()).match(/(\d+) of \d+ pages this month$/)?.[1]) };
 }
 
 /** Moves the starting page so the khatm's current page is `target` (the pages logged stay). */
 async function startAt(page: Page, target: number) {
   const now = await progress(page);
-  await page.getByText('Reading and memorisation goals').click();
+  await page.getByRole('button', { name: /^Goals/ }).click();
   const field = page.getByLabel('Starting page', { exact: true });
   const start = Number(await field.inputValue());
   const next = 1 + ((((start - 1 + target - now.page) % 604) + 604) % 604);
@@ -40,8 +40,7 @@ async function startAt(page: Page, target: number) {
 async function untickReading(page: Page): Promise<boolean> {
   await page.goto('/today');
   const action = page.getByRole('checkbox', { name: READING_ACTION });
-  await expect(action).toBeVisible();
-  if (await action.isDisabled()) return false;
+  if (!(await tickable(page, action))) return false;
   if ((await action.getAttribute('aria-checked')) === 'true') {
     await action.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes, uncheck it' }).click();
@@ -116,6 +115,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       await page.screenshot({ path: `test-results/screens/390/reading-goal-${mode}.png` });
       if (canTick) {
         await page.goto('/today');
+        await showDone(page);
         await expect(page.getByRole('checkbox', { name: READING_ACTION }), `${mode}: Done reading ticks the linked action`)
           .toHaveAttribute('aria-checked', 'true');
       }

@@ -24,10 +24,15 @@ type RowProps = {
   leading?: ReactNode;
   to?: string;
   onClick?: () => void;
+  /** Keep the chevron beside a value (a count or DUE that still opens something). Off by default, as before. */
+  chevron?: boolean;
+  /** For a row that opens something on the same page: whether it's open, and what it opens. */
+  expanded?: boolean;
+  controls?: string;
 };
 
 /** Title, one subline, value or tag, chevron when it opens something, hairline (07 A3). */
-export function Row({ title, subline, value, tag, leading, to, onClick }: RowProps) {
+export function Row({ title, subline, value, tag, leading, to, onClick, chevron, expanded, controls }: RowProps) {
   const inner = (
     <>
       {leading}
@@ -37,10 +42,10 @@ export function Row({ title, subline, value, tag, leading, to, onClick }: RowPro
       </span>
       {value !== undefined && <span className={s.value}>{value}</span>}
       {tag && <Tag kind={tag} />}
-      {(to || onClick) && value === undefined && !tag && <ChevronIcon />}
+      {(to || onClick) && ((value === undefined && !tag) || chevron) && <ChevronIcon />}
     </>
   );
   if (to) return <Link to={to} className={s.row}>{inner}</Link>;
-  if (onClick) return <button type="button" className={s.row} onClick={onClick}>{inner}</button>;
+  if (onClick) return <button type="button" className={s.row} onClick={onClick} aria-expanded={expanded} aria-controls={controls}>{inner}</button>;
   return <div className={`${s.row} ${s.static}`}>{inner}</div>;
 }

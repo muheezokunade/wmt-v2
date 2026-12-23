@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { LoadError, Button, SubHeader, Toggle } from "../../components/ui";
 import { useSpace } from "../../app/space";
 import { beltFor } from "../../lib/belts";
@@ -30,6 +31,8 @@ import {
   useFamiliesAdmin,
 } from "../../lib/families";
 import { MemberGender } from "./MemberGender";
+import { useAuth } from "../../lib/auth";
+import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -63,9 +66,12 @@ export function Component() {
   const queryClient = useQueryClient();
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
+  const me = useAuth().user?.id;
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  // N-119: /admin/members?member=… (from Problems) opens that member.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the member opens below the list: bring it into view.
   useEffect(() => {
@@ -240,6 +246,7 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -329,12 +336,15 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  mayDeactivate,
   families,
   onChanged,
 }: {
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
+  mayDeactivate: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -395,15 +405,20 @@ function MemberDetail({
         </span>
       </div>
 
-      <div className={s.detailLabel} style={{ marginTop: 18 }}>
-        7-DAY AVERAGE
-      </div>
-      <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
-      <p className={s.detailLine} style={{ marginTop: 0 }}>
-        {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
-        {m.blocked ? " · ticking blocked" : ""}
-        {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
-      </p>
+      {/* DEACTIVATE: nothing counts while they're away, so there is no average to show. */}
+      {m.membership_status !== "deactivated" && (
+        <>
+          <div className={s.detailLabel} style={{ marginTop: 18 }}>
+            7-DAY AVERAGE
+          </div>
+          <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
+          <p className={s.detailLine} style={{ marginTop: 0 }}>
+            {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
+            {m.blocked ? " · ticking blocked" : ""}
+            {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
+          </p>
+        </>
+      )}
 
       <dl className={s.facts}>
         <dt>Buddy</dt>
@@ -550,6 +565,10 @@ function MemberDetail({
         <p className={s.summary} role="status">
           {notice}
         </p>
+      )}
+      {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
+      {m.membership_status === "deactivated" && (
+        <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />
       )}
     </section>
   );

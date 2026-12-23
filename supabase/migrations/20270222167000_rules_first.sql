@@ -51,6 +51,9 @@ create trigger covenant_acceptances_day_one after insert on public.covenant_acce
   for each row execute function private.rules_accepted();
 
 -- The functions this touches, patched in place: each keeps everything later migrations gave it.
+-- Every migration of one update runs in the same session, so a helper another left behind would clash (CI, 23 Dec).
+drop function if exists pg_temp.patch(regprocedure, text, text);
+drop function if exists pg_temp.patch(regprocedure, text, text, integer);
 create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare
   def text := pg_get_functiondef(p_fn);
@@ -111,6 +114,7 @@ select pg_temp.patch('public.my_day(uuid)'::regprocedure,
 $o$    'family', v_family,$o$,
 $n$    'family', v_family,
     'rules_first', not private.counts_on(p_space, v_user, v_day + 1),$n$);
+drop function pg_temp.patch(regprocedure, text, text);
 
 -- Anyone who signed up before this, hasn't accepted and has never ticked anything waits too, from their first day not
 -- closed yet. Somebody already ticking is left alone.

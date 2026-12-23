@@ -161,8 +161,8 @@ AGREED.push(
 
 AGREED.push(
   { // WED-FINAL (the new Today and Community, 22 Dec), measured against main at 390, 820 and 1440. Put the pull request's number in
-    // place of 9999 when it opens. Admin doesn't change.
-    pr: 9999, admin: [],
+    // the joined set (wed-all).
+    pr: 789, admin: [],
     pages: ['today', 'today-first-day', 'today-overdue', 'today-locked', 'today-long-name', 'close',
       'community', 'community-new', 'community-post', 'community-moderation', 'family', 'seasons', 'feed-options', 'feed-reply', 'feed-new-record',
       'welcome-4', 'welcome-4-error', 'welcome-5', 'welcome-6-family', 'welcome-6-long', 'welcome-6-waiting', 'terms-excluded',
@@ -176,6 +176,25 @@ AGREED.push(
       '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST DO pill is behind Save
       'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: photo that can’t open', 'photo: a file that isn’t a photo',
       'photo: one photo, before posting', 'photo: four photos, before posting', 'voice: voice rant, playing', 'voice: voice rant, ready'], // run.mjs
+  },
+);
+
+AGREED.push(
+  { // The rest of Wednesday's set, in the same pull request, measured against main b11c57ee at the three widths (Claude 1 and Claude 7, 23 Dec):
+    // the Qur'an home and its shared pills and rows, Deactivate on a member's panel, and the grouped admin menu on a laptop.
+    pr: 789,
+    pages: ['grow-quran', 'quran-grow', 'quran-grow-browse', 'quran-grow-circle', 'quran-grow-empty', 'quran-grow-error', 'quran-grow-form', 'quran-grow-long',
+      'quran-check-real', 'quran-reader-settings', 'quran-reader-tracked', 'quran-reader-verses', 'quran-revision-saved',
+      'admin-member-open', 'admin-members', 'admin-members-none',
+      'admin-problems', 'admin-problems-empty', 'admin-problems-error', 'admin-problems-handled', 'admin-problems-long',
+      '1440 admin-families', '1440 admin-free-days', '1440 admin-free-day-error', // the button sits next to its box
+      'member-grow', 'member-quran-revision'], // check.mjs
+    states: ['recitation: ready', 'recitation: playing, word marked', 'recitation: couldn’t play', 'recitation: none for this page', 'recitation: listening settings'], // run.mjs
+    admin: [...['390', '820', '1440'].flatMap((width) => ['Members, one open', 'Members, long name open', 'Problems', 'Problems, handled'].map((name) => `${width} ${name}`)),
+      ...['Extensions', 'Extensions, as an admin', 'Families', 'Free days', 'Free days, remove asked', 'Members', 'Members, no match', 'Missed days, all',
+        'Missed days, donations', 'Missed days, note playing', 'Missed days, overdue', 'Missed days, to confirm', 'Payments, All payments', 'Payments, CSV downloaded',
+        'Payments, Disputes', 'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds', 'Payments, a member open with refund and mark paid',
+        'Payments, as an admin', 'Payments, early-exit fee', 'Payments, no match', 'Payments, with the nightly check', 'Second step, code asked'].map((name) => `1440 ${name}`)], // states/admin.mjs
   },
 );
 
