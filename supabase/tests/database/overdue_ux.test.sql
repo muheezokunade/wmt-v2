@@ -98,15 +98,12 @@ select is(pg_temp.card('0d0e0000-0000-4000-8000-0000000000a2'), 'nothing', 'her 
 select lives_ok($$ select pg_temp.tick('0d0e0000-0000-4000-8000-0000000000c2', '2027-03-11') $$, 'and she can tick there');
 reset role;
 
--- Sent on WhatsApp and waiting for an admin: still blocking (AUD2-03), and the card can say it's waiting.
+-- Sent on WhatsApp and waiting for an admin: nothing is overdue meanwhile (TICKS-WHILE-CHECKED).
 update public.miss_items set status = 'submitted', submitted_at = '2027-03-11 08:20+00', submitted_via = 'whatsapp'
  where member_id = '0d0e0000-0000-4000-8000-0000000000e1' and owner_id = member_id and kind = 'reflection_note';
 select pg_temp.act_as('0d0e0000-0000-4000-8000-0000000000e1');
-select throws_ok($$ select pg_temp.tick('0d0e0000-0000-4000-8000-0000000000c1', '2027-03-11') $$, 'P0001', 'ticking_blocked', 'a WhatsApp note waiting for a check still blocks');
-select results_eq(
-  $$ select kind, status, submitted_via from public.my_overdue_items('0d0e0000-0000-4000-8000-0000000000a1') $$,
-  $$ values ('reflection_note'::text, 'submitted'::text, 'whatsapp'::text) $$,
-  'and the card sees it is waiting for a check');
+select lives_ok($$ select pg_temp.tick('0d0e0000-0000-4000-8000-0000000000c1', '2027-03-11') $$, 'a WhatsApp note waiting for a check doesn''t block');
+select is(pg_temp.card('0d0e0000-0000-4000-8000-0000000000a1'), 'nothing', 'and there is no card');
 reset role;
 
 -- Once an admin confirms it: nothing blocks, nothing shows.

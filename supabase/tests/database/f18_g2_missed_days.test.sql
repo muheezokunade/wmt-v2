@@ -8,6 +8,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(31);
+-- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
+update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';
 
 insert into auth.users (id, email) values
   ('f1820000-0000-4000-8000-0000000000a1', 'f18-g2-a@example.test'),

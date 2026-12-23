@@ -238,9 +238,7 @@ export function Component() {
               <strong>Waiting for admin check</strong>
               <p className={s.help}>
                 You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
-                {it.held ? 'You can keep ticking while your pardon is being decided.'
-                  : overdue ? 'You can tick again once an admin confirms it.'
-                    : `You can tick until ${due}. After that, once an admin confirms it.`}
+                You can keep ticking while an admin checks it.
               </p>
             </div>
             )}

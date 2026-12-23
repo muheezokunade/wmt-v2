@@ -113,7 +113,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           <li><strong>Your buddy sends a 2-minute voice note</strong> by 9am too, to check on you.</li>
           <li><strong>You give ₦5,000 to a charity you choose</strong> and upload the proof within 72 hours. It goes to the charity, not to WMT.</li>
         </ol>
-        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. The same goes for your buddy and their note.</p>
+        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. Only the first missed day asks for voice notes and a donation. The same goes for your buddy and their note.</p>
         <h2>If you need a break</h2>
         <p>
           You get one day off a month, called a leave day. Book it before the day comes. If you missed a day for a good

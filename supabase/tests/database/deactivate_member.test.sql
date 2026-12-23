@@ -5,6 +5,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(64);
+-- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
+update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select ('dea00000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
 create function pg_temp.at(p text) returns void language sql as $$ select set_config('wmt.test_now', p, true) $$;

@@ -150,15 +150,15 @@ describe('D-05c: "I sent it on WhatsApp"', () => {
     expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
   });
 
-  it('keeps Today paused past the deadline until an admin confirms, and not before it', () => {
+  it('never pauses Today while an admin checks it, past the deadline or before it', () => {
     const before = Date.parse('2027-03-11T07:00:00Z');
     const after = Date.parse('2027-03-11T09:00:00Z');
     expect(missCard([item(waiting)], 'Africa/Lagos', before)).toBeNull();
-    expect(missCard([item(waiting)], 'Africa/Lagos', after)).toMatchObject({ text: 'Waiting for an admin to check your WhatsApp voice note. You can tick again once they confirm it.', blocked: true });
+    expect(missCard([item(waiting)], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, held: true })], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, submitted_via: 'app' })], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, status: 'confirmed' })], 'Africa/Lagos', after)).toBeNull();
-    // Something she can act on comes first.
+    // What they still owe does.
     expect(missCard([item(waiting), item({ id: 'i2', kind: 'donation', amount_kobo: 500000 })], 'Africa/Lagos', after)).toMatchObject({ to: '/today/item/i2', blocked: true });
   });
 });

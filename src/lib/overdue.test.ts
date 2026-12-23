@@ -29,11 +29,6 @@ describe('OVERDUE-UX: the card names the item and its due time', () => {
     });
   });
 
-  it('sent on WhatsApp: waiting for an admin, said plainly', () => {
-    expect(overdueCard([item({ status: 'submitted', submitted_via: 'whatsapp' })], tz, true)?.text)
-      .toBe('Your voice note for Thu 17 Dec is waiting for an admin to check it on WhatsApp. You can tick again once they confirm it.');
-  });
-
   it('asked to send it again: the admin’s words', () => {
     expect(overdueCard([item({ note: 'It cut off.' })], tz, true)).toEqual({
       text: 'Your voice note for Thu 17 Dec, due 9:00am Fri 18 Dec: an admin asked you to send it again: It cut off.',
@@ -69,7 +64,6 @@ describe('OVERDUE-UX: the notice after a refused tick names the item', () => {
     expect(blockedNotice([item()])).toBe("A tick wasn't saved: your voice note for Thu 17 Dec is overdue. Ticking is paused until it's done.");
     expect(blockedNotice([fee()])).toBe("A tick wasn't saved: ticking is paused until your membership fee is renewed.");
     expect(blockedNotice([fee({ after_trial: true })])).toBe("A tick wasn't saved: ticking is paused until your membership fee is paid.");
-    expect(blockedNotice([item({ status: 'submitted', submitted_via: 'whatsapp' })])).toBe("A tick wasn't saved: your voice note for Thu 17 Dec is waiting for an admin's check.");
   });
 
   it('if it can’t be read, still says why', () => {

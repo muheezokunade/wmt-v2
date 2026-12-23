@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="Last updated 23 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -73,7 +73,10 @@ export function Component() {
         </li>
         <li>Your first month starts the day you pay or, if you pay before or during your free days, when they end. It then renews on the same date each month. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
         <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
-        <li>Every day on which ticking is blocked, whether by an overdue item or an unpaid fee, counts as a missed day, with its own voice notes and donation.</li>
+        <li>
+          Every day on which ticking is paused, whether by an overdue item or an unpaid fee, counts as a missed day. Only the
+          first missed day asks for voice notes and a donation. The days after it, while ticking is still paused, add nothing more.
+        </li>
         <li>Donations for missed days go to charity, not to WMT.</li>
       </ul>
 
