@@ -35,6 +35,12 @@ import s from './Welcome.module.css';
 
 const STEPS = 6;
 
+/**
+ * Who had ticked "I accept the WMT rules" when they opened the full rulebook, so the tick is there when they come back.
+ * Only while the app stays open: after a reload, or for someone else, the box starts empty.
+ */
+let readingRulesFor: string | null = null;
+
 function Frame({ step, children, onBack, onLater }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void }) {
   const auth = useAuth();
   const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
@@ -157,7 +163,7 @@ export function Component() {
   const [focus, setFocus] = useState<string[]>(kept.focus ?? []);
   const [blockers, setBlockers] = useState<string[]>(kept.blockers ?? []);
   const [plan, setPlan] = useState<string[] | null>(kept.plan ?? null);
-  const [accepted, setAccepted] = useState(false);
+  const [accepted, setAccepted] = useState(readingRulesFor === userId && userId !== null);
   const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
   // MAN-01: set when "I've read it, Bismillah" finishes joining here, so it goes on to the family, not to the read-again page.
@@ -575,7 +581,7 @@ export function Component() {
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
         </label>
-        <Link className={s.rulebook} to="/terms">
+        <Link className={s.rulebook} to="/terms" onClick={() => { readingRulesFor = accepted ? userId : null; }}>
           Read the full rulebook
         </Link>
         <div className={s.spacer} />
@@ -586,6 +592,7 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               await acceptCovenant(space.id);
+              readingRulesFor = null;
               await saveOnboarding(space.id, 6);
             }, 6)
           }
@@ -693,7 +700,8 @@ export function Component() {
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
-      <p className={s.lead}>Meet the people who’ll notice when you go quiet.</p>
+      {/* Nobody to meet yet: "What happens next" says when. */}
+      <p className={s.lead}>{family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
       {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>

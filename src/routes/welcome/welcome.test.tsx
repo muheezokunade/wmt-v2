@@ -479,6 +479,33 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
   });
 
+  it('step 5 keeps the tick while they read the full rulebook', async () => {
+    const user = userEvent.setup();
+    const at5 = { step: 5, focus: [], blockers: [], completed_at: null };
+    const view = open('/welcome/5', at5);
+    const box = async () => (await screen.findByRole('checkbox', { name: /accept the WMT rules/ }, { timeout: 5_000 })) as HTMLInputElement;
+    await user.click(await box());
+    await user.click(screen.getByRole('link', { name: 'Read the full rulebook' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/terms'));
+    await act(async () => { await view.router.navigate(-1); });
+    expect((await box()).checked).toBe(true);
+    expect(onb.acceptCovenant, 'a tick is not the promise').not.toHaveBeenCalled();
+    // Unticked before reading: it comes back unticked.
+    await user.click(await box());
+    await user.click(screen.getByRole('link', { name: 'Read the full rulebook' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/terms'));
+    await act(async () => { await view.router.navigate(-1); });
+    expect((await box()).checked).toBe(false);
+  });
+
+  it('step 6 with no family yet says they will meet them soon, not "Meet the people"', async () => {
+    const agreed = { perSpace: true, at: '2027-03-10T09:30:00Z' };
+    open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, PROFILE, agreed);
+    expect(await screen.findByText('Soon you’ll meet the people who’ll notice when you go quiet.')).toBeTruthy();
+    expect(screen.queryByText(/^Meet the people/)).toBeNull();
+    expect(screen.getByText('Within 24 hours:')).toBeTruthy();
+  });
+
   it('A-02: consent given in another Space still asks here, and is given for this Space', async () => {
     const user = userEvent.setup();
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
