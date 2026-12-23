@@ -15,7 +15,8 @@ insert into auth.users (id, email) select pg_temp.u(n), 'paycheck-' || n || '@ex
 update public.profiles set time_zone = 'Africa/Lagos', first_name = 'Synth' || right(id::text, 1) where id::text like '15a00000-%';
 insert into public.spaces (id, slug, name, created_by) values (pg_temp.sp(), '15a-check', 'Sample Circle', pg_temp.u(0));
 insert into public.space_settings (space_id) values (pg_temp.sp());
-insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) values ('15a00000-0000-4000-8000-0000000000d1', pg_temp.sp(), 'Monthly', 500000, 7);
+-- No free days here: with them, paying before the first check-in would renew after those (FREE-DAYS), not on 1 February.
+insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) values ('15a00000-0000-4000-8000-0000000000d1', pg_temp.sp(), 'Monthly', 500000, 0);
 
 -- 0 owns it. 1 plain, 2 paused, 3 refunded, 4 deactivated, 5 removed, 6 left, 7 card refused, 8 pays by hand.
 select pg_temp.at('2027-01-01 08:00+00');

@@ -3,16 +3,16 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(32);
+select plan(48);
 
 select set_config('wmt.test_now', '2027-03-01 08:00+00', true);
 create function pg_temp.u(n integer) returns uuid language sql as $$ select ('0fd00000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.sp() returns uuid language sql as $$ select '0fd00000-0000-4000-8000-0000000000a1'::uuid $$;
-insert into auth.users (id, email) select pg_temp.u(n), 'fd-' || n || '@example.test' from generate_series(0, 13) n;
+insert into auth.users (id, email) select pg_temp.u(n), 'fd-' || n || '@example.test' from generate_series(0, 20) n;
 insert into public.spaces (id, slug, name) values (pg_temp.sp(), 'free-days', 'Free days');
 insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) values ('0fd00000-0000-4000-8000-0000000000b1', pg_temp.sp(), 'Monthly', 500000, 10);
 insert into public.space_settings (space_id, salah_built_in, membership_fee_kobo, trial_days) values (pg_temp.sp(), true, 500000, 10);
-insert into public.memberships (space_id, user_id, role) select pg_temp.sp(), pg_temp.u(n), case when n = 0 then 'owner' else 'member' end::public.space_role from generate_series(0, 13) n;
+insert into public.memberships (space_id, user_id, role) select pg_temp.sp(), pg_temp.u(n), case when n = 0 then 'owner' else 'member' end::public.space_role from generate_series(0, 20) n;
 
 create function pg_temp.at(p_now text) returns void language sql as $$ select set_config('wmt.test_now', p_now, true) $$;
 create function pg_temp.sub(n integer) returns public.subscriptions language sql as $$
@@ -131,8 +131,59 @@ select is((pg_temp.sub(13)).status::text, 'past_due', 'a trial that closed befor
 select public.apply_payment_success((select reference from slow), jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
   'channel', 'bank_transfer', 'paid_at', '2027-03-11T09:00:00Z', 'id', 4900000001));
 select is(pg_temp.period(13), (select array[ends, ends + interval '1 month', ends + interval '1 month'] from e), 'paid on the last day and confirmed later: the free days are kept');
+insert into public.subscriptions (space_id, user_id, plan_id, status, ended_at, created_at) values (pg_temp.sp(), pg_temp.u(12), '0fd00000-0000-4000-8000-0000000000b1', 'ended', '2027-01-01', '2020-01-01');
 select pg_temp.pay(12);
-select is(pg_temp.period(12), array['2027-03-14 09:00+00', '2027-04-14 09:00+00', '2027-04-14 09:00+00']::timestamptz[], 'and so is someone who never had a trial');
+select is(pg_temp.period(12), array['2027-03-14 09:00+00', '2027-04-14 09:00+00', '2027-04-14 09:00+00']::timestamptz[], 'and so is someone who comes back after an old membership');
+
+-- Paying before the first check-in (Claude 6, 23 Dec) ----------------------------------------------------------------
+create function pg_temp.tick(n integer, p_day date) returns void language sql as $$
+  insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  select t.space_id, t.id, t.owner_id, p_day, true, private.rules_now(), gen_random_uuid()
+    from public.tasks t where t.owner_id = pg_temp.u(n) and t.builtin = 'fajr' and t.effective_to is null $$;
+create function pg_temp.lock(d date) returns timestamptz language sql as $$ select private.lock_at(pg_temp.sp(), pg_temp.u(14), d) $$;
+create function pg_temp.month(d date) returns timestamptz[] language sql as $$ select array[pg_temp.lock(d), pg_temp.lock(d) + interval '1 month', pg_temp.lock(d) + interval '1 month'] $$;
+
+select pg_temp.at('2027-03-02 09:00+00');
+select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.u(14), 'role', 'authenticated')::text, true);
+select is(public.my_free_days(pg_temp.sp()), pg_temp.lock('2027-03-11'), 'Membership says when a newcomer''s free days would end');
+select pg_temp.pay(n) from unnest(array[14, 15, 16, 17, 20]) n;
+select is(pg_temp.period(14), pg_temp.month('2027-03-11'), 'paid before the first check-in: the month starts after 10 free days');
+select is((pg_temp.sub(14)).free_until, pg_temp.lock('2027-03-11'), 'and the free days are kept');
+select is(public.my_free_days(pg_temp.sp()), null, 'once paid, there is nothing more to offer');
+select pg_temp.tick(14, '2027-03-02');
+select is(pg_temp.period(14), pg_temp.month('2027-03-11'), 'a first check-in the same day changes nothing');
+
+select pg_temp.at('2027-03-05 09:00+00');
+select pg_temp.tick(15, '2027-03-05');
+select is(pg_temp.period(15), pg_temp.month('2027-03-14'), 'a first check-in three days later moves the free days and the month on by three');
+select results_eq($$ select i.period_start, i.period_end from public.invoices i join public.payments p on p.invoice_id = i.id where p.user_id = pg_temp.u(15) $$,
+  $$ select (pg_temp.month('2027-03-14'))[1], (pg_temp.month('2027-03-14'))[2] $$, 'and the invoice with it');
+select pg_temp.at('2027-03-06 09:00+00');
+select pg_temp.tick(15, '2027-03-06');
+select is(pg_temp.period(15), pg_temp.month('2027-03-14'), 'the next check-in moves nothing');
+
+select public.apply_payment_reversal((select reference from public.payments where user_id = pg_temp.u(16)), 'refund', 500000, 94);
+select pg_temp.tick(16, '2027-03-06');
+select results_eq($$ select status::text, trial_ends_at, current_period_end from pg_temp.sub(16) $$, $$ select 'trialing', pg_temp.lock('2027-03-15'), null::timestamptz $$,
+  'refunded before the first check-in: an ordinary free trial, 10 days from it');
+
+select pg_temp.at('2027-03-20 09:00+00');
+select pg_temp.tick(17, '2027-03-20');
+select is(pg_temp.period(17), pg_temp.month('2027-03-29'), 'a first check-in once the paid month has begun still gives the 10 days, and the whole month after them');
+select is((pg_temp.sub(17)).status::text, 'active', 'and they are never out of the group in between');
+
+select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.u(0), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+select public.admin_mark_membership_paid(pg_temp.sp(), pg_temp.u(18), 'transfer-fd-18', 500000);
+select is(pg_temp.period(18), pg_temp.month('2027-03-29'), 'a transfer the owner records before the first check-in keeps them too');
+insert into migration.id_map (old_table, old_id, new_id) values ('users', 'fd-19', pg_temp.u(19));
+select pg_temp.pay(19);
+select is(pg_temp.period(19), array['2027-03-20 09:00+00', '2027-04-20 09:00+00', '2027-04-20 09:00+00']::timestamptz[], 'someone moved here from before gets no free days, as at a check-in');
+
+select pg_temp.at('2027-04-10 09:00+00');
+select pg_temp.pay(20);
+select pg_temp.at('2027-04-20 09:00+00');
+select pg_temp.tick(20, '2027-04-20');
+select is(pg_temp.period(20), (select array[d[2], d[2] + interval '1 month', d[2] + interval '1 month'] from pg_temp.month('2027-03-11') d), 'a first check-in in the second paid month changes no date');
 
 -- A renewal ----------------------------------------------------------------------------------------------------------
 select pg_temp.at('2027-04-08 09:00+00');
@@ -143,6 +194,6 @@ select is((private.exit_quote(pg_temp.sp(), pg_temp.u(1)) ->> 'days_remaining'):
 
 -- Nobody can call or read what is private ------------------------------------------------------------------------------------------
 select ok(not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'), f || ' is private')
-  from unnest(array['private.trial_end(public.subscriptions)', 'private.refund_returns_trial()', 'private.exit_quote(uuid, uuid)']) f;
+  from unnest(array['private.trial_end(public.subscriptions)', 'private.refund_returns_trial()', 'private.exit_quote(uuid, uuid)', 'private.newcomer_free_until(uuid, uuid)', 'private.start_kept_free_days(uuid, uuid, date)']) f;
 select * from finish();
 rollback;
