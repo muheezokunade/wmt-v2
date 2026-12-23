@@ -113,8 +113,8 @@ $n$  -- TRUE-REMINDERS: the last day to pay, after free days or a renewal that d
     perform private.queue_notification(s.space_id, s.user_id, 'system', 'Last day to pay',
       'Pay ' || private.money_text(s.amount_kobo, s.currency) || ' from Membership by '
         || lower(to_char(s.grace_ends_at at time zone s.tz, 'FMHH12am'))
-        || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then ' today' else ' tomorrow' end
-        || '. If not, that day is missed and ticking is paused until you pay.',
+        || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then ' today. If not, today' else ' tomorrow. If not, that day' end
+        || ' is missed and ticking is paused until you pay.',
       '/you/membership', 'grace-last:' || s.id || ':' || s.grace_ends_at::date, true);
   end loop;
   return v_count;

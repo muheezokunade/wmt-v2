@@ -158,7 +158,7 @@ select is(pg_temp.told(6, 'trial-ended:%'), 'Your free trial has ended | Pay ₦
 select pg_temp.at('2027-04-18 21:10+00'); select private.trial_payments();
 select is(pg_temp.told(6, 'grace-last:%'), null, 'the evening before the last day: nothing yet');
 select pg_temp.at('2027-04-19 08:10+00'); select private.trial_payments(); select private.trial_payments();
-select is(pg_temp.told(6, 'grace-last:%'), 'Last day to pay | Pay ₦5,000 from Membership by 11pm today. If not, that day is missed and ticking is paused until you pay.', 'the last morning: once');
+select is(pg_temp.told(6, 'grace-last:%'), 'Last day to pay | Pay ₦5,000 from Membership by 11pm today. If not, today is missed and ticking is paused until you pay.', 'the last morning: once');
 select pg_temp.at('2027-04-20 05:00+00');
 select is((select line || ' ' || url from private.paused_line(pg_temp.s(), pg_temp.u(6), private.rules_now())), 'Pay ₦5,000 from Membership to tick again. /you/membership', 'paused for the fee: says to pay');
 
