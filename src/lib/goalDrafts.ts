@@ -42,7 +42,9 @@ export function dropGoalDraft(key: string): void {
 /** What was kept for a new goal, for the month being added now: begun on the 31st and finished on the 1st, it's the new month's. */
 export function keptNewGoal(key: string, month: string): GoalDraft | null {
   const kept = read()[key]?.draft;
-  return kept && Array.isArray(kept.actions) ? { ...kept, month } : null;
+  if (!kept || !Array.isArray(kept.actions)) return null;
+  // OWN-IDS: for another month it's another goal, even if this one did reach us.
+  return kept.month === month ? kept : { ...kept, month, new_id: undefined };
 }
 export function keptGoalEdit(key: string, saved: Goal): GoalDraft | null {
   const kept = read()[key];

@@ -78,8 +78,26 @@ it('saving it lets it go; a save that fails keeps it', async () => {
   vi.mocked(goals.saveGoal).mockResolvedValueOnce('g9');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   await waitFor(() => expect(screen.queryByLabelText('Your goal')).toBeNull());
+  // OWN-IDS: it's the same goal, even after the app was closed, so what did reach us isn't saved twice.
+  const [first, second] = vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].new_id);
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second).toBe(first);
   visit('/goals/new');
   expect((await title()).value).toBe('');
+});
+
+it('one that did reach us is not offered again: the page is empty for another', async () => {
+  const user = visit('/goals/new');
+  await user.type(await title(), 'Walk every day');
+  await user.type(screen.getByLabelText('Target number'), '30');
+  await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('network'));
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  await screen.findByText('No connection. Check your internet and try again.');
+  visit('/goals/new', { goal: { ...GOAL, id: vi.mocked(goals.saveGoal).mock.calls[0]![1].new_id!, title: 'Walk every day' } });
+  await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>('Your goal').value).toBe(''));
+  expect(screen.queryByText(KEPT)).toBeNull();
 });
 
 it('begun on the 31st and finished on the 1st, it goes in the new month', async () => {

@@ -38,6 +38,7 @@ import {
   type Action,
   type Goal,
   type GoalDraft,
+  withOwnId,
 } from '../../lib/goals';
 import s from './Goals.module.css';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
@@ -134,7 +135,7 @@ export function Component() {
     finished.current = true;
     if (keepAs) dropGoalDraft(keepAs);
   };
-  function startAgain() {
+  function empty() {
     changed.current = false;
     if (keepAs) dropGoalDraft(keepAs);
     setRestored(false);
@@ -143,8 +144,17 @@ export function Component() {
     setTapped(false);
     setOpenAction(id ? null : 0);
     setDraft(existing ? { ...existing, actions: existing.actions.map((a) => ({ ...a })) } : blank());
+  }
+  function startAgain() {
+    empty();
     heading.current?.focus(); // the button they tapped has gone
   }
+  // OWN-IDS: what was kept did reach us, though its answer was lost. It's in their goals, so this page is for another one.
+  const arrived = before !== null && written === before && Boolean(goals.data?.some((g) => g.id === before.new_id));
+  useEffect(() => {
+    if (arrived) empty();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the goals load
+  }, [arrived]);
 
   if (id && !written) {
     return (
@@ -229,7 +239,12 @@ export function Component() {
         }
         await addGoalActions(draft.id!, added);
       }
-      else await saveGoal(space.id, draft, auth.user?.id);
+      else {
+        // OWN-IDS: kept with what they typed, so it's still the same goal after they close the app and come back.
+        const own = withOwnId(draft);
+        setDraft(own);
+        await saveGoal(space.id, own);
+      }
       forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
