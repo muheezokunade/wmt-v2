@@ -36,8 +36,11 @@ export const sameGoal = (a: GoalDraft, b: GoalDraft) => typed(a) === typed(b);
 const read = () => readKept() as Record<string, Kept>;
 const write = writeKept;
 
+/** Without what a later version added to the row: a draft kept before an update is still theirs after it. */
+const asSaved = (goal: Goal) => JSON.stringify({ ...goal, kept_from: undefined });
+
 export function keepGoalDraft(key: string, draft: GoalDraft, from?: Goal): void {
-  write({ ...read(), [key]: from ? { draft, from: JSON.stringify(from) } : { draft } });
+  write({ ...read(), [key]: from ? { draft, from: asSaved(from) } : { draft } });
 }
 export function dropGoalDraft(key: string): void {
   const { [key]: gone, ...rest } = read();
@@ -51,7 +54,7 @@ export function keptNewGoal(key: string, month: string): GoalDraft | null {
 export function keptGoalEdit(key: string, saved: Goal): GoalDraft | null {
   const kept = read()[key];
   if (!kept || !Array.isArray(kept.draft?.actions)) return null;
-  if (kept.from === JSON.stringify(saved)) return kept.draft;
+  if (kept.from === asSaved(saved)) return kept.draft;
   dropGoalDraft(key);
   return null;
 }

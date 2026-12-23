@@ -76,6 +76,7 @@ export function Component() {
   const [draft, setDraft] = useState<Action | null>(null);
   const [reason, setReason] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoBox, setPhotoBox] = useState(0); // a new box, so the same photo can be chosen again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -112,6 +113,7 @@ export function Component() {
       setNotice('Sent. An admin will look at it, and you’ll see the answer here.');
       setReason('');
       setPhoto(null);
+      setPhotoBox((n) => n + 1);
       setDraft(null);
     } catch (err) {
       setError(changeMessage(err));
@@ -183,11 +185,18 @@ export function Component() {
               At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
             </p>
 
-            <label className={s.h2} htmlFor="change-photo" style={{ display: 'block' }}>
-              Photo <span className={g.optional}>(optional)</span>
-            </label>
-            <input id="change-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-              aria-describedby="change-photo-help" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+            {/* As on Ask for a pause: the whole button opens the picker, and the photo they chose is named. */}
+            <h2 className={s.h2}>Photo <span className={g.optional}>(optional)</span></h2>
+            <div className={s.fileRow}>
+              <label className={s.fileButton}>
+                {photo ? 'Change the photo' : 'Add a photo'}
+                <input key={photoBox} className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+                  aria-label={photo ? 'Change the photo' : 'Add a photo (optional)'} aria-describedby="change-photo-help" disabled={busy}
+                  onChange={(e) => { const file = e.target.files?.[0]; if (file) setPhoto(file); }} />
+              </label>
+              {photo && <span role="status">{photo.name}</span>}
+              {photo && <button type="button" className={s.link} disabled={busy} onClick={() => { setPhoto(null); setPhotoBox((n) => n + 1); }}>Remove</button>}
+            </div>
             <p id="change-photo-help" className={s.help}>A letter or a rota, if it helps. Only admins see it.</p>
 
             <p className={s.notice}>{CHANGE_PENDING_LINE}</p>

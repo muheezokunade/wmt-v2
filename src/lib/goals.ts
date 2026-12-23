@@ -74,11 +74,13 @@ export type Goal = {
   target_unit: string;
   position: number;
   dropped_from: string | null;
+  /** The goal of the month before that this one carries on. */
+  kept_from?: string | null;
   /** Each action's latest version. */
   actions: Action[];
 };
 
-export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from'> & { id?: string };
+export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'kept_from'> & { id?: string };
 
 // Dates -----------------------------------------------------------------------------------
 
@@ -303,7 +305,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const db = supabase();
   const { data: goals, error } = await db
     .from('goals')
-    .select('id, month, pillar, title, why, target_value, target_unit, position, dropped_from')
+    .select('id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from')
     .eq('space_id', spaceId)
     .eq('owner_id', userId)
     .eq('month', month)
@@ -388,10 +390,10 @@ export function monthPercent(goals: Goal[], ticks: Map<string, number>): number 
   return Math.floor(goals.reduce((sum, g) => sum + goalPercent(ticks.get(g.id) ?? 0, g.target_value), 0) / goals.length);
 }
 
-export function useGoals(spaceId: string | null, userId: string | null, month: string) {
+export function useGoals(spaceId: string | null, userId: string | null, month: string, wanted = true) {
   return useQuery({
     queryKey: goalsKey(spaceId ?? '', userId ?? '', month),
-    enabled: Boolean(spaceId && userId),
+    enabled: Boolean(spaceId && userId) && wanted,
     queryFn: () => fetchGoals(spaceId as string, userId as string, month),
   });
 }

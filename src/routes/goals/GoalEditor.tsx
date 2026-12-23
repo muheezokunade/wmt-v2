@@ -82,7 +82,9 @@ export function Component() {
   const today = new Date();
   // A new goal with no month in its address: on the month's last day it's for the next, as its actions start tomorrow.
   // WELCOME-KEEPS: "Write my own" on step 4 of the welcome comes back to step 4, however they leave.
-  const out = params.get('from') === 'welcome' ? '/welcome/4' : '/goals';
+  // PLAN-KEEPS: a goal added from Plan the month goes back to the plan, which still has to be confirmed.
+  const from = params.get('from');
+  const out = from === 'welcome' ? '/welcome/4' : from === 'plan' ? '/goals/plan' : '/goals';
   const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
@@ -192,9 +194,16 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
+  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : draftProblems(d));
   const update = (patch: Partial<GoalDraft>) => {
     changed.current = true;
-    setDraft({ ...draft, ...patch });
+    const next = { ...draft, ...patch };
+    // What they've just put right stops being red at once, not at the next Save.
+    if (problems.length) {
+      const was = problemsIn(draft), still = problemsIn(next);
+      setProblems((all) => all.filter((p) => !was.includes(p) || still.includes(p)));
+    }
+    setDraft(next);
   };
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
@@ -212,7 +221,7 @@ export function Component() {
 
   async function onSave() {
     if (!draft || !(change.allowed || adding)) return;
-    const found = adding ? actionProblems(added) : draftProblems(draft);
+    const found = problemsIn(draft);
     setProblems(found);
     setBadAction(null);
     if (found.length) {

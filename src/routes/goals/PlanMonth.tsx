@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { useMyDay } from '../../lib/today';
+import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
 import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -46,7 +48,15 @@ export function Component() {
   const goals = useGoals(space.id, auth.user?.id ?? null, thisMonth);
   const nextGoals = useGoals(space.id, auth.user?.id ?? null, next);
   const [showTemplates, setShowTemplates] = useState(false);
-  const [choice, setChoice] = useState<Record<string, PlanDecision>>({});
+  // PLAN-KEEPS: what they chose stays until they confirm it, so "Add a new goal" and back loses nothing.
+  const userId = auth.user?.id ?? null;
+  const [written, setWritten] = useState<PlanDraft>(() => keptPlan(userId, space.id, next));
+  const plan = written.month === next ? written : keptPlan(userId, space.id, next); // noon on the 1st can pass while it's open
+  const choose = (id: string, decision: PlanDecision) => {
+    const now = { ...plan, choice: { ...plan.choice, [id]: decision } };
+    setWritten(now);
+    keepPlan(userId, space.id, now);
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +64,14 @@ export function Component() {
   const pct = goals.data && progress.data ? monthPercent(goals.data, progress.data) : null;
 
   const list = goals.data ?? [];
-  const pick = (id: string) => choice[id] ?? 'keep';
+  // Already confirmed: a goal with no copy in the new month was dropped, and still shows so. Copies the job made at noon
+  // (`plan_carried`) aren't a plan yet, so until they confirm, everything starts on Keep.
+  const copied = new Set((nextGoals.data ?? []).flatMap((g) => (g.kept_from ? [g.kept_from] : [])));
+  const day = useMyDay(space.id, win.open && copied.size ? userId : null);
+  const confirmed = plan.confirmed || Boolean(copied.size && day.data && !day.data.plan_carried);
+  // An old copy of the new month would show a kept goal as dropped, so nothing can be chosen until it's read again.
+  const reading = !nextGoals.data || nextGoals.isError || Boolean(win.open && copied.size && day.isLoading);
+  const pick = (id: string): PlanDecision => plan.choice[id] ?? (confirmed && !copied.has(id) ? 'drop' : 'keep');
   const counts = { keep: 0, change: 0, drop: 0 };
   for (const g of list) counts[pick(g.id)] += 1;
   const isTomorrow = nextFirst.toDateString() === tomorrowOf(today).toDateString();
@@ -65,10 +82,11 @@ export function Component() {
     setError(null);
     try {
       const decisions = list.map((g) => ({ goal_id: g.id, decision: pick(g.id) }));
-      const copied = await confirmMonthPlan(space.id, next, decisions);
-      await queryClient.invalidateQueries({ queryKey: ['goals'] });
+      const copies = await confirmMonthPlan(space.id, next, decisions);
+      keepPlan(userId, space.id, { month: next, choice: {}, confirmed: true });
+      await Promise.all([['goals'], ['my-day']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       const firstChange = list.find((g) => pick(g.id) === 'change');
-      const changedId = firstChange ? copied[firstChange.id] : undefined;
+      const changedId = firstChange ? copies[firstChange.id] : undefined;
       navigate(changedId ? `/goals/${changedId}/edit?month=${next}` : '/goals', { replace: true });
     } catch (err) {
       setError(
@@ -102,8 +120,8 @@ export function Component() {
           <h2>Your {monthName(thisMonth)} goals</h2>
         </div>
         {goals.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {notLoaded(goals) && <LoadError what={`your ${monthName(thisMonth)} goals`} reads={[goals]} />}
-        {goals.data && list.length === 0 && <p className={s.empty}>No goals this month. Start {monthName(next)} with a new one.</p>}
+        {(notLoaded(goals) || nextGoals.isError) && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[goals, nextGoals]} />}
+        {goals.data && list.length === 0 && <p className={s.empty}>No goals in {monthName(thisMonth)}. Start {monthName(next)} with a new one.</p>}
         {list.map((g) => (
           <div key={g.id} className={s.planGoal}>
             <div className={s.planTitle}>
@@ -111,7 +129,7 @@ export function Component() {
               <span>{g.title}</span>
               {progress.data && <span className={s.planPct}>{goalPercent(progress.data.get(g.id) ?? 0, g.target_value)}%</span>}
             </div>
-            {win.open && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
+            {win.open && !reading && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
                 // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
                 <label key={c.id} className={s.choiceBox}>
@@ -121,7 +139,7 @@ export function Component() {
                     className={s.choiceInput}
                     checked={pick(g.id) === c.id}
                     disabled={!win.open}
-                    onChange={() => setChoice({ ...choice, [g.id]: c.id })}
+                    onChange={() => choose(g.id, c.id)}
                   />
                   <span className={s.choice}>{c.label}</span>
                 </label>
@@ -144,7 +162,7 @@ export function Component() {
         {showTemplates && (
           <div className={s.templates}>
             {GOAL_TEMPLATES.map((tpl) => (
-              <Link key={tpl.key} to={`/goals/new?month=${next}&template=${tpl.key}`} className={s.template}>
+              <Link key={tpl.key} to={`/goals/new?month=${next}&from=plan&template=${tpl.key}`} className={s.template}>
                 <span className={`${s.dot} ${s[tpl.pillar]}`} aria-hidden="true" />
                 <span className={s.goalText}>
                   <span className={s.goalTitle}>{tpl.title}</span>
@@ -154,7 +172,7 @@ export function Component() {
                 </span>
               </Link>
             ))}
-            <Link to={`/goals/new?month=${next}`} className={s.template}>
+            <Link to={`/goals/new?month=${next}&from=plan`} className={s.template}>
               <span className={s.goalText}>
                 <span className={s.goalTitle}>Write my own</span>
               </span>
@@ -162,7 +180,7 @@ export function Component() {
           </div>
         )}
 
-        {win.open && list.length > 0 && (
+        {win.open && !reading && list.length > 0 && (
           <p className={s.summary}>
             {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
           </p>
@@ -172,9 +190,10 @@ export function Component() {
             {error}
           </p>
         )}
-        {win.open && (
+        {/* With no goals last month there's nothing to keep or drop: a new one is saved on its own page. */}
+        {win.open && !(goals.data && list.length === 0) && (
           <div className={s.save}>
-            <Button block onClick={() => void onConfirm()} disabled={busy || !goals.data}>
+            <Button block onClick={() => void onConfirm()} disabled={busy || !goals.data || reading}>
               {busy ? 'Saving…' : `Confirm ${monthName(next)} plan`}
             </Button>
           </div>
