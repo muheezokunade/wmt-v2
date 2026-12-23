@@ -1,3 +1,4 @@
+import { membershipLabel, type AdminMember } from '../../lib/adminMembers';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,37 @@ const PaymentsScreen = (props: Parameters<typeof Screen>[0]) => <MemoryRouter><S
 const item = (text: string) => screen.getByText(text).closest('li')!;
 
 afterEach(cleanup);
+
+describe('NO-EXIT-CHARGE: what an admin sees agrees with the member’s own page', () => {
+  const NOW = Date.parse('2026-12-23T10:00:00Z');
+  const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
+  const person = { ...samplePayments.members[0]!, id: 'p1', name: 'Sample', membership: 'active', subscription: 'active', paid_until: '2099-01-12T09:00:00Z', next_payment: '2099-01-12T09:00:00Z' };
+  const show = async (over: object, exits: typeof samplePayments.exits = []) => {
+    render(<PaymentsScreen data={{ members: [{ ...person, ...over }], payments: [], exits }} owner actions={actions} onExport={vi.fn()} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Sample/ }));
+    return screen.getByRole('region', { name: 'Sample payments' }).textContent!;
+  };
+  it('gives the last paid day, and says nothing about a charge for leaving', async () => {
+    const panel = await show({}, [{ ...samplePayments.exits[0]!, user: 'p1', amount: 0, voice_notes: 0 }]);
+    expect(panel).toContain('Paid up to 11 Jan 2099');
+    expect(panel).toContain('Next payment 12 Jan 2099');
+    expect(panel).not.toMatch(/exit/i);
+  });
+  it('still shows a charge from before leaving was free', async () => {
+    expect(await show({}, [{ ...samplePayments.exits[0]!, user: 'p1' }])).toContain('Early-exit charges');
+  });
+  it('gives no paid date once the membership has ended, as when they become an admin', async () => {
+    const panel = await show({ subscription: 'ended' });
+    expect(panel).toContain('No paid plan');
+    expect(panel).not.toMatch(/2099/);
+  });
+  it('a member who cancelled keeps their access until its last day in Members, then it says ended', () => {
+    const m = (over: object) => membershipLabel({ subscription_status: 'cancelled', current_period_end: null, trial_ends_at: null, ...over } as unknown as AdminMember, NOW);
+    expect(m({ trial_ends_at: '2026-12-30T12:00:00Z' })).toEqual({ short: 'CANCELLED', long: 'Cancelled · access until 30 Dec' });
+    expect(m({ trial_ends_at: '2026-12-01T12:00:00Z', current_period_end: '2027-01-12T09:00:00Z' }).long).toBe('Cancelled · access until 11 Jan');
+    expect(m({ current_period_end: '2026-12-20T09:00:00Z' }).long).toBe('Membership ended');
+  });
+});
 
 it('allows only the owner to mark a membership paid', async () => {
   const mark = vi.fn(async () => undefined);
@@ -118,8 +150,10 @@ describe('M-62: who needs attention', () => {
   it('says the status, and the date that matters', () => {
     expect(at({ subscription: 'blocked' })).toEqual(['Blocked', 'bad', 'Due since 12-20']);
     expect(at({ subscription: 'past_due', paid_until: null })).toEqual(['Past due', 'warn', 'First payment due']);
-    expect(at({ subscription: 'active', paid_until: '2027-01-21' })).toEqual(['Paid', 'ok', 'Paid until 01-21']);
+    expect(at({ subscription: 'active', paid_until: '2027-01-21' })).toEqual(['Paid', 'ok', 'Paid up to 01-20']);
     expect(at({ subscription: 'active', next_payment: '2026-12-28' })).toEqual(['Paid', 'ok', 'Has until 12-28 to pay']);
+    expect(at({ subscription: 'cancelled', paid_until: '2027-01-21' })).toEqual(['Cancelled', 'quiet', 'Access until 01-20']);
+    expect(at({ subscription: 'cancelled', paid_until: '2026-12-22T20:00:00Z' })).toEqual(['Cancelled', 'quiet', 'Access until 12-22']);
     expect(at({ subscription: 'trialing', paid_until: null })).toEqual(['Trial', 'quiet', '']);
     expect(at({ subscription: null, paid_until: null })).toEqual(['No paid plan', 'quiet', '']);
     expect(at({ membership: 'left', subscription: 'blocked' })).toEqual(['Left', 'quiet', '']);

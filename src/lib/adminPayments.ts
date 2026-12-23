@@ -120,7 +120,7 @@ export function adminPaymentsCsv(data: AdminPayments) {
       payment.after_cancel ? 'yes' : null,
     ]);
   }
-  for (const exit of data.exits) {
+  for (const exit of oldExitCharges(data.exits)) {
     const member = members.get(exit.user);
     rows.push([
       'Early-exit fee', member?.name ?? null, exit.user, member?.membership ?? null, null, null,
@@ -247,6 +247,15 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   return [...items.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent));
 }
 
+/** The last paid day, as the member's own page says it ("Paid up to"). Never a day that has passed while they still have access. */
+export function paidTo(until: string, now = Date.now()): string {
+  const end = Date.parse(until);
+  return new Date(end > now ? Math.max(end - 86_400_000, now) : end - 86_400_000).toISOString();
+}
+
+/** NO-EXIT-CHARGE: leaving is free. Only a charge from before that, or notes still owed, is worth showing. */
+export const oldExitCharges = <T extends { amount: number; voice_notes: number }>(exits: T[]) => exits.filter((e) => e.amount > 0 || e.voice_notes > 0);
+
 export type MemberStanding = { word: string; tone: 'bad' | 'warn' | 'ok' | 'quiet'; fact: string; rank: number };
 
 /** A member's line in the list: the status, how it's coloured, the date that matters, and where it sorts. */
@@ -256,10 +265,10 @@ export function memberStanding(member: PaymentMember, date: (iso: string) => str
   switch (member.subscription) {
     case 'blocked': return { word: 'Blocked', tone: 'bad', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 0 };
     case 'past_due': return { word: 'Past due', tone: 'warn', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 1 };
-    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(until)}` : '', rank: 2 };
+    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(paidTo(until, now))}` : '', rank: 2 };
     case 'active': return { word: 'Paid', tone: 'ok', rank: 3,
-      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid until ${date(until)}` : '' };
+      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid up to ${date(paidTo(until, now))}` : '' };
     case null: case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
-    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid until ${date(until)}` : '', rank: 3 };
+    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid up to ${date(paidTo(until, now))}` : '', rank: 3 };
   }
 }
