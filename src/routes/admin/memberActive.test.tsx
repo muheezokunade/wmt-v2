@@ -153,6 +153,8 @@ describe('DEACTIVATE: what the member sees', () => {
     vi.mocked(deactivate.useInactiveSpaces).mockReturnValue({ isLoading: false, data: [{ id: 's', slug: 'wmt', name: 'We Move Tomorrow' }], refetch: vi.fn() } as never);
     renderApp('/you/delete', { spaces: [] });
     expect(await screen.findByLabelText('Type DELETE to confirm')).toBeTruthy();
+    // They have no group open, so nothing is counted; the page still says all that goes.
+    expect(screen.getByText('Every tick, review and plan')).toBeTruthy();
   });
 
   it('someone who was never in a group still gets the usual screen', async () => {
