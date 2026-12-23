@@ -109,13 +109,22 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all', { familyId: FAMILY.id, me: TEST_USER.id, newest: '2027-03-11T08:00:00Z' });
+    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all', expect.any(String));
     // HOURLY-LIMIT: the 61st in an hour is refused, says why, and keeps what was typed.
     vi.mocked(familySpace.postFamilyMessage).mockRejectedValueOnce(new Error('too_many'));
     await user.type(screen.getByLabelText('Message to your family'), 'And again');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('That’s a lot in one hour. Try again a little later.')).toBeTruthy();
     expect((screen.getByLabelText('Message to your family') as HTMLTextAreaElement).value).toBe('And again');
+    // OWN-IDS: sent again it's the same message; other words, or the same words after it went, are another.
+    const ids = () => vi.mocked(familySpace.postFamilyMessage).mock.calls.map((c) => c[2]);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect((screen.getByLabelText('Message to your family') as HTMLTextAreaElement).value).toBe(''));
+    await user.type(screen.getByLabelText('Message to your family'), 'And again');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(ids()).toHaveLength(4));
+    expect(ids()[2]).toBe(ids()[1]);
+    expect(new Set(ids()).size).toBe(3);
   });
 
   it("opens for the staging owner's shape: three members, a support pair but no buddy (Reviewer, 12 Dec)", async () => {
