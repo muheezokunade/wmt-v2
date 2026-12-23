@@ -1,37 +1,37 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
-import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { needsYou, useAdminCounts } from '../../lib/adminPages';
-import home from '../admin/Home.module.css';
-import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, HoldButton, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { NO_BUDDY, buddyLine } from '../../lib/buddy';
+import { myBuddy as buddyInDay } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
-import { useWaitingPauseRequests } from '../../lib/pauseRequests';
-import { useWaitingActionRequests } from '../../lib/actionRequests';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
+import { useMyCertificates } from '../../lib/certificates';
 import { useCanCreateSpace } from '../../lib/createSpace';
-import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
-import { runsWmt, usePlatformConsoleOpen } from '../../lib/platform';
-import { WMT_SLUG } from '../../lib/seasonSignups';
+import { useLeaveLeft } from '../../lib/grace';
+import { useMembershipNow } from '../../lib/membership';
 import { useMyFriends } from '../../lib/friends';
-import { count, useShop } from '../../lib/shop';
-import { liveXp, mondayOf, score, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
+import { useShop } from '../../lib/shop';
+import { liveXp, score, useMustRule, useMyDay, useMyLastDays, type MyDay } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
+import { buddyToday, lastSevenDays, lastSevenLine, leaveFact, medalsFact, membershipFact } from '../../lib/youFacts';
+import { Icon, MenuGroup, MenuRow } from '../you/YouMenu';
+import m from '../you/YouMenu.module.css';
 import s from '../you/You.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
+const coinsLine = (n: number) => `${fmt(n)} ${n === 1 ? 'coin' : 'coins'}`;
 
 /**
- * You (07 C18; canvas You): profile with streak, belt and XP; this week; belt journey; rows;
- * sign out. Streak, XP and this week come from the day engine (D-03) through my_day (D-02).
- * Medals and certificates share one row (SHOW-REWARDS); the medal case shows once VITE_MEDALS is on.
+ * You (07 C18; YOU-LOOK, the canvas Muheez approved on 22 Dec): profile with streak, XP and belt; the last 7 days; the
+ * belt journey; the buddy's card; three short groups of rows, each leading with its live fact; the admin tools; sign out.
+ * Streak, XP and the days come from the day engine (D-03) through my_day (D-02).
  */
 export function Component() {
   const unread = useUnreadCount();
@@ -46,14 +46,7 @@ export function Component() {
   const myBuddy = family.data && auth.user ? buddyOf(family.data, auth.user.id) : null;
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
-  // PAUSE-REQUEST: how many pause requests wait for an admin.
-  // CHANGE-REQUEST: and change or delete requests, in the same Requests list.
-  const waitingPauses = (useWaitingPauseRequests(space.id, isAdmin).data ?? 0) + (useWaitingActionRequests(space.id, isAdmin).data ?? 0);
-  const canModerate = isAdmin || space.role === 'moderator';
-
   const day = useMyDay(space.id, auth.user?.id ?? null);
-  const ownerSettings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
-  const platform = usePlatformConsoleOpen(space).data === true;
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
@@ -63,10 +56,11 @@ export function Component() {
   const forAdmin = needsYou(adminCounts.data, adminWho);
   const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
   // #759 review: a count that couldn't be read is never shown as "nothing waiting".
-  // UX pass: the number once, as the admin home's red badge; the line says only what the badge can't.
-  const adminSubline = !adminCounts.data || forAdmin.complete
-    ? 'What needs you, and every admin page'
-    : (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.');
+  // The number shows once, as the red badge; the line says only what the badge can't.
+  const notChecked = (adminCounts.data || adminCounts.isError) && !forAdmin.complete;
+  const adminLine = notChecked
+    ? (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.')
+    : unpaired ? `${unpaired} without a buddy` : 'What needs you, and every admin page';
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -83,7 +77,14 @@ export function Component() {
   const belt = shownBelt(xp, reached);
   const beltIndex = BELTS.findIndex((b) => b.name === belt.name);
   const next = BELTS[beltIndex + 1];
-  const themed = useThemed();
+  // The facts on the rows. Each is left out while it loads or if it can't be read: the row still opens its page.
+  const userId = auth.user?.id ?? null;
+  const zone = day.data?.time_zone ?? 'Africa/Lagos';
+  const membership = membershipFact(useMembershipNow(space.id, userId, !isAdmin)?.subscription, isAdmin, zone);
+  const leave = leaveFact(useLeaveLeft(space.id, userId).data);
+  const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
+  const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);
+  const coins = shop.data?.open ? coinsLine(shop.data.coins) : day.data ? coinsLine(day.data.stats.coins) : undefined;
   const name = profile.data ? profile.data.first_name?.trim() || 'Your name' : '\u00a0';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
 
@@ -97,14 +98,11 @@ export function Component() {
       <div className={s.name}>{name}</div>
       <div className={s.since}>
         {family.data ? `${familyTitle(family.data.name)} · ` : ''}
-        {since ? `with ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
+        {since ? `${family.data ? 'with' : 'With'} ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
       </div>
     </>
   );
-  const beltFigure = { label: 'belt', value: belt.name };
-  const xpFigure = { label: 'XP', value: fmt(xp) };
-  // Dawn and Dusk keep Today's order: streak, XP, belt.
-  const figures = [{ label: 'day streak', value: streak }, ...(themed ? [xpFigure, beltFigure] : [beltFigure, xpFigure])];
+  const figures = [{ label: 'day streak', value: streak }, { label: 'XP', value: fmt(xp) }, { label: 'belt', value: belt.name }];
   const stats = (
     <div className={s.stats}>
       {figures.map((f) => (
@@ -116,36 +114,32 @@ export function Component() {
     </div>
   );
 
+  // UX-ADMIN (M-63) and the canvas: one row for everything an admin does, leading with what waits. While something does,
+  // it comes before her own rows.
+  const admin = (isAdmin || space.role === 'moderator') && (
+    <MenuGroup title="Admin">
+      {isAdmin
+        ? <MenuRow icon="shield" title="Admin tools" to="/admin" count={waitingForAdmin} rest={adminLine} />
+        : <MenuRow icon="shield" title="Moderation queue" to="/community/moderation" rest="Reported Community posts to review" />}
+    </MenuGroup>
+  );
+
   return (
     <>
       <TabHeader title="You" groups={<GroupSwitch />} unread={unread} settingsTo="/you/settings" initials={myInitials} />
-      <div className={s.body}>
-        {themed ? (
-          <section className={s.lookProfile} aria-label="Profile" data-sky-end="" ref={skyEnd}>
-            {avatar}
-            {who}
-            {stats}
-          </section>
-        ) : (
-          <>
-            <section className={s.profile} aria-label="Profile">
-              {avatar}
-              {stats}
-            </section>
-            {who}
-          </>
-        )}
+      {/* TABLET and LAPTOP: who she is on the left, everything she opens on the right. One after the other on a phone. */}
+      <div className={`${s.body} ${m.columns}`} data-tablet="" data-laptop="from-1024">
+        <div>
+        <section className={`${s.lookProfile} ${m.profile}`} aria-label="Profile" data-sky-end="" data-sky-panel="" ref={skyEnd}>
+          {avatar}
+          {who}
+          {stats}
+        </section>
 
-        {noDay ? <LoadError what="your streak, XP and belt" reads={[day]} /> : themed ? (
-          <WeekCard spaceId={space.id} userId={auth.user?.id ?? null} day={day.data?.day} onTrack={day.data?.week.on_track ?? 0} />
-        ) : (
-          <div className={s.heroBleed}>
-            <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line="on track" />
-          </div>
-        )}
+        {noDay ? <LoadError what="your streak, XP and belt" reads={[day]} /> : <LastDays spaceId={space.id} userId={userId} day={day.data} />}
 
         {!noDay && (
-        <section className={s.belt} aria-label="Belt journey">
+        <section className={`${m.card} ${s.belt}`} aria-label="Belt journey">
           <div className={s.beltHead}>
             <h2>{belt.name} belt</h2>
             {next && (
@@ -162,7 +156,7 @@ export function Component() {
                   <div className={s.bar}>
                     {/* UI audit finding 35: the belt in progress shows its progress in accent, never less than 4px. */}
                     {i <= beltIndex ? (
-                      <div className={s.barFill} style={{ width: '100%', background: b.color }} />
+                      <div className={`${s.barFill} ${i === beltIndex ? s.barNow : ''}`} data-belt={b.name.toLowerCase()} style={{ width: '100%', background: b.color }} />
                     ) : i === beltIndex + 1 && next ? (
                       <div className={s.barFill} style={{ width: `max(4px, ${fill}%)`, background: 'var(--accent)' }} />
                     ) : null}
@@ -174,126 +168,116 @@ export function Component() {
           </div>
           {next && (
             <p className={s.beltText}>
-              {`${fmt(Math.max(0, next.xp - xp))} XP to ${next.name}.`} You earn XP by
-              showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit.
+              <b>{`${fmt(Math.max(0, next.xp - xp))} XP to ${next.name}.`}</b> You earn XP by showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit.
             </p>
           )}
         </section>
         )}
 
-        <div className={s.rows}>
-          {/* MY-BUDDY: who your buddy is, at the top; no buddy yet says what happens next. */}
-          {myBuddy && family.data
-            ? <Row title="Your buddy" subline={buddyLine(myBuddy.firstName?.trim() || 'Your buddy', family.data.name)} to="/community/family" />
-            : family.isSuccess && <Row title="Your buddy" subline={NO_BUDDY} />}
-          {/* HOWTO-VIDEOS: near the top, for anyone finding their way around. */}
-          <Row title="How-to videos" subline="Signing in, Today, goals and more, with subtitles" to="how-to" />
-          <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
-          {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
-          {shop.data?.open
-            ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
-            : <Row title="Coins" subline="Your balance, what you earned and spent" value={noDay ? undefined : count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
-          {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
-          <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
-          {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
-          {canCreateSpace && <Row title="Start your own group" subline="Your own people, with your own rules" to="/spaces/new" />}
-          <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
-          {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
-          <Row title="Medals and certificates" subline="Every belt and milestone, earned or still ahead" to="/you/certificates" />
-          <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
-          {canModerate && <p className={s.adminLabel}>ADMIN</p>}
-          {/* UX-ADMIN (M-63): the admin home first, with how many things wait for an admin. Its own entry at the top of
-              You waits for the redesign of You. */}
-          {isAdmin && (
-            <Row title="Admin home"
-              subline={adminSubline}
-              value={waitingForAdmin ? <span className={`${home.count} ${home.waiting}`} aria-label={`${waitingForAdmin} waiting`}>{waitingForAdmin}</span> : undefined} to="/admin" />
-          )}
-          {/* HOWTO-VIDEOS: the two admin videos. P-44: as two outlined buttons with a play icon, not small links. */}
-          {isAdmin && (
-            <div className={s.adminHowTo}>
-              <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
-              <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
-            </div>
-          )}
-          {platform && <Row title="All groups" subline="Every group on WMT: prices, pausing" to="/admin/platform" />}
-          {ownerSettings && <Row title="Group settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
-          {isAdmin && (
-            <Row
-              title="Members"
-              subline={unpaired ? `Everyone's week and membership · ${unpaired} without a buddy` : "Everyone's week, family, buddy and membership"}
-              to="/admin/members"
-            />
-          )}
-          {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
-          {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
-          {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
-          {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
-          {isAdmin && (
-            <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
-              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
-          )}
-          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day" to="/admin/slept-off" />}
-          {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
-          {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
-          {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}
-          {runsWmt(space) && <Row title="Sign-ups" subline="Open or close WMT 2027 sign-ups" to="/admin/sign-ups" />}
-          {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
-          {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
-          {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
         </div>
+        <div>
+        {/* MY-BUDDY: who your buddy is, on a card of its own; no buddy yet says what happens next. */}
+        {family.isSuccess && (
+          <section className={`${m.card} ${m.buddy}`} aria-label="Your buddy">
+            {myBuddy && family.data ? (
+              <Link to="/community/family" className={m.row}>
+                <span className={m.face} data-on={buddyDay === 'on track today' || undefined} aria-hidden="true">{initials(myBuddy.firstName)}</span>
+                <span className={m.words}>
+                  <span className={m.eyebrow}>Your buddy</span>
+                  <span className={m.title}>{myBuddy.firstName?.trim() || 'No name yet'}</span>
+                  <span className={m.line}>{familyTitle(family.data.name)}{buddyDay ? ` · ${buddyDay}` : ''}</span>
+                </span>
+                <span className={m.next}><Icon name="next" /></span>
+              </Link>
+            ) : isAdmin ? (
+              <Link to="/admin/families" className={m.row}>
+                <span className={m.face} data-none="" aria-hidden="true"><Icon name="person" /></span>
+                <span className={m.words}>
+                  <span className={m.eyebrow}>Your buddy</span>
+                  <span className={m.title}>No buddy yet</span>
+                  <span className={m.line}>Admins pair buddies in Families.</span>
+                </span>
+                <span className={m.next}><Icon name="next" /></span>
+              </Link>
+            ) : (
+              <div className={m.row}>
+                <span className={m.face} data-none="" aria-hidden="true"><Icon name="person" /></span>
+                <span className={m.words}>
+                  <span className={m.eyebrow}>Your buddy</span>
+                  <span className={m.title}>No buddy yet</span>
+                  <span className={m.line}>An admin will pair you within 24 hours.</span>
+                </span>
+              </div>
+            )}
+          </section>
+        )}
+
+        {waitingForAdmin > 0 && admin}
+        <MenuGroup title="Your account">
+          {/* G-05: the shop is named only where it's open; the balance shows either way. */}
+          <MenuRow icon="coins" title="Coins" to="/you/shop" fact={coins} rest={shop.data?.open ? 'shop and history' : 'earned and spent'} />
+          <MenuRow icon="card" title="Membership" to="/you/membership" {...membership} />
+          <MenuRow icon="moon" title="Leave and grace" to="/you/grace" {...leave} />
+          {/* INVITE-1: only where the group has it on. */}
+          {invites && <MenuRow icon="invite" title="Invite a friend" to="/you/invite" rest="Coins when a friend joins and pays" />}
+          {canCreateSpace && <MenuRow icon="group" title="Start a group" to="/spaces/new" rest="Your own people, with your own rules" />}
+        </MenuGroup>
+        <MenuGroup title="Your record">
+          <MenuRow icon="bars" title="History and insights" to="/you/history" rest="Every day since you joined" />
+          <MenuRow icon="medal" title="Medals and certificates" to="/you/certificates" {...medals} />
+        </MenuGroup>
+
+        {!waitingForAdmin && admin}
+        <MenuGroup title="Help and settings">
+          <MenuRow icon="video" title="How-to videos" to="how-to" rest="Short videos with subtitles" />
+          <MenuRow icon="gear" title="Settings and covenant" to="/you/settings" rest="Profile, privacy, your data" />
+        </MenuGroup>
 
         <InstallCard alwaysOffer />
 
         {/* UI-MOTION: press and hold to sign out (an ordinary tap with the motion switch off). */}
         <HoldButton
           bare
-          className={s.signOut}
+          className={m.signOut}
           onConfirm={() => {
             void signOut().then(() => navigate('/signin', { replace: true }));
           }}
         >
-          Sign out
+          <Icon name="leave" size={18} /> Sign out
         </HoldButton>
+        </div>
       </div>
     </>
   );
 }
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-/** Dawn and Dusk: the week as seven boxes (docs/design/themes/screens). Filled: on track. Ringed: today. */
-function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: string | null; day: string | undefined; onTrack: number }) {
-  const week = useMyWeekDays(spaceId, userId, day);
-  const monday = day ? new Date(mondayOf(day) + 'T00:00:00Z') : null;
+/** The last 7 days as boxes, ending today, so it's never nearly empty on a Monday. Filled and ticked: on track. Ringed: today. */
+function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | null; day: MyDay | undefined }) {
+  const days = useMyLastDays(spaceId, userId, day?.day);
+  const fresh = Boolean(day && day.stats.xp === 0 && day.stats.best_streak === 0);
   return (
-    <section className={s.week} aria-label="This week">
+    <section className={`${m.card} ${s.week}`} aria-label="Last 7 days">
       <div className={s.weekHead}>
-        <h2>THIS WEEK</h2>
-        {/* B-01: no "0 of 7" when the week didn't load; the error below says so instead. */}
-        {!notLoaded(week) && <span>{onTrack} of 7 days on track</span>}
+        <h2>LAST 7 DAYS</h2>
+        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals, today: day.tasks.length > 0 })}</span>}
       </div>
-      {notLoaded(week) && <LoadError what="your week" reads={[week]} />}
-      {monday && !notLoaded(week) && (
+      {notLoaded(days) && <LoadError what="your last 7 days" reads={[days]} />}
+      {day?.day && !notLoaded(days) && (
         <ol className={s.weekDays}>
-          {WEEKDAYS.map((label, i) => {
-            const date = new Date(monday.getTime() + i * 86_400_000).toISOString().slice(0, 10);
-            const status = week.data?.find((r) => r.day === date)?.status;
-            const on = status === 'met' || status === 'perfect';
-            const state = date === day ? 'today' : date > day! ? 'to come' : on ? 'on track' : status === 'missed' ? 'missed' : status ? "didn't count" : 'no result';
-            return (
-              <li key={date}>
-                <span className={s.weekBox} data-state={date === day ? 'today' : on ? 'on' : date < day! ? 'past' : undefined} aria-hidden="true">
-                  {on && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                  )}
-                </span>
-                <span className={s.weekLetter} aria-hidden="true">{label[0]}</span>
-                <span className={s.weekSaid}>{label}: {state}</span>
-              </li>
-            );
-          })}
+          {lastSevenDays(day.day, days.data ?? []).map((d) => (
+            <li key={d.date} data-today={d.state === 'today' || undefined}>
+              <span className={s.weekBox} data-state={d.state} aria-hidden="true">
+                {/* N-95: a tick on track, a cross missed, a dash for a day that didn't count (leave, a free day). */}
+                {d.state && d.state !== 'today' && (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={d.state === 'on' ? 'M5 12.5l4.5 4.5L19 7.5' : d.state === 'missed' ? 'M7 7l10 10M17 7L7 17' : 'M7 12h10'} />
+                  </svg>
+                )}
+              </span>
+              <span className={s.weekLetter} aria-hidden="true">{d.letter}</span>
+              <span className={s.weekSaid}>{d.said}</span>
+            </li>
+          ))}
         </ol>
       )}
     </section>

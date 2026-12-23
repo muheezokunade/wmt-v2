@@ -63,6 +63,15 @@ export function useGrace(spaceId: string, userId: string | null) {
   });
 }
 
+/** Only the leave days left this month, for the row on You. Under graceKey, so booking or cancelling refreshes it. */
+export function useLeaveLeft(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: [...graceKey(spaceId), 'left', userId ?? 'none'],
+    enabled: Boolean(userId),
+    queryFn: async () => (await rpc<Grace['leave'] | null>('my_leave', { p_space: spaceId }))?.this_month ?? 0,
+  });
+}
+
 export const bookLeave = (spaceId: string, day: string) => rpc<number>('book_leave', { p_space: spaceId, p_day: day });
 export const cancelLeave = (spaceId: string, day: string) => rpc('cancel_leave', { p_space: spaceId, p_day: day });
 export const requestPardon = (spaceId: string, memberId: string, day: string) =>

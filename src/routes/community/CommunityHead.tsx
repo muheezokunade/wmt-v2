@@ -1,6 +1,7 @@
 import { TabHeader, Tabs } from '../../components/ui';
 import { SaveIcon } from '../../components/ui/icons';
 import type { ReactNode } from 'react';
+import { TabletColumn } from './TabletColumn';
 import s from './CommunityHead.module.css';
 
 /** The four tabs (approved boards, 22 Dec). The kinds of post are filters under Feed, not tabs. */
@@ -21,7 +22,7 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
   children: ReactNode;
 }) {
   return (
-    <>
+    <TabletColumn laptop>
       <TabHeader
         title="Community"
         subline="Your family and all of WMT"
@@ -33,6 +34,6 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
         <Tabs label="Community sections" tabs={[...COMMUNITY_TABS]} value={tab} onChange={(id) => onTab(id as CommunityTab)} />
       </div>
       {children}
-    </>
+    </TabletColumn>
   );
 }

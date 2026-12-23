@@ -27,7 +27,7 @@ import { adminCountsKey } from '../../lib/adminPages';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
- * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
+ * YOU-LOOK: /dev/you?week&member&paid (a member with a week behind them); ?new&member&nobuddy&trial&zero (their first evening).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
@@ -81,19 +81,20 @@ export function YouPreview() {
       const day = '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 }, family: null, has_goals: true, plan_month: null,
+        stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 },
+        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, has_goals: true, plan_month: null,
       } satisfies MyDay);
-      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
+      if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], [{ day: '2026-12-11', status: 'met' }, { day: '2026-12-12', status: 'leave' }, { day: '2026-12-13', status: 'met' }, { day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
       // Nothing earned yet: the day has loaded, and it's all zeros. M-46: on /dev/you/history, today is four days
       // after the sample's last closed day, so the calendar shows days not counted, and today.
       const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,
+        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: params.has('new'), plan_month: null,
       } satisfies MyDay);
-      // B-01: ?weekfail leaves the week unread, so This week shows "We couldn't load your week" and no count.
-      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
+      // B-01: ?weekfail leaves the last 7 days unread, so the card says so and shows no count.
+      if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], []);
     }
     // MY-BUDDY: Abdullah is the buddy; ?nobuddy has none; ?support has only a support pair, which isn't a buddy.
     qc.setQueryData(['my-family', SPACE.id, USER.id], {
@@ -101,6 +102,7 @@ export function YouPreview() {
       members: [{ userId: 'me', firstName: 'Muheez', gender: 'brother' }, { userId: 'u1', firstName: 'Abdullah', gender: 'brother' }],
       pairs: params.has('nobuddy') ? [] : [{ id: 'pair-1', a: 'me', b: 'u1', kind: params.has('support') ? 'support' : 'buddy' }],
     });
+    qc.setQueryData(['grace', SPACE.id, 'left', USER.id], 2); // YOU-LOOK: the leave days on the row
     const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(

@@ -353,7 +353,7 @@ export function Component() {
     return (
       <>
         <TabHeader title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
-        <div className={s.body}>
+        <div className={s.body} data-tablet="" data-laptop="">
           {notLoaded(query) ? (
             <LoadError what="your day" reads={[query]} />
           ) : (
@@ -662,8 +662,8 @@ export function Component() {
               : remember ? 'Excused day' : isFriday(data.day) ? "Jumu'ah" : null,
         ].filter(Boolean).join(' · ')}
       />
-      <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
+      <div className={s.body} data-tablet="" data-laptop="">
+        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -708,6 +708,7 @@ export function Component() {
           )}
         </section>
 
+        {/* On a tablet or a laptop this is the second column. */}
         <div className={s.side}>
         {notice && <p className={s.notice} role="alert">{notice}</p>}
 

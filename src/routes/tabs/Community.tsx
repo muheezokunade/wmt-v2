@@ -16,6 +16,7 @@ import { FeedView } from '../feed/Feed';
 import { WallFilter } from '../feed/WallFilter';
 import { PinnedPost } from '../feed/PinnedPost';
 import { CommunityHead, type CommunityTab } from '../community/CommunityHead';
+import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
 import s from '../feed/Feed.module.css';
 
@@ -43,7 +44,7 @@ export function Component() {
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />
             : tab === 'voices' ? <div className={`${s.body} ${s.voices}`}><VoiceNotes spaceId={space} /></div>
-              : <SeasonsTab spaceId={space} userId={user} />}
+              : <div className={s.season}><SeasonsTab spaceId={space} userId={user} /></div>}
         </Suspense>
       )}
     </CommunityHead>
@@ -69,17 +70,18 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const news = useFeed(space, 'announcement', 1, session, wall !== 'announcement').data?.posts[0];
   const write = useCommunityWrite();
   return (
-    <>
-      {familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
+    <FeedColumns
+      family={familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
         ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} />
         : <div className={s.noFamily} />}
-      <FeedView
+      pinned={news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}
+      feed={(pinned) => <FeedView
         kind={wall}
         me={{ firstName, initials: myInitials }}
         onCompose={(kind) => navigate('/community/new' + (kind ? '?kind=' + kind : ''))}
         above={
           <>
-            {news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}
+            {pinned}
             <WallFilter wall={wall} onWall={onWall} />
             {wall === 'announcement' && <h2 className={s.wallTitle}>Announcements</h2>}
           </>
@@ -89,7 +91,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
         write={write}
         page={page}
         onPage={setPage}
-      />
-    </>
+      />}
+    />
   );
 }

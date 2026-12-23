@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_GROUPS, adminCountsKey, adminGroupsFor, needsYou, type AdminWho } from '../../lib/adminPages';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
@@ -105,11 +105,43 @@ describe('#759 review: the admin home row on You', () => {
     return view;
   }
 
+  it('is the one admin row, with everything else behind it', async () => {
+    you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
+    const group = within(await screen.findByRole('region', { name: 'Admin' }));
+    const links = group.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute('href')).toBe('/admin');
+    expect(links[0]!.textContent).toContain('Admin tools');
+    expect(screen.queryByRole('link', { name: /^Payments/ })).toBeNull();
+  });
+
+  it('a moderator gets the one page they work on, and a member gets nothing', async () => {
+    const mod = renderApp('/you', { spaces: [{ ...TEST_SPACE, role: 'moderator' }] });
+    expect((await screen.findByRole('link', { name: /^Moderation queue/ })).getAttribute('href')).toBe('/community/moderation');
+    expect(screen.queryByText('Admin tools')).toBeNull();
+    mod.unmount();
+    renderApp('/you');
+    await screen.findByRole('region', { name: 'Your account' });
+    expect(screen.queryByRole('region', { name: 'Admin' })).toBeNull();
+  });
+
   it('gives the count when every one was read', async () => {
     you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
-    expect(await screen.findByLabelText('3 waiting')).toBeTruthy();
+    // The number once, as the red badge; a screen reader hears what it counts.
+    expect((await screen.findByRole('link', { name: /^Admin tools/ })).textContent).toContain('3 waiting');
     expect(screen.getByText('What needs you, and every admin page')).toBeTruthy();
     expect(screen.queryByText(/3 waiting for you/)).toBeNull();
+  });
+
+  it('sits above everything else while something waits, and lower down when nothing does', async () => {
+    const groups = () => screen.getAllByRole('region').map((g) => g.getAttribute('aria-label') ?? g.querySelector('h2')?.textContent).filter((n) => ['Admin', 'Your account', 'Your record', 'Help and settings'].includes(n!));
+    const view = you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
+    await screen.findByRole('region', { name: 'Admin' });
+    await waitFor(() => expect(groups()).toEqual(['Admin', 'Your account', 'Your record', 'Help and settings']));
+    view.unmount();
+    you({ missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
+    await screen.findByRole('region', { name: 'Admin' });
+    expect(groups()).toEqual(['Your account', 'Your record', 'Admin', 'Help and settings']);
   });
 
   it('never reads as nothing waiting when it couldn\'t count', async () => {
@@ -120,7 +152,7 @@ describe('#759 review: the admin home row on You', () => {
 
   it('with some read, says what it found and that it couldn\'t check the rest', async () => {
     you({ missed: 2, extensions: null, pauses: null, changes: 0, problems: 0, shop: null });
-    expect(await screen.findByLabelText('2 waiting')).toBeTruthy();
+    expect((await screen.findByRole('link', { name: /^Admin tools/ })).textContent).toContain('2 waiting');
     expect(screen.getByText('We couldn’t check everything.')).toBeTruthy();
   });
 });

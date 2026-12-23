@@ -167,7 +167,8 @@ export function FamilyPanel() {
   }
 
   return (
-    <div className={s.body}>
+    <div className={`${s.body} ${s.two}`}>
+      <div className={s.col}>
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
@@ -217,6 +218,8 @@ export function FamilyPanel() {
           onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
       )}
 
+      </div>
+      <div className={s.col}>
       <section aria-labelledby="chat-h">
         <h2 id="chat-h" className={s.label}>Family chat</h2>
         {notLoaded(thread) && <LoadError what="the family chat" reads={[thread]} />}
@@ -264,6 +267,7 @@ export function FamilyPanel() {
             <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}><ShareIcon size={20} /></button>
           </form>
         )}
+      </div>
       </div>
       {sheet}
     </div>

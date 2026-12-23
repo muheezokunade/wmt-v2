@@ -10,7 +10,7 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.mi
 const OPENING = /\/(memberships|profiles|space_settings)\b|\/rpc\/(my_spaces|today_start|is_|my_role)|onboarding/;
 
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
-  test(`M-01: offline, a bar on the tab bar says so and nothing moves, in ${look}`, async ({ page, context }) => {
+  test(`M-01: offline, a bar on the tab bar says so and nothing moves, in ${look}`, async ({ page, context }, testInfo) => {
     test.skip(!hasMember(), 'needs the test member');
     await signIn(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
@@ -22,13 +22,16 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const before = await heading.boundingBox();
 
     await context.setOffline(true);
-    const bar = page.getByText("You're offline. Ticks are saved on this phone and sent when you're back.");
+    // LEFT-MENU: on a laptop it's at the foot of the menu, and a laptop isn't a phone.
+    const laptop = testInfo.project.name === '1440';
+    const bar = page.getByText(`You're offline. Ticks are saved on this ${laptop ? 'device' : 'phone'} and sent when you're back.`);
     await expect(bar).toBeInViewport({ ratio: 1 });
     expect(await heading.boundingBox()).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
     const box = (await bar.boundingBox())!;
-    expect(Math.abs(box.y + box.height - tabs.y), 'it sits on the tab bar').toBeLessThanOrEqual(1);
+    if (laptop) expect(box.x >= tabs.x && box.x + box.width <= tabs.x + tabs.width && box.y > tabs.y + tabs.height, 'it sits under the menu').toBe(true);
+    else expect(Math.abs(box.y + box.height - tabs.y), 'it sits on the tab bar').toBeLessThanOrEqual(1);
     await page.evaluate(axe);
     expect(await page.evaluate(async () =>
       (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({

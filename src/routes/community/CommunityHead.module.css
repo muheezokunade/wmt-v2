@@ -2,3 +2,4 @@
 .tabs > * { padding-inline: var(--page-x); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs [role='tab'][aria-selected='true'] { border-bottom-color: var(--ink); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs [role='tablist'] > span { background: var(--ink); } /* the sliding bar, when motion is on */
+@media (min-width: 48em) and (max-width: 1023.98px) { .column { width: 100%; max-width: 680px; margin-inline: auto; } }

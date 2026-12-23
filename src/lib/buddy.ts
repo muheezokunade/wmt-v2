@@ -23,8 +23,6 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
   return { userId: m.user_id, firstName: m.first_name?.trim() || 'Your buddy', familyName: familyTitle(family.name), pct: m.pct, mustLeft: m.must_left };
 }
 
-/** "Aisha · Falah family": the You row's line. */
-export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
 /** `missed`: the day they missed, when I owe them a voice note, so their card says so in red, not today's % (M-14). */
 export type BuddyAction = { text: string; label: string; to: string; missed?: string };

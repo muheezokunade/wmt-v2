@@ -308,3 +308,19 @@ article.block p { margin: 0; }
 .noFamily { height: 14px; }
 .familyFailed { padding: 0 var(--page-x); }
 .voices { padding-top: 14px; }
+
+/* Tablet: a photo is 420px tall, cropped, so the words under it stay on screen. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .frame { aspect-ratio: auto; height: 420px; }
+  .comments { margin-inline: 0; }
+  .comments h2, .comments > p { padding-inline: 0; }
+  .write { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
+}
+
+/* From 1024px the tabs are a menu on the left, so nothing is under the box to write in. */
+@media (min-width: 1024px) { .write { --tab-bar: 0px; } }
+/* Laptop: the tabs laid out for it (data-laptop). A post, New post and Saved keep the phone's column. */
+@media (min-width: 82em) {
+  :global([data-laptop]) .frame { aspect-ratio: auto; height: 420px; }
+  .season { max-width: calc(640px + 2 * var(--page-x)); }
+}

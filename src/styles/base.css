@@ -155,3 +155,15 @@ details > summary:focus-visible { outline: 2px solid var(--accent); outline-offs
   details::details-content { height: 0; overflow: clip; transition: height 200ms ease, content-visibility 200ms allow-discrete; }
   details[open]::details-content { height: auto; }
 }
+
+/* TABLET: the sample pages set a phone's width inline; one that lays itself out for a tablet gets it, as in the app (AppShell). */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  [data-wmt-app-main]:has([data-tablet]) { max-width: none !important; }
+}
+/* LEFT-MENU: and for a laptop. The menu isn't on the sample pages, so they stop where a page beside it would. Not the app itself (#main): there AppShell.module.css keeps the sky full width. */
+@media (min-width: 82em) {
+  [data-wmt-app-main]:not(#main):has([data-laptop]) { max-width: 1072px !important; }
+}
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  [data-wmt-app-main]:not(#main):has([data-laptop='from-1024']) { max-width: calc(100vw - 240px) !important; }
+}

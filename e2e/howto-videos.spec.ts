@@ -68,12 +68,12 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // An admin sees all eight, the two admin ones last under "For admins" (P-42), and the admin tools on You start
-    // with the two admin videos.
+    // An admin sees all eight, the two admin ones last under "For admins" (P-42), and the admin home has the two
+    // admin videos.
     await page.goto('/dev/you/how-to?admin');
     await expect(page.getByRole('list', { name: 'How-to videos', exact: true }).getByRole('listitem')).toHaveCount(6);
     await expect(page.getByRole('list', { name: 'How-to videos for admins' }).getByRole('listitem')).toHaveCount(2);
-    await page.goto('/dev/you?admin');
+    await page.goto('/dev/you/admin?admin');
     await page.getByRole('button', { name: 'Watch: managing members (37s)' }).click();
     await expectPlayer(page, 'Admin: managing members', '08-admin-members');
     await page.goto('/dev/you?member');

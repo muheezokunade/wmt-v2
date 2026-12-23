@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
-// A11Y-TARGET (#27, 22 Dec): on Today nothing she tabs to hides under the tab bar and "···" is easy to hit; in the
+// A11Y-TARGET (#27, 22 Dec): on Today nothing she tabs to hides under the tab bar (a laptop has none) and "···" is easy to hit; in the
 // month's plan, Keep / Change / Drop work with the arrow keys. A made-up member; every answer is given here.
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const LOOKS = ['plain', 'dawn', 'dusk'] as const;
@@ -54,13 +54,13 @@ test('A11Y-TARGET: tabbing through Today never lands on something under the tab 
   await openToday(page);
   const hidden: string[] = [];
   let actions = 0;
-  for (let i = 0; i < 45; i += 1) {
+  for (let i = 0; i < 52; i += 1) {
     await page.keyboard.press('Tab');
     const on = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
-      const bar = document.querySelector('nav[aria-label="Main"]')!;
-      if (el === document.body || bar.contains(el)) return null;
-      return { name: el.getAttribute('aria-label') ?? el.textContent ?? '', under: Math.round(el.getBoundingClientRect().bottom - bar.getBoundingClientRect().top), action: el.getAttribute('role') === 'checkbox' };
+      const bar = document.querySelector('[data-tab-bar]');
+      if (el === document.body || el.closest('nav[aria-label="Main"]')) return null;
+      return { name: el.getAttribute('aria-label') ?? el.textContent ?? '', under: Math.round(el.getBoundingClientRect().bottom - (bar?.getBoundingClientRect().top ?? window.innerHeight)), action: el.getAttribute('role') === 'checkbox' };
     });
     if (on?.action) actions += 1;
     if (on && on.under > 0) hidden.push(`${on.name}: ${on.under}px under the tab bar`);
@@ -120,7 +120,7 @@ for (const look of LOOKS) {
     await page.evaluate(axe);
     expect(await violations(page, {})).toEqual([]);
     // The tab bar always covers part of some row until she scrolls; without it, every target has its room.
-    await page.evaluate(() => { document.querySelector<HTMLElement>('nav[aria-label="Main"]')!.parentElement!.style.display = 'none'; });
+    await page.evaluate(() => { const bar = document.querySelector<HTMLElement>('[data-tab-bar]'); if (bar) bar.parentElement!.style.display = 'none'; });
     expect(await violations(page, { runOnly: { type: 'rule', values: ['target-size'] } })).toEqual([]);
 
     await page.clock.setFixedTime(new Date('2027-01-31T14:00:00Z'));

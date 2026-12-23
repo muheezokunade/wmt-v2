@@ -94,9 +94,40 @@ describe('You (G-10)', () => {
     expect(await screen.findByText('Amina')).toBeTruthy();
     expect(screen.getByText('day streak')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'White belt' })).toBeTruthy();
-    expect(screen.getByText('with WMT since November 2026')).toBeTruthy();
+    expect(screen.getByText('With WMT since November 2026')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Settings and covenant/ }).getAttribute('href')).toBe('/you/settings');
     expect(screen.queryByText('Families')).toBeNull(); // admins only
+    // YOU-LOOK: three short groups, and nothing claimed that couldn't be read.
+    for (const name of ['Your account', 'Your record', 'Help and settings']) expect(screen.getByRole('region', { name })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Membership/ }).textContent).toBe('MembershipPlan, payments and receipts');
+  });
+
+  it('YOU-LOOK: each row leads with its live fact, and the week ends today', async () => {
+    const view = open('/you');
+    const day = '2027-01-02';
+    view.queryClient.setQueryData(['my-day', TEST_SPACE.id, TEST_USER.id], {
+      day, now: `${day}T09:00:00Z`, lock_at: `${day}T22:00:00Z`, time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
+      stats: { coins: 1, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 0, closed: 0 }, has_goals: true, plan_month: null,
+      family: { id: 'f', name: 'Ihsan', members: [{ user_id: 'b', first_name: 'Zainab', me: false, buddy: true, pct: 85 }] },
+    });
+    view.queryClient.setQueryData(['my-last-days', TEST_SPACE.id, TEST_USER.id, day], [{ day: '2026-12-31', status: 'missed' }, { day: '2027-01-01', status: 'met' }]);
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], {
+      id: 'f', name: 'Ihsan', members: [{ userId: TEST_USER.id, firstName: 'Amina', gender: 'sister' }, { userId: 'b', firstName: 'Zainab', gender: 'sister' }], pairs: [{ id: 'p', a: TEST_USER.id, b: 'b', kind: 'buddy' }],
+    });
+    view.queryClient.setQueryData(['grace', TEST_SPACE.id, 'left', TEST_USER.id], 2);
+    view.queryClient.setQueryData(['certificates', TEST_USER.id], [{ id: '1', revoked_at: null }, { id: '2', revoked_at: '2026-12-01T00:00:00Z' }]);
+    view.queryClient.setQueryData(['membership', TEST_SPACE.id, TEST_USER.id], {
+      subscription: { id: 's', status: 'past_due', trial_ends_at: null, current_period_end: '2026-12-30T09:00:00Z', next_charge_at: null }, plan: null, card: null, payments: [],
+    });
+    const week = within(await screen.findByRole('region', { name: 'Last 7 days' }));
+    expect(week.getByText('1 of 2 days on track')).toBeTruthy();
+    expect(week.getAllByRole('listitem').at(-1)?.textContent).toContain('Saturday: today');
+    const row = (name: RegExp) => screen.getByRole('link', { name }).textContent;
+    expect(row(/^Coins/)).toContain('1 coin · ');
+    expect(row(/^Leave and grace/)).toContain('2 leave days · ');
+    expect(row(/^Medals/)).toContain('1 earned · '); // a withdrawn one isn't counted
+    expect(row(/^Membership/)).toContain('Payment due · ');
+    expect(row(/^Your buddy/)).toContain('Ihsan family · 85% today'); // not "on track": a must-do may be open
   });
 });
 

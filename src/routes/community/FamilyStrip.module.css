@@ -9,3 +9,14 @@
 .skeleton { display: grid; justify-items: center; align-content: start; gap: 8px; }
 .skeletonFace { width: 52px; height: 52px; border-radius: var(--radius-pill); }
 .skeletonLine { width: 40px; height: 12px; }
+
+/* On a laptop, beside the feed: a card with a row for each person. */
+.card { padding: 14px 16px 4px; background: var(--look-post, var(--surface)); border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
+.list { list-style: none; margin: 4px 0 0; padding: 0; }
+.list li + li { border-top: 1px solid var(--line); }
+.list a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+.list a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.list strong { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.list a > span:last-child { color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; font-weight: 600; }
+.list a > .good:last-child { color: var(--look-accent-text, var(--accent)); }
+.list a > .bad:last-child { color: var(--danger); }

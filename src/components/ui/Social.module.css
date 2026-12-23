@@ -154,3 +154,12 @@
 .widePlayer .time { color: var(--ink-soft); font-size: .8125rem; }
 .speed { min-width: var(--tap); min-height: var(--tap); margin-right: -8px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer; }
 .speed:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Tablet (the UX Auditor's boards, 22 Dec): a post no longer touches the edges, so it's a card. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .post { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
+}
+/* The same on a laptop, in a page laid out for one. */
+@media (min-width: 82em) {
+  :global([data-laptop]) .post { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
+}

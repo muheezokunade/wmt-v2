@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
  * TH-01: where a screen's top section ends, for the sky photo behind it in Dawn and Dusk.
  * Put `ref={skyEnd}` and `data-sky-end=""` on that section. looks.css keeps room for the skyline under its content, and
  * the sky stops at its bottom edge, so the first card always starts below the skyline, at any text size.
+ * TABLET: inside a `data-sky-panel`, a tablet draws the sky in the panel instead of across the page.
  */
 let stop: (() => void) | undefined;
 
@@ -13,8 +14,11 @@ export function skyEnd(el: HTMLElement | null): void {
   if (!el) return;
   const root = document.documentElement;
   const page = el.closest('[data-wmt-app-main]') ?? document.getElementById('root') ?? document.body;
+  const panel = el.closest('[data-sky-panel]');
   const measure = () => {
-    const area = page.getBoundingClientRect();
+    // looks.css says when the panel carries the sky: on a tablet, in Dawn and Dusk.
+    const carries = panel && getComputedStyle(panel).getPropertyValue('--look-sky-in-panel').trim() === '1';
+    const area = (carries ? panel : page).getBoundingClientRect();
     const height = el.getBoundingClientRect().bottom - area.top;
     if (height <= 0) return;
     root.style.setProperty('--look-sky-height', `${Math.round(height)}px`);
