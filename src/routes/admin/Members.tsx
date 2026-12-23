@@ -543,8 +543,8 @@ function MemberDetail({
                 >
                   <option value="">
                     {buddyOptions.length
-                      ? `Choose a ${m.gender ?? "member"} in ${family.name}`
-                      : `No other ${m.gender ?? "member"} in ${family.name}`}
+                      ? `Choose a ${m.gender ?? "member"}`
+                      : `No other ${m.gender ?? "member"}`}
                   </option>
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
