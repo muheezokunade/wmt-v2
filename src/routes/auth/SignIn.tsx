@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
+import { SignInError, googleClientId, leavingDone, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
@@ -23,6 +23,7 @@ export function Component() {
   // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
   useEffect(() => clearJoinEmail(), []);
+  useEffect(() => leavingDone(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [failed, setError] = useState<string | null>(null);
   // EMAIL-LIMIT: the mail service refused this address a moment ago. Its button rests; Google is the way in.
