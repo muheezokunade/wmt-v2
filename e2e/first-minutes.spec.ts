@@ -43,3 +43,28 @@ test('a field reached with Tab on step 1 is clear of the button', async ({ page 
     expect(clear, `Tab ${i + 1}`).toBe(true);
   }
 });
+
+test('step 1: when the box is all that is missing, it comes out from under the button, but not while they type', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== '390', 'one small phone is enough');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/dev/welcome/1');
+  const box = page.getByRole('checkbox', { name: /18 or over/ });
+  const clear = () => box.evaluate((el) => {
+    const go = document.querySelector('[class*="_go_"]')!.getBoundingClientRect().top;
+    const words = el.closest('label')!.getBoundingClientRect();
+    return words.top >= 0 && words.bottom <= go;
+  });
+  await expect(page.getByText('Tick the box to continue.')).toBeVisible();
+  await expect.poll(clear, { message: 'the box and its words are in view' }).toBe(true);
+  // Typing the name keeps the page where it is, whatever is missing.
+  const name = page.getByLabel('What should we call you?');
+  await name.fill('');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await name.pressSequentially('Maryam');
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(5);
+  await name.blur();
+  await expect.poll(clear).toBe(true);
+  await box.check();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+});

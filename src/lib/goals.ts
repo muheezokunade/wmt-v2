@@ -451,11 +451,20 @@ function toGoalError(error: { message: string; code?: string }, status: number):
   return new GoalError('invalid');
 }
 
-/** The titles of the member's goals for a month (onboarding uses it so pressing twice saves nothing twice). */
-export async function myGoalTitles(spaceId: string, userId: string, month: string): Promise<string[]> {
-  const { data, error } = await supabase().from('goals').select('title').eq('space_id', spaceId).eq('owner_id', userId).eq('month', month);
+/**
+ * The months a goal chosen in the welcome steps can be in: the one a new goal is for and, on a month's last day, this one
+ * too, since what was chosen before today is still in it until it carries on at noon.
+ */
+export function startingGoalMonths(timeZone: string | null | undefined): string[] {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date());
+  return [...new Set([`${today.slice(0, 7)}-01`, newGoalMonth(timeZone)])];
+}
+
+/** The titles of the member's goals for those months (onboarding uses it so pressing twice saves nothing twice). */
+export async function myGoalTitles(spaceId: string, userId: string, months: string[]): Promise<string[]> {
+  const { data, error } = await supabase().from('goals').select('title').eq('space_id', spaceId).eq('owner_id', userId).in('month', months);
   if (error) throw error;
-  return (data ?? []).map((goal: { title: string }) => goal.title.trim());
+  return [...new Set((data ?? []).map((goal: { title: string }) => goal.title.trim()))];
 }
 
 /** What the database is sent for one action. */
