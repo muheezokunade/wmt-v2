@@ -362,7 +362,6 @@ jobs:
           # From the event file, so the list isn't printed with the step's settings.
           refs=$(jq -r '.inputs.refs // ""' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
           if ! [[ "$refs" =~ ^([0-9]{1,3}):([0-9a-f]{32}(,[0-9a-f]{32})*)$ ]]; then echo "::error::refs must be a count, a colon, then md5 values with commas."; exit 1; fi
-          log="$GITHUB_WORKSPACE/scripts/go-live/private-log.sh"
           cutover=$(TZ=Africa/Lagos date +%F)
           args=(-v "expect=${BASH_REMATCH[1]}" -v "ids=${BASH_REMATCH[2]}" -v "cutover=$cutover")
           work=$(mktemp -d); chmod 700 "$work"
@@ -370,17 +369,17 @@ jobs:
           cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
           cd "$work"
           echo "1. Export the old app (read-only), load it, and check the list"
-          bash "$log" psql "$OLD_APP_DB_URL" -q -f export-old.sql
-          bash "$log" psql "$DB_URL" -q -f load-export.sql
-          bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
           echo "The list is right: ${BASH_REMATCH[1]} old accounts."
           echo "2. The practice run: all of it, every check, then undone"
-          bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
           if [ "$APPLY" != "yes" ]; then echo "::notice::Dry run: no account made and nobody moved."; exit 0; fi
           echo "3. Accounts (no email sent; counts only)"
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
             node create-accounts.mjs users_to_move.csv --confirm
           rm -f ./*.csv
           echo "4. The real one"
-          bash "$log" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
           echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."
