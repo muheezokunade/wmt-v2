@@ -229,6 +229,7 @@ describe('Today (D-02)', () => {
     // GOALS-CARRY: they're already in April as they were, and on the 1st the plan is open until noon.
     const carried = open(day({ plan_month: '2027-03-01', plan_carried: true }));
     expect(await screen.findByText('Your goals carry on into March. Change or drop them by noon today.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See my March plan' }).getAttribute('href')).toBe('/goals/plan');
     carried.unmount();
 
     open(day({ has_goals: false, tasks: [] }));

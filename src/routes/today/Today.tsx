@@ -507,7 +507,7 @@ export function Component() {
   }
   if (data.plan_month) {
     const m = monthName(data.plan_month);
-    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
+    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: data.plan_carried ? `See my ${m} plan` : `Plan ${m}`, to: '/goals/plan' } });
   }
   if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });

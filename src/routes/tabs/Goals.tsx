@@ -163,7 +163,7 @@ function ThisMonth({
     return (
       <div data-sky-end="" ref={skyEnd} >
         {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
-        {planning ? <p className={s.empty}>Last month&apos;s goals can still carry on. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
+        {planning ? <p className={s.empty}>You can still bring last month&apos;s goals into {monthName(month)}. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
         {planning && <ButtonLink to="/goals/plan" block>Plan {monthName(month)}</ButtonLink>}
         <div style={planning ? { marginTop: 10 } : undefined}>
           <ButtonLink to="/goals/new" block variant={planning ? 'secondary' : undefined}>

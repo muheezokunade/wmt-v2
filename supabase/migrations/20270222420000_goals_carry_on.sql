@@ -100,7 +100,7 @@ begin
   if not private.counts_on(p_space, p_user, v_month) then return 0; end if;
   perform private.queue_notification(p_space, p_user, 'system',
     'Your goals carry on into ' || to_char(v_month, 'FMMonth'),
-    'Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on the 1st.',
+    'Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on ' || to_char(v_month, 'Dy FMDD Mon') || '.',
     '/goals/plan', 'month-plan:' || v_month, false);
   return 1;
 end $$;

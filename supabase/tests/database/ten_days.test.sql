@@ -92,7 +92,7 @@ select pg_temp.job(); select pg_temp.job();
 select is(pg_temp.goals(1, '2027-04-01'), 'One', 'at noon the goal is copied, once however often the job runs');
 select is((select t.title || ' x' || t.amount from public.tasks t join public.goals x on x.id = t.goal_id
             where x.owner_id = pg_temp.u(1) and x.month = '2027-04-01'), 'Read 2 pages of Qur''an x1', 'with its action, as it was');
-select is(pg_temp.told(1, 'month-plan:%'), 'Your goals carry on into April | Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on the 1st.',
+select is(pg_temp.told(1, 'month-plan:%'), 'Your goals carry on into April | Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on Thu 1 Apr.',
   'and they are told, once');
 select is(pg_temp.goals(2, '2027-04-01') || ' / ' || coalesce(pg_temp.told(2, 'month-plan:%'), 'not told'), 'none / not told', 'a month they planned stays as they planned it, even with nothing kept');
 select is(pg_temp.goals(3, '2027-04-01'), 'none', 'a goal they dropped does not come back');
@@ -182,12 +182,12 @@ values ('2f200000-0000-4000-8000-0000000000d1', pg_temp.s(), pg_temp.u(1), pg_te
 insert into public.miss_items (id, space_id, owner_id, member_id, day, kind, due_at, amount_kobo, status)
 values ('2f200000-0000-4000-8000-0000000000d3', pg_temp.s(), pg_temp.u(1), pg_temp.u(1), '2027-04-02', 'donation', '2027-04-04 22:00+00', 500000, 'open');
 select pg_temp.at('2027-04-03 19:05+00'); select pg_temp.job();
-select is(pg_temp.told(1, 'nudge:2027-04-03'), 'Ticking is still paused | Your voice note for Fri 2 Apr is overdue. Record it to tick again. (and 1 more)', '8pm, something overdue: what it is, not how many are left');
+select is(pg_temp.told(1, 'nudge:2027-04-03'), 'Ticking is still paused | Your voice note for Fri 2 Apr is overdue. Record it to tick again. 1 more thing is overdue too.', '8pm, something overdue: what it is, not how many are left');
 select pg_temp.at('2027-04-03 21:20+00'); select pg_temp.job();
 select is(pg_temp.told(1, 'lastcall:%'), null, 'no "One hour to the lock" when they can''t tick');
 select isnt(pg_temp.told(4, 'lastcall:%'), null, 'someone who can tick still gets it');
 select pg_temp.at('2027-04-04 05:00+00'); select pg_temp.job();
-select is(pg_temp.told(1, 'morning:2027-04-04'), 'Ticking is paused | Your voice note for Fri 2 Apr is overdue. Record it to tick again. (and 1 more)', 'the morning says so too');
+select is(pg_temp.told(1, 'morning:2027-04-04'), 'Ticking is paused | Your voice note for Fri 2 Apr is overdue. Record it to tick again. 1 more thing is overdue too.', 'the morning says so too');
 select pg_temp.at('2027-04-04 16:30+00'); select pg_temp.job();
 select is(pg_temp.told(1, 'item:%d3:6h'), 'Donation proof due soon | Upload the proof by 11pm Sun.', 'and the donation notice doesn''t warn of a pause already on');
 
@@ -200,13 +200,13 @@ select is(pg_temp.told(6, 'trial-pay:%'), null, 'day 8, 8am: not yet');
 select pg_temp.at('2027-04-12 08:10+00'); select private.trial_payments();
 select is(split_part(pg_temp.told(6, 'trial-pay:%'), ' |', 1), 'Your free trial ends Wednesday 14 April', '9am: told');
 select pg_temp.at('2027-04-14 22:10+00'); select private.trial_payments();
-select is(pg_temp.told(6, 'trial-ended:%'), 'Your free trial has ended | Pay ₦5,000 from Membership by 11pm Monday 19 April to keep ticking.', 'ended: by when to pay');
+select is(pg_temp.told(6, 'trial-ended:%'), 'Your free trial has ended | Pay ₦5,000 on your Membership page by 11pm Monday 19 April to keep ticking.', 'ended: by when to pay');
 select pg_temp.at('2027-04-18 21:10+00'); select private.trial_payments();
 select is(pg_temp.told(6, 'grace-last:%'), null, 'the evening before the last day: nothing yet');
 select pg_temp.at('2027-04-19 08:10+00'); select private.trial_payments(); select private.trial_payments();
-select is(pg_temp.told(6, 'grace-last:%'), 'Last day to pay | Pay ₦5,000 from Membership by 11pm today. If not, today is missed and ticking is paused until you pay.', 'the last morning: once');
+select is(pg_temp.told(6, 'grace-last:%'), 'Last day to pay | Pay ₦5,000 on your Membership page by 11pm today. If not, today is missed and ticking is paused until you pay.', 'the last morning: once');
 select pg_temp.at('2027-04-20 05:00+00');
-select is((select line || ' ' || url from private.paused_line(pg_temp.s(), pg_temp.u(6), private.rules_now())), 'Pay ₦5,000 from Membership to tick again. /you/membership', 'paused for the fee: says to pay');
+select is((select line || ' ' || url from private.paused_line(pg_temp.s(), pg_temp.u(6), private.rules_now())), 'Pay ₦5,000 on your Membership page to tick again. /you/membership', 'paused for the fee: says to pay');
 
 select * from finish();
 rollback;
