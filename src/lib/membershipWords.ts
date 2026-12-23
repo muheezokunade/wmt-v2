@@ -79,13 +79,14 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
 }
 
 /** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
-export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date()): string[] {
+export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null): string[] {
   const one = price.months === 1;
-  const free = sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
+  // `waiting`: before the first check-in, when their free days would end if they started today.
+  const free = !sub && waiting ? waiting : sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
   const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;
   return [
-    ...(free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}. If you pay now, you keep those free days.`] : []),
-    `Pay ${naira(price.amount_kobo)} today and your ${bought}. This payment can’t be refunded if you leave early.`,
+    ...(free && !sub ? ['You don’t have to pay yet: your free days start at your first check-in. If you pay now, you keep them.'] : free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}. If you pay now, you keep those free days.`] : []),
+    `Pay ${naira(price.amount_kobo)} today and your ${bought}.${free && !sub ? ' If your first check-in is after today, both dates move on.' : ''} This payment can’t be refunded if you leave early.`,
   ];
 }
 

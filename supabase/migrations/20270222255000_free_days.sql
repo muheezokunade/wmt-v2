@@ -9,6 +9,8 @@
 --     the trial. Without this, keeping the free days would make leaving early cost more. Access runs to the end of
 --     what they paid for.
 --   * The reminder near the end of a trial no longer says the membership renews on the day they pay.
+--   * Paying before the first check-in keeps them too (Claude 6's find, 23 Dec: all 10 were lost). They count from the
+--     day of paying, and a later first check-in moves them and the paid month on, up to the end of that month.
 -- Nothing changes for a payment already made, and no row is changed here.
 
 -- When the free days end, for a subscription that hasn't been paid for yet (paying clears trial_ends_at). Not only while
@@ -26,6 +28,78 @@ revoke execute on function private.trial_end(public.subscriptions) from public, 
 -- Kept when someone pays during the free days, because paying ends the trial. Null for everyone else.
 alter table public.subscriptions add column free_until timestamptz;
 comment on column public.subscriptions.free_until is 'FREE-DAYS: paid during the free trial, whose days run to here; the first paid month starts then.';
+
+alter table public.subscriptions add column free_waits boolean not null default false;
+comment on column public.subscriptions.free_waits is 'FREE-DAYS: paid before the first check-in, so the free days still wait for it.';
+
+-- When a newcomer's free days would end if they started today. Null for anyone who doesn't get them: the same people as
+-- private.start_trial, which starts them at the first check-in.
+create function private.newcomer_free_until(p_space uuid, p_user uuid)
+returns timestamptz
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.member_plans;
+begin
+  if exists (select 1 from public.subscriptions where space_id = p_space and user_id = p_user)
+     or exists (select 1 from migration.id_map where old_table = 'users' and new_id = p_user)
+     or not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active' and role = 'member') then
+    return null;
+  end if;
+  select * into v_plan from public.member_plans where space_id = p_space and active order by created_at desc limit 1;
+  if v_plan.id is null or v_plan.amount_kobo = 0 or v_plan.trial_days = 0 then return null; end if;
+  return private.lock_at(p_space, p_user, private.member_date(p_space, p_user) + v_plan.trial_days - 1);
+end;
+$$;
+
+-- The first check-in of someone who paid before it: their free days start now.
+create function private.start_kept_free_days(p_space uuid, p_user uuid, p_day date)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sub public.subscriptions;
+  v_days integer;
+  v_was timestamptz;
+  v_more interval;
+begin
+  if p_day < private.member_date(p_space, p_user) - 1 then return; end if;
+  select * into v_sub from public.subscriptions where space_id = p_space and user_id = p_user and free_waits and status not in ('cancelled', 'ended') for update;
+  if v_sub.id is null then return; end if;
+  select trial_days into v_days from public.member_plans where space_id = p_space and active order by created_at desc limit 1;
+  v_was := coalesce(v_sub.free_until, private.trial_end(v_sub));
+  v_more := private.lock_at(p_space, p_user, p_day + v_days - 1) - v_was;
+  -- As long as nothing after their first paid month has started. Past that, the dates stay.
+  if v_more > interval '0' and coalesce(v_sub.current_period_end, v_was) > private.rules_now()
+     and (coalesce(v_sub.current_period_start, v_was) <= v_was or v_sub.current_period_start > private.rules_now()) then
+    update public.subscriptions
+       set free_waits = false, free_until = free_until + v_more, trial_ends_at = trial_ends_at + v_more,
+           current_period_start = current_period_start + v_more, current_period_end = current_period_end + v_more,
+           next_charge_at = next_charge_at + v_more
+     where id = v_sub.id;
+    update public.invoices set period_start = period_start + v_more, period_end = period_end + v_more
+     where subscription_id = v_sub.id and period_start >= v_was;
+  else
+    update public.subscriptions set free_waits = false where id = v_sub.id;
+  end if;
+end;
+$$;
+
+-- For Membership, before they pay: when their free days would end if they started today, or null.
+create function public.my_free_days(p_space uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select private.newcomer_free_until(p_space, private.current_user_id()) $$;
+revoke execute on function private.newcomer_free_until(uuid, uuid), private.start_kept_free_days(uuid, uuid, date), public.my_free_days(uuid) from public, anon, authenticated;
+grant execute on function public.my_free_days(uuid) to authenticated;
 
 -- The Supabase CLI runs every update in one session, so a helper left by an earlier one is still here: clear it before and after.
 drop function if exists pg_temp.patch(regprocedure, text, text);
@@ -51,6 +125,23 @@ select pg_temp.patch('public.admin_mark_membership_paid(uuid, uuid, text, bigint
 select pg_temp.patch('public.admin_mark_membership_paid(uuid, uuid, text, bigint)',
   'grace_ends_at = null, trial_ends_at = null,',
   'grace_ends_at = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_now then v_start else free_until end,');
+select pg_temp.patch('public.apply_payment_success(text, jsonb)',
+  $o$insert into public.subscriptions (space_id, user_id, plan_id, status) values (p.space_id, p.user_id, v_plan.id, 'active')$o$,
+  $n$insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_waits)
+        select p.space_id, p.user_id, v_plan.id, 'active', f, f is not null from private.newcomer_free_until(p.space_id, p.user_id) f$n$);
+select pg_temp.patch('public.admin_mark_membership_paid(uuid, uuid, text, bigint)',
+  $o$insert into public.subscriptions (space_id, user_id, plan_id, status)
+    values (p_space, p_user, v_plan.id, 'active')$o$,
+  $n$insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_waits)
+    select p_space, p_user, v_plan.id, 'active', f, f is not null from private.newcomer_free_until(p_space, p_user) f$n$);
+select pg_temp.patch('private.start_trial()',
+  $o$if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id) then return new; end if;$o$,
+  $n$if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id) then
+    if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id and free_waits) then
+      perform private.start_kept_free_days(new.space_id, new.owner_id, new.day);   -- FREE-DAYS
+    end if;
+    return new;
+  end if;$n$);
 select pg_temp.patch('public.platform_open_space(uuid, text)',
   'current_period_end = current_period_end + v_closed',
   'current_period_end = current_period_end + v_closed, free_until = free_until + v_closed');
