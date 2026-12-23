@@ -64,3 +64,14 @@ After four daytime merges broke open sessions on 21 Dec, production releases fol
 1. **Nightly release.** A merge to main between 06:00 and 22:59 Lagos is built but held. The 23:10 Lagos schedule (just after the 11pm lock) releases main; because GitHub can drop a scheduled run (it dropped 21 Dec's), it tries again at 23:40 and 00:10, and a later try that finds production already serving main's commit releases nothing. If none of the three ran, start *Deploy to Cloudflare Pages* by hand. Put **URGENT** in the PR title to release at once. A manual run of *Deploy to Cloudflare Pages* also releases at once.
 2. **Database first.** Before releasing, the deploy compares production's migrations with the commit (`supabase db push --dry-run`). If production lacks any, the run fails (AP-06 reports it) and nothing is released. Apply them with *Database migrations*, target production (Muheez's yes). That run then starts the app release itself.
 3. **Old files kept.** `scripts/build/carry-assets.mjs` copies the live version's `/assets` files into each production deploy, and keeps carried files for 7 days, so a member with an older version open can still open every screen. `/asset-manifest.json` records what each deploy carried.
+
+## Workers go out with the release (WORKERS-WINDOW, 22 Dec 2026)
+
+A merge that touched `workers/` used to put the files Worker on production at once, at any hour.
+
+1. **A merge deploys Workers to staging only.** Production is never reached by a push to `workers.yml`.
+2. **The files Worker follows the app.** When `deploy.yml` has released the app and its smoke has passed, its last job compares each production Worker's code with the released commit (`scripts/ci/workers-changed.mjs`). If the files Worker's code changed, it starts `workers.yml` for production at that same commit. The release window, green CI and database-first rules therefore hold for the Worker too, and a release that fails or rolls back leaves the Worker alone.
+3. **The other Workers** (`quran`, `registration`, `payments`, `notify`, `watchdog`) are still deployed by hand with *Go live (production)*. The same job names each one that runs older code, as a warning and in the run's summary, with the step to run.
+4. **For a few minutes the new app runs with the previous files Worker,** so a change to both must work in either order: add the new endpoint in one release and use it in the next.
+
+Each production deploy is stamped `commit <sha>` (`wrangler deploy --message`). A Worker deployed before 22 Dec, or whose secrets were last changed in the Cloudflare dashboard, carries no stamp: the summary says it can't tell, and the files Worker is released once more, which does no harm. To deploy it by hand, run *Workers* with target `production`.

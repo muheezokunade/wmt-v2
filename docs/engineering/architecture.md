@@ -143,7 +143,7 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 - **Every change is a pull request**; the Reviewer merges; nobody else does. CI (`ci.yml`): type check,
   lint, unit tests, build, bundle budget; `migrations.yml`: every migration on a fresh database, the whole
   pgTAP suite, a dry run against staging; `deploy.yml`: a Pages preview per PR; `e2e-local.yml`: the browser
-  tests at 390, 820 and 1440 px on a Supabase inside the runner, never staging (AP-04); `workers.yml`: Worker tests (deploy from main only).
+  tests at 390, 820 and 1440 px on a Supabase inside the runner, never staging (AP-04); `workers.yml`: Worker tests (staging from main; the files Worker goes to production with the app's release).
 - **Staging** gets every merge: migrations, Workers (`workers.yml`, `quran-worker.yml`,
   `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
   `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
