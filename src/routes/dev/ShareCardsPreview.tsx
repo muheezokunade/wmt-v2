@@ -9,7 +9,7 @@ import s from './ShareCards.module.css';
  * Nothing talks to Supabase. (The ayah card is at /dev/ayah-card.)
  */
 type Size = 'fit' | 'actual' | 'thumb';
-type Behind = 'sky' | 'bright' | 'busy' | 'dark';
+type Behind = 'sky' | 'sunrise' | 'day' | 'dusk' | 'bright' | 'busy' | 'dark';
 const CARDS = [...SAMPLES, ...EDGES];
 
 export function Component() {
@@ -22,11 +22,11 @@ export function Component() {
     let live = true;
     const made: string[] = [];
     void (async () => {
-      const photo = behind === 'sky' ? null : samplePhoto(behind);
+      const photo = behind === 'bright' || behind === 'busy' || behind === 'dark' ? samplePhoto(behind) : null;
       // One at a time: thirty full-size canvases at once is more than a phone has room for.
       for (const { card, long } of CARDS) {
         if (!live) return;
-        made.push(URL.createObjectURL(await drawShareCard(card, { person: long ? LONG_PERSON : SAMPLE_PERSON, photo })));
+        made.push(URL.createObjectURL(await drawShareCard(card, { person: long ? LONG_PERSON : SAMPLE_PERSON, photo, ...(photo || behind === 'sky' ? {} : { style: behind }) })));
       }
       if (live) setDrawn({ behind, urls: made });
     })();
@@ -56,7 +56,10 @@ export function Component() {
         </fieldset>
         <fieldset>
           <legend>Behind it</legend>
-          {pick<Behind>('sky', behind, setBehind, 'The app’s sky')}
+          {pick<Behind>('sky', behind, setBehind, 'Each card’s own sky')}
+          {pick<Behind>('sunrise', behind, setBehind, 'Sunrise')}
+          {pick<Behind>('day', behind, setBehind, 'Day')}
+          {pick<Behind>('dusk', behind, setBehind, 'Dusk')}
           {pick<Behind>('bright', behind, setBehind, 'A very bright photo')}
           {pick<Behind>('busy', behind, setBehind, 'A busy photo')}
           {pick<Behind>('dark', behind, setBehind, 'A dark photo')}

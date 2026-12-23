@@ -1,4 +1,6 @@
 import logoUrl from '../assets/brand/wmt-coloured.svg';
+import logoOnLightUrl from '../assets/brand/wmt-coloured-on-light.svg';
+import logoWhiteUrl from '../assets/brand/wmt-white.svg';
 import nairaUrl from '../assets/fonts/manrope-naira.woff2';
 
 /**
@@ -178,16 +180,18 @@ export function drawBackdrop(ctx: Ctx, w: number, h: number, picture: Backdrop |
 
 export type CardPerson = { name: string; meta?: string; initials: string };
 
+const LOGOS = { scrim: logoUrl, light: logoOnLightUrl, dark: logoWhiteUrl };
 /** The name pill, top left, and the logo, top right. `all` is a community card: no one member's name on it. */
-export async function drawTopBar(ctx: Ctx, w: number, person: CardPerson | 'all' | null, bar: number = CARD.top): Promise<void> {
+export async function drawTopBar(ctx: Ctx, w: number, person: CardPerson | 'all' | null, bar: number = CARD.top, behind: keyof typeof LOGOS = 'scrim'): Promise<void> {
   // N-55: on a status card the name and family are 34 px or more, so they read at a phone's size.
   const big = bar !== CARD.top;
   const [namePx, metaPx, half] = big ? [36, 34, 58] : [30, 24, 50];
+  const pill = behind === 'light' ? 'rgba(23,31,51,0.72)' : 'rgba(0,0,0,0.38)';
   const x = CARD.side;
   const logoW = 170;
   const logoH = logoW * (275 / 372);
   const mid = bar + logoH / 2;
-  const mark = await loadImage(logoUrl);
+  const mark = await loadImage(LOGOS[behind]);
   if (mark) ctx.drawImage(mark, w - x - logoW, bar, logoW, logoH);
   if (!person) return;
   ctx.textBaseline = 'alphabetic';
@@ -198,7 +202,7 @@ export async function drawTopBar(ctx: Ctx, w: number, person: CardPerson | 'all'
     ctx.font = font(700, namePx);
     const text = 'All WMT members';
     pillShape(ctx, x, mid - 34, ctx.measureText(text).width + 60, 68, 999);
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillStyle = pill;
     ctx.fill();
     ctx.fillStyle = CARD.white;
     ctx.fillText(text, x + 30, mid - 18 + baseline(namePx, 36));
@@ -212,7 +216,7 @@ export async function drawTopBar(ctx: Ctx, w: number, person: CardPerson | 'all'
   const meta = person.meta ? clip(ctx, person.meta, room - 136) : '';
   const width = 108 + Math.max(nameW, ctx.measureText(meta).width) + 28;
   pillShape(ctx, x, mid - half, width, 2 * half, 999);
-  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.fillStyle = pill;
   ctx.fill();
   drawInitials(ctx, x + 12 + 38, mid, 38, 4, person.initials, 24);
   ctx.fillStyle = CARD.white;

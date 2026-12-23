@@ -28,7 +28,7 @@ it('shows the card first, and shares exactly the picture it showed', async () =>
   expect(await screen.findByRole('img', { name: 'Your card: DAY STREAK. 7. On track every day, in a row.' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Share' }));
   expect(draw).toHaveBeenCalledTimes(1);
-  expect(draw).toHaveBeenCalledWith(card, { person: me, photo: null });
+  expect(draw).toHaveBeenCalledWith(card, { person: me, photo: null, style: 'sunrise' });
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
@@ -42,8 +42,8 @@ it('puts her photo behind the card, and takes it off again', async () => {
   await userEvent.upload(screen.getByLabelText('Your photo'), file);
   await waitFor(() => expect(draw).toHaveBeenLastCalledWith(card, { person: me, photo }));
   expect(readPhoto).toHaveBeenCalledWith(file);
-  await userEvent.click(screen.getByRole('button', { name: 'Remove your photo' }));
-  await waitFor(() => expect(draw).toHaveBeenLastCalledWith(card, { person: me, photo: null }));
+  await userEvent.click(screen.getByRole('button', { name: 'Dusk' }));
+  await waitFor(() => expect(draw).toHaveBeenLastCalledWith(card, { person: me, photo: null, style: 'dusk' }));
   expect(photo.width).toBe(0); // its memory is given back at once
 });
 

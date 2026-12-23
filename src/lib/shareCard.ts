@@ -110,15 +110,25 @@ export function beltCard(belt: string, me: { xp?: number; daysWithWmt?: number }
 }
 
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+/** The most days on track in a row. `days` are oldest first, with the days off left out: they don't break a run. */
+export function longestRun(days: CardDay[]): number {
+  let best = 0;
+  let run = 0;
+  for (const d of days) { run = onTrack(d.status) ? run + 1 : 0; best = Math.max(best, run); }
+  return best;
+}
 /** G-13: a month, after its review. `days` are her results in it, for the dots: a day off has none. */
 export function monthCard(month: string, r: { onTrack: number; counted: number; perfect: number; hit: number; goals: number }, days: CardDay[] = []): ShareCard {
   const counted = days.filter((d) => onTrack(d.status) || d.status === 'missed').sort((a, b) => (a.day < b.day ? -1 : 1));
+  const known = counted.length > 0 && counted.length === r.counted;
+  // When she was on track every day it's the big figure again.
+  const run = known ? longestRun(counted) : 0;
   return {
     sky: 'day', label: new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month.slice(0, 7)}-01T12:00:00Z`)).toUpperCase(),
     value: n(r.onTrack), unit: `/${n(r.counted)}`, line: `${plural(r.onTrack, 'day')} on track.`,
-    ...(counted.length && counted.length === r.counted ? { visual: { kind: 'dots' as const, on: counted.map((d) => onTrack(d.status)) } } : {}),
+    ...(known ? { visual: { kind: 'dots' as const, on: counted.map((d) => onTrack(d.status)) } } : {}),
     stats: stats({ value: n(r.perfect), label: `perfect ${plural(r.perfect, 'day')}` }, r.goals > 0 && { value: `${r.hit} of ${r.goals}`, label: 'goals hit' },
-      r.counted > 0 && { value: `${percent(r.onTrack, r.counted)}%`, label: 'on track' }),
+      run > 0 && run < r.onTrack && { value: n(run), label: 'longest run' }),
   };
 }
 
