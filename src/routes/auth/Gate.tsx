@@ -17,9 +17,7 @@ export function SendToSignIn({ from }: { from: string }) {
 }
 
 /** Shown while the session or the member's Spaces load: the launch splash stays in view. */
-export function Waiting() {
-  return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
-}
+export { Waiting } from './Waiting';
 
 /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
 export function AccountDeleting() {

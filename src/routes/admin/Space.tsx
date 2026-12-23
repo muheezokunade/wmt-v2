@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { Button, FieldError, HoldButton, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle } from '../../components/ui';
@@ -9,6 +9,7 @@ import {
   changeLine, changesBetween, changesRules, draftOf, unsavedLines, makeInvite, ownerSettingsKey, ownerSettingsMessage, saveOwnerSettings, stopInvite, useOwnerSettings, useOwnerSettingsOpen,
   type OwnerSettings, type SettingsDraft, type SpaceChange, type SpaceInvite,
 } from '../../lib/ownerSettings';
+import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { Pills } from '../spaces/Pills';
 import s from './Admin.module.css';
 import p from './Space.module.css';
@@ -56,6 +57,8 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const saveBar = useRef<HTMLDivElement>(null);
+  useAboveTabBar(saveBar);
   const set = (next: Partial<SettingsDraft>) => { setSaved(false); setNow({ ...now, ...next }); };
   const fee = paid ? Math.round(Number(price) * 100) : 0;
   const changes = changesBetween(was, { ...now, name: now.name.trim().replace(/\s+/g, ' '), membership_fee_kobo: fee });
@@ -153,7 +156,7 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
 
       {/* N-128: one way of saving. Once something differs from what's saved, the bar stays at the bottom of the
           screen, says how many changes, and lists them in plain words before they're saved. */}
-      <div className={`${p.save} ${count ? p.saveOn : ''}`}>
+      <div ref={saveBar} className={`${p.save} ${count ? p.saveOn : ''}`}>
         {error && <p className={s.errors} role="alert">{error}</p>}
         {checking && count > 0 && (
           <div className={p.check} role="group" aria-labelledby={`${id}-check`}>

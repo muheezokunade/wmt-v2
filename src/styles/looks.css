@@ -263,6 +263,26 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop] [data-sky-panel])
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
 }
+/* LEFT-MENU (M-02): beside the menu the page is wider than its 600px column, and so is its sky. The photo stays in the
+   middle at the column's width, so the city keeps its size and place under the words. On both sides go the photo's own
+   edge colours, at the same heights: the sky, then the dark ground from the rooftops down. Community's sky has no city,
+   so there the photo itself fills the width. */
+@media (min-width: 1024px) {
+  html[data-look="dawn"] {
+    --look-sky-left: linear-gradient(180deg, #8da8da 0%, #aeb9e3 20%, #bec2e5 30%, #d2cadf 40%, #ebd1d7 50%, #fbd5d3 55%, #fdd6cb 60%, #fed5bb 65%, #fed3ab 70%, #fed9a4 74%, #fee59e 80%, #fee59e 85%, #5a4e60 85.5%, #3f364b 90%, #31293a 100%);
+    --look-sky-right: linear-gradient(180deg, #8ca8da 0%, #aeb9e3 20%, #bec4e4 30%, #d6cce2 40%, #f5d7db 50%, #fedfd9 55%, #fee7d2 60%, #ffebc9 65%, #feeebb 70%, #fef5b4 74%, #feffb0 80%, #feffb0 85%, #5a4e60 85.5%, #40364b 90%, #31293a 100%);
+  }
+  html[data-look="dusk"] {
+    --look-sky-left: linear-gradient(180deg, #091433 0%, #112149 20%, #1b2d59 30%, #283766 40%, #3b4878 50%, #484e7d 55%, #5a567d 60%, #745f7f 65%, #956a7b 70%, #ae726f 74%, #b3665b 78%, #a05752 82%, #a05752 85%, #0b0a10 85.5%, #060710 90%, #030610 100%);
+    --look-sky-right: linear-gradient(180deg, #071637 0%, #13234b 20%, #1c2e5c 30%, #2a3969 40%, #3d4a7a 50%, #49527f 55%, #5d5c85 60%, #7c6987 65%, #9f7884 70%, #be8178 74%, #ce7d63 78%, #af6354 82%, #af6354 85%, #110f14 85.5%, #040407 90%, #000001 100%);
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:is(:not([data-look-sky="community"], [data-look-sky="family"]), :has([data-sky-end])) #main[data-beside-menu]::before {
+    --photo: calc(600px * 1672 / 941);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky), var(--look-sky-left), var(--look-sky-right);
+    background-position: top center, top center, bottom center, bottom left, bottom right;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 600px auto, calc(50% + 1px) var(--photo), calc(50% + 1px) var(--photo);
+  }
+}
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
   position: relative;
   isolation: isolate;

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, FieldHelp, LoadError, skyEnd } from '../../components/ui';
+import { Button, FieldHelp, LoadError, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
@@ -13,24 +13,12 @@ import s from './Goals.module.css';
 const nightAhead = (year: number) => year === 2027 && Date.now() < Date.parse('2026-12-30T20:30:00Z');
 const Night = () => <Link to="/goal-setting-night" className={s.inlineLink}>Goal-Setting Night, Wed 30 Dec</Link>;
 
-/** The Year tab while writing year goals here is off (N-39): what the year's goals are, and something to do next. */
-export function YearAhead({ year }: { year: number }) {
-  return (
-    <>
-      <div data-sky-end="" ref={skyEnd}>
-        <h2 className={s.yearTitle}>My {year} goals</h2>
-        <p className={s.yearNote}>{nightAhead(year) ? <>We set them together at <Night />.</> : 'Each month’s goals move your year forward.'}</p>
-      </div>
-      <div className={s.yearNext}><ButtonLink to="/goals" block variant="secondary">See this month&apos;s goals</ButtonLink></div>
-    </>
-  );
-}
-
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
- * change nothing on Today; only the member sees them. Behind the `more_share_cards` flag.
+ * change nothing on Today; only the member sees them. Design 2 (Muheez, 22 Dec): she can always write, see and change
+ * them; only the share card waits for the `more_share_cards` flag (`share` is left out while it's off).
  */
-export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; userId: string | null; year: number; share: (card: CardSource) => void }) {
+export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; userId: string | null; year: number; share?: (card: CardSource) => void }) {
   const queryClient = useQueryClient();
   const query = useYearGoals(spaceId, userId, year, true);
   const [draft, setDraft] = useState<YearGoal[] | null>(null);
@@ -39,14 +27,16 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   const saved = query.data;
 
   // Only the title sits over the sky: the photo grows with what's on it, and a long form would stretch the skyline.
+  // N-39: name the night until it has ended, then never again. With none written yet, the page below names it.
+  const note = <p className={s.yearNote}>{saved?.length && nightAhead(year) ? <>Up to five, set together at <Night />. Only you see them.</> : 'Up to five. Only you see them.'}</p>;
   const screen = (content: ReactNode, help = false) => (
     <>
       <div data-sky-end="" ref={skyEnd}>
         <h2 className={s.yearTitle}>My {year} goals</h2>
         {help ? (
-          <FieldHelp label={<p className={s.yearNote}>Up to five. Only you see them.</p>} about={`Your ${year} goals`}
-            help={`Write up to five goals for ${year}, and pick the part of your life each one is for: Faith, Health, Learning or Work. They aren't scored and don't change Today. Only you see them, unless you share their card. Clear a goal to remove it.`} />
-        ) : <p className={s.yearNote}>Up to five. Only you see them.</p>}
+          <FieldHelp label={note} about={`Your ${year} goals`}
+            help={`Write up to five goals for ${year}, and pick the part of your life each one is for: Faith, Health, Learning or Work. They aren't scored and don't change Today. Only you see them${share ? ', unless you share their card' : ''}. Clear a goal to remove it.`} />
+        ) : note}
       </div>
       {content}
     </>
@@ -119,8 +109,8 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
         ))}
       </ol>
       <div className={s.reviewActions}>
-        <Button block onClick={() => share(yearGoalsCard(year, saved))}>Share my {year} goals</Button>
-        <Button variant="secondary" block onClick={() => setDraft(saved)}>Change them</Button>
+        {share && <Button block onClick={() => share(yearGoalsCard(year, saved))}>Share my {year} goals</Button>}
+        <Button variant={share ? 'secondary' : 'primary'} block onClick={() => setDraft(saved)}>Change them</Button>
       </div>
     </>,
   );

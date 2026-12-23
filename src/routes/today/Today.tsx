@@ -2,7 +2,6 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
-import { InstallCard } from '../../app/InstallCard';
 import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -13,7 +12,6 @@ import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
-import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
@@ -32,7 +30,6 @@ import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
@@ -43,6 +40,12 @@ import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
+
+// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the install card sits below the first screen, and
+// "I slept off" shows only on a missed day's card.
+const TickSheet = lazy(() => import('./TickSheet').then((m) => ({ default: m.TickSheet })));
+const SleptOffButton = lazy(() => import('../grace/SleptOffButton').then((m) => ({ default: m.SleptOffButton })));
+const InstallCard = lazy(() => import('../../app/InstallCard').then((m) => ({ default: m.InstallCard })));
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
@@ -570,7 +573,7 @@ export function Component() {
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {sleptOffDay && isMiss && userId && (
-          <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
+          <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense>
         )}
         <Button
           variant="soft"
@@ -726,7 +729,7 @@ export function Component() {
             <p className={s.alertText}>{card.text}</p>
             {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
             {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
+              <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
             )}
             {card.howto && <WatchHow id={card.howto} />}
           </section>
@@ -943,7 +946,7 @@ export function Component() {
           </Link>
         )}
 
-        <InstallCard />
+        <Suspense fallback={null}><InstallCard /></Suspense>
         </div>
 
         {confirm &&
@@ -951,6 +954,7 @@ export function Component() {
             const t = tasks.find((x) => x.id === confirm.id) ?? bonus.find((x) => x.id === confirm.id);
             if (!t) return null;
             return (
+              <Suspense fallback={null}>
               <TickSheet
                 mode={confirm.done ? 'untick' : 'tick'}
                 title={t.title}
@@ -966,6 +970,7 @@ export function Component() {
                 }}
                 onNo={() => setConfirm(null)}
               />
+              </Suspense>
             );
           })()}
 
