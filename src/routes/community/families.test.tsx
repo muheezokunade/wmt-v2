@@ -384,10 +384,10 @@ describe('Building families (D-07, owners and admins)', () => {
     { userId: 'n3', firstName: 'Aisha', gender: 'sister', joinedAt: '2026-12-30T19:32:00Z' },
     { userId: 'n4', firstName: 'Maryam', gender: 'sister', joinedAt: '2026-12-30T19:33:00Z' },
   ];
-  function night() {
+  function night(waiting = PEOPLE) {
     const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
     const key = ['families-admin', TEST_SPACE.id];
-    let data: { families: Family[]; unassigned: FamilyMember[] } = { families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }], unassigned: PEOPLE };
+    let data: { families: Family[]; unassigned: FamilyMember[] } = { families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }], unassigned: waiting };
     const set = (next: typeof data) => { data = next; view.queryClient.setQueryData(key, next); };
     set(data);
     vi.spyOn(view.queryClient, 'invalidateQueries').mockImplementation(async () => { view.queryClient.setQueryData(key, data); });
@@ -438,10 +438,16 @@ describe('Building families (D-07, owners and admins)', () => {
     expect(within(buddies).queryByRole('button', { name: /Place the next ones/ })).toBeNull();
     await user.click(within(buddies).getByRole('button', { name: 'Done' }));
     expect(await screen.findByText('Only people who run the group have no family.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Place this member' }));
+    await user.click(screen.getByRole('button', { name: 'Place them' }));
     const left = screen.getByRole('dialog', { name: 'Only people who run the group have no family.' });
     expect(within(left).getAllByRole('checkbox')).toHaveLength(1);
     expect(db.now().unassigned.map((m) => m.firstName)).toEqual(['Khalid']);
+  });
+
+  it('says "this member" for one member waiting, whoever else runs the group', async () => {
+    night(PEOPLE.slice(0, 2));
+    expect(await screen.findByText('1 member has no family yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Place this member' })).toBeTruthy();
   });
 
   it('PLACE-TOGETHER: two admins at once: someone placed meanwhile is skipped, and a pair made meanwhile is never replaced', async () => {

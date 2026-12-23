@@ -10,10 +10,6 @@ type Data = { families: Family[]; unassigned: FamilyMember[] };
 const people = (n: number) => (n === 1 ? '1 member' : `${n} members`);
 
 /**
- * M-59: the members with no family yet, at the top of Families. PLACE-TOGETHER (launch night): several are chosen and put
- * in a family with one tap, a new one if the admin names it, and then buddies are suggested. Nothing is saved without a tap.
- */
-/**
  * How many there are to place, said the same way as on Admin home: those who run the group aren't counted, though they stay
  * in the list and can join a family.
  */
@@ -24,16 +20,19 @@ const waitingLine = (members: FamilyMember[]) => {
   return members.length ? 'Only people who run the group have no family.' : 'Everyone has a family';
 };
 
+/**
+ * M-59: the members with no family yet, at the top of Families. PLACE-TOGETHER (launch night): several are chosen and put
+ * in a family with one tap, a new one if the admin names it, and then buddies are suggested. Nothing is saved without a tap.
+ */
 export function PlaceMembers({ spaceId, members, families }: { spaceId: string; members: FamilyMember[]; families: Family[] }) {
   const [open, setOpen] = useState(false);
   if (members.length === 0 && !open) return null;
-  const n = members.length;
   return (
     <>
-      {n > 0 && (
+      {members.length > 0 && (
         <div className={s.need}>
           <p>{waitingLine(members)}</p>
-          <Button onClick={() => setOpen(true)}>Place {n === 1 ? 'this member' : 'them'}</Button>
+          <Button onClick={() => setOpen(true)}>Place {toPlace(members) === 1 ? 'this member' : 'them'}</Button>
         </div>
       )}
       {open && <PlaceSheet spaceId={spaceId} members={members} families={families} onClose={() => setOpen(false)} />}
