@@ -131,6 +131,13 @@ describe('what a missed day still asks for (B-02)', () => {
     act(() => { view.queryClient.setQueryData(inbox.unreadKey(TEST_USER.id), 1); });
     expect(screen.getAllByRole('link', { name: 'Notifications, 1 new' }).length).toBeGreaterThan(0);
   });
+
+  it('the bell only reads what is owed, and leaves how to load it in place for Today', async () => {
+    const view = open('/you', [owed]);
+    await screen.findAllByRole('link', { name: 'Notifications, 1 new' });
+    const read = view.queryClient.getQueryCache().find({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id) });
+    expect(typeof read?.options.queryFn).toBe('function');
+  });
 });
 
 describe('badges (G-20 review)', () => {

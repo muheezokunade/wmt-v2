@@ -2,7 +2,7 @@ import { useContext, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SpaceContext } from '../app/space';
 import { useAuth } from './auth';
-import { missItemsKey, type MissItem } from './missed';
+import { useMyMissItems } from './missed';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
@@ -78,7 +78,7 @@ export function useUnreadCount(): number {
   // B-02: the bell never says nothing while a missed day still needs her. Read from what Today already loaded, so the
   // tabs ask for nothing more. The larger of the two, because "Yesterday was missed" is often one of the unread already.
   const spaceId = useContext(SpaceContext)?.id;
-  const owed = useQuery<MissItem[]>({ queryKey: missItemsKey(spaceId ?? 'none', userId ?? 'none'), enabled: false });
+  const owed = useMyMissItems(spaceId ?? 'none', userId, false);
   return Math.max(query.data ?? 0, (owed.data ?? []).filter((i) => i.status === 'open').length);
 }
 
