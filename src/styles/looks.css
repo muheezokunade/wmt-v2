@@ -254,6 +254,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   }
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop='from-1024'] [data-sky-panel])
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop='from-1024'] [data-sky-panel]) #main[data-beside-menu]::after { content: none; }
 }
 @media (min-width: 82em) {
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] :is([data-laptop] [data-sky-panel], [data-laptop][data-sky-panel]) {
@@ -262,6 +263,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   }
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop] [data-sky-panel])
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop] [data-sky-panel]) #main[data-beside-menu]::after { content: none; }
 }
 /* LEFT-MENU (M-02): beside the menu the page is wider than its 600px column, and so is its sky. The photo stays in the
    middle at the column's width, so the city keeps its size and place under the words. Under it, across the whole width, go
