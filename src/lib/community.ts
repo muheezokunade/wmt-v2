@@ -42,6 +42,8 @@ export type ReviewPost = {
   author: string;
   anonymous: boolean;
   reasons: string[];
+  /** When it was last reported. */
+  newest?: string;
   attachment?: CommunityAttachment | null;
   images?: number;
 };

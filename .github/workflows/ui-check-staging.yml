@@ -166,10 +166,8 @@ jobs:
     if: always() && needs.check.outputs.pr != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency:
-      group: e2e-screens-branch
-      queue: max
-      cancel-in-progress: false
+    # URGENT-CI (#27, 22 Dec): no queue shared with every other pull request's upload, which kept finished runs
+    # "pending". Two pushes at once already retry on the newer tip.
     permissions:
       contents: write
     env:
@@ -187,7 +185,11 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           for attempt in 1 2 3 4; do
-            rm -rf branch && git clone -q --depth 1 --branch e2e-screens "$url" branch && cd branch
+            # The tip's trees only, no file contents; a cone-mode sparse index keeps the other folders folded up.
+            rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
+            git fetch -q --depth 1 --filter=blob:none origin e2e-screens
+            git sparse-checkout set --cone --sparse-index "pr-$PR-ui"
+            git checkout -q -b e2e-screens FETCH_HEAD
             rm -rf "pr-$PR-ui" && mkdir "pr-$PR-ui"
             (cd ../captures && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.json' \) -print0 | tar --null -T - -cf -) | tar -xf - -C "pr-$PR-ui"
             git add -A "pr-$PR-ui"

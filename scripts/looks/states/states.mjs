@@ -5,6 +5,12 @@
 import { expect } from '@playwright/test';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, ...options }).first();
+/** Pages with a Next: on to a later one. Main may still show it all at once, with no Next. */
+const toTheEnd = async (page, times) => {
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  await page.waitForTimeout(400);
+  for (let i = 0; i < times && await page.getByRole('button', { name: 'Next', exact: true }).count(); i += 1) await press(page, 'Next');
+};
 const press = (page, name, options) => button(page, name, options).click();
 const S = '/dev/looks-states/';
 const L = '/dev/looks/';
@@ -105,8 +111,8 @@ export const areas = {
     ['month recap', S + 'recap/2026-11-01', { steps: (page) => expect(page.getByText('24').first()).toBeVisible() }],
     ['month so far', S + 'recap/2026-11-01?early', {}],
     ['month recap, review filled', S + 'recap/2026-11-01?review', { steps: (page) => expect(page.getByLabel('What worked this month?')).toHaveValue(/Fajr/) }],
-    ['month recap, couldn’t save', S + 'recap/2026-11-01?review', { api: { 'rpc/save_month_review': 'fail' }, steps: async (page) => { await press(page, 'Save review'); await expect(page.getByText("We couldn't save it.")).toBeVisible(); } }],
-    ['year Wrapped', S + 'wrapped/2026', { steps: (page) => expect(page.getByText('belts reached')).toBeVisible() }],
+    ['month recap, couldn’t save', S + 'recap/2026-11-01?review', { api: { 'rpc/save_month_review': 'fail' }, steps: async (page) => { await toTheEnd(page, 2); await press(page, 'Save review'); await expect(page.getByText("We couldn't save it.")).toBeVisible(); } }],
+    ['year Wrapped', S + 'wrapped/2026', { steps: async (page) => { await toTheEnd(page, 5); await expect(page.getByText(/belts? reached/).first()).toBeVisible(); } }],
     ['year Wrapped, big numbers', S + 'wrapped/2026?long', {}],
   ],
   'long text': [

@@ -1,75 +1,50 @@
-/* Family space (canvas FamilySpace) */
-.body {
-  padding: 0 var(--page-x) 24px;
-}
-.heroBleed {
-  margin: 8px calc(-1 * var(--page-x)) 0;
-}
-.circles {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  row-gap: 14px;
-  justify-items: center;
-}
-.person {
-  width: 60px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-}
-.pct {
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.tag {
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-  font-weight: 700;
-  color: var(--look-accent-text, var(--accent));
-}
-.noFamily { margin-top: 8px; padding-inline: var(--page-x); }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 18px var(--page-x) 0; overflow-wrap: anywhere; }
+.label { margin: 0; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-today)); }
+/* On the sky: a shade stronger, so a long name on two lines still reads. */
+.onSky { color: color-mix(in srgb, var(--look-label, var(--label-today)) 78%, var(--ink)); }
+.hero { margin: max(4px, 1rem - 12px) 0 0; font-size: 1rem; line-height: 1.375rem; color: var(--ink-soft); }
+.hero strong { font-size: 4rem; line-height: 1; font-weight: 300; letter-spacing: -.04em; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; margin-right: 6px; }
+.week { margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
+.muted { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 
-/* D-13: quiet-member alert and the check-in thread */
-.quiet { margin-top: 20px; display: grid; gap: 8px; }
-.quietRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 4px; background: var(--tint-today); font-size: 0.875rem; line-height: 1.25rem; }
-.thread { margin-top: 28px; }
-.threadTitle { margin: 0 0 8px; font-size: var(--fs-subtitle); font-weight: 700; }
-.posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.post, .prompt { display: grid; gap: 2px; padding: 10px 12px; border-radius: 4px; background: var(--chip); }
-.prompt { background: var(--tint-quran); }
-.postHead { font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
-.postBody { font-size: 0.9375rem; line-height: 1.3125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.composer { position: relative; margin-top: 12px; }
-.input { display: block; width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 52px 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; }
-.muted { margin: 12px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.people { list-style: none; margin: 16px 0 0; padding: 4px 16px; background: var(--look-post, var(--surface)); border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
+.person { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; }
+.person + .person { border-top: 1px solid var(--line); }
+.person > span:first-child > * { width: 52px; }
+.who { flex: 1 1 8rem; min-width: 0; display: grid; gap: 1px; }
+.nameRow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.nameRow strong { font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
+.tag { padding: 2px 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink-soft); font-size: .6875rem; line-height: 1rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.buddy { background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
+.status { font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); }
+.pct { font-size: 1.375rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.good { color: var(--look-accent-text, var(--accent)); }
+.bad { color: var(--danger); }
+.said { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
+.said:empty { margin: 0; }
 
-/* D-13 follow-up: voice notes in the thread. */
-.postVoice { display: block; margin-top: 6px; }
-.recorder { margin-top: 12px; display: grid; gap: 10px; }
+.posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.post { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.day { flex: 0 0 100%; margin: 10px 0 4px; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.face { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: min(.75rem, 14px); font-weight: 700; }
+.bubble { min-width: min(100%, 11rem); max-width: calc(100% - 56px); display: grid; justify-items: start; gap: 4px; padding: 10px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: 16px 16px 16px 4px; background: var(--look-post, var(--surface)); }
+.mine { justify-content: flex-end; }
+.mine .bubble { border-color: transparent; border-radius: 16px 16px 4px 16px; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); }
+.promptRow { display: grid; }
+.prompt { display: grid; gap: 4px; padding: 10px 14px; border-radius: 16px; background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
+.postHead { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: .8125rem; line-height: 1.125rem; }
+.postHead time { font-variant-numeric: lining-nums tabular-nums; }
+.postBody { font-size: .9375rem; line-height: 1.375rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.send {
-  position: absolute; right: 4px; bottom: 4px; width: var(--tap); height: var(--tap);
-  display: grid; place-items: center; padding: 0; border: none; border-radius: 999px;
-  background: none; color: var(--ink); cursor: pointer;
-}
-.send:disabled { opacity: 0.4; cursor: default; }
-.send:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.write { position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); margin: 0 calc(-1 * var(--page-x)); padding: 10px 12px; background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); }
+.composer { display: flex; align-items: flex-end; gap: 8px; }
+.composer textarea { flex: 1; min-width: 0; height: 46px; min-height: 46px; max-height: min(8.5rem, 30dvh); padding: 10px 16px; resize: none; border: 1px solid var(--field-border); border-radius: 23px; background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.5rem; }
+.composer textarea::placeholder { color: var(--ink-muted); opacity: 1; }
+.mic, .send { width: 46px; height: 46px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--field-border); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.send { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); }
+.send:disabled { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink-muted); cursor: not-allowed; }
+.mic:focus-visible, .send:focus-visible, .composer textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.recorder { display: grid; gap: 10px; }
+.error { margin: 0 0 6px; color: var(--danger); font-size: var(--fs-meta); }
 
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .quietRow {
-  background: var(--look-alert);
-  box-shadow: inset 0 0 0 1px var(--look-alert-border);
-  border-radius: var(--look-card-radius);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.post, .prompt) {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
-  border-radius: var(--look-card-radius);
-}
-
-/* QA-1g: the way to Admin › Families. */
-.emptyLink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.noFamily { padding: 24px var(--page-x); }

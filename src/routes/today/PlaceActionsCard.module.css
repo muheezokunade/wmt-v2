@@ -1,18 +1,15 @@
-/* PLACE-ACTIONS: the one-time card above today's list. Chips scroll sideways per action so 8 actions stay short. */
+/* PLACE-ACTIONS: the one-time row above today's list, and the sheet it opens, where every choice shows. */
 .card {
-  margin: 12px 0 4px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-button);
+  padding: 14px 16px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button));
   background: var(--surface); color: var(--ink);
 }
-.title { margin: 0; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 700; }
-.text { margin: 4px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
-.list { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.count { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; font-weight: 700; }
+.text { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
+.list { margin: 16px 0; padding: 0; list-style: none; display: grid; gap: 20px; }
 .item { display: grid; gap: 6px; min-width: 0; }
 .name { font-size: var(--fs-body); font-weight: 600; }
-.chips {
-  display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-bottom: 2px;
-  scrollbar-width: none; overscroll-behavior-x: contain;
-}
-.chips::-webkit-scrollbar { display: none; }
-.chips > * { flex: none; }
-.problem { margin: 12px 0 0; color: var(--danger); font-size: var(--fs-meta); }
-.actions { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips > * { min-height: 44px; }
+.chips > [aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--field-border); }
+.problem { margin: 0 0 12px; color: var(--danger); font-size: var(--fs-meta); }
+.actions { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

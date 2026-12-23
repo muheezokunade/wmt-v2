@@ -49,13 +49,13 @@ export function MoneyPlan({ money, back, save }: { money: Money; back: string; s
         <MoneyField label="Spending limit" help="The most you want to spend this month. Leave it empty to add up your category limits instead.">
           {(id) => <NairaInput id={id} name="budget" defaultValue={koboInput(money.plan?.budget_kobo)} placeholder={items.length ? koboInput(byCategory) : 'e.g. 200,000'} />}
         </MoneyField>
-        <MoneyField label="Expected income" help="What you expect to come in this month.">
+        <MoneyField label="Expected income">
           {(id) => <NairaInput id={id} name="income" defaultValue={koboInput(income)} />}
         </MoneyField>
-        <MoneyField label="Savings target" help="How much you want to put aside this month.">
+        <MoneyField label="Savings target">
           {(id) => <NairaInput id={id} name="saving" defaultValue={koboInput(savings)} />}
         </MoneyField>
-        <MoneyField label="Note (optional)" help="What you want to do differently with your money this month.">
+        <MoneyField label="Note (optional)">
           {(id) => <textarea id={id} name="note" maxLength={2000} rows={2} defaultValue={money.plan?.note} />}
         </MoneyField>
       </MoneyForm>
@@ -86,7 +86,7 @@ export function MoneyPlan({ money, back, save }: { money: Money; back: string; s
               </label>)}
             </div>
           </div>
-          <MoneyField label="Limit for the month" help="The most you want to spend on it this month.">
+          <MoneyField label="Limit for the month">
             {(id) => <NairaInput id={id} name="amount" required />}
           </MoneyField>
         </MoneyForm>

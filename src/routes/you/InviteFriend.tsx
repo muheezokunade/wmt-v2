@@ -56,7 +56,7 @@ export function Component() {
       {friends.isPending && <div className={s.body}><ScreenSkeleton label="Loading your invites" rows={3} /></div>}
       {friends.isError && !data && (
         <div className={s.body}>
-          <p role="alert">We couldn’t load your invites. Check your connection.</p>
+          <p role="alert">We couldn’t load your invites. Check your connection and try again.</p>
           <Button variant="secondary" disabled={friends.isFetching} onClick={() => void friends.refetch()}>Try again</Button>
         </div>
       )}

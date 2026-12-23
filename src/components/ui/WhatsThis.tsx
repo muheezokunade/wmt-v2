@@ -16,11 +16,12 @@ function textOf(node: ReactNode): string {
  * the "What's this?" is a 44px info button that opens the explanation in a sheet, so a form keeps
  * its shape. `about` names it when the label isn't plain text.
  */
-export function FieldHelp({ label, help, about }: { label: ReactNode; help: ReactNode; about?: string }) {
+export function FieldHelp({ label, help, about }: { label: ReactNode; help?: ReactNode; about?: string }) {
+  // N-07: a field that needs no explaining keeps the same label line, without the (i).
   return (
     <div className={s.help}>
       {label}
-      <HelpButton about={about ?? (textOf(label).trim() || 'this field')}>{help}</HelpButton>
+      {help && <HelpButton about={about ?? (textOf(label).trim() || 'this field')}>{help}</HelpButton>}
     </div>
   );
 }

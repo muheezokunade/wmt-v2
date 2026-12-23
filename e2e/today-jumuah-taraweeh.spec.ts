@@ -7,6 +7,7 @@ test("Today on a Friday: Dhuhr is \"Jumu'ah or Dhuhr\"", async ({ page }, testIn
   const seen = watch(page);
   await page.goto('/dev/today?date=2027-01-08');
   const dhuhr = page.getByRole('checkbox', { name: /Jumu'ah or Dhuhr/ });
+  await page.getByRole('button', { name: /done.*Show/ }).click();
   await expect(dhuhr).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Dhuhr\b/ })).toHaveCount(0);
   await expect(dhuhr).toHaveAttribute('aria-checked', 'true');
@@ -28,7 +29,7 @@ test('Today on a Ramadan night: Taraweeh is a bonus and leaves the day % unchang
   await expect(taraweeh).toHaveCount(0);
   await page.goto('/dev/today?date=2027-02-17'); // the preview clock defaults to after Isha on Ramadan nights
   await expect(taraweeh).toBeVisible();
-  await expect(taraweeh).toContainText('BONUS');
+  await expect(taraweeh).toContainText('Bonus');
   await expect(page.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Jumu'ah/ })).toHaveCount(0);
   const count = page.getByText(/\d+ of \d+ done/).first();
@@ -39,6 +40,7 @@ test('Today on a Ramadan night: Taraweeh is a bonus and leaves the day % unchang
   expect(pct).toMatch(/^\d+%$/);
   await taraweeh.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
+  await page.getByRole('button', { name: /done.*Show/ }).click();
   await expect(taraweeh).toHaveAttribute('aria-checked', 'true');
   await expect(count).toHaveText(before ?? '');
   expect(await ringPct()).toBe(pct);

@@ -16,7 +16,8 @@ import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace } from '../auth/Gate';
+import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace } from '../auth/Gate';
+import { NoSpace } from '../auth/NoSpace';
 import { AuthScreen } from '../auth/AuthScreen';
 import { SortOut } from '../admin/Payments';
 import { MoveMe } from '../you/MoveMe';
@@ -74,6 +75,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   if (state === 'loading' || state === 'error') return;
 
   qc.setQueryData(spaceRulesKey(SPACE_ID), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
+  qc.setQueryData(['rules-accepted', SPACE_ID, USER.id], new Date().toISOString()); // RULES-FIRST
   qc.setQueryData(onboardingKey(SPACE_ID, USER.id), {
     step: 1, focus: empty ? [] : ['deen', 'health'], blockers: [], completed_at: null, from_old_app: params.has('old'),
   } satisfies Onboarding);

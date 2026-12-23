@@ -36,7 +36,7 @@ export function Component() {
       {history.isPending && <div className={s.body}><ScreenSkeleton label="Loading your history" rows={4} /></div>}
       {history.isError && !data && (
         <div className={s.body}>
-          <p role="alert">We couldn’t load your history. Check your connection.</p>
+          <p role="alert">We couldn’t load your history. Check your connection and try again.</p>
           <Button variant="secondary" disabled={history.isFetching} onClick={() => void history.refetch()}>Try again</Button>
         </div>
       )}

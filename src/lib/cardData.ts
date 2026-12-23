@@ -35,3 +35,5 @@ export function cardPerson(name: string | null | undefined, family: string | nul
   const meta = [family, belt && `${belt} belt`].filter(Boolean).join(' · ');
   return { name: clean, initials: initials(clean), ...(meta ? { meta } : {}) };
 }
+
+export const STREAK_MILESTONES = [7, 30, 100, 365];

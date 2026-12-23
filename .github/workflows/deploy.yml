@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
+      # WORKERS-WINDOW: false on a held run, and on one that found production already on this commit.
+      released: ${{ steps.deploy.outcome == 'success' }}
     environment: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
     # Write access is asked for per job; the repo default stays read-only.
     permissions:
@@ -356,6 +358,41 @@ jobs:
   # AP-04 (#27, 15 Dec): the browser tests no longer run against staging. They run in e2e-local.yml
   # on a Supabase inside the runner, which also posts the <!-- wmt-e2e --> comment and publishes the
   # screenshots to the e2e-screens branch. Staging stays for the preview, its smoke gate and the drills.
+
+  # WORKERS-WINDOW (22 Dec): the app is live and smoked, so the files Worker follows, at the same commit, when its code
+  # changed. The other production Workers are deployed by hand (go-live.yml): any that has fallen behind is named here.
+  workers:
+    name: Production Workers after the release (WORKERS-WINDOW)
+    needs: deploy
+    if: github.event_name != 'pull_request' && needs.deploy.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      actions: write # only to start workers.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Which production Workers run older code
+        id: behind
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/workers-changed.mjs "$GITHUB_SHA"
+      - name: Release the files Worker at the same commit
+        if: steps.behind.outputs.release_files == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run workers.yml --ref main --repo "$GITHUB_REPOSITORY" -f target=production -f commit="$GITHUB_SHA"
+      # A later scheduled run finds the app already released and skips this job, so say how to finish it by hand.
+      - name: If this failed, how to finish it
+        if: failure()
+        run: echo "::error::The app is live, but the files Worker may still run older code. Start it by hand with Actions, Workers, target production, commit ${GITHUB_SHA}."
 
   # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
   lighthouse-preview:

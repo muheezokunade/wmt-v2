@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, LoadError, SegmentedControl, Sheet, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, LoadError, SegmentedControl, Sheet, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -169,7 +169,10 @@ export function Component() {
           </>
         )}
 
-        <h2 className={s.h2}>New request</h2>
+        <div className={s.helpRow}>
+          <FieldHelp label={<h2 className={`${s.h2} ${s.inHelp}`}>New request</h2>}
+            help={`Pick the first day, from tomorrow, and how many days, 1 to ${MAX_PAUSE_DAYS}. An admin approves it or doesn't. Until it's approved, your actions count as normal. On an approved pause the paused actions don't count and your streak is safe. You can cancel a request, or an approved pause before it starts.`} />
+        </div>
         <label className={s.label} htmlFor="pause-start">
           Starts
         </label>
@@ -193,7 +196,10 @@ export function Component() {
           {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days) : 'Pausing some actions doesn’t change when your fee is due.'}
         </p>
 
-        <h2 className={s.h2} id="pause-what">What to pause</h2>
+        <div className={s.helpRow}>
+          <FieldHelp label={<h2 className={`${s.h2} ${s.inHelp}`} id="pause-what">What to pause</h2>}
+            help="All my actions pauses everything for those days. Some actions lets you tick the goal actions to pause; the rest count as normal." />
+        </div>
         <SegmentedControl label="What to pause" value={scope} onChange={setScope}
           options={[{ id: 'all', name: 'All my actions' }, { id: 'some', name: 'Some actions' }]} />
         {scope === 'some' && (

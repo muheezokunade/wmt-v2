@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { checkScreen, hasMember, signIn, watch } from './support';
+import { canTick, checkScreen, hasMember, showDone, signIn, watch } from './support';
 
 // The app's main screens, signed in as the staging test member (e2e/setup-member.mjs).
 const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> = [
@@ -8,7 +8,7 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'goals-plan', path: '/goals/plan' },
   { name: 'goals-new', path: '/goals/new' },
   { name: 'community', path: '/community', heading: 'Community' },
-  { name: 'community-family', path: '/community/family', heading: 'Family' },
+  { name: 'community-family', path: '/community/family', heading: 'Community' },
   { name: 'grow', path: '/grow', heading: 'Grow' },
   { name: 'you', path: '/you', heading: 'You' },
   { name: 'you-settings', path: '/you/settings', heading: 'Settings' },
@@ -62,25 +62,23 @@ test.describe('signed in', () => {
     await signIn(page);
     await page.goto('/today');
     const action = page.getByRole('checkbox', { name: /Walk 6,000 steps/ });
-    const failed = page.getByText("We couldn't load your day");
-    await expect(action.or(failed)).toBeVisible();
-    // A PR preview talks to staging, which only gets a PR's migrations when it merges.
-    test.skip(await failed.isVisible(), 'my_day is not on staging yet (its migration merges with D-02)');
-    test.skip(await action.isDisabled(), 'the day has locked (after 11pm Lagos time)');
+    test.skip(!(await canTick(page, action)), 'the day has locked (after 11pm Lagos time)');
 
-    const ring = page.getByLabel(/Your day from 5am/).locator('div', { hasText: '%' }).first();
+    const ring = page.getByLabel(/^Your day\b/).locator('div', { hasText: '%' }).first();
     const before = await action.getAttribute('aria-checked');
     const pctBefore = await ring.innerText();
     await action.click();
     // D-17: confirm first (tick or untick), then the ring moves.
     await page.getByRole('dialog').getByRole('button', { name: before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     const after = before === 'true' ? 'false' : 'true';
+    if (after === 'true') await showDone(page);
     await expect(action).toHaveAttribute('aria-checked', after);
     await expect(ring).not.toHaveText(pctBefore);
 
     // Sent before the refresh, so the refresh shows what the server kept.
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
     await page.reload();
+    if (after === 'true') await showDone(page);
     await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', after);
 
     await page.getByRole('checkbox', { name: /Walk 6,000 steps/ }).click();

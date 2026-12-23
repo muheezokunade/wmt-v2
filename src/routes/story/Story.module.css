@@ -51,6 +51,7 @@
   color: var(--look-label, #105c52);
 }
 
+.top a.close { display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 44px; margin-right: -10px; }
 .top a {
   background: transparent;
   color: var(--look-primary, #16191f);
@@ -65,6 +66,13 @@
 .stat { margin: 0 0 26px; font-size: clamp(1.8125rem, 7vw, 2.625rem); line-height: 1.15; }
 .stat strong { font-size: clamp(4.625rem, 17vw, 6.875rem); font-weight: 500; }
 .headline { font-size: clamp(1.4375rem, 5.7vw, 2.1875rem); font-weight: 700; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
+/* N-28: the seven days under the headline. */
+.dots { display: flex; gap: 10px; margin: 4px 0 18px; padding: 0; list-style: none; }
+.dots li { display: grid; justify-items: center; gap: 4px; }
+.dot { width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--look-card-border, #bdc5c4); }
+.dots li[data-day='on'] .dot { background: var(--look-primary, #16191f); border-color: var(--look-primary, #16191f); }
+.dots li[data-day='missed'] .dot { border-color: var(--danger); }
+.dotDay { font-size: 0.75rem; font-weight: 700; color: var(--look-story-muted, #31534c); }
 .detail { font-size: 0.9375rem; color: var(--look-story-muted, #31534c); line-height: 1.55; margin: 0 0 8px; }
 .actions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .questions { display: grid; gap: 8px; }
@@ -99,7 +107,14 @@
   background-position: center 78%;
   background-size: cover;
 }
+/* N-20: on wide screens the skyline showed only as a stray sliver at the column's edge: the sky alone there. */
+@media (min-width: 720px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .frame::before {
+    background: linear-gradient(180deg, transparent 30%, var(--look-base) 62%), var(--look-sky-fade);
+  }
+}
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .screen { overflow-x: hidden; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .progress button::after { background: var(--ink-faint); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .progress button[data-filled="true"]::after { background: var(--ink); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .top strong { color: var(--ink); }
+.actions > :only-child { grid-column: 1 / -1; }

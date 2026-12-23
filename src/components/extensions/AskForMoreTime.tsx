@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '../ui';
+import { Button, FieldHelp } from '../ui';
 import { extensionMessage, myExtensionKey, requestExtension, useMyExtension, type ExtensionKind } from '../../lib/extensions';
 import s from './AskForMoreTime.module.css';
 
@@ -78,7 +78,8 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided, in
       )}
       {canAsk && open && (
         <>
-          <label className={s.label} htmlFor={id + '-reason'}>Why do you need more time?</label>
+          <FieldHelp label={<label className={s.label} htmlFor={id + '-reason'}>Why do you need more time?</label>}
+            help="Tell the owner why. Only the owner decides, and if they agree, they pick the new date. Until they answer, the deadline stays as it is. You can ask before the deadline." />
           <textarea id={id + '-reason'} className={s.textarea} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className={s.actions}>
             <Button disabled={busy || reason.trim().length < 3} onClick={() => void send()}>{busy ? 'Sending…' : 'Send request'}</Button>

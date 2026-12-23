@@ -1,5 +1,8 @@
 /* EVENTS: Admin › Events, in the look's colours (Plain falls back to its own). */
 .top { display: grid; gap: 12px; margin: 16px 0; }
+/* N-112: "New event" is an ordinary button at the top right on a wider screen, not a bar across the page. */
+.top > button { justify-self: start; }
+@media (min-width: 640px) { .top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
 .cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .card {
   display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--surface);
@@ -11,6 +14,14 @@
 .cardLine { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .cardLine a { color: var(--look-accent-text, var(--accent)); }
 .cardActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+/* N-111: state chips in words, and the quieter row for Publish and Close. */
+.chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink-soft); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.chipOn { background: color-mix(in srgb, var(--look-accent-text, var(--accent)) 14%, transparent); color: var(--look-accent-text, var(--accent)); }
+.quietActions { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-top: 6px; border-top: 1px solid var(--line); }
+.quietAction { display: grid; }
+.textAction { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.textAction:disabled { opacity: 0.5; cursor: default; }
+.consequence { margin-top: -8px; font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); }
 .error { margin: 0; color: var(--danger); font-size: 0.875rem; }
 .field { min-width: 0; }
 .photos, .scenes { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -42,3 +53,4 @@
 
 /* A 44px place to tap, without making the line taller. */
 .publicPage { padding: 13px 0; }
+.copyLink { min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

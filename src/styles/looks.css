@@ -1,6 +1,11 @@
 /* TH-01. Plain retains tokens.css and does not match either palette.
    Preview-only constants keep the Plain swatch white inside either palette. */
 :root {
+  /* N-40 (Reviewer, 22 Dec): Health is olive, so it can't be mistaken for Faith's teal. tokens.css stays the design
+     package's; this replaces its #3e7d3a (56° of hue from Faith's #0f6e62) with #5a7000 (100° away, 5.6:1 on white). */
+  --health: #5a7000;
+}
+:root {
   --look-plain-white: #fff;
   --look-plain-line: #ececec;
 }
@@ -34,6 +39,15 @@
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
   --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #f7dfb5;
+  --look-tag-rant-fg: #632d02;
+  --look-tag-dua-bg: #dcefe9;
+  --look-tag-dua-fg: #0b5a50;
+  --look-tag-wins-bg: #fbefc9;
+  --look-tag-wins-fg: #6b4d00;
+  --look-tag-deeds-bg: #e3e9f5;
+  --look-tag-deeds-fg: #2c4f86;
   --look-box-past: rgba(28,36,51,.07);
   --look-box-ink: #fff;
   --look-face: #fff;
@@ -63,6 +77,7 @@
 }
 
 [data-look="dusk"] {
+  --health: #a3b53c; /* N-40: the olive, lit for a dark page (6.9:1 on a Dusk card; #5a7000 would be 2.8) */
   --look-base: #141118;
   --look-on-sky-muted: rgba(255,255,255,.88);
   --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 50%, transparent 80%);
@@ -92,6 +107,15 @@
   --look-round-shadow: 0 0 transparent;
   --look-box: rgba(255,255,255,.06);
   --look-post: #211e27; /* the old .06 white over the page, made solid (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #392917;
+  --look-tag-rant-fg: #ffd497;
+  --look-tag-dua-bg: #1d3a36;
+  --look-tag-dua-fg: #7fe0cf;
+  --look-tag-wins-bg: #3d3022;
+  --look-tag-wins-fg: #ffc27a;
+  --look-tag-deeds-bg: #263049;
+  --look-tag-deeds-fg: #b9ccf2;
   --look-box-past: rgba(255,255,255,.14);
   --look-box-ink: #141118;
   --look-face: rgba(255,255,255,.20);
@@ -154,6 +178,20 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
+/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win. */
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: calc(.1956 * min(100vw, 600px) - 8px); --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
+/* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
+  height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+}
+/* Community (approved boards, 22 Dec): only the top of the sky stands behind the title and tabs, with no skyline. Seasons,
+   which opens with a big number, marks its own end (data-sky-end) and keeps the whole photo. */
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="community"], [data-look-sky="family"]):not(:has([data-sky-end])) {
+  --look-sky-height: 13.125rem;
+  --look-sky-drop: 0px;
+  --look-sky-at: top center;
+}
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
    Community and Qur’an keep theirs until their redesign. */
@@ -186,7 +224,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   content: '';
   pointer-events: none;
   background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: top center, top center, bottom center;
+  background-position: top center, top center, var(--look-sky-at, bottom center);
   background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
   background-repeat: no-repeat;
   /* P-01: the sky melts into the page itself. Ending it in --look-base left a line across Dusk, whose page is lighter there. */

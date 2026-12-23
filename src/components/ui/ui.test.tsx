@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { Bell, BottomNav, GoalRing, PostCard, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+import { Bell, BottomNav, GoalRing, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+import { PostCard } from './PostCard';
 
 const wrap = (ui: React.ReactNode, path = '/') => render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
 
@@ -111,35 +112,40 @@ describe('StoryCircle', () => {
     wrap(<StoryCircle name="Halimah" face="HA" status="missed" />);
     expect(screen.getByRole('img', { name: 'Halimah, missed' })).toBeTruthy();
   });
+  it('with a word of its own (Today shows the %), it still says the status, and says "No ticks" once', () => {
+    wrap(<><StoryCircle name="Halimah" face="HA" status="onTrack" word="90%" to="/x" /><StoryCircle name="Zainab" face="ZA" status="none" word="No ticks" /></>);
+    expect(screen.getByRole('link', { name: 'Halimah, on track, 90%' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Zainab, No ticks' })).toBeTruthy();
+  });
 });
 
 describe('PostCard', () => {
   it("adds the member's reaction to the count and swaps the verb", async () => {
     function T() {
       const [r, setR] = useState(false);
-      return <PostCard kind="dua" author={null} meta="3h" text="Please make du'a." reacted={r} othersCount={23} onReact={() => setR(!r)} />;
+      return <PostCard kind="dua" author={null} meta={["3h"]} text="Please make du'a." reacted={r} othersCount={23} onReact={() => setR(!r)} />;
     }
     wrap(<T />);
-    expect(screen.getByText('Anonymous')).toBeTruthy();
-    expect(screen.getByText('23 people prayed')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'I prayed' }));
-    expect(screen.getByRole('button', { name: 'You prayed' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Anonymous member')).toBeTruthy();
+    expect(screen.getByText('23 people said Ameen')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ameen' }));
+    expect(screen.getByRole('button', { name: 'Ameen' }).getAttribute('aria-pressed')).toBe('true');
     // RANT-LINKEDIN: once she has reacted, the line names her first.
-    expect(screen.getByText('You and 23 others prayed')).toBeTruthy();
+    expect(screen.getByText('You and 23 others said Ameen')).toBeTruthy();
   });
 
   it('UI-NIGHT-01: one reaction reads "1 person felt this", not "1 people felt this"', async () => {
     function T() {
       const [r, setR] = useState(false);
-      return <PostCard kind="rant" author={null} meta="3h" text="Testing" reacted={r} othersCount={0} onReact={() => setR(!r)} />;
+      return <PostCard kind="rant" author={null} meta={["3h"]} text="Testing" reacted={r} othersCount={0} onReact={() => setR(!r)} />;
     }
     wrap(<T />);
-    expect(screen.getByText('0 people felt this')).toBeTruthy();
+    expect(screen.queryByText('0 people felt this')).toBeNull(); // N-14: no count until someone reacts
     await userEvent.click(screen.getByRole('button', { name: 'Felt this' }));
-    // The button and the counts line both say it now.
-    expect(screen.getAllByText('You felt this')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Felt this' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('You felt this')).toBeTruthy(); // the counts line
     cleanup();
-    wrap(<PostCard kind="rant" author={null} meta="3h" text="Testing" reacted={false} othersCount={1} onReact={() => {}} />);
+    wrap(<PostCard kind="rant" author={null} meta={["3h"]} text="Testing" reacted={false} othersCount={1} onReact={() => {}} />);
     expect(screen.getByText('1 person felt this')).toBeTruthy();
     expect(screen.queryByText('1 people felt this')).toBeNull();
   });

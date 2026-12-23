@@ -45,7 +45,7 @@ for (const t of TIMES) {
 
     // 3. The first Today: nothing to tick and nothing missed on the day they join, only tomorrow's plan.
     await page.goto(`/dev/today?new&nocity&date=${t.day}&at=${t.clock}`);
-    await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toBeVisible();
     await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).not.toHaveCount(0);
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     await expect(page.getByText(/missed|Missed|owes|overdue/)).toHaveCount(0);

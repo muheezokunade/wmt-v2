@@ -88,10 +88,12 @@ describe('screen titles and focus (UI audit finding 6)', () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     open('/today');
     await screen.findByRole('heading', { level: 1, name: 'Today' });
-    expect(document.title).toBe('Today · WMT');
+    // The title is set in RouteFocus's effect, which can run a moment after the screen's heading is drawn (the router
+    // moves inside a transition). Under CI's load reading it at once failed (Reviewer, #27, 23 Dec), so wait for it.
+    await waitFor(() => expect(document.title).toBe('Today · WMT'));
     await user.click(screen.getByRole('link', { name: /^Goals/ }));
     const heading = await screen.findByRole('heading', { level: 1, name: 'Goals' });
-    expect(document.title).toBe('Goals · WMT');
+    await waitFor(() => expect(document.title).toBe('Goals · WMT'));
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });

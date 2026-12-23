@@ -5,7 +5,7 @@ import {
   MANIFESTO_LINES, beltCard, canShareImages, familyWeekCard, givingCard, goalAchievedCard, inviteCard, khatmCard, manifestoCard, monthCard, perfectDayCard,
   shareImage, shortNaira, streakCard, streakRun, wrappedCard, yearGoalsCard, type CardDay, type ShareCard, type WeekDay,
 } from './shareCard';
-import { weeklyStoryCard } from './weeklyStory';
+import { weeklyStoryCard } from './weeklyStoryCard';
 
 afterEach(() => vi.restoreAllMocks());
 const png = new Blob(['png'], { type: 'image/png' });
