@@ -241,6 +241,39 @@ it('Medium 7: a problem stops being red as soon as it’s put right, and the oth
   expect(screen.queryByText(name)).toBeNull();
 });
 
+it('one letter in the marked action takes away no problem that is still there, and the mark goes with the name', async () => {
+  const user = visit('/goals/new', { [FEB]: [] });
+  await user.click(await screen.findByRole('button', { name: 'Save goal' }));
+  const said = () => [...document.querySelectorAll('[data-save-bar] li')].map((li) => li.textContent);
+  expect(said()).toHaveLength(3);
+  const action = () => screen.getByLabelText('Action');
+  await user.type(action(), 'W');
+  expect(said()).toHaveLength(3);
+  expect(action().getAttribute('aria-invalid')).toBe('true');
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  expect(action().getAttribute('aria-invalid')).toBe('true'); // one letter isn't a name, and Save says which action
+  await user.type(action(), 'alk');
+  expect(said()).toEqual(['Say what you want to achieve.', 'Give it a target you can count, like 150 prayers on time.']);
+  expect(action().getAttribute('aria-invalid')).toBeNull();
+});
+
+it('a refusal about an action goes as soon as that action changes', async () => {
+  const user = visit('/goals/new', { [FEB]: [] });
+  vi.mocked(goals.saveGoal).mockRejectedValue(new goals.GoalError('already_there'));
+  await user.type(await screen.findByLabelText('Your goal'), 'Walk more');
+  await user.type(screen.getByLabelText('Target number'), '30');
+  await user.type(screen.getByLabelText('What are you counting?'), 'days');
+  await user.type(screen.getByLabelText('Action'), 'Walk');
+  await user.click(screen.getByRole('button', { name: /Add another action|Add an action/ }));
+  await user.type(screen.getByLabelText('Action'), 'Walk');
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  await waitFor(() => expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).toBe('true'));
+  expect(document.querySelectorAll('[data-save-bar] li')).toHaveLength(1);
+  await user.type(screen.getByLabelText('Action'), ' home');
+  expect(document.querySelector('[data-save-bar] li')).toBeNull();
+  expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).toBeNull();
+});
+
 it('Medium 8: the photo for a change request opens from its own button, is named, and can be taken off', async () => {
   vi.setSystemTime(new Date(2027, 0, 15, 10, 0));
   const user = visit(`/goals/walk/change/walk-t?month=${JAN}`, { [JAN]: [WALK] });
