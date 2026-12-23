@@ -11,6 +11,7 @@ declare
   v_user uuid := (select id from auth.users where email = v_email);
   v_space uuid := (select id from public.spaces where slug = 'wmt');
   v_xp integer;
+  v_day date;
 begin
   if v_email !~ '^qa-belt\+[a-z0-9]+-[a-z0-9]+@example\.test$' then raise exception 'Not a belt test member address'; end if;
   if v_user is null then raise exception 'The belt test member has not been made (e2e/setup-belt.mjs)'; end if;
@@ -26,8 +27,12 @@ begin
   insert into public.covenant_acceptances (space_id, user_id, version) values (v_space, v_user, private.covenant_version())
   on conflict do nothing;
 
-  update public.tasks set effective_from = current_date - 1
-   where space_id = v_space and owner_id = v_user and builtin is not null and effective_to is null and effective_from >= current_date;
+  -- Their actions start on the day the app shows, never before it: a day with actions and no ticks closes as missed,
+  -- and once its voice note is overdue (9:00am Lagos) closing today earns no XP, so no belt.
+  v_day := (now() at time zone 'Africa/Lagos')::date;
+  if now() < private.lock_at(v_space, v_user, v_day - 1) then v_day := v_day - 1; end if;
+  update public.tasks set effective_from = v_day
+   where space_id = v_space and owner_id = v_user and builtin is not null and effective_to is null;
 
   -- 3,995 XP through the usual gate (as staging-proofs g04-green), then the belts reached on the way seen.
   v_xp := coalesce((select xp from public.member_stats where space_id = v_space and user_id = v_user), 0);
