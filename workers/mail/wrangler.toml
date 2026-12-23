@@ -1,0 +1,40 @@
+# MAIL-FALLBACK (#27, 23 Dec): Supabase Auth's Send Email hook. Resend first, Brevo when Resend certainly didn't take the
+# email. BUILT SWITCHED OFF: no workflow deploys it, and nothing calls it until the hook is turned on in Supabase.
+# docs/runbooks/mail-fallback.md: how it's deployed to staging, tested, switched on and off.
+# Secrets (wrangler secret put, never here): SEND_EMAIL_HOOK_SECRET, RESEND_API_KEY, BREVO_API_KEY.
+name = "wmt-mail"
+main = "src/entry.ts"
+compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node's AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
+workers_dev = true
+preview_urls = false
+
+# One ledger: which requests have their email, and how many Brevo took today. SQLite, so it runs on Workers Free.
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "MailLedger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MailLedger"]
+
+[env.staging]
+durable_objects.bindings = [{ name = "LEDGER", class_name = "MailLedger" }]
+
+[env.staging.vars]
+SENTRY_ENVIRONMENT = "staging"
+MAIL_FROM_NAME = "WMT"
+MAIL_FROM_EMAIL = "no-reply@send.wemovetomorrow.com"
+BREVO_ON = "false"
+BREVO_DAILY_LIMIT = "290"
+
+[env.production]
+durable_objects.bindings = [{ name = "LEDGER", class_name = "MailLedger" }]
+
+[env.production.vars]
+SENTRY_ENVIRONMENT = "production"
+MAIL_FROM_NAME = "WMT"
+MAIL_FROM_EMAIL = "no-reply@send.wemovetomorrow.com"
+BREVO_ON = "false"
+BREVO_DAILY_LIMIT = "290"

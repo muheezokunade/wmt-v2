@@ -8,7 +8,8 @@
     ]
   },
   "include": [
-    "src"
+    "src",
+    "workers/mail/src/**/*.test.ts"
   ],
   "exclude": []
 }

@@ -30,6 +30,9 @@
     },
     {
       "path": "./workers/quran"
+    },
+    {
+      "path": "./workers/mail"
     }
   ]
 }
