@@ -6,7 +6,8 @@ import { supabase } from './supabase';
 
 export type Gender = 'brother' | 'sister' | null;
 /** `joinedAt` is only read for the admins' lists: it's how they tell apart people with no name yet. */
-export type FamilyMember = { userId: string; firstName: string | null; gender: Gender; joinedAt?: string | null };
+/** `runs`: they own or help run the group. */
+export type FamilyMember = { userId: string; firstName: string | null; gender: Gender; joinedAt?: string | null; runs?: boolean };
 export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support' };
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
@@ -100,11 +101,12 @@ export function useFamiliesAdmin(spaceId: string) {
       const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
       const { data: memberships, error } = await supabase()
         .from('memberships')
-        .select('user_id, created_at')
+        .select('user_id, created_at, role')
         .eq('space_id', spaceId)
         .eq('status', 'active');
       if (error) throw error;
       const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.created_at as string | null]));
+      const running = new Set((memberships ?? []).filter((m) => m.role === 'owner' || m.role === 'admin').map((m) => m.user_id as string));
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
       const people = await loadPeople(free);
       const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
@@ -112,6 +114,7 @@ export function useFamiliesAdmin(spaceId: string) {
         firstName: p.first_name,
         gender: p.gender,
         joinedAt: joined.get(p.id) ?? null,
+        ...(running.has(p.id) ? { runs: true } : {}),
       }));
       return {
         families: families.map((f) => ({ ...f, members: f.members.map((m) => ({ ...m, joinedAt: joined.get(m.userId) ?? null })) })),
