@@ -100,6 +100,21 @@ describe('Today (D-02)', () => {
     expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
   });
 
+  it('FAMILY-MUST: my own circle follows the same rule: 80% with my MUST open is not on track (Reviewer, 23 Dec)', async () => {
+    const five = [
+      { id: 'm1', title: 'Pray Fajr on time', anchor: 'at_time' as const, at_time: '05:20', must: true, goal_id: 'g1', pillar: 'faith' as const, done: false },
+      ...['a', 'b', 'c', 'd'].map((x) => ({ id: x, title: `Action ${x}`, anchor: 'evening' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: true })),
+    ];
+    const base = day().family!;
+    const view = open(day({ tasks: five, family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 40 }, base.members[2]!] } }));
+    expect(await screen.findByText('80')).toBeTruthy();
+    expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
+    // With the MUST done, the same 80% is on track.
+    view.unmount();
+    open(day({ tasks: five.map((t) => (t.must ? { ...t, done: false, must: false } : t)), family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 40 }, base.members[2]!] } }));
+    expect(await screen.findByText(/· 1 of 3 on track$/)).toBeTruthy();
+  });
+
   it('FAMILY-MUST: my buddy’s card says it too, never "On track"', async () => {
     const base = day().family!;
     open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, buddy: true, pct: 85, must_left: 1 }, { ...base.members[2]!, buddy: false }] } }));
@@ -242,6 +257,7 @@ describe('Today (D-02)', () => {
     // GOALS-CARRY: they're already in April as they were, and on the 1st the plan is open until noon.
     const carried = open(day({ plan_month: '2027-03-01', plan_carried: true }));
     expect(await screen.findByText('Your goals carry on into March. Change or drop them by noon today.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See my March plan' }).getAttribute('href')).toBe('/goals/plan');
     carried.unmount();
 
     open(day({ has_goals: false, tasks: [] }));

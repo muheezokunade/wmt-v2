@@ -54,7 +54,7 @@ const faint = () => {
   const rgb = (colour, over) => { c.fillStyle = over ?? 'Canvas'; c.fillRect(0, 0, 1, 1); c.fillStyle = colour; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const light = (v) => v.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
   const back = light(rgb('Canvas'));
-  return [...document.querySelectorAll('#root svg')].filter((svg) => svg.checkVisibility() && svg.getBoundingClientRect().width > 60).map((svg) => {
+  return [...document.querySelectorAll('body svg')].filter((svg) => svg.checkVisibility() && svg.getBoundingClientRect().width > 60).map((svg) => {
     const parts = [...svg.querySelectorAll('path, circle, line, rect, text, polyline')];
     const weak = parts.filter((part) => {
       const style = getComputedStyle(part);
@@ -76,7 +76,9 @@ const squeezed = () => {
   });
   const out = [];
   const seen = [];
-  const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
+  // An open sheet is on document.body (SHEET-PORTAL): read it rather than the page behind it.
+  const covers = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter((d) => d.checkVisibility()).pop();
+  const walker = document.createTreeWalker(covers ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent.trim();
     const parent = node.parentElement;

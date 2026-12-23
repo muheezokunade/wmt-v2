@@ -7,7 +7,7 @@ import { Button, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { myGoalTitles, saveGoal } from '../../lib/goals';
+import { myGoalTitles, newGoalMonth, saveGoal } from '../../lib/goals';
 import {
   acceptCovenant, completeOnboarding, finishLater, freeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
@@ -128,15 +128,6 @@ function ShareRow({ icon, title, children }: { icon: keyof typeof SHARE_ICONS; t
   );
 }
 
-/**
- * Actions start tomorrow (DEC-29), so the first goals belong to tomorrow's month: tomorrow in the member's own time zone,
- * not UTC (audit, 6 Dec).
- */
-function firstMonth(timeZone = 'Africa/Lagos'): string {
-  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(Date.now() + 86_400_000));
-  return `${tomorrow.slice(0, 7)}-01`;
-}
-
 export function Component() {
   const params = useParams();
   const reading = params.step === 'manifesto';
@@ -204,7 +195,7 @@ export function Component() {
 
   // Step 4 needs the goals she already has (going back and on again saves none twice). Asked for while she chooses, so the
   // tap doesn't wait for it. Saving a goal, here or in "Write my own", marks every ['goals'] read as old.
-  const goalMonth = firstMonth(profile.data?.time_zone);
+  const goalMonth = newGoalMonth(profile.data?.time_zone);
   const haveGoals = useMemo(() => ({
     queryKey: ['goals', 'titles', space.id, userId ?? 'none', goalMonth],
     queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonth),

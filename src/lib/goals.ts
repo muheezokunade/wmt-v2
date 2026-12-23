@@ -155,6 +155,15 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
   return { allowed: win.open && win.month === month, starts: first };
 }
 
+/**
+ * The month a new goal is for. Actions start tomorrow (DEC-29), so it's tomorrow's month: on the last day of a month, the
+ * next one. Tomorrow in the member's own time zone, not the phone's or UTC (audit, 6 Dec).
+ */
+export function newGoalMonth(timeZone: string | null | undefined): string {
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
+  return `${tomorrow.slice(0, 7)}-01`;
+}
+
 /** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
 export function addStarts(now: Date, month: string): Date | null {
   const { starts } = goalChange(now, month, undefined);
@@ -419,6 +428,7 @@ export type GoalFailure =
   | 'already_there'
   | 'no_days_left'
   | 'invalid'
+  | 'space_paused'
   | 'network';
 
 export class GoalError extends Error {
@@ -431,7 +441,7 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left'] as const).find((r) =>
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left', 'space_paused'] as const).find((r) =>
     error.message.includes(r),
   );
   if (known) return new GoalError(known);

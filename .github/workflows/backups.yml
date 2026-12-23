@@ -84,6 +84,9 @@ jobs:
       # be applied to the copy (6 Dec: #158's 107 landed mid-dump and test 66 failed). Read the list before
       # and after the dump, and dump again if staging changed in between.
       - name: Dump staging, and the migrations already on it
+        env:
+          # A pull request's dry run restores the app's data only, so it doesn't read the full data too (STAGING-DATA).
+          DUMP_APP_DATA_ONLY: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: |
           echo "BACKUP_START=$(date +%s)" >> "$GITHUB_ENV"
           applied() {

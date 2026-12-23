@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useGroupWord } from '../../app/space';
 import { Button, ButtonLink, EmptyState, POST_KINDS } from '../../components/ui';
 import { KindIcon, PostCard } from '../../components/ui/PostCard';
 import { initials } from '../../lib/families';
@@ -204,11 +205,12 @@ function StartPost({ kind, me, onCompose }: {
   onCompose: (kind?: PostKind) => void;
 }) {
   const wall = kind && kind in POST_KINDS ? (kind as PostKind) : undefined;
+  const group = useGroupWord();
   return (
     <section className={s.start} aria-label="Start a post">
       <div className={s.startTop}>
         <span className={s.startAvatar} aria-hidden="true">{me.initials || '·'}</span>
-        <button type="button" className={s.startBox} onClick={() => onCompose(wall)}>{me.firstName ? `Share with WMT, ${me.firstName}` : 'Share with WMT'}</button>
+        <button type="button" className={s.startBox} onClick={() => onCompose(wall)}>{`Share with ${group}`}{me.firstName && `, ${me.firstName}`}</button>
         {/* Only a rant holds photos. */}
         <button type="button" className={s.startMore} aria-label="Add photos" onClick={() => onCompose('rant')}><PhotoIcon size={24} /></button>
       </div>

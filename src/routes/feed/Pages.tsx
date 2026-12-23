@@ -6,7 +6,7 @@ import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
 import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
-import { useSpace } from '../../app/space';
+import { useGroupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
@@ -151,6 +151,8 @@ export function NewPostView({
       setError(
         e instanceof Error && e.message === 'family_unavailable'
           ? 'Join a family before posting to it.'
+          : e instanceof Error && e.message.includes('space_paused') && !posted.current
+            ? 'This group is closed or paused, so nothing can be posted until it opens again.'
           : posted.current
             ? 'Your post is up with its first photo, but the others didn’t attach. Tap Attach photos to try again.'
             : tooMany(e) ? TOO_MANY : 'Couldn’t post. Try again.',
@@ -162,6 +164,7 @@ export function NewPostView({
   const [text, setText] = useState('');
   // A rant or a du'a starts anonymous (N-42). Once the member has chosen, changing the type keeps that choice.
   const [anonymous, setAnonymous] = useState(true);
+  const group = useGroupWord();
   const [audience, setAudience] = useState<'space' | 'family'>('space');
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -285,7 +288,7 @@ export function NewPostView({
           <fieldset className={c.audience}>
             <legend>Who sees it?</legend>
             <div>
-              {([['space', 'All of WMT'], ['family', 'My family only']] as const).map(([value, label]) => (
+              {([['space', `All of ${group}`], ['family', 'My family only']] as const).map(([value, label]) => (
                 <label key={value}><input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} />{label}</label>
               ))}
             </div>

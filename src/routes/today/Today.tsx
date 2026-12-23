@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -18,7 +18,7 @@ import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/mem
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useShareCard } from '../../components/useShareCard';
-import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
+import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
@@ -38,14 +38,18 @@ import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPla
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import { Again, quietLazy } from '../../app/quietLazy';
+import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
 
-// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits below the first screen, and
-// "I slept off" shows only on a missed day's card.
-const tickSheet = () => import('./TickSheet').then((m) => ({ default: m.TickSheet }));
-const TickSheet = lazy(tickSheet);
-const SleptOffButton = lazy(() => import('../grace/SleptOffButton').then((m) => ({ default: m.SleptOffButton })));
-const TodayMore = lazy(() => import('./TodayMore').then((m) => ({ default: m.TodayMore })));
+// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
+// below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
+// down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
+const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
+const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
+const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
+  failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
@@ -141,7 +145,7 @@ export function Component() {
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
   // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
-  useEffect(() => { if (later) void tickSheet().catch(() => undefined); }, [later]);
+  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -507,7 +511,7 @@ export function Component() {
   }
   if (data.plan_month) {
     const m = monthName(data.plan_month);
-    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
+    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: data.plan_carried ? `See my ${m} plan` : `Plan ${m}`, to: '/goals/plan' } });
   }
   if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
@@ -544,7 +548,7 @@ export function Component() {
       action: { label: 'Share', onClick: () => share(async () => {
         const { streak, xp, best_streak: best } = data.stats;
         // Twice the streak reaches its first day, with the days off in between.
-        return (await shareCards()).streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+        return (await shareCards()).streakCard(streak, await (await import('../../lib/cardData')).myDays(space.id, userId, addDay(data.day, -2 * streak - 14), data.day), { xp, best });
       }) },
     });
   }
@@ -635,7 +639,7 @@ export function Component() {
       })}
     </ul>
   );
-  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDays(data.day, 1))}`;
+  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDay(data.day, 1))}`;
   // 5:35am is a big "5:35" and a small "am".
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
@@ -648,7 +652,9 @@ export function Component() {
   const mustOpen = (family?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left));
   // Only my buddy has one left, and the buddy card just above already says it. (After a missed day that card says the miss instead.)
   const buddySaysIt = mustOpen.length === 1 && mustOpen[0]!.buddy && !buddyDue?.missed;
-  const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
+  // My own circle follows the same rule (Reviewer, 23 Dec): a MUST still open, or my day closed as missed, isn't on track.
+  const myMustLeft = closedAs ? (closedAs.status === 'missed' ? 1 : 0) : (mustRule.data ?? true) ? mustLeft : 0;
+  const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && !(m.me && myMustLeft) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
@@ -924,7 +930,7 @@ export function Component() {
                   target: data.standard_pct,
                   quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                   quietAfter: QUIET_DAYS,
-                  mustLeft: m.me ? 0 : m.must_left,
+                  mustLeft: m.me ? myMustLeft : m.must_left,
                 });
                 return (
                   <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
