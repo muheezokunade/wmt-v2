@@ -68,6 +68,8 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 
 ## E. Production (Monday 28 December, by noon)
 
+**First, the spare Resend key** (so going back on the night takes two minutes, not a hunt): **resend.com** → **API Keys** → **Create API key** → name it **`supabase-going-back`** → **Sending access** → **Add**. Save it in your own password manager and nowhere else. Then:
+
 27. In Brevo: **Generate a new SMTP key** again, named **`supabase-production`**. Use a separate key, so either one can be cut off alone.
 28. Supabase → the **production** project (`hnrqxljywcecfucvtyrh`) → **Authentication** → **Emails** → **SMTP Settings**.
 29. Note Host, Port and Username as in step 20, then make the same four changes as in step 21, with the production key. **Save changes**.
@@ -77,7 +79,7 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 ## Going back to Resend (any time, 2 minutes)
 
 32. Supabase → the project → **Authentication** → **Emails** → **SMTP Settings**. Put back the Host, Port and Username you noted in step 20 (Resend's).
-33. For the Password, use a Resend API key: **resend.com** → **API Keys** → **Create API key** → **Sending access**. Then **Save changes**, and test as in step 24.
+33. For the Password, paste the spare Resend key from your password manager (made on the 28th, at the start of E). If it's missing: **resend.com** → **API Keys** → **Create API key** → **Sending access**. Then **Save changes**, and test as in step 24.
 34. Leave the Brevo records in Cloudflare. They do no harm, and make it quick to switch again.
 
 ## Good to know
