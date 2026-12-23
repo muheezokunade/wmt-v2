@@ -560,7 +560,7 @@ export function Component() {
           ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
       ['Your family sees your day.',
-        <>They can see your goals and daily tasks. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
+        <>They see your daily %, never your goals or actions. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
       ['Life happens.',
         <>{r.leave > 0 && `You get ${r.leave === 1 ? 'one leave day' : `${r.leave} leave days`} a month, booked ahead. `}{r.pardon && 'If you miss a day for a good reason, your buddy can ask for it to be forgiven. '}For a hard stretch, ask an admin for a pause.</>],
     ];
@@ -669,9 +669,9 @@ export function Component() {
       <Frame step={6} onBack={back}>
         <h1 className={s.title}>Your family will see your day.</h1>
         <ul className={s.share}>
-          <ShareRow icon="sees" title="Your family sees:">your daily %, your goals, your daily actions and whether each day was on track.</ShareRow>
+          <ShareRow icon="sees" title="Your family sees:">your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
-          <ShareRow icon="nobody" title="Only your family">and the group’s owner and admins see your goals and actions. No other member does.</ShareRow>
+          <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
         </ul>
         {familyCard}
         <div className={s.spacer} />
