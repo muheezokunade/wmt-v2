@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myGoalTitles, newGoalMonth, saveGoal } from '../../lib/goals';
 import {
-  acceptCovenant, completeOnboarding, finishLater, freeName, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishLater, freeName, type FreeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
@@ -173,6 +173,8 @@ export function Component() {
   const [nameTaken, setNameTaken] = useState(false);
   // FREE-NAME: one like it that nobody has, a tap away.
   const [free, setFree] = useState<string | null>(null);
+  // What was typed, and the name offered for it. If somebody takes that one first, the next offer is made from what was typed: "Amina 3", not "Amina 2 2".
+  const offer = useRef<FreeName | null>(null);
   const nameBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -189,6 +191,7 @@ export function Component() {
     void freeName().then((found) => {
       if (!here || !found || nameBox.current?.value) return;
       setName(found.name);
+      offer.current = found;
       if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
     });
     return () => { here = false; };
@@ -276,7 +279,8 @@ export function Component() {
     } catch (err) {
       if (isNameTaken(err)) {
         // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
-        const found = await freeName(named);
+        const found = await freeName(offer.current?.free === named ? offer.current.name : named);
+        offer.current = found;
         setNameTaken(true);
         setFree(found && found.free !== found.name ? found.free : null);
         nameBox.current?.scrollIntoView?.({ block: 'center' });
