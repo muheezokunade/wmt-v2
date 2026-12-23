@@ -33,6 +33,7 @@ async function add(title: string) {
 const isOff = (name: string) => screen.getByRole('button', { name }).hasAttribute('disabled');
 
 beforeEach(() => {
+  window.localStorage.clear(); // KEEP-GOAL: what one test typed isn't the next one's
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2027, 1, 10, 9, 0)); // Wed 10 Feb: the window is shut
   vi.mocked(goals.addGoalActions).mockResolvedValue(undefined);

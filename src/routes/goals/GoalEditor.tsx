@@ -8,6 +8,7 @@ import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
+import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
@@ -81,15 +82,23 @@ export function Component() {
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
-  const [written, setDraft] = useState<GoalDraft | null>(() => {
-    if (id) return null;
+  const blank = (): GoalDraft => {
     if (template) {
       const { key: _key, ...rest } = template;
       void _key;
       return { ...rest, month, actions: rest.actions.map((a) => ({ ...a })) };
     }
     return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] };
-  });
+  };
+  // KEEP-GOAL: what they typed and didn't save is here when they come back.
+  const keepAs = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (template ? `new:${template.key}` : 'new')) : null;
+  const [before] = useState(() => (id || !keepAs ? null : keptNewGoal(keepAs, month)));
+  const [restored, setRestored] = useState(before !== null);
+  const [written, setDraft] = useState<GoalDraft | null>(() => (id ? null : before ?? blank()));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const finished = useRef(false);
+  // Only what they changed here is theirs to keep: the goal can also change under an open page, from another phone.
+  const changed = useRef(before !== null);
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
   // N-13: only an action the member opened takes the cursor, not the first one as the screen opens.
   const [tapped, setTapped] = useState(false);
@@ -108,8 +117,34 @@ export function Component() {
   const tick = useTick();
 
   useEffect(() => {
-    if (existing && !written) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
-  }, [existing, written]);
+    if (!existing || written) return;
+    const kept = keepAs ? keptGoalEdit(keepAs, existing) : null;
+    setRestored(kept !== null);
+    changed.current = kept !== null;
+    setDraft(kept ?? { ...existing, actions: existing.actions.map((a) => ({ ...a })) });
+  }, [existing, written, keepAs]);
+  useEffect(() => {
+    if (!written || !keepAs || finished.current || (id && !existing)) return;
+    if (!changed.current) return;
+    if (sameGoal(written, existing ?? blank())) dropGoalDraft(keepAs);
+    else keepGoalDraft(keepAs, written, existing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- blank() is only the empty page for this address
+  }, [written, existing, keepAs, id]);
+  const forget = () => {
+    finished.current = true;
+    if (keepAs) dropGoalDraft(keepAs);
+  };
+  function startAgain() {
+    changed.current = false;
+    if (keepAs) dropGoalDraft(keepAs);
+    setRestored(false);
+    setProblems([]);
+    setBadAction(null);
+    setTapped(false);
+    setOpenAction(id ? null : 0);
+    setDraft(existing ? { ...existing, actions: existing.actions.map((a) => ({ ...a })) } : blank());
+    heading.current?.focus(); // the button they tapped has gone
+  }
 
   if (id && !written) {
     return (
@@ -149,7 +184,10 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
-  const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
+  const update = (patch: Partial<GoalDraft>) => {
+    changed.current = true;
+    setDraft({ ...draft, ...patch });
+  };
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
       setBadAction(null);
@@ -192,6 +230,7 @@ export function Component() {
         await addGoalActions(draft.id!, added);
       }
       else await saveGoal(space.id, draft);
+      forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
       if (motion) {
@@ -215,6 +254,7 @@ export function Component() {
     setBusy(true);
     try {
       await dropGoal(draft.id);
+      forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       navigate('/goals', { replace: true });
     } catch (err) {
@@ -237,7 +277,7 @@ export function Component() {
           <BackIcon />
         </button>
         <div className={s.headText}>
-          <h1 className={s.headTitle}>{draft.id ? 'Edit goal' : 'New goal'}</h1>
+          <h1 ref={heading} tabIndex={-1} className={s.headTitle}>{draft.id ? 'Edit goal' : 'New goal'}</h1>
           <p className={s.headSub}>{subline}</p>
         </div>
         {draft.id && (
@@ -262,6 +302,12 @@ export function Component() {
       )}
 
       <div className={`${s.body} ${s.editorBody}`}>
+        {restored && (
+          <div className={`${s.planNote} ${s.keptNote}`} role="status">
+            <span>We kept what you’d started.</span>
+            <button type="button" onClick={startAgain}>Start again</button>
+          </div>
+        )}
         {locked && (
           <div className={s.setGoal}>
             <p className={s.planNote}>

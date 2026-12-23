@@ -1,5 +1,6 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
 import { clearDraft, sendBeforeLeaving } from '../journalQueue';
+import { forgetGoalDrafts } from '../goalDrafts';
 import { doneLeaving, stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
@@ -147,7 +148,7 @@ export const LEAVE_MS = 5000;
  * when the phone says it's offline, otherwise after a few seconds.
  * SESS-01b: notifications stop on this device too, first, while the sign-in can still say so.
  * JOURNAL-OWNER: what they wrote and couldn't send gets one more try. On a shared phone ("Stay signed in" off) their
- * draft goes too.
+ * draft goes too. KEEP-GOAL: a goal they hadn't saved goes on any phone.
  */
 export async function signOut(): Promise<void> {
   const leaving = savedUserId();
@@ -164,6 +165,7 @@ export async function signOut(): Promise<void> {
     letSignInGo(false);
   }
   if (leaving && shared) clearDraft(leaving);
+  if (leaving) forgetGoalDrafts(leaving);
   setStaySignedIn(true);
 }
 
@@ -189,6 +191,7 @@ export async function signOutEverywhere(): Promise<void> {
     doneLeaving();
   }
   if (leaving && shared) clearDraft(leaving);
+  if (leaving) forgetGoalDrafts(leaving);
   setStaySignedIn(true);
 }
 
