@@ -39,6 +39,8 @@ describe('missed-day wording (D-05)', () => {
     expect(
       missed.missCard([item({ kind: 'buddy_note', member_id: 'u2', min_seconds: 120, member: { first_name: 'Yusuf', gender: 'brother' } })], 'Africa/Lagos', NOW)?.text,
     ).toBe('Yusuf missed yesterday. Send him a voice note by 9:00am today.');
+    // From the close until midnight, it's still today.
+    expect(missed.missCard([item({ due_at: '2027-03-12T08:00:00Z', day: '2027-03-11' })], 'Africa/Lagos', Date.parse('2027-03-11T22:20:00Z'))?.text).toBe('You missed today. Record your voice note by 9:00am tomorrow.');
     // Further back, it names the day.
     expect(missed.missCard([item({ day: '2027-03-08' })], 'Africa/Lagos', NOW)?.text).toBe('You missed on Mon 8 Mar. Record your voice note by 9:00am today.');
     expect(

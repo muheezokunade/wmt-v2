@@ -47,7 +47,7 @@ export function Component() {
         </p>
         <h2 className={s.h2}>Focus on</h2>
         {notLoaded(day) && <LoadError what="today's actions" reads={[day]} />}
-        {day.data && tasks.length === 0 && <p className={s.help}>You have no actions today. Add a goal first.</p>}
+        {day.data && tasks.length === 0 && <p className={s.help}>{day.data.has_goals ? 'Nothing to tick today. Come back on a day with actions.' : 'You have no actions today. Add a goal first.'}</p>}
         {tasks.length > 0 && <div className={s.lookGroup}>{tasks.map((t) => {
           const on = chosen.includes(t.id);
           return (

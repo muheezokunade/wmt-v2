@@ -20,7 +20,7 @@ import { runsWmt, usePlatformConsoleOpen } from '../../lib/platform';
 import { WMT_SLUG } from '../../lib/seasonSignups';
 import { useMyFriends } from '../../lib/friends';
 import { count, useShop } from '../../lib/shop';
-import { liveXp, mondayOf, score, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
+import { liveXp, mondayOf, score, useBeforeDayOne, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -70,6 +70,7 @@ export function Component() {
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
   const mustRule = useMustRule(space.id).data ?? true;
+  const beforeDayOne = useBeforeDayOne(space.id, auth.user?.id ?? null, day.data);
   const dayTasks = day.data?.tasks ?? [];
   const daySc = score(dayTasks.filter((t) => t.done).length, dayTasks.length, day.data?.standard_pct ?? 80,
     dayTasks.filter((t) => t.must && !t.done).length, mustRule);
@@ -136,10 +137,10 @@ export function Component() {
         )}
 
         {noDay ? <LoadError what="your streak, XP and belt" reads={[day]} /> : themed ? (
-          <WeekCard spaceId={space.id} userId={auth.user?.id ?? null} day={day.data?.day} onTrack={day.data?.week.on_track ?? 0} />
+          <WeekCard spaceId={space.id} userId={auth.user?.id ?? null} day={day.data?.day} onTrack={day.data?.week.on_track ?? 0} before={beforeDayOne} />
         ) : (
           <div className={s.heroBleed}>
-            <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line="on track" />
+            <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line={beforeDayOne ?? 'on track'} />
           </div>
         )}
 
@@ -263,7 +264,7 @@ export function Component() {
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** Dawn and Dusk: the week as seven boxes (docs/design/themes/screens). Filled: on track. Ringed: today. */
-function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: string | null; day: string | undefined; onTrack: number }) {
+function WeekCard({ spaceId, userId, day, onTrack, before }: { spaceId: string; userId: string | null; day: string | undefined; onTrack: number; before: string | null }) {
   const week = useMyWeekDays(spaceId, userId, day);
   const monday = day ? new Date(mondayOf(day) + 'T00:00:00Z') : null;
   return (
@@ -271,7 +272,7 @@ function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: 
       <div className={s.weekHead}>
         <h2>THIS WEEK</h2>
         {/* B-01: no "0 of 7" when the week didn't load; the error below says so instead. */}
-        {!notLoaded(week) && <span>{onTrack} of 7 days on track</span>}
+        {!notLoaded(week) && <span>{before ?? `${onTrack} of 7 days on track`}</span>}
       </div>
       {notLoaded(week) && <LoadError what="your week" reads={[week]} />}
       {monday && !notLoaded(week) && (

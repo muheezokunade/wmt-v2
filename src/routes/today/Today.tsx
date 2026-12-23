@@ -400,8 +400,9 @@ export function Component() {
   const isWas = `${done} of ${total} done`;
   let subline: string;
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
-  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes".
-  const nothingToCount = total === 0 && !data.result;
+  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes". DAY-ONE: the same once
+  // the day has closed, moments after the lock: its result is only that there was nothing to do (no_tasks).
+  const nothingToCount = total === 0 && !closedAs;
   const dayOff = locked ? data.result?.status : data.day_off;
   if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
@@ -659,7 +660,7 @@ export function Component() {
         ].filter(Boolean).join(' · ')}
       />
       <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={total === 0 ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -668,7 +669,7 @@ export function Component() {
             figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
             unit={preview ? fajr?.slice(-2) : '%'}
             subline={subline}
-            closes={noFirstDay ? undefined : lockLabel}
+            closes={total === 0 ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -691,7 +692,7 @@ export function Component() {
           ) : welcoming && preview ? (
             <div className={s.welcome}>
               <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
-              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick tonight.</p>
+              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
               <Button block onClick={showPlan}>See tomorrow&apos;s plan</Button>
               <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
             </div>
