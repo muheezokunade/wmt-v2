@@ -1,5 +1,6 @@
 import { ask, dbName, isFull, openDb, OPEN_MS, removeDb, transact, type Tables } from './db';
-import { claimOld, discardOld, dropOld, knowTap, madeTick, newId, noteSent, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, triedAside, unclaimedEntries, type Item } from './oldQueues';
+import { claimOld, discardOld, dropOld, noteSent, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, triedAside, unclaimedEntries } from './oldQueues';
+import { knowTap, madeTick, newId, type Item } from './tap';
 import type { AddOptions, Added, EntrySend, Kept, MemberStore, OpenStore, Outcome, Refused, SavedCopy, Send, StoreEvent, TickSend } from './types';
 
 /**

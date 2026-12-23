@@ -275,7 +275,7 @@ export function Component() {
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.
   useEffect(() => {
-    if (offlineOn || !userId) return undefined; // The store tells every copy of the app itself.
+    if (offlineOn || !userId) return undefined; // The store tells every copy of the app itself; for one from before it, run.ts.
     return onTicksElsewhere(userId, (gone) => {
       void (async () => {
         for (const tick of gone.sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) await keepShown(tick);

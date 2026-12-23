@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isBusy } from '../../app/appUpdate';
 import { openOffline } from '../../lib/offline';
+import { OLD_TAB_MS } from '../../lib/offline/run';
 import type { Outcome, Send } from '../../lib/offline/types';
 import * as ticks from '../../lib/ticks';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -119,6 +120,21 @@ describe('OFFLINE-1: Today on the phone’s store', () => {
     await waitFor(async () => expect(await (await openOffline(TEST_USER.id)).store.waiting()).toEqual([]));
     expect(got).toHaveLength(1);
   });
+
+  it('a tab with the version from before the store: the day follows it, and a tick it leaves behind goes', async () => {
+    const { queryClient } = open();
+    await tap(/Call Mum/);
+    await waitFor(async () => expect(await (await openOffline(TEST_USER.id)).store.waiting()).toEqual([]));
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 500); })); // The app's own sending is done.
+    got.length = 0;
+    const readAgain = vi.spyOn(queryClient, 'invalidateQueries');
+    const left = JSON.stringify([{ id: 'other-tab', userId: TEST_USER.id, taskId: 't2', day, done: true, tickedAt: new Date().toISOString() }]);
+    localStorage.setItem('wmt.pending-ticks.v1', left);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'wmt.pending-ticks.v1', oldValue: null, newValue: left }));
+    await waitFor(() => expect(readAgain).toHaveBeenCalledWith({ queryKey: key.slice(0, 1) }));
+    expect(got).toEqual([]);
+    await waitFor(() => expect(got.map((s) => s.id)).toEqual(['other-tab']), { timeout: OLD_TAB_MS + 3000 });
+  }, 15_000);
 
   it('refused: the tick goes back, and Today says why', async () => {
     answers(() => ({ status: 'refused', reason: 'day_locked' }));

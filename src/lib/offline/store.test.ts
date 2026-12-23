@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JournalEntry } from '../journal';
 import { dbName } from './db';
-import { madeTick } from './oldQueues';
+import { madeTick } from './tap';
 import { createSender, RETRY_MS } from './sender';
 import { openQueueStore, type QueueStore } from './store';
 import type { Outcome, Send, Transport } from './types';
