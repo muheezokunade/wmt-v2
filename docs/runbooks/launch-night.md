@@ -21,7 +21,9 @@ For Muheez and the admins on the night of the 29th and the morning of the 30th. 
 ## 3. "Paid twice"
 **Owner.** The app says when a payment is probably the same money arriving twice, for example marked paid by hand and then confirmed by Paystack. **Don't refund those.**
 
-**Refund through Paystack only:** **Payments → the payment → Refund payment**. A refund made another way (cash or a bank transfer) can't be recorded in the app yet, so don't make one.
+**Refund through Paystack only:** **Payments → the payment → How to refund this in Paystack**, then follow its steps in Paystack. A refund made another way (cash or a bank transfer) can't be recorded in the app yet, so don't make one.
+
+**If someone wants their money back and to leave,** ask them to cancel first, then refund it in Paystack. They keep the rest of that month.
 
 ## 4. Someone joined twice
 **Any admin.**
@@ -48,6 +50,12 @@ If they can't do it themselves: **Admin → Members → their name → Deactivat
 - **Reported ones:** **Admin → Needs you → Reported posts and messages**.
 - **A flood of posts:** in the moderation queue, hide the last 24 hours' posts in one go. It works only when there are 10 or more. One **Undo** brings back exactly that set.
 - Nothing is ever deleted.
+
+## 8. A flood of false sign-ups
+**Owner.** The Join page has no robot check. Only a limit of 30 tries a minute from one internet address stops a script.
+- **What it looks like:** **Admin → Who signed up** fills with names nobody knows, often with similar emails or WhatsApp numbers and all within minutes. **Not in WMT yet** keeps growing, because nobody signs in.
+- **Close Join at once:** **Admin → Open or close sign-ups → Close sign-ups**, then confirm. The Join page then says sign-ups aren't open. Anyone already in WMT is unaffected.
+- Tell the Reviewer on #27. Open sign-ups again the same way once it's dealt with.
 
 ## The move itself (Muheez)
 - **Not across 04:30**, and no account deletion by hand while it runs. A move and a deletion of two people with the same name can wait on each other. Nothing is lost, and running the move again carries on, but it costs time.

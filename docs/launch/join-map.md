@@ -4,7 +4,7 @@ From `c4-launch` `43715d8d`, read from the database as it is built, not only the
 
 | # | Step | What can refuse it | What they read |
 |---|---|---|---|
-| 1 | **Join page: save a place** (`register_website_season`, through the registration Worker) | **8 tries a minute from one internet address** (Worker limit) | "Too many attempts. Wait a minute and try again." |
+| 1 | **Join page: save a place** (`register_website_season`, through the registration Worker) | **30 tries a minute from one internet address in production** (Worker limit; 8 on staging). There is **no Turnstile** on the Join page or event sign-ups, so this limit is the only guard against a script | "Too many attempts. Wait a minute and try again." |
 | | | Sign-ups closed: `season_unavailable` | "Sign-ups aren’t open right now." |
 | | | A name of 1 to 80 letters, a real email, a WhatsApp number starting `+`, and 1 to 10 focuses from the list (`invalid_registration`) | The form marks the field |
 | | | **The same email again: the second is ignored** (`on conflict do nothing`) | **Silent:** a corrected WhatsApp number or name is lost |
