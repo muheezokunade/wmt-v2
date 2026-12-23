@@ -3,14 +3,14 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(71);
 
 create function pg_temp.s() returns uuid language sql immutable as $$ select '52530000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('52530000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.at(p text) returns void language sql as $$ select set_config('wmt.test_now', p, true) $$;
 create function pg_temp.rule(p text, p_at text) returns void language sql as $$ update private.rule_dates set starts_at = p_at::timestamptz where rule = p $$;
 
--- 1 to 6 are members in pairs (1+2, 3+4, 5+6), 7 is alone, 9 is the admin.
+-- 1 to 8 are members in pairs (1+2, 3+4, 5+6, 7+8), 9 is the admin.
 insert into auth.users (id, email) select pg_temp.u(n), 'tpd-' || n || '@example.test' from generate_series(1, 9) n;
 update public.profiles p set first_name = 'Tpd' || n, gender = 'sister', time_zone = 'UTC' from generate_series(1, 9) n where p.id = pg_temp.u(n);
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'tpd', 'Paused days');
@@ -19,11 +19,11 @@ insert into public.memberships (space_id, user_id, role, created_at)
 select pg_temp.s(), pg_temp.u(n), case when n = 9 then 'admin' else 'member' end::public.space_role, '2027-04-01 00:00+00' from generate_series(1, 9) n;
 insert into public.buddy_families (id, space_id, name) values ('52530000-0000-4000-8000-0000000000f1', pg_temp.s(), 'Sabr');
 insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
-select pg_temp.s(), '52530000-0000-4000-8000-0000000000f1', pg_temp.u(n), pg_temp.u(n + 1), 'buddy', '2027-04-01' from unnest(array[1, 3, 5]) n;
+select pg_temp.s(), '52530000-0000-4000-8000-0000000000f1', pg_temp.u(n), pg_temp.u(n + 1), 'buddy', '2027-04-01' from unnest(array[1, 3, 5, 7]) n;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
-select ('52530000-0000-4000-8000-0000000000b' || n)::uuid, pg_temp.s(), pg_temp.u(n), '2027-04-01', 'faith', 'Goal', 30, 'days' from generate_series(1, 7) n;
+select ('52530000-0000-4000-8000-0000000000b' || n)::uuid, pg_temp.s(), pg_temp.u(n), '2027-04-01', 'faith', 'Goal', 30, 'days' from generate_series(1, 8) n;
 insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from)
-select ('52530000-0000-4000-8000-0000000000c' || n)::uuid, pg_temp.s(), pg_temp.u(n), ('52530000-0000-4000-8000-0000000000b' || n)::uuid, 'Do it', '2027-04-01' from generate_series(1, 7) n;
+select ('52530000-0000-4000-8000-0000000000c' || n)::uuid, pg_temp.s(), pg_temp.u(n), ('52530000-0000-4000-8000-0000000000b' || n)::uuid, 'Do it', '2027-04-01' from generate_series(1, 8) n;
 
 create function pg_temp.act_as(n int) returns void language plpgsql as $$
 begin
@@ -119,7 +119,50 @@ insert into public.leave_days (space_id, user_id, day, status) values (pg_temp.s
 insert into public.pauses (space_id, user_id, start_day, end_day) values (pg_temp.s(), pg_temp.u(7), '2027-04-05', '2027-04-07');
 select is((select string_agg(pg_temp.close(7, d::date), ', ') from generate_series('2027-04-01'::date, '2027-04-08', '1 day') d),
   'missed (paused), missed (paused), leave, missed (paused), paused, paused, paused, missed (paused)', 'an unpaid fee, with leave on the 3rd and a pause from the 5th to the 7th');
-select is(pg_temp.asked(7), '1: donation reflection', 'only the first missed day is asked for, on both sides of the leave and the pause');
+select is(pg_temp.asked(7), 'nothing', 'days paused only by an unpaid fee ask for nothing, of them or their buddy');
+select is((select count(*)::int from public.miss_items where owner_id = pg_temp.u(8)), 0, 'the buddy owes no voice note');
+create function pg_temp.fee(n int, p_grace text) returns void language sql as $$
+  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, grace_ends_at)
+  select pg_temp.s(), pg_temp.u(n), (select id from public.member_plans where space_id = pg_temp.s() limit 1), 'blocked', p_grace::timestamptz - interval '5 days', p_grace::timestamptz
+   where not exists (select 1 from public.subscriptions where space_id = pg_temp.s() and user_id = pg_temp.u(n));
+  update public.subscriptions set status = 'blocked', grace_ends_at = p_grace::timestamptz where space_id = pg_temp.s() and user_id = pg_temp.u(n) $$;
+create function pg_temp.fee_paid(n int) returns void language sql as $$
+  update public.subscriptions set status = 'active', grace_ends_at = null where space_id = pg_temp.s() and user_id = pg_temp.u(n) $$;
+
+-- The fee and a voice note owed to a buddy, both overdue: the note asks once, as it would without the fee.
+savepoint fee_first;
+delete from public.day_results where user_id = pg_temp.u(7); delete from private.free_missed_days where user_id = pg_temp.u(7);
+delete from public.pauses where user_id = pg_temp.u(7); delete from public.leave_days where user_id = pg_temp.u(7);
+select pg_temp.close(8, '2027-04-01');
+select pg_temp.close(7, d::date) from generate_series('2027-04-01'::date, '2027-04-03', '1 day') d;
+select pg_temp.at('2027-04-04 08:00+00');
+select pg_temp.fee_paid(7);
+select is(pg_temp.close(7, '2027-04-04') || ' / ' || pg_temp.asked(7), 'missed (paused) / 2: buddy donation reflection',
+  'the 1st is only the fee: nothing. The 2nd is their late note to a buddy too: asked for once. Paying the fee changes nothing after it');
+rollback to savepoint fee_first;
+
+-- Paid in the middle, and then an ordinary missed day.
+select pg_temp.at('2027-04-09 08:00+00');
+select is(pg_temp.tick(7, '2027-04-09'), 'ticking_blocked', 'the fee still unpaid on the 9th');
+select pg_temp.fee_paid(7);
+select is(pg_temp.tick(7, '2027-04-09') || ', ' || pg_temp.close(7, '2027-04-09'), 'ok, perfect', 'paid: ticking is back');
+select is(pg_temp.close(7, '2027-04-10') || ' / ' || pg_temp.asked(7), 'missed / 10: buddy donation reflection', 'the next missed day is an ordinary one, asked for in full');
+select is(private.close_member_day(pg_temp.s(), pg_temp.u(7), '2027-04-02')::text || ' / ' || pg_temp.asked(7), 'missed / 10: buddy donation reflection',
+  'a fee day counted again after paying still asks for nothing');
+
+-- A missed day and the fee overdue together, the fee paid in the middle.
+select pg_temp.close(8, '2027-04-01');
+select pg_temp.fee(8, '2027-04-03 10:00+00');
+select pg_temp.close(8, '2027-04-02');
+select is((select string_agg(distinct note, ',') from private.overdue_items(pg_temp.s(), pg_temp.u(8), '2027-04-03 23:00+00')) || ' / ' || pg_temp.close(8, '2027-04-03'),
+  'membership fee / missed (paused)', 'setup: on the 3rd the fee is overdue as well as the voice note');
+select pg_temp.at('2027-04-04 08:00+00');
+select pg_temp.fee_paid(8);
+select is(pg_temp.tick(8, '2027-04-04') || ' / ' || pg_temp.close(8, '2027-04-04'), 'ticking_blocked / missed (paused)', 'the fee paid on the 4th: the missed day''s voice note still pauses ticking');
+select is(pg_temp.asked(8), '1: buddy donation reflection', 'one missed day asked for, however the two overlap');
+select pg_temp.at('2027-04-05 08:00+00');
+select pg_temp.pay(8);
+select is(pg_temp.tick(8, '2027-04-05') || ', ' || pg_temp.close(8, '2027-04-05'), 'ok, perfect', 'and once it''s handed in, ticking is back');
 
 -- Leave inside a pause that came from a missed day.
 select pg_temp.close(2, '2027-04-01');
@@ -219,6 +262,74 @@ select pg_temp.review(pg_temp.item(3, '2027-04-10', 'reflection_note'), false);
 select is(pg_temp.tick(3, '2027-04-11') || ' / ' || (select body from public.notifications where user_id = pg_temp.u(3) and title = 'Please send it again'),
   'ok / An admin asked you to redo your voice note. Open it to see why.', 'asked again before 9am: still ticking');
 
+-- Asked for again late at night: until 9am. asks(n, when): n's 10th was missed, they sent the note on WhatsApp at 8am on the 11th.
+create function pg_temp.sent(n int) returns void language plpgsql as $$
+begin
+  perform pg_temp.close(n, '2027-04-10');
+  update public.miss_items set status = 'void', voided_at = now() where member_id = pg_temp.u(n) and kind <> 'reflection_note';
+  perform pg_temp.at('2027-04-11 08:00+00');
+  perform pg_temp.whatsapp(n, pg_temp.item(n, '2027-04-10', 'reflection_note'));
+end $$;
+create function pg_temp.again(n int) returns text language sql as $$
+  select string_agg(body, ' // ' order by created_at) from public.notifications where user_id = pg_temp.u(n) and title = 'Please send it again' $$;
+savepoint night;
+delete from public.notifications where space_id = pg_temp.s();
+delete from public.miss_items where space_id = pg_temp.s();
+delete from public.day_results where space_id = pg_temp.s() and day >= '2027-04-09';
+select pg_temp.sent(4);
+select private.queue_notification(pg_temp.s(), pg_temp.u(4), 'deadline', 'Your reflection is due', 'By 9am.', '/today', 'item:' || pg_temp.item(4, '2027-04-10', 'reflection_note') || ':2h', true);
+select pg_temp.at('2027-04-11 22:45+00');
+select pg_temp.review(pg_temp.item(4, '2027-04-10', 'reflection_note'), false);
+select is(pg_temp.again(4), 'An admin asked you to redo your voice note. Open it to see why. You can keep ticking until 9am Mon 12 Apr.', 'asked again at 10:45pm: told they have until 9am');
+select pg_temp.at('2027-04-11 22:50+00');
+select is(pg_temp.tick(4, '2027-04-11') || ', ' || pg_temp.close(4, '2027-04-11'), 'ok, perfect', 'they can still tick, and that day counts');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u(4) and dedupe_key like 'item:%:2h'), 0, 'the new deadline can have its own reminder');
+select pg_temp.at('2027-04-12 08:59+00');
+select is(pg_temp.tick(4, '2027-04-12'), 'ok', 'still ticking at 8:59am');
+select pg_temp.at('2027-04-12 09:01+00');
+select is((select count(*)::int from private.overdue_items(pg_temp.s(), pg_temp.u(4), private.rules_now())), 1, 'paused from 9am');
+select is(private.close_member_day(pg_temp.s(), pg_temp.u(4), '2027-04-11')::text, 'perfect', 'the 11th, counted again, stays theirs');
+
+select pg_temp.sent(3);
+select pg_temp.at('2027-04-12 08:50+00');
+select pg_temp.review(pg_temp.item(3, '2027-04-10', 'reflection_note'), false);
+select is(pg_temp.tick(3, '2027-04-12') || ' / ' || pg_temp.again(3), 'ok / An admin asked you to redo your voice note. Open it to see why. You can keep ticking until 9am Mon 12 Apr.', 'asked again at 8:50am: until 9am that morning');
+select pg_temp.at('2027-04-12 09:00+00');
+select is((select count(*)::int from private.overdue_items(pg_temp.s(), pg_temp.u(3), private.rules_now())), 1, 'and not a minute longer');
+
+select pg_temp.sent(6);
+select pg_temp.at('2027-04-12 09:10+00');
+select pg_temp.review(pg_temp.item(6, '2027-04-10', 'reflection_note'), false);
+select is(pg_temp.tick(6, '2027-04-12') || ' / ' || pg_temp.again(6), 'ticking_blocked / An admin asked you to redo your voice note. Open it to see why. Ticking is paused until you do.', 'asked again at 9:10am: paused at once, with the day still ahead of them');
+
+-- A day a late note had already cost keeps its result: everything was ticked at 8am, and the note to the buddy never came.
+select pg_temp.close(1, '2027-04-10');
+select pg_temp.at('2027-04-11 08:00+00');
+select pg_temp.tick(2, '2027-04-11');
+select is(pg_temp.close(2, '2027-04-11'), 'missed (paused)', 'setup: a late note to a buddy costs the 11th');
+select pg_temp.at('2027-04-12 10:00+00');
+select pg_temp.whatsapp(2, pg_temp.item(1, '2027-04-10', 'buddy_note'));
+select pg_temp.at('2027-04-12 22:45+00');
+select pg_temp.review(pg_temp.item(1, '2027-04-10', 'buddy_note'), false);
+select is(private.close_member_day(pg_temp.s(), pg_temp.u(2), '2027-04-11')::text || ' / ' || pg_temp.asked(2), 'missed / 11: buddy donation reflection', 'more time tonight doesn''t reach back: the 11th stays missed, and owed');
+select is(pg_temp.close(2, '2027-04-13') || ' / ' || pg_temp.asked(2), 'missed (paused) / 11: buddy donation reflection', 'and the same note never asks a second time');
+
+-- In the member's own time zone, whatever the group's: 10:45pm in Toronto is 2:45am UTC.
+update public.space_settings set use_member_time_zone = true where space_id = pg_temp.s();
+update public.profiles set time_zone = 'America/Toronto' where id = pg_temp.u(5);
+select is(array[private.night_until(pg_temp.s(), pg_temp.u(5), '2027-04-12 02:45+00'), private.night_until(pg_temp.s(), pg_temp.u(5), '2027-04-12 04:30+00'),
+                private.night_until(pg_temp.s(), pg_temp.u(5), '2027-04-12 00:59+00'), private.night_until(pg_temp.s(), pg_temp.u(5), '2027-04-12 13:10+00')],
+  array['2027-04-12 13:00+00', '2027-04-12 13:00+00', null, null]::timestamptz[], '9am in Toronto, asked at 10:45pm or 12:30am; nothing at 8:59pm or 9:10am');
+rollback to savepoint night;
+
+-- A note recorded in the app, asked for again the next afternoon: the day ticked while it waited stays theirs too.
+select pg_temp.close(7, '2027-04-10');
+update public.miss_items set status = 'void', voided_at = now() where kind = 'donation' and member_id = pg_temp.u(7);
+select pg_temp.at('2027-04-11 08:00+00'); select pg_temp.pay(7); select pg_temp.tick(7, '2027-04-11'); select pg_temp.close(7, '2027-04-11');
+select pg_temp.at('2027-04-12 14:00+00');
+select pg_temp.review(pg_temp.item(7, '2027-04-10', 'reflection_note'), false);
+select is(pg_temp.tick(7, '2027-04-12') || ' / ' || private.close_member_day(pg_temp.s(), pg_temp.u(7), '2027-04-11'), 'ticking_blocked / perfect', 'recorded in the app, asked again: paused now, and yesterday stays theirs');
+
 -- A day that closed under the old rule stays as it closed.
 select pg_temp.rule('ticks_while_checked', '2027-04-12 00:00+00');
 select pg_temp.close(5, '2027-04-10');
@@ -231,6 +342,7 @@ select is(pg_temp.tick(5, '2027-04-12'), 'ok', 'and the same note no longer stop
 
 select ok(not has_function_privilege('authenticated', 'private.paused_day_adds_nothing(uuid,uuid,date,boolean)', 'execute')
       and not has_table_privilege('authenticated', 'private.free_missed_days', 'select') and not has_table_privilege('authenticated', 'private.note_checks', 'select')
-      and not has_table_privilege('authenticated', 'private.rule_dates', 'update'), 'none of it can be reached from the app');
+      and not has_table_privilege('authenticated', 'private.rule_dates', 'update')
+      and not has_table_privilege('authenticated', 'private.deadlines_moved', 'select') and not has_function_privilege('authenticated', 'private.night_until(uuid,uuid,timestamptz)', 'execute'), 'none of it can be reached from the app');
 select * from finish();
 rollback;

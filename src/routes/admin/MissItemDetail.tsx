@@ -80,7 +80,8 @@ export function MissItemDetail({ item, userId, onDone }: { item: QueueItem; user
       {item.submitted_via === 'whatsapp' ? (
         <p className={s.detailLine}>
           <strong>Sent on WhatsApp: check the group.</strong> {item.owner.first_name ?? 'The member'} can keep ticking while you check. If
-          it isn&apos;t there, ask for it again: once the deadline has passed, that pauses their ticking until they send it.
+          it isn&apos;t there, ask for it again: once the deadline has passed, that pauses their ticking until they send it. If you ask late at
+          night, they have until 9am.
         </p>
       ) : (
         <Evidence item={item} />

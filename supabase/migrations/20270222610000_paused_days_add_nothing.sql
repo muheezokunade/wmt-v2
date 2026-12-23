@@ -3,8 +3,9 @@
 -- Someone who missed one day and went quiet owed another ₦5,000 and another voice note for every day after it: ₦65,000 in two
 -- weeks. Now the first missed day asks for its voice notes and donation as always. The days after it that are missed because
 -- ticking is still paused count as missed, and ask for nothing: no donation, no voice note, and none from the buddy.
---   * The first missed day is the one still owed for. If ticking was paused by something else (the fee, or a voice note owed to
---     a buddy), it's the first day missed because of it.
+--   * The first missed day is the one still owed for. If ticking was paused by a voice note owed to a buddy, it's the first
+--     day missed because of it.
+--   * Days on which only an unpaid membership fee paused ticking ask for nothing at all: they already owe the fee.
 --   * Once ticking is back, the next missed day is a first one again.
 --   * What anyone owes already stays, and so do days that locked before this ran.
 create table if not exists private.rule_dates (rule text primary key, starts_at timestamptz not null);
@@ -32,13 +33,17 @@ begin
      or exists (select 1 from public.miss_items where space_id = p_space and member_id = p_user and day = p_day) then
     return false;
   end if;
-  if exists (
-    select 1 from private.overdue_items(p_space, p_user, v_lock) o
-     where exists (select 1 from public.miss_items i                          -- still owed for their own earlier missed day
-                    where i.id = o.id and i.member_id = p_user and i.day < p_day)
-        or exists (select 1 from public.day_results r                         -- or the same thing already cost them a day
-                    where r.space_id = p_space and r.user_id = p_user and r.day < p_day and r.status = 'missed' and r.blocked
-                      and o.due_at <= private.lock_at(p_space, p_user, r.day))) then
+  if not exists (                                                             -- only the fee paused ticking
+       select 1 from private.overdue_items(p_space, p_user, v_lock) o
+        where not exists (select 1 from public.subscriptions s where s.id = o.id))
+     or exists (
+       select 1 from private.overdue_items(p_space, p_user, v_lock) o
+         join public.miss_items i on i.id = o.id
+        where (i.member_id = p_user and i.day < p_day)                        -- still owed for their own earlier missed day
+           or exists (select 1 from public.day_results r                      -- or the same note already cost them a day
+                       where r.space_id = p_space and r.user_id = p_user and r.day < p_day and r.status = 'missed' and r.blocked
+                         and private.lock_at(p_space, p_user, r.day) >=
+                             coalesce((select min(q.due_before) from private.deadlines_moved q where q.item_id = i.id), i.due_at))) then
     insert into private.free_missed_days (space_id, user_id, day) values (p_space, p_user, p_day) on conflict do nothing;
     return true;
   end if;

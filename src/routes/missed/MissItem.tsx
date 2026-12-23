@@ -307,8 +307,8 @@ export function Component() {
         )}
         {asking && it.status === 'open' && (
           <Sheet title="Sent on WhatsApp?" closeLabel="Cancel" onClose={() => { setAsking(false); setError(null); }}>
-            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. Until they do, it still
-              counts as owed, and a day that locks before they check stays as it locked.</p>
+            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. You can
+              keep ticking while they do.</p>
             {error && <p className={s.error} role="alert">{error}</p>}
             <Button block disabled={busy} onClick={() => void onWhatsapp()}>{busy ? 'Saving…' : "Yes, I've sent it"}</Button>
           </Sheet>
