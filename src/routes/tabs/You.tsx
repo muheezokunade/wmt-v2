@@ -9,7 +9,7 @@ import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myBuddy as buddyInDay } from '../../lib/buddy';
-import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyCertificates } from '../../lib/certificates';
 import { useCanCreateSpace } from '../../lib/createSpace';
@@ -53,14 +53,14 @@ export function Component() {
   // UX-ADMIN (M-63): the same count as the admin home's "Needs you".
   const adminWho = useAdminWho();
   const adminCounts = useAdminCounts(space.id, isAdmin, adminWho.shop, adminWho.owner);
-  const forAdmin = needsYou(adminCounts.data, adminWho);
+  const forAdmin = needsYou(adminCounts.data, adminWho, adminMembers.data ? noFamilyCount(adminMembers.data, adminWho.wmt) : adminMembers.isError ? null : 0);
   const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
   // #759 review: a count that couldn't be read is never shown as "nothing waiting".
   // The number shows once, as the red badge; the line says only what the badge can't.
   const notChecked = (adminCounts.data || adminCounts.isError) && !forAdmin.complete;
   const adminLine = notChecked
     ? (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.')
-    : unpaired ? `${unpaired} without a buddy` : 'What needs you, and every admin page';
+    : unpaired ? `${unpaired} in a family with no buddy` : 'What needs you, and every admin page';
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.

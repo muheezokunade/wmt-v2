@@ -28,6 +28,7 @@ describe('ADMIN-SIGNUPS: Admin › Who signed up', () => {
     expect(names()[1]).toContain('IN WMT');
     await user.click(screen.getByRole('button', { name: 'Not in WMT yet 2' }));
     expect(names()).toHaveLength(2);
+    expect(screen.getByText(/^This goes by email\. Someone who signed in with a different one/)).toBeTruthy();
     await user.type(screen.getByRole('searchbox'), '0801 234 5673');
     expect(names()).toHaveLength(1);
     expect(names()[0]).toContain('Halimah');

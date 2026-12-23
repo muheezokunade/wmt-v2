@@ -82,6 +82,21 @@ export function openDuplicate(payment: AdminPayment, payments: AdminPayment[]): 
     && Date.parse(other.recorded_at) > Date.parse(payment.recorded_at) - DAY_MS);
 }
 
+/**
+ * LAUNCH-EVENING: a second payment that came after one the owner marked paid by hand (a transfer that arrived late): most
+ * likely the same money, counted twice. Its reference, or null when the first came through Paystack too.
+ */
+export function markedByHand(payment: AdminPayment, payments: AdminPayment[]): string | null {
+  const apart = (other: AdminPayment) => Math.abs(Date.parse(other.recorded_at) - Date.parse(payment.recorded_at));
+  const other = payments.filter((p) => p.id !== payment.id && p.user === payment.user && p.kind === 'membership' && p.status === 'success' && !p.duplicate)
+    .sort((one, two) => apart(one) - apart(two))[0];
+  return other?.manual ? other.reference : null;
+}
+export const sameMoney = (reference: string) => `The owner marked ${reference} paid by hand, then this came from Paystack. If it’s the same money, they’ve paid once: don’t refund it. If they really sent it twice, refund this one by hand.`;
+
+/** LAUNCH-EVENING: a payment they started with Paystack in the last 2 days that hasn't arrived: we're still asking about it. */
+export const onItsWay = (payments: AdminPayment[], now = Date.now()) => payments.find((p) => p.kind === 'membership' && p.status === 'pending' && !p.manual && Date.parse(p.recorded_at) > now - 2 * DAY_MS);
+
 export type PaymentFilter = 'all' | 'duplicates' | 'refunds' | 'disputes' | 'unpaid';
 
 /** The payments a filter shows, newest first, as the overview returns them. */
@@ -211,7 +226,9 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   for (const payment of payments.filter((p) => p.after_cancel && p.refundable && !p.refund)) add(payment.reference, {
     what: 'Paid after cancelling', why: 'It didn’t restart the membership. Refund it by hand.', urgent: false, action: 'member',
   });
-  for (const payment of payments.filter((p) => openDuplicate(p, payments) && !p.refund)) add(payment.reference, payment.duplicate
+  for (const payment of payments.filter((p) => openDuplicate(p, payments) && !p.refund)) add(payment.reference, payment.duplicate && markedByHand(payment, payments)
+    ? { what: 'Marked paid by hand, then arrived', why: sameMoney(markedByHand(payment, payments)!), urgent: false, action: 'member' }
+    : payment.duplicate
     ? { what: 'Paid twice', why: 'Two checkouts were open, and this one didn’t add a month. Refund it by hand.', urgent: false, action: 'member' }
     : { what: 'May have paid twice', why: 'If so, refund one of the two.', urgent: false, action: 'member' });
   for (const item of report?.possible_duplicate ?? []) {

@@ -75,6 +75,8 @@ export function adminGroupsFor(who: AdminWho): AdminGroup[] {
  * whether every count it needed was read, so nothing claims "nothing is waiting" when it couldn't check.
  */
 export type AdminCounts = {
+  /** Community posts someone reported and nobody has looked at. */
+  reports: number | null;
   missed: number | null; extensions: number | null; pauses: number | null; changes: number | null; problems: number | null; shop: number | null;
 };
 export const adminCountsKey = (spaceId: string) => ['admin-counts', spaceId] as const;
@@ -96,7 +98,16 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
       };
       const waiting = (table: string, status: string) =>
         count(db.from(table).select('id', { count: 'exact', head: true }).eq('space_id', spaceId).eq('status', status));
-      const [missed, extensions, pauses, changes, problems, shop] = await Promise.all([
+      const reported = async () => {
+        try {
+          const { data, error } = await db.rpc('community_review_queue', { p_space: spaceId });
+          return error || !Array.isArray(data) ? null : data.length;
+        } catch {
+          return null;
+        }
+      };
+      const [reports, missed, extensions, pauses, changes, problems, shop] = await Promise.all([
+        reported(),
         waiting('miss_items', 'submitted'),
         // Only the owner decides requests for more time, so only she is counted for them.
         owner ? waiting('extension_requests', 'pending') : Promise.resolve(null),
@@ -105,7 +116,7 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
         count(db.from('problem_reports').select('id', { count: 'exact', head: true }).eq('space_id', spaceId).is('handled_at', null)),
         shopOpen ? waiting('shop_redemptions', 'requested') : Promise.resolve(null),
       ]);
-      return { missed, extensions, pauses, changes, problems, shop };
+      return { reports, missed, extensions, pauses, changes, problems, shop };
     },
   });
 }
@@ -132,15 +143,19 @@ export type NeedsYouRow = { to: string; label: string; count: number };
  * The "Needs you" rows this person decides, most urgent first, each with what was read, and whether every count was
  * read (`complete`). Requests for more time are the owner's; the coin shop's only while it's open. Requests are pauses
  * plus action changes: if only one half was read, that half shows, and the whole isn't complete.
+ * LAUNCH-EVENING: a reported post first, since everyone can see it; `noFamily` is how many members have no family
+ * (null when it couldn't be read).
  */
-export function needsYou(counts: AdminCounts | undefined, who: AdminWho): { rows: NeedsYouRow[]; complete: boolean } {
+export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamily: number | null = 0): { rows: NeedsYouRow[]; complete: boolean } {
   if (!counts || !who.admin) return { rows: [], complete: Boolean(counts) };
   const halves = [counts.pauses, counts.changes];
   const read = halves.filter((n): n is number => n !== null);
   const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean }> = [
+    { to: '/community/moderation', label: 'Reported posts', count: counts.reports, whole: counts.reports !== null },
     { to: '/admin/missed-days', label: 'Voice notes and proofs to confirm', count: counts.missed, whole: counts.missed !== null },
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),
     { to: '/admin/requests', label: 'Pauses and action changes', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },
+    { to: '/admin/families', label: 'Members with no family', count: noFamily, whole: noFamily !== null },
     { to: '/admin/problems', label: 'Problems reported', count: counts.problems, whole: counts.problems !== null },
     ...(who.shop ? [{ to: '/admin/shop', label: 'Shop requests', count: counts.shop, whole: counts.shop !== null }] : []),
   ];
