@@ -245,6 +245,37 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // #817, Thursday's one version (c4-launch), measured against main 1b193eaa by TH-01 signed in. Muheez said yes to
+    // everything in it (Reviewer, #27, 23 Dec 13:55 Lagos). Which approval each page belongs to is in #817.
+    pr: 817, states: [], admin: [],
+    pages: [
+      // LEFT-MENU: from 1024px the five tabs are a menu on the left, and the page beside it is wider (laptop-on-thu).
+      ...['certificates', 'comeback', 'donations', 'goals-archive', 'goals-new', 'goals-review', 'goals-year', 'grace', 'grow', 'learn',
+        'missed-note', 'money', 'money-budget', 'money-goals', 'money-plan', 'pause', 'quran-check', 'quran-index', 'quran-revision',
+        'close', 'community', 'community-new', 'family', 'family-view', 'seasons-view', 'goals', 'goals-plan', 'goal-edit', 'delete',
+        'membership', 'notifications', 'week', 'welcome-5'].map((page) => `1440 member-${page}`),
+      // Community, family and seasons on a tablet: one 680px column under a full-width sky (approved boards, 22 Dec).
+      '820 member-community', '820 member-community-new', '820 member-family', '820 member-family-view', '820 member-seasons-view',
+      // One word, MUST (#807), on Close your day at 820.
+      '820 member-close',
+      // Goals: KEEP-GOAL (a half-written goal is kept), 2027 goals with the cards off, a red Delete goal, and goals that carry on.
+      '390 member-goals', '820 member-goals', '390 member-goals-plan', '820 member-goals-plan', '390 member-goal-edit', '820 member-goal-edit',
+      // Membership: FREE-DAYS (#735), MONEY-AFTER-STOPPING, PAY-WRONG and paying for your own card.
+      '390 member-membership', '820 member-membership',
+      // Notifications: UX-TODAY part 3 (N-11, N-22, P-10), and the late-payment and pair-ended notices.
+      '390 member-notifications', '820 member-notifications',
+      // M-49: Delete my account to its approved board (#811).
+      '390 member-delete', '820 member-delete',
+      // The weekly story's first card and an empty week (UX-TODAY part 2), and MUST on the welcome's step 5 (#807).
+      '390 member-week', '820 member-week', '390 member-welcome-5', '820 member-welcome-5',
+      // Today (DAY-ONE, MUST, the family's MUST, the left menu), You as Muheez approved it (YOU-LOOK, 22 Dec) and Settings (FAMILY-MUST #770, the
+      // free name), at every width.
+      ...[390, 820, 1440].flatMap((width) => ['today', 'you', 'settings'].map((page) => `${width} member-${page}`)),
+    ],
+  },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

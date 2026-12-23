@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -15,24 +15,23 @@ import { clearNext } from './next';
 import { SpaceContext } from './space';
 import { useLookPrayers } from './useLookPrayers';
 import { useOffline } from './useOffline';
+import { NoLine, quietLazy } from './quietLazy';
 
 // DEACTIVATE: few members ever see it, so it isn't in the first download.
 // Today's size (#27, 23 Dec): what a member sees when something isn't right loads only then, not with Today.
+// A file that can't come (a first visit on a weak line, before the app is saved on the phone) never shows the error
+// page (quietLazy): this screen, from the first download, says what Reconnecting says, and the file is asked for
+// again when the line is back.
 const gate = () => import('../routes/auth/Gate');
-const AccountDeletingScreen = lazy(() => gate().then((m) => ({ default: m.AccountDeleting })));
-const LoadFailedScreen = lazy(() => gate().then((m) => ({ default: m.LoadFailed })));
-const NotConfiguredScreen = lazy(() => gate().then((m) => ({ default: m.NotConfigured })));
-const ReconnectingScreen = lazy(() => gate().then((m) => ({ default: m.Reconnecting })));
-const SendToSignInScreen = lazy(() => gate().then((m) => ({ default: m.SendToSignIn })));
-const AccountDeleting = () => <Suspense fallback={<Waiting />}><AccountDeletingScreen /></Suspense>;
-const LoadFailed = (p: ComponentProps<typeof LoadFailedScreen>) => <Suspense fallback={<Waiting />}><LoadFailedScreen {...p} /></Suspense>;
-const NotConfigured = () => <Suspense fallback={<Waiting />}><NotConfiguredScreen /></Suspense>;
-const Reconnecting = (p: ComponentProps<typeof ReconnectingScreen>) => <Suspense fallback={<Waiting />}><ReconnectingScreen {...p} /></Suspense>;
-const SendToSignIn = (p: ComponentProps<typeof SendToSignInScreen>) => <Suspense fallback={<Waiting />}><SendToSignInScreen {...p} /></Suspense>;
-const NoActiveSpace = lazy(() => import('./NoActiveSpace').then((m) => ({ default: m.NoActiveSpace })));
+const AccountDeleting = quietLazy(() => gate().then((m) => m.AccountDeleting), NoLine);
+const LoadFailed = quietLazy(() => gate().then((m) => m.LoadFailed), NoLine);
+const NotConfigured = quietLazy(() => gate().then((m) => m.NotConfigured), NoLine);
+const Reconnecting = quietLazy(() => gate().then((m) => m.Reconnecting), NoLine);
+const SendToSignIn = quietLazy(() => gate().then((m) => m.SendToSignIn), NoLine);
+const NoActiveSpace = quietLazy(() => import('./NoActiveSpace').then((m) => m.NoActiveSpace), NoLine);
 
 // Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).
-const PausedSpace = lazy(() => import('../routes/spaces/PausedSpace').then((m) => ({ default: m.PausedSpace })));
+const PausedSpace = quietLazy(() => import('../routes/spaces/PausedSpace').then((m) => m.PausedSpace), NoLine);
 
 /** How long the app opens on a blank page before it says why: at once with no connection, after 4 seconds on a slow one. */
 const SAY_AFTER_MS = 4000;
@@ -82,7 +81,7 @@ export function AppGate() {
     return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Opening carriesOn />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
-  if (!space) return <Suspense fallback={<Waiting />}><NoActiveSpace userId={userId} elsewhere={spaces.data.length > 0} onRefresh={() => void spaces.refetch()} /></Suspense>;
+  if (!space) return <NoActiveSpace userId={userId} elsewhere={spaces.data.length > 0} onRefresh={() => void spaces.refetch()} />;
   // MT-05: WMT has paused this Space. Nothing in it opens, and the database refuses anything sent to it.
   // Deleting an account stays open to everyone.
   if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') {
