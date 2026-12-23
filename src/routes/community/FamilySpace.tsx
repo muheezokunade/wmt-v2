@@ -193,7 +193,7 @@ export function FamilyPanel() {
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
                     : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
-                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : wordFor(status)}</span>}
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>

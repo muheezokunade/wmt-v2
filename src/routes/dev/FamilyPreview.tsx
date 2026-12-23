@@ -7,12 +7,14 @@ import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
 import { todayIn } from '../../lib/prayerLocation';
 import { shareCardsKey } from '../../lib/shareCards';
+import { DevAdminFrame } from './DevAdminFrame';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
  * /dev/family (Family space) and /dev/family/admin (building families). Nothing talks to Supabase.
  * /dev/family?dayfailed: the family's day couldn't be loaded.
+ * N-110: /dev/family/admin?shell is the laptop admin frame; ?three has a third family.
  * QA-1g: /dev/family?none, the owner with no family of her own.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -58,7 +60,8 @@ export function FamilyPreview() {
       { id: 'p3', author_id: USER.id, kind: 'text', body: 'Same here. Who is up for a walk after Asr?', created_at: hoursAgo(3) },
     ]);
     qc.setQueryData(['families-admin', SPACE.id], {
-      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
+      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] },
+        ...(new URLSearchParams(window.location.search).has('three') ? [{ id: 'fam-3', name: 'Falah', members: [{ userId: 'v1', firstName: 'Khadijah', gender: 'sister' as const }, { userId: 'v2', firstName: 'Umar', gender: 'brother' as const }], pairs: [] }] : [])],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' }],
     });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
@@ -68,10 +71,12 @@ export function FamilyPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-            {!window.location.pathname.endsWith('/admin') && <BottomNav />}
-          </div>
+          {window.location.pathname.endsWith('/admin') ? <DevAdminFrame><Outlet /></DevAdminFrame> : (
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+              <BottomNav />
+            </div>
+          )}
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

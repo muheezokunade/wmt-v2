@@ -158,7 +158,7 @@ describe('ADD-ACTION', () => {
   it('ADD-ACTION-UI-5: on the last day before noon there is no day left, so Add is off', async () => {
     vi.setSystemTime(new Date(2027, 1, 28, 9, 0));
     open();
-    expect(await screen.findByText('This goal is set for February. You can change it for March from noon Sun 28 Feb.')).toBeTruthy();
+    expect(await screen.findByText('This goal is set for February. You can change it for March from noon on Sun 28 Feb.')).toBeTruthy();
     expect(isOff('Add an action')).toBe(true);
   });
 

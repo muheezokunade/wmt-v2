@@ -238,7 +238,7 @@ export function Component() {
             ))}
             {!members.isPending && <p className={s.summary}>
               {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
-              At risk = 3 or more missed days in the last 7 (blocked days count).
+              At risk = 3 or more missed days in the last 7 (blocked days count). Quiet = no tick for 3 days or more. The % is the average of the last 7 days that counted.
             </p>}
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>

@@ -55,7 +55,7 @@
 }
 /* A group's name under the title doesn't move the bell and avatar down. */
 .tabHeader:has(> div:first-child > button[aria-haspopup='dialog']) { align-items: flex-start; }
-.tabHeader > div:first-child { flex: 1 1 auto; min-width: 0; }
+.tabHeader > div:first-child { flex: 1 1 9rem; min-width: 0; } /* N-59: the icons stay beside the title on a small phone, in every look */
 .tabHeader > .actions { margin-left: auto; }
 .title {
   margin: 0;
@@ -66,6 +66,7 @@
 }
 .sub {
   margin: 2px 0 0;
+  text-wrap: balance; /* N-59: no last word alone on its line */
   font-size: var(--fs-meta);
   line-height: 1.25rem;
   color: var(--ink-muted);
@@ -198,7 +199,6 @@
 /* The header's actions are round buttons on the sky, and Today carries the logo, as in the pictures. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader { column-gap: 4px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader > .actions { gap: 4px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader > div:first-child { flex-basis: 9rem; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader .iconBtn {
   border-radius: var(--radius-pill);
   background: var(--look-round);

@@ -149,6 +149,10 @@ p.foot { padding: 11px 16px; }
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
 /* D-21: "I slept off" goes under the two buttons, full width. */
 .cardActions > :nth-child(3) { grid-column: 1 / -1; }
+@media (max-width: 340px) { /* P-27: "Record voice note" stays on one line */
+  .cardActions > :first-child, .cardActions > :nth-child(2):last-child { grid-column: 1 / -1; }
+  .cardActions > :nth-child(3) { grid-column: auto; }
+}
 
 /* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
 .alert {

@@ -842,6 +842,8 @@ export function Component() {
                         They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
                         they count toward your day like any action. To make one MUST, use Settings.
                         {sister ? ` ${SISTER_LINE}` : ''}
+                        {/* P-07: the word on the list, explained where the list is. */}
+                        {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}
                       </HelpButton>
                     )}
                   </div>
@@ -931,7 +933,9 @@ export function Component() {
           <Link to="/today/week" className={`${s.box} ${s.weekRow}`}>
             <span className={s.planTitle}>
               Your week is ready
-              {week.data.average !== null && <span className={s.sub}>{week.data.average}% average</span>}
+              {/* P-04: "0% average" isn't an invitation; an empty week says so here as it does inside (N-19). */}
+              {week.data.average === null ? <span className={s.sub}>Nothing was tracked</span>
+                : week.data.average > 0 && <span className={s.sub}>{week.data.average}% average</span>}
             </span>
             <Chevron />
           </Link>

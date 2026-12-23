@@ -127,7 +127,7 @@ describe('FINISH-YOU: Coins, earned and spent', () => {
     const lines = within(section).getAllByRole('listitem').map((li) => li.textContent);
     expect(lines).toEqual([
       'Your buddy’s perfect day5 December 2026+1',
-      'Coins used for a missed day4 December 2026−10',
+      'Paid with coins for a missed day4 December 2026−10',
       'A perfect day2 December 2026+3',
       'A perfect day1 December 2026+3',
       'Perfect week bonus20 November 2026+4',

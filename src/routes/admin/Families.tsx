@@ -95,9 +95,12 @@ export function Component() {
 
         {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {(data.data?.families ?? []).map((family) => (
-          <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} attempt={attempt} />
-        ))}
+        {/* N-110: side by side when the column has room, instead of one card the width of a laptop. */}
+        <div className={s.families}>
+          {(data.data?.families ?? []).map((family) => (
+            <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} attempt={attempt} />
+          ))}
+        </div>
       </div>
     </>
   );

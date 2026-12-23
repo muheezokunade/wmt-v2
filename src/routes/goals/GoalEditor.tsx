@@ -101,6 +101,7 @@ export function Component() {
   const [timeFor, setTimeFor] = useState<number | null>(null);
   // GOAL-LOOK: the ⋯ menu, which holds Delete.
   const [menu, setMenu] = useState(false);
+  const [asking, setAsking] = useState(false);
   // CHANGE-REQUEST: her requests, shown on each action they're about.
   const changeRequests = useMyActionRequests(space.id, Boolean(id && auth.user));
   const motion = useMotion();
@@ -208,10 +209,9 @@ export function Component() {
     }
   }
 
-  // UI-MOTION: with the motion switch on, holding Delete is the confirmation; otherwise the dialog stays.
-  async function onDelete(held = false) {
+  // UI-MOTION: with the motion switch on, holding Delete is the confirmation; otherwise a sheet asks (M-21).
+  async function onDelete() {
     if (!draft?.id) return;
-    if (!held && !window.confirm(`Delete "${draft.title}"? Its daily actions stop tomorrow. Your history stays.`)) return;
     setBusy(true);
     try {
       await dropGoal(draft.id);
@@ -248,10 +248,16 @@ export function Component() {
       </header>
       {menu && draft.id && (
         <Sheet title="Goal options" closeLabel="Cancel" onClose={() => setMenu(false)}>
-          <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); void onDelete(motion); }} disabled={busy || !change.allowed}>
+          <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); if (motion) void onDelete(); else setAsking(true); }} disabled={busy || !change.allowed}>
             Delete goal
           </HoldButton>
           <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(win, addFrom !== null)}</p>
+        </Sheet>
+      )}
+      {asking && draft.id && (
+        <Sheet title={`Delete “${draft.title}”?`} closeLabel="Keep it" onClose={() => setAsking(false)}>
+          <p className={s.help}>Its daily actions stop tomorrow. Your history stays.</p>
+          <Button variant="secondary" block className={s.deleteButton} disabled={busy} onClick={() => { setAsking(false); void onDelete(); }}>Delete goal</Button>
         </Sheet>
       )}
 
@@ -777,7 +783,7 @@ export function ActionEditor({
         <div style={{ marginTop: 8 }}>
           <Toggle
             title="Skip on excused days"
-            subline="On your excused days it won't count for or against your day."
+            subline="Excused days are the days you're excused from prayer. On them, this won't count for or against your day."
             checked={Boolean(action.excused)}
             onChange={(excused) => onChange({ excused })}
             help={EXCUSED_HELP}

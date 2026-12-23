@@ -201,11 +201,13 @@ export function TodayPreview() {
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-    const note = (id: string, kind: string, title: string, h: number, read = false) => ({
-      id, kind, title, body: title, url: '/today', read_at: read ? ago(0) : null, send_after: ago(h),
+    const note = (id: string, kind: string, title: string, h: number, read = false, body = title, url = '/today') => ({
+      id, kind, title, body, url, read_at: read ? ago(0) : null, send_after: ago(h),
     });
     qc.setQueryData(['inbox', USER.id], [
-      note('n1', 'last_call', 'Your actions lock in 1 hour. 2 more for 80%.', 0.2),
+      // N-22: titles and bodies as the server writes them.
+      note('n0', 'deadline', 'Your reflection is due', 0.1, false, '5 minutes on yesterday. Due 9am.', '/today/item/dev-reflection'),
+      note('n1', 'last_call', 'One hour to the lock', 0.2, false, '2 more and today counts.'),
       note('n2', 'nudge', "You're at 40% today. One more action?", 1),
       note('n3', 'morning', 'Your plan for today: 4 actions.', 3, true),
       note('n4', 'morning', 'Your plan for today: 4 actions.', 26, true),
@@ -254,7 +256,9 @@ export function TodayPreview() {
     // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
     if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
+      // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
+      params.has('due') ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+        : params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).

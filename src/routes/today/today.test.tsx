@@ -812,4 +812,12 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
     withWeek('2027-03-01');
     expect((await screen.findByRole('link', { name: /Your week is ready/ })).getAttribute('href')).toBe('/today/week');
   });
+
+  it.each([[null, 'Nothing was tracked'], [0, null], [70, '70% average']] as const)('P-04: with an average of %s it says %s, never "0% average"', async (average, line) => {
+    const view = open(day());
+    view.queryClient.setQueryData(['weekly-story', TEST_SPACE.id, TEST_USER.id], { ...story, average });
+    view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], '2027-03-01');
+    const link = await screen.findByRole('link', { name: /Your week is ready/ });
+    expect(link.textContent).toBe(`Your week is ready${line ?? ''}`);
+  });
 });
