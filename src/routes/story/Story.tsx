@@ -68,6 +68,7 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
   const range = storyWeek(story.week_start, story.week_end);
   // N-19: a week with no tracked day has no average.
   const empty = story.average === null;
+  const inWeek = (d: CardDay) => d.day >= story.week_start && d.day <= story.week_end;
   // N-28: the seven days, drawn in the gap under the headline.
   const [weekDays, setWeekDays] = useState<CardDay[] | null>(null);
   // Once per week shown: the loader is a new function on every render.
@@ -80,6 +81,9 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
     return () => { gone = true; };
   }, [story.week_start, empty]);
 
+  // Null until her days are read, or if they don't agree with the figure (the Sunday still open).
+  const good = weekDays?.filter((d) => inWeek(d) && onTrack(d.status)).length ?? 0;
+  const tracked = weekDays && good === story.days_on_track ? good + weekDays.filter((d) => inWeek(d) && d.status === 'missed').length : 0;
   return (
     <section className={s.screen} aria-label="Weekly story">
       <div className={s.frame}>
@@ -108,8 +112,9 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
             </>
           ) : (
             <>
-              {/* N-28: "5 of 7 days on track" in one style, then the best day as its own sentence. */}
-              <p className={s.stat}><strong>{story.days_on_track}</strong> of 7 days on track</p>
+              {/* N-28: "5 of 6 days on track" in one style, then the best day as its own sentence. */}
+              {/* TEN-DAYS: out of the days that counted. Someone who started on Thursday has done 3 of 4, not 3 of 7. */}
+              <p className={s.stat}><strong>{story.days_on_track}</strong> {tracked ? `of ${tracked} ` : ''}{(tracked || story.days_on_track) === 1 ? 'day' : 'days'} on track</p>
               {story.best_day && <p className={s.headline}>Your best day was {weekday(story.best_day)}.</p>}
               {weekDays && <WeekDots days={weekDays} start={story.week_start} />}
               {story.average !== null && <p className={s.detail}>{story.average}% average across your tracked days.</p>}

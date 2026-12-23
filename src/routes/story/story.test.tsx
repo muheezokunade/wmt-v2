@@ -36,12 +36,13 @@ it('progresses through five cards and reopens answers for the same member and we
   expect(screen.getByLabelText('What worked?')).toHaveProperty('value', 'Found time to walk.');
 });
 
-it('N-28: the first card says "5 of 7 days on track" in one line, the best day after it, and draws the seven days', async () => {
+it('N-28: the first card says "2 of 3 days on track" in one line, the best day after it, and draws the seven days', async () => {
   const loadDays = vi.fn().mockResolvedValue([
     { day: '2026-11-30', status: 'met' }, { day: '2026-12-01', status: 'perfect' }, { day: '2026-12-02', status: 'missed' },
   ]);
-  render(<MemoryRouter><Story story={story} back="/today" loadDays={loadDays} /></MemoryRouter>);
-  expect(screen.getByText('of 7 days on track').closest('p')?.textContent).toBe('5 of 7 days on track');
+  render(<MemoryRouter><Story story={{ ...story, days_on_track: 2 }} back="/today" loadDays={loadDays} /></MemoryRouter>);
+  // TEN-DAYS: out of the days that counted, not out of 7: someone who started on Thursday had four.
+  expect((await screen.findByText(/of 3 days on track/)).closest('p')?.textContent).toBe('2 of 3 days on track');
   expect(screen.getByText('Your best day was Tuesday.')).toBeTruthy();
   const dots = await screen.findByRole('list', { name: 'Your seven days' });
   expect([...dots.querySelectorAll('li')].map((li) => li.getAttribute('aria-label'))).toEqual([

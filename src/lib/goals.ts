@@ -217,7 +217,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
     why: '',
     target_value: 60,
     target_unit: 'pages',
-    actions: [{ title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false }],
+    actions: [{ title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false, amount: 2 }],
   },
   {
     key: 'walk',

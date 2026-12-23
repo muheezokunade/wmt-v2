@@ -16,6 +16,8 @@ export type MonthRecap = {
   weekly?: { done: number; of: number; answers: { week: string; reflection: string }[] } | null;
 };
 
+/** TEN-DAYS: too few days counted to look back on, or to call a goal missed: someone who joined on 30 December, or was away. */
+export const tooFewDays = (r: MonthRecap) => r.days_counted < 4;
 /** "1 day", "2 days" (M-36). */
 export const count = (n: number, one: string) => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
 /** What "on track" and "perfect" mean, without a percentage: each Space sets its own, and whether a missed MUST fails the day. */

@@ -47,7 +47,7 @@ describe('missed-day wording (D-05)', () => {
       missed.missCard([item({ kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2027-03-13T22:00:00Z' })], 'Africa/Lagos', NOW)?.text,
     ).toBe('Give ₦5,000 to a charity and upload the proof by 11:00pm Sat 13 Mar.');
     const later = Date.parse('2027-03-11T08:30:00Z');
-    expect(missed.missCard([item()], 'Africa/Lagos', later)).toMatchObject({ text: 'Your voice note is overdue. Record it to tick again.', blocked: true });
+    expect(missed.missCard([item()], 'Africa/Lagos', later)).toMatchObject({ text: 'Your voice note for Wed 10 Mar is overdue. Record it to tick again.', blocked: true });
     expect(missed.missCard([item({ status: 'submitted' })], 'Africa/Lagos', NOW)).toBeNull();
     expect(missed.missCard([item({ note: 'Too quiet.' })], 'Africa/Lagos', NOW)?.text).toBe('An admin asked you to send it again: Too quiet.');
   });
