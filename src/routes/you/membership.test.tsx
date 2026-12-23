@@ -71,6 +71,14 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(said[0]!.closest('summary')).toBeTruthy();
   });
 
+  it('REFUND-TOLD: a refunded payment stays on the list and says so', async () => {
+    const one = ACTIVE.payments[0]!;
+    open({ ...ACTIVE, payments: [{ ...one, id: 'back', status: 'reversed' }, { ...one, status: 'success' }] });
+    const said = await screen.findAllByText('Refunded');
+    expect(said).toHaveLength(1);
+    expect(said[0]!.closest('summary')).toBeTruthy();
+  });
+
   it('PAY-WRONG: a transfer that has landed shows as soon as the page is opened', async () => {
     const view = open(WAITING);
     vi.mocked(membership.verifyPayment).mockImplementation(async () => {

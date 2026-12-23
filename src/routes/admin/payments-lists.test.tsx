@@ -67,7 +67,8 @@ describe('A-03: payments across every member', () => {
     expect(within(member).queryByRole('button', { name: 'Request full refund' })).toBeNull();
     await user.click(within(member).getAllByText('How to refund this in Paystack')[0]!);
     const steps = within(member).getAllByRole('list', { name: 'Refund steps' })[0]!;
-    expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(5);
+    expect(steps.textContent).toContain('Look in Refunds for “Needs attention”');
     expect(steps.textContent).toContain('fixture-second');
     expect(steps.textContent).toContain('full amount');
     expect(within(steps).getByRole('link', { name: 'Paystack' }).getAttribute('href')).toBe('https://dashboard.paystack.com/#/transactions');

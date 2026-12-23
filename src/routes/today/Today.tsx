@@ -471,11 +471,13 @@ export function Component() {
           : 'Ticking is paused until your membership is renewed.'
         : afterTrial
           ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          : sub.refunded_kobo
+            ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
             ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
-      action: { label: afterTrial ? 'Pay' : 'Renew', to: '/you/membership' },
+      action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
   }
   // PAY-07 (DEC-20): from day 8 of the trial (its last 3 days), asked to pay.

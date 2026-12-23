@@ -67,6 +67,11 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       const was = m.refused && m.card?.last4 ? `We couldn’t take your ${due} from your ${cardName(m.card)}${old ? ', which has expired' : ''}.`
         : sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
         : sub.trial_ends_at ? `Your free trial ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
+      if (sub.refunded_kobo) {
+        const back = `Your ${naira(sub.refunded_kobo)} was refunded.`;
+        return sub.status === 'blocked' ? { word: 'OVERDUE', line: `${back} You can’t tick until you pay. Your history stays safe either way.` }
+          : { word: 'PAYMENT DUE', line: `${back} To keep ticking, pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'}.` };
+      }
       const again = m.refused && !old && sub.next_charge_at && Date.parse(sub.next_charge_at) > now ? ` We’ll try the card again on ${longDate(sub.next_charge_at)}.` : '';
       if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} You can’t tick until you pay. Your history stays safe either way.` };
       return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
