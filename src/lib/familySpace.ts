@@ -17,6 +17,8 @@ export type FamilyPost = {
   /** A voice note posted to the thread (D-13 follow-up). */
   voice_file_id?: string | null;
   voice?: { duration_seconds: number | null } | null;
+  /** HIDE: only whoever wrote it still gets a hidden message. */
+  hidden_at?: string | null;
 };
 
 /** A member counts as quiet after 2 days with no tick and no leave (C8). */
@@ -46,7 +48,7 @@ export function useFamilyThread(familyId: string | null) {
     queryFn: async (): Promise<FamilyPost[]> => {
       const { data, error } = await supabase()
         .from('family_posts')
-        .select('id, author_id, kind, body, created_at, voice_file_id, voice:voice_file_id(duration_seconds)')
+        .select('id, author_id, kind, body, created_at, hidden_at, voice_file_id, voice:voice_file_id(duration_seconds)')
         .eq('family_id', familyId as string)
         .order('created_at', { ascending: false })
         .limit(100);
@@ -64,6 +66,11 @@ export async function postFamilyVoice(spaceId: string, fileId: string, body = ''
 
 export async function postFamilyMessage(spaceId: string, body: string): Promise<void> {
   const { error } = await supabase().rpc('post_family_message', { p_space: spaceId, p_body: body });
+  if (error) throw new Error(error.message);
+}
+
+export async function reportFamilyMessage(id: string, reason: string): Promise<void> {
+  const { error } = await supabase().rpc('report_family_message', { p_message: id, p_reason: reason });
   if (error) throw new Error(error.message);
 }
 

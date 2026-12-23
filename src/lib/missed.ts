@@ -1,5 +1,6 @@
 import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
+import { dayLabel } from './overdue';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
@@ -187,16 +188,16 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   }
   if (item.kind === 'donation') {
     return overdue
-      ? { text: 'Your donation proof is overdue. Upload it to tick again.', label: 'Upload proof', to, blocked: true }
+      ? { text: `Your donation proof for ${dayLabel(item.day)} is overdue. Upload it to tick again.`, label: 'Upload proof', to, blocked: true }
       : { text: `Give ${naira(item.amount_kobo ?? 0)} to a charity and upload the proof by ${due}.`, label: 'Upload proof', to, blocked: false };
   }
   if (item.kind === 'buddy_note') {
     return overdue
-      ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
+      ? { text: `Your voice note to ${name} for ${dayLabel(item.day)} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
       : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
   }
   return overdue
-    ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
+    ? { text: `Your voice note for ${dayLabel(item.day)} is overdue. Record it to tick again.`, label: 'Record voice note', to, blocked: true }
     : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 

@@ -62,3 +62,11 @@
   .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .write { bottom: calc(var(--tab-bar, 0px) + 16px); margin: 0; padding: 8px; border: 1px solid var(--look-card-border, var(--line)); border-radius: 32px; box-shadow: var(--look-card-shadow, none); }
 }
+
+/* HIDE: ··· beside someone else's message. */
+.bubble:has(+ .more) { max-width: calc(100% - 92px); }
+.more { min-width: var(--tap); min-height: var(--tap); flex: none; align-self: center; margin-inline-start: -8px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-weight: 700; cursor: pointer; }
+.more:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.report { display: grid; gap: 10px; }
+.report p { margin: 0; }
+.report textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; }

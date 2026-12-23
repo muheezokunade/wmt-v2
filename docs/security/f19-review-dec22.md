@@ -63,3 +63,13 @@ Nothing that lets a member reach another member's data, another Space, money or 
 - `00_guards.test.sql`: every `SECURITY DEFINER` function sets its `search_path`.
 - `f19_anon_execute.test.sql`: `anon` can run no definer function except the allow-list.
 - `scripts/security/definer-inventory.py` and the F-19 review check: a new member-callable definer function has to be classed in the inventory.
+
+## Added 23 December (HIDE, `20270222470000`)
+
+| Function | How it checks the caller |
+|---|---|
+| `moderate_message` | Finds the row by its id and uses that row's Space. Owner or admin (with the second sign-in step), or a moderator. For anything only a family sees, a moderator needs a report from that family first. Nobody can bring back their own, unless they hid it. Logged. |
+| `hidden_messages` | Owner, admin or moderator of the Space, and the same rule for what only a family sees. |
+| `report_family_message` | An active member of that message's family. Not their own message. |
+| `moderate_community_post` | Now goes through `moderate_message`, so a moderator can't hide a family's post that nobody reported. |
+| `private.may_hear_family_note` | A yes or no about the caller, for the files policy: in that family, or looking at an open report of it. |

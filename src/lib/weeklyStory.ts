@@ -33,7 +33,8 @@ export const firstDayKey = (spaceId: string, userId: string) => ['my-first-day',
 
 /**
  * QA-1e: her earliest closed day in this Space (her own day_results, through RLS), or null before her first.
- * A moved member's history counts; a brand-new member has none yet.
+ * A moved member's history counts; a brand-new member has none yet. TEN-DAYS: nor do the days before someone's Day 1,
+ * which close with nothing to do.
  */
 export function useMyFirstDay(spaceId: string, userId: string | undefined, enabled = true) {
   return useQuery({
@@ -42,7 +43,7 @@ export function useMyFirstDay(spaceId: string, userId: string | undefined, enabl
     staleTime: 60 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase().from('day_results').select('day')
-        .eq('space_id', spaceId).eq('user_id', userId as string).order('day').limit(1).maybeSingle();
+        .eq('space_id', spaceId).eq('user_id', userId as string).neq('status', 'no_tasks').order('day').limit(1).maybeSingle();
       if (error) throw error;
       return (data as { day: string } | null)?.day ?? null;
     },

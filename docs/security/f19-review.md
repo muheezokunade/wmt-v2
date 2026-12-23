@@ -52,6 +52,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `clear_missed_items` (CLEAR-OWED) | `p_space`, `p_member`, `p_day`: only items of that Space, member and day | owner or admin (`require_admin`); never an item the admin owes themself; only items still owed; rows locked first; each audited with who | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
+| `moderate_message` | from the row | owner or admin; moderator for posts and comments, and for what only a family sees once it is reported | OK (details in [part 2](f19-review-dec22.md)) |
 | `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |
 | `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |

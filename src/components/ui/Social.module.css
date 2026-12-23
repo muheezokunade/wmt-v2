@@ -103,6 +103,8 @@
 .replyAvatar { width: var(--face, 32px); height: var(--face, 32px); font-size: min(.75rem, 14px); }
 .nestedReply { --face: 32px; padding-inline-start: calc(var(--page-x) + 42px); }
 .replyMain { flex: 1; min-width: 0; }
+/* HIDE: Reply, and Hide for an admin. */
+.replyLinks { display: flex; flex-wrap: wrap; }
 .replyLink { display: block; min-width: var(--tap); min-height: var(--tap); margin-bottom: -10px; padding: 0 12px; border: none; background: none; color: var(--ink-muted); font: inherit; font-size: var(--fs-small); font-weight: 700; text-align: left; cursor: pointer; }
 .replyLink:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .replyBubble { padding: 10px 14px; border: 1px solid var(--bubble-line, transparent); border-radius: 4px 14px 14px 14px; background: var(--bubble, var(--look-bubble, var(--chip))); color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; }

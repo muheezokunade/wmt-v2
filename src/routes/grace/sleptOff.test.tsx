@@ -129,7 +129,7 @@ describe('D-21 I slept off', () => {
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), data);
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
     view.queryClient.setQueryData(slept.sleptOffKey(TEST_SPACE.id), AVAILABLE);
-    expect(await screen.findByText('Your voice note is overdue. Record it to tick again.')).toBeTruthy();
+    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Record it to tick again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'I slept off' })).toBeTruthy();
   });
 

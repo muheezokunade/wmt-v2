@@ -57,6 +57,7 @@ export function FamilyPreview() {
     qc.setQueryData(['family-thread', FAMILY.id], [
       { id: 'p1', author_id: null, kind: 'prompt', body: "Monday check-in: what's the one thing you're focusing on this week?", created_at: hoursAgo(30) },
       { id: 'p2', author_id: FAMILY.members[1]?.userId ?? null, kind: 'text', body: 'Fajr on time every day this week, in shaa Allaah.', created_at: hoursAgo(28) },
+      ...(new URLSearchParams(window.location.search).has('hidden') ? [{ id: 'p4', author_id: USER.id, kind: 'text', body: 'A made-up message that was hidden.', created_at: hoursAgo(5), hidden_at: hoursAgo(4) }] : []),
       { id: 'p3', author_id: USER.id, kind: 'text', body: 'Same here. Who is up for a walk after Asr?', created_at: hoursAgo(3) },
     ]);
     qc.setQueryData(['families-admin', SPACE.id], {

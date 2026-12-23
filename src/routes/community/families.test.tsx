@@ -420,8 +420,7 @@ describe('Building families (D-07, owners and admins)', () => {
     const buddies = await screen.findByRole('dialog', { name: 'Buddies in Hilm family' });
     expect(vi.mocked(families.addFamilyMember).mock.calls).toEqual([['fam-3', 'n2'], ['fam-3', 'n1'], ['fam-3', 'n3'], ['fam-3', 'n4']]);
     expect(within(buddies).getByRole('status').textContent).toBe('4 members placed.');
-    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters']);
-    expect(within(buddies).getByText(/No buddy yet: Maryam, Bilal\./)).toBeTruthy();
+    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo other sister yet', 'BilalNo other brother yet']);
     expect(families.setBuddyPair).not.toHaveBeenCalled();
     await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
     expect(vi.mocked(families.setBuddyPair).mock.calls).toEqual([['fam-3', 'n2', 'n3', 'buddy', []]]);
@@ -469,10 +468,15 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.click(await screen.findByRole('button', { name: 'Place them' }));
     await user.click(screen.getByRole('checkbox', { name: /Hafsa/ }));
     expect(screen.queryByText(/You’ve chosen/)).toBeNull();
+    expect(screen.getByText('1 in the family will have no buddy yet.')).toBeTruthy();
     await user.click(screen.getByRole('checkbox', { name: /Bilal/ }));
-    expect(screen.getByText('You’ve chosen 1 sister and 1 brother.')).toBeTruthy();
+    expect(screen.getByText('You’ve chosen 1 sister and 1 brother. 2 in the family will have no buddy yet.')).toBeTruthy();
     await user.click(screen.getByRole('checkbox', { name: /Aisha/ }));
-    expect(screen.getByText('You’ve chosen 2 sisters and 1 brother.')).toBeTruthy();
+    expect(screen.getByText('You’ve chosen 2 sisters and 1 brother. 1 in the family will have no buddy yet.')).toBeTruthy();
+    // Under Sisters, Bilal is still ticked and still going in, so it says he's there.
+    await user.click(screen.getByRole('button', { name: 'Sisters 3' }));
+    expect(screen.queryByRole('checkbox', { name: /Bilal/ })).toBeNull();
+    expect(screen.getByText('You’ve chosen 2 sisters and 1 brother, and 1 of them isn’t shown in this list. 1 in the family will have no buddy yet.')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Put them in'), 'fam-2');
     await user.click(screen.getByRole('button', { name: 'Place 3 members in Noor family' }));
     const buddies = await screen.findByRole('dialog', { name: 'Buddies in Noor family' });
