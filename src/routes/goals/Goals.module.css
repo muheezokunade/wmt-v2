@@ -652,6 +652,11 @@ textarea.input,
 .inlineLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .yearNext { margin-top: 12px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .yearNext { margin-top: 0; }
+/* KEEP-GOAL: the words and the way back to an empty page on one line, 44px to tap. */
+.keptNote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding-block: 2px; }
+.keptNote button { min-height: var(--tap); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.keptNote button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.headTitle:focus { outline: none; }
 /* P-12: the sentence starts just under the skyline's fade. */
 .yearStart { margin-top: 0; }
 /* The + sits inside its dashed box. */
