@@ -75,10 +75,10 @@ select is((select effective_from from public.tasks where title = 'Read a page'),
 select is((select excused from public.tasks where id = '7b2e0000-0000-4000-8000-0000000001c1'), true,
   'MOVED-11: "Recite" is still marked for excused days');
 
--- What my_excused_actions() says: it lists only actions with no end date, so the moved mark isn't in it tonight.
+-- What my_excused_actions() says: since 20270222360000 it lists a marked action that runs to the month's end.
 select pg_temp.act();
-select is((select count(*)::int from public.my_excused_actions()), 0,
-  'MOVED-12: my_excused_actions() leaves out the moved "Recite" (the app then leaves its mark unknown)');
+select is((select array_agg(x) from public.my_excused_actions() x), array['7b2e0000-0000-4000-8000-0000000001c1']::uuid[],
+  'MOVED-12: my_excused_actions() lists the moved "Recite", so her goal editor shows its mark');
 reset role;
 
 -- 31 December, 1 pm in Lagos: the window for January. Plan the month: Keep ---------------------------------
