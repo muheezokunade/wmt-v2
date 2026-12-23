@@ -43,7 +43,7 @@ async function capture(engine, item, look, width, origin = origins.on) {
         name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), inside: el.querySelectorAll('*').length,
       }));
       return {
-        blocks, look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
+        blocks, install: Math.round(document.getElementById('install-title')?.closest('section')?.getBoundingClientRect().height ?? 0), look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
         photo: /url\(/.test(getComputedStyle(app, '::before').backgroundImage), glass,
         nav: nav && getComputedStyle(nav).position === 'fixed' ? Math.round(innerHeight - box.bottom) : null,
       };
@@ -65,6 +65,8 @@ const taller = (w, c) => {
   const off = w.map((b, i) => ({ ...b, was: c[i].tall, by: b.tall - c[i].tall })).filter((b) => Math.abs(b.by) > 5).sort((a, b) => a.inside - b.inside || Math.abs(b.by) - Math.abs(a.by));
   return off.length ? ' (' + off.slice(0, 4).map((b) => `${b.name} ${b.was} to ${b.tall}`).join(', ') + ')' : '';
 };
+/** An iPhone or iPad is also shown how to put WMT on the home screen (InstallCard). A page taller by no more than that card and its gap is as meant. */
+const onlyTheInstallCard = (w, c) => w.install > 0 && c.install === 0 && w.height > c.height && w.height - c.height <= w.install + 32;
 const problemsOf = (w, c, look) => {
   const out = [];
   if (w.facts.look !== look) out.push('showed ' + w.facts.look);
@@ -72,7 +74,7 @@ const problemsOf = (w, c, look) => {
   if (w.facts.photo !== c.facts.photo) out.push('hero photo ' + (w.facts.photo ? 'only here' : 'missing'));
   if (w.facts.glass !== c.facts.glass) out.push(`frosted glass on ${w.facts.glass} elements, Chromium ${c.facts.glass}`);
   if (w.facts.nav !== c.facts.nav) out.push(`bottom nav ${w.facts.nav}px from the bottom, Chromium ${c.facts.nav}`);
-  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
+  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03) && !onlyTheInstallCard(w.facts, c.facts)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
   out.push(...blind(w.read, c.read));
   if (w.over > c.over + 1) out.push(`${w.over}px wider than the screen`);
   // A reading a hair under the limit in one engine only is letter shape, not colour.

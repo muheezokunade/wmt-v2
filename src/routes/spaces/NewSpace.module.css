@@ -31,6 +31,10 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .page { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .sums { padding: .125rem .875rem; border-top: 0; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .sums > :last-child { border-bottom: 0; }
+/* Dec-35: a label or heading with its "What's this?" keeps the label's space above and below. */
+.helpRow { margin: 26px 0 8px; }
+.label.inHelp { margin: 0; }
+h2.inHelp { margin: 0; }
 /* On a wide screen the skyline is as tall as the words above it, so only the sky shows. */
 @media (min-width: 720px) {
   :global(html[data-look-sky="new-group"] #root)::before { background-position: top center !important; }

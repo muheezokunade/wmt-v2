@@ -51,6 +51,33 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
   });
 
+  it('FAMILY-MUST: at 80% or more with a MUST action open, the % says so, with a Nudge', async () => {
+    const user = userEvent.setup();
+    vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 100, quiet_days: null },
+        { user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 85, quiet_days: 0, must_left: 1 },
+        { user_id: others[1]!.userId, first_name: 'Yusuf', me: false, buddy: false, pct: 90, quiet_days: 0, must_left: null },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+    // On the new Family tab: first in the list after a missed day, "85% · 1 MUST left" in red, and Nudge.
+    const list = await screen.findByRole('list', { name: 'Family members' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]!.textContent).toContain('Abdullah');
+    expect(within(rows[0]!).getByText('85% · 1 MUST left')).toBeTruthy();
+    const yusuf = rows.find((r) => r.textContent?.includes('Yusuf'))!;
+    expect(yusuf.textContent).not.toContain('MUST left');
+    expect(within(yusuf).getByText('On track')).toBeTruthy();
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Nudge Abdullah' }));
+    expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
+  });
+
   it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
@@ -358,5 +385,15 @@ describe('Building families (D-07, owners and admins)', () => {
     view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
     expect(await screen.findByLabelText('New family')).toBeTruthy();
     expect(screen.queryByText(/no family yet/)).toBeNull();
+  });
+});
+
+describe('FAMILY-MUST on the Feed strip', () => {
+  it('a member with a MUST action open isn’t counted on track; yourself, never', async () => {
+    const { statusOf } = await import('./FamilyStrip');
+    const at = (must_left: number | null) => ({ user_id: 'x', first_name: 'A', me: false, buddy: false, pct: 90, quiet_days: 0, must_left });
+    expect(statusOf(at(null), false)).toBe('onTrack');
+    expect(statusOf(at(1), false)).toBe('behind');
+    expect(statusOf(at(1), true)).toBe('onTrack');
   });
 });
