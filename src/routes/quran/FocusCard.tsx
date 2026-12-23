@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Button } from '../../components/ui';
+import { ayahName } from '../../lib/surahNames';
 import type { MushafPage, MushafVerse, ReaderSettings } from '../../lib/quranReader';
 import { ReaderText } from './ReaderText';
 import { Field, QuranForm } from './QuranForms';
@@ -50,7 +51,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     try {
       await actions.addRevision(verse.key, page.page);
       setRevision('saved');
-      setStatus('Added to your revision bank.');
+      setStatus('Saved for revision.');
     } catch {
       setRevision('idle');
       setStatus('Couldn’t add this ayah. Try again.');
@@ -61,7 +62,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     try {
       setNote(await actions.readNote(verse.key));
     } catch {
-      setStatus('Couldn’t load your note. Try again.');
+      setStatus('We couldn’t load your note. Check your connection and try again.');
     }
   }
 
@@ -78,7 +79,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     }
   }
 
-  return <section className={s.card} aria-label={'Ayah ' + verse.key}>
+  return <section className={s.card} aria-label={ayahName(verse.key)}>
     <div className={s.swipe} onPointerDown={(event) => {
       if (event.isPrimary) {
         pointer.current = { x: event.clientX, y: event.clientY };
@@ -90,14 +91,14 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     <div className={s.tools}>
       {verse.audio && <>
         <Button variant="secondary" onClick={play}>Play ayah</Button>
-        <Field label="Repeat" help="Choose how many times to play this ayah.">
+        <Field label="Repeat">
           {(id) => <select id={id} value={repeat} onChange={(event) => setRepeat(Number(event.target.value))}>
             {[1, 2, 3, 5, 10].map((times) => <option key={times} value={times}>{times} {times === 1 ? 'time' : 'times'}</option>)}
           </select>}
         </Field>
       </>}
       <Button variant="secondary" disabled={revision !== 'idle'} onClick={() => void addRevision()}>
-        {revision === 'saved' ? 'Added to revision' : revision === 'saving' ? 'Adding…' : 'Add to revision bank'}
+        {revision === 'saved' ? 'Saved for revision' : revision === 'saving' ? 'Saving…' : 'Save for revision'}
       </Button>
       <Button variant="secondary" onClick={() => note === null ? void openNote() : setNote(null)}>
         {note === null ? 'Write a note' : 'Close note'}
@@ -111,7 +112,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
       await actions.saveNote(verse.key, body);
       setNote(body);
     }}>
-      <Field label="Qur’an journal note" help="Only you can read this note. It stays with this ayah in your Qur’an journal.">
+      <Field label="Qur’an journal note" hint="Only you can read this.">
         {(id) => <textarea id={id} name="note" required maxLength={2000} rows={4} defaultValue={note} />}
       </Field>
     </QuranForm>}

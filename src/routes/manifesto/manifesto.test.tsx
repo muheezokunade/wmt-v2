@@ -21,9 +21,9 @@ const WORD_FOR_WORD = [
   "We are asking you to recognise that being justified in your behaviour doesn't protect you from the outcome of it.",
   '"Indeed, Allah will not change the condition of a people until they change what is in themselves."',
   "(Qur'an 13:11, Sahih International)",
-  'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allah. He said: "Tie it, and trust in Allah."',
+  'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allaah. He said: "Tie it, and trust in Allaah."',
   '(Tirmidhi)',
-  'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allah.',
+  'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allaah.',
   "We don't want to spend the rest of our lives with a perfectly reasonable explanation for why we're living lives we don't want.",
   'At some point, we have to care more about changing the outcome than defending how we got there.',
 ];
@@ -69,7 +69,7 @@ describe('MAN-01: our manifesto', () => {
       id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
       deletion_requested_at: null, created_at: '2026-11-03T09:00:00Z',
     } satisfies you.Profile);
-    const about = await screen.findByRole('heading', { level: 2, name: 'About' }, { timeout: 5_000 });
+    const about = await screen.findByRole('heading', { level: 3, name: 'About' }, { timeout: 5_000 });
     await userEvent.setup().click(within(about.closest('section') as HTMLElement).getByRole('link', { name: 'Our manifesto' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/you/manifesto'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Our manifesto' }, { timeout: 5_000 })).toBeTruthy();

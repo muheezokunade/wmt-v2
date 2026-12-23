@@ -90,6 +90,8 @@ export class Member {
       if (this.mode === 'offline') return route.abort('internetdisconnected');
       const mine = (request.headers().authorization ?? '').includes(b64({ alg: 'HS256', typ: 'JWT' }) + '.' ) && (request.headers().authorization ?? '').endsWith('.test');
       if (endpoint.endsWith('/rpc/verify_certificate')) return route.fulfill({ status: 200, headers: cors, json: null });
+      // JOIN-SWITCH: the sign-in page asks whether sign-ups are open. Public, and nothing of the member's.
+      if (endpoint.endsWith('/rpc/season_open')) return route.fulfill({ status: 200, headers: cors, json: true });
       if (mine && endpoint.endsWith('/rpc/remove_push_subscription')) { this.account.pushTo.delete((request.postDataJSON() as { p_endpoint: string }).p_endpoint); return route.fulfill({ status: 204, headers: cors }); }
       if (mine && endpoint.endsWith('/push_subscriptions')) return route.fulfill({ status: 200, headers: cors, json: [...this.account.pushTo].map((to) => ({ endpoint: to, p256dh: 'k', auth: 'a', user_agent: null })) });
       if (!mine) { this.anonymousReads += 1; return route.fulfill({ status: 200, headers: cors, json: [] }); }

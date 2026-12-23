@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
-import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { QuranPersonal } from '../quran/Personal';
+import { LogRevision, QuranRevision } from '../quran/Revision';
 import { SAMPLE_CARDS, SAMPLE_PERSON, askedForCards } from './shareCardSamples';
 import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
@@ -27,7 +28,8 @@ const details: CircleDetails = {
     { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null },
     { id: 'check-2', member_id: '0', checker_id: '1', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null },
   ],
-  meetings: [], notes: [],
+  // A meeting three days from whenever the preview is opened, so "Circle meeting" shows.
+  meetings: [{ id: 'm1', title: 'Circle meeting', starts_at: new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 3 * 86_400_000).toISOString(), quran_attendance: [] }], notes: [],
 };
 
 const logs: HifdhLog[] = [
@@ -58,7 +60,8 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [search] = useSearchParams();
-  const [place, setPlace] = useState(emptyReaderPlace);
+  // ?place: a member with a saved place, so the home shows "Continue from page 134" as on the board.
+  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 134 } : emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);
@@ -92,7 +95,8 @@ export function Component() {
       if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
         position: index + 1, arabic: word, meaning: 'Preview meaning ' + (index + 1), audio: null,
       })) } as T;
-      return { text: 'Preview translation for the card layout.', language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
+      // ?long=1: a translation about as long as the longest there is.
+      return { text: 'Preview translation for the card layout. '.repeat(search.get('long') === '1' ? 50 : 1).trim(), language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
     };
     return <>
       <SubHeader title="Share card preview" backTo="/dev/quran" />
@@ -105,7 +109,8 @@ export function Component() {
     const from = search.get('from');
     return <Memorise initialPage={practice?.firstPage ?? readerPage(search.get('page')) ?? 1}
       backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
-      range={practice} load={readerPreview} />;
+      range={practice} load={readerPreview}
+      after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
@@ -128,7 +133,7 @@ export function Component() {
       <div className={s.body}>
         {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} memoriseTo="/dev/quran/memorise"
             savedAyahs={[{ ayah_key: "1:2", page: 1 }]} />
-          : <CircleChecks circle={circle} details={details} user="0" save={save} />}
+          : <CircleChecks circle={circle} details={details} user="0" save={save} readerTo="/dev/quran/read" />}
       </div>
       <BottomNav />
     </div>
@@ -140,10 +145,11 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place}
-          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} />
-        <section className={`${s.block} ${s.lookCircle}`}>
-          <h2>Qur’an Circle</h2>
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
+          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
+          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
+        <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+        <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
           <CircleWorkspace circle={circle}
             details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Pillar } from './goals';
+import { notLoaded } from './loaded';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** CARD-02: what the new share cards may show this member (my_share_cards), behind the `more_share_cards` flag. */
@@ -9,6 +10,8 @@ export type MyShareCards = {
   khatm?: { finished_on: string; days: number | null } | null;
   family?: { name: string; from: string; to: string; target: number; pct: number; people: number; names: string[] | null } | null;
   giving?: { month: string; total_kobo: string; givers: number } | null;
+  /** It couldn't be read, so "off" is not known to be true. */
+  failed?: boolean;
 };
 const OFF: MyShareCards = { on: false, worship_hidden: false };
 
@@ -22,10 +25,10 @@ export function useMyShareCards(spaceId: string, userId: string | null | undefin
     retry: false,
     queryFn: async (): Promise<MyShareCards> => {
       const { data, error } = await supabase().rpc('my_share_cards', { p_space: spaceId });
-      return error || !data ? OFF : (data as MyShareCards);
+      return error || !data ? { ...OFF, failed: Boolean(error) } : (data as MyShareCards);
     },
   });
-  return query.data ?? OFF;
+  return query.data ?? (notLoaded(query) ? { ...OFF, failed: true } : OFF);
 }
 
 export async function setWorshipCardsHidden(userId: string, hidden: boolean): Promise<void> {

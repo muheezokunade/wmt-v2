@@ -1,10 +1,12 @@
+import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
+import { LoadError, Button, ButtonLink, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
-import { storyWeek, useWeeklyStory, weekday, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
+import { storyWeek, useWeeklyStory, weekday, type WeeklyStory } from '../../lib/weeklyStory';
+import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
 import type { CardPerson } from '../../lib/cardCanvas';
 import type { CardDay } from '../../lib/shareCard';
 import s from './Story.module.css';
@@ -107,9 +109,8 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
               {storageError && <p className={s.detail}>Your browser couldn’t save these answers.</p>}
               {(card === 3 ? [0, 1] : [2, 3]).map((index) => (
                 <Fragment key={index}>
-                  <FieldHelp label={<label htmlFor={`story-answer-${index}`}>{questions[index]}</label>}
-                    help="Write a short answer for yourself. You can leave it blank." />
-                  <textarea id={`story-answer-${index}`} maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
+                  <label htmlFor={`story-answer-${index}`}>{questions[index]}</label>
+                  <textarea id={`story-answer-${index}`} placeholder="You can leave this blank" maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
                 </Fragment>
               ))}
             </div>
@@ -135,8 +136,7 @@ export function Component() {
   const story = query.data;
   if (!story) {
     return <div className={s.status}><ButtonLink to="/today" variant="secondary">Back to Today</ButtonLink>
-      {query.isError ? <p role="alert">Couldn’t load your week.</p> : <ScreenSkeleton label="Loading your week" rows={3} />}
-      {query.isError && <Button onClick={() => void query.refetch()}>Retry</Button>}
+      {notLoaded(query) ? <LoadError what="your week" reads={[query]} /> : <ScreenSkeleton label="Loading your week" rows={3} />}
     </div>;
   }
 

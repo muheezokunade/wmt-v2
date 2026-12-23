@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import type { MissKind, MissStatus } from './missed';
 
@@ -45,16 +46,15 @@ export function useMissedQueue(spaceId: string) {
         .order('due_at');
       if (error) throw error;
       const rows = (data ?? []) as Array<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>;
-      const people = [...new Set(rows.flatMap((r) => [r.owner_id, r.member_id]))];
+      const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
       const files = rows.map((r) => r.file_id).filter((f): f is string => Boolean(f));
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-      const [profiles, fileRows, results, blocked] = await Promise.all([
-        people.length ? db.from('profiles').select('id, first_name, time_zone').in('id', people) : Promise.resolve({ data: [] }),
+      const [byId, fileRows, results, blocked] = await Promise.all([
+        peopleOrNone(people),
         files.length ? db.from('files').select('id, duration_seconds, mime').in('id', files) : Promise.resolve({ data: [] }),
         rows.length ? db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId).in('user_id', [...new Set(rows.map((r) => r.member_id))]) : Promise.resolve({ data: [] }),
         db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since),
       ]);
-      const byId = new Map(((profiles.data ?? []) as Array<{ id: string; first_name: string | null; time_zone: string }>).map((p) => [p.id, p]));
       const fileById = new Map(((fileRows.data ?? []) as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
       const pctOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
       const blockedDays = new Map<string, number>();
@@ -76,6 +76,28 @@ export function useMissedQueue(spaceId: string) {
 export async function reviewItem(itemId: string, accept: boolean, note?: string): Promise<void> {
   const { error } = await supabase().rpc('review_miss_item', { p_item: itemId, p_accept: accept, p_note: note ?? null });
   if (error) throw new Error(error.message);
+}
+
+/** CLEAR-OWED: everything one missed day still asks for, sent or not, except the admin's own. */
+export async function clearMissedDay(spaceId: string, memberId: string, day: string): Promise<{ cleared: number; kept_own: number }> {
+  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day });
+  if (error) throw new Error(error.message);
+  return data as { cleared: number; kept_own: number };
+}
+
+/** What Clear would settle: not sent yet, or sent and waiting for an admin. Nobody clears their own. */
+export function clearable(items: QueueItem[], memberId: string, day: string, userId: string | null): QueueItem[] {
+  return items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted') && !isOwnItem(i, userId));
+}
+
+export function clearErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  if (message.includes('nothing_owed')) return 'Nothing is owed for that day any more. Close this and look again.';
+  if (message.includes('own_item')) return 'What’s left for that day is yours. Another admin clears it.';
+  if (message.includes('not_allowed')) return 'Only the group’s owner and admins can do that.';
+  if (message.includes('space_paused')) return 'This group is paused, so nothing can change until it’s back.';
+  if (/network|fetch|timeout/i.test(message)) return 'No connection. Check your internet and try again.';
+  return 'Something went wrong. Please try again.';
 }
 
 /**

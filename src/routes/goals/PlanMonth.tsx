@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, SubHeader } from '../../components/ui';
+import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -16,6 +17,9 @@ import {
   useGoals,
   windowSentence,
   type PlanDecision,
+  goalPercent,
+  monthPercent,
+  useGoalProgress,
 } from '../../lib/goals';
 import s from './Goals.module.css';
 
@@ -45,6 +49,9 @@ export function Component() {
   const [choice, setChoice] = useState<Record<string, PlanDecision>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const progress = useGoalProgress(space.id, auth.user?.id ?? null, thisMonth);
+  const pct = goals.data && progress.data ? monthPercent(goals.data, progress.data) : null;
 
   const list = goals.data ?? [];
   const pick = (id: string) => choice[id] ?? 'keep';
@@ -84,35 +91,40 @@ export function Component() {
       />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value="0" unit="%" line="Keep what worked. Change what didn't. Drop what no longer matters." />
+          <Hero sky label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
+
+        {!win.open && <p className={s.planNote}>Planning opens at noon on {shortDay(win.opens)}. You can add a new goal now.</p>}
 
         <div className={s.sectionHead}>
           <h2>Your {monthName(thisMonth)} goals</h2>
         </div>
         {goals.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {!goals.isLoading && list.length === 0 && <p className={s.empty}>No goals this month. Start {monthName(next)} with a new one.</p>}
+        {notLoaded(goals) && <LoadError what={`your ${monthName(thisMonth)} goals`} reads={[goals]} />}
+        {goals.data && list.length === 0 && <p className={s.empty}>No goals this month. Start {monthName(next)} with a new one.</p>}
         {list.map((g) => (
           <div key={g.id} className={s.planGoal}>
             <div className={s.planTitle}>
               <span className={`${s.dot} ${s[g.pillar]}`} aria-hidden="true" />
               <span>{g.title}</span>
+              {progress.data && <span className={s.planPct}>{goalPercent(progress.data.get(g.id) ?? 0, g.target_value)}%</span>}
             </div>
-            <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
+            {win.open && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={pick(g.id) === c.id}
-                  className={s.choice}
-                  disabled={!win.open}
-                  onClick={() => setChoice({ ...choice, [g.id]: c.id })}
-                >
-                  {c.label}
-                </button>
+                // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
+                <label key={c.id} className={s.choiceBox}>
+                  <input
+                    type="radio"
+                    name={`plan-${g.id}`}
+                    className={s.choiceInput}
+                    checked={pick(g.id) === c.id}
+                    disabled={!win.open}
+                    onChange={() => setChoice({ ...choice, [g.id]: c.id })}
+                  />
+                  <span className={s.choice}>{c.label}</span>
+                </label>
               ))}
-            </div>
+            </div>}
           </div>
         ))}
 
@@ -123,7 +135,7 @@ export function Component() {
           <span className={s.goalText}>
             <span className={s.goalTitle}>Add a new goal</span>
             <span className={s.goalSub}>
-              {nextGoals.data?.length ? `${nextGoals.data.length} already set for ${monthName(next)}` : 'Pick a pillar and start from a template'}
+              {nextGoals.data?.length ? `${nextGoals.data.length} already set for ${monthName(next)}` : 'Start from an example, or write your own'}
             </span>
           </span>
         </button>
@@ -148,22 +160,23 @@ export function Component() {
           </div>
         )}
 
-        {list.length > 0 && (
+        {win.open && list.length > 0 && (
           <p className={s.summary}>
             {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
           </p>
         )}
-        {!win.open && <p className={s.note}>{windowSentence(win)}</p>}
         {error && (
           <p className={s.errors} role="alert">
             {error}
           </p>
         )}
-        <div className={s.save}>
-          <Button block onClick={() => void onConfirm()} disabled={busy || goals.isLoading || !win.open}>
-            {busy ? 'Saving…' : `Confirm ${monthName(next)} plan`}
-          </Button>
-        </div>
+        {win.open && (
+          <div className={s.save}>
+            <Button block onClick={() => void onConfirm()} disabled={busy || !goals.data}>
+              {busy ? 'Saving…' : `Confirm ${monthName(next)} plan`}
+            </Button>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as missed from '../../lib/missed';
@@ -35,10 +35,10 @@ function item(overrides: Partial<missed.MissItem> = {}): missed.MissItem {
 
 describe('missed-day wording (D-05)', () => {
   it('puts the most pressing item on the one card', () => {
-    expect(missed.missCard([item()], 'Africa/Lagos', NOW)?.text).toBe('You missed yesterday. Record your voice note by 9:00am.');
+    expect(missed.missCard([item()], 'Africa/Lagos', NOW)?.text).toBe('You missed yesterday. Record your voice note by 9:00am today.');
     expect(
       missed.missCard([item({ kind: 'buddy_note', member_id: 'u2', min_seconds: 120, member: { first_name: 'Yusuf', gender: 'brother' } })], 'Africa/Lagos', NOW)?.text,
-    ).toBe('Yusuf missed yesterday. Send him a voice note by 9:00am.');
+    ).toBe('Yusuf missed yesterday. Send him a voice note by 9:00am today.');
     expect(
       missed.missCard([item({ kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2027-03-13T22:00:00Z' })], 'Africa/Lagos', NOW)?.text,
     ).toBe('Give ₦5,000 to a charity and upload the proof by 11:00pm Sat 13 Mar.');
@@ -58,9 +58,19 @@ describe('missed-day wording (D-05)', () => {
   });
 
   it('shows deadlines on the member’s own clock', () => {
-    expect(missed.dueText('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toBe('9:00am');
+    expect(missed.dueText('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toBe('9:00am today');
     expect(missed.dueText('2027-03-13T22:00:00Z', 'Africa/Lagos', NOW)).toBe('11:00pm Sat 13 Mar');
     expect(missed.naira(500000)).toBe('₦5,000');
+  });
+
+  it('M-27: a deadline always has its day, and how long is left', () => {
+    expect(missed.dueWhen('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toEqual({ when: 'today, 9:00am', left: 'in 2h 0m' });
+    expect(missed.dueWhen('2027-03-11T06:40:00Z', 'Africa/Lagos', NOW)).toEqual({ when: 'today, 7:40am', left: 'in 40m' });
+    expect(missed.dueWhen('2027-03-12T08:00:00Z', 'Africa/Lagos', NOW)).toEqual({ when: 'tomorrow, 9:00am', left: '1 day left' });
+    expect(missed.dueWhen('2027-03-13T22:00:00Z', 'Africa/Lagos', NOW)).toEqual({ when: 'Sat 13 Mar, 11:00pm', left: '2 days left' });
+    expect(missed.dueWhen('2027-03-10T08:00:00Z', 'Africa/Lagos', NOW)).toEqual({ when: 'Wed 10 Mar, 9:00am', left: null });
+    // Her own clock: 9am in Lagos is 8am in London, and still "today".
+    expect(missed.dueWhen('2027-03-11T08:00:00Z', 'Europe/London', NOW).when).toBe('today, 8:00am');
   });
 });
 
@@ -73,13 +83,45 @@ describe('the missed-day item screen (D-05)', () => {
 
   it('records a reflection with the five prompts, and offers a 100-coin bail-out', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const view = open(item());
     expect(await screen.findByText('Five things to cover')).toBeTruthy();
     expect(screen.getByText(/I am staying in/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Use 100 coins instead' }));
+    expect(missed.bailOutMissItem).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole('dialog', { name: 'Use 100 coins instead?' })).getByRole('button', { name: 'Use 100 coins' }));
     await waitFor(() => expect(missed.bailOutMissItem).toHaveBeenCalledWith('i1'));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('M-27, N-23, N-24: the day it’s due, what to say before the recorder, and coins with her balance', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW);
+    const view = open(item());
+    view.queryClient.setQueryData(['my-day', 'space-wmt', TEST_USER.id], { stats: { coins: 240, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, tasks: [] });
+    expect(await screen.findByText(/5-minute voice note · due today, 9:00am \(in 2h 0m\)/)).toBeTruthy();
+    // The prompts come first, then the recorder (which says this browser can't record, in jsdom); no "Record here".
+    const prompts = screen.getByText('Five things to cover');
+    const recorder = screen.getByText(/can't record voice notes/);
+    expect(prompts.compareDocumentPosition(recorder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Record here')).toBeNull();
+    const coins = screen.getByRole('region', { name: 'Or pay with coins' });
+    expect(coins.textContent).toContain('You have 240.');
+    expect((within(coins).getByRole('button', { name: 'Use 100 coins instead' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('UX pass: once late, the voice note reads "was due today, 9:00am (overdue)"', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW + 3 * 3_600_000);
+    const view = open(item());
+    expect(await screen.findByText('5-minute voice note · was due today, 9:00am (overdue)')).toBeTruthy();
+    expect(screen.queryByText(/· overdue/)).toBeNull();
+    view.unmount();
+  });
+
+  it('N-24: with too few coins, the coins button says so and is switched off', async () => {
+    const view = open(item());
+    view.queryClient.setQueryData(['my-day', 'space-wmt', TEST_USER.id], { stats: { coins: 20, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, tasks: [] });
+    const coins = await screen.findByRole('region', { name: 'Or pay with coins' });
+    await waitFor(() => expect(coins.textContent).toContain('It costs 100 coins. You have 20.'));
+    expect((within(coins).getByRole('button', { name: 'Use 100 coins instead' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('a buddy note can’t be bailed out', async () => {
@@ -116,18 +158,18 @@ describe('the missed-day item screen (D-05)', () => {
 
   it('keeps the donation open on cancel or insufficient funds, then returns after one successful retry', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     const bail = vi.mocked(missed.bailOutMissItem);
     bail.mockRejectedValueOnce(new Error('not_enough_coins')).mockResolvedValueOnce(50);
     const view = open(item({ kind: 'donation', amount_kobo: 500000, min_seconds: null }));
     const button = await screen.findByRole('button', { name: 'Use 50 coins instead' });
     await user.click(button);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Use 50 coins instead?'));
+    await user.click(screen.getByRole('button', { name: 'Keep my coins' }));
     expect(bail).not.toHaveBeenCalled();
     await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Use 50 coins' }));
     expect(await screen.findByText("You don't have enough coins for that bail-out.")).toBeTruthy();
     expect(view.router.state.location.pathname).toBe('/today/item/i1');
-    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Use 50 coins' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(bail.mock.calls).toEqual([['i1'], ['i1']]);
     expect(missed.submitMissItem).not.toHaveBeenCalled();

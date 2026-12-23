@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { useAuth } from './auth';
 import { initials } from './families';
 import { fileContent, isFilesConfigured } from './files';
-import { makeZip, type ZipEntry } from './zip';
+import type { ZipEntry } from './zip';
 
 /** You (G-10, 07 C18): the member's profile, settings, data download and account deletion. */
 
@@ -64,10 +64,15 @@ export async function setMyTimeZone(timeZone: string): Promise<string | null> {
   return (data as string | null) ?? null;
 }
 
-/** All IANA zones the browser knows, with Lagos first. */
+/** A time zone as members know it: its city. "Africa/Lagos" reads "Lagos". */
+export function zoneCity(zone: string): string {
+  return (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
+}
+
+/** All IANA zones the browser knows: Lagos first, then by city, the way they're shown. */
 export function timeZones(): string[] {
   const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Africa/Lagos', 'Europe/London', 'UTC'];
-  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
+  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos').sort((a, b) => zoneCity(a).localeCompare(zoneCity(b)))];
 }
 
 /**
@@ -86,6 +91,12 @@ export async function savePrayerPlace(userId: string, city: string, country: str
   }
 }
 
+/** Only how the times are worked out: where she prays, her location included, stays as it is. */
+export async function savePrayerMethod(userId: string, method: number): Promise<void> {
+  const { error } = await supabase().from('profiles').update({ prayer_method: method }).eq('id', userId);
+  if (error) throw new Error(error.message);
+}
+
 export async function requestAccountDeletion(): Promise<void> {
   const { error } = await supabase().rpc('request_account_deletion');
   if (error) throw error;
@@ -94,9 +105,9 @@ export async function requestAccountDeletion(): Promise<void> {
 const README = `Your WMT data
 =============
 
-data.json holds everything WMT keeps about you, table by table: your profile, your Spaces,
+data.json holds everything WMT keeps about you, table by table: your profile, your groups,
 goals and daily actions with every tick, each day's result, coins, XP, belts and certificates,
-leave, pauses and pardons, Buddy Family and Community posts, journal, learning, Qur'an, money,
+leave, pauses and pardons, family and community posts, journal, learning, Qur'an, money,
 voice notes and proofs (as file details), and billing.
 The files folder holds your voice notes and donation proofs themselves.
 
@@ -143,5 +154,6 @@ export async function buildMyDataZip(onProgress?: (done: number, total: number) 
     }
   }
   onProgress?.(files.length, files.length);
+  const { makeZip } = await import('./zip');
   return { blob: new Blob([makeZip(entries)], { type: 'application/zip' }), missing };
 }

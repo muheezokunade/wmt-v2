@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { leaderboardKey, seasonsKey, standingsKey, type Season, type SeasonStandings } from '../../lib/seasons';
 import { profileKey } from '../../lib/you';
+import { CommunityHead } from '../community/CommunityHead';
 import { SeasonsTab } from '../seasons/SeasonsTab';
 
 /**
@@ -36,7 +37,7 @@ export function SeasonsPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), { id: USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', deletion_requested_at: null, created_at: '' });
-    qc.setQueryData(seasonsKey(SPACE.id), [NOW, OLD]);
+    qc.setQueryData(seasonsKey(SPACE.id), new URLSearchParams(window.location.search).has('empty') ? [] : [NOW, OLD]);
     qc.setQueryData(standingsKey(NOW.id), standings(NOW, false));
     qc.setQueryData(standingsKey(OLD.id), standings(OLD, true));
     qc.setQueryData(leaderboardKey(USER.id), false);
@@ -46,7 +47,7 @@ export function SeasonsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div style={{ maxWidth: 850, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>
@@ -56,9 +57,10 @@ export function SeasonsPreview() {
 }
 
 export function SeasonsTabPreview() {
+  const navigate = useNavigate();
   return (
-    <div style={{ padding: '0 var(--page-x)' }}>
+    <CommunityHead tab="seasons" onTab={(id) => navigate({ feed: '/dev/community', family: '/dev/family', voices: '/dev/community/voices', seasons: '/dev/seasons' }[id])} unread={3} initials="AM">
       <SeasonsTab spaceId={SPACE.id} userId={USER.id} />
-    </div>
+    </CommunityHead>
   );
 }

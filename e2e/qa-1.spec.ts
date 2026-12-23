@@ -30,7 +30,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     const next = page.getByRole('region', { name: 'WHAT HAPPENS NEXT' });
-    await expect(next).toContainText('Within 24 hours: we match you with a Buddy Family.');
+    await expect(next).toContainText('Within 24 hours: we match you with a family.');
     await expect(next).toContainText('Tomorrow at Fajr: your first day starts.');
     await checkScreen(page, testInfo, seen, `qa1f-welcome-none-${look}`, 'One final connection.');
     await noAxeFailures(page, 'welcome-none');
@@ -46,10 +46,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     // QA-1g: the owner with no family.
     await page.goto('/dev/family?none');
-    await expect(page.getByText("You're not in a Buddy Family.", { exact: false })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Admin › Families' })).toHaveAttribute('href', '/admin/families');
+    await expect(page.getByText("You're not in a family.", { exact: false })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'See all families' })).toHaveAttribute('href', '/admin/families');
     await expect(page.getByText(/within 24 hours/)).toHaveCount(0);
-    await checkScreen(page, testInfo, seen, `qa1g-family-owner-${look}`, 'Family');
+    await checkScreen(page, testInfo, seen, `qa1g-family-owner-${look}`, 'Community');
     await noAxeFailures(page, 'family-owner');
   });
 }

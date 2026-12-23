@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /** The admin Members screen (A-02; 07 C21; canvas AdminMembers): admin_members() in one read. */
@@ -9,7 +10,7 @@ export type AdminMember = {
   gender: 'brother' | 'sister' | null;
   email: string | null;
   role: 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
-  membership_status: 'active' | 'left' | 'removed';
+  membership_status: 'active' | 'left' | 'removed' | 'deactivated';
   joined_at: string;
   time_zone: string;
   family_id: string | null;
@@ -51,6 +52,13 @@ export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
+/** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
+export function memberOption(m: AdminMember, all: AdminMember[]): string {
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;
+  const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
+  return same && m.email ? `${label(m)} · ${m.email}` : label(m);
+}
+
 export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
   const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
   if (error) throw new Error(error.message);
@@ -86,19 +94,45 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
   }
 }
 
-export function statusLabel(m: AdminMember): string {
+/** M-58: a status, in words and in the colour that says how much it needs the admin. */
+export type Tone = 'bad' | 'warn' | 'good' | 'quiet';
+/** Quiet this long needs the admin as much as "at risk" does. */
+export const LONG_QUIET = 14;
+
+export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days' | 'joined_at'>, now = Date.now()): { label: string; tone: Tone } {
   switch (m.status) {
-    case 'at_risk':
-      return 'AT RISK';
     case 'blocked':
-      return 'BLOCKED';
+      return { label: 'Blocked', tone: 'bad' };
+    case 'at_risk':
+      return { label: 'At risk', tone: 'warn' };
     case 'quiet':
-      return `QUIET ${m.quiet_days} ${m.quiet_days === 1 ? 'DAY' : 'DAYS'}`;
+      return { label: `Quiet ${m.quiet_days} ${m.quiet_days === 1 ? 'day' : 'days'}`, tone: m.quiet_days >= LONG_QUIET ? 'warn' : 'quiet' };
     case 'inactive':
-      return 'INACTIVE';
+      return { label: 'Inactive', tone: 'quiet' };
     default:
-      return 'ON TRACK';
+      // N-108: a first week has too few days to call it on track beside "0%".
+      return now - Date.parse(m.joined_at) < 7 * 86_400_000 ? { label: 'New', tone: 'quiet' } : { label: 'On track', tone: 'good' };
   }
+}
+
+const NEED: Record<MemberStatus, number> = { blocked: 0, at_risk: 1, quiet: 2, on_track: 3, inactive: 4 };
+/** M-58: blocked first, then at risk, then quiet (the longest first), then on track; by name within each. */
+export function byNeed(a: AdminMember, b: AdminMember): number {
+  return NEED[a.status] - NEED[b.status]
+    || (a.status === 'quiet' ? b.quiet_days - a.quiet_days : 0)
+    || (a.first_name ?? '\uffff').localeCompare(b.first_name ?? '\uffff');
+}
+
+/** The line above the list: how many need the admin today, and why. */
+export function needsLine(members: AdminMember[]): string {
+  const count = (f: (m: AdminMember) => boolean) => members.filter(f).length;
+  const blocked = count((m) => m.status === 'blocked');
+  const atRisk = count((m) => m.status === 'at_risk');
+  const quiet = count((m) => m.status === 'quiet' && m.quiet_days >= LONG_QUIET);
+  const all = blocked + atRisk + quiet;
+  if (all === 0) return 'Nobody needs you today.';
+  const parts = [blocked && `${blocked} blocked`, atRisk && `${atRisk} at risk`, quiet && `${quiet} quiet for ${LONG_QUIET} days or more`].filter(Boolean);
+  return `${all} ${all === 1 ? 'needs' : 'need'} you today: ${parts.join(', ')}.`;
 }
 
 // D-06 (audit, 6 Dec): support plans had functions but no screen. Owners and admins start and end them here.
@@ -110,11 +144,13 @@ export function useSupportPlan(spaceId: string, userId: string) {
     queryKey: supportPlanKey(spaceId, userId),
     queryFn: async (): Promise<SupportPlan | null> => {
       const { data, error } = await supabase().from('support_plans')
-        .select('id, started_on, mentor_id, mentor:profiles!support_plans_mentor_id_fkey(first_name)')
+        .select('id, started_on, mentor_id')
         .eq('space_id', spaceId).eq('user_id', userId).is('ended_on', null)
         .order('started_on', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
-      return (data as unknown as SupportPlan | null) ?? null;
+      const plan = data as Omit<SupportPlan, 'mentor'> | null;
+      if (!plan) return null;
+      return { ...plan, mentor: (await loadPeople([plan.mentor_id])).get(plan.mentor_id ?? '') ?? null };
     },
   });
 }

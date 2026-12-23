@@ -11,10 +11,15 @@ export const focusOptions = [
   'Sleep',
   'Character',
 ];
+/**
+ * The number as WhatsApp needs it. A Nigerian number may come as 0803…, +234 803…, 234803… or, very often,
+ * +234 0803…: the 0 after the country code isn't part of the number, so it's taken out, never saved.
+ */
 export function normalizeWhatsapp(input: string) {
-  const compact = input.trim().replace(/[ ()-]/g, '');
-  const local = compact.match(/^0([789][01][0-9]{8})$/);
-  if (local) return '+234' + local[1];
+  const compact = input.trim().replace(/[ ()-]/g, '').replace(/^00(?=[1-9])/, '+');
+  const nigerian = compact.match(/^(?:0|\+?2340?)([789][01][0-9]{8})$/);
+  if (nigerian) return '+234' + nigerian[1];
+  if (compact.startsWith('+234')) return null;
   return /^\+[1-9][0-9]{7,14}$/.test(compact) ? compact : null;
 }
 export async function registerSeason(input: {
@@ -33,6 +38,8 @@ export async function registerSeason(input: {
     body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}) }),
   });
   if (!response.ok) {
+    // JOIN-SWITCH: sign-ups are closed until launch.
+    if (response.status === 403 && (await response.json().catch(() => null))?.error === 'join_closed') throw new Error('registration_closed');
     throw new Error(response.status === 429 ? 'registration_rate_limited' : 'registration_unavailable');
   }
 }

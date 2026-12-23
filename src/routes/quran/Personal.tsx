@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button, ButtonLink, Hero, Row, TextLink, skyEnd, useThemed } from '../../components/ui';
-import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
-import { memorisePath, practicePortion } from '../../lib/quranMemorise';
+import { notLoaded } from '../../lib/loaded';
+import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
+import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
+import { memorisePath, practiceRange } from '../../lib/quranMemorise';
+import { searchSurahs } from '../../lib/quranIndex';
+import { surahName } from '../../lib/surahNames';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard } from '../../components/useShareCard';
@@ -13,41 +15,144 @@ import { Field, QuranForm, Rating } from './QuranForms';
 import './quranFont.css';
 import s from './Quran.module.css';
 
+const BookIcon = () => (
+  <svg className={s.icon} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M12 6v13.5" stroke="currentColor" strokeWidth="1.8" /></svg>
+);
+const PlusIcon = () => (
+  <svg className={s.icon} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+);
+
 const longDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
 
-export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', place, khatm, sample }: {
-  progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; place?: ReaderPlace;
+/** Adds a portion to the revision bank. On the Qur'an tab, and on Revision when the bank is empty (N-71). */
+export function LogMemorisation({ progress, save }: { progress: QuranProgress; save: QuranWrite }) {
+  const [hifdhId, setHifdhId] = useState(() => crypto.randomUUID());
+  const start = quranDay(progress.today, -30);
+  return <QuranForm button="Save memorisation" save={async (data) => {
+      await save('log_quran_hifdh', {
+        p_id: hifdhId, p_day: readForm(data, 'day'), p_portion: readForm(data, 'portion'),
+        p_units: Number(readForm(data, 'count')), p_unit: progress.unit, p_firmness: Number(readForm(data, 'rating')),
+      });
+      setHifdhId(crypto.randomUUID());
+    }}>
+      <Field label="Portion memorised" help="Name the surah and the verses or pages you memorised. This adds the portion to your revision bank.">
+        {(id) => <input id={id} name="portion" required maxLength={120} />}
+      </Field>
+      <Field label={'Amount in ' + progress.unit} help="Record the amount using your chosen memorisation unit.">
+        {(id) => <input id={id} name="count" type="number" min={1} max={10000} required />}
+      </Field>
+      <Field label="Practice date" help="Use the day you memorised the portion. You can log the previous 30 days.">
+        {(id) => <input id={id} name="day" type="date" min={start} max={progress.today} defaultValue={progress.today} required />}
+      </Field>
+      <Rating />
+    </QuranForm>;
+}
+
+/** UX-GROW (Qur'an home): a bookmark by its surah's name, "Al-Baqarah, verse 255 · page 42", never "2:255". */
+const bookmarkName = (ayah: string, page: number) => `${surahName(ayah) || 'Verse'}, verse ${ayah.split(':')[1] ?? ayah} · page ${page}`;
+const weekday = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+
+/** UX-GROW (Qur'an home, N-66): the last 7 days as seven dots, today last; a filled dot is a day with pages logged. */
+function ReadingWeek({ space, user, today }: { space: string; user: string; today: string }) {
+  const week = useReadingWeek(space, user, today);
+  if (week.data) return <LastSevenDays week={week.data} />;
+  // Reviewer: never a card that silently disappears.
+  if (notLoaded(week)) return (
+    <section className={`${s.lookPanel} ${s.week}`} aria-label="Last 7 days">
+      <h2>Last 7 days</h2>
+      <p role="alert" className={s.muted}>We couldn’t load your last 7 days. Check your connection and try again.</p>
+      <Button variant="secondary" disabled={week.isFetching} onClick={() => void week.refetch()}>Try again</Button>
+    </section>
+  );
+  return null;
+}
+function LastSevenDays({ week }: { week: Array<{ day: string; pages: number }> }) {
+  const { inARow, pages } = weekSummary(week);
+  return (
+    <section className={`${s.lookPanel} ${s.week}`} aria-label="Last 7 days">
+      <div className={s.weekHead}>
+        <h2>Last 7 days</h2>
+        <span className={s.muted}>{inARow > 1 ? `${inARow} days in a row · ` : ''}{pages} {pages === 1 ? 'page' : 'pages'}</span>
+      </div>
+      <ol className={s.dots}>
+        {week.map((d, i) => (
+          <li key={d.day} className={d.pages > 0 ? s.dotOn : i === 6 ? s.dotToday : s.dot}
+            aria-label={`${i === 6 ? 'Today' : weekday(d.day)}: ${d.pages ? `${d.pages} ${d.pages === 1 ? 'page' : 'pages'}` : 'none'}`}>
+            <span className={s.dotFigure} aria-hidden="true">{d.pages}</span>
+            <span aria-hidden="true">{i === 6 ? 'Today' : weekday(d.day)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** The memorisation ring: how much of the focus is memorised. */
+function Ring({ pct }: { pct: number }) {
+  return (
+    <span className={s.ring} role="img" aria-label={`${pct}% memorised`} style={{ ['--pct' as string]: pct }}>
+      <span aria-hidden="true">{pct}%</span>
+    </span>
+  );
+}
+
+/** "Practise verse 13": the next verse of the focus, when it's a surah counted in verses. */
+/** Verses, whatever her unit calls them (UX-GROW: "verses", never "ayat"). */
+const unitName = (unit: string) => (/^(ayat|ayahs?|aayaat|verses?)$/i.test(unit.trim()) ? 'verses' : unit);
+
+/** The surah her focus names, if it names exactly one ("Al-Mulk" or "Surah Al-Mulk"). */
+function focusSurah(focus: string) {
+  const found = focus.trim() ? searchSurahs(focus.trim().replace(/^surah\s+/i, '')) : [];
+  return found.length === 1 ? found[0]! : null;
+}
+
+function nextVerse(progress: QuranProgress, memoriseTo: string) {
+  const surah = focusSurah(progress.focus);
+  if (!surah || !/^(verses?|ayahs?|ayat)$/i.test(progress.unit.trim()) || progress.memorised >= progress.target) return null;
+  const verse = progress.memorised + 1;
+  const range = practiceRange(surah.surah, verse);
+  return range ? { label: `Practise verse ${verse}`, to: memorisePath(memoriseTo, range) } : null;
+}
+
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', place, khatm, sample, logs = [], space = '', user = '', week }: {
+  progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; memoriseTo?: string; place?: ReaderPlace;
+  /** For the next memorisation step and the last 7 days. */
+  logs?: HifdhLog[]; space?: string; user?: string;
+  /** A sample week, for the preview. */
+  week?: Array<{ day: string; pages: number }>;
   /** CARD-02: a khatm she finished in the last two weeks, if she's happy to be offered worship cards. */
   khatm?: MyShareCards['khatm'];
   sample?: CardPerson;
 }) {
   const { share, sheet } = useShareCard(sample);
   const [reading, setReading] = useState(false);
-  const themed = useThemed();
   const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
-  const readLabel = place?.reader_page
-    ? readerPlaceLabel(place.reader_page, place.reader_ayah) : 'Open Mushaf';
-  const [hifdhId, setHifdhId] = useState(() => crypto.randomUUID());
-  const start = quranDay(progress.today, -30);
+  // UX-GROW (Qur'an home): one main button, "Continue from page 134".
+  const readLabel = place?.reader_page ? readerPlaceLabel(place.reader_page) : 'Open the Mushaf';
   const figure = Math.min(100, Math.floor(progress.memorised * 100 / progress.target));
+  const [logging, setLogging] = useState(false);
+  const [goals, setGoals] = useState(false);
+  const practise = nextVerse(progress, memoriseTo);
+  const due = revisionDue(logs, progress.today);
+  const surah = surahAtPage(progress.page);
 
   return (
     <>
       <div data-sky-end="" ref={skyEnd} className={s.hero}>
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
-        <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
-          line="of 604 in your khatm"
-          progress={progress.page / 604 * 100} progressLabel="Khatm progress">
-          <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
-          <div className={s.line}>
-            {/* Dawn and Dusk lead with reading, as in the pictures. */}
-            {themed && <ButtonLink to={readerTo}>{readLabel}</ButtonLink>}
-            <Button variant={themed ? 'secondary' : 'primary'} aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}>Log today’s pages</Button>
-            {!themed && <Link className={s.mushaf} to={readerTo}>{readLabel}</Link>}
+        <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'YOUR KHATM · JUZ ' + juzAt(progress.page) + ' OF 30'} value={<>{progress.page}<span className={s.heroUnit}>of 604 pages</span></>} tone="good"
+          progress={progress.page / 604 * 100} progressLabel={`${Math.floor(progress.page / 604 * 100)}% of the Qur’an read`}>
+          {/* UX-GROW (Qur'an home board): where she is, then this month against her goal. */}
+          <p>{surah ? `Surah ${surah} · ` : ''}{progress.month_pages} of {progress.monthly_goal} pages this month</p>
+          {/* UX-GROW (Qur'an home): one main button, and logging pages read elsewhere as a full-width outlined button
+              right under it, in every look. */}
+          <div className={s.lead}>
+            <ButtonLink to={readerTo} block className={s.mainButton}><BookIcon />{readLabel}</ButtonLink>
+            <Button variant="secondary" block className={s.elsewhere} aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}><PlusIcon />Log pages read elsewhere</Button>
           </div>
         </Hero>
       </div>
-      {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allah accept it.'}
+      {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allaah accept it.'}
         label="Share your khatm" onShare={() => share(khatmCard(khatm.days))} />}
       {sheet}
       {reading && (
@@ -62,38 +167,34 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
       {bookmarks.length > 0 && <section className={s.lookPanel} aria-label="Bookmarks">
         <h2>Bookmarks</h2>
         <ul>{bookmarks.map(([ayah, page]) => <li key={ayah}>
-          <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>Ayah {ayah} · Page {page}</TextLink>
+          <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>{bookmarkName(ayah, page)}</TextLink>
         </li>)}</ul>
       </section>}
-      <section className={`${s.lookPanel} ${s.lookRows}`} aria-label="Memorisation">
-        <Row title={progress.focus ? 'Memorising ' + progress.focus : 'Memorisation'} value={progress.focus ? figure + '%' : undefined}
-          subline={progress.memorised + ' of ' + progress.target + ' ' + progress.unit + ' · '
-            + (progress.streak > 0 ? progress.streak + '-day practice streak' : 'No practice streak yet.')} />
-        <details className={s.details}>
-          <summary>Log memorisation</summary>
-          <QuranForm button="Save memorisation" save={async (data) => {
-            await save('log_quran_hifdh', {
-              p_id: hifdhId, p_day: readForm(data, 'day'), p_portion: readForm(data, 'portion'),
-              p_units: Number(readForm(data, 'count')), p_unit: progress.unit, p_firmness: Number(readForm(data, 'rating')),
-            });
-            setHifdhId(crypto.randomUUID());
-          }}>
-            <Field label="Portion memorised" help="Name the surah and the ayat or pages you memorised. This adds the portion to your revision bank.">
-              {(id) => <input id={id} name="portion" required maxLength={120} />}
-            </Field>
-            <Field label={'Amount in ' + progress.unit} help="Record the amount using your chosen memorisation unit.">
-              {(id) => <input id={id} name="count" type="number" min={1} max={10000} required />}
-            </Field>
-            <Field label="Practice date" help="Use the day you memorised the portion. You can log the previous 30 days.">
-              {(id) => <input id={id} name="day" type="date" min={start} max={progress.today} defaultValue={progress.today} required />}
-            </Field>
-            <Rating />
-          </QuranForm>
-        </details>
+      {week ? <LastSevenDays week={week} /> : space && user && <ReadingWeek space={space} user={user} today={progress.today} />}
+      <h2 className={s.sectionLabel} id="quran-memorising">Memorising</h2>
+      <section className={`${s.lookPanel} ${s.lookRows}`} aria-labelledby="quran-memorising">
+        {/* UX-GROW (Qur'an home board, N-67): the focus with its ring, its next verse to practise, then Revision and Goals. */}
+        <div className={s.focus}>
+          {progress.focus && <Ring pct={figure} />}
+          <div>
+            <h3 className={s.focusTitle}>{progress.focus ? (focusSurah(progress.focus) ? 'Surah ' + focusSurah(progress.focus)!.name : progress.focus) : 'Nothing chosen yet'}</h3>
+            <p className={s.muted}>
+              {progress.focus ? `${progress.memorised} of ${progress.target} ${unitName(progress.unit)}` : 'Choose what to memorise in Goals.'}
+              {progress.focus && progress.streak > 1 ? ` · ${progress.streak} days in a row` : ''}
+            </p>
+          </div>
+        </div>
+        <div className={s.pair}>
+          {practise && <ButtonLink to={practise.to}>{practise.label}</ButtonLink>}
+          <Button variant="secondary" aria-expanded={logging} aria-controls="quran-memorisation-form" onClick={() => setLogging(!logging)}>Log progress</Button>
+        </div>
+        {logging && <div id="quran-memorisation-form"><LogMemorisation progress={progress} save={save} /></div>}
         {/* Finding 15: a list row with a chevron, not an underlined link. */}
-        <Row title="Revision bank" subline="Portions you've memorised, due for review" to={revisionTo} />
-        <details className={s.details}>
-          <summary>Reading and memorisation goals</summary>
+        <Row title="Revision" subline={due ? `${due} ${due === 1 ? 'portion' : 'portions'} due today` : 'Nothing due today'}
+          value={due ? <span className={s.due}>DUE</span> : undefined} chevron to={revisionTo} />
+        <Row title="Goals" subline={`${progress.monthly_goal} pages a month${progress.focus ? ' · ' + (focusSurah(progress.focus)?.name ?? progress.focus) : ''}`}
+          onClick={() => setGoals(!goals)} expanded={goals} controls="quran-goals-form" />
+        {goals && <div id="quran-goals-form">
           <QuranForm button="Save goals" save={(data) => save('save_quran_profile', {
             p_start_page: Number(readForm(data, 'page')), p_goal: Number(readForm(data, 'goal')),
             p_focus: readForm(data, 'focus'), p_unit: readForm(data, 'unit'), p_target: Number(readForm(data, 'target')),
@@ -107,80 +208,15 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
             <Field label="Memorisation focus (optional)" help="The surah or section you want to memorise.">
               {(id) => <input id={id} name="focus" defaultValue={progress.focus} maxLength={120} />}
             </Field>
-            <Field label="Memorisation unit" help="Use any unit that fits your plan, such as ayat, pages or lines.">
+            <Field label="Memorisation unit" help="Use any unit that fits your plan, such as verses, pages or lines.">
               {(id) => <input id={id} name="unit" defaultValue={progress.unit} maxLength={30} required />}
             </Field>
             <Field label="Memorisation target" help="How many of your chosen units you want to memorise for this focus.">
               {(id) => <input id={id} name="target" type="number" min={1} max={10000} defaultValue={progress.target} required />}
             </Field>
           </QuranForm>
-        </details>
+        </div>}
       </section>
     </>
   );
-}
-
-export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [], memoriseTo = "/grow/quran/memorise" }: {
-  progress: QuranProgress; logs: HifdhLog[]; checks?: CircleDetails['checks']; user: string; save: QuranWrite;
-  /** G-16: ayat the member added from the reader's ayah sheet. */
-  memoriseTo?: string;
-  savedAyahs?: { ayah_key: string; page: number }[];
-}) {
-  const [revisionId, setRevisionId] = useState(() => crypto.randomUUID());
-  const bank = revisionBank(logs, progress.today);
-  const start = quranDay(progress.today, -30);
-  const myChecks = checks.filter((check) => check.member_id === user);
-  function practiceLink(portion: string) {
-    const range = practicePortion(portion);
-    return range ? memorisePath(memoriseTo, range, undefined, 'revision') : undefined;
-  }
-  const latestChecks = new Map([...myChecks].reverse().map((check) => [check.portion.toLowerCase(), check]));
-  const effectiveDue = (log: { portion: string; due: string; lastDay: string }) => {
-    const assigned = latestChecks.get(log.portion.toLowerCase())?.revision_due_on;
-    return assigned && assigned > log.lastDay && assigned < log.due ? assigned : log.due;
-  };
-  const allPortions = [...bank.recent, ...bank.older];
-  const due = allPortions.filter((log) => effectiveDue(log) <= progress.today);
-  return <>
-    <div className={s.hero}>
-      <Hero tint="quran" label="Today’s revision" value={due.length} unit={due.length === 1 ? ' portion' : ' portions'}
-        line={due.length ? due.map((portion) => portion.portion).join(' · ') : 'You’re caught up on planned revision.'} />
-    </div>
-    {latestChecks.size > 0 && <section className={s.lookPanel}>
-      <h2>Recitation</h2>
-      {[...latestChecks.values()].map((check) => <Row key={check.id} title={check.portion} to={practiceLink(check.portion)}
-        subline={check.rating === null ? 'Recitation due' : check.rating === 3 ? 'Passed recitation'
-          : 'Revise from ' + check.revision_due_on} />)}
-    </section>}
-    {savedAyahs.length > 0 && <section className={s.block}>
-      <h2>Saved ayat</h2>
-      {savedAyahs.map((item) => <Row key={item.ayah_key} title={'Ayah ' + item.ayah_key} subline={'Page ' + item.page + ' · Practise this ayah'} to={practiceLink(item.ayah_key)} />)}
-    </section>}
-    <section className={s.block}>
-      <h2>Revision bank</h2>
-      {allPortions.length === 0 && <p className={s.muted}>Log a memorised portion to start your revision bank.</p>}
-      {([
-        ['Recent revision', bank.recent], ['Older revision', bank.older],
-      ] as const).map(([name, portions]) => <section key={name}>
-        <h3>{name}</h3>
-        {portions.length ? portions.map((log) => <Row key={log.id} title={log.portion} to={practiceLink(log.portion)}
-          subline={log.units + ' ' + log.unit + ' · Firmness ' + log.lastFirmness + '/5 · ' + (effectiveDue(log) <= progress.today ? 'Due' : 'Next ' + effectiveDue(log))} />) : <p className={s.muted}>No portions here yet.</p>}
-      </section>)}
-      {allPortions.length > 0 && <QuranForm button="Log revision" save={async (data) => {
-        await save('log_quran_hifdh', {
-          p_id: revisionId, p_revises: readForm(data, 'portion'), p_day: readForm(data, 'day'),
-          p_firmness: Number(readForm(data, 'rating')), p_portion: '', p_units: 1, p_unit: progress.unit,
-        });
-        setRevisionId(crypto.randomUUID());
-      }}>
-        <Field label="Portion revised" help="Choose a portion from your revision bank. A revision updates how firm it feels without counting it as new memorisation.">
-          {(id) => <select id={id} name="portion">{allPortions.map((log) => <option key={log.id} value={log.id}>{log.portion}</option>)}</select>}
-        </Field>
-        <Field label="Revision date" help="The day you practised this portion.">
-          {(id) => <input id={id} name="day" type="date" min={start} max={progress.today} defaultValue={progress.today} required />}
-        </Field>
-        <Rating />
-      </QuranForm>}
-    </section>
-  </>;
 }

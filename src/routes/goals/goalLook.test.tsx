@@ -1,6 +1,6 @@
 // GOAL-LOOK (#27, Reviewer 20 Dec): the Add/Edit goal screen's new layout. Same data and save logic; only the layout
 // and look change: a ⋯ menu for Delete, caps section labels with help lines, a pillar track with icons, a −/+ target,
-// MUST as a pill, an empty state, a full-width Add an action, the Commitment window card and a pinned Save.
+// MUST as a pill, an empty state, a full-width Add an action, the card that says when it starts and a pinned Save.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +47,20 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(within(menu).getByText('Its daily actions stop tomorrow. Your history stays.')).toBeTruthy();
   });
 
+  it('a moment with no width leaves the goal and why boxes the height they were', async () => {
+    let width = 358;
+    const size = (name: 'clientWidth' | 'scrollHeight', get: () => number) => vi.spyOn(Element.prototype, name, 'get').mockImplementation(get);
+    size('clientWidth', () => width);
+    size('scrollHeight', () => (width ? 118 : 2692)); // with no width, every word is a line of its own
+    open('/goals/goal-1/edit');
+    const title = await screen.findByLabelText('Your goal');
+    await waitFor(() => expect(title.style.height).toBe('118px'));
+    width = 0;
+    fireEvent(window, new Event('resize'));
+    expect(title.style.height).toBe('118px');
+    vi.restoreAllMocks();
+  });
+
   it('GOAL-LOOK: deleting from the menu still asks first and drops the goal', async () => {
     vi.mocked(goals.dropGoal).mockResolvedValue(undefined as never);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -64,8 +78,9 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
       expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
     }
     expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
-    expect(screen.getByText('What does success look like by the end of the month?')).toBeTruthy();
-    expect(screen.getByText('Small things you can show up for. They appear on Today.')).toBeTruthy();
+    expect(screen.getByLabelText('What are you counting?')).toBeTruthy(); // M-34: the unit is a field of its own
+    expect(screen.getByText('e.g. 150 prayers on time, 12 lessons, 30 days')).toBeTruthy();
+    expect(screen.getByText('Small things you can show up for. You tick them on Today, and they decide whether the day counts.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
   });
@@ -95,7 +110,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(screen.getByRole('button', { name: 'Lower the target' }).hasAttribute('disabled')).toBe(true);
     await user.type(number, '30');
     expect(number.value).toBe('30');
-    expect((screen.getByLabelText('Target unit') as HTMLInputElement).value).toBe('prayers on time');
+    expect((screen.getByLabelText('What are you counting?') as HTMLInputElement).value).toBe('prayers on time');
   });
 
   it('GOAL-LOOK: MUST is a pill on its action, and removing every action shows the empty state', async () => {
@@ -108,12 +123,12 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(screen.getByLabelText('Action')).toBeTruthy();
   });
 
-  it('GOAL-LOOK: the Commitment window card holds the window sentence, and Save says what it does', async () => {
+  it('GOAL-LOOK: the card says when changes start, and Save says what it does', async () => {
     open('/goals/goal-1/edit');
-    expect(await screen.findByText('Commitment window')).toBeTruthy();
-    expect(screen.getByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
+    expect(await screen.findByText('Your changes start today, Mon 1 Feb.')).toBeTruthy();
+    expect(screen.queryByText('Commitment window')).toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
-    expect(screen.getAllByText('MUST', { selector: 'span' })).toHaveLength(1);
+    expect(screen.getAllByText('Must do', { selector: 'span' })).toHaveLength(1);
   });
 
   it('GOAL-LOOK: the screen has no tab bar, because Save is pinned to the bottom', async () => {

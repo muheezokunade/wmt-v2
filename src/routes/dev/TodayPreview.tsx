@@ -15,14 +15,14 @@ import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
-import { myDayKey, type MyDay } from '../../lib/today';
+import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
- * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allah, two actions set aside, End now).
+ * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allaah, two actions set aside, End now).
  * MY-BUDDY: Abdullah is the buddy; ?nobuddy has none, ?missed owes him a voice note, ?heard has one from him to hear.
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
@@ -42,6 +42,24 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
+
+/** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
+const MISSED: Record<string, { undone: string[]; pct: number }> = {
+  must: { undone: ['t4', 't5'], pct: 80 },
+  overdue: { undone: [], pct: 100 },
+  under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
+};
+function closedAsMissed(data: MyDay): MyDay {
+  const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
+  const missed = reason ? MISSED[reason] : undefined;
+  // A day that counted: everything but the walk.
+  if (!missed) return data.result ? { ...data, tasks: data.tasks.map((t) => ({ ...t, done: t.id !== 't6' })), result: { status: 'met', pct: 92 } } : data;
+  return {
+    ...data,
+    tasks: data.tasks.slice(0, 10).map((t) => ({ ...t, done: !missed.undone.includes(t.id) })),
+    result: { status: 'missed', pct: missed.pct, reason },
+  };
+}
 
 function sample(): MyDay {
   const params = new URLSearchParams(window.location.search);
@@ -74,7 +92,7 @@ function sample(): MyDay {
       task('t4', '90-minute deep work', 'at_time', '09:00', true, true),
       task('t5', 'Drink 2 litres of water', 'any_time', null, true),
       task('t6', 'Walk 6,000 steps', 'at_time', '17:00', false),
-      task('t7', 'One Python lesson', 'at_time', '20:30', false),
+      task('t7', 'One Python lesson', 'at_time', '20:30', false, true),
       task('t8', 'Evening muhasabah', 'evening', null, false),
       ]),
     ],
@@ -113,7 +131,9 @@ function sample(): MyDay {
   };
 }
 
-const isNew = () => new URLSearchParams(window.location.search).has('new');
+/** ?rules: a new member who hasn't accepted the rules yet (RULES-FIRST). */
+const noRules = () => new URLSearchParams(window.location.search).has('rules');
+const isNew = () => noRules() || new URLSearchParams(window.location.search).has('new');
 
 /** D-16: what a new member's tomorrow holds: the five prayers and a starter plan. */
 function tomorrowSample() {
@@ -122,7 +142,8 @@ function tomorrowSample() {
   const anchors = ['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const;
   return {
     day,
-    first_day: true,
+    // FIRST-NIGHT: ?new=quiet is an existing member with no actions today (not her first day).
+    first_day: new URLSearchParams(window.location.search).get('new') !== 'quiet',
     tasks: [
       ...keys.map((k, i) => ({
         id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: anchors[i]!, at_time: null, must: false,
@@ -150,8 +171,8 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const first = sample();
-    const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    const first = closedAsMissed(sample());
+    const day = isNew() ? { ...first, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
     // (?moved), none otherwise.
@@ -165,13 +186,14 @@ export function TodayPreview() {
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
-    qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
-    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
+    // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
-    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
-    if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
+    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
+    if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const note = (id: string, kind: string, title: string, h: number, read = false) => ({
@@ -196,7 +218,7 @@ export function TodayPreview() {
       { id: 'j1', day: daysAgo(1), mood: 4,
         gratitude: long ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=12' : 'Praying Fajr with my father.',
         reflection: long ? 'Alhamdulillahirabbilalameen'.repeat(4) : null, voice_file_id: 'dev-voice',
-        prompt: 'Where did I feel closest to Allah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
+        prompt: 'Where did I feel closest to Allaah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
       { id: 'j2', day: daysAgo(2), mood: 2, gratitude: 'A quiet evening.', reflection: 'I delayed Asr again. Tomorrow: wudu at the adhan.',
         voice_file_id: null, prompt: 'What did I delay today, and why?', share_with: ['family', 'mentor'], voice: null },
       { id: 'j3', day: daysAgo(3), mood: 5, gratitude: 'Rain.', reflection: 'Good, focused day.', voice_file_id: null, prompt: null,
@@ -209,7 +231,11 @@ export function TodayPreview() {
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: false },
       { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
-    const items = missItems();
+    // ?missed=both: my own day too, both notes due tomorrow. ?overdue=buddy: theirs is the overdue one, for two days ago.
+    const how = new URLSearchParams(window.location.search);
+    const both = how.get('missed') === 'both', theirs = how.get('overdue') === 'buddy';
+    const items = missItems().map((i) => i.id === 'dev-reflection' && both ? { ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }
+      : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
     for (const item of items) {
@@ -220,15 +246,16 @@ export function TodayPreview() {
     }
     qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
-    qc.setQueryData(
+    // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
+    if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
+      params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
-    const reflection = items.find((i) => i.kind === 'reflection_note');
+    const reflection = items.find((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection'));
     const owed: OverdueItem[] = params.has('overdue') && reflection
-        ? [{ id: reflection.id, kind: 'reflection_note', day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: null, after_trial: null }]
+        ? [{ id: reflection.id, kind: reflection.kind, day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: theirs ? 'Abdullah' : null, after_trial: null }]
         : params.has('fee')
           ? [{ id: 'dev-fee', kind: 'membership_fee', day: reflection?.day ?? '', due_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'open', submitted_via: null, note: null, amount_kobo: 500000, member_first_name: null, after_trial: false }]
           : [];

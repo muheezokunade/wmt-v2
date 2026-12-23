@@ -57,6 +57,10 @@ export type Action = {
   target?: string | null;
   /** EXCUSED-2: a sister's "Excused-days action", set aside on her excused days. */
   excused?: boolean;
+  /** A saved action's first day, "YYYY-MM-DD". Never sent back. */
+  starts?: string;
+  /** CHANGE-REQUEST: the action across its versions (tasks.series_id), to show her requests on it. */
+  series_id?: string;
 };
 
 export type Goal = {
@@ -140,7 +144,7 @@ export function tomorrowOf(now: Date): Date {
 
 /** Can this goal (or a new one, goal undefined) for `month` be saved now, and when would it start? */
 export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | undefined): { allowed: boolean; starts: Date } {
-  const [y, m] = month.split('-').map(Number);
+  const [y = 1970, m = 1] = month.split('-').map(Number);
   const first = new Date(y ?? now.getFullYear(), (m ?? 1) - 1, 1);
   if (!goal) {
     const tomorrow = tomorrowOf(now);
@@ -150,14 +154,40 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
   return { allowed: win.open && win.month === month, starts: first };
 }
 
-/** The Goals tab's one short line (UI audit finding 37): "You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
-export function windowShort(win: GoalWindow): string {
-  return `You can change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+/** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
+export function addStarts(now: Date, month: string): Date | null {
+  const { starts } = goalChange(now, month, undefined);
+  return monthStart(starts) === month ? starts : null;
 }
 
-/** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
-export function windowSentence(win: GoalWindow): string {
-  return `You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+/**
+ * The one sentence about when goals change (UX-GOALS, M-33), the same on Goals, Edit goal and Plan the month.
+ * On the month's last day an action has no day left to start on, so only a goal is offered (`canAdd` false).
+ */
+export function windowSentence(win: GoalWindow, canAdd = true): string {
+  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
+}
+
+/**
+ * Why a saved goal can't be changed now, and when it can (M-35). A goal is set for its month: the next window changes
+ * the copy that carries on into the month after it, unless the goal is already for that month.
+ */
+export function lockedLine(now: Date, month: string): string {
+  const win = goalWindow(now);
+  const from = `from noon ${shortDay(win.opens)}`;
+  if (win.month === month) return `You can change this goal ${from}.`;
+  if (win.open) return `This goal is set for ${monthName(month)}. Plan ${monthName(win.month)} to change it.`;
+  return `This goal is set for ${monthName(month)}. You can change it for ${monthName(win.month)} ${from}.`;
+}
+
+/** How much of the month has gone, today included: 71 on 22 December (N-41). */
+export function monthGone(now: Date): number {
+  return Math.round((now.getDate() * 100) / (now.getDate() + daysLeftInMonth(now)));
+}
+
+/** The first day a month's review can be saved: 3 days before the month ends (the database's rule). */
+export function reviewOpens(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth() + 1, -2);
 }
 
 // Templates (07 C7: Plan the month adds new goals from templates) ---------------------------
@@ -227,6 +257,14 @@ function clock(time: string): string {
   return `${hour}:${String(m).padStart(2, '0')}${suffix}`;
 }
 
+/**
+ * " · Starts Thu 11 Feb" until a new action's first day (Today doesn't show it before then). Not in the change
+ * window: there a later version of an action that already counts would say it too.
+ */
+export function startsLine(action: Pick<Action, 'starts'>, now: Date): string {
+  return action.starts && action.starts > isoDate(now) && !goalWindow(now).open ? ` · Starts ${shortDay(new Date(`${action.starts}T12:00:00`))}` : '';
+}
+
 /** "Daily · 5:24am", "Weekdays · after Fajr", "Mon, Thu · evening" (canvas Edit goal). */
 export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'at_time'>): string {
   const how =
@@ -246,7 +284,7 @@ export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' |
 
 // Reading ---------------------------------------------------------------------------------
 
-type TaskRow = Action & { id: string; goal_id: string; effective_from: string; effective_to: string | null };
+export type TaskRow = Action & { id: string; goal_id: string; series_id: string; effective_from: string; effective_to: string | null };
 
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
 
@@ -265,7 +303,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
+    .select('id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
@@ -273,12 +311,45 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const { data: marked, error: markedError } = await db.rpc('my_excused_actions');
   if (markedError) throw markedError;
   const excusedIds = new Set(((marked ?? []) as Array<string | { my_excused_actions: string }>).map((m) => (typeof m === 'string' ? m : m.my_excused_actions)));
+  return goalsWithActions(goals as Array<Omit<Goal, 'actions'>>, (tasks ?? []) as TaskRow[], excusedIds);
+}
+
+/** The goals with their actions for the month, from the rows the database gave (the dev preview's ?moved uses it too). */
+export function goalsWithActions(goals: Array<Omit<Goal, 'actions'>>, tasks: TaskRow[], excusedIds: Set<string>): Goal[] {
   return goals.map((g) => ({
-    ...(g as Omit<Goal, 'actions'>),
-    actions: ((tasks ?? []) as TaskRow[])
-      .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+    ...g,
+    actions: monthActions(tasks, g.id, g.month).map((t) => ({
+      id: t.id, series_id: t.series_id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must,
+      amount: t.amount ?? 1, target: t.target ?? null,
+      // MOVED-ACTIONS: my_excused_actions() only lists actions with no end date, so for one that ends with the month
+      // (a moved member's December) the mark isn't known here. Leave it unknown, so saving never sends "off" and clears it.
+      excused: t.effective_to === null || excusedIds.has(t.id) ? excusedIds.has(t.id) : undefined,
+      starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null,
+    })),
   }));
+}
+
+/** The last day of a month, from its first ('2026-12-01' → '2026-12-31'). */
+export function monthEnd(month: string): string {
+  const [y = 1970, m = 1] = month.split('-').map(Number);
+  return isoDate(new Date(y, m, 0));
+}
+
+/**
+ * MOVED-ACTIONS (23 Dec): a goal's actions for its month: each action's newest version (by series), if it has no end
+ * date or runs to the month's last day or later. The move gave moved members' December actions an end date of
+ * 31 December, so keeping only those with no end date showed none. An action replaced or deleted mid-month ends before
+ * the month does, so it stays hidden.
+ */
+export function monthActions<T extends { goal_id: string; series_id: string; effective_from: string; effective_to: string | null }>(rows: T[], goalId: string, month: string): T[] {
+  const last = monthEnd(month);
+  const newest = new Map<string, T>();
+  for (const t of rows) {
+    if (t.goal_id !== goalId || (t.effective_to !== null && t.effective_to < last)) continue;
+    const seen = newest.get(t.series_id);
+    if (!seen || t.effective_from >= seen.effective_from) newest.set(t.series_id, t);
+  }
+  return rows.filter((t) => newest.get(t.series_id) === t);
 }
 
 /** D-15 follow-up: ticks toward each goal this month (each ticked action counts 1, at once). */
@@ -299,6 +370,12 @@ export function useGoalProgress(spaceId: string | null, userId: string | null, m
 /** A goal's percentage of its target, 0 to 100 (HIT at 80, DEC-11). */
 export function goalPercent(ticks: number, target: number): number {
   return target > 0 ? Math.min(100, Math.floor((ticks * 100) / target)) : 0;
+}
+
+/** The month: the average of its goals' percentages, each capped at 100. */
+export function monthPercent(goals: Goal[], ticks: Map<string, number>): number {
+  if (!goals.length) return 0;
+  return Math.floor(goals.reduce((sum, g) => sum + goalPercent(ticks.get(g.id) ?? 0, g.target_value), 0) / goals.length);
 }
 
 export function useGoals(spaceId: string | null, userId: string | null, month: string) {
@@ -338,6 +415,8 @@ export type GoalFailure =
   | 'goal_not_found'
   | 'not_a_member'
   | 'edit_window_closed'
+  | 'already_there'
+  | 'no_days_left'
   | 'invalid'
   | 'network';
 
@@ -351,7 +430,7 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed'] as const).find((r) =>
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left'] as const).find((r) =>
     error.message.includes(r),
   );
   if (known) return new GoalError(known);
@@ -366,6 +445,23 @@ export async function myGoalTitles(spaceId: string, userId: string, month: strin
   return (data ?? []).map((goal: { title: string }) => goal.title.trim());
 }
 
+/** What the database is sent for one action. */
+function actionFields(a: Action) {
+  return {
+    title: a.title.trim(),
+    schedule: a.schedule,
+    days: a.schedule === 'days' ? (a.days ?? []) : null,
+    anchor: a.anchor,
+    at_time: a.anchor === 'at_time' ? a.at_time : '',
+    must: a.must,
+    amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
+    // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
+    ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
+    // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
+    ...(a.excused !== undefined ? { excused: a.excused } : {}),
+  };
+}
+
 export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
   const payload = {
     id: draft.id ?? '',
@@ -376,24 +472,17 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
     why: draft.why?.trim() ?? '',
     target_value: draft.target_value,
     target_unit: draft.target_unit.trim(),
-    actions: draft.actions.map((a) => ({
-      id: a.id ?? '',
-      title: a.title.trim(),
-      schedule: a.schedule,
-      days: a.schedule === 'days' ? (a.days ?? []) : null,
-      anchor: a.anchor,
-      at_time: a.anchor === 'at_time' ? a.at_time : '',
-      must: a.must,
-      amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
-      // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
-      ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
-      // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
-      ...(a.excused !== undefined ? { excused: a.excused } : {}),
-    })),
+    actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
   if (error) throw toGoalError(error, status);
   return data as string;
+}
+
+/** ADD-ACTION: new actions on a goal she has, any day, counting from the next. It can't change one she already has. */
+export async function addGoalActions(goalId: string, actions: Action[]): Promise<void> {
+  const { error, status } = await supabase().rpc('add_goal_actions', { p_goal: goalId, p_actions: actions.map(actionFields) });
+  if (error) throw toGoalError(error, status);
 }
 
 export async function dropGoal(goalId: string): Promise<void> {
@@ -420,8 +509,13 @@ export function draftProblems(draft: GoalDraft): string[] {
   if (draft.title.trim().length < 3) problems.push('Say what you want to achieve.');
   if (!(draft.target_value > 0) || !draft.target_unit.trim()) problems.push('Give it a target you can count, like 150 prayers on time.');
   if (!draft.actions.length) problems.push('Add at least one daily action.');
-  if (draft.actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
-  if (draft.actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
-  if (draft.actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
+  return [...problems, ...actionProblems(draft.actions)];
+}
+
+export function actionProblems(actions: Action[]): string[] {
+  const problems: string[] = [];
+  if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
+  if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
+  if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
   return problems;
 }

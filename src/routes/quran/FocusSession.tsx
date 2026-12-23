@@ -25,7 +25,7 @@ type FocusProps = {
   preview?: boolean;
 };
 
-const units = { verses: 'Verses', pages: 'Pages', minutes: 'Minutes' };
+const units = { verses: 'Ayat', pages: 'Pages', minutes: 'Minutes' };
 const verseChoices = [5, 10, 20];
 
 function SetGoal({ goal, onStart }: { goal: FocusGoal; onStart: (goal: FocusGoal) => void }) {
@@ -40,7 +40,7 @@ function SetGoal({ goal, onStart }: { goal: FocusGoal; onStart: (goal: FocusGoal
 
   return <form className={s.goal} onSubmit={submit}>
     <h1>Set a reading goal</h1>
-    <Field label="Goal type" help="Read a number of verses or pages, or read for a set time.">
+    <Field label="Goal type" help="Read a number of ayat or pages, or read for a set time.">
       {(id) => <select id={id} value={mode} onChange={(event) => {
         const next = event.target.value as FocusMode;
         setMode(next);
@@ -49,9 +49,9 @@ function SetGoal({ goal, onStart }: { goal: FocusGoal; onStart: (goal: FocusGoal
         {Object.entries(units).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>}
     </Field>
-    {mode === 'verses' && <Field label="Verse goal" help="Pick a suggested goal or enter your own.">
+    {mode === 'verses' && <Field label="Ayah goal" help="Pick a suggested goal or enter your own.">
       {(id) => <select id={id} value={preset} onChange={(event) => setPreset(event.target.value)}>
-        {verseChoices.map((amount) => <option key={amount} value={amount}>{amount} verses</option>)}
+        {verseChoices.map((amount) => <option key={amount} value={amount}>{amount} ayat</option>)}
         <option value="custom">Custom</option>
       </select>}
     </Field>}
@@ -186,7 +186,7 @@ export function FocusSession({ draftKey, start, settings, language = 'en', backT
         <h1 id="focus-summary" tabIndex={-1} ref={summaryHeading}>{summary.reached ? 'Goal reached' : 'Session complete'}</h1>
         <dl>
           <div><dt>Reading time</dt><dd>{formatFocusTime(summary.seconds)}</dd></div>
-          <div><dt>Verses read</dt><dd>{summary.verses}</dd></div>
+          <div><dt>Ayat read</dt><dd>{summary.verses}</dd></div>
           <div><dt>Pages covered</dt><dd>{summary.pages}</dd></div>
           <div><dt>Continue your khatm at</dt><dd>Page {summary.khatm_page} of 604</dd></div>
         </dl>
@@ -198,10 +198,10 @@ export function FocusSession({ draftKey, start, settings, language = 'en', backT
           <p>{Math.min(steps, session.goal.amount)}/{session.goal.amount} {units[session.goal.mode].toLowerCase()} · {percentage}%</p>
           <progress aria-label="Reading goal" value={Math.min(steps, session.goal.amount)} max={session.goal.amount} />
         </div>
-        {ayah && <p>Juz {ayah.juz} · {ayah.juzLeft} verses left<br />
-          {ayah.name} {ayah.verse}/{ayah.total} · {ayah.surahLeft} verses left</p>}
+        {ayah && <p>Juz {ayah.juz} · {ayah.juzLeft} ayat left<br />
+          {ayah.name} {ayah.verse}/{ayah.total} · {ayah.surahLeft} ayat left</p>}
         {page.isPending && <p role="status">Loading ayah…</p>}
-        {page.isError && <div role="status">Couldn’t load this page. <Button variant="secondary"
+        {page.isError && <div role="status">We couldn’t load this page. Check your connection and try again. <Button variant="secondary"
           onClick={() => void page.refetch()}>Try again</Button></div>}
         {page.data && verse && !draft.pending && <FocusCard key={pageNumber + '/' + verse.key}
           page={page.data} verse={verse} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} actions={actions} onSwipe={navigate} preview={preview} />}
@@ -224,7 +224,7 @@ export function FocusSession({ draftKey, start, settings, language = 'en', backT
           <small>Page {pageNumber} of 604</small>
           <small>{preview
             ? <a href="https://tanzil.net/docs/quran_metadata">Qur’an text and metadata from Tanzil</a>
-            : <>Content from <a href="https://quran.foundation/">Quran Foundation</a>. Verse counts from <a href="https://tanzil.net/docs/quran_metadata">Tanzil</a>.</>}
+            : <>Content from <a href="https://quran.foundation/">Quran Foundation</a>. Ayah counts from <a href="https://tanzil.net/docs/quran_metadata">Tanzil</a>.</>}
           </small>
         </footer>
       </>}

@@ -1,5 +1,6 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { ScreenSkeleton, VoiceNote } from '../../components/ui';
+import { LoadError, ScreenSkeleton, VoiceNote } from '../../components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
 import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
@@ -55,13 +56,11 @@ export function PastEntries({ spaceId, userId, today }: { spaceId: string; userI
           ›
         </button>
       </div>
-      {entries.isError ? (
-        <p className={s.error} role="alert">
-          We couldn&apos;t load your entries. Check your connection.
-        </p>
-      ) : entries.isLoading ? (
+      {notLoaded(entries) ? (
+        <LoadError what="your entries" reads={[entries]} />
+      ) : !entries.data ? (
         <ScreenSkeleton label="Loading past entries" hero={false} rows={3} />
-      ) : entries.data?.length ? (
+      ) : entries.data.length ? (
         <ul className={s.entries}>
           {entries.data.map((e) => (
             <Entry key={e.id} entry={e} />
@@ -108,7 +107,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
           <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
           {playError && (
             <p className={s.error} role="alert">
-              This voice note won&apos;t play right now. Check your connection.
+              This voice note won&apos;t play right now. Check your connection and try again.
             </p>
           )}
         </div>

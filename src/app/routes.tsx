@@ -1,11 +1,12 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
-import type { RouteTitle } from './RouteFocus';
+import type { RouteTitle } from './routeTitle';
 import { devRoutes } from './devRoutes';
 import { storeRoutes } from './storeRoutes';
 
-import { Home, Info as WebsiteInfo, ManifestoPage } from '../routes/website/Website';
+// The website's pages load when one is opened: a member on Today never needs them.
+const website = () => import('../routes/website/Website');
 
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
@@ -13,12 +14,12 @@ const growTitle: RouteTitle = ({ section }) =>
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
 export const routes: RouteObject[] = [
-  { path: '/', Component: Home, errorElement: <RouteError /> },
+  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })), errorElement: <RouteError /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
-    path, Component: WebsiteInfo,
+    path, lazy: () => website().then((m) => ({ Component: m.Info })),
   })),
   // MAN-01: the manifesto on the website.
-  { path: '/manifesto', Component: ManifestoPage },
+  { path: '/manifesto', lazy: () => website().then((m) => ({ Component: m.ManifestoPage })) },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
   // EVENTS: every event is data (Admin › Events); Goal-Setting Night is the first.
@@ -57,6 +58,8 @@ export const routes: RouteObject[] = [
       // G-WR: the weekly goals review (switched off per Space until Muheez turns it on).
       { handle: { title: "Weekly review" }, path: '/goals/week', lazy: () => import('../routes/goals/WeeklyReview') },
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
+      // CHANGE-REQUEST: ask to change or delete an action outside the month-end window.
+      { handle: { title: "Request a change · Goals" }, path: '/goals/:goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') },
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
@@ -73,6 +76,8 @@ export const routes: RouteObject[] = [
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
+          // UX-ADMIN (M-63): the admin home, what needs you first, then every admin page.
+          { handle: { title: "Admin" }, path: '/admin', lazy: () => import('../routes/admin/Home') },
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
           // EVENTS: create, edit, publish and close events; who registered.
           { handle: { title: "Events · Admin" }, path: '/admin/events', lazy: () => import('../routes/admin/Events') },
@@ -80,24 +85,32 @@ export const routes: RouteObject[] = [
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+          // UNDO-MISS: a day that wrongly counted as missed.
+          { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
-          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          { handle: { title: "Slept-off days · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
-          { handle: { title: "Pause requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
+          // CHANGE-REQUEST: one Requests list (pauses, action changes, deletes); the old address still opens it.
+          { handle: { title: "Requests · Admin" }, path: '/admin/requests', lazy: () => import('../routes/admin/PauseRequests') },
+          { handle: { title: "Requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
           // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
+          // ADMIN-SIGNUPS: who signed up for the season on the Join page (read-only).
+          { handle: { title: "Who signed up · Admin" }, path: '/admin/signed-up', lazy: () => import('../routes/admin/SignedUp') },
+          // JOIN-SWITCH: WMT's owner opens and closes sign-ups for the season.
+          { handle: { title: "Sign-ups · Admin" }, path: '/admin/sign-ups', lazy: () => import('../routes/admin/SignUps') },
           // INVITE-1: who brought whom (read-only).
           { handle: { title: "Invites · Admin" }, path: '/admin/invites', lazy: () => import('../routes/admin/Invites') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
-          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
+          { handle: { title: "Group settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           // MT-05: the platform console, for WMT's owner (behind the platform_console flag).
-          { handle: { title: "All Spaces · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
+          { handle: { title: "All groups · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],
@@ -109,6 +122,7 @@ export const routes: RouteObject[] = [
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
+      { handle: { title: 'Add a course · Learn · Grow' }, path: '/grow/learn/add', lazy: () => import('../routes/learn/AddCourse') },
       { handle: { title: "Course · Learn · Grow" }, path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
       { handle: { title: "Donations · Money · Grow" }, path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
       { handle: { title: "Money · Grow" }, path: '/grow/money/:screen/:entry?', lazy: () => import('../routes/money/Money') },

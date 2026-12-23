@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { pageForAyah } from './quranIndex';
 import { supabase } from './supabase';
 
 export type ReaderPlace = {
@@ -19,14 +20,25 @@ export function useReaderPlace(space: string, user?: string, enabled = true) {
         .select('reader_page,reader_ayah,reader_bookmarks').eq('space_id', space).eq('user_id', user!)
         .abortSignal(signal).maybeSingle();
       if (error) throw error;
-      return data ? data as ReaderPlace : emptyReaderPlace;
+      return data ? placedAyahs(data as ReaderPlace) : emptyReaderPlace;
     },
     retry: false,
   });
 }
 
-export function readerPlaceLabel(page: number, ayah?: string | null) {
-  return 'Continue from ' + (ayah || 'page ' + page);
+/** A saved ayah opens on the page that prints it: 56 ayat could be saved with the page beside theirs before 22 Dec. */
+export function placedAyahs(place: ReaderPlace): ReaderPlace {
+  const on = (ayah: string | null, page: number) => pageForAyah(ayah ?? '')?.page ?? page;
+  return {
+    ...place,
+    reader_page: place.reader_page === null ? null : on(place.reader_ayah, place.reader_page),
+    reader_bookmarks: Object.fromEntries(Object.entries(place.reader_bookmarks).map(([ayah, page]) => [ayah, on(ayah, page)])),
+  };
+}
+
+/** UX-GROW (Qur'an home, N-72): "Continue from page 134", never a code like 2:71. The ayah still opens the reader there. */
+export function readerPlaceLabel(page: number) {
+  return 'Continue from page ' + page;
 }
 
 export function bookmarkedAyahs(bookmarks: Record<string, number>) {

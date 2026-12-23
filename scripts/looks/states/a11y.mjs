@@ -67,6 +67,13 @@ const faint = () => {
 
 /** Text cut off by its own box, and pieces of text lying on each other. */
 const squeezed = () => {
+  // The space that ends a line can hang past the box's edge. Nobody sees it, so only the words count as cut.
+  const words = (node) => [...node.textContent.matchAll(/\S+/g)].flatMap((word) => {
+    const range = document.createRange();
+    range.setStart(node, word.index);
+    range.setEnd(node, word.index + word[0].length);
+    return [...range.getClientRects()];
+  });
   const out = [];
   const seen = [];
   const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
@@ -76,7 +83,9 @@ const squeezed = () => {
     if (!text || !parent || parent.closest('svg, script, style, option, [aria-hidden="true"]') || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+    // A long post shows its first lines and a "see more" button right after them: the lines behind it aren't lost.
+    const more = parent.matches('[data-clamped]') && parent.nextElementSibling?.matches('button') ? parent.getBoundingClientRect() : null;
+    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2 && !(more && r.top > more.bottom - r.height / 2));
     if (!rects.length) continue;
     const style = getComputedStyle(parent);
     if (style.clipPath !== 'none' || (parent.offsetWidth <= 2 && parent.offsetHeight <= 2)) continue; // For screen readers only.
@@ -86,7 +95,7 @@ const squeezed = () => {
       if (['fixed', 'sticky'].includes(c.position)) pinned = true;
       if (el.offsetWidth <= 2 || el.offsetHeight <= 2) { pinned = true; break; }
       const box = el.getBoundingClientRect();
-      const cutX = ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2);
+      const cutX = ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2) && words(node).some((r) => r.right > box.right + 2 || r.left < box.left - 2);
       const cutY = ['hidden', 'clip'].includes(c.overflowY) && rects.some((r) => r.bottom > box.bottom + 3 || r.top < box.top - 3);
       if (cutX || cutY) { out.push(`cut off: "${text.slice(0, 40)}"`); break; }
     }
@@ -128,7 +137,11 @@ async function rings(page, keep, limit = 45) {
         last = now;
       }
       // A control drawn by another element (a hidden radio inside its label) shows its ring there.
-      const own = el.getBoundingClientRect();
+      // So does one whose ring goes round the whole box it sits in, as "Your post" does.
+      const ringed = (node) => { const c = getComputedStyle(node); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0; };
+      let holder = el;
+      while (holder && holder.id !== 'root' && !ringed(holder)) holder = holder.parentElement;
+      const own = (holder && holder.id !== 'root' ? holder : el).getBoundingClientRect();
       const box = own.width < 4 || Number(getComputedStyle(el).opacity) === 0 ? (el.closest('label') ?? el.parentElement).getBoundingClientRect() : own;
       return { x: box.x, y: box.y, w: box.width, h: box.height, name: (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent || el.id || el.tagName).trim().slice(0, 40), tag: el.tagName.toLowerCase() };
     });

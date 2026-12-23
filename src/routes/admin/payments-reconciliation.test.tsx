@@ -49,14 +49,14 @@ it.each([false, true])('F-09: reports a failed reconciliation read and retries i
   if (cached) client.setQueryData(reconciliationKey('fixture-space'), report);
   render(<QueryClientProvider client={client}><MemoryRouter><Component /></MemoryRouter></QueryClientProvider>);
 
-  expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t load the reconciliation report.');
+  expect((await screen.findByRole('alert')).textContent).toContain('We couldn’t load last night’s check with Paystack. Check your connection and try again.');
   expect(screen.getByRole('button', { name: /Mariam/ })).toBeTruthy();
-  expect(screen.queryByText(/Everything matches: 12/)).toBeNull();
+  expect(screen.queryByText(/All payments match/)).toBeNull();
 
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Retry reconciliation' }));
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-  expect(await screen.findByText(/Everything matches: 14 on Paystack, 14 in WMT\./)).toBeTruthy();
+  expect(await screen.findByText('Checked 10 Mar, 1:30am. All payments match.')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(reads.report).toHaveBeenCalledTimes(2);
   // AUD-06: this Space's report, not whichever one is newest.

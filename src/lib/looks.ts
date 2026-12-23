@@ -103,17 +103,22 @@ const skyRoutes: Record<string, string> = {
   '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
   '/goals/year': 'goals', '/goals/archive': 'goals',
   '/you': 'you', '/community/family': 'family', '/today/close': 'close',
-  '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto',
+  '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto', '/spaces/new': 'new-group',
+  // M-11: every screen that opens with a big number stands under the same sky. '*' is one path part.
+  '/you/grace': 'page', '/you/membership': 'page', '/you/history': 'page', '/you/shop': 'page', '/you/invite': 'page',
+  '/goals/plan': 'page', '/goals/review/*': 'page', '/community/seasons/*': 'page',
   ...(devOnly ? devSkyRoutes() : {}),
 };
 /** The same skies for the /dev sample pages, in previews only. */
 function devSkyRoutes(): Record<string, string> {
   return {
-    '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
+    '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community', '/dev/community/voices': 'community', '/dev/seasons': 'community',
     '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
     '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
     '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
-    '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto',
+    '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto', '/dev/new-space': 'new-group',
+    '/dev/you/grace': 'page', '/dev/you/membership': 'page', '/dev/you/history': 'page', '/dev/you/shop': 'page', '/dev/you/invite': 'page',
+    '/dev/goals/plan': 'page',
   };
 }
 
@@ -122,7 +127,8 @@ let pending: Look | undefined;
 export function updateDocumentLook(path: string, animate = true): void {
   const next = resolveLook(looksEnabled && !isPublicLookRoute(path), readLookChoice(), new Date(), readLookClock());
   const root = document.documentElement;
-  const sky = looksEnabled ? skyRoutes[path.replace(/\/+$/, '')] : undefined;
+  const at = path.replace(/\/+$/, '');
+  const sky = looksEnabled ? skyRoutes[at] ?? skyRoutes[at.replace(/[^/]+$/, '*')] : undefined;
   if (sky) root.dataset.lookSky = sky;
   else delete root.dataset.lookSky;
   if ((pending ?? root.dataset.look) === next) return;

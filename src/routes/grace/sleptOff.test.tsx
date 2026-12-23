@@ -48,8 +48,8 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    const sheet = screen.getByRole('dialog', { name: 'Did you genuinely sleep off?' });
-    expect(within(sheet).getByText('Allah is witness to what you say.')).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'Did you genuinely sleep off?' });
+    expect(within(sheet).getByText('Allaah is witness to what you say.')).toBeTruthy();
     expect(within(sheet).getByText(/It reopens Mon 8 Mar/)).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -60,7 +60,7 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    await user.click(screen.getByRole('button', { name: 'Yes, I genuinely slept off' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, I genuinely slept off' }));
     await waitFor(() => expect(slept.spendSleptOff).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-08'));
     expect(await screen.findByRole('heading', { name: 'I slept off' })).toBeTruthy();
     expect(screen.getByText(/1 of 2 done · 40%/)).toBeTruthy();
@@ -68,13 +68,13 @@ describe('D-21 I slept off', () => {
 
   it('D-21: only missed days offer it, and only while this month\'s voucher is there', async () => {
     openGrace({ ...AVAILABLE, available: false, used: { day: '2027-03-01', used_at: '2027-03-02T09:00:00Z', open_until: '2027-03-02T22:00:00Z', open: false } });
-    expect(await screen.findByText('Mon 8 Mar · missed')).toBeTruthy();
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
   });
 
   it('D-21: a Space with it off shows nothing about it', async () => {
     openGrace({ ...AVAILABLE, enabled: false });
-    expect(await screen.findByText('Mon 8 Mar · missed')).toBeTruthy();
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
     expect(screen.queryByRole('button', { name: /I slept off.*Once a month/ })).toBeNull();
   });

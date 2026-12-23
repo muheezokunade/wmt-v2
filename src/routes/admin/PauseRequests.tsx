@@ -1,8 +1,9 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { useAdminMembers } from '../../lib/adminMembers';
+import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
 import { initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -10,6 +11,12 @@ import {
   MAX_PAUSE_DAYS, MIN_REASON, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
+import {
+  adminActionRequestsKey, changeMessage, changes, dayWord, decideActionRequest, useAdminActionRequests, waitingActionRequestsKey,
+  type AdminActionRequest,
+} from '../../lib/actionRequests';
+import { capital, pronouns } from '../../lib/pronouns';
+import { BeforeAfter } from '../goals/ChangeRequest';
 import s from './Admin.module.css';
 
 const STATUS = { approved: 'APPROVED', not_approved: 'NOT APPROVED', cancelled: 'CANCELLED', waiting: 'WAITING' } as const;
@@ -22,6 +29,12 @@ function Photo({ id }: { id: string }) {
   ) : (
     <p className={s.detailLine}>Loading the photo…</p>
   );
+}
+
+const OVERDUE = { missed_day: 'a missed-day item', fee: 'their membership fee' } as const;
+function Overdue({ kinds }: { kinds: NonNullable<AdminPauseRequest['overdue']> }) {
+  if (!kinds.length) return null;
+  return <p className={s.overdue}>Has something overdue: {kinds.map((k) => OVERDUE[k]).join(' and ')}</p>;
 }
 
 function History({ h }: { h: AdminPauseRequest['history'] }) {
@@ -67,12 +80,80 @@ function Request({ r }: { r: AdminPauseRequest }) {
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      <Overdue kinds={r.overdue ?? []} />
       <History h={r.history} />
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
         <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
-        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Not approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
+      </div>
+      {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+    </section>
+  );
+}
+
+/**
+ * CHANGE-REQUEST: a member asks to change or delete an action outside the month-end window. The same card as a
+ * pause: who, her family, the action before → after (or "delete"), the reason, any photo and her 90 days.
+ * Approved, it starts her next day.
+ */
+function ChangeHistory({ h }: { h: AdminActionRequest['history'] }) {
+  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const pauses = h.pauses.length ? h.pauses.map((p) => pauseDates(p.start_day, p.end_day)).join('; ') : 'none';
+  return (
+    <p className={s.detailLine}>
+      Last 90 days: {n(h.change_requests, 'other change request', 'other change requests')} · {n(h.pause_requests, 'pause request', 'pause requests')}
+      {' · '}paused {pauses} · {n(h.leave_days, 'leave day', 'leave days')} · {n(h.pardons, 'pardon', 'pardons')} · {n(h.missed_days, 'missed day', 'missed days')}
+    </p>
+  );
+}
+
+function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
+  const their = pronouns(r.member.gender).possessive;
+  const queryClient = useQueryClient();
+  const space = useSpace();
+  const name = r.member.first_name ?? 'A member';
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function decide(approve: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      await decideActionRequest(r.id, approve, note);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: adminActionRequestsKey(space.id) }),
+        queryClient.invalidateQueries({ queryKey: waitingActionRequestsKey(space.id) }),
+      ]);
+    } catch (err) {
+      setError(changeMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: ${r.kind === 'delete' ? 'delete' : 'change'} request`}>
+      <div className={s.detailLabel}>{r.kind === 'delete' ? 'DELETE AN ACTION' : 'CHANGE AN ACTION'}</div>
+      <p className={s.detailTitle}>
+        {name} asks to {r.kind === 'delete' ? 'delete' : 'change'} “{r.before.title}”{r.family ? ` · ${r.family}` : ''}
+      </p>
+      {r.goal && <p className={s.detailLine}>Goal: {r.goal}</p>}
+      {r.kind === 'edit' && r.after ? (
+        <BeforeAfter caption="Before and after" rows={changes(r.before, r.after)} />
+      ) : (
+        <p className={s.detailLine}>The action stops from the day after you approve. {capital(their)} past days stay.</p>
+      )}
+      <p className={s.detailLine}>“{r.reason}”</p>
+      {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      <ChangeHistory h={r.history} />
+      {r.kind === 'edit' && <p className={s.detailLine}>If you approve, it starts on {their} next day.</p>}
+      <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
+      <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -101,8 +182,9 @@ function PauseAMember() {
     try {
       await adminCreatePause({ spaceId: space.id, memberId: member, start, end, reason });
       await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
-      const who = members.data?.find((m) => m.user_id === member)?.first_name ?? 'They';
-      setNotice(`${who} is paused ${pauseDates(start, end)}, and they've been told.`);
+      const who = members.data?.find((m) => m.user_id === member);
+      const { subject } = pronouns(who?.gender);
+      setNotice(`${who ? memberOption(who, members.data ?? []) : 'The member'}: paused ${pauseDates(start, end)}, and ${subject}${subject === 'they' ? "'ve" : "'s"} been told.`);
       setReason('');
       setMember('');
     } catch (err) {
@@ -119,8 +201,8 @@ function PauseAMember() {
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
-        {(members.data ?? []).map((m) => (
-          <option key={m.user_id} value={m.user_id}>{m.first_name ?? 'A member'}</option>
+        {(members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => (
+          <option key={m.user_id} value={m.user_id}>{memberOption(m, members.data ?? [])}</option>
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-start">Starts</label>
@@ -133,15 +215,43 @@ function PauseAMember() {
       </select>
       <label className={s.label} htmlFor="pause-member-reason">Reason (at least {MIN_REASON} characters)</label>
       <textarea id="pause-member-reason" className={s.textarea} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      <div style={{ marginTop: 12 }}>
+        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
   );
 }
 
+function Decided({ name, title, line, status }: { name: string | null; title: string; line: string; status: keyof typeof STATUS }) {
+  return (
+    <div className={s.item}>
+      <span className={s.ini} aria-hidden="true">{initials(name)}</span>
+      <div className={s.itemBody}>
+        <div className={s.itemName}>{name ?? 'A member'} · {title}</div>
+        <div className={s.itemLine}>{line}</div>
+      </div>
+      <span className={`${s.badge} ${status === 'approved' ? s.badgeOk : status === 'not_approved' ? s.badgeBad : ''}`}>{STATUS[status]}</span>
+    </div>
+  );
+}
+
+function DecidedPause({ r }: { r: AdminPauseRequest }) {
+  const line = [r.all_actions ? 'All actions' : r.actions.join(', '), r.by_admin ? 'set up by an admin' : '', r.note ? `“${r.note}”` : '']
+    .filter(Boolean).join(' · ');
+  return <Decided name={r.member.first_name} title={pauseDates(r.effective_from ?? r.start_day, r.end_day)} line={line} status={r.status} />;
+}
+
+function DecidedChange({ r }: { r: AdminActionRequest }) {
+  const line = [r.effective_from ? `From ${dayWord(r.effective_from)}` : r.status === 'cancelled' ? `${capital(pronouns(r.member.gender).subject)} cancelled it` : '', r.note ? `“${r.note}”` : '']
+    .filter(Boolean).join(' · ');
+  return <Decided name={r.member.first_name} title={`${r.kind === 'delete' ? 'Delete' : 'Change'} “${r.before.title}”`} line={line} status={r.status} />;
+}
+
 /**
- * /admin/pause-requests (PAUSE-REQUEST): members' requests to pause, each with who, their family, the
+ * /admin/requests (CHANGE-REQUEST; was /admin/pause-requests, PAUSE-REQUEST): members' requests to pause, change or
+ * delete an action, each with who, their family, the
  * dates, which actions, the reason, any photo and their last 90 days, so abuse is visible. Approve, or
  * don't with a note; either way it's audit-logged and the member is told in the app.
  */
@@ -149,49 +259,48 @@ export function Component() {
   const space = useSpace();
   const allowed = space.role === 'owner' || space.role === 'admin';
   const requests = useAdminPauseRequests(space.id, allowed);
+  const changeRequests = useAdminActionRequests(space.id, allowed);
 
   if (!allowed) {
     return (
       <>
-        <SubHeader title="Pause requests" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can see pause requests.</p>
+        <SubHeader title="Requests" backTo="/you" />
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can see requests.</p>
       </>
     );
   }
 
-  const rows = requests.data ?? [];
-  const waiting = rows.filter((r) => r.status === 'waiting');
-  const decided = rows.filter((r) => r.status !== 'waiting');
+  // CHANGE-REQUEST: pauses and action changes in one list, oldest waiting first.
+  type Item = { kind: 'pause'; r: AdminPauseRequest } | { kind: 'change'; r: AdminActionRequest };
+  const items: Item[] = [
+    ...(requests.data ?? []).map((r) => ({ kind: 'pause' as const, r })),
+    ...(changeRequests.data ?? []).map((r) => ({ kind: 'change' as const, r })),
+  ];
+  const waiting = items.filter((i) => i.r.status === 'waiting').sort((a, b) => a.r.created_at.localeCompare(b.r.created_at));
+  const decided = items.filter((i) => i.r.status !== 'waiting')
+    .sort((a, b) => (b.r.decided_at ?? b.r.created_at).localeCompare(a.r.decided_at ?? a.r.created_at));
+  // Two lists. If one can't be read, the other still shows, but not a count or "none": there may be more.
+  const unread = notLoaded(requests) || notLoaded(changeRequests);
+  const loading = !requests.data || !changeRequests.data;
 
   return (
     <>
-      <SubHeader title="Pause requests" subline="Approve or not, with their history" backTo="/you" />
+      <SubHeader title="Requests" subline="Pauses and action changes, with their history" backTo="/you" />
       <div className={s.body}>
-        {requests.isError && <p className={s.empty} role="alert">Couldn’t load the requests. Check your connection.</p>}
-        <div className={s.sectionHead}><h2>Waiting for an answer</h2><span className={s.badge}>{waiting.length}</span></div>
-        {requests.isLoading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
-          : waiting.length ? waiting.map((r) => <Request key={r.id} r={r} />)
-          : <p className={s.empty}>No requests waiting.</p>}
+        <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
+        {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
+        {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        {!unread && loading && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
+        {!loading && waiting.length === 0 && <p className={s.empty}>No requests waiting.</p>}
 
         <PauseAMember />
 
         {decided.length > 0 && (
           <>
             <div className={s.sectionHead}><h2>Last 30 days</h2></div>
-            <div className={s.lookGroup}>{decided.map((r) => (
-              <div key={r.id} className={s.item}>
-                <span className={s.ini} aria-hidden="true">{initials(r.member.first_name)}</span>
-                <div className={s.itemBody}>
-                  <div className={s.itemName}>{r.member.first_name ?? 'A member'} · {pauseDates(r.effective_from ?? r.start_day, r.end_day)}</div>
-                  <div className={s.itemLine}>
-                    {r.all_actions ? 'All actions' : r.actions.join(', ')}
-                    {r.by_admin ? ' · set up by an admin' : ''}
-                    {r.note ? ` · “${r.note}”` : ''}
-                  </div>
-                </div>
-                <span className={`${s.badge} ${r.status === 'approved' ? s.badgeOk : r.status === 'not_approved' ? s.badgeBad : ''}`}>{STATUS[r.status]}</span>
-              </div>
-            ))}</div>
+            <div className={s.lookGroup}>
+              {decided.map((i) => (i.kind === 'change' ? <DecidedChange key={`c-${i.r.id}`} r={i.r} /> : <DecidedPause key={`p-${i.r.id}`} r={i.r} />))}
+            </div>
           </>
         )}
       </div>

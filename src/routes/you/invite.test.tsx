@@ -51,12 +51,29 @@ describe('INVITE-1: Invite a friend', () => {
     renderApp('/you/invite');
     expect((await screen.findByTestId('friend-link')).textContent).toMatch(/\/join\/2027\?friend=K7MQ2RXA$/);
     expect(screen.getByRole('region', { name: 'FOR EACH FRIEND' }).textContent).toContain('50 coins');
-    expect(screen.getByText(/get 50 coins once, when their first membership payment goes through/)).toBeTruthy();
+    expect(screen.getByText(/get 50 coins once, after their first payment/)).toBeTruthy();
+    // M-45: WhatsApp first, with a message ready to send.
+    const whatsapp = new URL(screen.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href') as string);
+    expect(whatsapp.host).toBe('wa.me');
+    expect(whatsapp.searchParams.get('text')).toMatch(/^Join me on We Move Tomorrow: http.*\/join\/2027\?friend=K7MQ2RXA$/);
     const list = screen.getByRole('heading', { name: 'Invited friends' }).nextElementSibling as HTMLElement;
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'AminaJoined 2 DecPaid +50', 'TundeJoined 15 DecJoined, in their trial',
     ]);
     expect(said('my_friend_link')).toHaveLength(0);
+  });
+
+  it('JOIN-SWITCH: until sign-ups open, there is no link to send, and it says when there will be', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test'); vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'k');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(false)));
+    answers({ ...ON, code: null });
+    renderApp('/you/invite');
+    expect(await screen.findByText(/Sign-ups open .*Your link will be here then/)).toBeTruthy();
+    expect(screen.queryByTestId('friend-link')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Copy link|Share your link/ })).toBeNull();
+    expect(screen.getByText('Amina')).toBeTruthy();
+    expect(said('my_friend_link')).toHaveLength(0);
+    vi.unstubAllEnvs(); vi.unstubAllGlobals();
   });
 
   it('INVITE-1: her code is made the first time she opens the page, then copied', async () => {
@@ -93,7 +110,11 @@ describe('INVITE-1: Invite a friend', () => {
     renderApp('/admin/invites', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     expect(await screen.findByText(/Invited by Muheez · joined 2 Dec/)).toBeTruthy();
     expect(screen.getByText('Paid · +50 coins')).toBeTruthy();
-    expect(screen.getByText(/Invited by Muheez · 2027 · 18 Dec/)).toBeTruthy();
+    expect(screen.getByText(/Invited by Muheez · signed up for 2027 on 18 Dec/)).toBeTruthy();
+    // P-46: short headings, and each status in its own colour.
+    expect(screen.getByRole('heading', { name: 'Joined with an invite link' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Website sign-ups with an invite' })).toBeTruthy();
+    expect(screen.getByText('Paid · +50 coins').className).toMatch(/paid/);
     expect(screen.queryByRole('button', { name: /award|give|coins/i })).toBeNull();
     expect(TEST_USER.id).toBeTruthy();
   });
