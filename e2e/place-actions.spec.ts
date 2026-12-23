@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
 // PLACE-ACTIONS (Reviewer, 19 Dec): a member moved from the old app has eight "Any time" actions, which Today showed
-// in one "DURING THE DAY" block. The one-time "Place your actions" card and "When do you usually do this?" (···), at
+// in one "DURING THE DAY" block. The one-time "Set times" row and "When do you usually do this?" (···), at
 // 390 px in Plain, Dawn and Dusk. Sample data (/dev/today?moved), no sign-in; the two database calls are answered here.
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const LOOKS = ['plain', 'dawn', 'dusk'] as const;
@@ -60,8 +60,12 @@ for (const look of LOOKS) {
     else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
     // The card: every moved action, each starting on "Any time"; the built-in prayers aren't in it.
-    const card = page.getByRole('region', { name: 'Place your actions' });
-    await expect(card).toBeVisible();
+    // M-30: Today has one row for them; the choices are in its sheet.
+    const row = page.getByRole('region', { name: 'Actions with no time yet' });
+    await expect(row).toContainText('8 actions have no time yet.');
+    await checkScreen(page, testInfo, seen, `place-actions-row-${look}`, 'Today');
+    await row.getByRole('button', { name: 'Set times' }).click();
+    const card = page.getByRole('dialog', { name: 'When do you do these?' });
     for (const title of MOVED) {
       await expect(card.getByRole('radiogroup', { name: title }).getByRole('radio', { name: 'Any time' })).toHaveAttribute('aria-checked', 'true');
     }
@@ -76,19 +80,24 @@ for (const look of LOOKS) {
     await card.getByRole('radiogroup', { name: 'Journal' }).getByRole('radio', { name: 'Evening' }).click();
     await card.getByRole('button', { name: 'Save' }).click();
     await expect(card).toHaveCount(0);
+    await expect(row).toHaveCount(0);
     expect(calls).toEqual([
       { p_task: 'm1', p_anchor: 'after_fajr', p_at_time: null },
       { p_task: 'm4', p_anchor: 'after_asr', p_at_time: null },
       { p_task: 'm7', p_anchor: 'evening', p_at_time: null },
     ]);
-    // Today sorts them by her day: five left "during the day", the gym with Asr, the journal in the evening.
-    await expect(page.getByRole('region', { name: 'DURING THE DAY' }).getByRole('checkbox')).toHaveCount(5);
-    await expect(page.getByRole('region', { name: 'EVENING' }).getByRole('checkbox', { name: /^Journal/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: /^ASR/ }).getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();
+    // Today sorts them by her day: Istighfar at Fajr, the gym after Asr, the journal in the evening.
+    const list = page.getByRole('region', { name: "Today's actions" });
+    const order = () => page.getByRole('checkbox').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
+    const before = (names: string[], a: string, b: string) => names.findIndex((n) => n.startsWith(a)) < names.findIndex((n) => n.startsWith(b));
+    const placed = await order();
+    expect(before(placed, 'Asr', 'Gym workout'), placed.join(' | ')).toBe(true);
+    expect(before(placed, 'Gym workout', 'Maghrib'), placed.join(' | ')).toBe(true);
+    expect(before(placed, 'Gym workout', 'Journal'), placed.join(' | ')).toBe(true);
     await checkScreen(page, testInfo, seen, `place-actions-placed-${look}`, 'Today');
 
-    // ··· on one more: "When do you usually do this?", from today.
-    await page.getByRole('button', { name: 'When do you usually do Do Skincare?' }).click();
+    // The time on one more: "When do you usually do this?", from today.
+    await page.getByRole('button', { name: /^When do you usually do Do Skincare\?/ }).click();
     const sheet = page.getByRole('dialog', { name: 'When do you usually do this?' });
     await expect(sheet).toContainText("what counts doesn't change");
     await sheet.getByRole('radio', { name: 'After Isha' }).click();
@@ -97,11 +106,12 @@ for (const look of LOOKS) {
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet).toHaveCount(0);
     expect(calls.at(-1)).toEqual({ p_task: 'm2', p_anchor: 'after_isha', p_at_time: null });
-    await expect(page.getByRole('region', { name: 'DURING THE DAY' }).getByRole('checkbox')).toHaveCount(4);
+    await expect(list.getByRole('checkbox', { name: 'Do Skincare, After Isha' })).toBeVisible();
+    expect(before(await order(), 'Isha', 'Do Skincare')).toBe(true);
     // Reload: saved means it doesn't come back.
     await page.reload();
     await expect(page.getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Place your actions' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Actions with no time yet' })).toHaveCount(0);
     expect(seen.pageErrors).toEqual([]);
   });
 }

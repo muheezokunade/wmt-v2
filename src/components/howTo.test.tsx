@@ -1,4 +1,5 @@
 // HOWTO-VIDEOS (#27, Reviewer 19 Dec): the player, the "Watch how" links and You › How-to videos.
+import { readFileSync } from 'node:fs';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -114,5 +115,10 @@ describe('HOWTO-VIDEOS', () => {
     // The card text and its link come from Today; here only the link's wiring to the video.
     renderApp('/you/how-to?video=04-missed-a-day');
     expect((await screen.findByRole('dialog', { name: 'Missed a day' })).querySelector('track')!.getAttribute('src')).toBe('/howto/04-missed-a-day.vtt');
+  });
+
+  it('the link uses the darker teal made for small text, so it reads on Dawn’s sky and cards', () => {
+    const rule = readFileSync('src/components/HowTo.module.css', 'utf8').split('\n.watch {')[1]?.split('}')[0] ?? '';
+    expect(rule).toMatch(/[^-]color: var\(--look-accent-text, var\(--accent\)\);/);
   });
 });

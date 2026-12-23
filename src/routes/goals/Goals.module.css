@@ -66,14 +66,9 @@
   font-size: 0.8125rem;
   color: var(--ink-muted);
 }
-.must {
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  color: var(--must);
-}
 .textLink {
   margin-top: 6px;
+  min-width: var(--tap);
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink);
@@ -350,12 +345,9 @@ textarea.input,
 }
 
 /* G-13: year Wrapped. */
-.wrapped { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.wrapped li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); color: var(--ink-soft); }
-.wrappedValue { font-size: 1.375rem; font-weight: 700; color: var(--ink); margin-right: 4px; }
 /* G-13: Month review. */
-.hit { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
-.missed { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
+.hit { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
+.missed { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
 .reviewActions { margin-top: 20px; display: grid; gap: 10px; }
 
 /* Finding 37 */
@@ -553,7 +545,7 @@ textarea.input,
 /* base.css draws every field at max(1rem, --field-fs) with a stronger selector than a class, and
    every textarea at least 96px tall, so the sizes are set through --field-fs and min-height here
    (Reviewer, #615 fixes 1 and 3: the goal starts one line tall, Why about two). */
-.goalInput { --field-fs: 1.25rem; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; min-height: calc(1.625rem + 14px); }
+.goalInput { --field-fs: 1.25rem; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; min-height: max(var(--tap), calc(1.625rem + 14px)); }
 .whyInput { font-size: 1rem; line-height: 1.375rem; min-height: calc(2 * 1.375rem + 14px); }
 .goalInput::placeholder,
 .whyInput::placeholder { color: var(--ink-faint); font-weight: inherit; }
@@ -605,16 +597,6 @@ textarea.input,
   text-align: center;
 }
 .actionsEmpty p { margin: 0; font-size: var(--fs-body); color: var(--ink-soft); }
-.mustPill {
-  flex: none;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-badge-bg, var(--chip));
-  color: var(--look-badge-fg, var(--must));
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .06em;
-}
 /* The labels carry their own space above; keep the help icon level with the words. */
 .capsLabel + button { translate: 0 9px; }
 .label + button { translate: 0 5px; }
@@ -691,9 +673,18 @@ textarea.input,
 .amount .input { width: 6rem; flex: none; }
 /* M-36: the number is one phrase with what it counts, under it so it never breaks part-way on a phone. */
 .recapOf { display: block; margin-bottom: 4px; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; color: var(--ink); }
+
+/* M-11: Previous and Next under the month review's one question. */
+.reviewSteps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+/* Dec-35: a label with its "What's this?" keeps the label's space above and below. */
+.helpRow { margin: 18px 0 8px; }
+.label.inHelp { margin: 0; }
 /* CHANGE-REQUEST: under a saved action outside the window, its latest request and "Request a change". */
 .requestRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
 .requestLink { color: var(--ink); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
 /* One line under each action and its request, none under the card's last. */
 .actionRowWrap:has(+ .requestRow) > .actionRow, .actionRowWrap:has(+ .requestRow) > .actionMore { border-bottom: 0; }
 .actionsCard > .requestRow:last-child { border-bottom: 0; }
+/* M-07: "Done" is narrower than its 44px target; it stays at the edge. */
+.editorFoot > .textLink:last-child { justify-content: flex-end; }

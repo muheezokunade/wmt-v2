@@ -117,3 +117,21 @@ test('UI-MOTION: with reduce motion on, nothing moves and every control acts as 
   await page.goto('/dev/you');
   await expect(page.getByText('Press and hold')).toHaveCount(0);
 });
+
+// Both were measured before their row became the thing they're placed against, so on first opening they sat elsewhere.
+test('UI-MOTION: the look highlight and the tab bar sit on the chosen one as soon as the page opens', async ({ page }) => {
+  test.skip(!process.env.MOTION_ON, 'needs a build with the motion switch on');
+  await page.addInitScript(() => { if (!localStorage.getItem('wmt.look')) localStorage.setItem('wmt.look', 'dusk'); });
+  /** The highlight's box against the chosen one's. */
+  const apart = (mark: string, chosen: string) => page.evaluate(([m, c]) => {
+    const a = document.querySelector(m)?.getBoundingClientRect();
+    const b = document.querySelector(c)?.getBoundingClientRect();
+    return a && b ? Math.max(Math.abs(a.left - b.left), Math.abs(a.bottom - b.bottom), Math.abs(a.width - b.width)) : 999;
+  }, [mark, chosen] as const);
+  await page.goto('/dev/you/settings');
+  await expect.poll(() => apart('[data-pill] > span[aria-hidden="true"]', '[data-choice="dusk"]')).toBeLessThanOrEqual(3);
+  await page.evaluate(() => localStorage.setItem('wmt.look', 'plain'));
+  await page.goto('/dev/motion');
+  await expect(page.locator('[role="tablist"][data-pill]')).toBeVisible();
+  await expect.poll(() => apart('[role="tablist"][data-pill] > span[aria-hidden="true"]', '[role="tablist"] [aria-selected="true"]')).toBeLessThanOrEqual(3);
+});

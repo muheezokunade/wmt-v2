@@ -62,7 +62,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     try {
       setNote(await actions.readNote(verse.key));
     } catch {
-      setStatus('Couldn’t load your note. Try again.');
+      setStatus('We couldn’t load your note. Check your connection and try again.');
     }
   }
 

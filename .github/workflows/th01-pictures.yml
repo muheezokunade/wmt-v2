@@ -1,0 +1,63 @@
+name: TH-01 captures to the e2e-screens branch
+# URGENT-CI (#27, 22 Dec), as e2e-report.yml: the captures of "TH-01 states and browsers (local)" were a job inside that
+# run, on one queue shared by every pull request with `if: always()`, and it cloned the whole pictures branch each time.
+# A finished run stayed "pending" behind every other upload, and the next push waited behind it.
+# Now it starts when that run ends, one per pull request at a time (a newer one cancels an older one still waiting),
+# and fetches only the tip's trees with this pull request's own folder, pr-N-looks. It runs none of the pull request's
+# code: it copies the captures (PNG) and tables (JSON, Markdown), leaving out *-off.png and *-plain.png as before.
+# GitHub runs workflow_run from the default branch's copy of this file, so the pull request can't change it.
+on:
+  workflow_run:
+    workflows: ["TH-01 states and browsers (local)"]
+    types: [completed]
+permissions: {}
+concurrency:
+  group: th01-pictures-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+jobs:
+  pictures:
+    name: Captures to the e2e-screens branch
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion != 'cancelled'
+      && github.event.workflow_run.conclusion != 'skipped'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.pull_requests[0].number
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: th01-*
+          path: captures
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Push them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          # The captures for this pull request, picked once: PNG, Markdown and JSON, without *-off.png and *-plain.png.
+          rm -rf new && mkdir -p "new/pr-$PR-looks"
+          (cd captures && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.json' \) ! -name '*-off.png' ! -name '*-plain.png' -print0 | tar --null -T - -cf -) | tar -xf - -C "new/pr-$PR-looks"
+          for attempt in 1 2 3 4; do
+            rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
+            # The tip's trees only, no file contents; a cone-mode sparse index keeps the other folders folded up.
+            git fetch -q --depth 1 --filter=blob:none origin e2e-screens
+            git sparse-checkout set --cone --sparse-index "pr-$PR-looks"
+            git checkout -q -b e2e-screens FETCH_HEAD
+            rm -rf "pr-$PR-looks" && cp -R "../new/pr-$PR-looks" "pr-$PR-looks"
+            git add -A "pr-$PR-looks"
+            git commit -q -m "TH-01 captures for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
+            if git push -q origin e2e-screens; then exit 0; fi
+            cd .. && sleep $((attempt * 5))
+          done
+          echo "::error::Couldn't push the captures."; exit 1

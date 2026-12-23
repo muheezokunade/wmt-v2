@@ -56,11 +56,16 @@ describe('MT-01: the four steps', () => {
     answers(true, () => ({ space_id: 's9', slug: 'x', code: 'abc123', charging: 'waiting' }));
     renderApp('/spaces/new');
     await screen.findByRole('heading', { name: 'Name your group' });
+    expect(screen.getByRole('button', { name: 'About Group name' })).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Group name'), ' a ');
     await userEvent.click(next());
     expect(screen.getByText('Give it a name of 3 to 60 letters.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Group name'), 'b   circle');
     await userEvent.click(next());
+    // WHATS-THIS (Dec-35): each rule has its short explainer, and its group keeps its own name.
+    for (const about of ['A day counts when this much is done', 'The day closes at', 'After a missed day', 'Leave days each month']) {
+      expect(screen.getByRole('button', { name: `About ${about}` })).toBeTruthy();
+    }
     await pick('A day counts when this much is done', '70%');
     await pick('The day closes at', '10pm');
     expect(screen.queryByText(/donation/i)).toBeNull();

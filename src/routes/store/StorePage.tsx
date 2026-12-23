@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Logo } from '../../components/Logo';
 import { Button } from '../../components/ui';
 import site from '../website/Website.module.css';
-import { WebsitePage } from '../website/Website';
+import { WebsitePage } from '../website/WebsitePage';
 import { catalogueKey, SEPARATE, useBag, useStore, type Catalogue, type ProductType } from '../../lib/store';
 import s from './Store.module.css';
 

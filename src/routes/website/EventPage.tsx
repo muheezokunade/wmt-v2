@@ -9,7 +9,7 @@ import {
 } from '../../lib/events';
 import { dayOfMonth, timesElsewhere } from '../../lib/eventWhen';
 import { COVERS_SCREEN, imageSet } from './imageSet';
-import { Footer, SiteNav } from './Website';
+import { Footer, SiteNav } from './WebsitePage';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 

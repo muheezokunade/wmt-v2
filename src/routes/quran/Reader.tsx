@@ -2,13 +2,13 @@ import { notLoaded } from '../../lib/loaded';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SegmentedControl, Sheet, Skeleton, Row, SubHeader, TextLink, useThemed } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useMyShareCards } from '../../lib/shareCards';
 import { useProfile } from '../../lib/you';
-import { writeQuran, type QuranProgress } from '../../lib/quran';
+import { writeQuran, type QuranProgress, readingWeeksKey } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, rememberBismillah, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
@@ -23,6 +23,8 @@ import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
 import { qpcFont } from './qpcFont';
 import { ReaderText } from './ReaderText';
+import { PageProblem } from './PageProblem';
+import { PageTurn } from './PageTurn';
 import { ReaderOpening } from './ReaderOpening';
 
 // G-15 speed: open the connections to the Mushaf fonts and the reader Worker as soon as the reader's
@@ -50,13 +52,15 @@ if (typeof window !== 'undefined' && window.location.pathname === '/grow/quran/r
 }
 
 /** G-15c: light, sepia or dark, remembered on this device (it suits the room more than the member). */
-export type ReaderTheme = 'light' | 'sepia' | 'dark';
+/** M-44: or, until they choose one, the app's own look: a dark page in Dusk, a light one otherwise. */
+export type ReaderTheme = 'auto' | 'light' | 'sepia' | 'dark';
 const THEME_KEY = 'wmt-reader-theme';
 function savedTheme(): ReaderTheme {
   try {
     const value = window.localStorage.getItem(THEME_KEY);
-    return value === 'sepia' || value === 'dark' ? value : 'light';
-  } catch { return 'light'; }
+    // 'light' was written for everyone who opened the reader before M-44, chosen or not, so it isn't a choice.
+    return value === 'sepia' || value === 'dark' ? value : value === 'paper' ? 'light' : 'auto';
+  } catch { return 'auto'; }
 }
 
 /** G-15c: keep the screen awake while the reader is open and visible (where the browser allows it). */
@@ -128,14 +132,22 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const [settingsOpen, setSettingsOpen] = useState(false);
   // G-15c: nothing but the page while reading; a tap on the page (or the top line's button) brings the controls back.
   const [immersive, setImmersive] = useState(false);
-  const [theme, setTheme] = useState<ReaderTheme>(savedTheme);
+  const [chosenTheme, setTheme] = useState<ReaderTheme>(savedTheme);
+  const look = useThemed();
+  const theme = chosenTheme !== 'auto' ? chosenTheme : look === 'dusk' ? 'dark' : 'light';
   useWakeLock();
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.readerTheme = theme;
-    try { window.localStorage.setItem(THEME_KEY, theme); } catch { /* private window: this visit only */ }
     return () => { delete root.dataset.readerTheme; };
   }, [theme]);
+  function chooseTheme(next: ReaderTheme) {
+    setTheme(next);
+    try {
+      if (next === 'auto') window.localStorage.removeItem(THEME_KEY);
+      else window.localStorage.setItem(THEME_KEY, next === 'light' ? 'paper' : next);
+    } catch { /* private window: this visit only */ }
+  }
   const toggleControls = () => setImmersive((on) => !on);
   // G-15c c2: listening for hifz. Each ayah N times, a range on a loop, a speed; pages turn by themselves.
   const [repeat, setRepeat] = useState(1);
@@ -190,7 +202,6 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const shownPages = offset + span;
   const awaitFacing = face !== null && !faceBefore && companion.isPending;
   const canTurnNext = !!reading.data && !awaitFacing && shownPages < maxPages;
-  const pageUnavailable = reading.error instanceof ReaderPageUnavailable;
   useEffect(() => {
     if (!reading.data || reading.data.page !== page || lastLoadedPage.current === page) return;
     lastLoadedPage.current = page;
@@ -401,11 +412,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         <span className={s.assistive}>Loading page…</span>
         {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
       </div>}
-      {reading.isError && <div role="status">
-        <p>{pageUnavailable ? 'This page isn’t available on the test server.' : 'Couldn’t open this page.'}</p>
-        {!pageUnavailable && <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>}
-        {' '}<TextLink to="/grow/quran">Log pages read elsewhere</TextLink>
-      </div>}
+      {reading.isError && <PageProblem read={reading} logTo="/grow/quran" />}
       {settings.mode === 'mushaf' && reading.data && (
         <div className={s.swipe} data-reading-paper="" data-spread={face !== null || undefined}
           onPointerDown={(event) => {
@@ -432,17 +439,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {/* UI audit finding 9: a Mushaf turns forward to the left. Next is on the left, Previous on the
           right, and a swipe to the right turns forward. */}
-      {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
-        <button type="button" className={s.turn} aria-label="Next page" disabled={!canTurnNext || locked} onClick={() => turn(1)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-          Next
-        </button>
-        <span className={s.pageOf}>Page {page} of 604</span>
-        <button type="button" className={s.turn} aria-label="Previous page" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>
-          Previous
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
-        </button>
-      </nav>}
+      {settings.mode === 'mushaf' && <PageTurn page={page} label="Mushaf pages"
+        onNext={canTurnNext && !locked ? () => turn(1) : null} onPrevious={offset !== minOffset && !locked ? () => turn(-1) : null} />}
       {settings.mode !== 'mushaf' && <div className={s.continue}>
         <Button variant="secondary" disabled={!canTurnNext || locked}
           onClick={() => turn(1)}>Continue to next page</Button>
@@ -467,9 +465,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </button>
             <span className={s.nowWhat}>{activeAyah ? 'Ayah ' + activeAyah : firstKey ? surahName(firstKey) : ''}</span>
           </span>
-        </>) : (
-          <p className={s.audioNote}>{reciters.isError ? 'Recitation is unavailable right now.' : reciter ? 'There’s no recitation for this page yet.' : 'Choose a reciter in Reading settings to listen.'}</p>
-        )}
+        </>) : reciters.isError || reciter
+          ? <p className={s.audioNote}>{reciters.isError ? 'Recitation is unavailable right now.' : 'There’s no recitation for this page yet.'}</p>
+          : <Row title="Choose a reciter" subline="To listen as you read" onClick={() => setSettingsOpen(true)} />}
         <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setActiveWord(null); setAudioError(true); }}
           onTimeUpdate={(event) => {
             // #99 follow-up 2: the word being recited, from the verse's segment timings.
@@ -521,8 +519,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
               {[0.75, 1, 1.25, 1.5].map((n) => <option key={n} value={n}>{n === 1 ? 'Normal' : n + '×'}</option>)}
             </select>}
           </Field>
-          <Field label="Theme">
-            {(id) => <select id={id} value={theme} onChange={(event) => setTheme(event.target.value as ReaderTheme)}>
+          <Field label="Theme" help="Match the app gives you a dark page when the app is dark. This phone remembers it.">
+            {(id) => <select id={id} value={chosenTheme} onChange={(event) => chooseTheme(event.target.value as ReaderTheme)}>
+              <option value="auto">Match the app</option>
               <option value="light">Light</option>
               <option value="sepia">Sepia</option>
               <option value="dark">Dark</option>
@@ -597,7 +596,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       </nav>}
       <div className={s.footer} hidden={immersive}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
-        {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume at page {start.page}</TextLink> : saveState === 'saved' ? <>
+        {browsing && initialPlace ? page !== start.page && <Row title={'Resume at page ' + start.page} to={initialPlace.trackedTo} />
+          // N-71: nothing was read on a page that didn't load.
+          : reading.isError && !reading.data ? null : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
         </> : <>
@@ -709,6 +710,7 @@ export function Component() {
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({ queryKey: ['quran', space, user] }),
+        cache.invalidateQueries({ queryKey: readingWeeksKey(space, user) }),
         ...(user ? [cache.invalidateQueries({ queryKey: myDayKey(space, user) })] : []),
       ]);
     }} />;

@@ -9,7 +9,11 @@ mkdir -p "$out"
 
 supabase db dump --linked --role-only -f "$out/roles.sql"
 supabase db dump --linked -f "$out/schema.sql"
-supabase db dump --linked --data-only --use-copy -f "$out/data.sql"
+# DUMP_APP_DATA_ONLY=1 (the pull-request dry run): skip the full data dump. That run restores app-data.sql alone, and the
+# full one doubled what each run read from staging (STAGING-DATA, #27, 23 Dec: about 1 GB a day, mostly these dry runs).
+if [ -z "${DUMP_APP_DATA_ONLY:-}" ]; then
+  supabase db dump --linked --data-only --use-copy -f "$out/data.sql"
+fi
 # The app's own data only (no Supabase Auth tables): what the scratch restore test loads, because
 # a scratch database's Auth version may differ from the project's (data.sql is for real restores).
 supabase db dump --linked --data-only --use-copy --schema public,private -f "$out/app-data.sql"
@@ -44,6 +48,8 @@ echo "Saved $(grep -c . "$out/cron-jobs.sql" || true) pg_cron job(s)."
   echo "project_ref=${PROJECT_REF:-unknown}"
   echo "git_sha=${GITHUB_SHA:-local}"
   echo "migrations=$(ls supabase/migrations | sed 's/_.*//' | tr '\n' ' ')"
-  for f in roles schema data app-data auth-triggers cron-jobs; do echo "${f}_bytes=$(wc -c < "$out/$f.sql" | tr -d ' ')"; done
+  for f in roles schema data app-data auth-triggers cron-jobs; do
+    [ -f "$out/$f.sql" ] && echo "${f}_bytes=$(wc -c < "$out/$f.sql" | tr -d ' ')"
+  done
 } > "$out/manifest.txt"
 cat "$out/manifest.txt"

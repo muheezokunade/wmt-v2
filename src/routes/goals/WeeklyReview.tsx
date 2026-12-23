@@ -1,7 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ButtonLink, GoalRing, ScreenSkeleton, SegmentedControl, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, FieldHelp, GoalRing, ScreenSkeleton, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { aimLine, saveWeeklyReview, useWeeklyReview, weekLabel, weekLine, weeklyReviewKey, type WeekGoal } from '../../lib/weeklyReview';
@@ -122,8 +122,12 @@ export function Component() {
             </ul>
             {r.open && (
               <>
-                <p className={s.empty}>An aim is for next week only. Your goal and its target can change at month end.</p>
-                <label className={s.label} htmlFor="wr-reflection">What will you do differently next week?</label>
+                <FieldHelp label={<p className={s.empty}>An aim is for next week only. Your goal and its target can change at month end.</p>} about="Keep it or set an aim"
+                  help="Keep it carries each goal into next week as it is. Set an aim picks how many days, 1 to 7, you'll aim for next week. Saving your review gives 25 XP, once a week. The review opens on Sunday." />
+                <div className={s.helpRow}>
+                  <FieldHelp label={<label className={`${s.label} ${s.inHelp}`} htmlFor="wr-reflection">What will you do differently next week?</label>}
+                    help="A line or two for yourself. Only you see it: not your family, your buddy or admins. Your month review shows it to you again." />
+                </div>
                 <textarea id="wr-reflection" className={s.input} rows={3} maxLength={500} value={reflection} onChange={(e) => setReflection(e.target.value)} />
                 <div className={s.reviewActions}>
                   <Button block disabled={busy} onClick={() => void save()}>

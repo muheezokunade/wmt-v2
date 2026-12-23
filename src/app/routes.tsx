@@ -5,7 +5,8 @@ import type { RouteTitle } from './routeTitle';
 import { devRoutes } from './devRoutes';
 import { storeRoutes } from './storeRoutes';
 
-import { Home, Info as WebsiteInfo, ManifestoPage } from '../routes/website/Website';
+// The website's pages load when one is opened: a member on Today never needs them.
+const website = () => import('../routes/website/Website');
 
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
@@ -13,12 +14,12 @@ const growTitle: RouteTitle = ({ section }) =>
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
 export const routes: RouteObject[] = [
-  { path: '/', Component: Home, errorElement: <RouteError /> },
+  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })), errorElement: <RouteError /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
-    path, Component: WebsiteInfo,
+    path, lazy: () => website().then((m) => ({ Component: m.Info })),
   })),
   // MAN-01: the manifesto on the website.
-  { path: '/manifesto', Component: ManifestoPage },
+  { path: '/manifesto', lazy: () => website().then((m) => ({ Component: m.ManifestoPage })) },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
   // EVENTS: every event is data (Admin › Events); Goal-Setting Night is the first.
@@ -75,6 +76,8 @@ export const routes: RouteObject[] = [
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
+          // UX-ADMIN (M-63): the admin home, what needs you first, then every admin page.
+          { handle: { title: "Admin" }, path: '/admin', lazy: () => import('../routes/admin/Home') },
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
           // EVENTS: create, edit, publish and close events; who registered.
           { handle: { title: "Events · Admin" }, path: '/admin/events', lazy: () => import('../routes/admin/Events') },

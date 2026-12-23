@@ -4,16 +4,17 @@ import { Button } from '../../components/ui';
 import { moveKey, moveMeOpen, moveOpenKey, moveState, requestMove, type MoveStatus } from '../../lib/move';
 import s from './You.module.css';
 
+// N-91 (Muheez's rule): members are never reminded of the old app, so none of this names it.
 const COPY: Record<Exclude<MoveStatus, 'none'>, string> = {
-  queued: "Moving you… This usually takes a few minutes. Keep using the old app until it's done.",
-  moving: "Moving you… This usually takes a few minutes. Keep using the old app until it's done.",
-  moved: 'You have moved. Your old account is now read-only.',
-  kept_on_old_app: "We couldn't move you yet, so nothing has changed. Keep using the old app; we've told the team.",
-  no_old_account: "We couldn't find an old-app account with this email. If you used another email there, report a problem below.",
+  queued: "Bringing your history… This usually takes a few minutes. Keep ticking where you usually do until it's done.",
+  moving: "Bringing your history… This usually takes a few minutes. Keep ticking where you usually do until it's done.",
+  moved: 'Your history is here. You tick here only now.',
+  kept_on_old_app: "We couldn't bring your history yet, so nothing has changed. Keep ticking where you usually do; we've told the team.",
+  no_old_account: "We couldn't find any history under this email. If you used another email before, report a problem below.",
 };
 
 /**
- * MG-04: "Move me to the new app", for WMT members still on the old app, once the team turns on the
+ * MG-04: "Bring your history with you" (N-91: no old/new app words), for WMT members still on the old app, once the team turns on the
  * move_me flag. One tap queues the move;
  * it goes through only if her totals match the old app's (MG-02), and then her old account is
  * read-only. Nothing here writes to the old app.
@@ -49,11 +50,10 @@ export function MoveMe({ spaceId, userId }: { spaceId: string; userId: string })
   const canAsk = status === 'none';
   return (
     <section className={s.section} aria-labelledby="move-h">
-      <h3 id="move-h">{status === 'moved' ? 'The old app' : 'Still on the old app?'}</h3>
+      <h3 id="move-h">{status === 'moved' ? 'Your history' : 'Bring your history with you'}</h3>
       {status === 'none' && (
         <p className={s.help}>
-          Move your goals, coins, belt and history here in one tap. Your old account then becomes read-only, so
-          there's only one place to tick.
+          Bring your goals, coins, belt and history into this account in one tap. After that, you tick here only.
         </p>
       )}
       {status !== 'none' && (
@@ -64,7 +64,7 @@ export function MoveMe({ spaceId, userId }: { spaceId: string; userId: string })
       {canAsk && (
         <div className={s.actions}>
           <Button disabled={busy} onClick={() => void move()}>
-            {busy ? 'Asking…' : 'Move me to the new app'}
+            {busy ? 'Asking…' : 'Bring my history'}
           </Button>
         </div>
       )}

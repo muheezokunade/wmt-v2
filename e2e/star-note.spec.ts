@@ -26,6 +26,9 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    const more = page.getByRole('button', { name: /^More options for your voice note/ });
+    await expect(more).toHaveCount(1);
+    await more.click();
     await expect(page.getByRole('button', { name: /^Star(red)? / })).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Star(red)? your voice note/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('Kept after 90 days, until you unstar or delete it.')).toBeVisible();

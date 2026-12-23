@@ -144,7 +144,7 @@ export function tomorrowOf(now: Date): Date {
 
 /** Can this goal (or a new one, goal undefined) for `month` be saved now, and when would it start? */
 export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | undefined): { allowed: boolean; starts: Date } {
-  const [y, m] = month.split('-').map(Number);
+  const [y = 1970, m = 1] = month.split('-').map(Number);
   const first = new Date(y ?? now.getFullYear(), (m ?? 1) - 1, 1);
   if (!goal) {
     const tomorrow = tomorrowOf(now);
@@ -284,7 +284,7 @@ export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' |
 
 // Reading ---------------------------------------------------------------------------------
 
-type TaskRow = Action & { id: string; goal_id: string; effective_from: string; effective_to: string | null };
+export type TaskRow = Action & { id: string; goal_id: string; series_id: string; effective_from: string; effective_to: string | null };
 
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
 
@@ -311,12 +311,45 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const { data: marked, error: markedError } = await db.rpc('my_excused_actions');
   if (markedError) throw markedError;
   const excusedIds = new Set(((marked ?? []) as Array<string | { my_excused_actions: string }>).map((m) => (typeof m === 'string' ? m : m.my_excused_actions)));
+  return goalsWithActions(goals as Array<Omit<Goal, 'actions'>>, (tasks ?? []) as TaskRow[], excusedIds);
+}
+
+/** The goals with their actions for the month, from the rows the database gave (the dev preview's ?moved uses it too). */
+export function goalsWithActions(goals: Array<Omit<Goal, 'actions'>>, tasks: TaskRow[], excusedIds: Set<string>): Goal[] {
   return goals.map((g) => ({
-    ...(g as Omit<Goal, 'actions'>),
-    actions: ((tasks ?? []) as TaskRow[])
-      .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, series_id: t.series_id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+    ...g,
+    actions: monthActions(tasks, g.id, g.month).map((t) => ({
+      id: t.id, series_id: t.series_id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must,
+      amount: t.amount ?? 1, target: t.target ?? null,
+      // MOVED-ACTIONS: my_excused_actions() only lists actions with no end date, so for one that ends with the month
+      // (a moved member's December) the mark isn't known here. Leave it unknown, so saving never sends "off" and clears it.
+      excused: t.effective_to === null || excusedIds.has(t.id) ? excusedIds.has(t.id) : undefined,
+      starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null,
+    })),
   }));
+}
+
+/** The last day of a month, from its first ('2026-12-01' → '2026-12-31'). */
+export function monthEnd(month: string): string {
+  const [y = 1970, m = 1] = month.split('-').map(Number);
+  return isoDate(new Date(y, m, 0));
+}
+
+/**
+ * MOVED-ACTIONS (23 Dec): a goal's actions for its month: each action's newest version (by series), if it has no end
+ * date or runs to the month's last day or later. The move gave moved members' December actions an end date of
+ * 31 December, so keeping only those with no end date showed none. An action replaced or deleted mid-month ends before
+ * the month does, so it stays hidden.
+ */
+export function monthActions<T extends { goal_id: string; series_id: string; effective_from: string; effective_to: string | null }>(rows: T[], goalId: string, month: string): T[] {
+  const last = monthEnd(month);
+  const newest = new Map<string, T>();
+  for (const t of rows) {
+    if (t.goal_id !== goalId || (t.effective_to !== null && t.effective_to < last)) continue;
+    const seen = newest.get(t.series_id);
+    if (!seen || t.effective_from >= seen.effective_from) newest.set(t.series_id, t);
+  }
+  return rows.filter((t) => newest.get(t.series_id) === t);
 }
 
 /** D-15 follow-up: ticks toward each goal this month (each ticked action counts 1, at once). */

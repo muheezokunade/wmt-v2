@@ -1,19 +1,26 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { useInactiveSpaces } from '../lib/deactivate';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { retrySlowReads } from '../lib/slowReads';
 import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
-import { PausedSpace } from '../routes/spaces/PausedSpace';
+import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
 import { useLookPrayers } from './useLookPrayers';
+
+// DEACTIVATE: few members ever see it, so it isn't in the first download.
+const InactiveMembership = lazy(() => import('../routes/auth/InactiveMembership').then((m) => ({ default: m.InactiveMembership })));
+
+// Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).
+const NoSpace = lazy(() => import('../routes/auth/NoSpace').then((m) => ({ default: m.NoSpace })));
+const PausedSpace = lazy(() => import('../routes/spaces/PausedSpace').then((m) => ({ default: m.PausedSpace })));
 
 /**
  * The five tabs are for signed-in members of a Space. Signed out: sign in, then come back here.
@@ -32,6 +39,7 @@ export function AppGate() {
   const profile = useProfile(userId);
   useLookPrayers(profile.data);
   const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
+  const inactive = useInactiveSpaces(userId, Boolean(spaces.data) && !space);
   const onboarding = useOnboarding(space?.id ?? 'none', space ? userId : null);
 
   useEffect(() => {
@@ -47,10 +55,19 @@ export function AppGate() {
     return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Waiting />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
-  if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <NoSpace />;
+  if (!space) {
+    // DEACTIVATE: say so, rather than ask for an invite link. If this can't be read, the usual screen shows.
+    if (inactive.isLoading) return <Waiting />;
+    const away = inactive.data?.find((x) => !addressSlug() || x.slug === addressSlug());
+    if (away && location.pathname === '/you/delete') return <main id="main"><RouteFocus /><Outlet /></main>;
+    if (away) return <Suspense fallback={<Waiting />}><InactiveMembership space={away} onRefresh={() => { void spaces.refetch(); void inactive.refetch(); }} /></Suspense>;
+  }
+  if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <Suspense fallback={<Waiting />}><NoSpace /></Suspense>;
   // MT-05: WMT has paused this Space. Nothing in it opens, and the database refuses anything sent to it.
   // Deleting an account stays open to everyone.
-  if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') return <PausedSpace space={space} others={spaces.data.filter((x) => x.id !== space.id)} onRefresh={() => void spaces.refetch()} />;
+  if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') {
+    return <Suspense fallback={<Waiting />}><PausedSpace space={space} others={spaces.data.filter((x) => x.id !== space.id)} onRefresh={() => void spaces.refetch()} /></Suspense>;
+  }
 
   const inWelcome = location.pathname.startsWith('/welcome');
   const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at;

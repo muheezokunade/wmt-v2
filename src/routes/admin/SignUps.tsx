@@ -19,7 +19,7 @@ export function Component() {
         {!mine && <p className={s.empty}>Only WMT’s owner can open or close sign-ups.</p>}
         {mine && state.isPending && <ScreenSkeleton label="Loading sign-ups" hero={false} rows={2} />}
         {mine && state.isError && state.data === undefined && (
-          <div role="alert"><p className={s.empty}>We couldn’t check whether sign-ups are open. Check your connection.</p><Button onClick={() => void state.refetch()}>Try again</Button></div>
+          <div role="alert"><p className={s.empty}>We couldn’t check whether sign-ups are open. Check your connection and try again.</p><Button onClick={() => void state.refetch()}>Try again</Button></div>
         )}
         {mine && state.data !== undefined && (
           <SignUps open={state.data} change={async (open) => { queryClient.setQueryData(signUpsKey, await setSignUpsOpen(open)); }} />

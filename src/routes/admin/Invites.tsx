@@ -2,6 +2,7 @@ import { useSpace } from '../../app/space';
 import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { FRIEND_STATUS, useAdminFriends } from '../../lib/friends';
 import s from '../you/InviteFriend.module.css';
+import v from './Invites.module.css';
 
 const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(new Date(at));
 
@@ -19,38 +20,39 @@ export function Component() {
         {isAdmin && list.isPending && <ScreenSkeleton label="Loading invites" hero={false} rows={3} />}
         {isAdmin && list.isError && !data && (
           <>
-            <p role="alert">We couldn’t load the invites. Check your connection.</p>
+            <p role="alert">We couldn’t load the invites. Check your connection and try again.</p>
             <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button>
           </>
         )}
         {data && (
           <>
-            <h2 className={s.h2}>Members who joined with a friend’s link</h2>
+            {/* P-46: shorter headings that don't leave a word alone on a phone. */}
+            <h2 className={s.h2}>Joined with an invite link</h2>
             {data.invites.length === 0 && <p className={s.muted}>None yet.</p>}
             {data.invites.length > 0 && (
-              <ul className={s.friends}>
+              <ul className={`${s.friends} ${v.list}`}>
                 {data.invites.map((i) => (
                   <li key={i.id}>
                     <span className={s.friendText}>
                       <span className={s.friendName}>{i.friend}</span>
                       <span className={s.friendLine}>Invited by {i.inviter} · joined {dayOf(i.joined_at)}</span>
                     </span>
-                    <span className={`${s.status} ${i.status === 'paid' ? s.paid : ''}`}>
+                    <span className={`${s.status} ${v[i.status]}`}>
                       {FRIEND_STATUS[i.status]}{i.coins ? ` · +${i.coins} coins` : ''}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            <h2 className={s.h2}>Website sign-ups with a friend’s code</h2>
+            <h2 className={s.h2}>Website sign-ups with an invite</h2>
             {data.registrations.length === 0 && <p className={s.muted}>None yet.</p>}
             {data.registrations.length > 0 && (
-              <ul className={s.friends}>
+              <ul className={`${s.friends} ${v.list}`}>
                 {data.registrations.map((r, n) => (
                   <li key={`${r.first_name}-${r.created_at}-${n}`}>
                     <span className={s.friendText}>
                       <span className={s.friendName}>{r.first_name}</span>
-                      <span className={s.friendLine}>Invited by {r.inviter} · {r.season} · {dayOf(r.created_at)}</span>
+                      <span className={s.friendLine}>Invited by {r.inviter} · signed up for {r.season} on {dayOf(r.created_at)}</span>
                     </span>
                   </li>
                 ))}

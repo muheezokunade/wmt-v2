@@ -16,9 +16,9 @@ for (const t of TIMES) {
   test(`FIRST-NIGHT: a new member's Today at ${t.name}`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await page.goto(`/dev/today?new&nocity&date=${t.day}&at=${t.at}`);
-    await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
-    await expect(page.getByText(/Your result comes in a few minutes/)).toHaveCount(0);
-    await expect(page.getByText(/· Locked/)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toBeVisible();
+    await expect(page.getByText(/your result comes in a few minutes/i)).toHaveCount(0);
+    await expect(page.getByText(/Ticking closed/)).toHaveCount(0);
     await expect(page.getByText('actions tomorrow')).toBeVisible();
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -29,6 +29,6 @@ for (const t of TIMES) {
 test('FIRST-NIGHT: an existing member with no actions, after the lock: tomorrow, but no welcome', async ({ page }) => {
   await page.goto('/dev/today?new=quiet&nocity&date=2026-12-30&at=23:20');
   await expect(page.getByText('actions tomorrow')).toBeVisible();
-  await expect(page.getByText(/Your first day starts tomorrow/)).toHaveCount(0);
-  await expect(page.getByText(/Your result comes in a few minutes/)).toHaveCount(0);
+  await expect(page.getByText(/You start tomorrow/)).toHaveCount(0);
+  await expect(page.getByText(/your result comes in a few minutes/i)).toHaveCount(0);
 });

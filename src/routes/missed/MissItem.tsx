@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
@@ -55,7 +56,7 @@ function SentNote({ fileId }: { fileId: string }) {
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
     <div role="alert">
-      <p className={s.error}>Couldn&apos;t load the voice note. Check your connection and try again.</p>
+      <p className={s.error}>We couldn&apos;t load the voice note. Check your connection and try again.</p>
       <Button variant="secondary" disabled={link.isFetching} onClick={() => void link.refetch()}>Try again</Button>
     </div>
   );
@@ -97,7 +98,7 @@ export function Component() {
           : item.isSuccess ? <p className={s.body}>This item wasn&apos;t found. It may have been dealt with already.</p>
             : <div className={s.body}>
                 {/* Failed, or waiting for a connection. Not "dealt with": it may still be due. */}
-                <p role="alert">Couldn&apos;t load this item. It may still be due. Check your connection and try again.</p>
+                <p role="alert">We couldn&apos;t load this item. It may still be due. Check your connection and try again.</p>
                 <Button variant="secondary" disabled={item.isFetching} onClick={() => void item.refetch()}>Try again</Button>
               </div>}
       </>
@@ -286,6 +287,8 @@ export function Component() {
               {short ? `It costs ${cost} coins. You have ${coins}.`
                 : `Coins you've earned can clear this instead.${coins !== undefined ? ` You have ${coins.toLocaleString('en-GB')}.` : ''}`}
             </p>
+            {/* N-24: the two prices side by side, as the rules set them, so neither is a surprise. */}
+            <p className={s.help}>Your own voice note costs {BAIL_COST.reflection_note} coins and the donation {BAIL_COST.donation}, as in the rules. A buddy&apos;s note can&apos;t be cleared with coins.</p>
             <Button variant="secondary" block disabled={busy || short} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>
