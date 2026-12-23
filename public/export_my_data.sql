@@ -19,6 +19,7 @@
 --   20270221900000_pause_requests.sql
 --   20270222000000_action_requests.sql
 --   20270222060000_undo_missed_day.sql
+--   20270222166000_deactivate_member.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -57,6 +58,7 @@ begin
       ('pauses',                'user_id = $1'),
       ('excused_periods',       'user_id = $1'),
       ('pause_requests',        'user_id = $1'),
+      ('member_deactivations',  'user_id = $1'),
       ('action_requests',       'user_id = $1'),
       ('pardon_requests',       'member_id = $1'),         -- pardons for the member's own days
       ('pardon_votes',          'reviewer_id = $1'),       -- votes the member cast
