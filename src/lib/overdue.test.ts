@@ -61,12 +61,13 @@ describe('OVERDUE-UX: the card names the item and its due time', () => {
 
 describe('OVERDUE-UX: the notice after a refused tick names the item', () => {
   it('names it', () => {
-    expect(blockedNotice([item()])).toBe("A tick wasn't saved: your voice note for Thu 17 Dec is overdue. Ticking is paused until it's done.");
-    expect(blockedNotice([fee()])).toBe("A tick wasn't saved: ticking is paused until your membership fee is renewed.");
-    expect(blockedNotice([fee({ after_trial: true })])).toBe("A tick wasn't saved: ticking is paused until your membership fee is paid.");
+    expect(blockedNotice([item()])).toBe("A tick is waiting. Do your voice note for Thu 17 Dec before ticking closes, and it will count.");
+    expect(blockedNotice([item({ kind: 'donation' })])).toBe('A tick is waiting. Upload your donation proof for Thu 17 Dec before ticking closes, and it will count.');
+    expect(blockedNotice([fee()])).toBe("A tick is waiting. Renew your membership before ticking closes, and it will count.");
+    expect(blockedNotice([fee({ after_trial: true })])).toBe("A tick is waiting. Pay for your membership before ticking closes, and it will count.");
   });
 
   it('if it can’t be read, still says why', () => {
-    expect(blockedNotice([])).toBe("A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed).");
+    expect(blockedNotice([])).toBe("A tick is waiting. Do what's overdue, or renew your membership, before ticking closes, and it will count.");
   });
 });

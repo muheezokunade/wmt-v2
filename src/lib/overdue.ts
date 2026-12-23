@@ -101,10 +101,11 @@ export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: 
   };
 }
 
-/** The notice after a refused tick: it names what refused it. */
+/** The notice after a tick that has to wait (OFFLINE-REFUSED: it's kept, and sent once ticking opens): it names why. */
 export function blockedNotice(items: OverdueItem[]): string {
   const item = items[0];
-  if (!item) return "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed).";
-  if (item.kind === 'membership_fee') return `A tick wasn't saved: ticking is paused until ${overdueName(item)} is ${item.after_trial ? 'paid' : 'renewed'}.`;
-  return `A tick wasn't saved: ${overdueName(item)} is overdue. Ticking is paused until it's done.`;
+  const wait = 'A tick is waiting.';
+  if (!item) return `${wait} Do what's overdue, or renew your membership, before ticking closes, and it will count.`;
+  const todo = item.kind === 'membership_fee' ? `${item.after_trial ? 'Pay for' : 'Renew'} your membership` : `${item.kind === 'donation' ? 'Upload' : 'Do'} ${overdueName(item)}`;
+  return `${wait} ${todo} before ticking closes, and it will count.`;
 }

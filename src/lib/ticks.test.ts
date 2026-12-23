@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushTicks, pendingFor, queueTick } from './ticks';
+import { anyWaiting, flushTicks, pendingFor, queueTick } from './ticks';
 
 const rpc = vi.fn();
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
@@ -80,5 +80,52 @@ describe('the tick queue (D-02)', () => {
     });
     expect(seen).toEqual([['a', true, 1]]);
     expect(pendingFor('u', '2027-03-10').size).toBe(0);
+  });
+
+  // OFFLINE-REFUSED: ticking is paused while something is overdue. A tick made offline that arrives then used to be dropped.
+  const paused = { error: { message: 'ticking_blocked' } };
+  it('OFFLINE-REFUSED: a tick refused while ticking is paused waits, isn\'t shown as done, and is said once', async () => {
+    rpc.mockResolvedValue(paused);
+    const { tick } = queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true, spaceId: 's' });
+    expect((await flushTicks('u')).refused.map((r) => r.reason)).toEqual(['ticking_blocked']);
+    expect(anyWaiting('u'), 'still on the phone').toBe(true);
+    expect(pendingFor('u', '2027-03-10').size, 'not shown as done').toBe(0);
+    expect(await flushTicks('u')).toEqual({ sent: 0, refused: [], offline: false });
+    rpc.mockResolvedValue({ error: null });
+    expect((await flushTicks('u')).sent, 'ticking has opened again').toBe(1);
+    expect(rpc.mock.calls.map((c) => c[1].p_mutation)).toEqual([tick.id, tick.id, tick.id]);
+    expect(rpc.mock.lastCall?.[1].p_ticked_at, 'the time it was made').toBe(tick.tickedAt);
+    expect(anyWaiting('u')).toBe(false);
+  });
+
+  it('OFFLINE-REFUSED: if the day has locked by the time ticking opens, it\'s dropped and the member is told', async () => {
+    rpc.mockResolvedValueOnce(paused).mockResolvedValueOnce({ error: { message: 'day_locked' } });
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true, spaceId: 's' });
+    await flushTicks('u');
+    expect((await flushTicks('u')).refused.map((r) => r.reason)).toEqual(['day_locked']);
+    expect(anyWaiting('u')).toBe(false);
+  });
+
+  it('OFFLINE-REFUSED: one held tick asks for all of its group, and another group\'s aren\'t kept back', async () => {
+    rpc.mockResolvedValue(paused);
+    const at = Date.now();
+    ['a', 'b', 'c'].forEach((taskId, i) => queueTick({ userId: 'u', taskId, day: '2027-03-10', done: true, spaceId: 's' }, new Date(at + i)));
+    queueTick({ userId: 'u', taskId: 'z', day: '2027-03-10', done: true, spaceId: 'other' }, new Date(at + 9));
+    await flushTicks('u');
+    rpc.mockClear();
+    rpc.mockImplementation((_fn: string, args: { p_task: string }) => Promise.resolve(args.p_task === 'z' ? { error: null } : paused));
+    expect((await flushTicks('u')).sent).toBe(1);
+    expect(rpc.mock.calls.map((c) => c[1].p_task)).toEqual(['a', 'z']);
+  });
+
+  it('OFFLINE-REFUSED: a phone with no room holds it in memory', async () => {
+    rpc.mockResolvedValue(paused);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true, spaceId: 's' });
+    await flushTicks('u');
+    expect(pendingFor('u', '2027-03-10').size).toBe(0);
+    rpc.mockResolvedValue({ error: null });
+    expect((await flushTicks('u')).sent).toBe(1);
+    full.mockRestore();
   });
 });

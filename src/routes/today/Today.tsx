@@ -399,7 +399,7 @@ export function Component() {
   function tick(taskId: string, isDone: boolean) {
     if (!userId || !data || locked || blocked) return;
     setNotice(null);
-    queueTick({ userId, taskId, day: data.day, done: !isDone });
+    queueTick({ userId, taskId, day: data.day, done: !isDone, spaceId: space.id });
     setVersion((v) => v + 1);
     void flush();
   }
