@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, Sheet } from '../../components/ui';
 import { adminName, createFamily, familyMessage, familyTitle, type Family, type FamilyMember } from '../../lib/families';
-import { FAMILY_SIZE, mixed, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, waiting, type Who } from '../../lib/placeTogether';
+import { FAMILY_SIZE, mixed, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, unpairedAfter, waiting, type Who } from '../../lib/placeTogether';
 import s from './Admin.module.css';
 
 const NEW = 'new';
@@ -52,7 +52,15 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   const count = (g: Who) => waiting(members, g).length;
   const unnamed = into === NEW && name.trim().length < 2;
   const over = chosen.length - room;
-  const both = mixed(members.filter((m) => chosen.includes(m.userId)));
+  const joining = members.filter((m) => chosen.includes(m.userId));
+  const both = mixed(joining);
+  // Ticked under another of the three filters: still going in, so it says they're there.
+  const hidden = joining.filter((m) => !shown.includes(m)).length;
+  const alone = joining.length ? unpairedAfter(family, joining) : 0;
+  const said = [
+    (both || hidden > 0) && `You’ve chosen ${both ?? people(chosen.length)}${hidden ? `, and ${hidden} of them ${hidden === 1 ? 'isn’t' : 'aren’t'} shown in this list` : ''}.`,
+    alone > 0 && `${alone} in ${family ? familyTitle(family.name) : 'the family'} will have no buddy yet.`,
+  ].filter(Boolean).join(' ');
 
   async function reload(): Promise<Data | undefined> {
     await Promise.all([
@@ -128,7 +136,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
             </Button>
             {chosen.length > 0 && <Button variant="secondary" disabled={busy} onClick={() => setPicked([])}>Clear</Button>}
           </div>
-          <ul className={`${s.pickList} ${s.pickLong}`} aria-label="Members with no family yet">
+          <ul className={s.pickList} aria-label="Members with no family yet">
             {shown.map((m) => (
               <li key={m.userId}>
                 <label className={s.check}>
@@ -140,10 +148,10 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
               </li>
             ))}
           </ul>
-          <div className={s.pickFoot}>
+          <div className={s.pickFoot} data-foot>
             {problem && <p className={s.errors} role="alert">{problem}</p>}
-            {over > 0 && <p className={s.hint} role="status">{family ? familyTitle(family.name) : 'A family'} has room for {room}. Untick {over} to go on.</p>}
-            {both && <p className={s.hint} role="status">You’ve chosen {both}.</p>}
+            {over > 0 && <p role="status">{family ? familyTitle(family.name) : 'A family'} has room for {room}. Untick {over} to go on.{hidden > 0 ? ` ${hidden} of those you chose ${hidden === 1 ? 'isn’t' : 'aren’t'} shown in this list.` : ''}</p>}
+            {said && over <= 0 && <p className={s.hint} role="status">{said}</p>}
             <Button block disabled={busy || chosen.length === 0 || unnamed || over > 0} onClick={() => void place()}>
               {step ?? (chosen.length === 0 ? 'Choose who to place' : unnamed ? 'Name the new family' : `Place ${people(chosen.length)} in ${family ? familyTitle(family.name) : familyTitle(name)}`)}
             </Button>
@@ -187,9 +195,19 @@ function PairSuggestions({ family, note, more, onPair, onBack, onClose }: {
           </ul>
         </>
       )}
-      {left.length > 0 && <p className={s.hint}>No buddy yet: {left.map((m) => adminName(m)).join(', ')}. There’s nobody else here to pair {left.length === 1 ? 'them' : 'each of them'} with.</p>}
+      {left.length > 0 && (
+        <>
+          <p className={s.pickHead} id="no-buddy">No buddy yet</p>
+          <ul className={s.pickList} aria-labelledby="no-buddy">
+            {left.map((m) => (
+              <li key={m.userId} className={s.pairRow}><span>{adminName(m)}</span><span className={s.muted}>{m.gender ? `No other ${m.gender} yet` : 'Brother or sister not set'}</span></li>
+            ))}
+          </ul>
+          {left.some((m) => !m.gender) && <p className={s.hint}>Set Brother or Sister on their page in Members. Then you can pair them on the family’s card.</p>}
+        </>
+      )}
       {problem && <p className={s.errors} role="alert">{problem}</p>}
-      <div className={s.pickFoot}>
+      <div className={s.pickFoot} data-foot>
         {pairs.length > 0 && <Button block disabled={step !== null} onClick={() => void pair()}>{step ?? `Make ${pairs.length === 1 ? 'this pair' : `these ${pairs.length} pairs`}`}</Button>}
         {next}
       </div>

@@ -13,11 +13,17 @@ export const waiting = (members: FamilyMember[], who: Who) => members
 /** The next ones waiting, up to `room`. The people who run the group are left for the admin to choose. */
 export const nextOnes = (members: FamilyMember[], who: Who, room: number) => waiting(members, who).filter((m) => !m.runs).slice(0, room).map((m) => m.userId);
 
+/** How many in the family would still have no buddy once these are in it and everyone who can be paired is. */
+export const unpairedAfter = (family: Family | undefined, joining: FamilyMember[]) =>
+  suggestPairs({ id: '', name: '', pairs: [], ...family, members: [...(family?.members ?? []), ...joining] }).left.length;
+
 /** "7 sisters and 3 brothers", when both are chosen: families are often kept to one, and Everyone is what the list opens on. */
 export function mixed(members: FamilyMember[]): string | null {
   const count = (g: 'sister' | 'brother') => { const n = members.filter((m) => m.gender === g).length; return n ? `${n} ${g}${n === 1 ? '' : 's'}` : null; };
   const [sisters, brothers] = [count('sister'), count('brother')];
-  return sisters && brothers ? `${sisters} and ${brothers}` : null;
+  if (!sisters || !brothers) return null;
+  const unset = members.filter((m) => !m.gender).length;
+  return unset ? `${sisters}, ${brothers} and ${unset} not set` : `${sisters} and ${brothers}`;
 }
 
 /** Buddies for everyone in the family without one: sisters with sisters, brothers with brothers. Only a suggestion. */
