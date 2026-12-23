@@ -73,7 +73,7 @@ jobs:
       - name: The base's migrations, then this PR's in one session
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/migration/pending-one-session.sh "$BASE"
+        run: bash scripts/ci/pending-one-session.sh "$BASE"
 
   staging-dry-run:
     name: Dry run against staging
