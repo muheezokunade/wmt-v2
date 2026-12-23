@@ -26,6 +26,10 @@ on:
         description: "Branch or commit whose supabase/migrations are rehearsed (production: the full 40-character commit)"
         type: string
         default: c4-launch
+      night:
+        description: "The night the scheduled jobs run at on the copy, e.g. 2026-12-24 23:15+01 (empty: the next 23:15 in Lagos)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -52,6 +56,7 @@ jobs:
     env:
       TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
       UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.updates || 'c4-launch' }}
+      REHEARSAL_NIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.night || '' }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

@@ -184,11 +184,19 @@ join -a1 -a2 -e '-' -o '0,1.2,2.2' <(sort "$work/before.txt") <(sort "$work/afte
 psql "$APP_URL" -XAt -F $'\t' -v ON_ERROR_STOP=1 -c "select jobname, command from cron.job where active order by jobid" \
   > "$work/jobs.tsv" 2>/dev/null || { echo 'Could not read the scheduled jobs.'; exit 1; }
 if [ ! -s "$work/jobs.tsv" ]; then echo; echo 'No scheduled jobs on the copy.'; exit 0; fi
+# The night they'd run on: REHEARSAL_NIGHT, or the next 23:15 in Lagos, through the app's own clock (private.rules_now
+# reads wmt.test_now), so the day closes and its notices are queued as on the real night.
+night=$(psql "$APP_URL" -XAt -v ON_ERROR_STOP=1 -c "
+  select coalesce(nullif('${REHEARSAL_NIGHT:-}', '')::timestamptz,
+    (select case when t > now() then t else t + interval '1 day' end
+       from (select (date_trunc('day', now() at time zone 'Africa/Lagos') + interval '23 hours 15 minutes') at time zone 'Africa/Lagos' as t) x))" 2>/dev/null) ||
+  { echo 'Could not work out the night.'; exit 1; }
 : > "$work/jobmarks.txt"
 {
   echo '\set ON_ERROR_STOP off'
   echo '\set VERBOSITY sqlstate'
   echo 'set client_min_messages = error;'
+  echo "set wmt.test_now = '$night';"
   i=0
   while IFS=$'\t' read -r job command; do
     i=$((i + 1))
@@ -199,7 +207,7 @@ if [ ! -s "$work/jobs.tsv" ]; then echo; echo 'No scheduled jobs on the copy.'; 
     echo 'begin;'
     echo 'create temp table rehearsal_before on commit drop as select relid, n_tup_ins, n_tup_upd, n_tup_del from pg_stat_xact_all_tables;'
     echo "create temp table rehearsal_notes on commit drop as select kind, split_part(coalesce(dedupe_key, ''), ':', 1) as prefix, count(*) as n from public.notifications group by 1, 2;"
-    echo 'select extract(epoch from clock_timestamp()) as t0 \gset'
+    echo 'select extract(epoch from clock_timestamp()) as t0, (select coalesce(max(id), 0) from private.job_runs) as runs0 \gset'
     echo "\\i $work/job-$i.sql"
     echo '\if :ERROR'
     echo '  rollback;'
@@ -222,13 +230,15 @@ if [ ! -s "$work/jobs.tsv" ]; then echo; echo 'No scheduled jobs on the copy.'; 
     echo '  commit;'
     echo "  \\o | cat >> $work/jobmarks.txt"
     echo "  select 'DONE ' || '$job' || ' ' || round((extract(epoch from clock_timestamp()) - :t0)::numeric, 2);"
+    # run_job catches a job's error and records it, so a failed job looks like it went through. Its record says.
+    echo "  select 'RECORDED ' || '$job' || ' ' || coalesce(error_code, '?') from private.job_runs where id > :runs0 and not ok;"
     echo '  \o'
     echo '\endif'
   done < "$work/jobs.tsv"
 } > "$work/jobs.sql"
 psql "$APP_URL" -X -q -A -t -f "$work/jobs.sql" >"$work/jobs.log" 2>&1 || true
 echo
-echo '**The first night, on the copy:** each scheduled job once, in the order the jobs were made.'
+echo "**The first night, on the copy, at $night by the app's clock:** each scheduled job once, in the order the jobs were made."
 echo
 echo '| Job | Seconds | Rows changed (table +inserted ~updated -deleted) | Notifications queued (kind/dedupe prefix count) |'
 echo '|---|---|---|---|'
@@ -236,12 +246,14 @@ awk '
   $1 == "START" { order[++k] = $2 }
   $1 == "DONE" { secs[$2] = $3 }
   $1 == "FAILED" { secs[$2] = "failed: " $3; bad = 1 }
+  $1 == "RECORDED" { failed[$2] = $3 }
   $1 == "CHANGED" { changed[$2] = changed[$2] (changed[$2] ? ", " : "") $3 " " $4 " " $5 " " $6 }
   $1 == "NOTES" { notes[$2] = notes[$2] (notes[$2] ? ", " : "") $3 " " $4 }
   END {
     for (i = 1; i <= k; i++) {
       j = order[i]
-      printf "| %s | %s | %s | %s |\n", j, (j in secs) ? secs[j] : "stopped", (changed[j] ? changed[j] : "none"), (notes[j] ? notes[j] : "none")
+      t = (j in secs) ? secs[j] : "stopped"; if (j in failed) t = t " (**its own error: " failed[j] "**)"
+      printf "| %s | %s | %s | %s |\n", j, t, (changed[j] ? changed[j] : "none"), (notes[j] ? notes[j] : "none")
     }
   }' "$work/jobmarks.txt"
 exit 0
