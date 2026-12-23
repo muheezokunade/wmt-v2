@@ -428,6 +428,7 @@ export type GoalFailure =
   | 'already_there'
   | 'no_days_left'
   | 'invalid'
+  | 'space_paused'
   | 'network';
 
 export class GoalError extends Error {
@@ -440,7 +441,7 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left'] as const).find((r) =>
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left', 'space_paused'] as const).find((r) =>
     error.message.includes(r),
   );
   if (known) return new GoalError(known);

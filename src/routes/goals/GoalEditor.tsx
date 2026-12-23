@@ -61,6 +61,7 @@ const WHY: Record<string, string> = {
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
   not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
+  space_paused: 'This group is closed or paused, so nothing can change until it opens again.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
   already_there: 'That action is already on this goal.',

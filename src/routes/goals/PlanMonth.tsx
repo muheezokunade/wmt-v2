@@ -76,6 +76,8 @@ export function Component() {
           ? 'No connection. Check your internet and try again.'
           : err instanceof GoalError && err.reason === 'edit_window_closed'
             ? windowSentence(goalWindow(new Date()))
+            : err instanceof GoalError && err.reason === 'space_paused'
+            ? 'This group is closed or paused, so nothing can change until it opens again.'
             : 'Something went wrong on our side. Please try again.',
       );
       setBusy(false);
