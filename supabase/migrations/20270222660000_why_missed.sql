@@ -8,7 +8,7 @@
 do $$
 declare
   c_day constant text := $o$'yesterday', (select jsonb_build_object('status', r.status, 'pct', r.pct) from$o$;
-  c_admin constant text := $o$'pct', r.pct, 'blocked', r.blocked$o$;
+  c_admin constant text := $o$'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed,$o$;
   def text;
 begin
   def := pg_get_functiondef('public.my_day(uuid)'::regprocedure);
@@ -17,5 +17,5 @@ begin
 
   def := pg_get_functiondef('public.missed_days_for_admin(uuid)'::regprocedure);
   if length(def) - length(replace(def, c_admin, '')) <> length(c_admin) then raise exception 'WHY-MISSED: missed_days_for_admin has changed; update this migration'; end if;
-  execute replace(def, c_admin, $n$'pct', r.pct, 'reason', private.missed_reason(r), 'blocked', r.blocked$n$);
+  execute replace(def, c_admin, c_admin || $n$ 'reason', private.missed_reason(r),$n$);
 end $$;
