@@ -59,7 +59,7 @@ async function decide(env: Env, token: unknown, action: 'join' | 'event', addres
   } catch {
     return 'unchecked';
   }
-  if (!response.ok) return 'unchecked';
+  // The codes are read whatever the status: a refused key must be heard even if Cloudflare ever sends it with a 4xx.
   const result = (await response.json().catch(() => null)) as { success?: unknown; hostname?: unknown; action?: unknown; 'error-codes'?: unknown } | null;
   if (!result) return 'unchecked';
   const codes = Array.isArray(result['error-codes']) ? result['error-codes'].filter((c): c is string => typeof c === 'string') : [];
@@ -72,7 +72,7 @@ async function decide(env: Env, token: unknown, action: 'join' | 'event', addres
     });
     return 'unchecked';
   }
-  // Cloudflare's own fault, not the browser's: treat like an outage.
-  if (codes.includes('internal-error')) return 'unchecked';
+  // Cloudflare's own fault, not the browser's (or an answer that isn't a verdict): treat like an outage.
+  if (!response.ok || codes.includes('internal-error')) return 'unchecked';
   return result.success === true && ourHost(env, result.hostname) && result.action === action ? 'pass' : 'fail';
 }
