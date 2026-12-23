@@ -470,6 +470,8 @@ textarea.input,
 /* The pinned Save bar is a 48px button with 12px above and below it (plus the phone's home strip),
    so the last action row and the window card always scroll clear of it (Reviewer, #615 fix 4). */
 .editorBody { padding-bottom: calc(var(--button-h, 48px) + 24px + env(safe-area-inset-bottom, 0px) + 16px); }
+/* A field reached with Tab stops above the pinned Save bar, not under it. */
+.editorBody :is(input, textarea, select, button, a) { scroll-margin-bottom: 120px; }
 .capsLabel {
   display: block;
   margin: 26px 0 8px;
