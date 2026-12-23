@@ -84,6 +84,15 @@ export function useMyTomorrow(spaceId: string, userId: string | null, enabled: b
   });
 }
 
+/** DAY-ONE: what stands in place of "0 of 7 days on track" for a member whose first day hasn't come. Null once it has. */
+export function useBeforeDayOne(spaceId: string, userId: string | null, day: MyDay | undefined): string | null {
+  const nothing = Boolean(day && !day.tasks.length && !day.day_off);
+  const tomorrow = useMyTomorrow(spaceId, userId, nothing && !day?.rules_first).data;
+  if (!nothing) return null;
+  if (day?.rules_first) return 'Starts after you accept the rules';
+  return tomorrow?.first_day && tomorrow.tasks.length ? 'Your first day is tomorrow' : null;
+}
+
 /** Rough hours for actions tied to a prayer or part of the day, until prayer times come (G-17). */
 const ANCHOR_HOUR: Record<Anchor, number> = {
   after_fajr: 5.6,
