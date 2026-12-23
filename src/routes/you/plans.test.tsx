@@ -50,7 +50,7 @@ describe('PLANS-01: choosing a plan at the first payment', () => {
     vi.mocked(membership.openPopup).mockResolvedValue('closed');
     open(TRIAL, { first_payment: true });
     await user.click(await screen.findByRole('radio', { name: /12 months/ }));
-    expect(screen.getByText(/^Pay ₦50,000 today and your 12 months start today and run to .* can’t be refunded if you leave early\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Pay ₦50,000 today and your 12 months start on .* and run to .* can’t be refunded if you leave early\.$/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pay ₦50,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id, fetch, '/v1/checkout', 'plan-12');
   });

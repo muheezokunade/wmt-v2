@@ -407,7 +407,8 @@ export function Component() {
                     {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>
                   {quote.in_trial ? (
-                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
+                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.
+                      {quote.status === 'active' && ' What you’ve already paid isn’t refunded.'}</p>
                   ) : longExit ? (
                     // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
                     <p className={s.help}>

@@ -82,7 +82,7 @@ select is((public.membership_plans('91a00000-0000-4000-8000-000000000001') ->> '
   'PLANS-01: in her trial, her first payment is still to come');
 reset role;
 
--- A's first payment, after the trial: 12 months.
+-- A's first payment, two days before the trial ends: 12 months.
 insert into plans_t values ('a', public.begin_membership_payment('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a1',
   'plans-a@example.test', pg_temp.plan_of(12)));
 select is((select (v ->> 'amount_kobo')::bigint from plans_t where k = 'a'), 5000000::bigint, 'PLANS-01: the 12-month plan costs N50,000');
@@ -91,8 +91,8 @@ select is((select plan_id from public.payments where reference = (select v ->> '
 select throws_ok($$ select public.begin_membership_payment('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a1',
   'plans-a@example.test', '91a00000-0000-4000-8000-0000000000ff') $$, '22023', 'bad_plan', 'PLANS-01: a plan that isn''t this Space''s is refused');
 select is(pg_temp.paid((select v ->> 'reference' from plans_t where k = 'a'), 5000000, now()), 'applied', 'PLANS-01: Paystack confirms it');
-select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000a1'), now() + interval '12 months',
-  'PLANS-01: 12 months paid, from the day she paid');
+select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000a1'), now() + interval '2 days' + interval '12 months',
+  'PLANS-01: 12 months paid, from the end of her free days');
 select is((select plan_id from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000a1'), pg_temp.plan_of(12),
   'PLANS-01: and she is on the 12-month plan');
 select is((select period_end - period_start from public.invoices where id = (select invoice_id from public.payments
@@ -108,9 +108,9 @@ select is((select (q ->> 'amount_kobo')::bigint || '/' || (q ->> 'voice_notes') 
 select pg_temp.as_user('91a00000-0000-4000-8000-0000000000a1');
 select lives_ok($$ select public.cancel_membership('91a00000-0000-4000-8000-000000000001', 0) $$, 'PLANS-01: she cancels, owing nothing');
 reset role;
-select is((select status::text || '/' || (current_period_end = now() + interval '12 months')::text from public.subscriptions
+select is((select status::text || '/' || (current_period_end = now() + interval '2 days' + interval '12 months')::text from public.subscriptions
             where user_id = '91a00000-0000-4000-8000-0000000000a1'), 'cancelled/true', 'PLANS-01: and keeps access to the end of her 12 months');
-select is((select amount_kobo || '/' || (access_until = now() + interval '12 months')::text from public.membership_exits
+select is((select amount_kobo || '/' || (access_until = now() + interval '2 days' + interval '12 months')::text from public.membership_exits
             where user_id = '91a00000-0000-4000-8000-0000000000a1'), '0/true', 'PLANS-01: her exit is recorded with nothing owed');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id
             where p.user_id = '91a00000-0000-4000-8000-0000000000a1'), 0, 'PLANS-01: and nothing is refunded');
