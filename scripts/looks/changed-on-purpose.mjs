@@ -199,9 +199,9 @@ AGREED.push(
 );
 
 AGREED.push(
-  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. Put the pull request's number
-    // in place of 8888 when it opens.
-    pr: 8888, admin: [],
+  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. #802.
+    // (Muheez's yes: 23 Dec.)
+    pr: 802, admin: [],
     states: ['photo: donation proof chosen', 'long text: family and thread', 'long text: month recap', 'early exit: cancelled',
       'recap: month recap', 'recap: month so far', 'recap: month recap, review filled', 'recap: month recap, couldn’t save',
       'recap: year Wrapped', 'recap: year Wrapped, big numbers', '820 offline and errors: bail-out refused', '1440 offline and errors: bail-out refused'],
