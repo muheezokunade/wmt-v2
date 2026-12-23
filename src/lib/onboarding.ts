@@ -159,6 +159,18 @@ export async function saveAboutMe(userId: string, firstName: string, gender: 'br
   if (error) throw new Error(error.message);
 }
 
+export type FreeName = { /** The name asked for. */ name: string; /** The nearest one nobody has: itself, or "Fatima 2". */ free: string | null };
+/** FREE-NAME: a free name near this one, or near the one on their saved place when none is given. Null when there's no telling, or not within 4 seconds. */
+export async function freeName(name?: string): Promise<FreeName | null> {
+  try {
+    const late = new Promise<null>((give) => { setTimeout(() => give(null), 4000); });
+    const answer = await Promise.race([supabase().rpc('free_name', name === undefined ? {} : { p_name: name }), late]);
+    return !answer || answer.error ? null : (answer.data as FreeName | null);
+  } catch {
+    return null;
+  }
+}
+
 /** "Save and finish later": the app opens normally for the rest of the day; Today keeps a checklist card. */
 const LATER_KEY = 'wmt.onboarding-later';
 export function finishLater(spaceId: string): void {
