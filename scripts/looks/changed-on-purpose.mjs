@@ -218,6 +218,11 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  // FRI-SMALL (after Thursday's set): one (i) on the savings goal form in place of six. Put the pull request's number in place of 7777.
+  { pr: 7777, admin: [], states: [], pages: ['money-goals-open'] },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
