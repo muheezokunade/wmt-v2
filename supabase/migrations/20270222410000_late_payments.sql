@@ -4,6 +4,8 @@
 --     far back as the nightly check looks), waiting a quarter of the payment's age each time: about 18 asks in all. Payments
 --     from the last 30 minutes still go first, every 2 minutes, exactly as before.
 --   * The notice the day before a renewal says when the card on file will have expired, rather than that it will be charged.
+--   * my_double_payments: which of their own payments arrived beside another for the same month (F18-12), so the receipt says
+--     so. The flag itself stays in the audit log, which only admins read.
 -- No row is changed here.
 create or replace function public.claim_pending_payments(p_limit integer default 20)
 returns table (reference text, attempts integer)
@@ -52,3 +54,18 @@ begin
   def := replace(def, v_card, v_card || ' (make_date(m.exp_year, m.exp_month, 1) + interval ''1 month'' <= s.next_charge_at) as card_over,');
   execute replace(def, v_old, $n$|| case when r.card_over then ', but it has expired. Change it in Membership.' else '. To use another card, change it in Membership.' end,$n$);
 end $$;
+
+create function public.my_double_payments(p_space uuid)
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id from public.payments p
+   where p.space_id = p_space and p.user_id = private.current_user_id() and p.status = 'success'
+     and exists (select 1 from public.audit_log a where a.target_id = p.id and a.action = 'payment.duplicate')
+     and not exists (select 1 from public.audit_log a where a.target_id = p.id and a.action = 'payment.duplicate_kept')
+$$;
+revoke execute on function public.my_double_payments(uuid) from public, anon, authenticated;
+grant execute on function public.my_double_payments(uuid) to authenticated;

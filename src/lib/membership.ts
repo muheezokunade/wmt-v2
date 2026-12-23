@@ -39,12 +39,14 @@ export type Membership = {
   waiting?: { reference: string; created_at: string } | null;
   /** PAY-WRONG: the saved card is the one the last renewal was refused on. */
   refused?: boolean;
+  /** PAY-WRONG: payments that arrived beside another for the same month, which admins see flagged. */
+  twice?: string[];
 };
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
 /** Where a membership stands: all Today needs. */
-export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' | 'waiting' | 'refused'>;
+export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' | 'waiting' | 'refused' | 'twice'>;
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
@@ -86,10 +88,14 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   ]);
   for (const r of [payments, ended, open, failed]) if (r.error) throw r.error;
   // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
-  const free = now.subscription ? null : await db.rpc('my_free_days', { p_space: spaceId });
+  const [free, twice] = await Promise.all([
+    now.subscription ? null : db.rpc('my_free_days', { p_space: spaceId }),
+    (payments.data?.length ?? 0) > 1 ? db.rpc('my_double_payments', { p_space: spaceId }) : null,
+  ]);
   return {
     ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
     waiting: (open.data as Membership['waiting'][] | null)?.[0] ?? null,
+    twice: twice && !twice.error ? (twice.data as string[] | null) ?? [] : [],
     refused: Boolean(now.card?.id && failed.data?.[0]?.payment_method_id === now.card.id),
     freeUntil: free && !free.error ? (free.data as string | null) : null,
   };

@@ -276,6 +276,9 @@ export function Component() {
                 ? "Paystack says it's paid. We're still waiting for its confirmation; this page shows it as soon as it arrives."
                 : waiting ? waitingLine(waiting.created_at, timeZone) : null;
 
+  // While a payment may be on its way, that is read before Pay, and Pay is the lighter button (Reviewer, 23 Dec).
+  const unsure = Boolean(notice) && canPay && Boolean(m?.plan && owed) && ['idle', 'closed', 'slow'].includes(phase);
+
   // Never "Not paid yet", "No card" or "No payments" when we couldn't read them.
   if (!exempt && notLoaded(membership)) {
     return (
@@ -303,11 +306,12 @@ export function Component() {
             tint="neutral"
             sky
           >
-            {!choosing && canPay && m?.plan && owed && (
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+            {!choosing && canPay && m?.plan && owed && <>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
-            )}
+            </>}
           </Hero>
         </div>
 
@@ -322,7 +326,8 @@ export function Component() {
               {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
               {!isPaymentsConfigured && <p className={s.payOff}>{FAILURE.unavailable}</p>}
@@ -333,7 +338,7 @@ export function Component() {
           <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
-        {notice && (
+        {notice && !unsure && (
           <p className={s.notice} role="status">
             {notice}
           </p>
@@ -403,6 +408,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
+                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin can see this one.</span>}
                     </summary>
                     <dl>
                       {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>

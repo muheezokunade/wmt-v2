@@ -51,7 +51,24 @@ describe('Membership: join and pay (PAY-02)', () => {
     open(WAITING);
     expect(await screen.findByText(/^You started a payment (today|yesterday) at .* don’t pay again/)).toBeTruthy();
     expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open');
-    expect(screen.getByRole('button', { name: 'Pay ₦5,000' })).toBeTruthy(); // they may not have sent it
+    // They may not have sent it, so Pay stays, but the line is read first and Pay is the lighter button.
+    const pay = screen.getByRole('button', { name: 'Pay ₦5,000' });
+    const line = screen.getByText(/^You started a payment/);
+    expect(line.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([line.getAttribute('role'), /secondary/.test(pay.className)]).toEqual(['status', true]);
+  });
+
+  it('PAY-WRONG: with nothing on its way, Pay is the main button', async () => {
+    open(NONE);
+    expect((await screen.findByRole('button', { name: 'Pay ₦5,000' })).className).toMatch(/primary/);
+  });
+
+  it('PAY-WRONG: a payment made twice says so on its receipt, and only there', async () => {
+    const one = ACTIVE.payments[0]!;
+    open({ ...ACTIVE, payments: [{ ...one, id: 'second' }, one], twice: ['second'] });
+    const said = await screen.findAllByText('Paid twice. An admin can see this one.');
+    expect(said).toHaveLength(1);
+    expect(said[0]!.closest('summary')).toBeTruthy();
   });
 
   it('PAY-WRONG: a transfer that has landed shows as soon as the page is opened', async () => {
