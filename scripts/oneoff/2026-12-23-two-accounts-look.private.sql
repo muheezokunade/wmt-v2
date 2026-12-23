@@ -3,6 +3,17 @@
 -- Names nobody here. PRIVATE: go-live encrypts the whole output to ops/oneoff-recipient.pem. Delete after use.
 begin transaction read only;
 \x on
+-- Every moved member beside a newer account of the same name: this one, and any others for Muheez to look at.
+select a.first_name as moved_name, ua.email as moved_email, ua.last_sign_in_at as moved_seen, b.first_name as new_name, u.email as new_email, u.created_at as new_made,
+       u.last_sign_in_at as new_seen, (select string_agg(sp.name || ' (' || mb.role || ', ' || mb.status || ')', ', ') from public.memberships mb join public.spaces sp on sp.id = mb.space_id where mb.user_id = b.id) as new_groups,
+       (select count(*) from public.task_days d where d.owner_id = b.id and d.done) as new_ticks
+  from public.spaces w
+  join public.memberships ma on w.slug = 'wmt' and ma.space_id = w.id
+  join public.profiles a on a.id = ma.user_id and exists (select 1 from migration.id_map m where m.old_table = 'users' and m.new_id = a.id)
+  join auth.users ua on ua.id = a.id
+  join public.profiles b on b.id <> a.id and lower(btrim(b.first_name)) = lower(btrim(a.first_name))
+  join auth.users u on u.id = b.id and u.created_at >= timestamptz '2026-12-20 00:30+01'
+ order by u.created_at;
 -- Exactly one such pair, or this stops at the next query (\gset sets nothing for none, and fails for more).
 with wmt as (select id from public.spaces where slug = 'wmt')
 select a.id as moved, b.id as own, wmt.id as wmt
@@ -10,7 +21,7 @@ select a.id as moved, b.id as own, wmt.id as wmt
   join public.memberships ma on ma.space_id = wmt.id
   join public.profiles a on a.id = ma.user_id and exists (select 1 from migration.id_map m where m.old_table = 'users' and m.new_id = a.id)
   join public.profiles b on b.id <> a.id and lower(btrim(b.first_name)) = lower(btrim(a.first_name))
-  join auth.users u on u.id = b.id and u.created_at >= timestamptz '2026-12-20 12:00+01' and u.created_at < timestamptz '2026-12-21 12:00+01'
+  join auth.users u on u.id = b.id and u.created_at >= timestamptz '2026-12-20 23:00+01' and u.created_at < timestamptz '2026-12-20 23:15+01'
  where exists (select 1 from public.memberships mb where mb.user_id = b.id and mb.role = 'owner')
    and not exists (select 1 from public.memberships mb where mb.user_id = b.id and mb.space_id = wmt.id)
 \gset
