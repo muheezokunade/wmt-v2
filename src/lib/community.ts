@@ -83,6 +83,10 @@ export function communitySession() {
   return newSession;
 }
 
+/** HOURLY-LIMIT: 20 posts, 60 comments and 60 family messages in an hour for each member (database: private.hourly_limit). */
+export const TOO_MANY = 'That’s a lot in one hour. Try again a little later.';
+export const tooMany = (error: unknown) => error instanceof Error && error.message === 'too_many';
+
 export async function communityRpc<T>(
   name: string,
   args: Record<string, unknown>,
