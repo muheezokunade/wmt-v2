@@ -7,7 +7,7 @@
 --
 -- Not from here:
 --   * the owner, who runs it;
---   * their only open group;
+--   * their only open group, or the last one they aren't already leaving: they'd end up in none;
 --   * a paid or trial membership of WMT itself. Membership › Cancel ends that one, which is free too (NO-EXIT-CHARGE)
 --     and says when their access ends. One way out of WMT, not two.
 --
@@ -47,6 +47,12 @@ begin
   if not exists (select 1 from public.memberships m join public.spaces o on o.id = m.space_id and o.status = 'active'
                   where m.user_id = p_user and m.status = 'active' and m.space_id <> p_space) then
     return jsonb_build_object('why', 'only_group', 'until', null);
+  end if;
+  -- A group they're on their way out of won't be there to stay in.
+  if not exists (select 1 from public.memberships m join public.spaces o on o.id = m.space_id and o.status = 'active'
+                  where m.user_id = p_user and m.status = 'active' and m.space_id <> p_space
+                    and not exists (select 1 from public.membership_exits x where x.space_id = m.space_id and x.user_id = p_user and x.ended_at is null)) then
+    return jsonb_build_object('why', 'leaving_other', 'until', null);
   end if;
   select * into s from public.subscriptions
    where space_id = p_space and user_id = p_user and status not in ('cancelled', 'ended') order by created_at desc limit 1;

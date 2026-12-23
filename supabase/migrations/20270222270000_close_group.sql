@@ -133,6 +133,9 @@ declare
   v_log uuid;
 begin
   if s.status <> 'active' then raise exception 'not_open' using errcode = 'P0001'; end if;
+  -- The second sign-in step, as for every owner action. Opening again doesn't ask: a closed group's page is outside the
+  -- admin pages, so its owner may not have been asked for it.
+  if not private.has_role(p_space, '{owner}') then raise exception 'not_allowed' using errcode = '42501'; end if;
   if exists (select 1 from public.space_payouts where space_id = p_space and status in ('prepared', 'approved', 'sending')) then
     raise exception 'payout_in_progress' using errcode = 'P0001';
   end if;

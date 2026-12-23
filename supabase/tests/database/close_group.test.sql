@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(33);
+select plan(35);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('1eb00000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.sp(n int default 1) returns uuid language sql as $$ select ('1eb00000-0000-4000-8000-0000000000a' || n)::uuid $$;
@@ -45,6 +45,13 @@ insert into public.space_payouts (id, space_id, amount_kobo, prepared_by) values
 select throws_ok($$ select public.close_space(pg_temp.sp()) $$, 'P0001', 'payout_in_progress', 'not while a payout is on its way');
 delete from public.space_payouts where id = '1eb00000-0000-4000-8000-0000000000f1';
 
+-- Closing asks for the owner's second sign-in step, as every owner action does.
+create function pg_temp.one_step() returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(1), 'role', 'authenticated', 'aal', 'aal1')::text, true) $$;
+select pg_temp.one_step();
+select throws_ok($$ select public.close_space(pg_temp.sp()) $$, '42501', 'not_allowed', 'without the second step, not even the owner closes it');
+select pg_temp.act_as(1);
+
 -- Closed.
 select lives_ok($$ select public.close_space(pg_temp.sp()) $$, 'the owner closes it');
 select is((select status || ' ' || closed_by_owner from public.spaces where id = pg_temp.sp()), 'suspended true', 'closed, by its owner');
@@ -65,7 +72,11 @@ select is((select (select count(*) from public.goals where space_id = pg_temp.sp
 select pg_temp.act_as(0), pg_temp.at('2027-03-15 09:30:00+00');
 select is((select count(*)::int from public.claim_renewals(50) where email like '1eb-%'), 0, 'no card is charged while it''s closed');
 select pg_temp.at('2027-03-20 11:00:00+00'), pg_temp.act_as(1);
+-- The page of a closed group is outside the admin pages, so its owner may not have been asked for the second step.
+select pg_temp.one_step();
+select is(private.mfa_verified(), false, 'signed in with one step only');
 select lives_ok($$ select public.reopen_space(pg_temp.sp()) $$, 'the owner opens it again');
+select pg_temp.act_as(1);
 select is((select status || ' ' || closed_by_owner from public.spaces where id = pg_temp.sp()), 'active false', 'open');
 select is((select next_charge_at from public.subscriptions where user_id = pg_temp.u(3)), '2027-03-25 09:00+00'::timestamptz, 'the renewal has moved on by the ten days');
 select is((select current_period_end from public.subscriptions where user_id = pg_temp.u(3)), '2027-03-25 09:00+00'::timestamptz, 'and so has the paid time');

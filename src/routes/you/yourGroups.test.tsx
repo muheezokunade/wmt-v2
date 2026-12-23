@@ -75,6 +75,7 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     [{ why: 'cancel_first', until: null }, /To leave .*, cancel your membership\./],
     [{ why: 'payment_in_progress', until: null }, /still going through/],
     [{ why: 'only_group', until: null }, /your only open group/],
+    [{ why: 'leaving_other', until: null }, /already leaving your other group, so you can’t leave this one too\./],
     [{ why: 'already', until: '2027-03-20T09:00:00Z', trial: false }, /already leaving\. You’re in until 19 March 2027\./],
     [{ why: 'already', until: '2027-03-20T09:00:00Z', trial: true }, /already leaving\. You’re in until 20 March 2027\./],
   ] as Array<[Leaving, RegExp]>)('when they can’t (%o), says why and offers no Leave', async (leaving, words) => {
