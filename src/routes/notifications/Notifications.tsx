@@ -63,6 +63,7 @@ export function Component() {
   // B-02: the list waits for the first answer, so a card doesn't push a row down under her thumb. One failed try ends the wait.
   const checking = owed.isLoading && owed.failureCount === 0;
   const [digestOpen, setDigestOpen] = useState(false);
+  const [notMarked, setNotMarked] = useState(false);
   // G-20 (audit, 6 Dec): Today and Yesterday in the member's own time zone, not the device's.
   const timeZone = useProfile(userId).data?.time_zone;
   const groups = groupInbox(checking ? [] : (inbox.data ?? []), Date.now(), timeZone);
@@ -81,8 +82,11 @@ export function Component() {
   }
 
   async function markAll() {
+    setNotMarked(false);
     try {
       await markRead();
+    } catch {
+      setNotMarked(true);
     } finally {
       await refresh();
     }
@@ -117,6 +121,7 @@ export function Component() {
       <SubHeader title="Notifications" backTo="/today" action={anyUnread ? { label: 'Mark all read', onClick: () => void markAll() } : undefined} />
       <div className={s.body}>
         {notLoaded(inbox) && <LoadError what="your notifications" reads={[inbox]} />}
+        {notMarked && <p className={s.failed} role="alert">Couldn&apos;t mark them read. Check your connection and try again.</p>}
         {empty && <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>}
 
         {userId && (
