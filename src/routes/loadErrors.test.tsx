@@ -34,7 +34,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/community/post/p1', what: 'this post', never: [/unavailable/] },
   { path: '/you', what: 'your streak, XP and belt', never: [/0 of 7 days/, /White belt/, /0 of 1,000 XP/] },
   { path: '/you/membership', what: 'your membership', never: [/NOT STARTED YET/, /No card saved/, /No payments yet/] },
-  { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/] },
+  { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/, /Nothing in the last 30 days/, /Your recent days/] },
   { path: '/you/grace/pause', what: 'your requests', never: [] },
   { path: '/you/grace/comeback', what: "today's actions", never: [/no actions today/] },
   { path: '/you/settings', what: 'your profile', never: [/Not set yet/] },
