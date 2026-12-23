@@ -47,7 +47,7 @@ describe('EMAIL-LIMIT: the sign-in emails', () => {
     health = [rows(['wmt-close-due-days', 'late'])];
     codes = () => new Response('no such function', { status: 404 });
     await expect(run()).rejects.toThrow(/^WMT watchdog: wmt-close-due-days is late$/);
-    codes = () => Response.json(99);
+    codes = () => Response.json(CODES_WARN + 9);
     await expect(run()).rejects.toThrow(`wmt-close-due-days is late; ${CODES_PROBLEM}`);
   });
 });

@@ -121,8 +121,9 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
   });
 }
 
-/** EMAIL-LIMIT: from this many people sent a sign-in code in 24 hours, the admin home says so (about 1.2 emails each, of 100). */
-export const CODES_WARN = 70;
+/** EMAIL-LIMIT: from this many people sent a sign-in code in 24 hours, the admin home says so (about 1.2 emails each, of 300 on Brevo Free). */
+export const DAILY_EMAILS = 300;
+export const CODES_WARN = 210;
 
 /** How many people were sent a sign-in code by email in the last 24 hours; null when it can't be read. */
 export function useSignInCodes(spaceId: string, enabled: boolean) {

@@ -99,11 +99,12 @@ async function ask(env: WatchdogEnv, at: number): Promise<Array<{ job: string; s
 }
 
 /**
- * EMAIL-LIMIT: sign-in codes come out of 100 emails a day (Resend Free). From this many people sent one in 24 hours, it's
- * a problem to hear about: about 1.2 emails each, so near 85. Fixed words, so it's one email a day, not one each time.
+ * EMAIL-LIMIT: sign-in codes come out of 300 emails a day (Brevo Free). From this many people sent one in 24 hours, it's
+ * a problem to hear about: about 1.2 emails each, so near 250. Fixed words, so it's one email a day, not one each time.
  */
-export const CODES_WARN = 70;
-export const CODES_PROBLEM = `sign-in emails are nearly used up (${CODES_WARN} or more people sent a code in 24 hours, of about 100 emails a day)`;
+export const DAILY_EMAILS = 300;
+export const CODES_WARN = 210;
+export const CODES_PROBLEM = `sign-in emails are nearly used up (${CODES_WARN} or more people sent a code in 24 hours, of about ${DAILY_EMAILS} emails a day)`;
 
 /** Quiet when it can't be read (an older database without the count): the job check already says if the database is down. */
 async function codesProblem(env: WatchdogEnv): Promise<string[]> {
