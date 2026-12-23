@@ -68,4 +68,5 @@ jobs:
           # The Worker bundles @sentry/cloudflare: install packages before wrangler builds it.
           npm ci --silent
           npx --yes wrangler@4.170.0 deploy --config workers/registration/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
+            --var "TURNSTILE_JOIN:${{ vars.JOIN_TURNSTILE == 'on' && 'on' || 'off' }}" --secrets-file "$secrets"

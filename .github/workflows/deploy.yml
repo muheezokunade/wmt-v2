@@ -259,6 +259,9 @@ jobs:
           # Empty means sign-in sends no token; set it before captcha is turned on in Supabase.
           # docs/runbooks/turnstile.md.
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          # TURNSTILE-JOIN: "on" asks for a token on Join and event sign-ups too. Off unless this environment's variable
+          # JOIN_TURNSTILE is "on"; the app is switched on first, then the Worker (docs/runbooks/turnstile-join.md).
+          VITE_JOIN_TURNSTILE: ${{ vars.JOIN_TURNSTILE }}
           # AUD-07: set to "report" to stop the Content-Security-Policy blocking anything (it still tells Sentry).
           CSP_MODE: ${{ vars.CSP_MODE }}
         run: npm ci && npm run build

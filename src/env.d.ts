@@ -19,6 +19,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_ANON_KEY?: string;
   /** F-11: the Cloudflare Turnstile site key (public), a GitHub variable per environment. Unset: no captcha. */
   readonly VITE_TURNSTILE_SITE_KEY?: string;
+  /** TURNSTILE-JOIN: "on" asks for a Turnstile token on Join and event sign-ups (from the GitHub variable JOIN_TURNSTILE). */
+  readonly VITE_JOIN_TURNSTILE?: string;
   /** The files Worker (F-07), e.g. https://wmt-files-staging.<account>.workers.dev. Set by the deploy workflow. */
   readonly VITE_FILES_URL?: string;
   /** Sentry DSN for the app (F-08); a repository variable, set at build time. */

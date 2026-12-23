@@ -171,10 +171,11 @@ export function prepareCaptcha(): () => void {
  * Uses the token prepareCaptcha() got ready, or waits for the check it already started; otherwise
  * checks now. Rejects (with a plain Error) when Cloudflare can't be reached or the check fails.
  */
-export async function captchaToken(): Promise<string | undefined> {
+export async function captchaToken(action = 'sign-in-code'): Promise<string | undefined> {
   const sitekey = turnstileSiteKey();
   if (!sitekey) return undefined;
-  if (warm) {
+  // The prepared check is the sign-in screen's (its action is sign-in-code); other forms check on the tap.
+  if (warm && action === 'sign-in-code') {
     const w = warm;
     if (w.ready && Date.now() - w.ready.at < FRESH_MS) {
       const { token } = w.ready;
@@ -233,7 +234,7 @@ export async function captchaToken(): Promise<string | undefined> {
     try {
       id = api.render(slot, {
         sitekey,
-        action: 'sign-in-code',
+        action,
         appearance: 'interaction-only',
         ...interactiveCallbacks,
         callback: (token: string) => finish(() => resolve(token)),
@@ -245,4 +246,18 @@ export async function captchaToken(): Promise<string | undefined> {
       fail('render failed');
     }
   });
+}
+
+/**
+ * TURNSTILE-JOIN (#27, 23 Dec): the Join page and event sign-ups. BUILT SWITCHED OFF: a token is asked for only when
+ * this build has the site key AND the GitHub variable JOIN_TURNSTILE is "on" (VITE_JOIN_TURNSTILE). The registration
+ * Worker checks it only with its own switch on too (workers/registration/src/robot.ts); the app is switched on first.
+ */
+export function joinRobotCheckOn() {
+  return import.meta.env.VITE_JOIN_TURNSTILE === 'on' && !!turnstileSiteKey();
+}
+
+/** A one-use token for one sign-up, or undefined when the check is off. Rejects when Cloudflare can't check the browser. */
+export async function joinRobotToken(action: 'join' | 'event'): Promise<string | undefined> {
+  return joinRobotCheckOn() ? captchaToken(action) : undefined;
 }

@@ -107,10 +107,13 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         setRefused(true);
         return;
       }
+      const word = cause instanceof Error ? cause.message : '';
       setError(
-        cause instanceof Error && cause.message === 'registration_rate_limited'
+        word === 'registration_rate_limited'
           ? 'Too many attempts. Wait a minute and try again.'
-          : 'We couldn’t save your place. Try again in a moment.',
+          : word === 'robot_check'
+            ? 'We couldn’t check this browser just now. Try again in a moment.'
+            : 'We couldn’t save your place. Try again in a moment.',
       );
     } finally {
       setBusy(false);
@@ -235,6 +238,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   {error}
                 </p>
               )}
+              {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
+              {step === 2 && <div className={s.robot} data-turnstile-anchor="" />}
               <button type="submit" className={s.button} disabled={busy}>
                 {busy ? 'Saving…' : step === 1 ? 'Continue' : 'Save my place'}
               </button>

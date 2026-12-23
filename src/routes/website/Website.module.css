@@ -521,3 +521,7 @@
   .joinBody h1 { margin-block: 0; }
   .form { gap: 0.6rem; }
 }
+
+/* TURNSTILE-JOIN: Cloudflare's tick box, only when it asks for one. Empty, it takes no room (no extra gap in the grid). */
+.robot { display: flex; justify-content: center; }
+.robot:empty { display: none; }
