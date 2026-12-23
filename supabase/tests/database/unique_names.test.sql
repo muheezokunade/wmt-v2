@@ -4,9 +4,12 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(27);
+select plan(45);
 
 insert into auth.users (id, email) values
+  ('00000000-0000-0000-00a1-000000000007', 'un7@example.test'),
+  ('00000000-0000-0000-00a1-000000000008', 'un8@example.test'),
+  ('00000000-0000-0000-00a1-000000000009', 'un9@example.test'),
   ('00000000-0000-0000-00a1-000000000001', 'un1@example.test'),
   ('00000000-0000-0000-00a1-000000000002', 'un2@example.test'),
   ('00000000-0000-0000-00a1-000000000003', 'un3@example.test'),
@@ -38,6 +41,10 @@ $$;
 -- What makes two names the same.
 select is(private.name_key('  Aisha   Bello '), 'aisha bello', 'capitals, end spaces and double spaces make no difference');
 select is(private.name_key('   '), null, 'a blank name is no name');
+select is(private.name_key(E'\tTestb'), 'testb', 'a tab in front makes no difference');
+select is(private.name_key(E'Testb\n'), 'testb', 'nor does a line break at the end');
+select is(private.name_key(E'Aisha\t\r\nBello'), 'aisha bello', 'tabs and line breaks inside are one space');
+select is(private.name_key(E'\t'), null, 'a name that is only a tab is no name');
 
 -- 1. A member takes a free name.
 select pg_temp.as_member('00000000-0000-0000-00a1-000000000001');
@@ -113,6 +120,56 @@ select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000006',
 select pg_temp.direct();
 select pg_temp.rename('00000000-0000-0000-00a1-000000000006', null);
 select is(pg_temp.holder('zainab'), null, 'a cleared name is free');
+
+-- 10. A name with a tab or line break at either end, through the API and over a direct connection (the move).
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000006');
+select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000006', E'\tTestb') $$, 'a name with a tab in front can be saved');
+select pg_temp.direct();
+select is(pg_temp.holder('testb'), '00000000-0000-0000-00a1-000000000006'::uuid, 'and is held under its plain key');
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000007');
+select throws_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000007', E'Testb\n') $$, '23505', 'name_taken', 'the same name with a line break at the end is taken');
+select pg_temp.direct();
+select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000007', E'testb\r\n') $$, 'the move keeps a name with a line break, taken or not');
+
+-- 11. A profile saved with its name already set.
+select pg_temp.direct();
+insert into auth.users (id, email) values ('00000000-0000-0000-00a1-00000000000a', 'un10@example.test');
+delete from public.profiles where id = '00000000-0000-0000-00a1-00000000000a';
+select lives_ok($$ insert into public.profiles (id, first_name) values ('00000000-0000-0000-00a1-00000000000a', 'Rukayyah') $$,
+  'a profile can be saved with its name already set');
+select is(pg_temp.holder('rukayyah'), '00000000-0000-0000-00a1-00000000000a'::uuid, 'and it holds that name');
+
+-- 12. A shared name passes to the oldest other account that still has it: by a new name, a cleared name, a deletion.
+-- 7, 8 and 9 all have "Kareem", oldest first; the direct connection keeps it for 8 and 9, as for names already shared.
+select pg_temp.direct();
+update public.profiles set created_at = now() - interval '3 days' where id = '00000000-0000-0000-00a1-000000000007';
+update public.profiles set created_at = now() - interval '2 days' where id = '00000000-0000-0000-00a1-000000000008';
+update public.profiles set created_at = now() - interval '1 day' where id = '00000000-0000-0000-00a1-000000000009';
+select pg_temp.rename('00000000-0000-0000-00a1-000000000007', 'Kareem');
+select pg_temp.rename('00000000-0000-0000-00a1-000000000008', 'kareem');
+select pg_temp.rename('00000000-0000-0000-00a1-000000000009', 'KAREEM');
+select is(pg_temp.holder('kareem'), '00000000-0000-0000-00a1-000000000007'::uuid, 'the first to have it holds it');
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000007');
+select pg_temp.rename('00000000-0000-0000-00a1-000000000007', 'Kareem Ade');
+select pg_temp.direct();
+select is(pg_temp.holder('kareem'), '00000000-0000-0000-00a1-000000000008'::uuid, 'a new name passes it to the next oldest who has it');
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000006');
+select throws_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000006', 'Kareem') $$, '23505', 'name_taken', 'so someone new still cannot take it');
+select pg_temp.direct();
+select pg_temp.rename('00000000-0000-0000-00a1-000000000008', null);
+select is(pg_temp.holder('kareem'), '00000000-0000-0000-00a1-000000000009'::uuid, 'a cleared name passes it on too');
+delete from auth.users where id = '00000000-0000-0000-00a1-000000000009';
+select is(pg_temp.holder('kareem'), null, 'and when the last one who has it is deleted, it is free');
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000006');
+select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000006', 'Kareem') $$, 'only then can someone new take it');
+select pg_temp.direct();
+
+-- A deletion passes it on to a moved member who kept it.
+select pg_temp.direct();
+select pg_temp.rename('00000000-0000-0000-00a1-000000000008', 'kareem');
+select is(pg_temp.holder('kareem'), '00000000-0000-0000-00a1-000000000006'::uuid, 'a moved member keeps a taken name without holding it');
+delete from auth.users where id = '00000000-0000-0000-00a1-000000000006';
+select is(pg_temp.holder('kareem'), '00000000-0000-0000-00a1-000000000008'::uuid, 'and gets it when the holder''s account is deleted');
 
 select * from finish();
 rollback;
