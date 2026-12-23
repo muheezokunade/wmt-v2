@@ -107,11 +107,10 @@
   background-position: center 78%;
   background-size: cover;
 }
-/* N-20: on wide screens the skyline showed only as a stray sliver at the column's edge: the sky alone there. */
+/* N-20: on a wide screen the tip of the minaret showed as a stray sliver beside the column. It's 73% of the way down the photo
+   (130vw, as the photo is 1.78 times as tall as it's wide), so it goes just under where the sky has faded out (62% of 24rem). */
 @media (min-width: 720px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .frame::before {
-    background: linear-gradient(180deg, transparent 30%, var(--look-base) 62%), var(--look-sky-fade);
-  }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .frame::before { background-position: 0 0, 0 0, center calc(15.5rem - 130vw); }
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .screen { overflow-x: hidden; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .progress button::after { background: var(--ink-faint); }
