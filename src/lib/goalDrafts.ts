@@ -8,15 +8,16 @@ import type { Goal, GoalDraft } from './goals';
 type Kept = { draft: GoalDraft; /** Edit goal: the goal as it was saved then. Changed since, the draft is let go. */ from?: string };
 const KEPT = 'wmt.goal-drafts.v1';
 
-function read(): Record<string, Kept> {
+/** Also used by lib/welcomeDraft.ts, so signing out clears both at once. */
+export function readKept(): Record<string, unknown> {
   try {
     const all: unknown = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null');
-    return all && typeof all === 'object' && !Array.isArray(all) ? all as Record<string, Kept> : {};
+    return all && typeof all === 'object' && !Array.isArray(all) ? all as Record<string, unknown> : {};
   } catch {
     return {};
   }
 }
-function write(all: Record<string, Kept>): void {
+export function writeKept(all: Record<string, unknown>): void {
   try {
     if (Object.keys(all).length) window.localStorage.setItem(KEPT, JSON.stringify(all));
     else window.localStorage.removeItem(KEPT);
@@ -31,6 +32,9 @@ export const goalDraftKey = (userId: string, spaceId: string, page: string) => `
 /** Without the parts nobody typed: the pillar alone, or the month, isn't something to keep. */
 const typed = ({ title, why, target_value, target_unit, actions }: GoalDraft) => JSON.stringify([title, why ?? '', target_value, target_unit, actions]);
 export const sameGoal = (a: GoalDraft, b: GoalDraft) => typed(a) === typed(b);
+
+const read = () => readKept() as Record<string, Kept>;
+const write = writeKept;
 
 export function keepGoalDraft(key: string, draft: GoalDraft, from?: Goal): void {
   write({ ...read(), [key]: from ? { draft, from: JSON.stringify(from) } : { draft } });
