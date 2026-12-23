@@ -220,8 +220,8 @@ AGREED.push(
 );
 
 AGREED.push(
-  // FRI-SMALL (after Thursday's set): one (i) on the savings goal form in place of six. Put the pull request's number in place of 7777.
-  { pr: 7777, admin: [], states: [
+  // FRI-SMALL (after Thursday's set): one (i) on the savings goal form in place of six. #807.
+  { pr: 807, admin: [], states: [
     'long text: Today', 'long text: a goal open', 'long text: editing a goal',
     '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST pill is behind Save
   ], pages: [
