@@ -8,9 +8,10 @@
 --   * Changing only the capitals or spacing of your own name changes nothing here, so it is always fine.
 --   * Names already shared stay as they are. The oldest account with a name holds it; the others keep theirs, with no
 --     row here, until they next change their name. Nothing is renamed, and nothing here can fail on them.
---   * The 29 December move never stops because of a name. migration.run sets names over a direct database connection,
---     not through the API. There a taken name is kept as it is, with no row here, like the names already shared.
---     Only a request through the API (a member, or a Worker with the service key) is refused a taken name.
+--   * The 29 December move never stops because of a name, nor does "Move me". migration.run sets names over a direct
+--     database connection (move.sql, move-me.sql), not through the API. There a taken name is kept as it is, with no
+--     row here, like the names already shared. Only a request through the API (a member, or a Worker with the service
+--     key) is refused a taken name.
 --   * A deleted account's name is free again: its row goes with the profile (on delete cascade), and so does it when
 --     a name is cleared.
 --
@@ -46,8 +47,10 @@ as $$
 declare
   v_new text := private.name_key(new.first_name);
   v_old text := case when tg_op = 'UPDATE' then private.name_key(old.first_name) end;
-  -- A request through the API carries JWT claims. migration.run, migrations and the SQL editor don't.
-  v_api boolean := coalesce(nullif(current_setting('request.jwt.claims', true), ''), '') <> '';
+  -- A request through the API runs as one of the API's roles (PostgREST sets the role for each request). migration.run,
+  -- move-me.sql, migrations and the SQL editor connect directly, with no such role. The 'role' setting is the caller's
+  -- even inside this security definer function, whose current_user is its owner.
+  v_api boolean := current_setting('role', true) in ('authenticated', 'anon', 'service_role');
 begin
   -- Only the capitals or the spacing changed (or nothing): still the same name.
   if v_new is not distinct from v_old then

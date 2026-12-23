@@ -83,10 +83,13 @@ select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000003',
 -- 5. A Worker with the service key goes through the API too, and is refused a taken name.
 select pg_temp.direct();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
 select throws_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000004', 'Aisha') $$, '23505', 'name_taken', 'the service key is refused a taken name');
 
--- 6. The move, over a direct connection: a taken name is kept, and nothing fails.
+-- 6. The move, over a direct connection: a taken name is kept, and nothing fails. Claims left over from earlier in
+-- the session don't make it an API request; only the API's roles do.
 select pg_temp.direct();
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-00a1-000000000002","role":"authenticated"}', true);
 select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000004', 'aisha') $$, 'the move never stops on a taken name');
 select is((select first_name from public.profiles where id = '00000000-0000-0000-00a1-000000000004'), 'aisha', 'the moved member keeps their name');
 select is(pg_temp.holder('aisha'), '00000000-0000-0000-00a1-000000000003'::uuid, 'the name stays with the member who had it first');
