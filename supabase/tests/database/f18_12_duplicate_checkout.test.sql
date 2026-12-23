@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(32);
+select plan(35);
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email)
@@ -109,6 +109,20 @@ select is(pg_temp.ahead('a2'), 'no month added, active', 'F18-12: the month goes
 select pg_temp.opened('a3', 'f1812-a3-old', '2 hours'), pg_temp.opened('a3', 'f1812-a3-new', '1 hour');
 select pg_temp.paid('f1812-a3-old', '50 minutes'), pg_temp.paid('f1812-a3-new', '10 minutes');
 select is(pg_temp.ahead('a3') || '/' || pg_temp.flags('f1812-a3-new'), 'one month, active/payment.duplicate', 'F18-12: whichever is paid second gives no month');
+
+-- LAUNCH-EVENING, a7: the owner marked the transfer paid by hand, then it arrived.
+insert into auth.users (id, email) values ('f1812000-0000-4000-8000-0000000000a7', 'f18-12-a7@example.test');
+insert into public.memberships (space_id, user_id, role) values ('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'member');
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values ('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'f1812000-0000-4000-8000-000000000002', 'active', now() - interval '27 days', now() + interval '4 days', now() + interval '4 days');
+select pg_temp.opened('a7', 'f1812-a7-transfer', '30 minutes');
+update public.memberships set role = 'owner' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
+select set_config('request.jwt.claims', json_build_object('sub', 'f1812000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text, true);
+select public.admin_mark_membership_paid('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'HAND-0001');
+update public.memberships set role = 'admin' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
+select is(pg_temp.paid('f1812-a7-transfer', '0'), 'applied', 'LAUNCH-EVENING: the transfer the owner marked paid by hand arrives');
+select is(pg_temp.ahead('a7') || '/' || pg_temp.flags('f1812-a7-transfer'), 'one month, active/payment.duplicate', 'LAUNCH-EVENING: one month, and the admins are shown it');
+select is(pg_temp.mine('a7'), 'none', 'LAUNCH-EVENING: but the member, who paid once, isn''t told they paid twice');
 
 -- a4: a checkout opened after the first was paid is a second month bought on purpose.
 select pg_temp.opened('a4', 'f1812-a4-one', '3 hours');

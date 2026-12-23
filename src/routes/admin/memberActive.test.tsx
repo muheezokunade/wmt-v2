@@ -67,7 +67,7 @@ describe('DEACTIVATE: Admin › Members', () => {
     await user.click(screen.getByRole('button', { name: 'Deactivate Halimah' }));
     await user.type(screen.getByLabelText('Why?'), 'Asked for a break');
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('A payment is going through for this member. Try again tomorrow.');
+    expect((await screen.findByRole('alert')).textContent).toBe('A payment they started hasn’t arrived yet. Try again in an hour. If it’s a renewal by card, it can take until tomorrow.');
   });
 
   it('isn\'t offered for yourself, the owner, or (to an admin) another admin', async () => {
