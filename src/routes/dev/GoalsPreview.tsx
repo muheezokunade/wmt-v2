@@ -18,6 +18,7 @@ import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionReque
  * CHANGE-REQUEST: /dev/goals/g1/change/a2 asks to change an action; ?requests adds a waiting and a not-approved one.
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
+ * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
@@ -112,7 +113,10 @@ export function GoalsPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     const today = new Date();
     const moved = new URLSearchParams(window.location.search).has('moved');
-    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)));
+    const big = new URLSearchParams(window.location.search).has('big');
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map((g) =>
+      !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
+        : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
@@ -122,7 +126,7 @@ export function GoalsPreview() {
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
     const partWay = new URLSearchParams(window.location.search).has('progress');
-    qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(moved ? [['g1', 18], ['g2', 6]] : partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));
+    qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(big ? [['g1', 31_000_000], ['g2', 180_000]] : moved ? [['g1', 18], ['g2', 6]] : partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));
     qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
     // CARD-02, ?cards: the new share cards on, with this year's goals written, or none yet (?cards=new).
     if (askedForCards()) {
