@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { notLoaded } from '../../lib/loaded';
-import { formatDuration } from '../../components/ui/constants';
-import { PlayIcon } from '../../components/ui/icons';
 import { useFileLink } from '../../lib/files';
 import { useAuth } from '../../lib/auth';
 import { useDeleteVoiceNote, useMyStarred, useSpaceVoiceNotes, useStarVoiceNote, type SpaceVoiceNote } from '../../lib/voiceNotes';
+import { initials } from '../../lib/families';
+import f from '../feed/Feed.module.css';
 import s from './VoiceNotes.module.css';
 
 const dateOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
@@ -18,16 +19,21 @@ const spoken = (seconds: number) => {
 function Player({ note, label }: { note: SpaceVoiceNote; label: string }) {
   const [asked, setAsked] = useState(false);
   const link = useFileLink(asked ? note.id : null);
-  if (link.data) return <VoiceNotePlayer src={link.data} label={label} seconds={note.seconds} autoPlay />;
   return (
     <>
-      <button type="button" className={s.play} aria-label={`${link.isFetching ? 'Loading' : 'Play'} ${label}`} disabled={link.isFetching} onClick={() => (link.isError ? void link.refetch() : setAsked(true))}>
-        <PlayIcon /> {link.isFetching ? 'Loading…' : 'Play'}
-      </button>
-      {link.isError && !link.isFetching && <p className={s.error} role="alert">Couldn&apos;t load this voice note. Try again.</p>}
+      <VoiceNotePlayer wide src={link.data ?? null} label={label} seconds={note.seconds} autoPlay busy={link.isFetching && !link.data}
+        onNeed={() => (link.isError ? void link.refetch() : setAsked(true))} />
+      {link.isError && !link.isFetching && <p className={s.error} role="alert">We couldn&apos;t load this voice note. Check your connection and try again.</p>}
     </>
   );
 }
+
+const SHOW = [
+  { id: 'all', label: 'All', has: () => true },
+  { id: 'reflections', label: 'Reflections', has: (n: SpaceVoiceNote) => n.kind === 'reflection_note' },
+  { id: 'buddy', label: 'Buddy notes', has: (n: SpaceVoiceNote) => n.kind === 'buddy_note' },
+  { id: 'yours', label: 'Yours', has: (n: SpaceVoiceNote) => n.mine },
+];
 
 /** Community → Voice notes (Muheez, 16 Dec): every member's missed-day notes, newest first, with names. */
 export function VoiceNotes({ spaceId }: { spaceId: string }) {
@@ -39,6 +45,8 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
   const [starFailed, setStarFailed] = useState<string | null>(null);
   const [asking, setAsking] = useState<SpaceVoiceNote | null>(null);
   const [notice, setNotice] = useState('');
+  const [show, setShow] = useState('all');
+  const [open, setOpen] = useState<string | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
   // The Delete button goes away with its note, so the keyboard carries on from here instead of the top of the page.
   useEffect(() => { if (notice) said.current?.focus(); }, [notice]);
@@ -46,6 +54,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
   if (notLoaded(list)) return <LoadError what="the voice notes" reads={[list]} />;
   if (!list.data) return <ScreenSkeleton label="Loading voice notes" hero={false} rows={4} />;
   const notes = list.data.pages.flatMap((page) => page.notes);
+  const shown = notes.filter(SHOW.find((x) => x.id === show)?.has ?? (() => true));
   const canRemove = list.data.pages[0]?.can_remove ?? false;
   const nameOf = (note: SpaceVoiceNote) => (note.mine ? 'You' : (note.name ?? 'A member'));
   const labelOf = (note: SpaceVoiceNote) => `${note.mine ? 'your' : `${note.name ?? 'a member'}'s`} voice note from ${dateOf(note.recorded_at)}`;
@@ -53,17 +62,34 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
 
   return (
     <div>
-      <p className={s.muted}>Reflections and buddy notes from missed days. Everyone in WMT can hear them, and they&apos;re deleted after 90 days. Star your own to keep them.</p>
+      <p className={s.muted}>Voice notes members record after a missed day. Every member can listen. Each one is deleted after 90 days. Star your own to keep them.</p>
       <p ref={said} role="status" tabIndex={-1} className={s.notice}>{notice}</p>
-      {notes.length === 0 ? <EmptyState art="voice">No voice notes yet. New ones show here as members send them.</EmptyState> : (
+      {notes.length > 0 && (
+        <div className={`${f.walls} ${s.show}`} role="group" aria-label="Which voice notes">
+          {SHOW.map((x) => <button key={x.id} type="button" className={f.wall} aria-pressed={x.id === show} onClick={() => { setShow(x.id); setOpen(null); }}>{x.label}</button>)}
+        </div>
+      )}
+      {notes.length === 0 ? <EmptyState art="voice">No voice notes yet. New ones show here as members send them.</EmptyState> : shown.length === 0 ? (
+        <p className={s.muted}>{list.hasNextPage ? 'None in the newest voice notes. Show more to look further back.' : 'None yet.'}</p>
+      ) : (
         <ul className={s.list}>
-          {notes.map((note) => (
+          {shown.map((note) => (
             <li key={note.id} className={s.note}>
               <div className={s.head}>
+                <span className={note.mine ? `${s.face} ${s.me}` : s.face} aria-hidden="true">{initials(note.name)}</span>
                 <div className={s.who}>
                   <h2>{nameOf(note)}</h2>
+                  <p className={s.meta}>{note.kind === 'buddy_note' ? (note.for_name ? `Note to ${note.for_name}` : 'Buddy note') : 'Reflection'} · {dateOf(note.recorded_at)}{note.seconds !== null && <span className={s.hidden}> · {spoken(note.seconds)}</span>}</p>
                 </div>
-                {note.mine && starredIds.data && (() => {
+                {note.mine ? (
+                  <button type="button" className={s.dots} aria-label={`More options for ${labelOf(note)}`} aria-expanded={open === note.id} onClick={() => setOpen(open === note.id ? null : note.id)}>···</button>
+                ) : canRemove && (
+                  <button type="button" className={s.remove} aria-label={`Remove ${labelOf(note)}`} onClick={() => { setNotice(''); setAsking(note); }}>Remove</button>
+                )}
+              </div>
+              {open === note.id && (
+                <div className={s.options}>
+                {starredIds.data && (() => {
                   // STAR-NOTE: her own notes only; starred ones are kept past 90 days.
                   const on = starredIds.data.includes(note.id);
                   const busy = star.isPending && star.variables?.id === note.id;
@@ -74,17 +100,9 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
                     </button>
                   );
                 })()}
-                {(note.mine || canRemove) && (
-                  <button type="button" className={s.remove} aria-label={`${note.mine ? 'Delete' : 'Remove'} ${labelOf(note)}`} onClick={() => { setNotice(''); setAsking(note); }}>
-                    {note.mine ? 'Delete' : 'Remove'}
-                  </button>
-                )}
-              </div>
-              {/* UX pass (#753): the line under the name runs the full width, under Star and Delete, so it doesn't break at a dot. */}
-              <p className={s.meta}>
-                {note.kind === 'buddy_note' ? `Buddy note${note.for_name ? ` for ${note.for_name}` : ''}` : 'Reflection'} · {dateOf(note.recorded_at)}
-                {note.seconds !== null && <> · <span aria-hidden="true">{formatDuration(note.seconds)}</span><span className={s.hidden}>{spoken(note.seconds)}</span></>}
-              </p>
+                  <button type="button" className={s.delete} aria-label={`Delete ${labelOf(note)}`} onClick={() => { setNotice(''); setAsking(note); }}>Delete</button>
+                </div>
+              )}
               {note.mine && starredIds.data?.includes(note.id) && <p className={s.kept}>Kept after 90 days, until you unstar or delete it.</p>}
               {starFailed === note.id && <p className={s.error} role="alert">That didn&apos;t work. Check your connection and try again.</p>}
               <Player note={note} label={labelOf(note)} />
@@ -92,7 +110,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
           ))}
         </ul>
       )}
-      {list.isFetchNextPageError && <p className={s.error} role="alert">Couldn&apos;t load more. Try again.</p>}
+      {list.isFetchNextPageError && <p className={s.error} role="alert">We couldn&apos;t load more. Check your connection and try again.</p>}
       {list.hasNextPage && (
         <Button variant="secondary" block disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
           {list.isFetchingNextPage ? 'Loading…' : 'Show more'}

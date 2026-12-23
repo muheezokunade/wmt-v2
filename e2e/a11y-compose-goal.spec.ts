@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Reviewer on #27 (20 Dec, a11y-compose-goal): the photo button's focus ring and the chosen pillar in high contrast.
 test('A11Y-COMPOSE-3: "Add a photo" shows the focus ring all the way round its button', async ({ page }) => {
   await page.goto('/dev/community/new');
-  const photo = page.getByLabel('Add a photo', { exact: true });
+  const photo = page.getByLabel('Add photos', { exact: true });
   await expect(photo).toBeAttached();
   // The ring is read from the element that draws the control: the label round the hidden field.
   expect(await photo.evaluate((el) => el.closest('label') !== null)).toBe(true);

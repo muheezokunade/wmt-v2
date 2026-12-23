@@ -17,13 +17,13 @@ test('returns to the last ayah and manages a private bookmark separately from re
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.getByRole('link', { name: 'Continue from 1:2' }).click();
+  await page.getByRole('link', { name: 'Continue from page 1' }).click();
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: /Done reading/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 
-  await page.getByRole('link', { name: 'Ayah 1:2 · Page 1' }).click();
+  await page.getByRole('link', { name: 'Al-Fatihah, verse 2 · page 1' }).click();
   await sheet.getByRole('button', { name: 'Bookmark' }).click();
   await expect(sheet.getByRole('button', { name: 'Bookmark' })).toHaveAttribute('aria-pressed', 'false');
   await sheet.getByRole('button', { name: 'Close' }).click();

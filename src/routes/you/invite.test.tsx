@@ -110,7 +110,11 @@ describe('INVITE-1: Invite a friend', () => {
     renderApp('/admin/invites', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     expect(await screen.findByText(/Invited by Muheez · joined 2 Dec/)).toBeTruthy();
     expect(screen.getByText('Paid · +50 coins')).toBeTruthy();
-    expect(screen.getByText(/Invited by Muheez · 2027 · 18 Dec/)).toBeTruthy();
+    expect(screen.getByText(/Invited by Muheez · signed up for 2027 on 18 Dec/)).toBeTruthy();
+    // P-46: short headings, and each status in its own colour.
+    expect(screen.getByRole('heading', { name: 'Joined with an invite link' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Website sign-ups with an invite' })).toBeTruthy();
+    expect(screen.getByText('Paid · +50 coins').className).toMatch(/paid/);
     expect(screen.queryByRole('button', { name: /award|give|coins/i })).toBeNull();
     expect(TEST_USER.id).toBeTruthy();
   });
