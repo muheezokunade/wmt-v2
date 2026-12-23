@@ -59,6 +59,7 @@ const FAILURE: Record<string, string> = {
   paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
   checkout_open: 'Your payment is already opening. Finish it in the Paystack window, or try again in two minutes. Nothing extra was charged.',
   renewal_pending: "Your card renewal is being charged right now, so there's nothing to pay here. Check back in a few minutes.",
+  leaving: "You've cancelled, so there's nothing to pay while you still have days left. Nothing was charged.",
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",
@@ -290,7 +291,7 @@ export function Component() {
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
             {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
             <div className={own.terms} aria-live="polite">
-              {firstPaymentTerms(owed, sub ?? null).map((words) => <p key={words}>{words}</p>)}
+              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
@@ -300,8 +301,8 @@ export function Component() {
             </div>
           </section>
         )}
-        {!choosing && canPay && sub?.status === 'trialing' && owed && (
-          <div className={own.terms}>{firstPaymentTerms(owed, sub).map((words) => <p key={words}>{words}</p>)}</div>
+        {!choosing && canPay && (sub?.status === 'trialing' || m?.freeUntil) && owed && (
+          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && (

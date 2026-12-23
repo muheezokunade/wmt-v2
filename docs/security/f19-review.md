@@ -32,6 +32,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 |---|---|---|---|
 | `admin_mark_membership_paid` | p_space; the target is active there, row locked | owner | OK |
 | `cancel_membership` | `is_member` | own subscription | OK |
+| `my_free_days` | own rows only; null for anyone not an active member | read only: the caller's own free days before their first check-in | OK |
 | `decide_extension` | from the row | owner | OK (an owner can decide their own request) |
 | `nudge_family_member` | `shares_family` only | none | R3 |
 | `save_money_entry`, `save_money_goal`, `save_money_month`, `set_money_budget_item` | `can_use_money`; own rows only | none | OK |

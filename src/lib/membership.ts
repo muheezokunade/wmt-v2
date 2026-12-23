@@ -30,12 +30,14 @@ export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
   /** They had a membership here that has ended: there's no second free trial. */
   ended?: boolean;
+  /** FREE-DAYS: before their first check-in, when their free days would end if they started today. */
+  freeUntil?: string | null;
 };
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
 /** Where a membership stands: all Today needs. */
-export type MembershipNow = Omit<Membership, 'payments' | 'ended'>;
+export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil'>;
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
@@ -70,7 +72,12 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
     db.from('subscriptions').select('id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'ended').limit(1),
   ]);
   for (const r of [payments, ended]) if (r.error) throw r.error;
-  return { ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length) };
+  // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
+  const free = now.subscription ? null : await db.rpc('my_free_days', { p_space: spaceId });
+  return {
+    ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
+    freeUntil: free && !free.error ? (free.data as string | null) : null,
+  };
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
@@ -153,7 +160,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'plan' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'leaving' | 'plan' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -201,6 +208,8 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   // A-05: a checkout is still opening (a double tap or a second tab), or a card renewal is being charged.
   if (body.error === 'checkout_open') throw new CheckoutError('checkout_open');
   if (body.error === 'renewal_pending') throw new CheckoutError('renewal_pending');
+  // MONEY-AFTER-STOPPING: cancelled, with days left (an old tab; the page itself hides Pay).
+  if (body.error === 'already_leaving') throw new CheckoutError('leaving');
   if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
   // F-13: the team has paused checkouts (public.feature_flags).
   if (body.error === 'feature_paused') throw new CheckoutError('paused');
