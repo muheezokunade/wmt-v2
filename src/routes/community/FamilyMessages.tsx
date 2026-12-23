@@ -24,10 +24,10 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
   const [open, setOpen] = useState<FamilyPost | null>(null);
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
   const [sent, setSent] = useState(false);
   const nameOf = (p: FamilyPost) => names.get(p.author_id ?? '') ?? 'Former member';
-  const close = () => { setOpen(null); setReporting(false); setFailed(false); };
+  const close = () => { setOpen(null); setReporting(false); setFailed(''); };
 
   async function report(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,13 +35,13 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
     const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim();
     if (reason.length < 2) return;
     setBusy(true);
-    setFailed(false);
+    setFailed('');
     try {
       await onReport(open.id, reason);
       setSent(true);
       close();
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(e instanceof Error && e.message === 'already_reviewed' ? 'An admin or moderator has already looked at your report and left it up.' : 'Couldn’t send your report. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -91,7 +91,7 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
               <label htmlFor="family-reason">Reason for reporting</label>
               <small id="family-reason-h">The group’s owner, admins and moderators will see your reason and this message. Your family isn’t told.</small>
               <textarea id="family-reason" name="reason" aria-describedby="family-reason-h" minLength={2} maxLength={500} required />
-              {failed && <p role="alert">Couldn’t send your report. Check your connection and try again.</p>}
+              {failed && <p role="alert">{failed}</p>}
               <Button type="submit" block disabled={busy}>Send report</Button>
             </form>
           ) : (

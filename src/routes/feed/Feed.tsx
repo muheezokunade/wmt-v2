@@ -54,7 +54,8 @@ export function FeedCard({
       setNotice(
         e instanceof Error && e.message === 'day_locked'
           ? 'Today has already locked.'
-          : 'Couldn’t save that. Try again.',
+          : e instanceof Error && e.message === 'already_reviewed' ? 'An admin or moderator has already looked at your report and left it up.'
+            : 'Couldn’t save that. Try again.',
       );
     } finally {
       setWorking(false);

@@ -121,6 +121,17 @@ describe('a family message', () => {
     expect(screen.getByText('An admin has hidden this.')).toBeTruthy();
   });
 
+  it('says so when an admin already looked at their report', async () => {
+    const user = userEvent.setup();
+    chat(false, vi.fn(async () => { throw new Error('already_reviewed'); }));
+    await user.click(screen.getByRole('button', { name: /^Options for/ }));
+    await user.click(screen.getByRole('button', { name: 'Report message' }));
+    await user.type(screen.getByLabelText('Reason for reporting'), 'Again');
+    await user.click(screen.getByRole('button', { name: 'Send report' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('An admin or moderator has already looked at your report and left it up.');
+    expect(screen.queryByText(/^Report sent/)).toBeNull();
+  });
+
   it('an admin in the family can hide it and undo that', async () => {
     const user = userEvent.setup();
     const { onModerate } = chat(true);
@@ -149,4 +160,11 @@ it('the queue has reported family messages, and what was hidden lately with Show
   expect(screen.getAllByRole('button', { name: /^Show again/ })).toHaveLength(1);
   await user.click(screen.getByRole('button', { name: 'Show again: Tunde’s comment' }));
   expect(write).toHaveBeenLastCalledWith('moderate_message', { p_what: 'comment', p_id: 'c', p_do: 'show' });
+});
+
+it('nobody decides on a report about their own', () => {
+  const mine = { id: 'p', body: 'Mine', author: 'Hafsa', author_id: 'me', anonymous: false, reasons: ['Unkind'] };
+  render(<MemoryRouter><ModerationView write={vi.fn()} me="me" posts={[mine, { ...mine, id: 'q', author_id: 'other' }]} /></MemoryRouter>);
+  expect(screen.getAllByText('Someone else has to decide this one.')).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Keep post' })).toHaveLength(1);
 });

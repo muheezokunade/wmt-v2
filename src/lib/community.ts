@@ -55,6 +55,7 @@ export type ReviewPost = {
   id: string;
   body: string;
   author: string;
+  author_id?: string;
   anonymous: boolean;
   reasons: string[];
   /** When it was last reported. */

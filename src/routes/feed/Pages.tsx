@@ -455,6 +455,7 @@ const reportDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: '
 export function ModerationView({
   posts,
   hidden = [],
+  me,
   play = async (id) => new Audio(await fileLink(id)).play(),
   write,
   base = '/community',
@@ -462,6 +463,8 @@ export function ModerationView({
   posts: ReviewPost[];
   /** Hidden in the last 30 days, newest first. */
   hidden?: HiddenMessage[];
+  /** Nobody decides on a report about their own. */
+  me?: string;
   play?: (fileId: string) => Promise<void>;
   write: CommunityWrite;
   base?: string;
@@ -506,7 +509,7 @@ export function ModerationView({
                   ))}
                 </ul>
               </div>
-              <div className={s.actions}>
+              {me && post.author_id === me ? <p>Someone else has to decide this one.</p> : <div className={s.actions}>
                 <Button
                   disabled={busy}
                   onClick={() => void decide(post.what ?? 'post', post.id, 'hide')}
@@ -520,7 +523,7 @@ export function ModerationView({
                 >
                   Keep {post.what === 'family' ? 'message' : 'post'}
                 </Button>
-              </div>
+              </div>}
             </article>
           ))
         ) : (
@@ -573,7 +576,7 @@ export function Moderation() {
         </div>
       </>
     );
-  return <ModerationView posts={query.data} hidden={hidden.data} write={write} />;
+  return <ModerationView posts={query.data} hidden={hidden.data} me={user} write={write} />;
 }
 
 function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
