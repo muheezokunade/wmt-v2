@@ -35,11 +35,11 @@ async function capture(engine, item, look, width, origin = origins.on) {
       const app = document.querySelector('[data-wmt-app-main]') ?? document.getElementById('root');
       const nav = document.querySelector('nav[aria-label="Main"]');
       const box = nav?.getBoundingClientRect();
-      const glass = [...document.querySelectorAll('#root *')].filter((el) => {
+      const glass = [...document.querySelectorAll('body *')].filter((el) => {
         const c = getComputedStyle(el);
         return [c.backdropFilter, c.webkitBackdropFilter].some((v) => v && v !== 'none');
       }).length;
-      const blocks = [...document.querySelectorAll('#root *')].filter((el) => !el.closest('svg *')).map((el) => ({
+      const blocks = [...document.querySelectorAll('body *')].filter((el) => !el.closest('svg *')).map((el) => ({
         name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), inside: el.querySelectorAll('*').length,
       }));
       return {

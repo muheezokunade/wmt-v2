@@ -15,7 +15,8 @@
   border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
 }
 .row:last-child { border-bottom: 0; }
-.row:focus-visible { outline-offset: -3px; }
+/* Inside the row: the card cuts off anything outside it. Named with the look, or the look's own ring wins and is cut. */
+.row:focus-visible, :global(html:is([data-look="dawn"], [data-look="dusk"])) .row:focus-visible { outline-offset: -3px; }
 .icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--look-base, var(--chip)); }
 :global(html[data-look="dusk"]) .icon { background: var(--chip); }
 .words { flex: 1; min-width: 0; }

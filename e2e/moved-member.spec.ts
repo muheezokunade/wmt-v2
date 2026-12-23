@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { freshCode } from './helpers/fresh-code';
 
 // D-11 (Reviewer, #27, 12 Dec): a member moved from the old app signs in for the first time.
 // e2e/setup-signup.mjs and e2e/setup-moved.sql make them as the move does: an account they never
@@ -17,7 +18,8 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   // Each welcome step saves to staging before the next screen, slow while many previews run:
   // three times the usual test time (#27, 12 Dec).
   test.slow();
-  const { email, code } = moved!;
+  const { email } = moved!;
+  const code = await freshCode(email, 'magiclink', moved!.code);
 
   await page.addInitScript((address) => {
     sessionStorage.setItem('wmt.signin.email', address);

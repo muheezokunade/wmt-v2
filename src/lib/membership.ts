@@ -59,8 +59,9 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
       .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
-    db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year')
-      .eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
+    // By person, like every other read here.
+    db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year, customer:billing_customers!inner(user_id)')
+      .eq('customer.user_id', userId).eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
   ]);
   for (const r of [sub, plan, card]) if (r.error) throw r.error;
   return {
