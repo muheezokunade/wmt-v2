@@ -106,6 +106,8 @@ export function useMembershipNowRead(spaceId: string, userId: string | null, ena
 
 /** What leaving now costs: the fee for each day left in the period, and a buddy voice note for each. */
 export type ExitQuote = {
+  /** FREE-DAYS: active in the free days means they have already paid for the month after them. */
+  status?: string;
   in_trial: boolean;
   access_until: string;
   days_remaining: number;

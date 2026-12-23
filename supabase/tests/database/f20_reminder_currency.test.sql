@@ -40,12 +40,12 @@ select private.trial_payments();
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('a1') and dedupe_key like 'trial-pay:%' $$,
   $$ values ('Your free trial ends Friday 12 March',
-             'Pay ₦5,000 from Membership to keep going. Your membership then renews on the day you pay.') $$,
+             'Pay ₦5,000 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
   'Lagos: the trial reminder reads as before, in naira');
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('b1') and dedupe_key like 'trial-pay:%' $$,
   $$ values ('Your free trial ends Thursday 11 March',
-             'Pay $10.50 from Membership to keep going. Your membership then renews on the day you pay.') $$,
+             'Pay $10.50 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
   'Los Angeles: the trial reminder names dollars and cents, and the local end date');
 
 -- 2. Renewal reminders: the plan's currency, the member's local date in the dedupe key ------------
