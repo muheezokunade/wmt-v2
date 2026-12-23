@@ -31,16 +31,17 @@ declare
   sp public.spaces;
   s public.subscriptions;
   v_until timestamptz;
+  v_trial boolean;
 begin
   select m.role into v_role from public.memberships m where m.space_id = p_space and m.user_id = p_user and m.status = 'active';
   select * into sp from public.spaces where id = p_space;
   if v_role is null or sp.status <> 'active' then raise exception 'not_allowed' using errcode = '42501'; end if;
 
   -- They cancelled, or left, already: that date stands.
-  select x.access_until into v_until from public.membership_exits x
+  select x.access_until, x.in_trial into v_until, v_trial from public.membership_exits x
    where x.space_id = p_space and x.user_id = p_user and x.ended_at is null
    order by x.cancelled_at desc limit 1;
-  if v_until is not null then return jsonb_build_object('why', 'already', 'until', v_until); end if;
+  if v_until is not null then return jsonb_build_object('why', 'already', 'until', v_until, 'trial', v_trial); end if;
 
   if v_role = 'owner' then return jsonb_build_object('why', 'owner', 'until', null); end if;
   if not exists (select 1 from public.memberships m join public.spaces o on o.id = m.space_id and o.status = 'active'

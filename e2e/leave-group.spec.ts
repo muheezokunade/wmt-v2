@@ -43,7 +43,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/you/settings');
     await page.getByRole('button', { name: 'Leave Ramadan Circle' }).click();
-    await expect(page.getByText(/You’ve paid until 20 March 2027/)).toBeVisible();
+    await expect(page.getByText(/You’ve paid up to 19 March 2027/)).toBeVisible();
     await checkScreen(page, testInfo, seen, `groups-leave-${look}`, 'Settings');
     await noAxeFailures(page, 'leave');
     await page.getByRole('button', { name: 'Stay' }).click();

@@ -55,9 +55,9 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     answers({ why: null, until: '2027-03-20T09:00:00Z' });
     renderApp('/you/settings', { spaces: [WMT, OTHER] });
     const sheet = await ask('Sample Circle');
-    expect((await sheet.findByText(/You’ve paid until 20 March 2027/)).textContent).toContain('Nothing more is charged, and nothing is refunded.');
+    expect((await sheet.findByText(/You’ve paid up to 19 March 2027/)).textContent).toContain('Nothing more is charged, and nothing is refunded.');
     await userEvent.click(sheet.getByRole('button', { name: 'Leave Sample Circle' }));
-    expect(await screen.findByText('You’ll leave Sample Circle on 20 March 2027.')).toBeTruthy();
+    expect(await screen.findByText('You’ll stay in Sample Circle until 19 March 2027, and then you’re out.')).toBeTruthy();
     expect(sent()).toEqual([{ p_space: 's2', p_until: '2027-03-20T09:00:00Z' }]);
   });
 
@@ -75,7 +75,8 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     [{ why: 'cancel_first', until: null }, /To leave .*, cancel your membership\./],
     [{ why: 'payment_in_progress', until: null }, /still going through/],
     [{ why: 'only_group', until: null }, /your only open group/],
-    [{ why: 'already', until: '2027-03-20T09:00:00Z' }, /already leaving on 20 March 2027/],
+    [{ why: 'already', until: '2027-03-20T09:00:00Z', trial: false }, /already leaving\. You’re in until 19 March 2027\./],
+    [{ why: 'already', until: '2027-03-20T09:00:00Z', trial: true }, /already leaving\. You’re in until 20 March 2027\./],
   ] as Array<[Leaving, RegExp]>)('when they can’t (%o), says why and offers no Leave', async (leaving, words) => {
     answers(leaving);
     renderApp('/you/settings', { spaces: [WMT, OTHER] });
@@ -103,7 +104,7 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     until = '2027-03-20T09:00:00Z';
     await userEvent.click(leave);
     expect((await sheet.findByRole('alert')).textContent).toMatch(/you haven’t left/);
-    expect(await sheet.findByText(/You’ve paid until 20 March 2027/)).toBeTruthy();
+    expect(await sheet.findByText(/You’ve paid up to 19 March 2027/)).toBeTruthy();
   });
 
   it('can’t be checked: says so, and never offers Leave on a guess', async () => {

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, HoldButton, Sheet, TextButton } from '../../components/ui';
+import { longDate } from '../../lib/membershipWords';
 import { leaveMessage, leaveSpace, leavingKey, useLeaving } from '../../lib/leaveSpace';
 import { openGroup } from '../../lib/openGroup';
 import { mySpacesKey, type MySpace } from '../../lib/spaces';
 import s from './You.module.css';
 
-const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+/** As Membership says it: a paid month shows its last paid day, a free trial the day it ends, and never a day that has passed. */
+const day = (iso: string, trial = false) => (trial ? longDate(iso) : longDate(Math.max(Date.parse(iso) - 86_400_000, Date.now())));
 
 /** Settings › Your groups, for someone in more than one: open another, or leave one (SPACES-EXIT). */
 export function YourGroups({ userId, groups }: { userId: string; groups: MySpace[] }) {
@@ -18,7 +20,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
 
   async function done(group: MySpace, until: string | null) {
     setAsking(null);
-    if (until) { setLeft(`You’ll leave ${group.name} on ${day(until)}.`); return; }
+    if (until) { setLeft(`You’ll stay in ${group.name} until ${day(until)}, and then you’re out.`); return; }
     const next = groups.filter((g) => g.id !== group.id && (!g.status || g.status === 'active'));
     if (group.id === space.id) { openGroup(next.find((g) => g.slug === 'wmt') ?? next[0]!, group.name); return; }
     setLeft(`You’ve left ${group.name}.`);
@@ -65,7 +67,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
   const cant = l?.why === 'owner' ? 'You run this group, so you can’t leave it.'
     : l?.why === 'only_group' ? 'This is your only open group, so you can’t leave it.'
     : l?.why === 'payment_in_progress' ? 'A payment for this group is still going through. Wait for it to finish, then leave.'
-    : l?.why === 'already' ? `You’re already leaving${l.until ? ` on ${day(l.until)}` : ''}. Nothing more is charged.`
+    : l?.why === 'already' ? `You’re already leaving${l.until ? `. You’re in until ${day(l.until, l.trial)}` : ''}. Nothing more is charged.`
     : l?.why === 'cancel_first' ? `To leave ${group.name}, cancel your membership. ${here ? '' : `Open ${group.name} first, then go to You › Membership. `}It’s free, and you stay in until the end of what you’ve paid for.` : null;
   return (
     <Sheet title={l?.why === 'already' ? `Leaving ${group.name}` : `Leave ${group.name}?`} closeLabel={cant ? 'Close' : 'Stay'} onClose={() => { if (!busy) onClose(); }}>
@@ -84,7 +86,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
       ) : (
         <>
           <p className={s.readOnly}>
-            {l.until ? `You’ve paid until ${day(l.until)}, so you’ll stay in until then. Nothing more is charged, and nothing is refunded.` : 'You’ll be out straight away.'}
+            {l.until ? `You’ve paid up to ${day(l.until)}, so you’ll stay in until then. Nothing more is charged, and nothing is refunded.` : 'You’ll be out straight away.'}
           </p>
           <p className={s.readOnly}>What you did there is kept, so it’s here if you come back. If you have a family there, they’ll be told you’ve left.</p>
           <div className={s.actions}><HoldButton block disabled={busy} onConfirm={() => void go(l.until)}>{busy ? 'Leaving…' : `Leave ${group.name}`}</HoldButton></div>

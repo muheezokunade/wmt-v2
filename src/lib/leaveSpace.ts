@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 
 /** SPACES-EXIT: what leaving a group would do now. until: paid until then, so they stay until then; null: out at once. */
 export type LeavingWhy = 'already' | 'owner' | 'only_group' | 'cancel_first' | 'payment_in_progress';
-export type Leaving = { why: LeavingWhy | null; until: string | null };
+export type Leaving = { why: LeavingWhy | null; until: string | null; /** Already leaving, from a free trial. */ trial?: boolean };
 
 export const leavingKey = (spaceId: string) => ['leaving-space', spaceId] as const;
 

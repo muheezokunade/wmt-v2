@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(35);
+select plan(36);
 
 insert into auth.users (id, email) select ('1ea00000-0000-4000-8000-0000000000e' || n)::uuid, '1ea-' || n || '@example.test' from generate_series(1, 6) n;
 update public.profiles set first_name = 'Synth' || right(id::text, 1), time_zone = 'Africa/Lagos', adult_confirmed_at = now() where id::text like '1ea00000-%';
@@ -72,6 +72,7 @@ select is(pg_temp.status(3), 'active', 'and stay until then');
 select is((select amount_kobo || ' ' || voice_notes from public.membership_exits where user_id = pg_temp.u(3)), '0 0', 'with nothing owed for leaving early');
 select is((select status || ' ' || coalesce(next_charge_at::text, 'none') from public.subscriptions where user_id = pg_temp.u(3)), 'cancelled none', 'and no card is charged again');
 select is(public.leaving_space(pg_temp.sp()) ->> 'why', 'already', 'asked again, the date stands');
+select is(public.leaving_space(pg_temp.sp()) ->> 'trial', 'false', 'and it says this was a paid month, not a free trial');
 select pg_temp.act_as(0), pg_temp.at('2027-03-19 09:00+00');
 select private.end_cancelled_memberships();
 select is(pg_temp.status(3), 'active', 'the day before, still in');
