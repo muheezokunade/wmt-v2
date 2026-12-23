@@ -81,6 +81,8 @@ export function Component() {
   const sister = profile?.gender === 'sister';
   const today = new Date();
   // A new goal with no month in its address: on the month's last day it's for the next, as its actions start tomorrow.
+  // WELCOME-KEEPS: "Write my own" on step 4 of the welcome comes back to step 4, however they leave.
+  const out = params.get('from') === 'welcome' ? '/welcome/4' : '/goals';
   const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
@@ -243,7 +245,7 @@ export function Component() {
         tick.flash();
         await new Promise((done) => window.setTimeout(done, 450));
       }
-      navigate('/goals', { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
+      navigate(out, { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
       if (err instanceof GoalError && err.reason === 'already_there') {
@@ -279,7 +281,7 @@ export function Component() {
     <>
       {/* GOAL-LOOK (#27, Reviewer 20 Dec): back on the left, ⋯ (Delete) on the right, a 24px title. */}
       <header className={s.editorHead}>
-        <button type="button" className={s.headIcon} aria-label="Back" onClick={() => navigate('/goals')}>
+        <button type="button" className={s.headIcon} aria-label="Back" onClick={() => navigate(out)}>
           <BackIcon />
         </button>
         <div className={s.headText}>

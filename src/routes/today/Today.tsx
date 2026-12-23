@@ -709,7 +709,9 @@ export function Component() {
             <div className={s.welcome}>
               <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
               <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
-              <Button block onClick={showPlan}>See tomorrow&apos;s plan</Button>
+              {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
+              {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
+              <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
               <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
             </div>
           ) : (

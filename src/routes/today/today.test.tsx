@@ -475,6 +475,21 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.queryByText(/tomorrow/i)).toBeNull();
   });
 
+  it('FIRST-MINUTES: who put the last steps off after accepting the rules can still finish setting up from the welcome', async () => {
+    const at = (completed_at: string | null) => ({ step: 6, focus: [], blockers: [], completed_at });
+    finishLater(TEST_SPACE.id);
+    const view = openEmpty(true);
+    act(() => { view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), at(null)); });
+    await screen.findByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' });
+    const finish = await screen.findByRole('link', { name: 'Finish setting up' });
+    expect(finish.getAttribute('href')).toBe('/welcome/6');
+    expect(finish.className).toMatch(/primary/);
+    expect(screen.getByRole('button', { name: "See tomorrow's plan" }).className).not.toMatch(/primary/);
+    act(() => { view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), at('2027-03-10T10:00:00Z')); });
+    await waitFor(() => expect(screen.queryByText(/Finish setting up/)).toBeNull());
+    expect(screen.getByRole('button', { name: "See tomorrow's plan" }).className).toMatch(/primary/);
+  });
+
   it('shows the family once there is one', async () => {
     openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
     expect(await screen.findByText(/^Ihsan family ·/)).toBeTruthy();
