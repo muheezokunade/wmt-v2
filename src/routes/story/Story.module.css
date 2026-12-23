@@ -107,12 +107,6 @@
   background-position: center 78%;
   background-size: cover;
 }
-/* N-20: on wide screens the skyline showed only as a stray sliver at the column's edge: the sky alone there. */
-@media (min-width: 720px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .frame::before {
-    background: linear-gradient(180deg, transparent 30%, var(--look-base) 62%), var(--look-sky-fade);
-  }
-}
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .screen { overflow-x: hidden; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .progress button::after { background: var(--ink-faint); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .progress button[data-filled="true"]::after { background: var(--ink); }
