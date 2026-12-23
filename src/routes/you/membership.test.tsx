@@ -139,7 +139,7 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
 
   it('says leaving is free and when access ends before cancelling; "Keep my membership" changes nothing', async () => {
     const user = userEvent.setup();
-    vi.mocked(membership.fetchExitQuote).mockResolvedValue(QUOTE);
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue({ ...QUOTE, access_until: ACTIVE.subscription!.current_period_end! });
     open(ACTIVE);
     expect(await screen.findByText('There’s no charge for leaving. Nothing changes until you confirm.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
@@ -148,6 +148,9 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
     const rows = (name: string) => within(within(sheet).getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent);
     expect(rows('If you cancel')).toEqual([
       expect.stringMatching(/^You keep your accessUntil \d+ \w+ 20\d\d$/), "No more paymentsYour card isn't charged again", "No refundWhat you've already paid isn't refunded"]);
+    // The same day as at the top (the database gives both the end of the paid period): not the 20th there and the 21st here.
+    const day = /Paid up to (\d+ \w+ \d+)\./.exec(document.body.textContent ?? '')?.[1];
+    expect(rows('If you cancel')[0]).toBe(`You keep your accessUntil ${day}`);
     expect(rows('Before you go')).toEqual(['Request a pause1 to 30 days off, once an admin approves it', 'Comeback modeUp to three actions, for three days']);
     expect(within(sheet).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/you/grace/pause', '/you/grace/comeback']);
     expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep my membership', 'Cancel membership']);

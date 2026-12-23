@@ -9,6 +9,10 @@ export const longDate = (at: string | number | Date) =>
 /** The last paid day: the next payment is taken the day after it. */
 export const paidUpTo = (periodEnd: string) => longDate(Date.parse(periodEnd) - DAY);
 
+/** The day their access ends: the last paid day, as in "Paid up to", or the day a free trial ends. Never a day that has
+ *  passed: a period that ends later today, or one given more time (D-20), still runs today. */
+export const accessTo = (until: string, paid: boolean, now = Date.now()) => longDate(paid ? Math.max(Date.parse(until) - DAY, now) : until);
+
 /** The last day of `months` paid from `from`. As in the database, 31 January and a month is the end of February. */
 export function lastPaidDay(from: Date, months: number): Date {
   const day = from.getDate();
@@ -67,7 +71,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       return { word: 'PAUSED', line: 'Your membership is paused.' };
     case 'cancelled': {
       const until = sub.current_period_end ?? sub.trial_ends_at;
-      return { word: 'CANCELLED', line: until ? `Your access runs to ${longDate(until)}. No more payments.` : 'No more payments.' };
+      return { word: 'CANCELLED', line: until ? `Your access runs to ${accessTo(until, Boolean(sub.current_period_end), now)}. No more payments.` : 'No more payments.' };
     }
     default:
       return { word: 'NOT ACTIVE', line: '' };

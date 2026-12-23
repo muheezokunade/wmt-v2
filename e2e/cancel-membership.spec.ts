@@ -5,7 +5,8 @@ import { checkScreen, watch } from './support';
 
 // M-51: Cancel membership, as on the board Muheez approved but without the charge he took away (22 Dec). Sample data.
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const quote = { in_trial: false, status: 'active', access_until: '2027-01-14T22:59:00Z', days_remaining: 23, fee_kobo: 0, amount_kobo: 0, voice_notes: 0 };
+// As the database gives it: the end of the paid period, which the sample membership has 30 days from now.
+const quote = { in_trial: false, status: 'active', access_until: new Date(Date.now() + 30 * 86_400_000).toISOString(), days_remaining: 30, fee_kobo: 0, amount_kobo: 0, voice_notes: 0 };
 
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
   test(`M-51: Cancel membership in ${look}`, async ({ page }, testInfo) => {
@@ -18,7 +19,9 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await page.getByRole('button', { name: 'Cancel membership' }).click();
     const ask = page.getByRole('group', { name: 'Cancel your membership?' });
-    await expect(ask).toContainText('Until 14 January 2027');
+    const day = /Paid up to (\d+ \w+ \d+)\./.exec(await page.locator('body').innerText())?.[1];
+    expect(day).toBeTruthy();
+    await expect(ask).toContainText(`Until ${day}`); // the same day as at the top
     await expect(ask).not.toContainText('₦');
     for (const target of await ask.locator('a, button').all()) expect(Math.round((await target.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
     await page.evaluate(() => window.scrollTo(0, 0));

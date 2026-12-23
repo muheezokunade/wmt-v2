@@ -30,7 +30,8 @@ const still = { init: () => document.addEventListener('DOMContentLoaded', () => 
   const style = document.createElement('style'); style.textContent = '* { transition: none !important; }'; document.head.append(style);
 }) };
 const lastDay = new Date('2026-12-31T13:00:00Z'); // Goals can be changed from noon on the month's last day.
-const quote = { in_trial: false, access_until: '2027-01-14T22:59:00Z', days_remaining: 12, fee_kobo: 0, amount_kobo: 0, voice_notes: 0 };
+// The end of the sample membership's paid period (30 days from the harness's clock), as the database gives it.
+const quote = { in_trial: false, access_until: '2027-01-15T09:30:00Z', days_remaining: 30, fee_kobo: 0, amount_kobo: 0, voice_notes: 0 };
 const askToCancel = async (page) => {
   await press(page, 'Cancel membership');
   await expect(page.getByRole('group', { name: /^Cancel your membership\?|early-exit charge/i })).toBeVisible();

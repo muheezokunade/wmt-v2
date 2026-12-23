@@ -30,7 +30,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from '../../lib/membershipWords';
+import { accessTo, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -66,6 +66,8 @@ const FAILURE: Record<string, string> = {
 };
 
 /** PLANS-01: "a month", or "for 12 months". */
+/** Nothing paid yet. FREE-DAYS: active in the free days means the month after them is already paid. */
+const onTrial = (quote: ExitQuote) => quote.in_trial && quote.status !== 'active';
 const per = (plan: { months: number }) => (plan.months === 1 ? ' a month' : ` for ${plan.months} months`);
 
 export function Component() {
@@ -390,7 +392,7 @@ export function Component() {
             <h2 id="cancel-h">{cancelPhase === 'asking' || cancelPhase === 'cancelling' ? 'Cancel your membership?' : 'Cancel membership'}</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged.
+                Cancelled. Your access runs to {accessTo(quote.access_until, !onTrial(quote))}, and nothing more will be charged.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
@@ -399,9 +401,9 @@ export function Component() {
                       (private.exit_quote and cancel_membership), and two things to try first. */}
                   <h3 id="exit-if" className={own.leaveTitle}>If you cancel</h3>
                   <ul className={own.leaveRows} aria-labelledby="exit-if">
-                    <li><span><b>You keep your access</b><span>Until {longDate(quote.access_until)}</span></span></li>
+                    <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
-                    {quote.in_trial && quote.status !== 'active'
+                    {onTrial(quote)
                       ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free trial"}</span></span></li>
                       : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
                   </ul>
