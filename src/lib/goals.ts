@@ -165,7 +165,7 @@ export function addStarts(now: Date, month: string): Date | null {
  * On the month's last day an action has no day left to start on, so only a goal is offered (`canAdd` false).
  */
 export function windowSentence(win: GoalWindow, canAdd = true): string {
-  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
+  return `You can change or drop goals between noon on ${shortDay(win.opens)} and noon on ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
 }
 
 /**

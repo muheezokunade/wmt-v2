@@ -78,7 +78,7 @@ describe('the month-end window (DEC-29)', () => {
 
   it('says adding is always allowed, and when changing opens', () => {
     expect(goals.windowSentence(goals.goalWindow(MID_MONTH))).toBe(
-      'You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.',
+      'You can change or drop goals between noon on Sun 31 Jan and noon on Mon 1 Feb. You can add a goal or an action any time.',
     );
     // On the month's last day there is no day left for a new action.
     expect(goals.windowSentence(goals.goalWindow(new Date(2027, 0, 31, 9)), false)).toContain('You can add a goal any time.');
@@ -103,7 +103,7 @@ describe('Goals tab (D-01)', () => {
     const user = userEvent.setup();
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
-    expect(await screen.findByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
+    expect(await screen.findByText('You can change or drop goals between noon on Sun 31 Jan and noon on Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
     expect(screen.getByText('Must do')).toBeTruthy();
