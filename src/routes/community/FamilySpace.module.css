@@ -60,6 +60,9 @@
 @media (min-width: 82em) {
   .two { grid-template-columns: minmax(0, 488fr) minmax(0, 520fr); gap: 32px; align-items: start; padding-bottom: 32px; }
   .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  /* The chat starts up on the sky here, so its heading and first day are a shade stronger too. */
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .col:last-child .label { color: color-mix(in srgb, var(--look-label, var(--label-today)) 60%, var(--ink)); }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .col:last-child .day { color: var(--ink-soft); }
   .write { bottom: calc(var(--tab-bar, 0px) + 16px); margin: 0; padding: 8px; border: 1px solid var(--look-card-border, var(--line)); border-radius: 32px; box-shadow: var(--look-card-shadow, none); }
 }
 
