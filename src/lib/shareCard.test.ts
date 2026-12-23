@@ -35,9 +35,13 @@ describe('share cards (CARD-02)', () => {
   it('shows a month’s dots only when they say the same as its figure', () => {
     const r = { onTrack: 2, counted: 3, perfect: 1, hit: 1, goals: 2 };
     expect(monthCard('2027-02-01', r, days('2027-02-01', '1-02'))).toMatchObject({ label: 'FEBRUARY', value: '2', unit: '/3', line: 'days on track.',
-      visual: { kind: 'dots', on: [true, false, true] }, stats: [{ value: '1', label: 'perfect day' }, { value: '1 of 2', label: 'goals hit' }, { value: '67%', label: 'on track' }] });
+      visual: { kind: 'dots', on: [true, false, true] }, stats: [{ value: '1', label: 'perfect day' }, { value: '1 of 2', label: 'goals hit' }, { value: '1', label: 'longest run' }] });
+    // The longest run in place of a percentage that said the figure again; a day off doesn't break it.
+    expect(monthCard('2027-02-01', { ...r, onTrack: 4, counted: 6 }, days('2027-02-01', '1-01-120')).stats?.at(-1)).toEqual({ value: '3', label: 'longest run' });
+    // On track every day: the run is the figure, so it isn't said twice.
+    expect(monthCard('2027-02-01', { ...r, counted: 2 }, days('2027-02-01', '11')).stats?.some((x) => x.label === 'longest run')).toBe(false);
     expect(monthCard('2027-02-01', r, days('2027-02-01', '11')).visual).toBeUndefined();
-    expect(monthCard('2027-02-01', { ...r, goals: 0 }).stats).toHaveLength(2);
+    expect(monthCard('2027-02-01', { ...r, goals: 0 }).stats).toEqual([{ value: '1', label: 'perfect day' }]); // no goals, and no days to find a run in
   });
   it('wraps a year month by month, from that year’s days only', () => {
     const card = wrappedCard({ year: 2027, onTrack: 3, counted: 4, bestStreak: 2, perfect: 1, belt: 'Blue' }, [...days('2027-01-30', '1012'), ...days('2026-03-01', '1111')]);

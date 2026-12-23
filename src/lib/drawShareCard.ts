@@ -1,13 +1,14 @@
 import { BELTS } from './beltDefinitions';
 import {
   CARD, SKIES, STATUS, baseline, clip, drawBackdrop, drawInitials, drawTopBar, font, loadCardFonts, loadImage, newCanvas,
-  pillShape, spacedText, spacedWidth, toPng, white, wrapText, type Backdrop, type CardPerson, type Ctx,
+  pillShape, spacedText, spacedWidth, toPng, white, wrapText, type Backdrop, type CardPerson, type Ctx, type Sky,
 } from './cardCanvas';
+import { drawSkyWords } from './drawSkyCard';
 import { PILLAR, type CardVisual, type ShareCard } from './shareCard';
 
 /**
  * CARD-02: draws a share card (src/lib/shareCard.ts) to the design in docs/design/share-cards-v2. Loaded only when a
- * card is being shared, so it isn't part of opening Today.
+ * card is being shared, so it isn't part of opening Today. With no photo it's Today's sky and arc (drawSkyCard.ts).
  */
 export const CARD_W = 1080;
 export const CARD_H = 1920;
@@ -314,34 +315,44 @@ function contentOf(ctx: Ctx, card: ShareCard, tight: number): Part {
   ], CARD.gap);
 }
 
-/** P-24: under the scrim the day sky's sun, warm white in a blue-white glow, looked like a brown stain. It takes the glow's own colour. */
-function softSun(sky: HTMLImageElement): HTMLCanvasElement {
-  const { canvas, ctx } = newCanvas(sky.naturalWidth, sky.naturalHeight);
-  ctx.drawImage(sky, 0, 0);
-  const [x, y, r] = [canvas.width * 0.778, canvas.height * 0.359, canvas.width * 0.09];
-  const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
-  for (const [at, alpha] of [[0, 1], [0.7, 1], [1, 0]] as const) glow.addColorStop(at, `rgba(230,255,255,${alpha})`);
-  ctx.fillStyle = glow;
-  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-  return canvas;
+/** The sky as it is, with no scrim. Its own colours stand in when the picture can't be loaded. */
+function drawSky(ctx: Ctx, sky: Sky, picture: HTMLImageElement | null): void {
+  const g = ctx.createLinearGradient(0, 0, 0, CARD_H);
+  const colours = { sunrise: ['#8ca8da', '#ffe1e0', '#fff3b8'], day: ['#5f9bdd', '#c8ebff', '#fbe6c4'], dusk: ['#081738', '#2f3a6e', '#6b3f5c'] }[sky];
+  colours.forEach((c, i) => g.addColorStop(i / 2, c));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  if (!picture) return;
+  const scale = Math.max(CARD_W / picture.naturalWidth, CARD_H / picture.naturalHeight);
+  const [w, h] = [picture.naturalWidth * scale, picture.naturalHeight * scale];
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(picture, (CARD_W - w) / 2, (CARD_H - h) / 2, w, h);
 }
 
-export type CardOptions = { person?: CardPerson | null; photo?: Backdrop | null };
+export type CardOptions = { person?: CardPerson | null; photo?: Backdrop | null; /** Which sky (`stylesFor`), or the card's own; a photo wins over it. */ style?: string };
 
 /** Draws the card and returns it as a PNG. */
-export async function drawShareCard(card: ShareCard, { person = null, photo = null }: CardOptions = {}): Promise<Blob> {
-  const [, sky] = await Promise.all([
+export async function drawShareCard(card: ShareCard, { person = null, photo = null, style }: CardOptions = {}): Promise<Blob> {
+  const sky: Sky = style && style in SKIES ? style as Sky : card.sky;
+  const [, picture] = await Promise.all([
     loadCardFonts(),
-    photo ? null : loadImage(SKIES[card.sky]),
+    photo ? null : loadImage(SKIES[sky]),
     card.arabic ? document.fonts?.load("150px 'Amiri'", card.arabic).catch(() => undefined) : null,
   ]);
   const { canvas, ctx } = newCanvas(CARD_W, CARD_H);
   ctx.textBaseline = 'alphabetic';
+  const who = card.community ? 'all' : person;
+  if (!photo) {
+    drawSky(ctx, sky, picture);
+    await drawTopBar(ctx, CARD_W, who, STATUS.top, sky === 'dusk' ? 'dark' : 'light');
+    drawSkyWords(ctx, card, sky);
+    return toPng(canvas);
+  }
   let content = contentOf(ctx, card, 1);
   for (let tight = 0.95; content.height > CARD_H - STATUS.bottom - CONTENT_TOP && tight > 0.5; tight -= 0.05) content = contentOf(ctx, card, tight);
   const top = CARD_H - STATUS.bottom - content.height;
-  drawBackdrop(ctx, CARD_W, CARD_H, photo ?? (sky && card.sky === 'day' ? softSun(sky) : sky), top, Boolean(photo), STATUS.top);
-  await drawTopBar(ctx, CARD_W, card.community ? 'all' : person, STATUS.top);
+  drawBackdrop(ctx, CARD_W, CARD_H, photo, top, true, STATUS.top);
+  await drawTopBar(ctx, CARD_W, who, STATUS.top);
   content.draw(top);
   return toPng(canvas);
 }

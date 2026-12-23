@@ -120,7 +120,7 @@ describe('Month review (G-13)', () => {
     expect(await screen.findByRole('dialog', { name: 'Share your card' })).toBeTruthy();
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({
       label: 'MARCH', value: '22', unit: '/28', line: 'days on track.',
-      stats: [{ value: '4', label: 'perfect days' }, { value: '1 of 2', label: 'goals hit' }, { value: '79%', label: 'on track' }],
+      stats: [{ value: '4', label: 'perfect days' }, { value: '1 of 2', label: 'goals hit' }],
     }), expect.anything()));
     expect(await screen.findByRole('img', { name: /^Your card: MARCH\. 22\/28/ })).toBeTruthy();
   });
