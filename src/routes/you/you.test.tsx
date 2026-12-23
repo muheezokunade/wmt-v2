@@ -154,6 +154,39 @@ describe('Settings (G-10)', () => {
     expect(you.updateProfile).toHaveBeenCalledTimes(2);
   });
 
+  it('UNIQUE-NAMES: a taken name says so under the box, keeps what she typed, names nobody, and she can try another', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = (await screen.findByLabelText('First name')) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Amina'));
+    vi.mocked(you.updateProfile).mockRejectedValueOnce({ code: '23505', message: 'name_taken' });
+    await user.type(name, 'h{Enter}');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('That name is taken. Please choose another, for example by adding your surname.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(name.value).toBe('Aminah');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toBe(alert.id);
+    await user.type(name, ' Bello{Enter}');
+    await waitFor(() => expect(you.updateProfile).toHaveBeenLastCalledWith(TEST_USER.id, { first_name: 'Aminah Bello' }));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('UNIQUE-NAMES: going back to the saved name clears "taken" without saving', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = (await screen.findByLabelText('First name')) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Amina'));
+    vi.mocked(you.updateProfile).mockRejectedValueOnce({ code: '23505', message: 'name_taken' });
+    await user.type(name, 'h{Enter}');
+    await screen.findByRole('alert');
+    await user.type(name, '{Backspace}{Enter}');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(you.updateProfile).toHaveBeenCalledTimes(1);
+  });
+
   it('M-19: city and country are saved together, and the method on its own leaves her place alone', async () => {
     const user = userEvent.setup();
     open('/you/settings', { ...PROFILE, prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 });
