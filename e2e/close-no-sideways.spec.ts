@@ -25,3 +25,22 @@ test('Close your day never scrolls sideways, with a voice-note entry and long co
   await expect(page.getByText('Jazaakumullahu khayran for showing up today.')).toBeVisible();
   expect(await fits(page)).toBe(true);
 });
+
+// #830: on a small phone the page stayed scrolled to where the button was, with the thank-you off the top and focus lost.
+for (const look of ['plain', 'dawn', 'dusk']) {
+  test(`after Close my day the thank-you is on the screen and has focus, in ${look}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.addInitScript((l) => { localStorage.setItem('wmt.look', l); }, look);
+    await page.route('**/rest/v1/**', (route) => (/\/rpc\/save_journal_entry/.test(route.request().url())
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: '4' }) : route.abort()));
+    await page.goto('/dev/today/close?long');
+    await page.getByRole('radio', { name: 'Good', exact: true }).click();
+    const button = page.getByRole('button', { name: 'Close my day' });
+    await page.getByText('Past entries', { exact: true }).scrollIntoViewIfNeeded();
+    await button.click();
+    const thanks = page.getByRole('heading', { name: 'Jazaakumullahu khayran for showing up today.' });
+    await expect(thanks).toBeFocused();
+    await expect(thanks).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}
