@@ -1,0 +1,4 @@
+/* All four fit a 360px phone with nothing hidden; with large text the row scrolls, as before. */
+.tabs > * { padding-inline: var(--page-x); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs [role='tab'][aria-selected='true'] { border-bottom-color: var(--ink); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs [role='tablist'] > span { background: var(--ink); } /* the sliding bar, when motion is on */

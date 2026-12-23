@@ -213,7 +213,7 @@ export function SortOut({ report, payments = [], names = new Map(), onMember, fa
       </li>;
     })}</ul>}
     {failed ? <>
-      <p role="alert">Couldn’t load last night’s check with Paystack.</p>
+      <p role="alert">We couldn’t load last night’s check with Paystack. Check your connection and try again.</p>
       <Button type="button" variant="secondary" disabled={retrying} onClick={onRetry}>Try again</Button>
     </> : status && <p role="status" className={s.checked}>{status}</p>}
   </section>;

@@ -66,12 +66,6 @@
   font-size: 0.8125rem;
   color: var(--ink-muted);
 }
-.must {
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  color: var(--must);
-}
 .textLink {
   margin-top: 6px;
   font-size: var(--fs-meta);
@@ -605,16 +599,6 @@ textarea.input,
   text-align: center;
 }
 .actionsEmpty p { margin: 0; font-size: var(--fs-body); color: var(--ink-soft); }
-.mustPill {
-  flex: none;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-badge-bg, var(--chip));
-  color: var(--look-badge-fg, var(--must));
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .06em;
-}
 /* The labels carry their own space above; keep the help icon level with the words. */
 .capsLabel + button { translate: 0 9px; }
 .label + button { translate: 0 5px; }
