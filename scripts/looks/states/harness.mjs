@@ -126,8 +126,9 @@ export async function open(browser, {
     await page.waitForTimeout(150);
     // Every picture on the page loaded and decoded, as the fonts are. A certificate's picture was sometimes taken while
     // its frame was still empty (Safari part 2, certificate-long, #770 and #788). At most 5 seconds; a broken one counts.
+    // A lazy one still below the screen may never load, so it isn't waited for.
     await page.evaluate(() => Promise.race([
-      Promise.all([...document.images].map((img) => (img.complete
+      Promise.all([...document.images].filter((img) => img.complete || img.loading !== 'lazy' || img.getBoundingClientRect().top < innerHeight).map((img) => (img.complete
         ? img.decode().catch(() => undefined)
         : new Promise((done) => { img.addEventListener('load', () => img.decode().catch(() => undefined).then(done), { once: true }); img.addEventListener('error', done, { once: true }); })))),
       new Promise((done) => setTimeout(done, 5000)),
