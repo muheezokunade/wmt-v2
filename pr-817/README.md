@@ -1,6 +1,6 @@
 # Pull request #817
 
-Commit `6245602e74069f38160ec78e27f87c7194b10983`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51372613127
+Commit `69864dbde59d881ed9d79fa9b7be0181c804aba6`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51383588926
 
 ## 390 px
 
@@ -96,6 +96,7 @@ Commit `6245602e74069f38160ec78e27f87c7194b10983`, run https://github.com/muheez
 - [coin-shop-admin-decline-plain](390/coin-shop-admin-decline-plain.png)
 - [coin-shop-admin-dusk](390/coin-shop-admin-dusk.png)
 - [coin-shop-admin-plain](390/coin-shop-admin-plain.png)
+- [coin-shop-asked](390/coin-shop-asked.png)
 - [coin-shop-empty-dawn](390/coin-shop-empty-dawn.png)
 - [coin-shop-empty-dusk](390/coin-shop-empty-dusk.png)
 - [coin-shop-empty-plain](390/coin-shop-empty-plain.png)
