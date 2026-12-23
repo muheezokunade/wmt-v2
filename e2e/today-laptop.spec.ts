@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test';
 for (const query of ['?at=14:30', '?missed=both&slept&at=14:30', '?new']) {
   test(`Today on a laptop ${query}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '1440', 'sets its own widths, once');
-    const day = page.getByRole('region', { name: /^(Your day, until|Today)/ }).first();
+    // DAY-ONE (c9-day-one-laptop): before her first day the region is just "Your day", with no closing time.
+    const day = page.getByRole('region', { name: /^(Your day|Today)/ }).first();
     const right = page.locator('[data-laptop] > div').first();
     for (const width of [1312, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
