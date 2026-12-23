@@ -366,3 +366,9 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* On a wide window the sunset's brightest band sits right behind the form, too bright even for white words. */
+@media (min-aspect-ratio: 1/1) {
+  :global(html[data-look="dusk"]) .shade {
+    background: linear-gradient(180deg, transparent 70%, var(--look-base) 94%), linear-gradient(rgba(20,17,24,.28), rgba(20,17,24,.28)), var(--look-sky-fade);
+  }
+}

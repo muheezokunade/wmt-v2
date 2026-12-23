@@ -161,6 +161,19 @@ export function contributionLine({ basis, value }: Contribution): string {
   if (basis === 'fixed') return `${naira(value)} from each one supports Educate an Orphan.`;
   return basis === 'revenue' ? `${value}% of the price supports Educate an Orphan.` : `${value}% of WMT’s profit on this supports Educate an Orphan.`;
 }
+/** N-146: the line at the top of the shop: the share, the range when they're all set the same way, or where to find it. */
+export function sharesLine(shares: Contribution[]): string {
+  const lines = new Set(shares.map(contributionLine));
+  if (lines.size === 1) return [...lines][0]!;
+  const any = contributionLine({ basis: 'revenue', value: null });
+  const values = shares.map((c) => c.value ?? 0);
+  if (!shares.length || values.some((v) => v <= 0)) return any;
+  const basis = shares[0]!.basis;
+  if (shares.some((c) => c.basis !== basis)) return `${any} Each product’s page says how much.`;
+  const [least, most] = [Math.min(...values), Math.max(...values)];
+  if (basis === 'fixed') return `From ${naira(least)} to ${naira(most)} from each one supports Educate an Orphan.`;
+  return `From ${least}% to ${most}% of ${basis === 'revenue' ? 'the price' : 'WMT’s profit on each one'} supports Educate an Orphan.`;
+}
 export const SEPARATE = 'WMT is the seller. Educate an Orphan is a separate organisation.';
 
 /** "Sun 3 Jan, 8pm", in the buyer's own time. */

@@ -39,6 +39,8 @@ describe('missed-day wording (D-05)', () => {
     expect(
       missed.missCard([item({ kind: 'buddy_note', member_id: 'u2', min_seconds: 120, member: { first_name: 'Yusuf', gender: 'brother' } })], 'Africa/Lagos', NOW)?.text,
     ).toBe('Yusuf missed yesterday. Send him a voice note by 9:00am today.');
+    // Further back, it names the day.
+    expect(missed.missCard([item({ day: '2027-03-08' })], 'Africa/Lagos', NOW)?.text).toBe('You missed on Mon 8 Mar. Record your voice note by 9:00am today.');
     expect(
       missed.missCard([item({ kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2027-03-13T22:00:00Z' })], 'Africa/Lagos', NOW)?.text,
     ).toBe('Give ₦5,000 to a charity and upload the proof by 11:00pm Sat 13 Mar.');
@@ -105,6 +107,7 @@ describe('the missed-day item screen (D-05)', () => {
     expect(screen.queryByText('Record here')).toBeNull();
     const coins = screen.getByRole('region', { name: 'Or pay with coins' });
     expect(coins.textContent).toContain('You have 240.');
+    expect(coins.textContent).toContain('Your own voice note costs 100 coins and the donation 50, as in the rules.');
     expect((within(coins).getByRole('button', { name: 'Use 100 coins instead' }) as HTMLButtonElement).disabled).toBe(false);
   });
 

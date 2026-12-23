@@ -1,6 +1,11 @@
 /* TH-01. Plain retains tokens.css and does not match either palette.
    Preview-only constants keep the Plain swatch white inside either palette. */
 :root {
+  /* N-40 (Reviewer, 22 Dec): Health is olive, so it can't be mistaken for Faith's teal. tokens.css stays the design
+     package's; this replaces its #3e7d3a (56° of hue from Faith's #0f6e62) with #5a7000 (100° away, 5.6:1 on white). */
+  --health: #5a7000;
+}
+:root {
   --look-plain-white: #fff;
   --look-plain-line: #ececec;
 }
@@ -72,6 +77,7 @@
 }
 
 [data-look="dusk"] {
+  --health: #a3b53c; /* N-40: the olive, lit for a dark page (6.9:1 on a Dusk card; #5a7000 would be 2.8) */
   --look-base: #141118;
   --look-on-sky-muted: rgba(255,255,255,.88);
   --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 50%, transparent 80%);

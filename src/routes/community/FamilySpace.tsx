@@ -8,6 +8,7 @@ import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { owedNote } from '../../lib/buddy';
 import { useMyMissItems } from '../../lib/missed';
@@ -59,6 +60,7 @@ function dayIn(at: Date, timeZone?: string) {
  */
 export function FamilyPanel() {
   const space = useSpace();
+  const standard = useSpaceRules(space.id).data?.standard;
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
@@ -105,7 +107,7 @@ export function FamilyPanel() {
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
   const note = owedNote(owed.data ?? [], buddy?.userId);
-  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
+  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
   const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? null;
@@ -166,7 +168,7 @@ export function FamilyPanel() {
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
-        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
+        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}
         <ul className={s.people} aria-label="Family members">
@@ -175,7 +177,7 @@ export function FamilyPanel() {
             const name = m.firstName ?? (isMe ? 'You' : 'Member');
             const st = stats.get(m.userId);
             const missed = note?.member_id === m.userId ? note : null;
-            const status = missed ? 'missed' : statusOf(st, isMe);
+            const status = missed ? 'missed' : statusOf(st, isMe, standard);
             return (
               <li key={m.userId} className={s.person}>
                 <span aria-hidden="true"><StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" showName={false} /></span>

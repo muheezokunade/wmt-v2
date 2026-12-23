@@ -33,11 +33,11 @@ export function Transaction({ entry, today, back, save, onDone }: {
             </label>)}
           </div>
         </div>
-        <MoneyField label="Amount in naira" help="How much it was. Kobo is optional.">
+        <MoneyField label="Amount in naira">
           {(field) => <NairaInput large id={field} name="amount" placeholder="0" defaultValue={koboInput(entry?.amount_kobo)} maxLength={24} required />}
         </MoneyField>
         <div className={s.block} role="group" aria-label="Category" key={kind}>
-          <FieldHelp label={<span>Category</span>} help="Pick the label that best describes this transaction." />
+          <FieldHelp label={<span>Category</span>} />
           <div className={s.choices}>
             {categories.map((category, index) => <label className={s.choice} key={category}>
               <input type="radio" name="category" value={category} defaultChecked={originalCategory ? category === originalCategory : index === 0} required />
@@ -45,10 +45,10 @@ export function Transaction({ entry, today, back, save, onDone }: {
             </label>)}
           </div>
         </div>
-        <MoneyField label="Note (optional)" help="Add a few words to help you remember this transaction.">
+        <MoneyField label="Note (optional)">
           {(field) => <input id={field} name="note" maxLength={2000} defaultValue={entry?.note} />}
         </MoneyField>
-        <MoneyField label="Date" help="Use the date the money came in, was spent or moved to savings.">
+        <MoneyField label="Date">
           {(field) => <input id={field} name="date" type="date" defaultValue={entry?.entry_on ?? today} max={today} required />}
         </MoneyField>
       </MoneyForm>

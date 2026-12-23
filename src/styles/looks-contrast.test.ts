@@ -128,3 +128,18 @@ describe('COMMUNITY-MOCKUP-ZOOM the feed column never grows past the screen at 2
     expect(rule(social, '.actions')).toMatch(/flex-wrap: wrap;/);
   });
 });
+
+// Reviewer on #27 (22 Dec): "New to WMT?" on Sign in was 3.6 in Dusk on a laptop, where the sunset sits behind the form.
+describe('Sign in, in Dusk on a wide window', () => {
+  it('a shade over the sky makes its soft white words read at 4.5 on the sunset’s brightest colour', () => {
+    const auth = readFileSync('src/routes/auth/AuthScreen.module.css', 'utf8');
+    const wide = auth.split('@media (min-aspect-ratio: 1/1) {')[1] ?? '';
+    const shade = Number(/\[data-look="dusk"\]\) \.shade \{[^}]*rgba\(20,17,24,(\.\d+)\)/.exec(wide)?.[1] ?? 0);
+    const sunset = [0xb3, 0x79, 0x82]; // the brightest colour behind those words on `main`, measured from 1440 to 1920 wide
+    const under = (alpha: number) => sunset.map((v, i) => v * (1 - alpha) + [20, 17, 24][i]! * alpha);
+    const hex = (c: number[]) => c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const reads = (bg: number[]) => (brightness(hex(bg.map((v) => 255 * 0.85 + v * 0.15))) + 0.05) / (brightness(hex(bg)) + 0.05);
+    expect(reads(under(0))).toBeLessThan(4.5);
+    expect(reads(under(shade))).toBeGreaterThanOrEqual(4.5);
+  });
+});

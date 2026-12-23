@@ -387,7 +387,7 @@ export function Component() {
               ))}
             </ul>
           ) : (
-            <p className={s.help}>{m ? 'No payments yet.' : '…'}</p>
+            <p className={s.help}>{m ? 'No payments yet. Each one you make shows here, with what it paid for.' : '…'}</p>
           )}
         </section>
 

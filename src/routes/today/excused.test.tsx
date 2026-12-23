@@ -65,6 +65,7 @@ describe('EXCUSED-2 on Today', () => {
     await user.click(await screen.findByRole('button', { name: 'Start excused days' }));
     const sheet = screen.getByRole('dialog', { name: 'When do you expect to be back?' });
     const date = within(sheet).getByLabelText('Back on') as HTMLInputElement;
+    expect(within(sheet).getByRole('button', { name: 'About Back on' })).toBeTruthy();
     expect([date.value, date.min, date.max]).toEqual(['2027-03-17', '2027-03-11', '2027-03-25']);
     await user.click(within(sheet).getByRole('button', { name: 'Start excused days' }));
     expect(excused.startExcused).toHaveBeenCalledWith('2027-03-17');

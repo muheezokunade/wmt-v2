@@ -40,15 +40,17 @@
 .filterOn { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 @media (forced-colors: active) { .filterOn { outline: 3px solid Highlight; } }
 .split { margin-top: 16px; display: grid; gap: 20px; }
-/* Finding 7: list and detail side by side on a laptop (400px list, flexible detail); rows stay on one
-   line and buttons never wrap. */
-@media (min-width: 1024px) {
-  .split { grid-template-columns: 400px minmax(0, 1fr); gap: 24px; align-items: start; }
+/* Finding 7: list and detail side by side when there's room (400px list, a detail of 360px or more); rows stay on
+   one line and buttons never wrap. N-124: "room" is the page's own column, not the window, so a narrow column
+   (a small laptop, a tablet on its side with the admin menu) stacks instead of crushing the detail. */
+.pages { container-type: inline-size; }
+@container (min-width: 900px) {
+  .split { grid-template-columns: 400px minmax(360px, 1fr); gap: 24px; align-items: start; }
   .split .itemName, .split .itemLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* A sheet opened from the detail is drawn in here too, and its words must wrap. */
   .split [role='dialog'] :is(.itemName, .itemLine) { white-space: normal; overflow: visible; }
   .split .detail { position: sticky; top: 16px; }
-  .row2 > * { white-space: nowrap; min-width: 160px; }
+  .row2 > * { white-space: nowrap; min-width: 0; }
 }
 .item { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: none; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .itemOn { background: var(--chip); }
@@ -186,15 +188,15 @@
 @media (max-width: 1023px) { .wideOnly { display: none; } }
 
 .undoRow { margin-top: 16px; }
-/* M-64: under 1024px a chosen item is a page of its own; from 1024px it sits beside the list. */
-@media (max-width: 1023.98px) {
+/* M-64: in a narrow column a chosen item is a page of its own; with room (N-124: 900px of column) it sits beside the list. */
+@container (max-width: 899.98px) {
   .pages:not([data-open]) .detail { display: none; }
   .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
   .pages[data-open] :is(.tiles, .undoRow, .filters, .summary, .lookList) { display: none; }
 }
 .toList { margin: -10px 0 4px; }
 .toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }
-@media (min-width: 1024px) { .toList { display: none; } }
+@container (min-width: 900px) { .toList { display: none; } }
 .itemStill { cursor: default; }
 .plainList { list-style: none; margin: 16px 0 0; padding: 0; }
 .evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 14px 0 0; padding: 12px 14px; min-height: 44px; border-radius: var(--radius-button); background: var(--chip); color: var(--ink); font-size: 0.875rem; line-height: 1.25rem; }
