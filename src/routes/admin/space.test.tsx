@@ -143,13 +143,13 @@ describe('MT-02: invite links and the record', () => {
     // M-65: named by a short code, not the long address; Copy link on the left, Stop link apart.
     expect(screen.getByText('Member link')).toBeTruthy();
     expect(screen.queryByText(/\/invite\/abc/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy the member link ABC' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy link: member ABC' })).toBeTruthy();
     await pick('How many people', '10');
     await pick('Works for', '7 days');
     await userEvent.click(screen.getByRole('button', { name: 'Make a link' }));
     expect(await screen.findByText('Your new link is ready.')).toBeTruthy();
     expect(said('make_space_invite')).toEqual([{ p_space: TEST_SPACE.id, p_uses: 10, p_days: 7 }]);
-    await userEvent.click(screen.getByRole('button', { name: 'Stop the member link ABC' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop link: member ABC' }));
     expect(screen.getByText(/Stop this link\? Anyone who opens it after this can’t join with it\./)).toBeTruthy();
     expect(said('stop_space_invite')).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Stop this link' }));

@@ -221,8 +221,8 @@ function Invites({ space, invites, took }: { space: string; invites: SpaceInvite
         </div>
       ) : (
         <div className={p.acts}>
-          <Button variant="secondary" aria-label={`Copy the ${admin ? `new ${i.role}` : 'member'} link ${shortCode(i.code)}`} onClick={() => void copy(i.code)}>Copy link</Button>
-          <button type="button" className={p.stop} aria-label={`Stop the ${admin ? `new ${i.role}` : 'member'} link ${shortCode(i.code)}`} onClick={() => setStopping(i.id)}>Stop link</button>
+          <Button variant="secondary" aria-label={`Copy link: ${admin ? `new ${i.role}` : 'member'} ${shortCode(i.code)}`} onClick={() => void copy(i.code)}>Copy link</Button>
+          <button type="button" className={p.stop} aria-label={`Stop link: ${admin ? `new ${i.role}` : 'member'} ${shortCode(i.code)}`} onClick={() => setStopping(i.id)}>Stop link</button>
         </div>
       )}
     </li>
