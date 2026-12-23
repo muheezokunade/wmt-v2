@@ -219,6 +219,12 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // FAMILY-MUST: Settings says the family sees how many MUST actions are left. The rest shows only when someone has one open.
+    pr: 770, states: [], admin: [], pages: ['settings', 'member-settings'],
+  },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
