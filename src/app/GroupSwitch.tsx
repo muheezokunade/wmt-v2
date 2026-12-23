@@ -3,6 +3,7 @@ import { Sheet } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { forgetLeft, justLeft, openGroup } from '../lib/openGroup';
 import { useMySpaces } from '../lib/spaces';
+import { LeftNote } from './LeftNote';
 import { useSpace } from './space';
 import s from './GroupSwitch.module.css';
 
@@ -16,7 +17,7 @@ export function GroupSwitch() {
   const [open, setOpen] = useState(false);
   const [left] = useState(justLeft);
   useEffect(forgetLeft, []);
-  const said = left && <p className={s.left} role="status">You’ve left {left}.</p>;
+  const said = left && <LeftNote>You’ve left {left}.</LeftNote>;
   if (groups.length < 2) return said || null;
   return (
     <>
@@ -32,7 +33,7 @@ export function GroupSwitch() {
               <li key={g.id}>
                 <button type="button" className={s.pick} aria-current={g.id === space.id ? 'true' : undefined} onClick={() => (g.id === space.id ? setOpen(false) : openGroup(g))}>
                   <span>{g.name}</span>
-                  {g.id === space.id ? <span className={s.note}>Open now</span> : g.status === 'suspended' ? <span className={s.note}>Paused</span> : g.status === 'archived' ? <span className={s.note}>Closed</span> : null}
+                  {g.id === space.id ? <span className={s.note}>Open now</span> : g.status === 'suspended' ? <span className={s.note}>Paused</span> : g.status === 'archived' ? <span className={s.note}>Closed</span> : <span className={s.go} aria-hidden="true">Switch</span>}
                 </button>
               </li>
             ))}

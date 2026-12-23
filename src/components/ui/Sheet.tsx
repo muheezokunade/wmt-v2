@@ -6,11 +6,13 @@ import s from './Sheet.module.css';
  * A bottom sheet (a centred dialog from 768px): a title, its content and one close button.
  * Escape or a tap outside closes it; focus moves to its title, stays in, and goes back where it was.
  */
-export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
+export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   closeLabel?: string;
+  /** Leaving something behind: this button goes under the closing one, which is then the strong one. */
+  instead?: ReactNode;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -42,7 +44,8 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
         <span className={s.handle} aria-hidden="true" />
         <h2 id={titleId} ref={heading} tabIndex={-1} className={s.title}>{title}</h2>
         <div className={s.body}>{children}</div>
-        <Button variant="secondary" block onClick={onClose}>{closeLabel}</Button>
+        <Button variant={instead ? 'primary' : 'secondary'} block onClick={onClose}>{closeLabel}</Button>
+        {instead && <div className={s.instead}>{instead}</div>}
       </div>
     </div>
   );
