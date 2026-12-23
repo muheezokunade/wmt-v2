@@ -23,7 +23,7 @@ on:
         options: [staging, production]
         default: staging
       updates:
-        description: "Branch or commit whose supabase/migrations are rehearsed"
+        description: "Branch or commit whose supabase/migrations are rehearsed (production: the full 40-character commit)"
         type: string
         default: c4-launch
 
@@ -56,6 +56,15 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
+      # The updates are SQL that runs beside a copy of real data, and a branch can move between the Reviewer reading it and
+      # the run. So production's copy takes only a full commit (#815 review, change 2).
+      - name: For production, a full commit only
+        if: env.TARGET == 'production'
+        run: |
+          if ! [[ "$UPDATES" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::For production, give the full 40-character commit, not a branch or a short one."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

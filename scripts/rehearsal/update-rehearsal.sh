@@ -36,38 +36,50 @@ trap cleanup EXIT
 
 [ -s "$applied" ] || { echo "The list of applied versions is empty or missing." >&2; exit 1; }
 
-# 1. Restore, as scripts/backup/restore-test.sh does for a full archive (Auth included).
+# 1. Restore, as scripts/backup/restore-test.sh does for a full archive (Auth included). A failed step says which step it
+# was, with the code only (#815 review, change 4).
+failed() { echo "Failed at: $1${2:+ ($2)}"; exit 1; }
+code_of() { grep -Eo 'ERROR: +[A-Z0-9]{5}' "$1" 2>/dev/null | tail -1 | grep -Eo '[A-Z0-9]{5}$' || true; }
 if [ -z "${REHEARSAL_SKIP_RESTORE:-}" ]; then
   start=$(date +%s)
   mkdir "$work/scratch" && cd "$work/scratch"
-  supabase init --force >/dev/null
+  supabase init --force >/dev/null 2>&1 || failed 'making the throwaway project'
   sed -i.bak 's/^major_version = .*/major_version = 17/' supabase/config.toml
   supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
-    { echo 'Local Supabase startup failed'; exit 1; }
-  psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "
+    failed 'starting the throwaway Supabase'
+  psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -c "
     select table_schema || '.' || table_name || '.' || column_name
-    from information_schema.columns where table_schema in ('auth','storage')" > "$work/catalog"
-  python3 "$repo/scripts/backup/archive.py" "$work/catalog" < "$dump/data.sql" > "$work/data.sql"
+    from information_schema.columns where table_schema in ('auth','storage')" > "$work/catalog" 2>"$work/step.log" ||
+    failed 'reading the throwaway Auth columns' "$(code_of "$work/step.log")"
+  python3 "$repo/scripts/backup/archive.py" "$work/catalog" < "$dump/data.sql" > "$work/data.sql" 2>/dev/null ||
+    failed 'matching the data to the throwaway Auth version'
   for owner in postgres supabase_admin; do
     for kind in tables sequences functions; do
-      psql "$DB_URL" -q -c "alter default privileges for role $owner in schema public revoke all on $kind from anon, authenticated, service_role"
+      psql "$DB_URL" -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate \
+        -c "alter default privileges for role $owner in schema public revoke all on $kind from anon, authenticated, service_role" \
+        >/dev/null 2>"$work/step.log" || failed 'setting default privileges' "$(code_of "$work/step.log")"
     done
   done
   psql "$DB_URL" --single-transaction -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate \
     --file "$dump/roles.sql" --file "$dump/schema.sql" --file "$dump/auth-triggers.sql" \
     --command 'SET session_replication_role = replica' --file "$work/data.sql" >"$work/import.log" 2>&1 || {
-      grep -Eo '[a-z-]+[.]sql:[0-9]+: ERROR: +[A-Z0-9]{5}' "$work/import.log" | sed "s|$work/||" | tail -1 || true
-      echo 'Restore failed.'
-      exit 1
+      at=$(grep -Eo '[a-z-]+[.]sql:[0-9]+: ERROR: +[A-Z0-9]{5}' "$work/import.log" | sed "s|$work/||" | tail -1 || true)
+      failed 'loading the dump' "${at:-no code}"
     }
-  # The jobs, so a migration that reschedules one finds it, as on the project.
-  if [ -s "$dump/cron-jobs.sql" ]; then
-    psql "$APP_URL" -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "$dump/cron-jobs.sql" >/dev/null 2>"$work/cron.log" ||
-      { grep -Eo 'ERROR: +[A-Z0-9]{5}' "$work/cron.log" | tail -1; echo 'Restoring the jobs failed.'; exit 1; }
-  fi
   rm -f "$work/data.sql"
+  # The jobs must not run on the copy (#815 review, change 1): they'd change the rows being counted and hold locks that
+  # look like the migrations' own. Switch pg_cron's jobs off first, check it, and only then put the jobs back.
+  psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -c 'alter system set cron.launch_active_jobs = off' \
+    -c 'select pg_reload_conf()' >/dev/null 2>"$work/step.log" || failed 'switching the scheduled jobs off' "$(code_of "$work/step.log")"
+  sleep 1
+  [ "$(psql "$DB_URL" -XAt -c "select current_setting('cron.launch_active_jobs', true)" 2>/dev/null)" = off ] ||
+    failed 'switching the scheduled jobs off' 'still on'
+  if [ -s "$dump/cron-jobs.sql" ]; then
+    psql "$APP_URL" -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "$dump/cron-jobs.sql" >/dev/null 2>"$work/step.log" ||
+      failed 'putting the scheduled jobs back' "$(code_of "$work/step.log")"
+  fi
   cd "$repo"
-  echo "Restored in $(( $(date +%s) - start )) s."
+  echo "Restored in $(( $(date +%s) - start )) s. Scheduled jobs are switched off on the copy."
 fi
 
 # 2. Rows in every table, by name only.
@@ -160,8 +172,76 @@ fi
 
 count_rows > "$work/after.txt"
 echo
-echo '| Table | Rows before | Rows after |'
+echo '| Table | Rows before | Rows after the updates |'
 echo '|---|---|---|'
 join -a1 -a2 -e '-' -o '0,1.2,2.2' <(sort "$work/before.txt") <(sort "$work/after.txt") |
   awk '{ printf "| %s | %s | %s |\n", $1, $2, $3 }'
-exit "$status"
+[ "$status" -eq 0 ] || exit "$status"
+
+# 6. The first night on the copy (#815 review, change 3): each scheduled job's command once, by hand, in the order the
+# jobs were made (cron.job's id). Seconds, an error's code, rows changed in each table, and the notifications it queued,
+# counted by kind and by the first part of their dedupe key only. A job that fails is rolled back and the next one runs.
+psql "$APP_URL" -XAt -F $'\t' -v ON_ERROR_STOP=1 -c "select jobname, command from cron.job where active order by jobid" \
+  > "$work/jobs.tsv" 2>/dev/null || { echo 'Could not read the scheduled jobs.'; exit 1; }
+if [ ! -s "$work/jobs.tsv" ]; then echo; echo 'No scheduled jobs on the copy.'; exit 0; fi
+: > "$work/jobmarks.txt"
+{
+  echo '\set ON_ERROR_STOP off'
+  echo '\set VERBOSITY sqlstate'
+  echo 'set client_min_messages = error;'
+  i=0
+  while IFS=$'\t' read -r job command; do
+    i=$((i + 1))
+    printf '%s\n' "$command" > "$work/job-$i.sql"
+    echo "\\o | cat >> $work/jobmarks.txt"
+    echo "select 'START ' || '$job';"
+    echo '\o'
+    echo 'begin;'
+    echo 'create temp table rehearsal_before on commit drop as select relid, n_tup_ins, n_tup_upd, n_tup_del from pg_stat_xact_all_tables;'
+    echo "create temp table rehearsal_notes on commit drop as select kind, split_part(coalesce(dedupe_key, ''), ':', 1) as prefix, count(*) as n from public.notifications group by 1, 2;"
+    echo 'select extract(epoch from clock_timestamp()) as t0 \gset'
+    echo "\\i $work/job-$i.sql"
+    echo '\if :ERROR'
+    echo '  rollback;'
+    echo "  \\o | cat >> $work/jobmarks.txt"
+    echo "  select 'FAILED ' || '$job' || ' ' || :'LAST_ERROR_SQLSTATE';"
+    echo '  \o'
+    echo '\else'
+    echo "  \\o | cat >> $work/jobmarks.txt"
+    echo "  select 'CHANGED ' || '$job' || ' ' || s.schemaname || '.' || s.relname
+                 || ' +' || (s.n_tup_ins - coalesce(b.n_tup_ins, 0)) || ' ~' || (s.n_tup_upd - coalesce(b.n_tup_upd, 0))
+                 || ' -' || (s.n_tup_del - coalesce(b.n_tup_del, 0))
+            from pg_stat_xact_all_tables s left join rehearsal_before b on b.relid = s.relid
+           where (s.n_tup_ins - coalesce(b.n_tup_ins, 0)) + (s.n_tup_upd - coalesce(b.n_tup_upd, 0)) + (s.n_tup_del - coalesce(b.n_tup_del, 0)) > 0
+             and s.schemaname in ('public', 'private', 'auth', 'storage', 'migration') order by s.schemaname, s.relname;"
+    echo "  select 'NOTES ' || '$job' || ' ' || a.kind || '/' || (case when a.prefix = '' then '-' else a.prefix end) || ' ' || (a.n - coalesce(b.n, 0))
+            from (select kind, split_part(coalesce(dedupe_key, ''), ':', 1) as prefix, count(*) as n from public.notifications group by 1, 2) a
+            left join rehearsal_notes b on b.kind = a.kind and b.prefix = a.prefix
+           where a.n - coalesce(b.n, 0) <> 0 order by 1;"
+    echo '  \o'
+    echo '  commit;'
+    echo "  \\o | cat >> $work/jobmarks.txt"
+    echo "  select 'DONE ' || '$job' || ' ' || round((extract(epoch from clock_timestamp()) - :t0)::numeric, 2);"
+    echo '  \o'
+    echo '\endif'
+  done < "$work/jobs.tsv"
+} > "$work/jobs.sql"
+psql "$APP_URL" -X -q -A -t -f "$work/jobs.sql" >"$work/jobs.log" 2>&1 || true
+echo
+echo '**The first night, on the copy:** each scheduled job once, in the order the jobs were made.'
+echo
+echo '| Job | Seconds | Rows changed (table +inserted ~updated -deleted) | Notifications queued (kind/dedupe prefix count) |'
+echo '|---|---|---|---|'
+awk '
+  $1 == "START" { order[++k] = $2 }
+  $1 == "DONE" { secs[$2] = $3 }
+  $1 == "FAILED" { secs[$2] = "failed: " $3; bad = 1 }
+  $1 == "CHANGED" { changed[$2] = changed[$2] (changed[$2] ? ", " : "") $3 " " $4 " " $5 " " $6 }
+  $1 == "NOTES" { notes[$2] = notes[$2] (notes[$2] ? ", " : "") $3 " " $4 }
+  END {
+    for (i = 1; i <= k; i++) {
+      j = order[i]
+      printf "| %s | %s | %s | %s |\n", j, (j in secs) ? secs[j] : "stopped", (changed[j] ? changed[j] : "none"), (notes[j] ? notes[j] : "none")
+    }
+  }' "$work/jobmarks.txt"
+exit 0
