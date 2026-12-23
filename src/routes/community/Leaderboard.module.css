@@ -1,0 +1,46 @@
+/* LEADERBOARD: Community's leaderboard page and the line on the feed that opens it. */
+.tabs > * { padding-inline: var(--page-x); }
+.body { padding: 14px var(--page-x) 24px; container-type: inline-size; }
+.dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 14px; }
+.pick { display: inline-flex; flex: 0 1 auto; min-width: 0; }
+.pick input { min-width: 0; height: var(--tap); padding: 0 12px; border: 1px solid var(--look-card-border, var(--field-border)); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
+.pick[data-on] input { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.pick input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.note { margin: 0 0 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.empty { margin: 14px 0 0; padding: 28px 20px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); text-align: center; line-height: 1.375rem; color: var(--ink-soft); }
+.list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); overflow: hidden; }
+.row, .pinned { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px 8px 10px; font-variant-numeric: lining-nums tabular-nums; }
+.row + .row { border-top: 1px solid var(--line); }
+.mine { background: var(--look-tag-rant-bg, var(--tint-rewards)); color: var(--look-tag-rant-fg, var(--ink)); }
+.place { flex: none; display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; font-size: .875rem; font-weight: 700; color: var(--ink-muted); }
+.mine .place { color: inherit; }
+/* Gold, silver and bronze, each with its number, so the colour never carries the place alone. */
+.place[data-medal] { border-radius: 50%; color: #2a1f0a; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .45); }
+.place[data-medal='1'] { background: #e5b93c; }
+.place[data-medal='2'] { background: #c3c9d1; }
+.place[data-medal='3'] { background: #d39a6a; }
+.face { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font-size: 12px; font-weight: 700; }
+.who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.who strong { font-size: .9375rem; line-height: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.who small { overflow-wrap: anywhere; }
+.who small, .value small { font-size: .8125rem; line-height: 1.125rem; font-weight: 500; color: var(--ink-muted); }
+.mine .who small, .mine .value small { color: inherit; }
+.bar { height: 5px; margin-top: 3px; border-radius: var(--radius-pill); background: var(--accent-track); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ink-muted); }
+.bar > [data-on] { background: var(--accent); }
+.value { flex: none; font-size: 1.0625rem; font-weight: 700; }
+.none { flex: none; min-width: 2rem; text-align: right; color: var(--ink-muted); }
+.more { margin-top: 12px; }
+.name { margin-top: 20px; }
+/* On the feed, under the family. */
+.open { display: flex; align-items: center; gap: 12px; min-height: 56px; margin: 0 var(--page-x) 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); color: var(--ink); text-decoration: none; }
+.open:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.open > span { flex: 1; min-width: 0; display: grid; }
+.open strong { font-size: .9375rem; line-height: 1.375rem; font-weight: 700; }
+.open small { font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.open > svg { flex: none; }
+@media (min-width: 82em) { .open { margin-inline: 0; margin-bottom: 0; } }
+.pinned { position: sticky; z-index: 5; bottom: calc(var(--tab-bar, 49px) + 8px); margin-top: 12px; border: 1px solid var(--ink); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: 0 6px 20px rgb(0 0 0 / .16); }
+@media (min-width: 1024px) { .pinned { --tab-bar: 0px; bottom: 16px; } }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 16rem) { .face { display: none; } } /* large text on a phone: the name needs the room */

@@ -16,6 +16,8 @@ import type { FamilySpaceData } from '../../lib/familySpace';
 import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
+import { LeaderboardPreview } from './LeaderboardPreview';
+import { LeaderboardLine } from '../community/LeaderboardLine';
 import s from '../feed/Feed.module.css';
 
 const base = '/dev/community';
@@ -114,6 +116,8 @@ export function Component() {
     <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
       {screen === 'photos' ? (
         <PhotoRantsPreview />
+      ) : screen === 'leaderboard' ? (
+        <LeaderboardPreview />
       ) : screen === 'voices' ? (
         <VoiceNotesPreview />
       ) : screen === 'new' ? (
@@ -176,7 +180,7 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
+          <FeedColumns family={<>{new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}<LeaderboardLine to={base + '/leaderboard'} /></>}
             pinned={<PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} />}
             feed={(pinned) => <FeedView
             kind={wall}

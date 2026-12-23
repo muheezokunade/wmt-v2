@@ -68,6 +68,7 @@ const pages: RouteObject[] = [
       // RANT-LINKEDIN: Saved posts, from the feed's ⋯.
       { handle: { title: "Saved posts · Community" }, path: '/community/saved', lazy: () => import('../routes/feed/Pages').then(({ Saved }) => ({ Component: Saved })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
+      { handle: { title: "Leaderboard · Community" }, path: '/community/leaderboard', lazy: () => import('../routes/community/Leaderboard') },
       // G-02 slice 2: a season's standings.
       { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
