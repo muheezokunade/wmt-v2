@@ -212,8 +212,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs > button:focus-visible { outline-offset: -2px; }
 
 /* UI-MOTION: the sliding tab bar (250 ms). Only with the motion switch on and reduce-motion off. */
-.tabs[data-pill] { position: relative; }
 .tabs[data-pill] .tab[aria-selected='true'] { border-bottom-color: transparent; }
+/* From the first opening, before there is a bar: it's measured against this. Not without motion, where it would repaint every tabbed page. */
+.tabs[data-motion] { position: relative; }
 .pill {
   position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--ink);
   transition: transform 250ms cubic-bezier(.2, .7, .3, 1), width 250ms cubic-bezier(.2, .7, .3, 1); pointer-events: none;

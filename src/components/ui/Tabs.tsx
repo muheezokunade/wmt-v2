@@ -66,7 +66,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
     refs.current[next]?.focus();
   };
   return (
-    <div ref={list} className={s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} data-pill={(motion && bar) || undefined} onScroll={measure}>
+    <div ref={list} className={s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} data-motion={motion || undefined} data-pill={(motion && bar) || undefined} onScroll={measure}>
       {tabs.map((t, i) => (
         <button
           key={t.id}

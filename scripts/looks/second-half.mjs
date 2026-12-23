@@ -119,7 +119,7 @@ export const secondHalf = [
   ['membership-more-time', '/dev/you/membership?renewal', [['click', 'button', 'Ask for more time']]],
   ['membership-cancel-error', '/dev/you/membership?paid', [['click', 'button', 'Cancel membership']]],
   ['you-move', L + 'you-sections'],
-  ['you-move-error', L + 'you-sections', [['click', 'button', 'Move me to the new app']]],
+  ['you-move-error', L + 'you-sections', [['click', 'button', /^(Move me to the new app|Bring my history)$/]]],
   ['you-move-queued', L + 'you-sections?move=queued'],
   ['you-move-kept', L + 'you-sections?move=kept_on_old_app'],
   ['you-report', L + 'you-sections', [['click', 'button', 'Report a problem']]],

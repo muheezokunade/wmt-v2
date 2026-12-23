@@ -106,6 +106,8 @@ p.foot { padding: 11px 16px; }
 
 /* SALAH-LOC: the gentle prompt for a member with no prayer city or location. */
 .locationPrompt { display: grid; gap: 8px; margin: 4px 16px 16px; padding: 14px; border-radius: var(--radius-button); background: var(--tint-today); }
+/* As tall as the button and its line, so nothing moves when they come. */
+.locationWait { min-height: 92px; }
 .locationPromptText { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--label-today); }
 .cityPrompt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); color: var(--label-today); font-size: var(--fs-meta); font-weight: 600; text-decoration: none; }
 

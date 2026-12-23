@@ -150,6 +150,14 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
 }
 
+/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. */
+function missedWhen(day: string, timeZone: string, now: number): string {
+  const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
+  const at = Date.parse(day);
+  if (at >= today - 86_400_000) return 'yesterday';
+  return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
+}
+
 const pronoun = (g: Gender) => pronouns(g).object;
 
 /**
@@ -183,11 +191,11 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   if (item.kind === 'buddy_note') {
     return overdue
       ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
-      : { text: `${name} missed yesterday. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+      : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
   }
   return overdue
     ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
-    : { text: `You missed yesterday. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 
 /** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */

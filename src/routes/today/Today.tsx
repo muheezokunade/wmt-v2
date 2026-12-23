@@ -29,7 +29,6 @@ import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes
 import { usePrayerPlace } from '../../lib/prayerLocation';
 import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
-import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
@@ -48,6 +47,8 @@ import { useUnreadCount } from '../../lib/inbox';
 const shareCards = () => import('../../lib/shareCard');
 /** So does the sheet for an action's time, when its time is tapped (openTime). */
 const timeSheet = () => import('../../components/ActionTimeSheet');
+/** Only for someone with no city yet: the link under it works without it. */
+const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
 const ActionTimeSheet = lazy(() => timeSheet().then((m) => ({ default: m.ActionTimeSheet })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
@@ -632,7 +633,12 @@ export function Component() {
   // 5:35am is a big "5:35" and a small "am".
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
-  const onTrack = (family?.members ?? []).filter((m) => (m.pct ?? -1) >= data.standard_pct).length;
+  // My own % is the one on the dial: live while the day is open, then how it closed.
+  const myPct = (theirs: number | null) => (closedAs ? (closedAs.pct ?? theirs) : total > 0 ? sc.pct : theirs);
+  // Me, my buddy, then the rest by name: the same order as Community.
+  const rank = (m: { me: boolean; buddy: boolean }) => (m.me ? 0 : m.buddy ? 1 : 2);
+  const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
+  const onTrack = (family?.members ?? []).filter((m) => ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
@@ -756,7 +762,7 @@ export function Component() {
               {previewSalah && !place && (
                 <div className={s.locationPrompt}>
                   <p className={s.locationPromptText}>See prayer times on your day</p>
-                  {userId && <UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} />}
+                  {userId && <Suspense fallback={<div className={s.locationWait} />}><UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} /></Suspense>}
                   <Link to="/you/settings" className={s.cityPrompt}>Or add your city<Chevron /></Link>
                 </div>
               )}
@@ -889,8 +895,8 @@ export function Component() {
               <span className={s.familyOpen}>Open family</span>
             </span>
             <span className={s.circles}>
-              {family.members.slice(0, 5).map((m) => {
-                const pct = m.me && !closedAs && total > 0 ? sc.pct : m.pct;
+              {circles.map((m) => {
+                const pct = m.me ? myPct(m.pct) : m.pct;
                 const status = storyStatus({
                   pct,
                   target: data.standard_pct,
@@ -898,7 +904,7 @@ export function Component() {
                   quietAfter: QUIET_DAYS,
                 });
                 return (
-                  <StoryCircle key={m.user_id} size="sm" name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                  <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
                     status={status} word={status === 'quiet' ? undefined : pct === null ? 'No ticks' : `${pct}%`} />
                 );
               })}

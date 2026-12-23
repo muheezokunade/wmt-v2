@@ -7,7 +7,7 @@
 
 .watch {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px;
-  font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--accent);
+  font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--look-accent-text, var(--accent));
   background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
 }
 .watch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

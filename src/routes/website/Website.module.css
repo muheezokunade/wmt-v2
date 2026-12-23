@@ -125,6 +125,8 @@
   max-width: 30ch;
   margin: 1rem auto 0;
   text-wrap: balance;
+  /* P-05: a sentence starts on its own line where the scene's words say so. */
+  white-space: pre-line;
 }
 .actions {
   grid-row: 3;
@@ -452,8 +454,18 @@
   justify-self: center;
   margin: 3rem 0 2rem;
 }
-/* N-133: the belts and their buttons stay together in the middle of the screen. */
-.beltScene { grid-template-rows: auto auto auto; align-content: center; }
+/* N-133: the belts have no picture behind them, so their scene is as tall as what's in it, not the whole screen. */
+.beltScene { grid-template-rows: auto auto auto; align-content: center; min-height: 0; padding-block: clamp(1rem, 6vw, 4rem); }
+.scene.beltScene { contain-intrinsic-block-size: auto 40rem; }
+/* P-05: each sentence on one line. */
+.dayScene .intro p { max-width: 38ch; }
+/* P-05: on a phone the moon is out of the picture, rather than cut by the edge and by the card. */
+@media (max-width: 719px) { .dayScene .art img { transform: scale(1.16); } }
+/* P-05: on a wide screen the buttons follow the words, so nothing covers the setting sun. */
+@media (min-width: 760px) and (orientation: landscape) {
+  .opening { grid-template-rows: auto auto 1fr; }
+  .opening .actions { padding-top: 1.75rem; align-content: start; }
+}
 .day {
   align-self: center; justify-self: center; display: flex; align-items: center; gap: 1.25rem; box-sizing: border-box;
   width: min(100% - 2rem, 27rem); margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #ffffff30; border-radius: 14px;
@@ -471,6 +483,18 @@
 .day small { display: block; font-size: 0.8125rem; color: #c1ccdc; }
 @media (max-width: 719px) {
   .belts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+}
+/* N-133: on a tablet the belts are three to a row, and the sample day is drawn larger where the screen is tall enough. */
+@media (min-width: 720px) and (min-height: 760px) {
+  .day { width: min(100% - 2rem, 38rem); gap: 2.5rem; padding: 2rem 2.25rem; font-size: 1.1875rem; }
+  .day ul { gap: 0.9rem; }
+  .day small { font-size: 0.9375rem; }
+  .ring { width: 200px; }
+  .ring strong { font-size: 2.25rem; }
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .scene > .belts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }
+  .scene > .belts span { height: 72px; }
 }
 
 /* The rules' numbered steps. */

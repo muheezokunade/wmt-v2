@@ -277,6 +277,9 @@ export function TodayPreview() {
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
     } satisfies SleptOffDay);
+    // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.
+    const asked = /\/slept-off\/(\d{4}-\d{2}-\d{2})/.exec(window.location.pathname)?.[1];
+    if (asked && asked !== missedDay) qc.setQueryData(sleptOffDayKey(SPACE.id, asked), null);
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       ...(new URLSearchParams(window.location.search).has('nocity')

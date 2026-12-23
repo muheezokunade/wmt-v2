@@ -287,6 +287,8 @@ export function Component() {
               {short ? `It costs ${cost} coins. You have ${coins}.`
                 : `Coins you've earned can clear this instead.${coins !== undefined ? ` You have ${coins.toLocaleString('en-GB')}.` : ''}`}
             </p>
+            {/* N-24: the two prices side by side, as the rules set them, so neither is a surprise. */}
+            <p className={s.help}>Your own voice note costs {BAIL_COST.reflection_note} coins and the donation {BAIL_COST.donation}, as in the rules. A buddy&apos;s note can&apos;t be cleared with coins.</p>
             <Button variant="secondary" block disabled={busy || short} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>

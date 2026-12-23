@@ -54,7 +54,12 @@ describe('goals for the year (CARD-02)', () => {
   it('writes up to five goals, saves them trimmed and without the empty ones, then shares them', async () => {
     const user = userEvent.setup();
     open('/goals/year', ON);
+    expect(screen.queryByRole('button', { name: `About Your ${year} goals` })).toBeNull();
     await user.click(await screen.findByRole('button', { name: `Write my ${year} goals` }));
+    // WHATS-THIS (Dec-35): while writing them, what they are and who sees them.
+    await user.click(screen.getByRole('button', { name: `About Your ${year} goals` }));
+    expect(screen.getByRole('dialog', { name: `Your ${year} goals` }).textContent).toMatch(/aren't scored and don't change Today\. Only you see them, unless you share their card\./);
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
     await user.type(screen.getByRole('textbox', { name: 'Goal 1' }), '  Finish the Qur’an twice ');
     for (let i = 0; i < 4; i += 1) await user.click(screen.getByRole('button', { name: 'Add another goal' }));
     expect(screen.queryByRole('button', { name: 'Add another goal' })).toBeNull();

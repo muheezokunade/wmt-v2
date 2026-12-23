@@ -31,7 +31,7 @@ function OpeningSoon() {
           Your friend’s invite is saved on this device. To join with it, open their link again once sign-ups open.
         </p>
       ) : (
-        <p>The new WMT app opens to everyone then, on this page.</p>
+        <p>WMT opens to everyone then, on this page.</p>
       )}
       <p>Don’t want to wait? Sign up today on our current site.</p>
       <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>
