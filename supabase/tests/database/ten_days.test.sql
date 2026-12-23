@@ -92,7 +92,7 @@ select pg_temp.job(); select pg_temp.job();
 select is(pg_temp.goals(1, '2027-04-01'), 'One', 'at noon the goal is copied, once however often the job runs');
 select is((select t.title || ' x' || t.amount from public.tasks t join public.goals x on x.id = t.goal_id
             where x.owner_id = pg_temp.u(1) and x.month = '2027-04-01'), 'Read 2 pages of Qur''an x1', 'with its action, as it was');
-select is(pg_temp.told(1, 'month-plan:%'), 'Your goals carry on into April | Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on Thu 1 Apr.',
+select is(pg_temp.told(1, 'month-plan:%'), 'Your goals carry on into April | Change or drop one by noon on Thu 1 Apr. If you''re happy with them, there''s nothing to do.',
   'and they are told, once');
 select is(pg_temp.goals(2, '2027-04-01') || ' / ' || coalesce(pg_temp.told(2, 'month-plan:%'), 'not told'), 'none / not told', 'a month they planned stays as they planned it, even with nothing kept');
 select is(pg_temp.goals(3, '2027-04-01'), 'none', 'a goal they dropped does not come back');
