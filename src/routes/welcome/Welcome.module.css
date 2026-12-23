@@ -74,7 +74,7 @@
 .pill:disabled:not(.pillOn) { opacity: 0.5; }
 .pillar { font-weight: 700; color: var(--look-pillar, var(--pillar)); }
 .planFoot { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.875rem; font-weight: 700; }
-.planFoot .link { margin: 0; display: inline-flex; align-items: center; min-height: var(--tap); }
+.planFoot .link { margin: 0; flex: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--tap); }
 /* No single word left on a line of its own. */
 .title { text-wrap: balance; }
 :is(.lead, .note, .ruleText, .joining, .shareRow) { text-wrap: pretty; }

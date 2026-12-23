@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
 import { howTo, lengthLabel } from '../../lib/howto';
 import { Button, TextButton, skyEnd } from '../../components/ui';
@@ -17,6 +17,7 @@ import { useMySpaces } from '../../lib/spaces';
 import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPlan';
 import { isNameTaken, NAME_TAKEN, profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
+import { dropWelcomeStep, keepWelcome, keptWelcome, type WelcomeDraft } from '../../lib/welcomeDraft';
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
@@ -28,13 +29,13 @@ import s from './Welcome.module.css';
  * 1 name, Brother/Sister and 18+; 2 what you want to make progress on; 3 what gets in the way;
  * 4 a starter plan (actions start tomorrow); 5 the covenant; 6 consent for the family to see
  * your day (DEC-15), then the family reveal, then the manifesto (MAN-01, /welcome/manifesto): "I've read
- * it, Bismillah" finishes joining. "Save and finish later" opens the app; Today keeps a checklist card
- * until it's done. Finishing is the saved choice, so a member who has finished never sees it again.
+ * it, Bismillah" finishes joining. "Save and finish later" saves the step if it's complete, keeps it on this phone if it
+ * isn't (WELCOME-KEEPS), and opens the app; Today keeps a checklist card until it's done. Finishing is the saved choice, so a member who has finished never sees it again.
  */
 
 const STEPS = 6;
 
-function Frame({ step, children, onBack }: { step: number; children: ReactNode; onBack?: () => void }) {
+function Frame({ step, children, onBack, onLater }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void }) {
   const auth = useAuth();
   const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
   const path = welcomePath(onboarding.data);
@@ -60,6 +61,7 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
           type="button"
           className={s.later}
           onClick={() => {
+            onLater?.();
             finishLater(space.id);
             navigate('/today', { replace: true });
           }}
@@ -145,13 +147,16 @@ export function Component() {
   // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
   const acceptedAt = useRulesAccepted(space.id, userId, step === STEPS);
 
-  const [name, setName] = useState('');
-  const [gender, setGender] = useState<'brother' | 'sister' | null>(null);
-  const [adult, setAdult] = useState(false);
-  const [zone, setZone] = useState('');
-  const [focus, setFocus] = useState<string[]>([]);
-  const [blockers, setBlockers] = useState<string[]>([]);
-  const [plan, setPlan] = useState<string[] | null>(null);
+  // WELCOME-KEEPS: what they chose here before and didn't save. Only what they touch is kept, never what the page filled in.
+  const [kept] = useState(() => keptWelcome(userId, space.id));
+  const keep = (part: WelcomeDraft) => keepWelcome(userId, space.id, part);
+  const [name, setName] = useState(kept.name ?? '');
+  const [gender, setGender] = useState<'brother' | 'sister' | null>(kept.gender ?? null);
+  const [adult, setAdult] = useState(kept.adult ?? false);
+  const [zone, setZone] = useState(kept.zone ?? '');
+  const [focus, setFocus] = useState<string[]>(kept.focus ?? []);
+  const [blockers, setBlockers] = useState<string[]>(kept.blockers ?? []);
+  const [plan, setPlan] = useState<string[] | null>(kept.plan ?? null);
   const [accepted, setAccepted] = useState(false);
   const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -188,10 +193,12 @@ export function Component() {
   }, [consent.data, profile.data]);
   useEffect(() => {
     if (onboarding.data) {
-      setFocus((f) => (f.length ? f : onboarding.data?.focus ?? []));
-      setBlockers((b) => (b.length ? b : onboarding.data?.blockers ?? []));
+      // Unticking everything is a choice too: it's in what's kept here, so the saved ones don't come back over it.
+      const mine = keptWelcome(userId, space.id);
+      setFocus((f) => (f.length || mine.focus ? f : onboarding.data?.focus ?? []));
+      setBlockers((b) => (b.length || mine.blockers ? b : onboarding.data?.blockers ?? []));
     }
-  }, [onboarding.data]);
+  }, [onboarding.data, userId, space.id]);
 
   // Step 4 needs the goals she already has (going back and on again saves none twice). Asked for while she chooses, so the
   // tap doesn't wait for it. Saving a goal, here or in "Write my own", marks every ['goals'] read as old.
@@ -201,9 +208,7 @@ export function Component() {
     queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonth),
     staleTime: 5 * 60_000,
   }), [space.id, userId, goalMonth]);
-  useEffect(() => {
-    if (step === 4 && userId && profile.data) void queryClient.prefetchQuery({ ...haveGoals, retry: false });
-  }, [step, userId, profile.data, haveGoals, queryClient]);
+  const ownGoals = useQuery({ ...haveGoals, enabled: step === 4 && Boolean(userId) && Boolean(profile.data), retry: false }).data;
 
   // Today is next: its code and its day come while she reads the manifesto.
   useEffect(() => {
@@ -223,6 +228,31 @@ export function Component() {
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
 
+  /** The step is on the server: say so here, and let go of this phone's copy of it. */
+  async function saved(next: number) {
+    dropWelcomeStep(userId, space.id, step);
+    const key = onboardingKey(space.id, userId as string);
+    await queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData(key, (o: Onboarding | null | undefined) => ({
+      completed_at: null, ...o, step: Math.max(o?.step ?? 1, next), focus, blockers,
+    }));
+  }
+
+  /**
+   * "Save and finish later" on a complete step. Today opens at once, and this carries on behind it. If it doesn't get
+   * through, what they chose is still on this phone, on the same step, and its own button saves it.
+   */
+  async function saveBehind(action: () => Promise<void>, next: number) {
+    try {
+      await action();
+      await saved(next);
+      void queryClient.invalidateQueries({ queryKey: onboardingKey(space.id, userId as string) });
+      void queryClient.invalidateQueries({ queryKey: profileKey(userId as string) });
+    } catch {
+      // Kept on this phone.
+    }
+  }
+
   async function run(action: () => Promise<void>, next?: number, named = name) {
     setBusy(true);
     setError(null);
@@ -232,12 +262,7 @@ export function Component() {
         const key = onboardingKey(space.id, userId);
         // FIRST-MINUTES (#27, 23 Dec): what was just saved is known here, so go on now and read it back behind her. Waiting
         // for both reads, one after the other, was most of the 3 s each step took on a 3G line.
-        if (next) {
-          await queryClient.cancelQueries({ queryKey: key });
-          queryClient.setQueryData(key, (o: Onboarding | null | undefined) => ({
-            completed_at: null, ...o, step: Math.max(o?.step ?? 1, next), focus, blockers,
-          }));
-        }
+        if (next) await saved(next);
         void queryClient.invalidateQueries({ queryKey: key });
         void queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       }
@@ -276,7 +301,7 @@ export function Component() {
     const zoneShown = zone || (me?.time_zone_changed_at ? zoneSaved : (deviceTimeZone() ?? zoneSaved));
     const zones = timeZones();
     const missing = name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.';
-    const save = (called: string) => run(async () => {
+    const saveThis = async (called: string) => {
       await saveAboutMe(userId as string, called, genderLocked ? null : gender, !adultDone && adult);
       if (zoneShown !== zoneSaved) {
         try {
@@ -284,22 +309,26 @@ export function Component() {
         } catch (err) {
           // Changed less than 30 days ago: it stays as it was, and she can go on.
           setZone(zoneSaved);
+          if (String((err as Error)?.message).includes('too_soon')) keep({ zone: undefined });
           throw err;
         }
         await queryClient.invalidateQueries({ queryKey: ['my-day'] });
       }
       await saveOnboarding(space.id, after1);
-    }, after1, called);
+    };
+    const save = (called: string) => run(() => saveThis(called), after1, called);
+    const later = () => { if (me && !missing) void saveBehind(() => saveThis(name), after1); };
     // The name was all that stopped her: the tap saves and goes on. Otherwise it fills the box.
     const takeFree = (called: string) => {
       setName(called);
+      keep({ name: called });
       setNameTaken(false);
       setFree(null);
       if (missing) nameBox.current?.focus();
       else void save(called);
     };
     return (
-      <Frame step={1}>
+      <Frame step={1} onLater={later}>
         {fromOldApp ? (
           <>
             <h1 className={s.title}>Welcome back to WMT.</h1>
@@ -314,7 +343,7 @@ export function Component() {
         <label className={s.label} htmlFor="onb-name">
           What should we call you?
         </label>
-        <input id="onb-name" ref={nameBox} className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); setNameTaken(false); setFree(null); }}
+        <input id="onb-name" ref={nameBox} className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); keep({ name: e.target.value }); setNameTaken(false); setFree(null); }}
           aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
         {nameTaken && (
           <p id="onb-name-taken" className={s.error} role="alert">
@@ -336,7 +365,7 @@ export function Component() {
             <span className={s.label}>Are you a brother or a sister?</span>
             <div className={s.pills} role="radiogroup" aria-label="Brother or sister">
               {(['brother', 'sister'] as const).map((g) => (
-                <button key={g} type="button" role="radio" aria-checked={gender === g} className={`${s.pill} ${gender === g ? s.pillOn : ''}`} onClick={() => setGender(g)}>
+                <button key={g} type="button" role="radio" aria-checked={gender === g} className={`${s.pill} ${gender === g ? s.pillOn : ''}`} onClick={() => { setGender(g); keep({ gender: g }); }}>
                   {g === 'brother' ? 'Brother' : 'Sister'}
                 </button>
               ))}
@@ -347,7 +376,7 @@ export function Component() {
         <label className={s.label} htmlFor="onb-zone">
           Your time zone
         </label>
-        <select id="onb-zone" className={s.zone} value={zoneShown} aria-describedby="onb-zone-help" onChange={(e) => setZone(e.target.value)}>
+        <select id="onb-zone" className={s.zone} value={zoneShown} aria-describedby="onb-zone-help" onChange={(e) => { setZone(e.target.value); keep({ zone: e.target.value }); }}>
           {(zones.includes(zoneShown) ? zones : [zoneShown, ...zones]).map((z) => (
             <option key={z} value={z}>
               {zoneCity(z)}
@@ -359,7 +388,7 @@ export function Component() {
         </p>
         {!adultDone && (
           <label className={s.check}>
-            <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            <input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); keep({ adult: e.target.checked }); }} />
             <span>
               I’m 18 or over.
               <span className={s.checkHelp}>WMT is for members aged 18 and over.</span>
@@ -380,19 +409,20 @@ export function Component() {
   }
 
   if (step === 2) {
+    const save = () => saveOnboarding(space.id, 3, focus);
     return (
-      <Frame step={2} onBack={back}>
+      <Frame step={2} onBack={back} onLater={() => { if (focus.length) void saveBehind(save, 3); }}>
         <h1 className={s.title}>What would you really like to make progress on right now?</h1>
         <p className={s.lead}>Tap everything that’s true. This is the big picture; we’ll make it small and daily next.</p>
         <div className={s.chips}>
           {FOCUS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={focus.includes(f.id)} className={`${s.pill} ${focus.includes(f.id) ? s.pillOn : ''}`} onClick={() => setFocus(toggle(focus, f.id))}>
+            <button key={f.id} type="button" aria-pressed={focus.includes(f.id)} className={`${s.pill} ${focus.includes(f.id) ? s.pillOn : ''}`} onClick={() => { const now = toggle(focus, f.id); setFocus(now); keep({ focus: now }); }}>
               {f.label}
             </button>
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(() => saveOnboarding(space.id, 3, focus), 3)}>
+        <Go error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(save, 3)}>
           That’s me
         </Go>
       </Frame>
@@ -400,20 +430,22 @@ export function Component() {
   }
 
   if (step === 3) {
+    const save = () => saveOnboarding(space.id, 4, undefined, blockers);
     return (
-      <Frame step={3} onBack={back}>
+      // With nothing chosen they haven't said "None of these" yet, so the step is still to do.
+      <Frame step={3} onBack={back} onLater={() => { if (blockers.length) void saveBehind(save, 4); }}>
         <h1 className={s.title}>What usually happens between “I’m going to do this” and… not doing it?</h1>
         <p className={s.lead}>Pick any that fit, and be honest. Only you and your group’s admins can see this.</p>
         <div className={s.choices}>
           {BLOCKERS.map((b) => (
-            <button key={b.id} type="button" aria-pressed={blockers.includes(b.id)} className={`${s.choice} ${blockers.includes(b.id) ? s.on : ''}`} onClick={() => setBlockers(toggle(blockers, b.id))}>
+            <button key={b.id} type="button" aria-pressed={blockers.includes(b.id)} className={`${s.choice} ${blockers.includes(b.id) ? s.on : ''}`} onClick={() => { const now = toggle(blockers, b.id); setBlockers(now); keep({ blockers: now }); }}>
               <span className={s.planText}>{b.label}</span>
               <span className={`${s.box} ${blockers.includes(b.id) ? s.boxOn : ''}`} aria-hidden="true">{blockers.includes(b.id) && <Tick />}</span>
             </button>
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} onClick={() => void run(() => saveOnboarding(space.id, 4, undefined, blockers), 4)}>
+        <Go error={errorLine} busy={busy} onClick={() => void run(save, 4)}>
           {blockers.length ? 'Continue' : 'None of these'}
         </Go>
       </Frame>
@@ -422,6 +454,11 @@ export function Component() {
 
   if (step === 4) {
     const chosen = plan ?? suggestPlan(focus);
+    // Goals they already have that aren't ticked above: their own, so they can go on with only those.
+    const ticked = STARTER_PLAN.filter((a) => chosen.includes(a.key)).map((a) => a.goal.title.trim());
+    const own = (ownGoals ?? []).filter((title) => !ticked.includes(title)).length;
+    const all = chosen.length + own;
+    // "Save and finish later" makes no goals: the ticks are only a suggestion until they tap "Looks good". They're kept.
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
@@ -432,7 +469,7 @@ export function Component() {
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
             return (
-              <button key={a.key} type="button" aria-pressed={on} className={s.planRow} onClick={() => setPlan(toggle(chosen, a.key))}>
+              <button key={a.key} type="button" aria-pressed={on} className={s.planRow} onClick={() => { const now = toggle(chosen, a.key); setPlan(now); keep({ plan: now }); }}>
                 <span className={s.planText}>
                   <span className={s.planTitle}>{a.label}</span>
                   <span className={s.planMeta}>
@@ -450,8 +487,8 @@ export function Component() {
           })}
         </div>
         <div className={s.planFoot}>
-          <span>{`${chosen.length} chosen.${chosen.length >= 3 && chosen.length <= 5 ? ' Nice.' : ''}`}</span>
-          <Link className={s.link} to="/goals/new">
+          <span>{own === 0 ? `${chosen.length} chosen.` : chosen.length ? `${chosen.length} chosen, and ${own} of your own.` : `${own} of your own.`}{all >= 3 && all <= 5 ? ' Nice.' : ''}</span>
+          <Link className={s.link} to="/goals/new?from=welcome">
             Write my own
           </Link>
         </div>
@@ -459,7 +496,7 @@ export function Component() {
         <Go
           error={errorLine}
           busy={busy}
-          missing={chosen.length === 0 && 'Choose at least one to continue.'}
+          missing={all === 0 && 'Choose at least one to continue.'}
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
@@ -471,10 +508,11 @@ export function Component() {
                 }
               } finally {
                 // Pressed again after one failed: ask what was saved. Its answer may have been lost, not the goal.
-                queryClient.removeQueries({ queryKey: haveGoals.queryKey });
+                await queryClient.invalidateQueries({ queryKey: haveGoals.queryKey, refetchType: 'none' });
               }
               await saveOnboarding(space.id, 5);
-              await queryClient.invalidateQueries({ queryKey: ['goals'] });
+              // Marked old, not read again here: the next page to need them asks, and this tap doesn't wait.
+              await queryClient.invalidateQueries({ queryKey: ['goals'], refetchType: 'none' });
               await queryClient.invalidateQueries({ queryKey: ['my-day'] });
               // QA-1a: Tomorrow's plan too (it keeps for 5 minutes), so Today shows the new actions at once.
               await queryClient.invalidateQueries({ queryKey: ['my-tomorrow'] });
