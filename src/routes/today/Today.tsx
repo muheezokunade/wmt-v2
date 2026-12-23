@@ -416,7 +416,7 @@ export function Component() {
         ? 'Your actions start tomorrow.'
         : 'No actions today yet.';
   } else if (sc.perfect || sc.met) subline = `${isWas} · ${sc.perfect ? 'perfect day' : 'on track'}`;
-  else if (mustOnly) subline = `${isWas} · ${mustLeft} must do left`;
+  else if (mustOnly) subline = `${isWas} · ${mustLeft} ${mustLeft === 1 ? 'MUST' : 'MUSTs'} left`;
   else subline = `${isWas} · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
@@ -603,7 +603,7 @@ export function Component() {
         target={t.builtin ? undefined : newTarget(t.title, targets.data?.get(t.id))}
         when={whenOf(t, prayers)}
         done={t.done}
-        tags={[...(t.must ? ['Must do'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
+        tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
@@ -1062,7 +1062,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
       >
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
-          {tags.map((tag) => <Fragment key={tag}> {tag === 'Must do' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
+          {tags.map((tag) => <Fragment key={tag}> {tag === 'MUST' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
           {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>

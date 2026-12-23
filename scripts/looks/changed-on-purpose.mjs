@@ -173,7 +173,7 @@ AGREED.push(
       'member-community-new', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6'], // check.mjs
     states: ['long text: Today', 'long text: family and thread', 'long text: a post and reply', 'long text: a goal open', 'long text: editing a goal',
       'offline and errors: Close your day, saved on this phone', 'offline and errors: Community, not in a family yet',
-      '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST DO pill is behind Save
+      '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST pill is behind Save
       'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: photo that can’t open', 'photo: a file that isn’t a photo',
       'photo: one photo, before posting', 'photo: four photos, before posting', 'voice: voice rant, playing', 'voice: voice rant, ready'], // run.mjs
   },
@@ -217,6 +217,20 @@ AGREED.push(
       'member-membership', 'member-missed-note', 'member-pause',
       ...[1, 2, 3, 4, 5, 6].map((step) => `member-welcome-${step}`)],
   },
+);
+
+AGREED.push(
+  // FRI-SMALL (after Thursday's set): one (i) on the savings goal form in place of six. #807.
+  { pr: 807, admin: [], states: [
+    'long text: Today', 'long text: a goal open', 'long text: editing a goal',
+    '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST pill is behind Save
+  ], pages: [
+    'money-goals-open',
+    // One word, MUST, in place of "Must do" and "non-negotiable" (Muheez, 23 Dec).
+    'today', 'today-long-name', 'today-overdue', 'welcome-5', '390 close', '820 close',
+    'terms-excluded', 'public-excluded', // Terms and Privacy
+    'member-today', 'member-goal-edit', 'member-welcome-5', '820 member-close', '1440 member-close',
+  ] },
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */

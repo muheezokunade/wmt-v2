@@ -1,5 +1,5 @@
 /* MY-BUDDY: "Your buddy" on Today: their ring, name and day on the left, what's due on the right. */
-.card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
+.card { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
 .label { grid-column: 1; padding-left: 60px; margin: 0; font-size: var(--fs-label); line-height: 1.125rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--label-today); }
 .who { grid-column: 1; min-height: 44px; margin-top: -18px; padding-top: 18px; display: flex; gap: 12px; color: var(--ink); text-decoration: none; }
 .who:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
@@ -15,5 +15,10 @@
 /* Something is due: what it is, then its button, across the card. */
 .actionText { grid-column: 1 / -1; margin: 10px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .card > .actionText + a { grid-column: 1 / -1; grid-row: auto; }
+/* Large text on a phone: the button goes under the name, so the name has the whole card and isn't broken. */
+@container (max-width: 14rem) {
+  .card > .label, .card > .who { grid-column: 1 / -1; }
+  .card > .who + a { grid-column: 1 / -1; grid-row: auto; margin-top: 10px; }
+}
 .none { grid-column: 1 / -1; margin: 4px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .card:has(.none) .label { padding-left: 0; }
