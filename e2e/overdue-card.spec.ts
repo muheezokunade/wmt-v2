@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
 // OVERDUE-UX (#27, 19 Dec): when ticking is blocked, Today's card names what is overdue and when it was due,
-// with one button, or says plainly that the fee can't be paid here while payments are off. Sample data, no
+// with the way back first (then See what happened, MISSED-DAY-PAGE), or says plainly that the fee can't be paid here while payments are off. Sample data, no
 // sign-in, at 390 in Plain, Dawn and Dusk (the Looks-on run sets LOOKS_ON=1, so Dawn and Dusk really show).
 // The sample clock is pinned to 12:00 Lagos: unpinned, /dev/today locks the day at 22:00 UTC and the card isn't shown,
 // so this spec failed on every branch run after 22:00 UTC (19 Dec).
@@ -31,7 +31,7 @@ for (const look of LOOKS) {
 
     const alert = page.getByRole('region', { name: 'Ticking is paused' });
     await expect(alert).toContainText(/^Your voice note for \w{3} \d{1,2} \w{3}, due \d{1,2}:\d{2}(am|pm) \w{3} \d{1,2} \w{3}\. Ticking is paused until it's done\./);
-    await expect(alert.getByRole('link')).toHaveCount(1);
+    await expect(alert.getByRole('link')).toHaveText(['Record voice note', 'See what happened']);
     await expect(alert.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
     await expect(page.getByText('Ticking is paused until your overdue item is done')).toBeVisible();
     // The card fits the 390 screen: nothing sideways.

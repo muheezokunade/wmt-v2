@@ -41,8 +41,7 @@ export type MyDay = {
   standard_pct: number;
   tasks: DayTask[];
   result: { status: DayStatus; pct: number; reason?: MissedReason | null } | null;
-  /** WHY-MISSED: with the close's own reason, when it was a missed day. */
-  yesterday: { status: DayStatus; pct: number; reason?: MissedReason | null } | null;
+  yesterday: { status: DayStatus; pct: number } | null;
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
   family: { id: string; name: string; members: FamilyMember[] } | null;
@@ -193,18 +192,6 @@ export function missedLine(result: { pct: number; reason?: MissedReason | null }
   if (result.reason === 'overdue') return 'Something overdue: a missed day.';
   if (result.reason === 'must') return 'A MUST not done: a missed day.';
   return result.reason === 'under' || result.pct < standard ? `Under ${standard}%: a missed day.` : 'A missed day.';
-}
-
-/**
- * WHY-MISSED: the morning after, why yesterday was missed, for the card that asks for the voice note. The close's own
- * reason, never worked out here; without one it says nothing. The MUST isn't named.
- */
-export function whyYesterday(yesterday: MyDay['yesterday'], standard: number): string | null {
-  if (yesterday?.status !== 'missed') return null;
-  const { pct, reason } = yesterday;
-  if (reason === 'must') return `You did ${pct}%, ${pct < standard ? 'and' : 'but'} a MUST was left open.`;
-  if (reason === 'overdue') return 'Something was overdue when ticking closed, so the day didn’t count.';
-  return reason === 'under' && pct < standard ? `You did ${pct}%, and a day needs ${standard}%.` : null;
 }
 
 /** A real Space id (uuid). The /dev previews use made-up ids like 'dev-space', which the API refuses (400). */

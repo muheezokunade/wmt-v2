@@ -1,0 +1,18 @@
+/* MISSED-DAY-PAGE: one missed day, in the look of Close your day and History. */
+.body { padding: 0 var(--page-x) 24px; }
+.why { margin: 20px 0 0; font-size: 1rem; line-height: 1.5rem; font-weight: 600; overflow-wrap: anywhere; }
+.since { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+.h2 { margin: 28px 0 10px; font-size: 1rem; font-weight: 700; }
+.list { margin: 0; padding: 0; list-style: none; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
+/* At 200% text the time goes above the action rather than squeezing it. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 52px; box-sizing: border-box; padding: 10px 16px; }
+.row + .row { border-top: 1px solid var(--line); }
+.when { width: max(64px, 4.4rem); flex: none; font-size: var(--fs-meta); line-height: 1.375rem; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.what { flex: 1 1 9rem; min-width: 0; }
+.title { font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.sub { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.quiet { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+.aside .title { color: var(--ink-muted); }
+.note { margin: 10px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.owed { margin-top: 28px; }
+@media (min-width: 900px) { .owed { max-width: 24rem; } }

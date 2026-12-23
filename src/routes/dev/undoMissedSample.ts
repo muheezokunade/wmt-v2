@@ -11,7 +11,7 @@ export function seedUndoMissed(qc: QueryClient, spaceId: string, params: URLSear
     missed: [
       row('h', 'Halimah', 1, { done: 0, pct: 0, reason: 'overdue', blocked: true }),
       row('h', 'Halimah', 2),
-      row('t', 'Tunde', 2, { done: 5, pct: 83, reason: 'must', must_missed: true }),
+      row('t', 'Tunde', 2, { done: 12, total: 15, pct: 80, reason: 'must', must_missed: true }),
       row('me', 'Amina', 3, { own: true }),
       row('k', 'Kareem', 5, { done: 3, pct: 50, pardon_open: true }),
     ],

@@ -7,6 +7,8 @@ import { isOwnItem, queueKey, reviewErrorMessage, reviewItem, type QueueItem } f
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn, zoneName } from '../../lib/time';
+import { Link } from 'react-router-dom';
+import type { MemberDay } from './MemberMissedDay';
 import type { MissedReason } from '../../lib/today';
 import { KIND, scored, shortDay, WHY } from './missedWords';
 import s from './Admin.module.css';
@@ -41,6 +43,15 @@ function Evidence({ item }: { item: QueueItem }) {
   );
 }
 
+/** MISSED-DAY-PAGE: to that member's day, whole. Who and which day go with the tap, not in the address. */
+export function SeeDay({ member, name, day }: MemberDay) {
+  return (
+    <Link className={s.seeDay} relative="path" to="day" state={{ member, name, day } satisfies MemberDay} aria-label={`See what happened: ${name ?? 'a member'}, ${shortDay(day)}`}>
+      See what happened
+    </Link>
+  );
+}
+
 /** One sent item: what it is, what was sent, then Confirm or Ask again. Beside the list on a laptop, its own page on a phone. */
 export function MissItemDetail({ item, why, userId, onDone }: { item: QueueItem; why?: MissedReason | null; userId: string | null; onDone: (notice: string) => void }) {
   const space = useSpace();
@@ -72,6 +83,7 @@ export function MissItemDetail({ item, why, userId, onDone }: { item: QueueItem;
         {KIND[item.kind].toUpperCase()} · {(item.owner.first_name ?? 'A MEMBER').toUpperCase()}
       </div>
       <h2 className={s.detailTitle}>Missed {shortDay(item.day)}{scored(item.pct)}{why ? `: ${WHY[why]}` : ''}</h2>
+      <SeeDay member={item.member_id} name={item.member?.first_name ?? null} day={item.day} />
       <p className={s.detailLine}>
         Due {formatDateTimeIn(new Date(item.due_at), tz)}, {zoneName(tz)}
         <br />

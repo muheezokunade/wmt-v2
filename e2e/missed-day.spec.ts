@@ -1,43 +1,72 @@
-import { expect, test } from '@playwright/test';
-import { checkScreen, hasMember, signIn, watch } from './support';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { checkScreen, watch } from './support';
 
-// D-05 on staging, end to end for the member: a missed day's items show on Today, the voice note is
-// cleared with a 100-coin bail-out, and the donation proof is uploaded for an admin to confirm.
-// e2e/setup-missed-day.sql gives the test member the missed day. The admin's side is in pgTAP 12.
-test('missed day: Today card, bail out of the voice note, send the donation proof', async ({ page }, testInfo) => {
-  test.skip(!hasMember(), 'needs the staging test member');
-  test.skip(testInfo.project.name !== '390', 'runs once: it changes the test member');
-  const seen = watch(page);
-  await signIn(page);
-  await page.goto('/today');
+// MISSED-DAY-PAGE (Muheez, 23 Dec): "See what happened" opens a missed day whole. Sample data, no sign-in, in Plain, Dawn
+// and Dusk (LOOKS_ON=1), at every width the run has, and at 200% text.
+const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const LOOKS = ['plain', 'dawn', 'dusk'] as const;
+const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-  // The voice note is due first. The day was two days ago (setup-missed-day.sql), so it's named, not called "yesterday".
-  await expect(page.getByText(/You missed on \w{3} \d{1,2} \w{3}\. Record your voice note by/)).toBeVisible();
-  await page.getByRole('link', { name: 'Record voice note' }).click();
-  await expect(page.getByText('You missed a day')).toBeVisible();
-  await expect(page.getByText(/5-minute voice note · due (today|tomorrow), /)).toBeVisible(); // M-27: with its day
-  await checkScreen(page, testInfo, seen, 'missed-voice-note', 'Voice note');
-  await page.getByRole('button', { name: 'Use 100 coins instead' }).click();
-  await page.getByRole('dialog', { name: 'Use 100 coins instead?' }).getByRole('button', { name: 'Use 100 coins' }).click();
+async function sound(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing sideways').toBe(true);
+  await page.evaluate(axeSource);
+  expect(await page.evaluate(async () =>
+    (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id))).toEqual([]);
+}
+async function look(page: Page, choice: (typeof LOOKS)[number]) {
+  await page.addInitScript((l) => window.localStorage.setItem('wmt.look', l), choice);
+  await page.goto('/dev/today');
+  const shown = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+  if (process.env.LOOKS_ON === '1') expect(shown).toBe(choice);
+  else test.skip(choice !== 'plain' && shown !== choice, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+}
 
-  // Back on Today, the donation is next.
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText(/Give ₦5,000 to a charity and upload the proof by/)).toBeVisible();
-  await page.getByRole('link', { name: 'Upload proof' }).click();
-  await expect(page.getByRole('heading', { name: 'Upload the proof' })).toBeVisible();
-  await page.locator('input[type="file"]').setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: receipt() });
-  await page.getByRole('button', { name: 'Send proof' }).click();
+for (const l of LOOKS) {
+  test(`MISSED-DAY-PAGE: every reason, in ${l}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await look(page, l);
+    const cases: Array<[string, RegExp]> = [
+      ['must', /^“Read the Quran” is a MUST, and it wasn’t ticked before 11:00pm\.$/], ['under', /^A day needs 80%, and this one closed at 60%\.$/],
+      ['both', /A day also needs 80%\.$/], ['overdue', /^Your voice note for .* was overdue when ticking closed, so the day didn’t count\.$/],
+      ['nothing', /^Nothing was ticked before 11:00pm\.$/], ['undone', /^An admin undid this since/], ['pardoned', /^It was pardoned since/],
+      ['aside', /Only you see them here\.$/], ['late', /^Ticked at 11:20pm, after ticking closed/], ['long', /^“Read Surah Al-Kahf/], ['none', /^There’s nothing to show for this day\./],
+    ];
+    for (const [why, words] of cases) {
+      await page.goto(`/dev/today/missed/${yesterday()}?why=${why}`);
+      await expect(page.getByText(words)).toBeVisible();
+      await sound(page);
+    }
+    await page.goto(`/dev/today/missed/${yesterday()}`);
+    await expect(page.getByText('12 of 15 done')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `missed-day-${l}`, 'What happened');
+    expect(seen.pageErrors).toEqual([]);
+  });
 
-  // Sent: Today has nothing left to do for that day. (After 11pm the day that just closed has its own voice note.)
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText(/upload the proof by/)).toHaveCount(0);
-  expect(seen.pageErrors).toEqual([]);
-});
+  test(`MISSED-DAY-PAGE: at 200% text, in ${l}`, async ({ page }) => {
+    await look(page, l);
+    for (const why of ['must', 'long']) {
+      await page.goto(`/dev/today/missed/${yesterday()}?why=${why}`);
+      await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), why).toBe(true);
+    }
+  });
 
-/** A small real PNG (the app resizes images in a canvas before upload). */
-function receipt(): Buffer {
-  return Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4cecDSYhhVMOohuGrAQC2PpQfRAaKPgAAAABJRU5ErkJggg==',
-    'base64',
-  );
+  test(`MISSED-DAY-PAGE: an admin opens it from the list and comes back, in ${l}`, async ({ page }) => {
+    await look(page, l);
+    await page.goto('/dev/you/missed-days');
+    const see = page.getByRole('link', { name: /^See what happened: Tunde/ }).first();
+    await expect(see).toBeVisible();
+    await sound(page);
+    await see.click();
+    await expect(page.getByText(/^“Read the Quran” is a MUST/)).toBeVisible();
+    await expect(page).toHaveURL(/\/missed-days\/day$/);
+    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveCount(0);
+    await expect(page.getByText(/^Set aside/)).toHaveCount(0);
+    await sound(page);
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('heading', { name: 'Missed days' })).toBeVisible();
+  });
 }

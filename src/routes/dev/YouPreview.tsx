@@ -21,6 +21,7 @@ import { seedInvites } from './invitesSample';
 import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
+import { seedMemberDays } from './missedDaySample';
 import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
@@ -149,7 +150,7 @@ export function YouPreview() {
         item('h', 'Halimah', { status: 'submitted', submitted_at: hoursFromNow(-1), file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } }),
         ...(params.has('whatsapp') ? [item('w', 'Maryam', { status: 'submitted', submitted_via: 'whatsapp', submitted_at: hoursFromNow(-5) })] : []),
         item('z', 'Zainab', { kind: 'buddy_note', min_seconds: 120, member_id: 'h', member: { first_name: 'Halimah' } }),
-        item('t', 'Tunde', { day: ahead(-2), pct: 83, kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
+        item('t', 'Tunde', { day: ahead(-2), pct: 80, kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
       ],
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
@@ -220,6 +221,7 @@ export function YouPreview() {
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
+    seedMemberDays(qc, SPACE.id); // MISSED-DAY-PAGE: "See what happened" in /dev/you/missed-days
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
     // SPACES-EXIT: Settings, and /dev/you?groups, for someone in two groups.
     const two = params.has('groups') || window.location.pathname.endsWith('/settings');

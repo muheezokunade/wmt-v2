@@ -10,7 +10,7 @@ import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
 import { ClearOwedSheet } from './ClearOwedSheet';
-import { MissItemDetail } from './MissItemDetail';
+import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
 import { KIND, scored, shortDay, WHY } from './missedWords';
 import s from './Admin.module.css';
@@ -218,6 +218,7 @@ export function Component() {
                     Clear
                   </button>
                 )}
+                <div className={s.seeRow}><SeeDay member={g.items[0]!.member_id} name={g.name} day={g.day} /></div>
                 {g.items.map((i) => {
                   const b = badge(i, now);
                   const body = (

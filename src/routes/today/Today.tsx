@@ -21,7 +21,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords, whyYesterday } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -130,7 +130,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
-type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
+type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
 
 export function Component() {
   const unread = useUnreadCount();
@@ -436,10 +436,7 @@ export function Component() {
   // picked: my own missed day is never hidden behind it. Overdue, held or to be sent again, it stays a card here.
   const due = missItems.data ?? [];
   const buddyNote = buddy ? owedNote(due, buddy.userId) : null;
-  // WHY-MISSED: the card for yesterday's voice note also says why the day was missed.
-  const whyText = whyYesterday(data.yesterday, data.standard_pct);
-  const why = whyText ? { day: addDay(data.day, -1), text: whyText } : null;
-  const miss = missCard(due.filter((i) => i !== buddyNote || i.note || i.held || Date.parse(i.due_at) <= now), data.time_zone, now, why);
+  const miss = missCard(due.filter((i) => i !== buddyNote || i.note || i.held || Date.parse(i.due_at) <= now), data.time_zone, now);
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -447,11 +444,13 @@ export function Component() {
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
-  const owedCard = owed && owed.length ? overdueCard(owed, data.time_zone, isPaymentsConfigured, why) : null;
+  const owedCard = owed && owed.length ? overdueCard(owed, data.time_zone, isPaymentsConfigured) : null;
+  // MISSED-DAY-PAGE: my own missed day, whole: what I left, what I did and when. Not for a buddy's note or the fee.
+  const owedDay = owed?.[0] && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0].day : undefined;
   if (owedCard) {
-    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
+    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
   }
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
@@ -580,6 +579,7 @@ export function Component() {
         ) : card.action ? (
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
+        {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
         {sleptOffDay && isMiss && userId && (
           <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense>
         )}
@@ -740,6 +740,7 @@ export function Component() {
           <section className={s.alert} aria-label="Ticking is paused">
             <p className={s.alertText}>{card.text}</p>
             {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
+            {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
             {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
               <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
             )}

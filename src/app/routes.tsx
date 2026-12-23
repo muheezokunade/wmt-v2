@@ -44,6 +44,8 @@ const pages: RouteObject[] = [
       // D-05: one missed-day item (voice note or donation proof).
       { handle: { title: "Notifications" }, path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
       { handle: { title: "Missed day" }, path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
+      // MISSED-DAY-PAGE: my own missed day, whole.
+      { handle: { title: "What happened" }, path: '/today/missed/:day', lazy: () => import('../routes/missed/MissedDay') },
       // D-21: a missed day reopened by "I slept off".
       { handle: { title: "I slept off" }, path: '/today/slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { handle: { title: "Goals" }, path: '/goals', lazy: () => import('../routes/tabs/Goals') },
@@ -85,6 +87,8 @@ const pages: RouteObject[] = [
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+          // MISSED-DAY-PAGE: the same page for an owner or admin. Who and which day aren't in the address (as M-64).
+          { handle: { title: "What happened · Admin" }, path: '/admin/missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') },
           // UNDO-MISS: a day that wrongly counted as missed.
           { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
           // D-20: requests for more time (only the owner decides).

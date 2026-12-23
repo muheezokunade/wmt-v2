@@ -1,0 +1,73 @@
+import { ButtonLink, Hero, Tag } from '../../components/ui';
+import { clockOn, leftUndone, whyLine, type MissedDayPage, type MissedDayTask } from '../../lib/missedDay';
+import s from './MissedDay.module.css';
+
+/**
+ * One missed day (MISSED-DAY-PAGE): the score and why, what was left, then what was done and when. The member's own and an
+ * admin's are the same page; what only the member may see comes only in their own answer. `items` is where a voice note
+ * still owed is recorded: only on the member's own page, since an admin's is to read.
+ */
+export function MissedDayView({ page, items }: { page: MissedDayPage; items?: string }) {
+  const left = leftUndone(page);
+  const done = page.tasks.filter((t) => t.state === 'done');
+  const aside = page.set_aside ?? [];
+  const pardoned = page.status === 'pardoned';
+  const why = whyLine(page);
+  return (
+    <>
+      <Hero sky tint="today" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%" line={`${page.done} of ${page.total} done`} />
+      <div className={s.body}>
+        {why && <p className={s.why}>{why}</p>}
+        {pardoned && <p className={s.since}>{page.undone ? 'An admin undid this since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
+
+        {page.total === 0 ? <p className={s.since}>There were no actions that day.</p> : (
+          <>
+            {left.length > 0 && (
+              <section aria-labelledby="left-h">
+                <h2 id="left-h" className={s.h2}>Left undone · {left.length}</h2>
+                <ul className={s.list}>{left.map((t, i) => <Line key={i} task={t} page={page} />)}</ul>
+              </section>
+            )}
+            <section aria-labelledby="done-h">
+              <h2 id="done-h" className={s.h2}>Done · {done.length}</h2>
+              {done.length > 0 ? <ul className={s.list}>{done.map((t, i) => <Line key={i} task={t} page={page} />)}</ul>
+                : <p className={s.quiet}>Nothing was ticked.</p>}
+            </section>
+          </>
+        )}
+
+        {aside.length > 0 && (
+          <section aria-labelledby="aside-h">
+            <h2 id="aside-h" className={s.h2}>Set aside · {aside.length}</h2>
+            <ul className={s.list}>{aside.map((t, i) => <li key={i} className={`${s.row} ${s.aside}`}><span className={s.title}>{t.title}</span></li>)}</ul>
+            <p className={s.note}>These didn’t count that day.{aside.some((t) => t.why === 'excused') ? ' Only you see them here.' : ''}</p>
+          </section>
+        )}
+
+        {items && page.owed && (
+          <div className={s.owed}>
+            <ButtonLink block relative="path" to={`${items}/${page.owed.id}`}>{page.owed.kind === 'donation' ? 'Upload proof' : 'Record voice note'}</ButtonLink>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Line({ task: t, page }: { task: MissedDayTask; page: MissedDayPage }) {
+  // As on Today: on excused days the five prayers are "Remember Allaah", for the member alone.
+  const remember = Boolean(t.builtin && page.excused);
+  const small = t.state === 'late' && t.ticked_at ? `Ticked at ${clockOn(t.ticked_at, page)}, after ticking closed, so it didn’t count`
+    : t.state === 'done' && t.saved_at ? `saved at ${clockOn(t.saved_at, page)}` : null;
+  return (
+    <li className={s.row}>
+      {t.state === 'done' && t.ticked_at && <span className={s.when}>{clockOn(t.ticked_at, page)}</span>}
+      <span className={s.what}>
+        <span className={s.title}>{remember ? 'Remember Allaah' : t.title}</span>
+        {remember && <span className={s.sub}>{t.title} time</span>}
+        {small && <span className={s.sub}>{small}</span>}
+      </span>
+      {t.must && <Tag kind="must" />}
+    </li>
+  );
+}
