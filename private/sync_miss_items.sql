@@ -6,8 +6,6 @@
 --   20270221440000_d21_slept_off.sql
 --   20270221456000_d21b_slept_off_above_80.sql
 --   20270222165000_clear_missed_items.sql
---   20270222166000_deactivate_member.sql
---   20270222167000_rules_first.sql
 
 CREATE OR REPLACE FUNCTION private.sync_miss_items(p_space uuid, p_user uuid, p_day date, p_missed boolean, p_buddy uuid)
  RETURNS void
@@ -67,8 +65,6 @@ begin
   end if;
 
   if coalesce(s.miss_buddy_note, true) and p_buddy is not null
-     and private.counts_on(p_space, p_buddy, p_day + 1)      -- RULES-FIRST
-     and not exists (select 1 from public.memberships ms where ms.space_id = p_space and ms.user_id = p_buddy and ms.status = 'deactivated')
      and not exists (select 1 from public.leave_days where space_id = p_space and user_id = p_buddy
                       and day = p_day + 1 and status = 'booked')
      and not exists (select 1 from public.pauses where space_id = p_space and user_id = p_buddy   -- DEC-24

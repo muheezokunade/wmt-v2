@@ -5,7 +5,6 @@
 --   20270221118000_f20_notifications.sql
 --   20270221191500_f07_jobs_no_member.sql
 --   20270221720000_notif_123.sql
---   20270222166000_deactivate_member.sql
 
 CREATE OR REPLACE FUNCTION private.queue_notification(p_space uuid, p_user uuid, p_kind text, p_title text, p_body text, p_url text, p_key text, p_urgent boolean DEFAULT false, p_topic text DEFAULT NULL::text)
  RETURNS void
@@ -15,10 +14,6 @@ CREATE OR REPLACE FUNCTION private.queue_notification(p_space uuid, p_user uuid,
 AS $function$
 begin
   if p_user is null then
-    return;
-  end if;
-  -- DEACTIVATE: nothing goes to someone who is away.
-  if exists (select 1 from public.memberships ms where ms.space_id = p_space and ms.user_id = p_user and ms.status = 'deactivated') then
     return;
   end if;
   -- NOTIF: a topic she turned off sends nothing.

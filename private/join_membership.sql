@@ -2,7 +2,6 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222160000_join_direct.sql
---   20270222167000_rules_first.sql
 
 CREATE OR REPLACE FUNCTION private.join_membership(p_space uuid, p_user uuid, p_role space_role, p_details jsonb, p_friend text DEFAULT NULL::text, p_refuse text DEFAULT NULL::text)
  RETURNS text
@@ -46,13 +45,6 @@ begin
     returning id into v_membership_id;
     -- INVITE-1: only a first join records who invited her.
     perform private.record_friend_invite(p_space, p_user, p_friend);
-  end if;
-
-  -- RULES-FIRST: nothing counts until they accept the rules.
-  if not exists (select 1 from public.covenant_acceptances where space_id = p_space and user_id = p_user) then
-    insert into private.rules_first (space_id, user_id, since)
-    values (p_space, p_user, private.member_date(p_space, p_user))
-    on conflict (space_id, user_id) do nothing;
   end if;
 
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
