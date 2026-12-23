@@ -1,4 +1,5 @@
 import { readFriendCode } from './friendCode';
+import { joinRobotToken } from './auth/turnstile';
 export const focusOptions = [
   'Pray on time',
   'Qur’an',
@@ -31,15 +32,24 @@ export async function registerSeason(input: {
 }) {
   const endpoint = import.meta.env.VITE_WEBSITE_REGISTRATION_URL;
   if (!endpoint) throw new Error('registration_unavailable');
+  // TURNSTILE-JOIN: nothing at all while the check is off.
+  let turnstile: string | undefined;
+  try {
+    turnstile = await joinRobotToken('join');
+  } catch {
+    throw new Error('robot_check');
+  }
   const response = await fetch(endpoint + '/v1/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // INVITE-1: the friend's code she arrived with, for admins to see who brought whom.
-    body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}) }),
+    body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}), ...(turnstile ? { turnstile } : {}) }),
   });
   if (!response.ok) {
     // JOIN-SWITCH: sign-ups are closed until launch.
-    if (response.status === 403 && (await response.json().catch(() => null))?.error === 'join_closed') throw new Error('registration_closed');
+    const refused = response.status === 403 ? (await response.json().catch(() => null))?.error : undefined;
+    if (refused === 'join_closed') throw new Error('registration_closed');
+    if (refused === 'robot_check') throw new Error('robot_check');
     throw new Error(response.status === 429 ? 'registration_rate_limited' : 'registration_unavailable');
   }
 }

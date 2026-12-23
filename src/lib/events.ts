@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { normalizeWhatsapp } from './seasonJoin';
+import { joinRobotToken } from './auth/turnstile';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
@@ -91,6 +92,13 @@ export class EventRegistrationError extends Error {}
 export async function registerForEvent(key: string, form: EventForm, send: typeof fetch = fetch): Promise<Registered> {
   const endpoint = registrationEndpoint();
   if (!endpoint) throw new EventRegistrationError('registration_unavailable');
+  // TURNSTILE-JOIN: nothing at all while the check is off.
+  let turnstile: string | undefined;
+  try {
+    turnstile = await joinRobotToken('event');
+  } catch {
+    throw new EventRegistrationError('robot_check');
+  }
   const response = await send(endpoint + '/v1/events/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -101,11 +109,13 @@ export async function registerForEvent(key: string, form: EventForm, send: typeo
       phone: normalizeWhatsapp(form.phone),
       reminder: form.reminder,
       contact: form.contact,
+      ...(turnstile ? { turnstile } : {}),
     }),
   });
   if (!response.ok) {
+    const refused = response.status === 403 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : undefined;
     const word = response.status === 429 ? 'registration_rate_limited' : response.status === 409 ? 'event_closed'
-      : response.status === 400 ? 'invalid_registration' : 'registration_unavailable';
+      : response.status === 400 ? 'invalid_registration' : refused === 'robot_check' ? 'robot_check' : 'registration_unavailable';
     throw new EventRegistrationError(word);
   }
   return await response.json() as Registered;
@@ -116,6 +126,7 @@ export function registrationProblem(error: unknown) {
   if (word === 'registration_rate_limited') return 'Too many tries from this connection. Wait a minute, then try again.';
   if (word === 'event_closed') return 'Registration for this event has closed.';
   if (word === 'invalid_registration') return 'Check your details and try again.';
+  if (word === 'robot_check') return 'We couldn’t check this browser just now. Try again in a moment.';
   return 'We couldn’t register you just now. Check your connection and try again.';
 }
 

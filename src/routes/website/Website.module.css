@@ -515,3 +515,7 @@
   background: #16213b; color: white; font: inherit; font-size: max(1rem, 16px); text-transform: uppercase;
 }
 .stack { display: grid; gap: 0.75rem; margin-top: 1.75rem; }
+
+/* TURNSTILE-JOIN: Cloudflare's tick box, only when it asks for one. Empty, it takes no room (no extra gap in the grid). */
+.robot { display: flex; justify-content: center; }
+.robot:empty { display: none; }

@@ -1,4 +1,5 @@
 import { allowedOrigin, type Env } from './shared';
+import { robotCheck } from './robot';
 
 /**
  * EVENTS (#27, Reviewer 20 Dec): the public event pages.
@@ -25,6 +26,8 @@ export const isEventRoute = (request: Request) => {
 };
 
 type EventInput = { p_event: string; p_first_name: string; p_email: string; p_whatsapp: string; p_reminder: boolean; p_contact: boolean };
+/** TURNSTILE-JOIN: the token read with a registration, kept beside it so it's never sent on to the database. */
+const robotTokens = new WeakMap<object, unknown>();
 
 async function readEvent(request: Request): Promise<EventInput | null> {
   const reader = request.body?.getReader();
@@ -48,10 +51,12 @@ async function readEvent(request: Request): Promise<EventInput | null> {
     const f = data as Record<string, unknown>;
     if ((['event', 'firstName', 'email', 'phone'] as const).some((k) => typeof f[k] !== 'string')
       || typeof f.reminder !== 'boolean' || typeof f.contact !== 'boolean') return null;
-    return {
+    const input: EventInput = {
       p_event: f.event as string, p_first_name: f.firstName as string, p_email: f.email as string,
       p_whatsapp: f.phone as string, p_reminder: f.reminder, p_contact: f.contact,
     };
+    if (f.turnstile !== undefined) robotTokens.set(input, f.turnstile);
+    return input;
   } catch {
     return null;
   } finally {
@@ -101,6 +106,7 @@ async function register(request: Request, env: Env, send: typeof fetch): Promise
     }
     const input = await readEvent(request);
     if (!input) return reply(400, 'invalid_registration');
+    if (await robotCheck(env, robotTokens.get(input), 'event', address, send) === 'fail') return reply(403, 'robot_check');
     const upstream = await rpc(env, send, 'register_event', input);
     if (upstream.ok) {
       const data = await upstream.json() as Record<string, unknown>;
