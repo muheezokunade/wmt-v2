@@ -95,6 +95,40 @@ test('BOOT-RECOVERY: offline, it says so and waits for the connection instead of
   expect(opened()).toBe(2);
 });
 
+// #27, 23 Dec: on a real phone a dropped line still reads as online. The app reloaded itself into the browser's own error page.
+test('BOOT-RECOVERY: the line drops while the app opens: no reload, it says so, and opens when the line is back', async ({ page }) => {
+  const opened = await ready(page);
+  await page.route(APP, async (route) => { await page.route('**/*', (r) => r.abort('connectionreset')); await route.abort('connectionreset'); });
+  await page.goto('/signin', { waitUntil: 'commit' });
+  await expect(notice(page)).toContainText("WMT couldn't open", { timeout: 10_000 });
+  await expect(notice(page)).not.toContainText('version');
+  await notice(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(notice(page)).toContainText('No connection. Check your internet and try again.');
+  expect(opened()).toBe(1);
+  await page.unroute('**/*');
+  await page.unroute(APP);
+  // By itself, with no tap: nothing was on the screen to lose.
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible({ timeout: 15_000 });
+  expect(opened()).toBe(2);
+});
+
+test('NO-SELF-RELOAD: the line drops with a page up: the next page says so and stays', async ({ page }) => {
+  // /contact had no error screen of its own: it showed the router's note to programmers.
+  const opened = await ready(page);
+  await page.goto('/signin');
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await page.route('**/*', (r) => r.abort('connectionreset'));
+  await page.evaluate(() => { history.pushState({}, '', '/contact'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); });
+  await expect(page.getByText('This page didn’t load. Check your internet and try again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('No connection. Check your internet and try again.')).toBeVisible();
+  expect(opened()).toBe(1);
+  await page.unroute('**/*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /contact|talk|touch/i })).toBeVisible();
+  expect(opened()).toBe(2);
+});
+
 test('BOOT-RECOVERY: nothing extra shows when the app opens as it should', async ({ page }) => {
   await ready(page);
   await installed(page);

@@ -159,6 +159,27 @@ describe('Add or edit a goal (D-01)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
   });
 
+  it('on the last day of the month a new goal is for next month, wherever it was opened from: its actions start tomorrow', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(LAST_DAY);
+    vi.mocked(goals.saveGoal).mockResolvedValue('new-goal');
+    withGoals('/goals/new', { [JAN]: [GOAL] });
+    expect(await screen.findByText('For February')).toBeTruthy();
+    await user.type(screen.getByLabelText('Your goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Target number'), '28');
+    await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+    await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ month: '2027-02-01', title: 'Walk every day' });
+  });
+
+  it('the last day is the member’s own, not the phone’s', () => {
+    vi.setSystemTime(new Date('2027-01-31T02:00:00Z')); // 3am on the 31st in Lagos, 9pm on the 30th in Toronto
+    expect(goals.newGoalMonth('Africa/Lagos')).toBe('2027-02-01');
+    expect(goals.newGoalMonth('America/Toronto')).toBe(JAN);
+  });
+
   it('explains the three terms a member may not know, and nothing else (Dec-35, N-07)', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });

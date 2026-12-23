@@ -25,6 +25,7 @@ import {
   dropGoal,
   monthName,
   monthStart,
+  newGoalMonth,
   saveGoal,
   goalChange,
   goalWindow,
@@ -60,6 +61,7 @@ const WHY: Record<string, string> = {
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
   not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
+  space_paused: 'This group is closed or paused, so nothing can change until it opens again.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
   already_there: 'That action is already on this goal.',
@@ -75,9 +77,11 @@ export function Component() {
   const space = useSpace();
   const auth = useAuth();
   // EXCUSED-2: only sisters see the "Skip on excused days" switch.
-  const sister = useProfile(auth.user?.id ?? null).data?.gender === 'sister';
+  const profile = useProfile(auth.user?.id ?? null).data;
+  const sister = profile?.gender === 'sister';
   const today = new Date();
-  const month = params.get('month') ?? monthStart(today);
+  // A new goal with no month in its address: on the month's last day it's for the next, as its actions start tomorrow.
+  const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
@@ -95,6 +99,8 @@ export function Component() {
   const [before] = useState(() => (id || !keepAs ? null : keptNewGoal(keepAs, month)));
   const [restored, setRestored] = useState(before !== null);
   const [written, setDraft] = useState<GoalDraft | null>(() => (id ? null : before ?? blank()));
+  // Their time zone can arrive after the page opens, and midnight can pass while it's open.
+  if (!id && written && written.month !== month) setDraft({ ...written, month });
   const heading = useRef<HTMLHeadingElement>(null);
   const finished = useRef(false);
   // Only what they changed here is theirs to keep: the goal can also change under an open page, from another phone.
@@ -229,7 +235,7 @@ export function Component() {
         }
         await addGoalActions(draft.id!, added);
       }
-      else await saveGoal(space.id, draft);
+      else await saveGoal(space.id, draft, auth.user?.id);
       forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.

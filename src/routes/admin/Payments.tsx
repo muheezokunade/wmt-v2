@@ -6,7 +6,7 @@ import { LoadError, Button, FieldHelp, ScreenSkeleton, SegmentedControl, SubHead
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
-  adminPaymentsCsv, adminPaymentsKey, amountLabel, filterPayments, memberStanding, isOpenDispute, markedByHand, onItsWay, sameMoney, openDispute, openDuplicate, paymentLabel, toSortOut, type PaymentFilter, startRefund, useAdminPayments, writeAdminPayment,
+  adminPaymentsCsv, adminPaymentsKey, amountLabel, filterPayments, memberStanding, oldExitCharges, paidTo, isOpenDispute, markedByHand, onItsWay, sameMoney, openDispute, openDuplicate, paymentLabel, toSortOut, type PaymentFilter, startRefund, useAdminPayments, writeAdminPayment,
   type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
   usesTestPayments,
 } from '../../lib/adminPayments';
@@ -29,6 +29,8 @@ type Actions = {
 /** Paystack's dispute status, in words. */
 const disputeLabel = (status: string) => isOpenDispute(status) ? 'Dispute to answer in Paystack'
   : status.startsWith('resolved') ? 'Dispute over' : 'Dispute, with the bank';
+/** Someone whose membership still runs: a date from one that has ended says nothing true today. */
+const paying = (m: AdminPayments['members'][number]) => m.membership === 'active' && m.subscription !== null && m.subscription !== 'ended';
 const formatDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso));
 
 function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
@@ -106,7 +108,7 @@ function PaystackRefundSteps({ payment, longPlans }: { payment: AdminPayment; lo
       <li>Sign in to <a href={PAYSTACK} target="_blank" rel="noreferrer">Paystack</a> and open Transactions.</li>
       <li>Search for the reference <strong className={s.reference}>{payment.reference}</strong> and open the payment.</li>
       <li>Open the Refunds tab, choose New Refund, and refund the full amount, {amountLabel(payment.amount, payment.currency)}. A part refund isn&apos;t picked up here.</li>
-      <li>There&apos;s nothing to record here. When Paystack has sent the money back, this payment changes to Reversed, any time it paid for is taken off, and the saved card is no longer charged.</li>
+      <li>There&apos;s nothing to record here. When Paystack has sent the money back, this payment changes to Reversed and the saved card is no longer charged. If they cancelled first, they keep the rest of that month. If not, the time it paid for is taken off.</li>
     </ol>
     <p>Paystack says the money takes 3 to 10 working days, and it keeps its own fee.</p>
   </details>;
@@ -276,8 +278,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   const listed = filterPayments(data.payments, filter).filter((payment) =>
     nameOf(payment).toLowerCase().includes(wanted) || payment.reference.toLowerCase().includes(wanted));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
-  const exits = data.exits.filter((exit) => exit.user === member?.id);
-  const charged = exits.filter((exit) => exit.amount);
+  const exits = oldExitCharges(data.exits).filter((exit) => exit.user === member?.id);
 
   return <div className={s.body} data-open={member ? true : undefined}>
     <div className={s.around}>
@@ -332,15 +333,15 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       {view === 'members' && <section className={`${s.lookPanel} ${s.list}`} aria-label="Members">
         <h2>Members <span className={s.total}>{data.members.length}</span></h2>
         {attention > 0 && <p className={s.attention}>{attention} need{attention === 1 ? 's' : ''} attention</p>}
-        <div className={`${s.row} ${s.head}`} aria-hidden="true"><span>NAME</span><span>STATUS</span><span>PAID UNTIL</span><span>NEXT PAYMENT</span><span>LAST PAYMENT</span></div>
+        <div className={`${s.row} ${s.head}`} aria-hidden="true"><span>NAME</span><span>STATUS</span><span>PAID UP TO</span><span>NEXT PAYMENT</span><span>LAST PAYMENT</span></div>
         {members.map(({ item, at }) => {
           const last = lastPaid.get(item.id);
-          const active = item.membership === 'active';
+          const active = paying(item);
           return <button key={item.id} type="button" className={`${s.row} ${s.memberRow}`} aria-current={item.id === openId || undefined} onClick={() => open(item.id)}>
             <span className={s.rowBody}><span className={s.rowName}>{item.name}</span>
               {at.fact && <span className={`${s.rowFact} ${s.narrow}`}>{at.fact}</span>}</span>
             <span className={TONE[at.tone]}>{at.word}</span>
-            <span className={s.wide}>{active && item.paid_until ? formatDate(item.paid_until) : '–'}</span>
+            <span className={s.wide}>{active && item.paid_until ? formatDate(paidTo(item.paid_until)) : '–'}</span>
             <span className={s.wide}>{active && item.next_payment ? formatDate(item.next_payment) : '–'}</span>
             <span className={s.wide}>{last ? formatDate(last) : '–'}</span>
           </button>;
@@ -350,10 +351,9 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <div className={s.back}><TextButton onClick={() => navigate(-1)}>Back to the list</TextButton></div>
         <h2>{member.name}</h2>
-        {(({ word, tone }) => <p className={TONE[tone]}>{word}</p>)(memberStanding(member, formatDate))}
+        {(({ word, tone, fact }) => <><p className={TONE[tone]}>{word}</p>{fact && <p>{fact}</p>}</>)(memberStanding(member, formatDate))}
         {member.membership === 'deactivated' && member.paid_until && Date.parse(member.paid_until) > Date.now() && <p>Nothing is charged while they’re inactive. The paid time they had left is kept for when they come back.</p>}
-        {member.membership !== 'deactivated' && member.paid_until && <p>Paid until {formatDate(member.paid_until)}</p>}
-        {member.membership === 'active' && member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
+        {paying(member) && member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} coming={onItsWay(payments)} />}
         {!owner && member.membership === 'active' && <p>Only the owner can mark someone paid.</p>}
         <h3>Payments</h3>
@@ -361,8 +361,8 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
           duplicate={openDuplicate(payment, data.payments)} byHand={markedByHand(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
         {/* Leaving is free now: only for a charge from before. */}
-        {charged.length > 0 && <h3>Early-exit charges</h3>}
-        {charged.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
+        {exits.length > 0 && <h3>Early-exit charges</h3>}
+        {exits.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
       </section>}
     </div>
   </div>;

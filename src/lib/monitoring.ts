@@ -20,7 +20,7 @@ let pendingUser: string | null | undefined;
 
 /**
  * Sentry WMT-V2-APP-4 (Reviewer, 15 Dec): "Failed to fetch dynamically imported module" after a
- * deploy. RouteError already reloads once to get the new version, so the member recovers; the report
+ * deploy. RouteError says so and a tap loads the new version, so the member recovers; the report
  * only filled Muheez's Sentry email. A report is a chunk error if the thrown error is one, or, when
  * Sentry has only the text (an unhandled rejection), if any of its exception messages is.
  */

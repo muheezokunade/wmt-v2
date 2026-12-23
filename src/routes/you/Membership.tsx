@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
-import { useSpace } from '../../app/space';
+import { groupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   cancelMembership,
@@ -85,9 +85,12 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
 
   const m = membership.data;
+  const group = groupWord(space);
   const refetch = membership.refetch;
   // Dec-46: owners and admins never get a trial or a membership fee.
   const exempt = space.role === 'owner' || space.role === 'admin';
+  // A group that charges nothing has no plan: say so, instead of a price that never comes.
+  const free = !exempt && Boolean(m) && !m!.plan && !m!.subscription;
   // PLANS-01: switched off (long_plans), this page is exactly as it was.
   const choices = usePlanChoices(space.id, userId).data;
   const plansOn = !exempt && Boolean(choices?.on) && (choices?.plans.length ?? 0) > 1;
@@ -297,12 +300,14 @@ export function Component() {
         <div className={s.heroBleed}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
-            label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
-            value={exempt ? <span className={s.heroWords}>You don’t pay for WMT.</span>
+            label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
+            value={exempt ? <span className={s.heroWords}>You don’t pay for {group}.</span>
+              : free ? <span className={s.heroWords}>{group} is free.</span>
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
             unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
             line={exempt ? 'Owners and admins of a group have no membership fee.'
+              : free ? 'There’s nothing to pay in this group.'
               : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
             sky
@@ -373,7 +378,7 @@ export function Component() {
             onDecided={() => void membership.refetch()} />
         )}
 
-        <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
+        {!(free && !m?.card) && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
           {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
@@ -396,9 +401,9 @@ export function Component() {
             </Button>
             {cardNotice && <p className={s.notice} role="status">{cardNotice}</p>}
           </>}
-        </section>
+        </section>}
 
-        <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
+        {!(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>
@@ -409,7 +414,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
-                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin can see this one.</span>}
+                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin will refund this one.</span>}
                     </summary>
                     <dl>
                       {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>
@@ -422,7 +427,7 @@ export function Component() {
           ) : (
             <p className={s.help}>{m ? 'No payments yet. Each one you make shows here, with what it paid for.' : '…'}</p>
           )}
-        </section>
+        </section>}
 
         {(cancellable || cancelPhase === 'done') && (
           <section className={`${s.section} ${look.card}`} aria-labelledby="cancel-h">

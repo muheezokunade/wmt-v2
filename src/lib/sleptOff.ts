@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /**
  * D-21 "I slept off" (#27, 17 Dec): one voucher a calendar month (the month it is used, no
@@ -79,7 +80,7 @@ const FAILURES: Record<string, string> = {
 export function sleptOffMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }
 
 /** "Wed 10 Mar" for a calendar day. */

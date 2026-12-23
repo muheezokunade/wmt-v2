@@ -81,17 +81,17 @@ export function useMyDay(spaceId: string, userId: string | null) {
 /** D-16: the day after the open day, for an empty day's preview; first_day until a day with actions. */
 export type MyTomorrow = { day: string; tasks: DayTask[]; first_day: boolean };
 
+export const myTomorrowRead = (spaceId: string, userId: string | null) => ({
+  queryKey: ['my-tomorrow', spaceId, userId ?? 'none'],
+  staleTime: 5 * 60_000,
+  queryFn: async () => {
+    const { data, error } = await supabase().rpc('my_tomorrow', { p_space: spaceId });
+    if (error) throw error;
+    return data as MyTomorrow;
+  },
+});
 export function useMyTomorrow(spaceId: string, userId: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: ['my-tomorrow', spaceId, userId ?? 'none'],
-    enabled: Boolean(userId) && enabled,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase().rpc('my_tomorrow', { p_space: spaceId });
-      if (error) throw error;
-      return data as MyTomorrow;
-    },
-  });
+  return useQuery({ ...myTomorrowRead(spaceId, userId), enabled: Boolean(userId) && enabled });
 }
 
 /** Rough hours for actions tied to a prayer or part of the day, until prayer times come (G-17). */

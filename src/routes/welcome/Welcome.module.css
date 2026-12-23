@@ -89,6 +89,8 @@
 /* Your own circle, as on Today and in Community. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .me { border-color: var(--look-orange); }
 .face { width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 0.8125rem; font-weight: 700; }
+/* FREE-NAME: a free name, under the line that says hers is taken. */
+.freeName { display: block; align-self: flex-start; max-width: 100%; min-height: var(--tap); margin: 8px 0 0; padding: 8px 16px; border: 1px solid var(--field-border, currentColor); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
 
 /* TH-01: Dawn and Dusk. The step sits on the look's page; chosen answers use the primary pair. */

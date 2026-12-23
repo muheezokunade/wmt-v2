@@ -109,7 +109,13 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
+    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all', { familyId: FAMILY.id, me: TEST_USER.id, newest: '2027-03-11T08:00:00Z' });
+    // HOURLY-LIMIT: the 61st in an hour is refused, says why, and keeps what was typed.
+    vi.mocked(familySpace.postFamilyMessage).mockRejectedValueOnce(new Error('too_many'));
+    await user.type(screen.getByLabelText('Message to your family'), 'And again');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('That’s a lot in one hour. Try again a little later.')).toBeTruthy();
+    expect((screen.getByLabelText('Message to your family') as HTMLTextAreaElement).value).toBe('And again');
   });
 
   it("opens for the staging owner's shape: three members, a support pair but no buddy (Reviewer, 12 Dec)", async () => {
@@ -420,7 +426,7 @@ describe('Building families (D-07, owners and admins)', () => {
     const buddies = await screen.findByRole('dialog', { name: 'Buddies in Hilm family' });
     expect(vi.mocked(families.addFamilyMember).mock.calls).toEqual([['fam-3', 'n2'], ['fam-3', 'n1'], ['fam-3', 'n3'], ['fam-3', 'n4']]);
     expect(within(buddies).getByRole('status').textContent).toBe('4 members placed.');
-    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo other sister yet', 'BilalNo other brother yet']);
+    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo sister free to pair with yet', 'BilalNo brother free to pair with yet']);
     expect(families.setBuddyPair).not.toHaveBeenCalled();
     await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
     expect(vi.mocked(families.setBuddyPair).mock.calls).toEqual([['fam-3', 'n2', 'n3', 'buddy', []]]);

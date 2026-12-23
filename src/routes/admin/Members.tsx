@@ -36,6 +36,7 @@ import { useAuth } from "../../lib/auth";
 import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import { ROLE_WORD } from "../../lib/memberRole";
 import { MemberRole } from "./MemberRole";
+import { MemberPosts } from "./MemberPosts";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -249,6 +250,7 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                me={current.user_id === me}
                 mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
                 canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
@@ -340,6 +342,7 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  me,
   mayDeactivate,
   canSetRole,
   families,
@@ -348,6 +351,8 @@ function MemberDetail({
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  /** HIDE-ALL: nobody hides everything of their own. */
+  me: boolean;
   /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
   mayDeactivate: boolean;
   canSetRole: boolean;
@@ -543,8 +548,8 @@ function MemberDetail({
                 >
                   <option value="">
                     {buddyOptions.length
-                      ? `Choose a ${m.gender ?? "member"} in ${family.name}`
-                      : `No other ${m.gender ?? "member"} in ${family.name}`}
+                      ? `Choose a ${m.gender ?? "member"}`
+                      : `No other ${m.gender ?? "member"}`}
                   </option>
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
@@ -581,6 +586,7 @@ function MemberDetail({
           {notice}
         </p>
       )}
+      {!me && <MemberPosts member={m} spaceId={spaceId} />}
       {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
       {m.membership_status === "deactivated" && (
         <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />

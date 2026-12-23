@@ -55,7 +55,12 @@ begin
     returning id into v_new;
     insert into public.tasks
     select c.* from public.tasks t cross join lateral private.task_copy(t, v_new, p_start) c
-     where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= v_last) and t.effective_from <= v_last;
+     where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= v_last)
+       -- A goal added on the month's last day has actions that start on the 1st (DEC-29): they come too. Of an action changed
+       -- that day, only the newest version does.
+       and t.effective_from <= v_last + 1
+       and not exists (select 1 from public.tasks n where n.goal_id = t.goal_id and n.series_id = t.series_id
+                         and n.effective_from > t.effective_from and n.effective_from <= v_last + 1);
     v_count := v_count + 1;
   end loop;
   if v_count > 0 then
@@ -100,7 +105,7 @@ begin
   if not private.counts_on(p_space, p_user, v_month) then return 0; end if;
   perform private.queue_notification(p_space, p_user, 'system',
     'Your goals carry on into ' || to_char(v_month, 'FMMonth'),
-    'Nothing to do if you''re happy with them. To change or drop one, open your plan by noon on ' || to_char(v_month, 'Dy FMDD Mon') || '.',
+    'Change or drop one by noon on ' || to_char(v_month, 'Dy FMDD Mon') || '. If you''re happy with them, there''s nothing to do.',
     '/goals/plan', 'month-plan:' || v_month, false);
   return 1;
 end $$;
@@ -122,8 +127,12 @@ end $$;
 select pg_temp.patch('private.queue_due_notifications()'::regprocedure,
 $o$    -- NOTIF-1 and NOTIF-3.
 $o$,
-$n$    -- GOALS-CARRY: on a month's last day, from noon.
-    v_queued := v_queued + private.carry_month(m.space_id, m.user_id, v_now);
+$n$    -- GOALS-CARRY: on a month's last day, from noon. One member's error never stops the job for the others.
+    begin
+      v_queued := v_queued + private.carry_month(m.space_id, m.user_id, v_now);
+    exception when others then
+      raise warning 'goals_carry_failed %', sqlstate;        -- no name or id: others read the logs
+    end;
     -- NOTIF-1 and NOTIF-3.
 $n$);
 
@@ -132,7 +141,13 @@ $o$  update public.member_deactivations set reactivated_by$o$,
 $n$  perform private.goals_come_back(p_space, p_user, v_until + 1);   -- GOALS-CARRY
   update public.member_deactivations set reactivated_by$n$);
 
--- Confirming the plan: a goal that carried on can be dropped, and one dropped then kept comes back.
+-- Confirming the plan: a goal that carried on can be dropped, and one dropped then kept comes back. A goal kept by hand takes
+-- the same actions as one that carried on.
+select pg_temp.patch('public.confirm_month_plan(uuid,date,jsonb)'::regprocedure,
+$o$         and t.effective_from < p_month;$o$,
+$n$         and t.effective_from <= p_month
+         and not exists (select 1 from public.tasks n where n.goal_id = t.goal_id and n.series_id = t.series_id
+                           and n.effective_from > t.effective_from and n.effective_from <= p_month);$n$);
 select pg_temp.patch('public.confirm_month_plan(uuid,date,jsonb)'::regprocedure,
 $o$  for v_item in select * from jsonb_array_elements(p_decisions) loop
 $o$,

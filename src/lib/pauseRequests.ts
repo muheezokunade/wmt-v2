@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { uploadFile } from './files';
 import type { Subscription } from './membership';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /**
  * PAUSE-REQUEST (Reviewer, 21 Dec; Muheez's decision): a pause is a request that an admin approves or
@@ -241,5 +242,5 @@ const FAILURES: Record<string, string> = {
 export function pauseMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }

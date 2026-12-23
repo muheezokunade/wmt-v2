@@ -141,7 +141,7 @@ export function Component() {
                 ]
           }
           hidden={hidden || params.has('list') ? [
-            { what: 'post', id: post.id, body: post.body, author: 'Sample member', anonymous: true, family: null, hidden_at: '2026-12-22T10:00:00Z', can_show: true },
+            { what: 'post', id: post.id, body: post.body, author: null, anonymous: true, family: null, hidden_at: '2026-12-22T10:00:00Z', can_show: true },
             { what: 'comment', id: 'c9', body: 'A made-up comment.', author: 'Tunde', anonymous: false, family: null, hidden_at: '2026-12-21T10:00:00Z', can_show: true },
             { what: 'family', id: 'f9', body: '', author: 'Yusuf', anonymous: false, family: 'Ihsan', hidden_at: '2026-12-20T10:00:00Z', can_show: false },
           ] : []}

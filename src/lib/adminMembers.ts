@@ -1,3 +1,4 @@
+import { paidTo } from './adminPayments';
 import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
@@ -93,7 +94,14 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
       return { short: 'FEE DUE', long: 'Fee due · ticking blocked' };
     case 'paused':
       return { short: 'PAUSED', long: 'Membership paused' };
-    case 'cancelled':
+    case 'cancelled': {
+      // Cancelled keeps their access: to the last paid day, or the day a free trial ends, as their own page says.
+      const until = m.current_period_end ?? m.trial_ends_at;
+      if (until && Date.parse(until) > now) {
+        return { short: 'CANCELLED', long: `Cancelled · access until ${day(m.current_period_end ? paidTo(until, now) : until)}` };
+      }
+      return { short: 'ENDED', long: 'Membership ended' };
+    }
     case 'ended':
       return { short: 'ENDED', long: 'Membership ended' };
     default:

@@ -27,7 +27,7 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
   };
   return { ...(await importOriginal<typeof import('../../lib/supabase')>()), isSupabaseConfigured: true, supabase: () => ({ from, rpc }) };
 });
-beforeEach(() => { server.joined = false; vi.spyOn(joinOpen, 'useJoinOpen').mockImplementation(() => ({ open: true, known: true })); });
+beforeEach(() => { server.joined = false; vi.spyOn(joinOpen, 'useJoinOpen').mockImplementation(() => ({ open: true, known: true, closed: false })); });
 afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); window.sessionStorage.clear(); });
 
 const nameBox = async () => (await screen.findByLabelText('What should we call you?', undefined, { timeout: 5_000 })) as HTMLInputElement;

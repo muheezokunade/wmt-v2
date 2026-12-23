@@ -59,7 +59,9 @@ select is(pg_temp.flags('f1812-a1-old') || '/' || pg_temp.flags('f1812-a1-new'),
 select is((select details ->> 'other_reference' from public.audit_log where action = 'payment.duplicate'
             and target_id = (select id from public.payments where reference = 'f1812-a1-old')), 'f1812-a1-new', 'F18-12: the flag names the payment that gave the month');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.reference like 'f1812-%'), 0, 'F18-12: nothing is refunded by itself');
-select is((select count(*)::int from public.notifications where user_id = 'f1812000-0000-4000-8000-0000000000a1'), 0, 'F18-12: she gets no message about it');
+-- PAY-LATE: on this test's one clock the first payment also lands days after it was started, so that one is said.
+select is((select string_agg(dedupe_key, ',') from public.notifications where user_id = 'f1812000-0000-4000-8000-0000000000a1'),
+  (select 'payment-late:' || id from public.payments where reference = 'f1812-a1-new'), 'F18-12: she gets no message about it');
 select is(pg_temp.paid('f1812-a1-old', '0'), 'already', 'F18-12: the same webhook again changes nothing');
 select is(pg_temp.flags('f1812-a1-old'), 'payment.duplicate', 'F18-12: and flags it once');
 

@@ -36,11 +36,6 @@ export function placedAyahs(place: ReaderPlace): ReaderPlace {
   };
 }
 
-/** UX-GROW (Qur'an home, N-72): "Continue from page 134", never a code like 2:71. The ayah still opens the reader there. */
-export function readerPlaceLabel(page: number) {
-  return 'Continue from page ' + page;
-}
-
 export function bookmarkedAyahs(bookmarks: Record<string, number>) {
   return Object.entries(bookmarks).sort(([a, first], [b, second]) => first - second || a.localeCompare(b, 'en', { numeric: true }));
 }

@@ -73,3 +73,18 @@ Nothing that lets a member reach another member's data, another Space, money or 
 | `report_family_message` | An active member of that message's family. Not their own message. |
 | `moderate_community_post` | Now goes through `moderate_message`, so a moderator can't hide a family's post that nobody reported. |
 | `private.may_hear_family_note` | A yes or no about the caller, for the files policy: in that family, or looking at an open report of it. |
+
+## Added 23 December (HIDE-ALL, `20270222480000`)
+
+| Function | How it checks the caller |
+|---|---|
+| `recent_posts` | Owner or admin of the Space, with the second sign-in step. One count, and zero until there are 10 or more, so one anonymous post isn't given away. |
+| `hide_recent_posts` | The same. Not for oneself. Refused under 10. Only that person's posts and comments in that Space from the last 24 hours, each logged. |
+| `show_recent_posts` | The same. Not for oneself. Only what that press hid, for that person, in that Space. Logged. |
+
+## Added 23 December (HOURLY-LIMIT `20270222500000`, PAIR-ENDED `20270222510000`)
+
+| Function | How it checks the caller |
+|---|---|
+| `private.hourly_limit` | A trigger on posts, comments and family messages; nobody can call it. It counts only what the signed-in person wrote, in that group. |
+| `set_member_gender` | As before: owner or admin. It now also tells the two people whose pair ended, with no reason and no name. |

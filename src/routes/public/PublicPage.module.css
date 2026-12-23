@@ -70,6 +70,8 @@
 /* The error screen: what to quote in a report, one tap away. */
 .leadLink { color: white; font-weight: 600; }
 .actions button { cursor: pointer; }
-.detail { margin-top: 20px; color: #e2e8f0; }
+/* Its place is kept, so nothing below moves when it speaks. */
+.noLine { margin: 12px 0 0; min-height: 1.5rem; color: white; }
+.detail { margin-top: 8px; color: #e2e8f0; }
 .detail summary { color: white; display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
 .detail p { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }

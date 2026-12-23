@@ -95,7 +95,7 @@ describe('Today (D-02)', () => {
 
   it('FAMILY-MUST: a family member at 80% or more with a MUST action open is not on track, and the strip says so', async () => {
     const base = day().family!;
-    open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 85, must_left: 1 }, base.members[2]!] } }));
+    open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, buddy: false, pct: 85, must_left: 1 }, base.members[2]!] } }));
     expect(await screen.findByText('Halimah: 1 MUST left')).toBeTruthy();
     expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
   });
@@ -106,6 +106,19 @@ describe('Today (D-02)', () => {
     const card = within(await screen.findByRole('region', { name: 'Your buddy' }));
     expect(card.getByText('85% today · 1 MUST left')).toBeTruthy();
     expect(card.queryByText(/On track/)).toBeNull();
+  });
+
+  it('FAMILY-MUST: when only my buddy has one left, their card says it and the family strip doesn’t repeat it', async () => {
+    const base = day().family!;
+    const buddy = { ...base.members[1]!, buddy: true, pct: 85, must_left: 1 };
+    const view = open(day({ family: { ...base, members: [base.members[0]!, buddy, { ...base.members[2]!, buddy: false }] } }));
+    expect(await screen.findByText('85% today · 1 MUST left')).toBeTruthy();
+    expect(screen.queryByText('Halimah: 1 MUST left')).toBeNull();
+    expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
+    // Someone else has one too: the strip counts both.
+    view.unmount();
+    open(day({ family: { ...base, members: [base.members[0]!, buddy, { ...base.members[2]!, buddy: false, pct: 85, must_left: 1 }] } }));
+    expect(await screen.findByText('2 have a MUST left')).toBeTruthy();
   });
 
   it('shows the day: ring, stats, what is next, what is done and the family', async () => {
