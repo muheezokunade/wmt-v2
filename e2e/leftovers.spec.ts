@@ -35,6 +35,15 @@ for (const look of LOOKS) {
       await page.goto('/dev/family/admin?shell&three');
       await expect(page.getByRole('region', { name: /family$/i })).toHaveCount(3);
       expect(new Set(await tops()).size).toBe(1);
+      // A family's sheets are inside its card, so nothing around the cards may hold a fixed box (a container query can, in some browsers).
+      expect(await page.getByRole('region', { name: /family$/i }).first().evaluate((card) => {
+        const holds: string[] = [];
+        for (let el = card.parentElement; el && !el.matches('main, [data-wmt-app-main], body'); el = el.parentElement) {
+          const css = getComputedStyle(el);
+          if (css.containerType !== 'normal' || css.transform !== 'none' || css.filter !== 'none') holds.push(el.className);
+        }
+        return holds;
+      })).toEqual([]);
       await page.setViewportSize({ width: 390, height: 844 });
       await expect.poll(async () => new Set(await tops()).size).toBe(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
