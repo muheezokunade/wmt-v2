@@ -154,14 +154,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Rehearse the production path (same local database, storage faked)
-        run: |
-          python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
-          python scripts/accounts/rehearse.py
+      - run: python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
+      # First: it starts only when nobody is waiting, and the next one leaves someone held.
       - name: Rehearse the staging proof (same local database, storage faked)
         env:
           REHEARSE_DB: ${{ env.DB_URL }}
         run: python scripts/accounts/staging_proof.py
+      - name: Rehearse the production path (same local database, storage faked)
+        run: python scripts/accounts/rehearse.py
 
   staging-proof:
     name: Delete my account, start to finish (staging, made-up people)
