@@ -262,6 +262,21 @@ describe('First 10 days (D-11)', () => {
     expect(view.queryClient.getQueryState(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.isInvalidated).toBe(true);
   });
 
+  it('says it is still saving after 3 seconds of a grey button, and says whose side it was if it fails', async () => {
+    const user = userEvent.setup();
+    let fail: (why: Error) => void = () => {};
+    vi.mocked(onb.saveOnboarding).mockReturnValueOnce(new Promise((_, no) => { fail = no; }));
+    open('/welcome/2', { step: 2, focus: [], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: "Qur'an" }));
+    await user.click(screen.getByRole('button', { name: 'That’s me' }));
+    expect(screen.queryByText('Still saving…')).toBeNull();
+    expect(await screen.findByText('Still saving…', undefined, { timeout: 4_000 })).toBeTruthy();
+    await act(async () => fail(new TypeError('Failed to fetch')));
+    expect(screen.getByRole('alert').textContent).toBe('No connection. Check your internet and try again.');
+    expect(screen.queryByText('Still saving…')).toBeNull();
+    expect(screen.getByRole('button', { name: 'That’s me' }).hasAttribute('disabled')).toBe(false);
+  });
+
   it('going back and on again never takes her step back', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/2', { step: 5, focus: ['quran'], blockers: [], completed_at: null });

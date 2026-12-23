@@ -80,13 +80,25 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
  * The step's main button, with what's still missing said above it (N-16): the button is off until then. The line keeps
  * its height when there's nothing to say, so the button never moves under a thumb.
  */
+/** How long a save may take before the button says it's still going. */
+const STILL_MS = 3000;
+
 function Go({ missing, error, busy, onClick, children }: { missing?: string | false; error?: ReactNode; busy?: boolean; onClick: () => void; children: ReactNode }) {
   const id = useId();
+  // #27, 23 Dec: on a slow line a grey button alone looks like a tap that went nowhere. Only after her own tap: a button
+  // can also be off while the page is still being read.
+  const [tapped, setTapped] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy || !tapped) return undefined;
+    const timer = window.setTimeout(() => setSlow(true), STILL_MS);
+    return () => { window.clearTimeout(timer); setSlow(false); setTapped(false); };
+  }, [busy, tapped]);
   return (
     <div className={s.go}>
       {error}
-      <p id={id} className={s.missing}>{missing || null}</p>
-      <Button block className={missing ? s.off : ''} disabled={busy || Boolean(missing)} aria-describedby={missing ? id : undefined} onClick={onClick}>
+      <p id={id} className={s.missing} role="status">{missing || (slow && 'Still saving…') || null}</p>
+      <Button block className={missing ? s.off : ''} disabled={busy || Boolean(missing)} aria-describedby={missing ? id : undefined} onClick={() => { setTapped(true); onClick(); }}>
         {children}
       </Button>
     </div>
