@@ -268,7 +268,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
     await user.click(await screen.findByRole('button', { name: /Add a new goal/ }));
     const walk = screen.getByRole('link', { name: /Walk every day/ });
-    expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&template=walk');
+    expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&from=plan&template=walk');
     expect(screen.getByRole('link', { name: 'Write my own' })).toBeTruthy();
     await user.click(walk);
     expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Walk every day');

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
+import { keptPlan } from '../../lib/planDraft';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -15,6 +16,7 @@ import {
   reviewOpens,
   shortDay,
   goalWindow,
+  isoDate,
   monthName,
   monthStart,
   nextMonthStart,
@@ -102,7 +104,7 @@ export function Component() {
       <div className={s.body}>
         {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
         {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
-        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
+        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth spaceId={space.id} userId={auth.user?.id ?? null} goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
         {/* Design 2 (Muheez, 22 Dec): the year's goals always show; only their share card waits for the cards switch. */}
         {view === '/goals/year' && (
           <>
@@ -131,6 +133,8 @@ function useLate(waiting: boolean): boolean {
 }
 
 function ThisMonth({
+  spaceId,
+  userId,
   goals,
   ticks,
   loading,
@@ -140,6 +144,8 @@ function ThisMonth({
   cards,
   share,
 }: {
+  spaceId: string;
+  userId: string | null;
   goals: Goal[] | undefined;
   ticks: Map<string, number> | undefined;
   loading: boolean;
@@ -154,12 +160,20 @@ function ThisMonth({
   const themed = useThemed();
   const motion = useMotion();
   const name = monthName(month).toUpperCase();
+  // On the last day from noon: is the new month planned, or carried on, already? On the 1st, with no goals yet: did last
+  // month have any to bring?
+  const onThe1st = win.open && win.month === month;
+  const nextGoals = useGoals(spaceId, userId, win.month, win.open && !onThe1st);
+  const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
+  const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
 
   // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
   if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
 
   if (!goals?.length) {
-    const planning = win.open && win.month === month;
+    if (lastGoals.isLoading) return <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
+    const planning = onThe1st && lastGoals.data?.length !== 0;
     return (
       <div data-sky-end="" ref={skyEnd} >
         {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
@@ -192,8 +206,8 @@ function ThisMonth({
         >
           {win.open && (
             <ButtonLink to="/goals/plan" block className={s.heroButton}>
-              {/* On the 1st the goals here have carried on already: there's nothing left to plan, only to change. */}
-              {win.month === month ? `See my ${monthName(month)} plan` : `Plan ${monthName(win.month)}`}
+              {/* Confirmed, or carried on already: there's nothing left to plan, only to change. */}
+              {planned ? `See my ${monthName(win.month)} plan` : `Plan ${monthName(win.month)}`}
             </ButtonLink>
           )}
         </Hero>
