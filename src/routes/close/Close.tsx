@@ -183,12 +183,15 @@ function CloseDay({ userId }: { userId: string | null }) {
       <div className={s.body}>
         <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label="Today so far">
           <div className={s.heroLabel}>TODAY</div>
-          <div className={s.heroPct}>
-            {sc.pct}
-            <span className={s.heroUnit}>%</span>
-          </div>
+          {/* DAY-ONE: before her first day there's no "0%", and nothing closes. */}
+          {d.tasks.length > 0 && (
+            <div className={s.heroPct}>
+              {sc.pct}
+              <span className={s.heroUnit}>%</span>
+            </div>
+          )}
           <div className={s.heroLine}>
-            {done} of {d.tasks.length} done · ticking closes at {lock}
+            {d.tasks.length > 0 ? `${done} of ${d.tasks.length} done · ticking closes at ${lock}` : 'Nothing to tick today.'}
           </div>
         </section>
 

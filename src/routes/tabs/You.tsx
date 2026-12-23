@@ -259,7 +259,8 @@ function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | 
     <section className={`${m.card} ${s.week}`} aria-label="Last 7 days">
       <div className={s.weekHead}>
         <h2>LAST 7 DAYS</h2>
-        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals, today: day.tasks.length > 0 })}</span>}
+        {/* DAY-ONE: the welcome saves the goals before the rules, and nothing starts until those are accepted. */}
+        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0 })}</span>}
       </div>
       {notLoaded(days) && <LoadError what="your last 7 days" reads={[days]} />}
       {day?.day && !notLoaded(days) && (

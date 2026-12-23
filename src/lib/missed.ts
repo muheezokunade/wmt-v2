@@ -150,10 +150,11 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
 }
 
-/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. */
+/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. DAY-ONE: "today" from the close until midnight. */
 function missedWhen(day: string, timeZone: string, now: number): string {
   const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
   const at = Date.parse(day);
+  if (at >= today) return 'today';
   if (at >= today - 86_400_000) return 'yesterday';
   return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
 }

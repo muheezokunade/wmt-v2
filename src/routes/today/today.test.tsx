@@ -374,7 +374,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
     openEmpty(true);
     const user = userEvent.setup();
     const welcome = await screen.findByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' });
-    expect(screen.getByText('6 actions are waiting. Nothing to tick tonight.')).toBeTruthy();
+    expect(screen.getByText('6 actions are waiting. Nothing to tick today.')).toBeTruthy();
     expect(screen.getByText('actions tomorrow')).toBeTruthy();
     expect(screen.getByText('6')).toBeTruthy();
     // Four to start with; the welcome's button shows them all.
@@ -398,6 +398,17 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(follows(screen.getByText('Tomorrow · Thu 11 Mar'))).toBe(true);
     expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
     expect(screen.queryByRole('region', { name: 'Next step' })).toBeNull();
+  });
+
+  // DAY-ONE: the close writes a result for this day too, moments after the lock, and the welcome used to go then.
+  it.each([true, false])('once the day has closed with nothing to do, it reads as before (first day: %s)', async (first) => {
+    const view = openEmpty(first);
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), day({
+      now: '2027-03-10T22:20:00Z', tasks: [], family: null, result: { status: 'no_tasks', pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 },
+    }));
+    expect(await screen.findByText('actions tomorrow')).toBeTruthy();
+    expect(screen.queryAllByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toHaveLength(first ? 1 : 0);
+    expect(screen.queryByText(/0 of 0|your result comes|closed at|^Closes/)).toBeNull();
   });
 
   it('after the first day: the plan, no welcome, no family promise', async () => {
