@@ -52,4 +52,33 @@ for (const serviceWorkers of ['allow', 'block']) for (const mode of ['drop', 'cu
   if (!on) { const before = Date.now(); await page.reload(); say(await page.waitForURL(/\/signin/, { timeout: 15_000 }).then(() => true, () => false), `   and after they open it again themselves (${Date.now() - before}ms)`); }
   await context.close();
 }
+
+// 3. The case that bites in Safari: the files a part NEEDS don't come. Signed out, in no group, and on Today; made-up answers.
+const m = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8')); const named = (n) => Object.keys(m).find((k) => k.endsWith(n));
+const filesOf = (roots) => { const seen = new Set(); const go = (k) => { if (!k || seen.has(k)) return; seen.add(k); (m[k].imports ?? []).forEach(go); }; roots.map(named).forEach(go); return new Set([...seen].flatMap((k) => [m[k].file, ...(m[k].css ?? [])]).map((f) => `/${f}`)); };
+const shell = filesOf(['index.html', 'src/App.tsx', 'app/AppGate.tsx']), today = new Set([...shell, ...filesOf(['routes/tabs/Today.tsx'])]);
+const own = /\/assets\/(Gate|NoActiveSpace|NoSpace|TickSheet)-[\w-]+\.js$/; const replay = JSON.parse(await readFile(new URL('./replay.json', import.meta.url), 'utf8'));
+const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url'), id = 'b0000000-0000-4000-8000-000000000020', exp = Math.floor(Date.now() / 1000) + 14400;
+const session = JSON.stringify({ access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: id, exp, role: 'authenticated', aal: 'aal1' })}.made-up`, refresh_token: 'made-up', expires_at: exp, token_type: 'bearer', user: { id, email: 'n20@example.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} } });
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
+for (const which of ['only what it needs', 'everything late']) for (const screen of ['signed out', 'in no group', 'the tick sheet']) {
+  const context = await browser.newContext({ ...phone, serviceWorkers: 'block', timezoneId: 'Africa/Lagos' }); const page = await context.newPage();
+  if (screen !== 'signed out') await page.addInitScript((s) => { localStorage.setItem('wmt-auth', s); localStorage.setItem('wmt.look', 'dawn'); }, session);
+  await page.route('http://127.0.0.1:54321/**', (route) => { const r = route.request(); if (r.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors }); const key = `${r.method()} ${new URL(r.url()).pathname}`; const known = screen === 'the tick sheet' ? replay[key] : null; return route.fulfill({ status: 200, headers: cors, body: known?.body ?? (r.method() === 'GET' ? '[]' : 'null') }); });
+  const first = today; // the route brings Today's own files before the gate says anything
+  fault = { mode: 'drop', match: { test: (path) => path.startsWith('/assets/') && !first.has(path) && !(which === 'only what it needs' && own.test(path)) } };
+  await page.goto(`${U}/today`); const label = `${screen}, ${which} refused`; const again = page.getByRole('button', { name: 'Try again' });
+  const tap = async () => { await page.getByRole('checkbox').first().click({ timeout: 15_000 }); };
+  const sheet = page.getByRole('button', { name: /^Yes/ });
+  if (screen === 'the tick sheet') { await tap().catch((e) => console.log('   ', e.message.split('\n')[0])); await page.getByText('No connection. Check your internet').waitFor({ timeout: 10_000 }).catch(() => undefined); }
+  else await page.getByRole('heading', { name: 'Reconnecting…' }).waitFor({ timeout: 15_000 }).catch(() => undefined);
+  const stuck = (await page.locator('#root, [role=dialog]').allInnerTexts()).join(' ').replace(/\s+/g, ' ').slice(-110); const button = await again.count();
+  if (process.env.SHOTS) await page.screenshot({ path: `late-${ENGINE}-${label.replace(/\W+/g, '-')}.png` });
+  fault = null; await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  const right = async (ms) => (screen === 'signed out' ? page.waitForURL(/\/signin/, { timeout: ms }) : screen === 'in no group' ? page.getByText(/not in a group|Join WMT|invite/i).first().waitFor({ timeout: ms }) : sheet.waitFor({ timeout: ms })).then(() => true, () => false);
+  const alone = await right(12_500); let tapped = null;
+  if (!alone && await again.count()) { await again.first().click(); if (screen === 'the tick sheet' && !(await right(3_000))) await tap().catch(() => undefined); tapped = await right(15_000); }
+  say(alone || tapped === true, `${label}: showed "${stuck}"${button ? ' with Try again' : ''}; line back: ${alone ? 'came by itself' : `still stuck after 12s; Try again ${tapped === null ? 'not offered' : tapped ? 'put it right' : 'did NOT help'}`}`);
+  await context.close();
+}
 await browser.close(); server.close(); console.log(bad ? `${bad} to look at` : 'all well'); process.exit(process.env.STRICT && bad ? 1 : 0);

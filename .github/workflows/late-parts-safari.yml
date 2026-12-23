@@ -11,24 +11,31 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }}, ${{ matrix.ref }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        ref: [c4-launch, c1-late-parts]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: mkdir -p /tmp/probe && cp -r scripts/late-parts /tmp/probe/
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: mkdir -p scripts && cp -r /tmp/probe/late-parts scripts/
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps webkit
-      - run: npx vite build
+      - run: npx vite build --manifest
         env: { VITE_LOOKS: 'true', VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_ANON_KEY: 'local-anon' }
       - run: node scripts/late-parts/probe.mjs webkit
       - name: The spec itself, on an iPhone's size
