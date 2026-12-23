@@ -34,21 +34,34 @@ export const EMAIL_REFUSED =
 /** How long the email button rests after a refusal: each refused try uses up the hour's allowance too. */
 export const EMAIL_REST_MINUTES = 60;
 
-/** The mail service refused: remember it in this tab, so both sign-in screens keep to Google for a while. */
-export function restEmail(now = Date.now()): void {
+type Rest = { until: number; /** The refused address, or null once a second one was refused too. */ address: string | null };
+
+function rest(now: number): Rest | null {
   try {
-    session()?.setItem(REST_KEY, String(now + EMAIL_REST_MINUTES * 60_000));
+    const saved = JSON.parse(session()?.getItem(REST_KEY) ?? 'null') as Rest | null;
+    return saved && saved.until > now ? saved : null;
   } catch {
-    // React state still holds it.
+    return null;
   }
 }
 
-export function emailResting(now = Date.now()): boolean {
+/**
+ * The mail service refused: remember it in this tab. The first refusal may be about that one address (a typo), so
+ * another may still try once. Refused twice, it's the service, and email rests for every address.
+ */
+export function restEmail(address: string, now = Date.now()): void {
+  const before = rest(now);
+  const next: Rest = { until: now + EMAIL_REST_MINUTES * 60_000, address: before && before.address !== address ? null : address };
   try {
-    return Number(session()?.getItem(REST_KEY) ?? 0) > now;
+    session()?.setItem(REST_KEY, JSON.stringify(next));
   } catch {
-    return false;
+    // Storage off: the message still shows, and the button stays usable.
   }
+}
+
+export function emailResting(address: string, now = Date.now()): boolean {
+  const saved = rest(now);
+  return Boolean(saved && (saved.address === null || saved.address === address));
 }
 
 /** Whether Google is the only way in for now, so its button belongs beside the message. */

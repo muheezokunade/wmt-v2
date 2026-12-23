@@ -41,10 +41,10 @@ export function Component() {
   const [code, setCode] = useState('');
   const [stay, setStay] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(() => (emailResting() ? EMAIL_REFUSED : null));
+  const [error, setError] = useState<string | null>(() => (emailResting(pending.current?.email ?? '') ? EMAIL_REFUSED : null));
   // EMAIL-LIMIT: when no email can go, Google is offered right here.
-  const [google, setGoogle] = useState(emailResting);
-  const [resting, setResting] = useState(emailResting);
+  const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
+  const [resting, setResting] = useState(google);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(pending.current?.resendAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
@@ -93,7 +93,7 @@ export function Component() {
       if (needsGoogle(err)) setGoogle(true);
       if (err instanceof SignInError && err.kind === 'email-refused') {
         reportError(new Error('Sign-in codes: the mail service refused an email'));
-        restEmail();
+        restEmail(email);
         setResting(true);
       }
       // F-06: Supabase says exactly how long this address must wait; hold the button that long.

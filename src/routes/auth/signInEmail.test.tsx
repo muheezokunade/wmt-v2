@@ -152,12 +152,37 @@ describe('EMAIL-LIMIT: the day\'s sign-in emails have run out', () => {
     expect(JSON.stringify([String(report.mock.calls[0]![0]), report.mock.calls[0]!.slice(1)])).not.toContain('amina');
   });
 
+  it('lets a different address try once, since the first may have been a typo; refused twice, email rests for everyone', async () => {
+    vi.spyOn(monitoring, 'reportError').mockImplementation(() => {});
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockReset().mockRejectedValue(failure('email-refused', 'Error sending confirmation email'));
+    renderApp('/signin', { auth: signedOut });
+    const field = await screen.findByLabelText('Email');
+    const button = () => screen.getByRole('button', { name: 'Send me a code' }) as HTMLButtonElement;
+    const type = async (address: string) => { await user.clear(field); await user.type(field, address); };
+    await type('amina@example.tset');
+    await user.click(button());
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
+    await type('amina@example.test');
+    expect(button().disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await type('Amina@example.tset');
+    expect(button().disabled).toBe(true);
+    await type('amina@example.test');
+    await user.click(button());
+    expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
+    await type('bilal@example.test');
+    expect(button().disabled).toBe(true);
+    expect(auth.sendCode).toHaveBeenCalledTimes(2);
+  });
+
   it('still says so after the page is opened again, and lets the email be tried once the rest is over', async () => {
-    window.sessionStorage.setItem('wmt.signin.email_rest', String(Date.now() + 60_000));
+    const rests = (until: number) => window.sessionStorage.setItem('wmt.signin.email_rest', JSON.stringify({ until, address: null }));
+    rests(Date.now() + 60_000);
     const { unmount } = renderApp('/signin', { auth: signedOut });
     expect((await screen.findByRole('alert')).textContent).toBe(REFUSED);
     unmount();
-    window.sessionStorage.setItem('wmt.signin.email_rest', String(Date.now() - 1));
+    rests(Date.now() - 1);
     renderApp('/signin', { auth: signedOut });
     expect(((await screen.findByRole('button', { name: 'Send me a code' })) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole('alert')).toBeNull();

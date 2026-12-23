@@ -24,9 +24,10 @@ export function Component() {
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
   useEffect(() => clearJoinEmail(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
-  // EMAIL-LIMIT: the mail service refused a moment ago. The email button rests; Google is the way in.
-  const [resting, setResting] = useState(emailResting);
-  const [error, setError] = useState<string | null>(resting ? EMAIL_REFUSED : null);
+  const [failed, setError] = useState<string | null>(null);
+  // EMAIL-LIMIT: the mail service refused this address a moment ago. Its button rests; Google is the way in.
+  const resting = emailResting(email.trim().toLowerCase());
+  const error = failed ?? (resting ? EMAIL_REFUSED : null);
   // M-68: say it's an invite, and whether the link works, before she signs in.
   const [inviteCode] = useState(nextInvite);
   const [sentHere] = useState(() => peekNext('') !== '');
@@ -130,8 +131,7 @@ export function Component() {
       if (err instanceof SignInError && err.kind === 'email-refused') {
         // Tells Muheez (Sentry emails once for a new problem). Auth's words only: never the address.
         reportError(new Error('Sign-in codes: the mail service refused an email'));
-        restEmail();
-        setResting(true);
+        restEmail(address);
       }
       setError(sendCodeMessage(err));
       setBusy(null);
@@ -197,7 +197,10 @@ export function Component() {
             inputMode="email"
             required
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (failed === EMAIL_REFUSED) setError(null);
+            }}
           />
         </label>
         {wrongEmail && <p id={errorId('signin-email')} className={s.error}>{wrongEmail}</p>}
