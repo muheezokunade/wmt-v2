@@ -2,7 +2,7 @@
 .body { padding: 0 var(--page-x) 24px; }
 .hero { margin: 8px calc(-1 * var(--page-x)) 0; padding: 24px var(--page-x); background: var(--tint-today); }
 .heroLabel { font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 700; color: var(--label-today); }
-.heroPct { margin-top: 6px; font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
+.heroPct { margin-top: max(6px, 1rem - 10px); font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
 .heroUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
 .heroLine { margin-top: 4px; font-size: 0.875rem; color: var(--ink-soft); }
 .h2 { margin: 24px 0 10px; font-size: 1rem; font-weight: 700; }
