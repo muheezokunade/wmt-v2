@@ -125,7 +125,7 @@ export function Component() {
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       setNote(at, { text: 'Saved' });
     } catch (error) {
-      setNote(at, refused?.(error) ?? { text: 'Not saved. Check your connection.', bad: true, retry: () => void autosave(at, action, refused) });
+      setNote(at, refused?.(error) ?? { text: 'Not saved. Check your connection and try again.', bad: true, retry: () => void autosave(at, action, refused) });
     }
   }
   function leaveName() {
