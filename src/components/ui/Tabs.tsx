@@ -6,15 +6,10 @@ import { useThemed } from './sky';
 type Tab = { id: string; label: string };
 /** The width of the Dawn and Dusk edge fade in Header.module.css (.tabs[data-more], .tabs[data-less]). */
 const FADE = 56;
-type TabsProps = {
-  label: string; tabs: Tab[]; value: string; onChange: (id: string) => void;
-  /** RANT-LINKEDIN: rounded filter pills (the chosen one filled) in place of the underline. */
-  variant?: 'underline' | 'pills';
-};
+type TabsProps = { label: string; tabs: Tab[]; value: string; onChange: (id: string) => void };
 
 /** Underline text tabs (07 A3). Scroll sideways when they don't fit; arrow keys move between them. */
-export function Tabs({ label, tabs, value, onChange, variant = 'underline' }: TabsProps) {
-  const pills = variant === 'pills';
+export function Tabs({ label, tabs, value, onChange }: TabsProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLDivElement>(null);
   // UI audit finding 19: a fade at the right edge while more tabs are hidden, and the chosen tab
@@ -71,7 +66,7 @@ export function Tabs({ label, tabs, value, onChange, variant = 'underline' }: Ta
     refs.current[next]?.focus();
   };
   return (
-    <div ref={list} className={pills ? `${s.tabs} ${s.pillTabs}` : s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} data-pill={(!pills && motion && bar) || undefined} onScroll={measure}>
+    <div ref={list} className={s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} data-motion={motion || undefined} data-pill={(motion && bar) || undefined} onScroll={measure}>
       {tabs.map((t, i) => (
         <button
           key={t.id}
@@ -89,7 +84,7 @@ export function Tabs({ label, tabs, value, onChange, variant = 'underline' }: Ta
           {t.label}
         </button>
       ))}
-      {!pills && motion && bar && <span className={s.pill} aria-hidden="true" style={{ transform: `translateX(${bar.x}px)`, width: bar.w }} />}
+      {motion && bar && <span className={s.pill} aria-hidden="true" style={{ transform: `translateX(${bar.x}px)`, width: bar.w }} />}
     </div>
   );
 }

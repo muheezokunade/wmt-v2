@@ -38,8 +38,13 @@ test('M-08: every field shows the same ring, and a sheet takes the focus', async
   const open = page.getByRole('button', { name: 'Report a problem' });
   await open.click();
   await expect(page.getByRole('heading', { name: 'Report a problem' })).toBeFocused();
+  const about = page.getByRole('button', { name: 'About What happened?' });
   await page.keyboard.press('Tab');
-  await expect(page.getByLabel('What happened?')).toBeFocused();
+  await expect(about).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('textbox', { name: 'What happened?' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(about).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Escape');

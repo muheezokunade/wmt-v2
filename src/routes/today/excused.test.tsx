@@ -49,12 +49,12 @@ function open(data: MyDay, gender: 'sister' | 'brother' = 'sister') {
 describe('EXCUSED-2 on Today', () => {
   it('EXCUSED-2-UI-1: during her period: until when, End now, Remember Allaah, and her marked actions set aside', async () => {
     open(day(onExcused()));
-    expect(await screen.findByText(/until Sat 13 Mar/)).toBeTruthy();
+    expect(await screen.findByText('Until Sat 13 Mar · your streak is safe')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeTruthy();
-    const aside = screen.getByRole('region', { name: 'Set aside for excused days' });
+    expect(screen.getByRole('checkbox', { name: /^Remember Allaah, Asr time/ })).toBeTruthy();
+    const aside = screen.getByRole('region', { name: 'Paused while you’re excused' });
     expect(within(aside).getByText('Read from the Mushaf')).toBeTruthy();
-    expect(within(aside).getByText('Set aside for excused days')).toBeTruthy();
+    expect(within(aside).getByText('These don’t count today. They come back when your excused days end.')).toBeTruthy();
     expect(within(aside).queryAllByRole('checkbox')).toEqual([]);
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
   });
@@ -65,6 +65,7 @@ describe('EXCUSED-2 on Today', () => {
     await user.click(await screen.findByRole('button', { name: 'Start excused days' }));
     const sheet = screen.getByRole('dialog', { name: 'When do you expect to be back?' });
     const date = within(sheet).getByLabelText('Back on') as HTMLInputElement;
+    expect(within(sheet).getByRole('button', { name: 'About Back on' })).toBeTruthy();
     expect([date.value, date.min, date.max]).toEqual(['2027-03-17', '2027-03-11', '2027-03-25']);
     await user.click(within(sheet).getByRole('button', { name: 'Start excused days' }));
     expect(excused.startExcused).toHaveBeenCalledWith('2027-03-17');

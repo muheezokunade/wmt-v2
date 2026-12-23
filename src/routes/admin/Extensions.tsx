@@ -1,7 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, EmptyState } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
@@ -116,7 +116,7 @@ export function Component() {
         {notLoaded(requests) ? <LoadError what="the requests" reads={[requests]} />
           : !requests.data ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
           : open.length ? open.map((r) => <Request key={r.id} r={r} owner={space.role === 'owner'} />)
-          : <p className={s.empty}>No requests waiting.</p>}
+          : <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
         {decided.length > 0 && (
           <>

@@ -1,15 +1,19 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
+import { MicIcon, ShareIcon } from '../../components/ui/icons';
+import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
+import { owedNote } from '../../lib/buddy';
+import { useMyMissItems } from '../../lib/missed';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import {
-  QUIET_DAYS,
   familySpaceKey,
   nudgeFamilyMember,
   postFamilyMessage,
@@ -24,27 +28,43 @@ import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
-import { formatRecentIn } from '../../lib/time';
-import { useProfile } from '../../lib/you';
+import { formatTimeIn } from '../../lib/time';
+import { useMyInitials, useProfile } from '../../lib/you';
+import { useUnreadCount } from '../../lib/inbox';
+import { CommunityHead } from './CommunityHead';
+import { onTrackCount, statusOf } from './FamilyStrip';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
 
-/**
- * Family space (/community/family; 07 C8, canvas FamilySpace): the week against the 80% family
- * target; all ten members as circles in two rows of five with today's percentage (only for those
- * who consented, DEC-15); the quiet-member alert with Nudge (D-13); the check-in thread (D-13).
- */
 const NUDGE_WORDS: Record<NudgeResult, string> = {
-  sent: 'Nudge sent. They get a notification.',
-  too_soon: 'You nudged them less than 2 hours ago.',
-  limit: "That's 3 nudges to them today.",
+  sent: 'Sent. They get a notification.',
+  too_soon: 'You checked in less than 2 hours ago.',
+  limit: "That's 3 check-ins with them today.",
 };
-export function Component() {
+const wordFor = (status: StoryStatus) => STORY_WORD[status][0]!.toUpperCase() + STORY_WORD[status].slice(1);
+/** "yesterday", or "Mon 14 Dec" when the note is late. */
+const missedDay = (day: string, zone?: string) => dayIn(new Date(`${day}T12:00:00Z`), zone).replace('Yesterday', 'yesterday');
+/** "Today", "Yesterday" or "Mon 14 Dec", on the member's own clock. */
+function dayIn(at: Date, timeZone?: string) {
+  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const ago = Math.round((Date.parse(key(new Date())) - Date.parse(key(at))) / 86_400_000);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
+}
+
+/**
+ * Community → Family (07 C8; approved board, 22 Dec): how many are on track today and the week against the 80% target;
+ * everyone in one list, whoever has gone quiet first with Check in beside them (D-13's nudge); then the family's chat.
+ */
+export function FamilyPanel() {
   const space = useSpace();
+  const standard = useSpaceRules(space.id).data?.standard;
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
+  const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
@@ -53,58 +73,44 @@ export function Component() {
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const themed = useThemed();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  useAboveTabBar(bar);
+  // The box grows with the words, up to its max-height.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = '';
+    if (draft) el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft]);
   const lastWeek = useMyShareCards(space.id, auth.user?.id).family;
   const { share, sheet } = useShareCard();
   const [notice, setNotice] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
 
-  if (family.isLoading) {
-    return (
-      <>
-        <SubHeader title="Family" backTo="/community?tab=family" />
-        <div aria-busy="true" style={{ minHeight: 200 }} />
-      </>
-    );
-  }
-
-  if (notLoaded(family) || (family.data && notLoaded(live))) {
-    return (
-      <>
-        <SubHeader title="Family" backTo="/community?tab=family" />
-        <LoadError what="your family" reads={[family, live]} />
-      </>
-    );
-  }
-
+  if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
+  if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
   if (!family.data) {
     return (
-      <>
-        <SubHeader title="Family" backTo="/community?tab=family" />
+      <section className={s.noFamily}>
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
-        {/* The sky ends under this, so the skyline is never behind the words. */}
-        <section className={s.noFamily} data-sky-end="" ref={skyEnd}>
-          <EmptyState art="family">
-            {space.role === 'owner' || space.role === 'admin' ? (
-              <>
-                You&apos;re not in a family. Admins can see every family in{' '}
-                <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
-              </>
-            ) : "We'll match you with a family within 24 hours."}
-          </EmptyState>
-        </section>
-      </>
+        {space.role === 'owner' || space.role === 'admin' ? (
+          <EmptyState art="family" action={<ButtonLink variant="secondary" to="/admin/families">See all families</ButtonLink>}>You&apos;re not in a family.</EmptyState>
+        ) : <EmptyState art="family">We&apos;ll match you with a family within 24 hours.</EmptyState>}
+      </section>
     );
   }
 
   const me = auth.user?.id ?? '';
   const buddy = buddyOf(family.data, me);
-  const others = family.data.members.filter((m) => m.userId !== me);
-  const ordered = [...family.data.members.filter((m) => m.userId === me), ...others];
   const count = family.data.members.length;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
-  const quiet = (live.data?.members ?? []).filter((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
+  // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
+  const note = owedNote(owed.data ?? [], buddy?.userId);
+  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
+  const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
-  const week = live.data?.week_pct ?? 0;
+  const week = live.data?.week_pct ?? null;
 
   async function nudge(memberId: string) {
     setBusy(true);
@@ -133,11 +139,11 @@ export function Component() {
     }
   }
   async function play(fileId: string) {
-    setNotice(null);
+    setChatError(null);
     try {
       await new Audio(await fileLink(fileId)).play();
     } catch {
-      setNotice("That voice note won't play right now. Check your connection.");
+      setChatError("That voice note won't play right now. Check your connection and try again.");
     }
   }
 
@@ -145,131 +151,125 @@ export function Component() {
     event.preventDefault();
     if (!draft.trim()) return;
     setBusy(true);
-    setNotice(null);
+    setChatError(null);
     try {
       await postFamilyMessage(space.id, draft);
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch {
-      setNotice("Couldn't send that. Check your connection and try again.");
+      setChatError("Couldn't send that. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <>
-      <SubHeader
-        title={familyTitle(family.data.name)}
-        subline={`${count} ${count === 1 ? 'member' : 'members'}${buddy ? ` · your buddy is ${buddy.firstName ?? 'set'}` : ''}`}
-        backTo="/community?tab=family"
-      />
-      <div className={s.body}>
-        <div className={s.heroBleed}>
-          <Hero label="THIS WEEK" value={String(week)} unit="%" line={`Family target ${FAMILY_TARGET}%`} progress={week} progressLabel="Family this week" />
-        </div>
-        <ul data-sky-end="" ref={skyEnd} className={s.circles} aria-label="Family members">
+    <div className={s.body}>
+      <section aria-labelledby="family-h">
+        <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
+        {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
+        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
+        {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
+        {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}
+        <ul className={s.people} aria-label="Family members">
           {ordered.map((m) => {
             const isMe = m.userId === me;
-            const name = isMe ? 'You' : (m.firstName ?? 'Member');
+            const name = m.firstName ?? (isMe ? 'You' : 'Member');
             const st = stats.get(m.userId);
-            const pct = st?.pct ?? null;
-            const paused = Boolean(st?.paused);
-            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS, paused });
+            const missed = note?.member_id === m.userId ? note : null;
+            const status = missed ? 'missed' : statusOf(st, isMe, standard);
             return (
               <li key={m.userId} className={s.person}>
-                <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />
-                <span className={s.pct} aria-label={paused ? `${name}: on pause` : pct === null ? `${name}: no ticks yet today` : `${name}: ${pct}% today`}>
-                  {paused ? 'On pause' : pct === null ? '—' : `${pct}%`}
-                </span>
-                {buddy?.userId === m.userId && <span className={s.tag}>Your buddy</span>}
+                <span aria-hidden="true"><StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" showName={false} /></span>
+                <div className={s.who}>
+                  <span className={s.nameRow}>
+                    <strong>{name}</strong>
+                    {isMe && <span className={s.tag}>You</span>}
+                    {buddy?.userId === m.userId && <span className={`${s.tag} ${s.buddy}`}>Your buddy</span>}
+                  </span>
+                  {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : wordFor(status)}</span>}
+                </div>
+                {missed ? (
+                  <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>
+                ) : status === 'quiet' ? (
+                  <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
+                ) : typeof st?.pct === 'number' && status !== 'paused' && (
+                  <span className={status === 'onTrack' ? `${s.pct} ${s.good}` : s.pct}>{st.pct}%</span>
+                )}
               </li>
             );
           })}
         </ul>
+        <p role="status" className={s.said}>{notice}</p>
+      </section>
 
-        {/* CARD-02: last week's card, only when the family reached its target. */}
-        {lastWeek && (
-          <CardOffer text={`Your family averaged ${lastWeek.pct}% last week, alhamdulillah.`} label="Share your family’s week"
-            onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
-        )}
+      {/* CARD-02: last week's card, only when the family reached its target. */}
+      {lastWeek && (
+        <CardOffer text={`Your family averaged ${lastWeek.pct}% last week, alhamdulillah.`} label="Share your family’s week"
+          onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
+      )}
 
-        {quiet.length > 0 && (
-          <section className={s.quiet} aria-label="Quiet members">
-            {quiet.map((m) => (
-              <div key={m.user_id} className={s.quietRow}>
-                <span>
-                  <strong>{m.first_name ?? 'A member'}</strong> hasn&apos;t ticked anything for {m.quiet_days} days.
-                </span>
-                <Button variant={themed ? 'primary' : 'secondary'} disabled={busy} onClick={() => void nudge(m.user_id)}>
-                  Nudge
-                </Button>
-              </div>
-            ))}
-          </section>
-        )}
-
-        <section className={s.thread} aria-labelledby="thread-h">
-          <h2 id="thread-h" className={s.threadTitle}>
-            Check-ins
-          </h2>
-          {notLoaded(thread) && <LoadError what="the check-ins" reads={[thread]} />}
-          {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
-          <ol className={s.posts}>
-            {(thread.data ?? []).map((p) => (
-              <li key={p.id} className={p.kind === 'prompt' ? s.prompt : s.post}>
-                <span className={s.postHead}>
-                  {p.kind === 'prompt' ? 'WMT check-in' : (names.get(p.author_id ?? '') ?? 'Former member')} · {formatRecentIn(new Date(p.created_at), zone)}
-                </span>
-                {p.body && <span className={s.postBody}>{p.body}</span>}
-                {p.voice_file_id && (
-                  <span className={s.postVoice}>
-                    <VoiceNote
-                      from={p.author_id === me ? 'you' : (names.get(p.author_id ?? '') ?? 'your family')}
-                      seconds={p.voice?.duration_seconds ?? 30}
-                      onPlay={() => void play(p.voice_file_id as string)}
-                    />
+      <section aria-labelledby="chat-h">
+        <h2 id="chat-h" className={s.label}>Family chat</h2>
+        {notLoaded(thread) && <LoadError what="the family chat" reads={[thread]} />}
+        {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
+        <ol className={s.posts}>
+          {(thread.data ?? []).map((p, i, all) => {
+            const at = new Date(p.created_at);
+            const day = dayIn(at, zone);
+            const before = all[i - 1];
+            const mine = p.author_id === me;
+            const from = names.get(p.author_id ?? '') ?? 'Former member';
+            return (
+              <li key={p.id} className={p.kind === 'prompt' ? s.promptRow : mine ? `${s.post} ${s.mine}` : s.post}>
+                {(!before || dayIn(new Date(before.created_at), zone) !== day) && <h3 className={s.day}>{day}</h3>}
+                {p.kind !== 'prompt' && !mine && <span className={s.face} aria-hidden="true">{initials(p.author_id ? (from === 'Former member' ? null : from) : null)}</span>}
+                <div className={p.kind === 'prompt' ? s.prompt : s.bubble}>
+                  <span className={s.postHead}>
+                    <strong>{p.kind === 'prompt' ? 'WMT check-in' : from}</strong>
+                    <time dateTime={p.created_at}>{formatTimeIn(at, zone)}</time>
                   </span>
-                )}
+                  {p.body && <span className={s.postBody}>{p.body}</span>}
+                  {p.voice_file_id && (
+                    <VoiceNote from={mine ? 'you' : from === 'Former member' ? 'your family' : from} seconds={p.voice?.duration_seconds ?? 30} onPlay={() => void play(p.voice_file_id as string)} />
+                  )}
+                </div>
               </li>
-            ))}
-          </ol>
-          <form className={s.composer} onSubmit={(e) => void send(e)}>
-            <textarea
-              className={s.input}
-              aria-label="Message to your family"
-              placeholder="Write to your family"
-              maxLength={1000}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            {/* UI audit finding 40: a 44px send icon inside the field's right edge, like any chat. */}
-            <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 12 20 4l-6 16-3-7-7-1z" />
-              </svg>
-            </button>
-          </form>
-          {recording ? (
-            <div className={s.recorder}>
-              <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
-              <Button variant="secondary" block onClick={() => setRecording(false)}>
-                Cancel voice note
-              </Button>
-            </div>
-          ) : (
-            <Button variant="secondary" block onClick={() => setRecording(true)}>
-              Record a voice note
+            );
+          })}
+        </ol>
+      </section>
+
+      <div ref={bar} className={s.write}>
+        {chatError && <p role="alert" className={s.error}>{chatError}</p>}
+        {recording ? (
+          <div className={s.recorder}>
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
+            <Button variant="secondary" block onClick={() => setRecording(false)}>
+              Cancel voice note
             </Button>
-          )}
-        </section>
-        {notice && (
-          <p className={s.muted} role="status">
-            {notice}
-          </p>
+          </div>
+        ) : (
+          <form className={s.composer} onSubmit={(e) => void send(e)}>
+            <button type="button" className={s.mic} aria-label="Record a voice note" onClick={() => setRecording(true)}><MicIcon size={20} /></button>
+            <textarea rows={1} aria-label="Message to your family" placeholder="Write to your family" maxLength={1000} value={draft} ref={box} onChange={(e) => setDraft(e.target.value)} />
+            <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}><ShareIcon size={20} /></button>
+          </form>
         )}
       </div>
       {sheet}
-    </>
+    </div>
+  );
+}
+
+/** /community/family, where Today, You and notifications point: Community with the Family tab open. */
+export function Component() {
+  const unread = useUnreadCount();
+  const navigate = useNavigate();
+  return (
+    <CommunityHead tab="family" unread={unread} initials={useMyInitials()} onTab={(id) => navigate('/community?tab=' + (id === 'feed' ? 'all' : id))}>
+      <FamilyPanel />
+    </CommunityHead>
   );
 }

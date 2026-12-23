@@ -59,9 +59,10 @@
 .family .ring { border-color: var(--ink); }
 .family .face { background: var(--ink); color: #ffffff; font-size: 0.8125rem; }
 .sm { width: 60px; }
-.sm .name, .sm .word { max-width: 60px; }
+.sm .name, .sm .word { max-width: var(--story-text, 60px); }
 .sm .ring { width: 52px; height: 52px; padding: 3px; border-width: 2.5px; }
 .sm .face { font-size: 0.8125rem; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .xs { width: 36px; }
 .xs .ring { width: 36px; height: 36px; padding: 2px; border-width: 2px; }
 .xs .face { font-size: 0.6875rem; }

@@ -1,12 +1,16 @@
 /* First 10 days (canvas "First 10 days" 1 to 6) */
 .page { min-height: 100vh; min-height: 100dvh; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; background: var(--surface); }
-.head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 4px; }
+/* N-17: Back and "Save and finish later" on one row, the dots centred on the page under them. */
+.head { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'back later' 'dots dots'; align-items: center; row-gap: 2px; padding: 18px 16px 4px; }
+.head > .back { grid-area: back; justify-self: start; }
+.head > .later { grid-area: later; justify-self: end; white-space: nowrap; }
+.head > .dots { grid-area: dots; }
 .back { width: 44px; height: 44px; margin-left: -10px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
 .back:disabled { visibility: hidden; }
-.dots { display: flex; gap: 6px; }
-.dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--line); }
+.dots { display: flex; gap: 6px; justify-self: center; }
+.dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--line); }
 .dotDone { background: var(--ink); }
-.dotNow { width: 22px; background: var(--ink); }
+.dotNow { width: 24px; background: var(--ink); }
 .later { min-height: var(--tap); padding: 0 4px; margin-right: -4px; font-size: 0.875rem; font-weight: 600; color: var(--ink-muted); text-decoration: none; background: none; border: none; cursor: pointer; font-family: inherit; }
 .main { flex: 1; padding: 24px 20px 20px; display: flex; flex-direction: column; }
 .title { margin: 0; font-size: 1.875rem; line-height: 2.3125rem; font-weight: 700; letter-spacing: -0.015em; }

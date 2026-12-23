@@ -213,7 +213,7 @@ export function SortOut({ report, payments = [], names = new Map(), onMember, fa
       </li>;
     })}</ul>}
     {failed ? <>
-      <p role="alert">Couldn’t load last night’s check with Paystack.</p>
+      <p role="alert">We couldn’t load last night’s check with Paystack. Check your connection and try again.</p>
       <Button type="button" variant="secondary" disabled={retrying} onClick={onRetry}>Try again</Button>
     </> : status && <p role="status" className={s.checked}>{status}</p>}
   </section>;
@@ -256,7 +256,8 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       window.scrollTo(0, place.current);
       place.current = null;
     }
-    if (openId) detail.current?.scrollIntoView?.({ block: window.innerWidth < 1024 ? 'start' : 'nearest' });
+    // N-124: by the page's own column (the CSS splits at 900px of it), not the window.
+    if (openId) detail.current?.scrollIntoView?.({ block: ((detail.current?.closest('[data-open]') as HTMLElement | null)?.clientWidth ?? window.innerWidth) < 900 ? 'start' : 'nearest' });
   }, [openId]);
 
   const names = new Map(data.members.map((item) => [item.id, item.name]));

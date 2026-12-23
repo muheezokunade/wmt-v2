@@ -1,240 +1,163 @@
-/* Today (canvas "Today (chosen)") */
-.body { padding: 0 var(--page-x) 24px; }
-.status { color: var(--ink-muted); }
-.statusOk { color: var(--look-accent-text, var(--accent)); }
+/* Today (NEW-TODAY: the UX Auditor's boards of 22 Dec, branch ux-auditor-canvas, outlines/Today*.txt). */
+.body { padding: 0 var(--page-x) 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.hero { padding: 10px 0 8px; text-align: center; }
+.side, .more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.more:empty { display: none; }
+.side > [role='alert'] { margin: 0; }
 
-.hero { margin: 16px calc(-1 * var(--page-x)) 0; padding: 36px var(--page-x) 24px; background: var(--tint-today); }
-/* UI audit finding 2: the arc and its centre text share one grid cell, so larger text grows the
-   hero instead of printing over the stat row. The SVG keeps its shape from its width and viewBox. */
+/* The arc and its centre text share one grid cell, so larger text grows the hero instead of printing over what's under it. */
 .arc { display: grid; width: 100%; max-width: 420px; margin: 0 auto; }
-.arcSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 200; overflow: visible; }
-/* 43% of the arc's height is 24% of its width (200 / 358). */
-.arcCenter { grid-area: 1 / 1; align-self: start; padding-top: 24%; text-align: center; }
-.pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; }
-.pctUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
-.arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
-.stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
-/* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
-.stats > div { min-width: 0; }
-.statValue { flex-wrap: wrap; overflow-wrap: anywhere; font-size: min(1.875rem, 8vw); line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.statLabel { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
-/* The belt as a small belt (a pill with a 1px edge and a knot), so White doesn't read as an empty checkbox. */
-.beltDot { position: relative; width: 22px; height: 8px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
-.beltDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 10px; transform: translate(-50%, -50%); border-radius: 1px; background: inherit; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.arcSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 216; overflow: visible; }
+.arcCenter { grid-area: 1 / 1; padding-top: 20.7%; }
+.pct { font-size: min(4.25rem, 18vw); line-height: 1.2; font-weight: 300; letter-spacing: -0.03em; }
+.pctUnit { font-size: .44em; letter-spacing: 0; }
+/* Inside the arc, clear of the Fajr and Closes labels. */
+.arcSub { margin-top: 5px; padding: 0 16%; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
+.arcTrack { fill: none; stroke: var(--look-arc-track, color-mix(in srgb, var(--accent) 20%, transparent)); stroke-width: 3; }
+.arcDotted { stroke-dasharray: 1 7; stroke-linecap: round; }
+.arcDone { fill: none; stroke-width: 4; stroke-linecap: round; }
+.arcFrom { stop-color: var(--accent); }
+.arcTo { stop-color: var(--look-orange, var(--ink)); }
+.arcDot { fill: var(--look-arc-open, var(--surface)); stroke: var(--ink); stroke-width: 1.75; }
+.arcPrayed { fill: var(--accent); stroke: var(--look-arc-open, var(--surface)); stroke-width: 1.5; }
+.arcTick { fill: none; stroke: var(--look-box-ink, var(--surface)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.arcNow { fill: var(--look-orange, var(--ink)); stroke: var(--look-arc-open, var(--surface)); stroke-width: 2; }
+.arcName { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.arcTime { fill: var(--look-on-sky-muted, var(--ink-soft)); font-size: 11px; font-weight: 500; }
+:global(html[data-look="dawn"]) { --look-arc-open: #fff; }
+:global(html[data-look="dusk"]) { --look-arc-open: #141118; }
 
-.card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+.stats { margin: 16px 0 0; display: flex; flex-wrap: wrap; justify-content: center; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--look-on-sky-muted, var(--ink-soft)); }
+.stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.stats > span:not(:last-child)::after { content: '·'; margin: 0 11px 0 7px; }
+/* No room for three: the belt has a line of its own, and no dot is left hanging. */
+@media (max-width: 350px) {
+  .stats > span:last-child { flex: 1 0 100%; justify-content: center; }
+  .stats > span:nth-last-child(2)::after { content: none; }
+}
+.stats b { color: var(--ink); font-weight: 700; }
+/* The belt as a small belt, with an edge so White doesn't read as an empty box. */
+.beltDot { width: 16px; height: 8px; margin-right: 4px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
+/* These notes sit over the sky, so they carry a backing of their own. */
+.zoneNote { margin: 10px 0 0; padding: 4px 10px; border-radius: 8px; background: var(--look-glass, transparent); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+.welcome { margin: 14px 8px 0; display: grid; gap: 8px; }
+.welcomeTitle { margin: 0; font-size: var(--fs-title); line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.welcomeText { margin: 0 0 6px; font-size: var(--fs-body); line-height: 1.375rem; color: var(--look-on-sky-muted, var(--ink-soft)); }
+.watch {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--ink); border-radius: var(--radius-button);
+  background: var(--look-glass, transparent); color: var(--ink); font: inherit; font-size: var(--fs-body); font-weight: 700; cursor: pointer;
+}
+
+/* The cards. */
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; outline: none; scroll-margin-top: 12px; }
+.box { min-width: 0; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
+.pad { padding: 16px; }
+.label { margin: 0; font-size: var(--fs-label); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--label-today); }
+.sub { display: block; font-size: var(--fs-small); line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); }
+.chev { flex: none; }
+.notice { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); text-align: center; }
+
+/* What's done, on one line. */
+.doneLine { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 11px; padding: 8px 14px; border: none; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-body); line-height: 1.25rem; text-align: left; cursor: pointer; }
+.doneMark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--accent); color: var(--look-box-ink, var(--surface)); }
+.doneText { flex: 1; min-width: 0; color: var(--ink-muted); overflow-wrap: anywhere; }
+.doneText b { color: var(--ink); }
+.doneShow { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-meta); font-weight: 700; }
+.doneRows { border-top: 1px solid var(--line); }
+
+/* One action: its time, what it is, and the tick. */
+.row { position: relative; display: flex; align-items: center; min-height: 60px; padding-left: 16px; color: var(--ink); text-decoration: none; }
+.row + .row, .row + .unsaved + .row, .unsaved + .row, .foot + .row, .foot { border-top: 1px solid var(--line); }
+/* Wider with large text, so a time never prints over the name beside it. */
+.when { width: max(78px, 3.9rem); flex: none; box-sizing: border-box; padding: 0 8px 0 0; font-size: var(--fs-meta); line-height: 1.125rem; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; text-align: left; }
+.whenEdit { align-self: stretch; border: none; background: transparent; font-family: inherit; cursor: pointer; }
+.task { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 8px 9px 8px 0; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.task[aria-disabled='true'] { cursor: default; }
+.task[aria-disabled='true'] .taskName { color: var(--ink-muted); }
+.taskTitle, .planTitle { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.taskDone .taskName { color: var(--ink-muted); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--look-badge-bg, #f4efe8); color: var(--look-badge-fg, #7a4d22); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 2px; white-space: nowrap; }
+.check { width: 30px; height: 30px; flex: none; box-sizing: border-box; display: grid; place-items: center; border: 2px solid var(--ink-muted); border-radius: var(--radius-pill); color: var(--ink-muted); }
+.checkOn { background: var(--accent); border-color: var(--accent); color: var(--look-box-ink, var(--surface)); }
+.lock { flex: none; }
+
+/* The next action, with a big tick: its time goes under its name, in the 16px the button keeps free below however many
+   lines the name takes. */
+.next { padding: 14px 0 0; }
+.next .label { padding: 0 16px; }
+.big { flex-wrap: wrap; padding-bottom: 14px; min-height: 0; }
+.big .task { flex: 1 1 100%; align-items: flex-start; padding: 0 15px 16px 0; }
+.big .taskTitle { font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; }
+.big .tag { vertical-align: 4px; }
+.big .check { width: 44px; height: 44px; margin: -6px 0 -10px; border-color: var(--ink); }
+.big .when { position: relative; width: auto; margin-top: -16px; font-weight: 400; color: var(--ink-muted); }
+.big .whenEdit { min-height: 44px; margin: -29px 0 -13px; }
+
+.closeRow, .plan .row { padding: 8px 16px; }
+.plan { margin: 0; padding: 0; list-style: none; }
+.plan .row { min-height: 52px; box-sizing: border-box; }
+.planHead { padding: 14px 16px 6px; }
+.seeAll { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border: none; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-body); font-weight: 700; cursor: pointer; }
+.foot { margin: 0; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 0 8px 0 16px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+.footText { flex: 1; min-width: 0; padding: 8px 0; }
+p.foot { padding: 11px 16px; }
+.empty { margin: 0; padding: 16px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+
+/* SALAH-LOC: the gentle prompt for a member with no prayer city or location. */
+.locationPrompt { display: grid; gap: 8px; margin: 4px 16px 16px; padding: 14px; border-radius: var(--radius-button); background: var(--tint-today); }
+/* As tall as the button and its line, so nothing moves when they come. */
+.locationWait { min-height: 92px; }
+.locationPromptText { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--label-today); }
+.cityPrompt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); color: var(--label-today); font-size: var(--fs-meta); font-weight: 600; text-decoration: none; }
+
+/* After closing: what the day gave, and tomorrow. */
+.closedTitle { margin: 4px 0 0; font-size: var(--fs-subtitle); line-height: 1.625rem; font-weight: 700; letter-spacing: -0.01em; }
+.closedText { margin: 4px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-muted); }
+.notDone { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; font-size: var(--fs-meta); line-height: 1.375rem; }
+.notDone dt { flex: none; color: var(--ink-muted); }
+.notDone dd { margin: 0; min-width: 0; display: grid; justify-items: end; text-align: right; font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
+.tomorrowAt { margin: 4px 0 14px; min-height: 3rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-body); color: var(--ink-muted); }
+.tomorrowTime { font-size: 2.5rem; line-height: 3rem; font-weight: 300; letter-spacing: -0.03em; color: var(--ink); }
+.tomorrowTime small { font-size: 1.125rem; letter-spacing: 0; }
+.pad .plan { margin: 12px -16px -8px; }
+
+/* EXCUSED-2, PAUSE-REQUEST: actions set aside: greyed, with no tick. */
+.asideHead { padding: 6px 0 8px; }
+.aside .when, .aside .planTitle { color: var(--ink-muted); }
+.asideTag { flex: none; padding: 1px 9px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); }
+
+.soon { display: flex; gap: 12px; align-items: center; }
+.soonIcon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--look-accent-text, var(--accent)); }
+.soonTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
+.family { display: block; padding: 6px 0 4px; color: var(--ink); text-decoration: none; }
+.familyHead { min-height: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; }
+.familyOpen { font-size: var(--fs-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.circles { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: space-around; row-gap: 12px; overflow: hidden; }
+/* As in Community's strip: with large text each face is wider and they take a second row, so no name or status is cut. */
+.circles > * { --story-text: max(60px, 4rem - 12px); flex: 0 1 clamp(52px, 19.9%, 60px); min-width: max(52px, 4rem - 12px); }
+.weekRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--ink); text-decoration: none; }
+
+/* The one card (C2). */
+.card { display: grid; gap: 12px; padding: 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
 .cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cardActions > * { padding-inline: 8px; text-align: center; }
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
 /* D-21: "I slept off" goes under the two buttons, full width. */
 .cardActions > :nth-child(3) { grid-column: 1 / -1; }
-.notice { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); text-align: center; }
-
-.quick { margin-top: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.quickItem { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; color: var(--ink); font-size: 0.75rem; line-height: 1rem; font-weight: 500; text-decoration: none; }
-.quickIcon { width: 56px; height: 56px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--chip); }
-
-.list { margin-top: 30px; border-top: 1px solid var(--line); }
-.listHead {
-  width: 100%; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 0;
-  border: none; border-bottom: 1px solid var(--line); background: transparent; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
-}
-.listTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 500; }
-.listSub { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
-.chev { transition: transform 0.15s; }
-.chevOpen { transform: rotate(90deg); }
-.task {
-  width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 0 8px 4px;
-  border: none; border-bottom: 1px solid var(--line); background: transparent; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
-}
-.task:disabled, .task[aria-disabled='true'] { cursor: default; }
-/* Ticking paused (an overdue item or the fee): the rows say so instead of looking live. */
-.taskPaused .taskTitle, .taskPaused .taskWhen { color: var(--ink-muted); }
-.taskPaused .check { opacity: 0.4; color: var(--ink); }
-.lock { display: block; }
-
-.taskWhen { width: 56px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.taskTitle { flex: 1; font-size: 0.9375rem; line-height: 1.25rem; }
-.taskDone { color: var(--ink-muted); }
-.must { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
-.check {
-  width: 22px; height: 22px; flex: none; border-radius: var(--radius-pill); box-sizing: border-box; display: grid; place-items: center;
-  border: 1.5px solid var(--ink-muted); color: var(--surface);
-}
-.checkOn { background: var(--ink); border-color: var(--ink); }
-.empty { padding: 16px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
-
-.family { display: block; padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
-.familyHead { display: flex; justify-content: space-between; align-items: baseline; }
-.familyName { font-size: 1rem; font-weight: 600; }
-.familyCount { font-size: 0.875rem; color: var(--ink-muted); }
-.circles { margin-top: 14px; display: flex; gap: 12px; overflow: hidden; }
-.person { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
-.ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: var(--radius-pill); padding: 3px; border: 2.5px solid var(--line); display: block; }
-.ringOk { border-color: var(--accent); }
-.ringLow { border-color: var(--ink-muted); }
-.face { width: 100%; height: 100%; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: 0.875rem; font-weight: 700; background: var(--chip); }
-
-/* D-14: built-in salah line, and Dec-38 for sisters */
-.salah { padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
-.salahLabel { font-size: 0.8125rem; color: var(--ink-muted); }
-.salahNote { margin: 0 0 8px; padding: 10px 12px; border-radius: 4px; background: var(--tint-quran); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
-.salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--look-accent-text, var(--accent)); cursor: pointer; }
-.salahGotIt::before { content: ''; position: absolute; inset: -12px -8px; }
-.salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.salahHead .salahGotIt { flex: none; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
-.salahNote[hidden] { display: none; }
-/* D-19: Taraweeh, a Ramadan bonus. */
-.bonusNote { margin: 0; padding: 8px 0 12px 74px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
-
-/* D-16: tomorrow's plan on an empty day. */
-.plan { margin: 0; padding: 0; list-style: none; }
-.plan .task { cursor: default; }
-.cityPrompt {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); padding: 12px;
-  margin-top: 12px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--label-today);
-  font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; text-decoration: none;
-}
-/* SALAH-LOC: the gentle prompt for a member with no prayer city or location. */
-.locationPrompt { display: grid; gap: 8px; margin-top: 12px; padding: 14px; border-radius: var(--radius-button); background: var(--tint-today); }
-.locationPrompt .cityPrompt { margin-top: 0; padding: 4px 0; min-height: 0; background: none; }
-.locationPromptText { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--label-today); }
-.familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
-.zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 
 /* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
 .alert {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  margin-top: 16px; padding: 12px 16px; border-radius: 4px; background: var(--tint-money, var(--chip));
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  border-radius: var(--look-card-radius, 4px); background: var(--look-alert, var(--tint-money)); box-shadow: inset 0 0 0 1px var(--look-alert-border, transparent);
 }
 .alertText { flex: 1 1 12rem; margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
-.alert > a, .alert > button { flex: none; white-space: nowrap; }
-
-/* Finding 21: the list under small headers instead of a time column. */
-.groupHead {
-  margin: 0; padding: 18px 0 6px; border-bottom: 1px solid var(--line);
-  font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted);
-}
-.taskTime { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
-/* GOAL-REF: the daily target under the action's name, as the old app showed it. */
-.taskTarget { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); font-weight: 400; }
-
-/* "Your week is ready" as a row under the list (row 16 / 600, 14px padding, chevron). */
-.weekRow {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0;
-  border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
-}
-.weekTitle { display: block; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; }
-.weekSub { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
-
-.quickSub { display: block; font-size: var(--fs-tag); font-weight: 400; color: var(--ink-muted); }
-
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .hero {
-  background: transparent;
-  margin-top: 0;
-  padding-top: 20px;
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats {
-  background: var(--look-glass);
-  border: 1px solid var(--look-glass-border);
-  box-shadow: var(--look-glass-shadow);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(var(--look-glass-blur));
-  border-radius: var(--look-card-radius);
-  padding: 0;
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats { margin-top: 14px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div { padding: .625rem .25rem; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div + div { border-left: 1px solid var(--look-glass-line); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .statValue { font-weight: 300; font-size: min(1.625rem, 7vw); gap: 6px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert {
-  background: var(--look-alert);
-  box-shadow: inset 0 0 0 1px var(--look-alert-border);
-  border-radius: var(--look-card-radius);
-}
-.arcTeal { stop-color: var(--accent); }
-.arcGold { stop-color: var(--look-gold); }
-.arcOrange { stop-color: var(--look-orange); }
-/* The arc as in the pictures: compact and centred, small dark dots, the point you're at in orange. */
-.arcLookSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 214; overflow: visible; font-size: 11.5px; }
-.arcTrack { fill: none; stroke: var(--look-arc-track); stroke-width: 2; }
-.arcDone { fill: none; stroke-width: 4; stroke-linecap: round; }
-.arcDot { fill: var(--look-arc-dot); stroke: var(--look-arc-dot-edge); stroke-width: 2; }
-.arcTask { fill: var(--ink); }
-.arcTaskOpen { fill: var(--ink); opacity: .45; }
-.arcNow { fill: var(--look-orange); stroke: #fff; stroke-width: 2.5; }
-.arcName { fill: var(--ink); font-weight: 700; }
-.arcTime { fill: var(--look-on-sky-muted); font-size: 11px; font-weight: 400; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .list {
-  background: var(--surface);
-  border-radius: var(--look-card-radius);
-  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 18px; padding: 0 .875rem .5rem; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert { margin-top: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert > :is(a, button) { flex: 1 1 100%; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .quickIcon {
-  background: var(--look-round);
-  box-shadow: inset 0 0 0 1px var(--look-round-border), var(--look-round-shadow);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .arcCenter { padding-top: 32%; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .pct { font-size: min(3.75rem, 16vw); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .groupHead { color: var(--look-label); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .checkOn {
-  background: var(--look-primary);
-  border-color: var(--look-primary);
-  color: var(--look-primary-ink);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .arcSub {
-  color: var(--look-on-sky-muted);
-}
-
-/* Prayer-time fallback still needs a readable backing over the skyline. */
-:global(html[data-look="dawn"]) .zoneNote {
-  width: fit-content;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: rgba(255,255,255,.78);
-}
-
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .status { color: var(--look-on-sky-muted); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .statLabel { color: var(--look-on-sky-muted); }
-
-/* TH-01 (Claude 3's review of #459), Dawn and Dusk only: the list's progress ring, and a done action that
-   looks done even while ticking is paused (a green tick and a line through it, as in the designs). */
-.listRing { display: none; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .listRing { display: block; flex: none; margin-right: 6px; }
-.listRingTrack { stroke: var(--line); }
-.listRingFill { stroke: var(--look-accent-text, var(--accent)); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .checkOn {
-  background: var(--look-accent-text); border-color: var(--look-accent-text); color: var(--look-primary-ink);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskPaused .checkOn { opacity: 1; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone { text-decoration: line-through; }
-/* The line goes through the title only, not the time or the MUST tag (inline blocks don't inherit it). */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .must { display: inline-block; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .taskTime { display: inline-block; width: 100%; }
-
-/* PLACE-ACTIONS: "···" beside an action opens "When do you usually do this?" (a long press on the row does too). */
-.taskWrap { display: flex; align-items: stretch; }
-.taskWrap > .task { flex: 1; min-width: 0; }
-.taskMore {
-  position: relative; flex: none; width: 40px; min-height: 52px; display: grid; place-items: center; padding: 0;
-  border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer;
-}
-/* A11Y-TARGET: 44px and a little more to tap, into the card's own margin, so every tick stays where it is. */
-.taskMore::before { content: ''; position: absolute; inset: 0 -8px 0 0; }
-.taskSpacer { flex: none; width: 40px; border-bottom: 1px solid var(--line); }
-.taskMore:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-
-/* EXCUSED-2: actions set aside on her excused days: greyed, with no tick box. */
-.setAsideList { margin: 0; padding: 0; list-style: none; }
-.setAside { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.setAsideTitle { font-size: 1rem; line-height: 1.375rem; color: var(--ink-muted); }
-.setAsideNote { font-size: var(--fs-small); line-height: 1rem; color: var(--ink-muted); }
+.alert > a, .alert > button { flex: 1 1 100%; white-space: nowrap; }
 
 /* TICK-STORAGE: under an action whose tap is neither on the phone nor on the server. */
-.taskWrap:has(+ .unsaved) > * { border-bottom: 0; }
-.unsaved { display: flex; align-items: center; gap: 4px; margin: -8px 0 0; padding-left: 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
+.unsaved { display: flex; align-items: center; gap: 4px; margin: -8px 0 0; padding-left: 94px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .unsaved button { min-width: 44px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .unsaved button:disabled { text-decoration: none; color: var(--ink-muted); cursor: default; }
+
+.task:focus-visible, .whenEdit:focus-visible, .doneLine:focus-visible, .seeAll:focus-visible, .closeRow:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; border-radius: 8px; }
