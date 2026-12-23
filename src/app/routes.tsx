@@ -13,8 +13,8 @@ const growTitle: RouteTitle = ({ section }) =>
 
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
-export const routes: RouteObject[] = [
-  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })), errorElement: <RouteError /> },
+const pages: RouteObject[] = [
+  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })) },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
     path, lazy: () => website().then((m) => ({ Component: m.Info })),
   })),
@@ -28,7 +28,6 @@ export const routes: RouteObject[] = [
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
-    errorElement: <RouteError />,
     children: [
       // Keep legacy member bookmarks behind the same gate as their destinations.
       { path: '/dashboard', element: <Navigate to="/today" replace /> },
@@ -179,3 +178,7 @@ export const routes: RouteObject[] = [
   ...(import.meta.env.VITE_WMT_BUILD === 'production' ? [] : devRoutes),
   { path: '*', element: <NotFound /> },
 ];
+
+// Every page has our own error screen, the join and sign-in pages too: without one, a page that doesn't load on a weak
+// line shows the router's note to programmers.
+export const routes: RouteObject[] = pages.map((page) => ({ ...page, errorElement: <RouteError /> }));

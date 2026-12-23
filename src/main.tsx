@@ -6,7 +6,7 @@ import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
 import { askTodayStart } from './lib/startRead';
-import { BOOT_FAILED_EVENT, isChunkError, watchPreloadErrors } from './lib/newVersion';
+import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -15,8 +15,6 @@ startInstallListener();
 markMotion();
 // INVITE-1: a friend's link (?friend=CODE) is kept for her first join, whichever page it opened.
 keepFriendCode();
-// A screen from an older version whose files are gone after a deploy: reload into the new one.
-watchPreloadErrors();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

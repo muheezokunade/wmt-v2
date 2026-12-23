@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -345,14 +345,21 @@ describe('SESS-01: signed in until they sign out', () => {
   it('tries again once a connection has held, not each time it flickers', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
+    const wmt = vi.fn(async () => new Response(''));
+    vi.stubGlobal('fetch', wmt);
     renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
     await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+    // Her own tap with no line stays here and says so, instead of ending on the browser's error page.
+    wmt.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('No connection. Check your internet and try again.');
+    expect(reload).not.toHaveBeenCalled();
     vi.useFakeTimers();
     try {
       for (let i = 0; i < 3; i += 1) { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(500); window.dispatchEvent(new Event('offline')); vi.advanceTimersByTime(5000); }
       expect(reload).not.toHaveBeenCalled();
       window.dispatchEvent(new Event('online'));
-      vi.advanceTimersByTime(2000);
+      await vi.advanceTimersByTimeAsync(2000);
       expect(reload).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });

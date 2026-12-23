@@ -1,11 +1,15 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isChunkError } from '../lib/newVersion';
 import { signedInHere } from '../lib/auth/storage';
+import { askServer, openAfresh } from '../lib/reload';
+import { routes } from '../app/routes';
 import { RouteError } from './RouteError';
 
 vi.mock('../lib/auth/storage', async (real) => ({ ...(await real<object>()), signedInHere: vi.fn(() => false) }));
+
+vi.mock('../lib/reload', async (real) => ({ ...(await real<object>()), askServer: vi.fn(), openAfresh: vi.fn() }));
 
 function Crash(): never {
   throw new Error('Cannot read properties of undefined');
@@ -62,5 +66,32 @@ describe('the error screen (Reviewer, 12 Dec)', () => {
     expect(isChunkError(new TypeError('error loading dynamically imported module'))).toBe(true);
     expect(isChunkError(new TypeError('Importing a module script failed.'))).toBe(true);
     expect(isChunkError(new TypeError('Failed to fetch'))).toBe(false);
+  });
+
+  // #27, 23 Dec: on a dead line the app reloaded itself into the browser's error page, and spoke of a new version.
+  it('a screen that did not come: her line or a new version, and it never reloads by itself', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Gone = (): never => { throw new TypeError('Failed to fetch dynamically imported module: https://x/assets/Goals-abc.js'); };
+    vi.mocked(askServer).mockResolvedValue('none');
+    vi.mocked(openAfresh).mockResolvedValue(false);
+    show(<Gone />);
+    expect(await screen.findByText('This page didn’t load. Check your internet and try again.')).toBeTruthy();
+    await waitFor(() => expect(askServer).toHaveBeenCalled());
+    expect(screen.queryByText(/new version/)).toBeNull();
+    expect(openAfresh).not.toHaveBeenCalled();
+    // Her tap, still with no line: it stays and says so. The link beside it does the same.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No connection. Check your internet and try again.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to home' }));
+    await waitFor(() => expect(openAfresh).toHaveBeenLastCalledWith('/'));
+    await screen.findByRole('button', { name: 'Try again' });
+    cleanup();
+    vi.mocked(askServer).mockResolvedValue('new');
+    show(<Gone />);
+    expect(await screen.findByText('A new version of the app is out. Try again to load it.')).toBeTruthy();
+  });
+
+  it('every page has it, join and sign-in too', () => {
+    expect(routes.filter((r) => !r.errorElement).map((r) => r.path)).toEqual([]);
   });
 });

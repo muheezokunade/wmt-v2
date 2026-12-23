@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { signOut } from '../../lib/auth';
 import { setNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
+import { openAfresh } from '../../lib/reload';
 import { APP_HOST } from '../../lib/spaceHost';
 import s from './AuthScreen.module.css';
 
@@ -104,10 +105,19 @@ const STEADY_MS = 1500;
 export function Reconnecting() {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
+  const [trying, setTrying] = useState(false);
+  const [noLine, setNoLine] = useState(false);
+  async function again() {
+    setTrying(true);
+    setNoLine(false);
+    if (await openAfresh()) return;
+    setTrying(false);
+    setNoLine(true);
+  }
   useEffect(() => {
     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
     let held: number | undefined;
-    const back = () => { window.clearTimeout(held); held = window.setTimeout(() => window.location.reload(), STEADY_MS); };
+    const back = () => { window.clearTimeout(held); held = window.setTimeout(() => void openAfresh(), STEADY_MS); };
     const gone = () => window.clearTimeout(held);
     window.addEventListener('online', back);
     window.addEventListener('offline', gone);
@@ -116,8 +126,8 @@ export function Reconnecting() {
   return (
     <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
       <div className={s.actions}>
-        <button type="button" className={s.button} onClick={() => window.location.reload()}>
-          Try again
+        <button type="button" className={s.button} disabled={trying} onClick={() => void again()}>
+          {trying ? 'Trying…' : 'Try again'}
         </button>
         <button
           type="button"
@@ -131,6 +141,7 @@ export function Reconnecting() {
         >
           {leaving ? 'Signing out…' : 'Sign out'}
         </button>
+        {noLine && <p className={s.error} role="alert">No connection. Check your internet and try again.</p>}
       </div>
     </AuthScreen>
   );
