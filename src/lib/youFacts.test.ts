@@ -8,12 +8,15 @@ const fact = (over: Partial<Subscription> | null | undefined, exempt = false) =>
 
 describe('the facts on You (YOU-LOOK)', () => {
   it('membership: where it stands, on the member’s own calendar', () => {
-    expect(fact({ current_period_end: '2027-01-13T23:30:00Z' }).fact).toBe('Paid to 14 Jan'); // 00:30 in Lagos
+    // The last paid day, as Membership says it ("Paid up to 13 January"): the next payment is on the 14th, 00:30 in Lagos.
+    expect(fact({ current_period_end: '2027-01-13T23:30:00Z' }).fact).toBe('Paid to 13 Jan');
+    expect(fact({ current_period_end: '2026-12-22T15:00:00Z' }).fact).toBe('Paid to 22 Dec'); // ends later today: never a day that has passed
     expect(fact({ current_period_end: '2026-12-20T09:00:00Z', next_charge_at: '2026-12-28T09:00:00Z' })).toMatchObject({ fact: 'Payment due 28 Dec', due: true });
     expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free trial to 31 Dec');
     expect(fact({ status: 'trialing', under_notice: true, trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free to 31 Dec');
     for (const status of ['past_due', 'blocked'] as const) expect(fact({ status })).toMatchObject({ fact: 'Payment due', due: true });
-    expect(fact({ status: 'cancelled', current_period_end: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 14 Jan');
+    expect(fact({ status: 'cancelled', current_period_end: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 13 Jan');
+    expect(fact({ status: 'cancelled', trial_ends_at: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 14 Jan'); // a free trial: the day it ends
     expect(fact({ status: 'active' }, true)).toEqual({ fact: 'No fee', rest: 'you help run this group' });
   });
 

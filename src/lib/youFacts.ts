@@ -3,8 +3,10 @@ import type { Subscription } from './membership';
 /** YOU-LOOK (approved by Muheez, 22 Dec): each row on You leads with its live fact. Nothing is claimed that isn't known. */
 export type Fact = { fact?: string; rest: string; due?: boolean };
 
-const short = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(new Date(iso));
+const short = (at: string | number, timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(new Date(at));
+/** The last paid day, as Membership says it ("Paid up to"): the day before the period ends, and never a day that has passed. */
+const lastPaid = (periodEnd: string, timeZone: string, now: number) => short(Math.max(Date.parse(periodEnd) - 86_400_000, now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
 export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now()): Fact {
@@ -16,7 +18,7 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
       // Past the paid time with a later date: the renewal was moved (an extension), so say when it's due.
       return Date.parse(sub.current_period_end) < now
         ? { fact: sub.next_charge_at ? `Payment due ${short(sub.next_charge_at, timeZone)}` : 'Payment due', rest, due: true }
-        : { fact: `Paid to ${short(sub.current_period_end, timeZone)}`, rest };
+        : { fact: `Paid to ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
     case 'trialing': {
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
       return { fact: sub.under_notice ? `Free${until}` : `Free trial${until}`, rest: 'plan and payments' };
@@ -25,8 +27,8 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
     case 'blocked':
       return { fact: 'Payment due', rest, due: true };
     case 'cancelled': {
-      const until = sub.current_period_end ?? sub.trial_ends_at;
-      return { fact: until ? `Ends ${short(until, timeZone)}` : 'Cancelled', rest };
+      if (sub.current_period_end) return { fact: `Ends ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
+      return { fact: sub.trial_ends_at ? `Ends ${short(sub.trial_ends_at, timeZone)}` : 'Cancelled', rest };
     }
     default:
       return { rest: 'Plan, payments and receipts' };
