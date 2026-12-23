@@ -12,7 +12,7 @@ select a.id as moved, b.id as own, wmt.id as wmt
   join public.memberships ma on ma.space_id = wmt.id
   join public.profiles a on a.id = ma.user_id and exists (select 1 from migration.id_map m where m.old_table = 'users' and m.new_id = a.id)
   join public.profiles b on b.id <> a.id and lower(btrim(b.first_name)) = lower(btrim(a.first_name))
-  join auth.users u on u.id = b.id and u.created_at >= timestamptz '2026-12-20 12:00+01' and u.created_at < timestamptz '2026-12-21 12:00+01'
+  join auth.users u on u.id = b.id and u.created_at >= timestamptz '2026-12-20 23:00+01' and u.created_at < timestamptz '2026-12-20 23:15+01'
  where exists (select 1 from public.memberships mb where mb.user_id = b.id and mb.role = 'owner')
    and not exists (select 1 from public.memberships mb where mb.user_id = b.id and mb.space_id = wmt.id)
 \gset
