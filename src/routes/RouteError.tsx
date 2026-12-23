@@ -56,7 +56,7 @@ export function RouteError() {
       title={answer === 'new' ? 'WMT has been updated' : chunk ? 'This page didn’t load' : 'Sorry, something went wrong'}
       lead={
         chunk
-          ? answer === 'new' ? 'Tap Try again to open the new version.' : 'This page didn’t load. Check your internet and try again.'
+          ? answer === 'new' ? 'Tap Try again to open the new version.' : 'Check your internet and try again.'
           : <>Try again. If it keeps happening, <Link className={s.leadLink} to="/contact" onClick={go('/contact')}>tell us</Link>.</>
       }
     >

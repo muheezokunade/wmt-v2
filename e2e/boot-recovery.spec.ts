@@ -119,7 +119,7 @@ test('NO-SELF-RELOAD: the line drops with a page up: the next page says so and s
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   await page.route('**/*', (r) => r.abort('connectionreset'));
   await page.evaluate(() => { history.pushState({}, '', '/contact'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); });
-  await expect(page.getByText('This page didn’t load. Check your internet and try again.')).toBeVisible();
+  await expect(page.getByText('Check your internet and try again.')).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('No connection. Check your internet and try again.')).toBeVisible();
   expect(opened()).toBe(1);

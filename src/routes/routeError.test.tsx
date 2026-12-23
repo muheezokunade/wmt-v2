@@ -78,7 +78,7 @@ describe('the error screen (Reviewer, 12 Dec)', () => {
     expect(screen.getByRole('heading', { name: 'This page didn’t load' })).toBeTruthy();
     await waitFor(() => expect(document.title).toContain('This page didn’t load'));
     expect(screen.queryByText(/Something went wrong/)).toBeNull();
-    expect(await screen.findByText('This page didn’t load. Check your internet and try again.')).toBeTruthy();
+    expect(await screen.findByText('Check your internet and try again.')).toBeTruthy();
     await waitFor(() => expect(askServer).toHaveBeenCalled());
     expect(screen.queryByText(/new version/)).toBeNull();
     expect(openAfresh).not.toHaveBeenCalled();
