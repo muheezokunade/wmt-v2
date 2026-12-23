@@ -7,6 +7,7 @@
 --   20270221780000_pay_beta_3_due_wording.sql
 --   20270222115000_renewal_once.sql
 --   20270222150000_closed_group_renewals.sql
+--   20270222166000_deactivate_member.sql
 
 CREATE OR REPLACE FUNCTION public.claim_renewals(p_limit integer DEFAULT 20)
  RETURNS TABLE(subscription_id uuid, reference text, amount_kobo bigint, currency text, email text, authorization_code text)
@@ -29,6 +30,8 @@ begin
       left join public.payment_methods m on m.id = s.payment_method_id
       left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
      where s.status in ('active', 'past_due') and not s.cancel_at_period_end
+       -- DEACTIVATE: never while they are away.
+       and not exists (select 1 from public.memberships ms where ms.space_id = s.space_id and ms.user_id = s.user_id and ms.status = 'deactivated')
        -- CLOSED-GROUP: only an open group's members are renewed.
        and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
        -- PAYMENTS-CHECK: only someone who is in the group.

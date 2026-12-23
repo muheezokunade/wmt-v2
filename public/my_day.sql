@@ -9,6 +9,7 @@
 --   20270221880000_family_pct.sql
 --   20270221890000_excused_periods.sql
 --   20270221950000_miss_reason.sql
+--   20270222167000_rules_first.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -104,6 +105,7 @@ begin
               where r.space_id = p_space and r.user_id = v_user
                 and r.day >= v_day - (extract(isodow from v_day)::int - 1) and r.day < v_day),
     'family', v_family,
+    'rules_first', not private.counts_on(p_space, v_user, v_day + 1),
     -- EXCUSED-2: her excused period, and the actions it sets aside today.
     'excused', private.excused_state(v_user, v_day),
     'set_aside', private.set_aside_on(p_space, v_user, v_day),

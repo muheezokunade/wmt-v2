@@ -7,6 +7,7 @@
 --   20270109090000_rewards_engine.sql
 --   20270221220000_a01_day_close_sync.sql
 --   20270222060000_undo_missed_day.sql
+--   20270222167000_rules_first.sql
 
 CREATE OR REPLACE FUNCTION private.close_member_day(p_space uuid, p_user uuid, p_day date)
  RETURNS day_status
@@ -39,6 +40,8 @@ begin
   elsif exists (select 1 from public.leave_days
                  where space_id = p_space and user_id = p_user and day = p_day and status = 'booked') then
     v_status := 'leave';
+  elsif not private.counts_on(p_space, p_user, p_day) then
+    v_status := 'no_tasks';                                  -- RULES-FIRST
   else
     -- DEC-21: a day on which ticking was blocked (something overdue at the lock) is a missed day.
     v_blocked := coalesce(s.blocked_day_is_missed, true)
