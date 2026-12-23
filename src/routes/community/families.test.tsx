@@ -393,7 +393,7 @@ describe('Building families (D-07, owners and admins)', () => {
     const buddies = await screen.findByRole('dialog', { name: 'Buddies in Hilm family' });
     expect(vi.mocked(families.addFamilyMember).mock.calls).toEqual([['fam-3', 'n2'], ['fam-3', 'n1'], ['fam-3', 'n3'], ['fam-3', 'n4']]);
     expect(within(buddies).getByRole('status').textContent).toBe('4 members placed.');
-    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo other sister yet', 'BilalNo other brother yet']);
+    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo sister free to pair with yet', 'BilalNo brother free to pair with yet']);
     expect(families.setBuddyPair).not.toHaveBeenCalled();
     await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
     expect(vi.mocked(families.setBuddyPair).mock.calls).toEqual([['fam-3', 'n2', 'n3', 'buddy', []]]);
