@@ -34,9 +34,13 @@ select pg_temp.act_as(2);
 select throws_ok($$ select public.close_space(pg_temp.sp()) $$, '42501', 'not_allowed', 'an admin can''t close it');
 select pg_temp.act_as(5);
 select throws_ok($$ select public.close_space(pg_temp.sp()) $$, '42501', 'not_allowed', 'nor can a stranger');
-insert into public.memberships (space_id, user_id, role) select id, pg_temp.u(1), 'owner' from public.spaces where slug = 'wmt';
+-- Their own second group stands in for WMT, which has its real owner on staging.
+update public.spaces set slug = '1eb-real-wmt' where slug = 'wmt';
+update public.spaces set slug = 'wmt' where id = pg_temp.sp(2);
 select pg_temp.act_as(1);
-select throws_ok($$ select public.close_space((select id from public.spaces where slug = 'wmt')) $$, 'P0001', 'not_wmt', 'WMT is never closed this way, even by its owner');
+select throws_ok($$ select public.close_space(pg_temp.sp(2)) $$, 'P0001', 'not_wmt', 'WMT is never closed this way, even by its owner');
+update public.spaces set slug = '1eb-two' where id = pg_temp.sp(2);
+update public.spaces set slug = 'wmt' where slug = '1eb-real-wmt';
 insert into public.space_payouts (id, space_id, amount_kobo, prepared_by) values ('1eb00000-0000-4000-8000-0000000000f1', pg_temp.sp(), 100000, pg_temp.u(1));
 select throws_ok($$ select public.close_space(pg_temp.sp()) $$, 'P0001', 'payout_in_progress', 'not while a payout is on its way');
 delete from public.space_payouts where id = '1eb00000-0000-4000-8000-0000000000f1';
