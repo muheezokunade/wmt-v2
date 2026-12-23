@@ -1,5 +1,6 @@
 // PLAN-KEEPS (UX Auditor, #27, 23 Dec): what someone chose on Plan the month is still chosen after "Add a new goal", and a
 // confirmed plan opens again as it was confirmed. With the auditor's Mediums 7, 8 and 9.
+import { onlineManager } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import { myDayKey } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/goals')>()), saveGoal: vi.fn(), confirmMonthPlan: vi.fn() }));
+vi.mock('../../lib/slowReads', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/slowReads')>()), SLOW_AFTER_MS: 400 })); // 8 seconds in the app
 vi.mock('../../lib/actionRequests', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/actionRequests')>()), requestActionChange: vi.fn().mockResolvedValue('r1') }));
 
 const DEC = '2026-12-01', JAN = '2027-01-01', FEB = '2027-02-01';
@@ -156,6 +158,51 @@ describe('what a confirmed plan shows is read afresh first', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(chooser()).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm February plan' }).disabled).toBe(true);
+  });
+});
+
+describe('no internet, with the goals already on the phone', () => {
+  afterEach(() => onlineManager.setOnline(true));
+  const old = { updatedAt: new Date(2027, 0, 31, 12, 0).getTime() };
+  function opened(feb: goals.Goal[]) {
+    leave();
+    const { queryClient, unmount } = renderApp('/goals', { spaces: [TEST_SPACE] });
+    leave = () => { unmount(); leave = () => undefined; };
+    queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, JAN), [WALK]);
+    queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, JAN), new Map<string, number>());
+    const february = goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB);
+    queryClient.setQueryData(february, feb, old);
+    onlineManager.setOnline(false);
+    return { queryClient, february };
+  }
+  const says = async () => {
+    await screen.findByText('Walk');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm February plan' }).disabled).toBe(true);
+  };
+
+  it('the new month waiting to be read again says so', async () => {
+    const { queryClient, february } = opened([]);
+    void queryClient.fetchQuery({ queryKey: february, staleTime: 0, queryFn: () => Promise.resolve([]) }).catch(() => undefined);
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'Plan February' }));
+    await says();
+  });
+
+  it('a read that hangs says so after the usual wait, not never', async () => {
+    const { queryClient, february } = opened([]);
+    onlineManager.setOnline(true);
+    void queryClient.fetchQuery({ queryKey: february, staleTime: 0, queryFn: () => new Promise<goals.Goal[]>(() => undefined) }).catch(() => undefined);
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'Plan February' }));
+    await screen.findByText('Walk');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await says();
+  });
+
+  it('the day waiting to be read says so too', async () => {
+    opened([KEPT_WALK]);
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'See my February plan' }));
+    await says();
   });
 });
 

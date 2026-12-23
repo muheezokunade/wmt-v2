@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMyDay } from '../../lib/today';
 import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
+import { SLOW_AFTER_MS } from '../../lib/slowReads';
 import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -72,6 +73,21 @@ export function Component() {
   // An old copy of the new month would show a kept goal as dropped, and an unread day a dropped one as kept. Confirm acts
   // on what's shown, so nothing can be chosen until both are read.
   const reading = !nextGoals.data || nextGoals.isError || nextGoals.fetchStatus !== 'idle' || Boolean(win.open && copied.size && !plan.confirmed && !day.data);
+  // No connection, a read that failed, or one that hangs (M-01's 8 seconds): say so, with "Try again", instead of goals
+  // with nothing to choose.
+  const unread = win.open && reading;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!unread) return;
+    const timer = setTimeout(() => setLate(true), SLOW_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [unread]);
+  const waits = (read: { isError: boolean; fetchStatus: string }) => read.isError || read.fetchStatus === 'paused';
+  const stuck = notLoaded(goals) || notLoaded(nextGoals) || nextGoals.isError || (unread && (late || waits(nextGoals) || waits(day)));
+  const again = { refetch: () => Promise.all([goals.refetch(), nextGoals.refetch(), copied.size ? day.refetch() : null]) };
   const pick = (id: string): PlanDecision => plan.choice[id] ?? (confirmed && !copied.has(id) ? 'drop' : 'keep');
   const counts = { keep: 0, change: 0, drop: 0 };
   for (const g of list) counts[pick(g.id)] += 1;
@@ -121,7 +137,7 @@ export function Component() {
           <h2>Your {monthName(thisMonth)} goals</h2>
         </div>
         {goals.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {(notLoaded(goals) || nextGoals.isError || (reading && day.isError)) && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[goals, nextGoals, day]} />}
+        {stuck && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[again]} />}
         {goals.data && list.length === 0 && <p className={s.empty}>No goals in {monthName(thisMonth)}. Start {monthName(next)} with a new one.</p>}
         {list.map((g) => (
           <div key={g.id} className={s.planGoal}>
