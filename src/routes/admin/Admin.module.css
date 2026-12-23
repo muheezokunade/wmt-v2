@@ -246,7 +246,7 @@
 .pickWords > :last-child { flex: none; max-width: 100%; font-weight: 400; }
 .pairRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-weight: 600; }
 .pickFoot { display: grid; gap: 10px; }
-.pickFoot > p { margin: 0; }
+.pickFoot > p, .pickAfter { margin: 0; }
 
 /* The foot of the undo, deactivate and reactivate sheets: the button, and why it failed, stay in view (data-foot, Sheet.module.css). */
 .sheetFoot { margin-top: 14px; }

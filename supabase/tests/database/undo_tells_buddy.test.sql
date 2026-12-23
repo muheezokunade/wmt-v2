@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(22);
+select plan(24);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('undo-tells-' || p)::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(x), 'tells-' || x || '@example.test' from unnest(array['a','b','c','d','e','f','g','h','i','j','k','o','p']) x;
@@ -62,6 +62,8 @@ select pg_temp.act_as('o');
 select is(public.clear_missed_items(pg_temp.u('space'), pg_temp.u('e'), '2027-03-10', array(select id from public.miss_items where owner_id = pg_temp.u('f') and kind = 'buddy_note')) ->> 'cleared', '1',
   'setup: an admin clears F''s note');
 reset role;
+select is((select title || ' / ' || body from public.notifications where user_id = pg_temp.u('f') and dedupe_key like 'miss-cleared:%'),
+  'Voice note cleared for Wed 10 Mar / You no longer owe it. It was for your buddy''s missed day.', 'UTB-13: Clear tells a buddy the same, never that they owe nothing for that day');
 
 -- 9:30am in Lagos: the note is late, and the buddy has been told that ticking is paused.
 select pg_temp.at('2027-03-11 08:30+00');
@@ -76,6 +78,13 @@ select is((select kind || ' ' || url || ' ' || urgent from public.notifications 
 select is(pg_temp.told('a'), null, 'UTB-3: A gets the notice they always got, and not this one');
 select is(pg_temp.told('d'), null, 'UTB-4: D had already sent it');
 select is(pg_temp.told('f'), null, 'UTB-5: F was told when it was cleared, and isn''t told again');
+
+-- Clear still tells the member what it always did.
+select pg_temp.act_as('o');
+select public.clear_missed_items(pg_temp.u('space'), pg_temp.u('k'), '2027-03-10', array(select id from public.miss_items where owner_id = pg_temp.u('k')));
+reset role;
+select is((select title || ' / ' || body from public.notifications where user_id = pg_temp.u('k') and dedupe_key like 'miss-cleared:%'),
+  'Cleared by an admin / You no longer owe anything for the missed day on Wed 10 Mar.', 'UTB-14: the member''s own notice from Clear is as it was');
 
 -- H missed the same day. Undoing G's leaves H's own day as it was, so the notice may not say H owes nothing for that day.
 select is((select count(*)::int from public.miss_items where owner_id = pg_temp.u('h') and member_id = pg_temp.u('h') and day = '2027-03-10' and status = 'open'), 1,

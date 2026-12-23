@@ -7,11 +7,13 @@
 -- * The title is Clear's, with the day in it, where a phone doesn't cut it off. The line under it says whose day it was for,
 --   never "anything": a buddy can have missed the same day themselves, and what they owe for their own day stands.
 -- * It isn't urgent, so at night it waits for the morning.
--- Patched in place, so what other updates changed in undo_missed_day stays. If the text isn't as expected, this stops.
+-- * Clear says the same to a buddy. It said "You no longer owe anything for the missed day on Tue 22 Dec" to them too, which
+--   isn't true for a buddy who missed that Tuesday as well. The member's own notice from Clear stays as it was.
+-- Patched in place, so what other updates changed in the two functions stays. If the text isn't as expected, this stops.
 create function pg_temp.swap(p_def text, p_old text, p_new text) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_old, ''))) / length(p_old) <> 1 then
-    raise exception 'UNDO-TELLS-BUDDY: undo_missed_day has changed; update this migration (%)', left(p_old, 60);
+    raise exception 'UNDO-TELLS-BUDDY: a function has changed; update this migration (%)', left(p_old, 60);
   end if;
   return replace(p_def, p_old, p_new);
 end $$;
@@ -47,6 +49,13 @@ $o$, $n$            where u.space_id = p_space and u.batch = v_batch group by u.
             where i.id = any (v_owed) and i.status = 'void' and i.submitted_at is null
             group by i.owner_id) d;
 $n$);
+  execute def;
+
+  def := pg_get_functiondef('public.clear_missed_items(uuid, uuid, date, uuid[])'::regprocedure);
+  def := pg_temp.swap(def, $o$case when v_left is null then 'Cleared by an admin' else$o$,
+                           $n$case when v_left is null and v_person = p_member then 'Cleared by an admin' else$n$);
+  def := pg_temp.swap(def, $o$              coalesce(left(v_left, 200), 'You no longer owe anything$o$,
+                           $n$              coalesce(left(v_left, 200), case when v_person <> p_member then 'You no longer owe it. It was for your buddy''s missed day.' end, 'You no longer owe anything$n$);
   execute def;
 end $do$;
 drop function pg_temp.swap(text, text, text);

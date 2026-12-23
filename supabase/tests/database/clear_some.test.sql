@@ -83,7 +83,7 @@ select is(pg_temp.told('a', '2027-03-09'), 'Voice note cleared for Tue 9 Mar: St
 select pg_temp.act_as('p');
 select is(pg_temp.some('a', '2027-03-09', 'buddy_note'), '{"cleared": 1, "kept_own": 0}'::jsonb, 'then B''s note');
 reset role;
-select is(pg_temp.told('b', '2027-03-09'), 'Cleared by an admin: You no longer owe anything for the missed day on Tue 9 Mar.', 'B is told');
+select is(pg_temp.told('b', '2027-03-09'), 'Voice note cleared for Tue 9 Mar: You no longer owe it. It was for your buddy''s missed day.', 'B is told');
 select is((select count(*)::int || ' by ' || count(distinct actor_id) from public.audit_log where space_id = pg_temp.u('space') and action = 'miss_item.cleared'), '3 by 2', 'one audit row each, with who');
 
 -- The other way round, with the voice note late, and then sent while the sheet was open.
