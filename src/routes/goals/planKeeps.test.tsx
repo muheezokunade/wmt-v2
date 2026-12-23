@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetGoalDrafts, keepGoalDraft, keptGoalEdit } from '../../lib/goalDrafts';
 import * as goals from '../../lib/goals';
-import { keptPlan } from '../../lib/planDraft';
+import { keepPlan, keptPlan } from '../../lib/planDraft';
 import * as requests from '../../lib/actionRequests';
 import { myDayKey } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -125,6 +125,37 @@ describe('a plan already made', () => {
   it('until the plan is confirmed or carried on, Goals still offers it, even with a goal of their own in the new month', async () => {
     visit('/goals', { [JAN]: [WALK], [FEB]: [goal('own', 'Swim', FEB)] });
     expect(await screen.findByRole('link', { name: 'Plan February' })).toBeTruthy();
+  });
+});
+
+describe('what a confirmed plan shows is read afresh first', () => {
+  const chooser = () => screen.queryByRole('radiogroup', { name: /^Walk:/ });
+
+  it('an old copy of the new month, still being read again, can’t show a kept goal as dropped', async () => {
+    keepPlan(TEST_USER.id, TEST_SPACE.id, { month: FEB, choice: {}, confirmed: true });
+    leave();
+    const { queryClient, unmount } = renderApp('/goals', { spaces: [TEST_SPACE] });
+    leave = () => { unmount(); leave = () => undefined; };
+    queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, JAN), [WALK]);
+    queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, JAN), new Map<string, number>());
+    const february = goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB);
+    queryClient.setQueryData(february, []);
+    let answer: (list: goals.Goal[]) => void = () => undefined;
+    void queryClient.fetchQuery({ queryKey: february, staleTime: 0, queryFn: () => new Promise<goals.Goal[]>((done) => { answer = done; }) });
+    await userEvent.setup().click(await screen.findByRole('link', { name: 'See my February plan' }));
+    await screen.findByRole('heading', { name: 'Your January goals' });
+    expect(chooser()).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm February plan' }).disabled).toBe(true);
+    answer([KEPT_WALK]);
+    await waitFor(() => expect(choiceOf('Walk')).toBe('Keep'));
+  });
+
+  it('on another phone, a day that can’t be read never puts a dropped goal back on Keep', async () => {
+    visit('/goals/plan', { [JAN]: [WALK, READ], [FEB]: [KEPT_WALK] }); // nothing here answers my_day
+    await screen.findByRole('heading', { name: 'Your January goals' });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(chooser()).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm February plan' }).disabled).toBe(true);
   });
 });
 

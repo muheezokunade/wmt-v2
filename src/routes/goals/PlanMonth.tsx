@@ -69,8 +69,9 @@ export function Component() {
   const copied = new Set((nextGoals.data ?? []).flatMap((g) => (g.kept_from ? [g.kept_from] : [])));
   const day = useMyDay(space.id, win.open && copied.size ? userId : null);
   const confirmed = plan.confirmed || Boolean(copied.size && day.data && !day.data.plan_carried);
-  // An old copy of the new month would show a kept goal as dropped, so nothing can be chosen until it's read again.
-  const reading = !nextGoals.data || nextGoals.isError || Boolean(win.open && copied.size && day.isLoading);
+  // An old copy of the new month would show a kept goal as dropped, and an unread day a dropped one as kept. Confirm acts
+  // on what's shown, so nothing can be chosen until both are read.
+  const reading = !nextGoals.data || nextGoals.isError || nextGoals.fetchStatus !== 'idle' || Boolean(win.open && copied.size && !plan.confirmed && !day.data);
   const pick = (id: string): PlanDecision => plan.choice[id] ?? (confirmed && !copied.has(id) ? 'drop' : 'keep');
   const counts = { keep: 0, change: 0, drop: 0 };
   for (const g of list) counts[pick(g.id)] += 1;
@@ -120,7 +121,7 @@ export function Component() {
           <h2>Your {monthName(thisMonth)} goals</h2>
         </div>
         {goals.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {(notLoaded(goals) || nextGoals.isError) && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[goals, nextGoals]} />}
+        {(notLoaded(goals) || nextGoals.isError || (reading && day.isError)) && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[goals, nextGoals, day]} />}
         {goals.data && list.length === 0 && <p className={s.empty}>No goals in {monthName(thisMonth)}. Start {monthName(next)} with a new one.</p>}
         {list.map((g) => (
           <div key={g.id} className={s.planGoal}>
