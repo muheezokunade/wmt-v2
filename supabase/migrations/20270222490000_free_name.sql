@@ -4,7 +4,7 @@ create function public.free_name(p_name text default null) returns jsonb
   language plpgsql stable security definer set search_path = ''
 as $$
 declare
-  v_me uuid := auth.uid();
+  v_me uuid := private.current_user_id();
   v_name text := regexp_replace(btrim(left(p_name, 40)), '\s+', ' ', 'g');
   v_taken text[];
   v_try text;
