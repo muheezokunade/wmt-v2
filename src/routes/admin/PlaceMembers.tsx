@@ -1,20 +1,22 @@
 import { useState } from 'react';
-import { Button, Sheet } from '../../components/ui';
-import { adminName, type Family, type FamilyMember } from '../../lib/families';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Chip, ChipGroup, Sheet } from '../../components/ui';
+import { adminName, createFamily, familyMessage, familyTitle, type Family, type FamilyMember } from '../../lib/families';
+import { FAMILY_SIZE, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, waiting, type Who } from '../../lib/placeTogether';
 import s from './Admin.module.css';
 
-const FULL = 10;
+const NEW = 'new';
+type Data = { families: Family[]; unassigned: FamilyMember[] };
+const people = (n: number) => (n === 1 ? '1 member' : `${n} members`);
 
-/** M-59: the members with no family yet, at the top of Families, each with a family to pick. It was a grey line at the end. */
-export function PlaceMembers({ members, families, busy, error, onPlace }: {
-  members: FamilyMember[]; families: Family[]; busy: boolean; error: string | null; onPlace: (familyId: string, userId: string) => Promise<void>;
-}) {
+/**
+ * M-59: the members with no family yet, at the top of Families. PLACE-TOGETHER (launch night): several are chosen and put
+ * in a family with one tap, a new one if the admin names it, and then buddies are suggested. Nothing is saved without a tap.
+ */
+export function PlaceMembers({ spaceId, members, families }: { spaceId: string; members: FamilyMember[]; families: Family[] }) {
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<Record<string, string>>({});
   if (members.length === 0 && !open) return null;
   const n = members.length;
-  const withRoom = families.filter((f) => f.members.length < FULL);
-
   return (
     <>
       {n > 0 && (
@@ -23,29 +25,172 @@ export function PlaceMembers({ members, families, busy, error, onPlace }: {
           <Button onClick={() => setOpen(true)}>Place {n === 1 ? 'this member' : 'them'}</Button>
         </div>
       )}
-      {open && (
-        <Sheet title={n ? `${n} ${n === 1 ? 'member has' : 'members have'} no family yet` : 'Everyone has a family'} closeLabel="Done" onClose={() => setOpen(false)}>
-          {withRoom.length === 0 && n > 0 && <p>Every family is full. Close this and create a new one first.</p>}
-          {error && <p className={s.errors} role="alert">{error}</p>}
-          <ul className={s.place}>
-            {members.map((m) => {
-              const name = adminName(m);
-              return (
-                <li key={m.userId}>
-                  <label htmlFor={`place-${m.userId}`}><strong>{name}</strong><span className={s.muted}>{m.gender === 'brother' ? 'Brother' : m.gender === 'sister' ? 'Sister' : 'Brother or sister not set'}</span></label>
-                  <span className={s.inline}>
-                    <select id={`place-${m.userId}`} className={s.select} value={chosen[m.userId] ?? ''} onChange={(e) => setChosen((c) => ({ ...c, [m.userId]: e.target.value }))}>
-                      <option value="">Choose a family</option>
-                      {withRoom.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.members.length} of {FULL})</option>)}
-                    </select>
-                    <Button variant="secondary" aria-label={`Place ${name}`} disabled={busy || !chosen[m.userId]} onClick={() => void onPlace(chosen[m.userId]!, m.userId)}>Place</Button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Sheet>
-      )}
+      {open && <PlaceSheet spaceId={spaceId} members={members} families={families} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; members: FamilyMember[]; families: Family[]; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [who, setWho] = useState<Who>('all');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [into, setInto] = useState(NEW);
+  const [name, setName] = useState('');
+  const [step, setStep] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  /** The family just placed in, while its buddies are suggested. */
+  const [pairing, setPairing] = useState<string | null>(null);
+  const busy = step !== null;
+
+  const withRoom = families.filter((f) => roomIn(f) > 0);
+  const family = families.find((f) => f.id === into);
+  const room = family ? roomIn(family) : FAMILY_SIZE;
+  // Someone another admin has placed since isn't in the list any more, so they aren't counted either.
+  const chosen = picked.filter((id) => members.some((m) => m.userId === id));
+  const shown = waiting(members, who);
+  const count = (g: Who) => waiting(members, g).length;
+  const unnamed = into === NEW && name.trim().length < 2;
+  const over = chosen.length - room;
+
+  async function reload(): Promise<Data | undefined> {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['families-admin', spaceId] }),
+      queryClient.invalidateQueries({ queryKey: ['my-family'] }),
+    ]);
+    return queryClient.getQueryData<Data>(['families-admin', spaceId]);
+  }
+
+  async function place() {
+    setProblem(null);
+    setNote(null);
+    setStep('Placing…');
+    let target = into;
+    try {
+      if (into === NEW) target = await createFamily(spaceId, name.trim());
+    } catch (err) {
+      setProblem(familyMessage(err));
+      setStep(null);
+      return;
+    }
+    const total = chosen.length;
+    const out = await placeTogether(target, chosen, (i) => setStep(`Placing ${i} of ${total}…`));
+    await reload();
+    setStep(null);
+    setPicked([]);
+    setName('');
+    setInto(out.problem ? target : NEW);
+    setNote([`${people(out.done)} placed.`, out.taken ? `${people(out.taken)} already had a family.` : ''].filter(Boolean).join(' '));
+    setProblem(out.problem);
+    if (!out.problem && out.done > 0) setPairing(target);
+  }
+
+  const placed = pairing ? families.find((f) => f.id === pairing) : undefined;
+  if (placed) {
+    return (
+      <PairSuggestions family={placed} note={note} more={members.length} onBack={() => { setPairing(null); setNote(null); }} onClose={onClose}
+        onPair={async (pairs, onStep) => {
+          const fresh = (await reload())?.families.find((f) => f.id === placed.id) ?? placed;
+          const out = await pairTogether(fresh, pairs, onStep);
+          await reload();
+          return out;
+        }} />
+    );
+  }
+
+  return (
+    <Sheet title={members.length ? `${members.length} ${members.length === 1 ? 'member has' : 'members have'} no family yet` : 'Everyone has a family'} closeLabel="Done" onClose={onClose}>
+      {note && <p role="status">{note}</p>}
+      {members.length > 0 && (
+        <>
+          <div className={s.pickForm}>
+            <label htmlFor="place-into">Put them in</label>
+            <select id="place-into" className={s.select} value={into} disabled={busy} onChange={(e) => setInto(e.target.value)}>
+              <option value={NEW}>A new family</option>
+              {withRoom.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.members.length} of {FAMILY_SIZE})</option>)}
+            </select>
+            {into === NEW && (
+              <>
+                <label htmlFor="place-name">Its name</label>
+                <input id="place-name" className={s.input} placeholder="e.g. Ihsan" maxLength={40} value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
+              </>
+            )}
+          </div>
+          <ChipGroup label="Show">
+            {([['all', 'Everyone'], ['sister', 'Sisters'], ['brother', 'Brothers']] as const).map(([id, label]) => (
+              <Chip key={id} selected={who === id} disabled={busy} onClick={() => setWho(id)}>{label} {count(id)}</Chip>
+            ))}
+          </ChipGroup>
+          <div className={s.cardActs}>
+            <Button variant="secondary" disabled={busy || nextOnes(members, who, room).length === 0} onClick={() => setPicked(nextOnes(members, who, room))}>
+              Choose the next {Math.max(1, nextOnes(members, who, room).length)}
+            </Button>
+            {chosen.length > 0 && <Button variant="secondary" disabled={busy} onClick={() => setPicked([])}>Clear</Button>}
+          </div>
+          <ul className={`${s.pickList} ${s.pickLong}`} aria-label="Members with no family yet">
+            {shown.map((m) => (
+              <li key={m.userId}>
+                <label className={s.check}>
+                  <input type="checkbox" checked={chosen.includes(m.userId)} disabled={busy}
+                    onChange={(e) => setPicked(e.target.checked ? [...chosen, m.userId] : chosen.filter((id) => id !== m.userId))} />
+                  <span>{adminName(m)}</span>
+                  <span className={s.muted}>{m.runs ? 'Runs the group · ' : ''}{m.gender === 'brother' ? 'Brother' : m.gender === 'sister' ? 'Sister' : 'Brother or sister not set'}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className={s.pickFoot}>
+            {problem && <p className={s.errors} role="alert">{problem}</p>}
+            {over > 0 && <p className={s.hint} role="status">{family ? familyTitle(family.name) : 'A family'} has room for {room}. Untick {over} to go on.</p>}
+            <Button block disabled={busy || chosen.length === 0 || unnamed || over > 0} onClick={() => void place()}>
+              {step ?? (chosen.length === 0 ? 'Choose who to place' : unnamed ? 'Name the new family' : `Place ${people(chosen.length)} in ${family ? familyTitle(family.name) : familyTitle(name)}`)}
+            </Button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** Sisters with sisters, brothers with brothers, in the order they joined. The admin says yes, or pairs them by hand later. */
+function PairSuggestions({ family, note, more, onPair, onBack, onClose }: {
+  family: Family; note: string | null; more: number; onBack: () => void; onClose: () => void;
+  onPair: (pairs: Array<[string, string]>, onStep: (n: number) => void) => Promise<{ done: number; taken: number; problem: string | null }>;
+}) {
+  const [step, setStep] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { pairs, left } = suggestPairs(family);
+
+  async function pair() {
+    setProblem(null);
+    setStep('Pairing…');
+    const out = await onPair(pairs.map(([a, b]) => [a.userId, b.userId]), (i) => setStep(`Pairing ${i} of ${pairs.length}…`));
+    setStep(null);
+    setProblem(out.problem);
+    setSaid([`${out.done} ${out.done === 1 ? 'pair' : 'pairs'} made.`, out.taken ? `${out.taken} left alone, because someone in ${out.taken === 1 ? 'it' : 'them'} already has a buddy.` : ''].filter(Boolean).join(' '));
+  }
+
+  const next = more > 0 && <Button block variant={pairs.length ? 'secondary' : undefined} disabled={step !== null} onClick={onBack}>Place the next ones ({more} left)</Button>;
+  return (
+    <Sheet title={`Buddies in ${familyTitle(family.name)}`} closeLabel="Done" onClose={onClose}>
+      <p role="status">{said ?? note}</p>
+      {pairs.length > 0 && (
+        <>
+          <p>When one misses a day, the other sends a voice note. You can change any pair later on the family’s card.</p>
+          <ul className={s.pickList}>
+            {pairs.map(([a, b]) => (
+              <li key={a.userId} className={s.pairRow}><span>{adminName(a)} and {adminName(b)}</span><span className={s.muted}>{a.gender === 'sister' ? 'Sisters' : 'Brothers'}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+      {left.length > 0 && <p className={s.hint}>No buddy yet: {left.map((m) => adminName(m)).join(', ')}. There’s nobody else here to pair {left.length === 1 ? 'them' : 'each of them'} with.</p>}
+      {problem && <p className={s.errors} role="alert">{problem}</p>}
+      <div className={s.pickFoot}>
+        {pairs.length > 0 && <Button block disabled={step !== null} onClick={() => void pair()}>{step ?? `Make ${pairs.length === 1 ? 'this pair' : `these ${pairs.length} pairs`}`}</Button>}
+        {next}
+      </div>
+    </Sheet>
   );
 }

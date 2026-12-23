@@ -72,8 +72,7 @@ export function Component() {
         )}
         {/* M-59: what needs the admin comes before the forms. */}
         {data.data && (
-          <PlaceMembers members={unassigned} families={data.data.families} busy={busy} error={error}
-            onPlace={(familyId, userId) => run(() => addFamilyMember(familyId, userId))} />
+          <PlaceMembers spaceId={space.id} members={unassigned} families={data.data.families} />
         )}
         <label className={s.label} htmlFor="family-name">
           New family
