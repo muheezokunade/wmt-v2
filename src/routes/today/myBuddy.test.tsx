@@ -157,7 +157,7 @@ describe('MY-BUDDY: You', () => {
   it('MY-BUDDY-7: a support pair is not a buddy: the card says an admin will pair you', async () => {
     you([{ id: 'p1', a: TEST_USER.id, b: 'b1', kind: 'support' }]);
     expect(await screen.findByText('No buddy yet')).toBeTruthy();
-    expect(screen.getByText('An admin will pair you within 24 hours.')).toBeTruthy();
+    expect(screen.getByText('An admin will pair you soon.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Your buddy/ })).toBeNull();
   });
 

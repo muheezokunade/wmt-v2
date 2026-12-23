@@ -643,7 +643,8 @@ textarea.input,
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
-.deleteButton { color: var(--danger); }
+/* Named twice so it wins over the button's own colours in Dawn and Dusk: "Delete goal" must not look like "Keep it". */
+.deleteButton.deleteButton:not(:disabled) { color: var(--danger); border-color: var(--danger); }
 
 /* UX-GOALS. The line that says why something is closed, or when it opens, at the top of the page. */
 .planNote { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
