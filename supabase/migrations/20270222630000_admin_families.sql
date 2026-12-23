@@ -31,6 +31,29 @@ $$;
 revoke all on function private.reader_families(), private.reader_admin_spaces() from public, anon;
 grant execute on function private.reader_families(), private.reader_admin_spaces() to authenticated;
 
+-- Run while people use the app (#830, 24 Dec): the three tables are taken together, and never waited for long while holding
+-- one. A request holds one family table and then wants the next, and each would wait for the other until the database cancels one.
+do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_tries integer := 0;
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '20s', true);    -- nothing is held yet, so a slow page can be waited for
+      lock table public.buddy_families in access exclusive mode;
+      lock table public.buddy_family_members in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
+      lock table public.buddy_pairs in access exclusive mode nowait;
+      exit;
+    exception when lock_not_available then             -- lets go of them all; those waiting go first
+      v_tries := v_tries + 1;
+      if v_tries >= 300 then raise exception 'ADMIN-FAMILIES: the family tables stayed in use too long; run this update again'; end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
+end $$;
+
 do $$
 declare t record; v_now text;
 begin
