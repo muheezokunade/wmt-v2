@@ -107,7 +107,9 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
-    await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
+    // The button they tapped is gone, so a screen reader goes on from the heading.
+    const saved = await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
+    expect(document.activeElement).toBe(saved);
     expect(/Goal-Setting Night/.test(container.textContent!)).toBe(named);
     expect(screen.queryByRole('link', { name: 'Add to my calendar' }) !== null).toBe(named);
   });
