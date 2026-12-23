@@ -408,9 +408,12 @@ describe('Building families (D-07, owners and admins)', () => {
   it('PLACE-TOGETHER: the next ones waiting go in a new family with one tap, then sisters are paired with sisters', async () => {
     const user = userEvent.setup();
     const db = night();
-    expect(await screen.findByText('5 members have no family yet')).toBeTruthy();
+    // As on Admin home: Khalid runs the group, so he's in the list but not in the count.
+    expect(await screen.findByText('4 members have no family yet')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Place them' }));
-    const sheet = screen.getByRole('dialog', { name: '5 members have no family yet' });
+    const sheet = screen.getByRole('dialog', { name: '4 members have no family yet' });
+    expect(within(sheet).getByRole('button', { name: 'Everyone 4' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Brothers 1' })).toBeTruthy();
     // Full families aren't offered, whoever joined first comes first, and people who run the group say so.
     expect([...within(sheet).getByLabelText('Put them in').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['A new family', 'Noor (0 of 10)']);
     expect(within(sheet).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual([
@@ -431,8 +434,13 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
     expect(vi.mocked(families.setBuddyPair).mock.calls).toEqual([['fam-3', 'n2', 'n3', 'buddy', []]]);
     expect(await within(buddies).findByText('1 pair made.')).toBeTruthy();
-    await user.click(within(buddies).getByRole('button', { name: 'Place the next ones (1 left)' }));
-    expect(await screen.findByRole('dialog', { name: '1 member has no family yet' })).toBeTruthy();
+    // Only Khalid is left: nothing more to do, and he can still be put in a family.
+    expect(within(buddies).queryByRole('button', { name: /Place the next ones/ })).toBeNull();
+    await user.click(within(buddies).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Only people who run the group have no family.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Place this member' }));
+    const left = screen.getByRole('dialog', { name: 'Only people who run the group have no family.' });
+    expect(within(left).getAllByRole('checkbox')).toHaveLength(1);
     expect(db.now().unassigned.map((m) => m.firstName)).toEqual(['Khalid']);
   });
 

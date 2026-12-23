@@ -13,6 +13,17 @@ const people = (n: number) => (n === 1 ? '1 member' : `${n} members`);
  * M-59: the members with no family yet, at the top of Families. PLACE-TOGETHER (launch night): several are chosen and put
  * in a family with one tap, a new one if the admin names it, and then buddies are suggested. Nothing is saved without a tap.
  */
+/**
+ * How many there are to place, said the same way as on Admin home: those who run the group aren't counted, though they stay
+ * in the list and can join a family.
+ */
+const toPlace = (members: FamilyMember[]) => members.filter((m) => !m.runs).length;
+const waitingLine = (members: FamilyMember[]) => {
+  const n = toPlace(members);
+  if (n > 0) return `${n} ${n === 1 ? 'member has' : 'members have'} no family yet`;
+  return members.length ? 'Only people who run the group have no family.' : 'Everyone has a family';
+};
+
 export function PlaceMembers({ spaceId, members, families }: { spaceId: string; members: FamilyMember[]; families: Family[] }) {
   const [open, setOpen] = useState(false);
   if (members.length === 0 && !open) return null;
@@ -21,7 +32,7 @@ export function PlaceMembers({ spaceId, members, families }: { spaceId: string; 
     <>
       {n > 0 && (
         <div className={s.need}>
-          <p>{n} {n === 1 ? 'member has' : 'members have'} no family yet</p>
+          <p>{waitingLine(members)}</p>
           <Button onClick={() => setOpen(true)}>Place {n === 1 ? 'this member' : 'them'}</Button>
         </div>
       )}
@@ -49,7 +60,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   // Someone another admin has placed since isn't in the list any more, so they aren't counted either.
   const chosen = picked.filter((id) => members.some((m) => m.userId === id));
   const shown = waiting(members, who);
-  const count = (g: Who) => waiting(members, g).length;
+  const count = (g: Who) => toPlace(waiting(members, g));
   const unnamed = into === NEW && name.trim().length < 2;
   const over = chosen.length - room;
   const joining = members.filter((m) => chosen.includes(m.userId));
@@ -97,7 +108,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   const placed = pairing ? families.find((f) => f.id === pairing) : undefined;
   if (placed) {
     return (
-      <PairSuggestions family={placed} note={note} more={members.length} onBack={() => { setPairing(null); setNote(null); }} onClose={onClose}
+      <PairSuggestions family={placed} note={note} more={toPlace(members)} onBack={() => { setPairing(null); setNote(null); }} onClose={onClose}
         onPair={async (pairs, onStep) => {
           const fresh = (await reload())?.families.find((f) => f.id === placed.id) ?? placed;
           const out = await pairTogether(fresh, pairs, onStep);
@@ -108,7 +119,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   }
 
   return (
-    <Sheet title={members.length ? `${members.length} ${members.length === 1 ? 'member has' : 'members have'} no family yet` : 'Everyone has a family'} closeLabel="Done" onClose={onClose}>
+    <Sheet title={waitingLine(members)} closeLabel="Done" onClose={onClose}>
       {note && <p role="status">{note}</p>}
       {members.length > 0 && (
         <>
