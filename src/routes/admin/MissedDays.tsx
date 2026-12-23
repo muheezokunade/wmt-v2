@@ -5,7 +5,7 @@ import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { clearable, groupQueue, itemState, namesOnce, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
@@ -61,7 +61,17 @@ export function Component() {
   const [chosen, setChosen] = useState<Filter | null>(null);
   const [pages, setPages] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
-  const [clearing, setClearing] = useState<{ name: string; items: QueueItem[] } | null>(null);
+  // After Clear, the page goes to the line that says what was cleared. A closing sheet gives focus back to the button that
+  // opened it, far down the list, so this comes after that.
+  const said = useRef<HTMLParagraphElement>(null);
+  const goToNotice = useRef(false);
+  useEffect(() => {
+    if (!notice || !goToNotice.current) return;
+    goToNotice.current = false;
+    said.current?.focus();
+    window.scrollTo?.({ top: 0 });
+  }, [notice]);
+  const [clearing, setClearing] = useState<{ name: string; items: QueueItem[]; own: QueueItem[] } | null>(null);
   // M-64: on a phone or tablet the item opens as a page of its own, so Back leads to the list and the same place in
   // it. Beside the list on a laptop, where the first one waiting is already open. The item isn't in the address.
   const navigate = useNavigate();
@@ -183,7 +193,7 @@ export function Component() {
         </div>
 
         {notice && (
-          <p className={s.summary} role="status">
+          <p ref={said} tabIndex={-1} className={s.summary} role="status">
             {notice}
           </p>
         )}
@@ -208,7 +218,7 @@ export function Component() {
                   </span>
                 </h2>
                 {owed.length > 0 && (
-                  <button type="button" className={s.clearDay} aria-label={`Clear ${shortDay(g.day)} for ${g.name}`} onClick={() => { setNotice(null); setClearing({ name: g.name, items: owed }); }}>
+                  <button type="button" className={s.clearDay} aria-label={`Clear ${shortDay(g.day)} for ${g.name}`} onClick={() => { setNotice(null); setClearing({ name: g.name, items: owed, own: unsettled(items, g.items[0]!.member_id, g.day).filter((i) => isOwnItem(i, userId)) }); }}>
                     Clear
                   </button>
                 )}
@@ -252,8 +262,8 @@ export function Component() {
         </div>
       </div>
       {clearing && (
-        <ClearOwedSheet name={clearing.name} items={clearing.items} onClose={() => setClearing(null)}
-          onDone={(words) => { setClearing(null); setNotice(words); window.scrollTo?.({ top: 0 }); }} />
+        <ClearOwedSheet name={clearing.name} items={clearing.items} own={clearing.own} onClose={() => setClearing(null)}
+          onDone={(words) => { goToNotice.current = true; setClearing(null); setNotice(words); }} />
       )}
     </>
   );

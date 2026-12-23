@@ -52,8 +52,8 @@ export function RouteError() {
   };
   return (
     <PublicPage
-      documentTitle={answer === 'new' ? 'WMT has been updated' : 'Something went wrong'}
-      title={answer === 'new' ? 'WMT has been updated' : chunk ? 'Something went wrong' : 'Sorry, something went wrong'}
+      documentTitle={answer === 'new' ? 'WMT has been updated' : chunk ? 'This page didn’t load' : 'Something went wrong'}
+      title={answer === 'new' ? 'WMT has been updated' : chunk ? 'This page didn’t load' : 'Sorry, something went wrong'}
       lead={
         chunk
           ? answer === 'new' ? 'Tap Try again to open the new version.' : 'This page didn’t load. Check your internet and try again.'

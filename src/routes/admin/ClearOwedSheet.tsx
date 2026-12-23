@@ -2,27 +2,38 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { clearErrorMessage, clearMissedDay, queueKey, type QueueItem } from '../../lib/adminMissed';
-import { naira } from '../../lib/missed';
+import { useAuth } from '../../lib/auth';
+import { clearErrorMessage, clearMissedDay, itemState, leftWords, owedWords, queueKey, type QueueItem } from '../../lib/adminMissed';
+import { formatDateTimeIn } from '../../lib/time';
 import { shortDay } from './missedWords';
 import s from './Admin.module.css';
-import u from './UndoMissed.module.css';
 
-/** CLEAR-OWED (Muheez, 22 Dec): an admin clears what a missed day asks for, before anybody has sent anything. */
-export function ClearOwedSheet({ name, items, onClose, onDone }: { name: string; items: QueueItem[]; onClose: () => void; onDone: (words: string) => void }) {
+const first = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/**
+ * CLEAR-OWED (Muheez, 22 Dec): an admin clears what a missed day asks for, before anybody has sent anything. CLEAR-SOME
+ * (Muheez, 23 Dec): all of it, or only what they leave ticked; the rest stays owed.
+ */
+export function ClearOwedSheet({ name, items, own, onClose, onDone }: {
+  name: string; items: QueueItem[]; /** The admin's own part of that day, which another admin clears. */ own: QueueItem[]; onClose: () => void; onDone: (words: string) => void;
+}) {
   const space = useSpace();
+  const userId = useAuth().user?.id ?? null;
   const queryClient = useQueryClient();
+  const [off, setOff] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { member_id: member, day } = items[0]!;
+  const chosen = items.filter((i) => !off.includes(i.id));
+  const left = leftWords([...items.filter((i) => off.includes(i.id)), ...own], userId);
 
   async function clear() {
     setBusy(true);
     setError(null);
     try {
-      await clearMissedDay(space.id, member, day);
+      await clearMissedDay(space.id, member, day, off.length ? chosen.map((i) => i.id) : undefined);
       await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
-      onDone(`Cleared. Nothing more is owed for ${name}'s missed day on ${shortDay(day)}.`);
+      onDone(left ? `Cleared for ${shortDay(day)}: ${chosen.map((i) => owedWords(i, userId)).join(', ')}. ${left}` : `Cleared. Nothing more is owed for ${name}'s missed day on ${shortDay(day)}.`);
     } catch (err) {
       setError(clearErrorMessage(err));
       setBusy(false);
@@ -31,19 +42,27 @@ export function ClearOwedSheet({ name, items, onClose, onDone }: { name: string;
 
   return (
     <Sheet title={`Clear ${shortDay(day)} for ${name}?`} onClose={onClose} closeLabel="Not now">
-      <p className={s.itemLine}>This clears:</p>
-      <ul className={u.list}>
+      {items.length > 1 && <p className={s.itemLine}>Untick anything that should still be done.</p>}
+      <ul className={s.pickList} aria-label="What to clear">
         {items.map((i) => (
           <li key={i.id}>
-            {i.kind === 'donation' ? `${name}'s ${naira(i.amount_kobo ?? 0)} donation` : i.kind === 'buddy_note' ? `The buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : `${name}'s voice note`}
-            {i.status === 'submitted' ? ' (sent, so it’s confirmed)' : ''}
+            <label className={s.check}>
+              <input type="checkbox" checked={!off.includes(i.id)} disabled={busy}
+                onChange={(e) => { setError(null); setOff(e.target.checked ? off.filter((id) => id !== i.id) : [...off, i.id]); }} />
+              <span>{first(owedWords(i, userId))}</span>
+              <span className={s.muted}>{i.status === 'submitted' ? 'Sent, so it’s confirmed' : itemState(i) === 'overdue' ? 'Overdue' : `Due ${formatDateTimeIn(new Date(i.due_at), i.owner.time_zone)}`}</span>
+            </label>
           </li>
         ))}
       </ul>
-      <p className={s.itemLine}>Nobody has to send anything for that day, and they’re told it’s cleared. It still shows as a missed day.</p>
-      {error && <p className={s.errors} role="alert">{error}</p>}
-      <div className={u.action}>
-        <Button block disabled={busy} onClick={() => void clear()}>{busy ? 'Clearing…' : 'Clear it'}</Button>
+      <div className={s.pickFoot} data-foot>
+        {error && <p className={s.errors} role="alert">{error}</p>}
+        <Button block disabled={busy || chosen.length === 0} onClick={() => void clear()}>
+          {busy ? 'Clearing…' : items.length === 1 ? 'Clear it' : chosen.length === items.length ? `Clear all ${items.length}` : `Clear ${chosen.length} of ${items.length}`}
+        </Button>
+        <p className={s.itemLine} role="status">
+          {chosen.length === 0 ? 'Tick what to clear.' : left || 'Nobody has to send anything for that day, and they’re told it’s cleared. It still shows as a missed day.'}
+        </p>
       </div>
     </Sheet>
   );
