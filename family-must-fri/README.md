@@ -12,3 +12,6 @@ Someone at 80% or more with a MUST action still open. In the first two, each pai
 ![Plain and Settings](plain-and-settings.png)
 
 The nudge they get says: "… is checking on you. You have a MUST action left today."
+
+**4. When only your buddy has one left, their card says it and the line under the family goes (UX Auditor, 23 Dec)**
+![Only your buddy](buddy-only.jpg)
