@@ -5,7 +5,7 @@ import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
-import { initials } from '../../lib/families';
+import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
   MAX_PAUSE_DAYS, MIN_REASON, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
@@ -75,7 +75,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: pause request`}>
       <div className={s.detailLabel}>{r.all_actions ? 'ALL ACTIONS' : 'SOME ACTIONS'}</div>
-      <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${r.family}` : ''}</p>
+      <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${familyName(r.family)}` : ''}</p>
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
@@ -137,7 +137,7 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: ${r.kind === 'delete' ? 'delete' : 'change'} request`}>
       <div className={s.detailLabel}>{r.kind === 'delete' ? 'DELETE AN ACTION' : 'CHANGE AN ACTION'}</div>
       <p className={s.detailTitle}>
-        {name} asks to {r.kind === 'delete' ? 'delete' : 'change'} “{r.before.title}”{r.family ? ` · ${r.family}` : ''}
+        {name} asks to {r.kind === 'delete' ? 'delete' : 'change'} “{r.before.title}”{r.family ? ` · ${familyName(r.family)}` : ''}
       </p>
       {r.goal && <p className={s.detailLine}>Goal: {r.goal}</p>}
       {r.kind === 'edit' && r.after ? (

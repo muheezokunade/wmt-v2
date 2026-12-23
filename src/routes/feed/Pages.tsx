@@ -25,6 +25,7 @@ import {
 import { PostMedia } from './PostMedia';
 import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
+import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
@@ -500,7 +501,7 @@ export function ModerationView({
                 {post.author}
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
-              {post.what === 'family' && <small>In the {post.family} family’s private chat</small>}
+              {post.what === 'family' && <small>In the {familyShortName(post.family ?? '')} family’s private chat</small>}
               {post.body && <p>{post.body}</p>}
               {post.voice && <VoiceNote from={post.author} seconds={post.seconds ?? 30} onPlay={() => void play(post.voice!).catch(() => setPlayError(post.id))} />}
               {playError === post.id && <p role="alert">That voice note won’t play right now. Try again.</p>}
@@ -540,7 +541,7 @@ export function ModerationView({
             {hidden.map((m) => (
               <article className={s.hiddenOwn} key={m.id}>
                 <strong>{m.author ?? 'Anonymous member'}</strong>
-                <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
+                <small>{m.what === 'family' ? `Message in the ${familyShortName(m.family ?? '')} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
                 <p>{m.body || 'Voice note'}</p>
                 {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
                   : <small>This is yours, so someone else has to decide.</small>}

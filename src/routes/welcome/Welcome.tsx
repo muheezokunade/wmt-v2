@@ -6,7 +6,7 @@ import { howTo, lengthLabel } from '../../lib/howto';
 import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
@@ -686,7 +686,7 @@ export function Component() {
   const familyCard = family.data ? (
     <section className={s.family} aria-label={familyTitle(family.data.name)}>
       <div className={s.familyLabel}>YOUR FAMILY</div>
-      <div className={s.familyName}>{family.data.name}</div>
+      <div className={s.familyName}>{familyName(family.data.name)}</div>
       <div className={s.grid}>
         {members.map((m) => (
           <div key={m.userId} className={s.person}>

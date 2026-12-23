@@ -8,6 +8,7 @@ import {
   adminName,
   createFamily,
   familyMessage,
+  familyName,
   familyTitle,
   removeFamilyMember,
   setBuddyPair,
@@ -161,7 +162,7 @@ function FamilyCard({
   return (
     <section className={s.lookCard} aria-label={familyTitle(family.name)}>
       <div className={s.sectionHead}>
-        <h2>{family.name}</h2>
+        <h2>{familyName(family.name)}</h2>
         <span className={s.muted}>{family.members.length} of 10</span>
       </div>
       {family.members.map((m) => (

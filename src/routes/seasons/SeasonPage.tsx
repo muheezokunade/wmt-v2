@@ -7,7 +7,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
 import { useShareCard } from '../../components/useShareCard';
-import { familyShortName, useMyFamily } from '../../lib/families';
+import { familyName, familyShortName, useMyFamily } from '../../lib/families';
 import {
   leaderboardKey,
   ordinal,
@@ -112,7 +112,7 @@ export function Component() {
             <ol className={s.list}>
               {st.families.map((f) => (
                 <li key={f.id}>
-                  <Row title={`${ordinal(f.place)} · ${f.name}`} subline={`${f.members} ${f.members === 1 ? 'member' : 'members'} · average per member`} value={`${f.avg_points}`} />
+                  <Row title={`${ordinal(f.place)} · ${familyName(f.name)}`} subline={`${f.members} ${f.members === 1 ? 'member' : 'members'} · average per member`} value={`${f.avg_points}`} />
                 </li>
               ))}
             </ol>
