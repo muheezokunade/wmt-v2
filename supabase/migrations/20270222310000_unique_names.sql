@@ -53,8 +53,21 @@ as $$
      and not exists (select 1 from private.profile_names n where n.user_id = p.id)
    order by p.created_at, p.id
    limit 1
+     -- An account being deleted or renamed this moment is passed over, so this never waits on it or points at it.
+     for share of p skip locked
   on conflict do nothing
 $$;
+
+-- Two changes that touch the same name wait for each other (a rename and a deletion, or two renames, of two people
+-- who share a name), so neither fails. Keys are taken in order, so two of these can't wait on each other.
+create function private.lock_names(p_a text, p_b text) returns void
+  language sql set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended('profile_name:' || k, 0))
+    from (select distinct k from unnest(array[p_a, p_b]) k where k is not null order by k) keys
+$$;
+
+revoke all on function private.lock_names(text, text) from public, anon, authenticated;
 
 revoke all on function private.pass_on_name(text, uuid) from public, anon, authenticated;
 
@@ -82,6 +95,7 @@ begin
     return new;
   end if;
 
+  perform private.lock_names(v_old, v_new);
   -- Let go of the old name (to the oldest other account that has it), then take the new one if nobody holds it.
   delete from private.profile_names where user_id = new.id returning key into v_released;
   perform private.pass_on_name(v_released, new.id);
@@ -117,6 +131,7 @@ as $$
 declare
   v_released text;
 begin
+  perform private.lock_names(private.name_key(old.first_name), null);
   delete from private.profile_names where user_id = old.id returning key into v_released;
   perform private.pass_on_name(coalesce(v_released, private.name_key(old.first_name)), old.id);
   return old;
