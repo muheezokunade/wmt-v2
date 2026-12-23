@@ -43,7 +43,8 @@ import { useUnreadCount } from '../../lib/inbox';
 
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the install card sits below the first screen, and
 // "I slept off" shows only on a missed day's card.
-const TickSheet = lazy(() => import('./TickSheet').then((m) => ({ default: m.TickSheet })));
+const tickSheet = () => import('./TickSheet').then((m) => ({ default: m.TickSheet }));
+const TickSheet = lazy(tickSheet);
 const SleptOffButton = lazy(() => import('../grace/SleptOffButton').then((m) => ({ default: m.SleptOffButton })));
 const InstallCard = lazy(() => import('../../app/InstallCard').then((m) => ({ default: m.InstallCard })));
 
@@ -140,6 +141,8 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
+  // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
+  useEffect(() => { if (later) void tickSheet().catch(() => undefined); }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
