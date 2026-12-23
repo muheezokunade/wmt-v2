@@ -182,6 +182,8 @@
   color: white;
   border: 1px solid #ffffff70;
 }
+/* HOME-STEADY: the event button's place, empty until the answer is in. */
+.place { visibility: hidden; }
 .footer {
   padding: 2rem clamp(1rem, 4vw, 3rem);
   text-align: center;

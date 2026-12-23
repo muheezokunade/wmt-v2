@@ -23,12 +23,15 @@ export async function fetchUpcomingEvents(limit = 3, send: typeof fetch = fetch)
     : [];
 }
 
+/** What useUpcoming gives until the answer is in: empty, like "none", but a page can tell them apart and keep the space. */
+export const NOT_YET: UpcomingEvent[] = [];
+
 /** Upcoming events, soonest first; empty while loading, offline, or when none is open. */
 export function useUpcoming(limit = 3) {
-  const [events, setEvents] = useState<UpcomingEvent[]>([]);
+  const [events, setEvents] = useState<UpcomingEvent[]>(NOT_YET);
   useEffect(() => {
     let live = true;
-    fetchUpcomingEvents(limit).then((list) => { if (live) setEvents(list); }).catch(() => undefined);
+    fetchUpcomingEvents(limit).then((list) => { if (live) setEvents(list); }).catch(() => { if (live) setEvents([]); });
     return () => { live = false; };
   }, [limit]);
   return events;

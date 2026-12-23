@@ -12,6 +12,9 @@ export const JOIN_NOW_URL = 'https://wemovetomorrow.com/2027';
 const EVENT_OVER = Date.parse('2026-12-30T23:00:00Z');
 /** Whether the Goal-Setting Night is still to come (to the end of 30 December in Lagos). After it, no page names it. */
 export const beforeLaunch = (now = Date.now()) => now < EVENT_OVER;
+/** The day sign-ups open, in Lagos. */
+const OPENING_DAY = Date.parse('2026-12-29T23:00:00Z');
+export const openingDayCame = (now = Date.now()) => now >= OPENING_DAY;
 /** What a Join button says while sign-ups are closed. */
 export const joinSoon = (now?: number) => (beforeLaunch(now) ? 'Opens 30 December' : 'Opening soon');
 /** The same inside a sentence: "Sign-ups open …". */
