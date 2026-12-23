@@ -1,4 +1,5 @@
 import { TabHeader, Tabs } from '../../components/ui';
+import { useGroupWord } from '../../app/space';
 import { SaveIcon } from '../../components/ui/icons';
 import type { ReactNode } from 'react';
 import { TabletColumn } from './TabletColumn';
@@ -21,11 +22,12 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
   initials?: string;
   children: ReactNode;
 }) {
+  const group = useGroupWord();
   return (
     <TabletColumn laptop>
       <TabHeader
         title="Community"
-        subline="Your family and all of WMT"
+        subline={`Your family and all of ${group}`}
         unread={unread}
         initials={initials}
         link={{ label: 'Saved posts', to: '/community/saved', icon: <SaveIcon /> }}

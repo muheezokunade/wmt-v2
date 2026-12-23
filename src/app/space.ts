@@ -9,3 +9,7 @@ export function useSpace(): MySpace {
   if (!space) throw new Error('useSpace() is only available inside the app (AppGate).');
   return space;
 }
+
+/** What to call the group in a sentence: "WMT", or another group by its own name. On a sample page, with no group, WMT. */
+export const groupWord = (space: Pick<MySpace, 'slug' | 'name'> | null) => (space && space.slug !== 'wmt' ? space.name : 'WMT');
+export const useGroupWord = () => groupWord(useContext(SpaceContext));
