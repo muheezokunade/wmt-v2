@@ -1,13 +1,13 @@
-import { lazy, Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useInactiveSpaces } from '../lib/deactivate';
 import { addressSlug } from '../lib/spaces';
 import { Waiting } from '../routes/auth/Waiting';
 import { RouteFocus } from './RouteFocus';
+import { NoLine, quietLazy } from './quietLazy';
 
-const InactiveMembership = lazy(() => import('../routes/auth/InactiveMembership').then((m) => ({ default: m.InactiveMembership })));
-const NotThisSpaceScreen = lazy(() => import('../routes/auth/Gate').then((m) => ({ default: m.NotThisSpace })));
-const NoSpace = lazy(() => import('../routes/auth/NoSpace').then((m) => ({ default: m.NoSpace })));
+const InactiveMembership = quietLazy(() => import('../routes/auth/InactiveMembership').then((m) => m.InactiveMembership), NoLine);
+const NotThisSpaceScreen = quietLazy(() => import('../routes/auth/Gate').then((m) => m.NotThisSpace), NoLine);
+const NoSpace = quietLazy(() => import('../routes/auth/NoSpace').then((m) => m.NoSpace), NoLine);
 
 /**
  * Signed in, but no group open here. Its own file, loaded only then (Today's size, #27, 23 Dec): a member in a
@@ -20,11 +20,7 @@ export function NoActiveSpace({ userId, elsewhere, onRefresh }: { userId: string
   if (inactive.isLoading) return <Waiting />;
   const away = inactive.data?.find((x) => !addressSlug() || x.slug === addressSlug());
   if (away && location.pathname === '/you/delete') return <main id="main"><RouteFocus /><Outlet /></main>;
-  if (away) return <Suspense fallback={<Waiting />}><InactiveMembership space={away} onRefresh={() => { onRefresh(); void inactive.refetch(); }} /></Suspense>;
-  return (
-    <Suspense fallback={<Waiting />}>
-      {addressSlug() ? <NotThisSpaceScreen elsewhere={elsewhere} /> : <NoSpace />}
-    </Suspense>
-  );
+  if (away) return <InactiveMembership space={away} onRefresh={() => { onRefresh(); void inactive.refetch(); }} />;
+  return addressSlug() ? <NotThisSpaceScreen elsewhere={elsewhere} /> : <NoSpace />;
 }
 
