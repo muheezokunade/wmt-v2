@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
-import type { MissKind, MissStatus } from './missed';
+import { naira, type MissKind, type MissStatus } from './missed';
+import { formatDateTimeIn } from './time';
 
 /** The admin missed-day queue (A-01; 07 C5, C21; canvas "Admin console · Missed days"). */
 export type QueueItem = {
@@ -78,21 +79,50 @@ export async function reviewItem(itemId: string, accept: boolean, note?: string)
   if (error) throw new Error(error.message);
 }
 
-/** CLEAR-OWED: everything one missed day still asks for, sent or not, except the admin's own. */
-export async function clearMissedDay(spaceId: string, memberId: string, day: string): Promise<{ cleared: number; kept_own: number }> {
-  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day });
+/** CLEAR-OWED: what one missed day still asks for, sent or not, except the admin's own. CLEAR-SOME: only `items`, when given. */
+export async function clearMissedDay(spaceId: string, memberId: string, day: string, items?: string[]): Promise<{ cleared: number; kept_own: number }> {
+  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day, ...(items ? { p_items: items } : {}) });
   if (error) throw new Error(error.message);
   return data as { cleared: number; kept_own: number };
 }
 
 /** What Clear would settle: not sent yet, or sent and waiting for an admin. Nobody clears their own. */
 export function clearable(items: QueueItem[], memberId: string, day: string, userId: string | null): QueueItem[] {
-  return items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted') && !isOwnItem(i, userId));
+  return unsettled(items, memberId, day).filter((i) => !isOwnItem(i, userId));
+}
+/** What the day still waits for, the admin's own part too. */
+export const unsettled = (items: QueueItem[], memberId: string, day: string): QueueItem[] =>
+  items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted'));
+
+/** "Halimah's voice note", "Halimah's ₦5,000 donation", "the buddy voice note from Zainab", or "your own voice note". */
+export function owedWords(i: QueueItem, userId: string | null): string {
+  if (isOwnItem(i, userId)) return i.kind === 'donation' ? `your own ${naira(i.amount_kobo ?? 0)} donation` : i.kind === 'buddy_note' ? 'your own buddy voice note' : 'your own voice note';
+  if (i.kind === 'buddy_note') return `the buddy voice note from ${i.owner.first_name ?? 'their buddy'}`;
+  return `${i.member.first_name ?? 'The member'}’s ${i.kind === 'donation' ? `${naira(i.amount_kobo ?? 0)} donation` : 'voice note'}`;
+}
+
+const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? ''));
+
+/**
+ * CLEAR-SOME: what a missed day still asks for once the rest is cleared, and whether ticking stays paused for it. It speaks
+ * only of that day: something else can pause ticking too. Empty when nothing is left.
+ */
+export function leftWords(left: QueueItem[], userId: string | null, now = Date.now()): string {
+  const owed = left.filter((i) => i.status === 'open');
+  const sent = left.filter((i) => i.status === 'submitted');
+  const late = owed.filter((i) => itemState(i, now) === 'overdue');
+  const who = [...new Set(late.map((i) => (isOwnItem(i, userId) ? 'you' : (i.owner.first_name ?? 'a member'))))];
+  return [
+    owed.length > 0 && `Still owed: ${listed(owed.map((i) => `${owedWords(i, userId)}${late.includes(i) ? '' : `, by ${formatDateTimeIn(new Date(i.due_at), i.owner.time_zone)}`}`))}.`,
+    late.length > 0 ? `Ticking stays paused for ${listed(who)} until ${late.length === 1 ? 'that’s' : 'those are'} done.` : owed.length > 0 && `${owed.length === 1 ? 'It pauses' : 'They pause'} ticking only if late.`,
+    sent.length > 0 && `Still to confirm: ${listed(sent.map((i) => owedWords(i, userId)))}.`,
+  ].filter(Boolean).join(' ');
 }
 
 export function clearErrorMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err ?? '');
   if (message.includes('nothing_owed')) return 'Nothing is owed for that day any more. Close this and look again.';
+  if (message.includes('wrong_items')) return 'That day has changed. Close this and look again.';
   if (message.includes('own_item')) return 'What’s left for that day is yours. Another admin clears it.';
   if (message.includes('not_allowed')) return 'Only the group’s owner and admins can do that.';
   if (message.includes('space_paused')) return 'This group is paused, so nothing can change until it’s back.';
