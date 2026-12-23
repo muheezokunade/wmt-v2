@@ -18,7 +18,8 @@ begin
     '/you/membership', 'payment-late:' || p_payment.id);
 exception when others then
   -- This runs inside the payment itself, and a notice must never undo one.
-  raise warning 'PAY-LATE: no notice for payment %: %', p_payment.id, sqlerrm;
+  -- The code only: an error's own words can carry a member's details into a log.
+  raise warning 'PAY-LATE: no notice for payment %: %', p_payment.id, sqlstate;
 end;
 $$;
 revoke all on function private.say_late_payment(public.payments, timestamptz) from public, anon, authenticated;
