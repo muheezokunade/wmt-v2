@@ -1,6 +1,6 @@
 {
-  "base": "https://84e25685.wmt-v2.pages.dev",
-  "at": "2026-12-23T17:01:59.579Z",
+  "base": "https://512a597a.wmt-v2.pages.dev",
+  "at": "2026-12-23T18:06:49.930Z",
   "rows": [
     {
       "who": "member",
@@ -83,8 +83,8 @@
         "POST rpc/people"
       ],
       "changed": [
-        "miss_items",
         "space_settings",
+        "miss_items",
         "rpc/slept_off_state"
       ],
       "native": [],
@@ -487,8 +487,8 @@
         "POST rpc/people"
       ],
       "changed": [
-        "miss_items",
         "space_settings",
+        "miss_items",
         "rpc/slept_off_state"
       ],
       "native": [],
