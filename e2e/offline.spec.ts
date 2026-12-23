@@ -22,12 +22,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const before = await heading.boundingBox();
 
     await context.setOffline(true);
-    const bar = page.getByText("You're offline. Ticks are saved on this phone and sent when you're back.");
+    // OFFLINE_ON=1, on a build with VITE_OFFLINE: the same bar also says how old the screen is (src/lib/offline/open/words.ts).
+    const bar = page.getByText(process.env.OFFLINE_ON === '1' ? /^You’re offline\. Last updated .+\.$/ : "You're offline. Ticks are saved on this phone and sent when you're back.");
     await expect(bar).toBeInViewport({ ratio: 1 });
     expect(await heading.boundingBox()).toEqual(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-    const box = (await bar.boundingBox())!;
+    const box = (await (process.env.OFFLINE_ON === '1' ? bar.locator('..') : bar).boundingBox())!; // There, the words are inside the bar.
     expect(Math.abs(box.y + box.height - tabs.y), 'it sits on the tab bar').toBeLessThanOrEqual(1);
     await page.evaluate(axe);
     expect(await page.evaluate(async () =>
