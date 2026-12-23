@@ -1,3 +1,4 @@
+import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -31,6 +32,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -288,6 +290,7 @@ export function TodayPreview() {
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
     } satisfies SleptOffDay);
+    seedMissedDay(qc, SPACE.id, params); // MISSED-DAY-PAGE
     // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.
     const asked = /\/slept-off\/(\d{4}-\d{2}-\d{2})/.exec(window.location.pathname)?.[1];
     if (asked && asked !== missedDay) qc.setQueryData(sleptOffDayKey(SPACE.id, asked), null);

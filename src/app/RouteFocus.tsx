@@ -27,6 +27,8 @@ export function RouteFocus() {
     let frame = 0;
     const started = performance.now();
     const focusHeading = () => {
+      // Back to a list that has already put focus on the row they opened (Missed days): leave it there.
+      if (document.activeElement?.hasAttribute('data-back-here')) return;
       const heading = document.querySelector<HTMLElement>('main h1, h1');
       if (heading) {
         if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');

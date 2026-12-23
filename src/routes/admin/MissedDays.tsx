@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Button, LoadError, Row, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
 import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
@@ -10,8 +10,9 @@ import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
 import { ClearOwedSheet } from './ClearOwedSheet';
-import { MissItemDetail } from './MissItemDetail';
-import { KIND, scored, shortDay } from './missedWords';
+import { MissItemDetail, SeeDay } from './MissItemDetail';
+import { useMissedDays } from '../../lib/undoMissed';
+import { KIND, scored, shortDay, WHY } from './missedWords';
 import s from './Admin.module.css';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -25,6 +26,14 @@ type Filter = 'to_confirm' | 'all' | 'reflection_note' | 'buddy_note' | 'donatio
 
 // #27, 12 Dec (Reviewer): grouped by member and missed day, most urgent first, 20 groups a page.
 const PAGE = 20;
+
+/**
+ * MISSED-DAY-PAGE: an admin goes through several people one after the other, so Back brings the same list back: the filter,
+ * how much of it was shown, how far down they were, and focus on the "See what happened" they opened. Kept in memory, never
+ * in the address, and only for Back: opened afresh, the list starts afresh.
+ */
+type Place = { space: string; chosen: Filter | null; pages: number; listAt: number; opened?: { from: string; at: number } | undefined };
+let kept: Place | null = null;
 
 const clock = (at: string, tz: string) => formatDateTimeIn(new Date(at), tz);
 const mmss = (sec: number | null) => (sec === null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
@@ -58,8 +67,14 @@ export function Component() {
   const space = useSpace();
   const userId = useAuth().user?.id ?? null;
   const queue = useMissedQueue(space.id);
-  const [chosen, setChosen] = useState<Filter | null>(null);
-  const [pages, setPages] = useState(1);
+  // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
+  const missedDays = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin').data?.missed;
+  const reasons = useMemo(() => new Map((missedDays ?? []).map((d) => [`${d.member.id}:${d.day}`, d.reason ?? null])), [missedDays]);
+  const whyOf = (i: QueueItem) => reasons.get(`${i.member_id}:${i.day}`) ?? null;
+  const arrived = useNavigationType();
+  const [back] = useState(() => (arrived === 'POP' && kept?.space === space.id ? kept : null));
+  const [chosen, setChosen] = useState<Filter | null>(back?.chosen ?? null);
+  const [pages, setPages] = useState(back?.pages ?? 1);
   const [notice, setNotice] = useState<string | null>(null);
   // After Clear, the page goes to the line that says what was cleared. A closing sheet gives focus back to the button that
   // opened it, far down the list, so this comes after that.
@@ -77,7 +92,7 @@ export function Component() {
   const navigate = useNavigate();
   const location = useLocation();
   const selected = (location.state as { item?: string } | null)?.item;
-  const place = useRef(0);
+  const place = useRef(back?.listAt ?? 0);
   const detail = useRef<HTMLElement>(null);
   const now = Date.now();
 
@@ -110,6 +125,20 @@ export function Component() {
     if (openId) detail.current?.scrollIntoView?.({ block: 'start' });
     else if (place.current) window.scrollTo(0, place.current);
   }, [openId]);
+  useEffect(() => { kept = { space: space.id, chosen, pages, listAt: place.current }; }, [space.id, chosen, pages]);
+  // After the effect above, and once the rows are there: the queue may have to be read again.
+  const returned = useRef(false);
+  const ready = Boolean(queue.data);
+  useEffect(() => {
+    if (returned.current || !ready || !back?.opened) return;
+    returned.current = true;
+    window.scrollTo?.(0, back.opened.at);
+    column.current?.querySelector<HTMLElement>('[data-back-here]')?.focus({ preventScroll: true });
+  }, [ready, back]);
+  const see = (from: string) => ({
+    back: back?.opened?.from === from,
+    onOpen: () => { kept = { space: space.id, chosen, pages, listAt: place.current, opened: { from, at: window.scrollY } }; },
+  });
 
   if (space.role !== 'owner' && space.role !== 'admin') {
     return (
@@ -205,6 +234,7 @@ export function Component() {
             {visible.map((g) => {
               // CLEAR-OWED: all of that day's, whichever filter is on.
               const owed = clearable(items, g.items[0]!.member_id, g.day, userId);
+              const why = whyOf(g.items[0]!);
               return (<section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
                 <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
@@ -213,7 +243,7 @@ export function Component() {
                   <span className={s.itemBody}>
                     <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      Missed {shortDay(g.day)}{scored(g.pct)} · {plural(g.items.length, 'item')}
+                      Missed {shortDay(g.day)}{scored(g.pct)}{why ? `: ${WHY[why]}` : ''} · {plural(g.items.length, 'item').replace(' ', '\u00a0')}
                     </span>
                   </span>
                 </h2>
@@ -222,6 +252,7 @@ export function Component() {
                     Clear
                   </button>
                 )}
+                <div className={s.seeRow}><SeeDay member={g.items[0]!.member_id} name={g.name} day={g.day} {...see(g.key)} /></div>
                 {g.items.map((i) => {
                   const b = badge(i, now);
                   const body = (
@@ -256,7 +287,7 @@ export function Component() {
           {current && (
             <section ref={detail} className={s.detail} aria-label="Item to confirm">
               <div className={s.toList}><TextButton onClick={() => void navigate(-1)}><BackIcon size={18} />Back to the list</TextButton></div>
-              <MissItemDetail key={current.id} item={current} userId={userId} onDone={done} />
+              <MissItemDetail key={current.id} item={current} why={whyOf(current)} see={see(`item ${current.id}`)} userId={userId} onDone={done} />
             </section>
           )}
         </div>

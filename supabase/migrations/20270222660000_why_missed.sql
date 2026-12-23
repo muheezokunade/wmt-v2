@@ -1,0 +1,131 @@
+-- WHY-MISSED and MISSED-DAY-PAGE (#27, 23 Dec). A day at exactly 80% with a MUST left open closed as missed, and nobody
+-- could tell why. Two things:
+-- 1. The admins' list of missed days (missed_days_for_admin, which checks for an owner or admin first) carries the reason
+--    the close decided (private.missed_reason): only the word, overdue, must or under.
+-- 2. missed_day_page: one missed day in full, what was left, what was done and when. For the member's own day, or for an
+--    owner or admin of that group and a member's missed day. It is the page's only source.
+
+-- Patched in place, so what other updates changed in it stays. If the text isn't as expected, this stops.
+do $$
+declare
+  c_admin constant text := $o$'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed,$o$;
+  def text := pg_get_functiondef('public.missed_days_for_admin(uuid)'::regprocedure);
+begin
+  if length(def) - length(replace(def, c_admin, '')) <> length(c_admin) then raise exception 'WHY-MISSED: missed_days_for_admin has changed; update this migration'; end if;
+  execute replace(def, c_admin, c_admin || $n$ 'reason', private.missed_reason(r),$n$);
+end $$;
+
+-- Null, and nothing else, whenever there is nothing to show: not missed, not in this group, no such day, or not yours to
+-- see. So the answer tells nobody which it was.
+create function public.missed_day_page(p_space uuid, p_day date, p_member uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.current_user_id();
+  v_user uuid := coalesce(p_member, v_me);
+  v_own boolean := v_user = v_me;
+  r public.day_results;
+  v_was public.day_results;
+  v_standard integer;
+  v_lock timestamptz;
+  v_tasks jsonb;
+  v_rows integer;
+  v_total integer;
+  v_done integer;
+  v_pct integer;
+  v_must_left boolean;
+  v_reason text;
+  v_page jsonb;
+begin
+  -- Who is asking, before anything is read.
+  if v_me is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  if v_own then
+    if not private.is_member(p_space) then return null; end if;
+  elsif not private.has_role(p_space, '{owner,admin}')
+     or not exists (select 1 from public.memberships m
+                     where m.space_id = p_space and m.user_id = v_user and m.status in ('active', 'deactivated')) then
+    return null;
+  end if;
+
+  select * into r from public.day_results d where d.space_id = p_space and d.user_id = v_user and d.day = p_day;
+  -- A day pardoned or undone since was missed too: the member can still see it. An admin sees only days that are missed.
+  if r.status is null or not (r.status = 'missed' or (v_own and r.status = 'pardoned')) then return null; end if;
+
+  v_standard := coalesce((select s.daily_standard_pct from public.space_settings s where s.space_id = p_space), 80);
+  -- When ticking closed for that day: the end of I slept off if it was used, else the lock the day had.
+  v_lock := coalesce(
+    (select max(u.open_until) from public.slept_off_uses u where u.space_id = p_space and u.user_id = v_user and u.day = p_day),
+    least((select m.lock_at from private.day_lock_marks m where m.space_id = p_space and m.user_id = v_user and m.day = p_day),
+          (select q.lock_due from private.day_close_queue q where q.space_id = p_space and q.user_id = v_user and q.day = p_day)),
+    private.lock_at(p_space, v_user, p_day));
+
+  -- The actions as they were that day, never from the ticks: an action set aside after it was ticked still has its tick.
+  -- For an admin: excused days that began or ended after the close change what is set aside, so if the number of actions
+  -- isn't what the close counted, none that excused days could have set aside are shown.
+  select count(*) into v_rows from private.tasks_on(p_space, v_user, p_day);
+  with t as (
+    select k.id, k.title, k.must, k.anchor, k.at_time, k.builtin, d.ticked_at, d.synced_at, coalesce(d.done, false) as done,
+           -- Saved, but after ticking had closed and with no I slept off open.
+           coalesce(d.done, false) and d.ticked_at >= v_lock as after_close
+      from private.tasks_on(p_space, v_user, p_day) k
+      left join public.task_days d on d.task_id = k.id and d.day = p_day
+     where v_own or v_rows = r.tasks_total or not k.excused
+  ), c as (
+    -- It didn't count only if the close counted fewer than are ticked.
+    select t.*, t.after_close and (select count(*) from t x where x.done) > r.tasks_done as late from t
+  )
+  select count(*), count(*) filter (where c.done and not c.late),
+         coalesce(bool_or(c.must and (c.late or not c.done)), false),
+         coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+           'title', c.title, 'must', c.must, 'anchor', c.anchor, 'at_time', to_char(c.at_time, 'HH24:MI'), 'builtin', c.builtin,
+           'state', case when c.late then 'late' when c.done then 'done' else 'left' end,
+           'ticked_at', case when c.done then c.ticked_at end,
+           'saved_at', case when c.done and c.synced_at > c.ticked_at + interval '5 minutes' then c.synced_at end))
+           order by c.ticked_at, c.title), '[]'::jsonb)
+    into v_total, v_done, v_must_left, v_tasks
+    from c;
+  v_pct := case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end;
+
+  -- Why: as the close decided it, whatever has happened to the day since.
+  v_was := r;
+  v_was.status := 'missed';
+  v_reason := private.missed_reason(v_was);
+  -- An admin is never told of a reason the rows don't show.
+  if not v_own and (v_total, v_done) is distinct from (r.tasks_total::integer, r.tasks_done::integer) and v_reason <> 'overdue'
+     and not (v_reason = 'must' and v_must_left) then
+    v_reason := case when v_pct < v_standard then 'under' end;
+  end if;
+
+  v_page := jsonb_build_object(
+    'day', p_day, 'own', v_own, 'status', r.status, 'reason', v_reason, 'done', v_done, 'total', v_total, 'pct', v_pct,
+    'standard_pct', v_standard, 'lock_at', v_lock, 'time_zone', private.member_time_zone(p_space, v_user), 'tasks', v_tasks,
+    -- What was overdue when the day closed, by the rule that blocked it.
+    'overdue', case when v_reason = 'overdue' then (
+      select coalesce(jsonb_agg(jsonb_build_object('kind', case when s.id is not null then 'membership_fee' else o.kind::text end, 'day', o.day,
+                                                   'to', case when o.kind = 'buddy_note' then p.first_name end) order by o.due_at, o.id), '[]'::jsonb)
+        from private.overdue_items(p_space, v_user, private.lock_at(p_space, v_user, p_day)) o
+        left join public.subscriptions s on s.id = o.id
+        left join public.profiles p on p.id = o.member_id) else '[]'::jsonb end);
+
+  if v_own then
+    -- Only ever in the member's own answer: what was set aside and why, excused days, and what they still owe.
+    return v_page || jsonb_build_object(
+      'undone', exists (select 1 from public.missed_day_undos m where m.space_id = p_space and m.user_id = v_user and m.day = p_day),
+      'excused', private.is_excused(v_user, p_day),
+      'set_aside', (select coalesce(jsonb_agg(jsonb_build_object('title', a ->> 'title', 'why', a ->> 'why')), '[]'::jsonb)
+                      from jsonb_array_elements(private.set_aside_on(p_space, v_user, p_day)) a),
+      'owed', (select jsonb_build_object('id', i.id, 'kind', i.kind) from public.miss_items i
+                where i.space_id = p_space and i.owner_id = v_user and i.member_id = v_user and i.day = p_day and i.status = 'open'
+                order by i.kind <> 'reflection_note' limit 1));
+  end if;
+
+  -- An admin looked at a member's day: who, whose and which day. Never which actions.
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values (p_space, v_me, 'missed_day.opened', 'day_results', v_user, jsonb_build_object('day', p_day));
+  return v_page || jsonb_build_object('first_name', (select p.first_name from public.profiles p where p.id = v_user));
+end $$;
+revoke all on function public.missed_day_page(uuid, date, uuid) from public, anon;
+grant execute on function public.missed_day_page(uuid, date, uuid) to authenticated;

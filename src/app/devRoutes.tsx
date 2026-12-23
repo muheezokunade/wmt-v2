@@ -69,6 +69,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
     children: [
       { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
+      { path: 'missed/:day', lazy: () => import('../routes/missed/MissedDay') }, // MISSED-DAY-PAGE
       { path: 'slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
       // D-18: Close your day with past entries.
@@ -86,6 +87,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { path: 'missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') }, // MISSED-DAY-PAGE
       { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
