@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
@@ -115,6 +115,15 @@ function ShareRow({ icon, title, children }: { icon: keyof typeof SHARE_ICONS; t
   );
 }
 
+/**
+ * Actions start tomorrow (DEC-29), so the first goals belong to tomorrow's month: tomorrow in the member's own time zone,
+ * not UTC (audit, 6 Dec).
+ */
+function firstMonth(timeZone = 'Africa/Lagos'): string {
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(Date.now() + 86_400_000));
+  return `${tomorrow.slice(0, 7)}-01`;
+}
+
 export function Component() {
   const params = useParams();
   const reading = params.step === 'manifesto';
@@ -165,6 +174,18 @@ export function Component() {
     }
   }, [onboarding.data]);
 
+  // Step 4 needs the goals she already has (going back and on again saves none twice). Asked for while she chooses, so the
+  // tap doesn't wait for it. Saving a goal, here or in "Write my own", marks every ['goals'] read as old.
+  const goalMonth = firstMonth(profile.data?.time_zone);
+  const haveGoals = useMemo(() => ({
+    queryKey: ['goals', 'titles', space.id, userId ?? 'none', goalMonth],
+    queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonth),
+    staleTime: 5 * 60_000,
+  }), [space.id, userId, goalMonth]);
+  useEffect(() => {
+    if (step === 4 && userId && profile.data) void queryClient.prefetchQuery({ ...haveGoals, retry: false });
+  }, [step, userId, profile.data, haveGoals, queryClient]);
+
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
@@ -180,8 +201,17 @@ export function Component() {
     try {
       await action();
       if (userId) {
-        await queryClient.invalidateQueries({ queryKey: onboardingKey(space.id, userId) });
-        await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
+        const key = onboardingKey(space.id, userId);
+        // FIRST-MINUTES (#27, 23 Dec): what was just saved is known here, so go on now and read it back behind her. Waiting
+        // for both reads, one after the other, was most of the 3 s each step took on a 3G line.
+        if (next) {
+          await queryClient.cancelQueries({ queryKey: key });
+          queryClient.setQueryData(key, (o: Onboarding | null | undefined) => ({
+            completed_at: null, ...o, step: Math.max(o?.step ?? 1, next), focus, blockers,
+          }));
+        }
+        void queryClient.invalidateQueries({ queryKey: key });
+        void queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       }
       if (next) go(next);
     } catch (err) {
@@ -347,10 +377,6 @@ export function Component() {
 
   if (step === 4) {
     const chosen = plan ?? suggestPlan(focus);
-    // Actions start tomorrow (DEC-29): the goal belongs to tomorrow's month.
-    // Audit (6 Dec): tomorrow in the member's own time zone, not UTC.
-    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
-    const month = `${tomorrow.slice(0, 7)}-01`;
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
@@ -392,10 +418,15 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
-              const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
-              for (const key of chosen) {
-                const a = STARTER_PLAN.find((p) => p.key === key);
-                if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
+              const have = new Set(await queryClient.fetchQuery(haveGoals));
+              try {
+                for (const key of chosen) {
+                  const a = STARTER_PLAN.find((p) => p.key === key);
+                  if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month: goalMonth });
+                }
+              } finally {
+                // Pressed again after one failed: ask what was saved. Its answer may have been lost, not the goal.
+                queryClient.removeQueries({ queryKey: haveGoals.queryKey });
               }
               await saveOnboarding(space.id, 5);
               await queryClient.invalidateQueries({ queryKey: ['goals'] });

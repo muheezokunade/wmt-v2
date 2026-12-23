@@ -240,6 +240,48 @@ describe('First 10 days (D-11)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).not.toContain('Walk every day');
   });
 
+  // FIRST-MINUTES (#27, 23 Dec): on a 3G line every Continue took 2.5 to 3 s, most of it waiting to read back what it had just saved.
+  it('goes on as soon as a step is saved, without waiting to read it back', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/2', { step: 2, focus: [], blockers: [], completed_at: null });
+    await screen.findByRole('heading', { name: /really like to make progress/ });
+    const read = vi.fn(() => new Promise<never>(() => {}));
+    for (const key of [onb.onboardingKey(TEST_SPACE.id, TEST_USER.id), you.profileKey(TEST_USER.id)]) {
+      view.queryClient.getQueryCache().find({ queryKey: key })!.options.queryFn = read;
+    }
+    await user.click(screen.getByRole('button', { name: "Qur'an" }));
+    await user.click(screen.getByRole('button', { name: 'That’s me' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+    // What was saved is known here already, and is still read afresh behind her.
+    expect(view.queryClient.getQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))).toMatchObject({ step: 3, focus: ['quran'] });
+    expect(view.queryClient.getQueryState(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.isInvalidated).toBe(true);
+  });
+
+  it('going back and on again never takes her step back', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/2', { step: 5, focus: ['quran'], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: 'That’s me' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+    expect(view.queryClient.getQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))).toMatchObject({ step: 5 });
+  });
+
+  it('step 4 looks for goals she already has before the tap, and again after a save that failed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(goals.saveGoal).mockResolvedValueOnce('g1').mockRejectedValueOnce(new Error('Failed to fetch'));
+    open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    const next = await screen.findByRole('button', { name: 'Looks good' });
+    await waitFor(() => expect(goals.myGoalTitles).toHaveBeenCalledTimes(1));
+    await user.click(next);
+    await screen.findByRole('alert');
+    expect(goals.myGoalTitles).toHaveBeenCalledTimes(1);
+    // The second may have been saved with its answer lost: ask, don't guess.
+    vi.mocked(goals.myGoalTitles).mockResolvedValueOnce(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title));
+    await user.click(next);
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
+    expect(goals.myGoalTitles).toHaveBeenCalledTimes(2);
+    expect(new Set(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).size).toBe(3);
+  });
+
   it('step 5: the covenant needs the box ticked', async () => {
     const user = userEvent.setup();
     open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });

@@ -20,24 +20,26 @@ export function welcomeProgress(o: Onboarding | null | undefined): { done: numbe
 
 export const onboardingKey = (spaceId: string, userId: string) => ['onboarding', spaceId, userId] as const;
 
+/** The same read for the hook below and for NoSpace, which asks for it as she joins. */
+export const onboardingRead = (spaceId: string, userId: string | null) => ({
+  queryKey: onboardingKey(spaceId, userId ?? 'none'),
+  queryFn: async () => {
+    const { data, error } = await supabase()
+      .from('onboarding')
+      // '*' and not a column list: from_old_app only exists once its migration is on the database,
+      // and a build a migration ahead of the database must still load.
+      .select('*')
+      .eq('space_id', spaceId)
+      .eq('user_id', userId as string)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as Onboarding | null) ?? null;
+  },
+});
+
 /** null: not started yet. */
 export function useOnboarding(spaceId: string, userId: string | null) {
-  return useQuery({
-    queryKey: onboardingKey(spaceId, userId ?? 'none'),
-    enabled: Boolean(userId),
-    queryFn: async () => {
-      const { data, error } = await supabase()
-        .from('onboarding')
-        // '*' and not a column list: from_old_app only exists once its migration is on the database,
-        // and a build a migration ahead of the database must still load.
-        .select('*')
-        .eq('space_id', spaceId)
-        .eq('user_id', userId as string)
-        .maybeSingle();
-      if (error) throw error;
-      return (data as Onboarding | null) ?? null;
-    },
-  });
+  return useQuery({ ...onboardingRead(spaceId, userId), enabled: Boolean(userId) });
 }
 
 export type FamilyConsent = {

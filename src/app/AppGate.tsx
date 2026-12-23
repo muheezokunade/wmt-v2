@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, type ComponentProps } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useInactiveSpaces } from '../lib/deactivate';
+import { readJoinIntent } from '../lib/joinDirect';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { retrySlowReads } from '../lib/slowReads';
@@ -49,11 +50,13 @@ export function AppGate() {
   // TODAY-FAST: opened on Today, one read brings all of this. Ask for it separately only once that has answered.
   const started = useTodayStart(auth.user?.id ?? null);
   const userId = started ? (auth.user?.id ?? null) : null;
+  const [joining] = useState(() => Boolean(readJoinIntent()));
   const spaces = useMySpaces(userId);
   const profile = useProfile(userId);
   useLookPrayers(profile.data);
   const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
-  const inactive = useInactiveSpaces(userId, Boolean(spaces.data) && !space);
+  // On her way in from the Join page she most likely has no group yet: ask both at once, not one after the other.
+  const inactive = useInactiveSpaces(userId, (Boolean(spaces.data) || joining) && !space);
   const onboarding = useOnboarding(space?.id ?? 'none', space ? userId : null);
 
   useEffect(() => {
