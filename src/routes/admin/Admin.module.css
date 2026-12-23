@@ -75,7 +75,10 @@
    page, so beside the details the columns printed on top of each other). */
 .members { container: members / inline-size; }
 .membersList { container: members-list / inline-size; }
-@container members (min-width: 1060px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 360px; } }
+/* The list is the wide side and the details a 320px column, once the page column has 960px: from 1280 with the admin
+   menu (the console's column stops at 1,032px, so the old 1,060 never came, #27 23 Dec). The list then has 580px or
+   more, which is where its table columns show. */
+@container members (min-width: 960px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 320px; } }
 /* Family, time zone and email: all of it, on as many lines as it needs. */
 @media (min-width: 1024px) {
   .membersSplit .detail .memberWho > * { min-width: 0; }
@@ -91,7 +94,7 @@
 .memberRow > .itemLine, .memberRow > .memberPct { display: none; }
 .memberPct { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .memberRow > .badge + .badge { display: none; }
-@container members-list (min-width: 640px) {
+@container members-list (min-width: 580px) {
   .memberRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 64px minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
   .memberHead { display: grid; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
   .memberRow > .itemLine, .memberRow > .memberPct, .memberRow > .badge + .badge { display: block; }

@@ -91,7 +91,7 @@ describe('Close your day (D-04)', () => {
       expect(screen.getByText('Answer at least one question to close your day.')).toBeTruthy();
       await user.type(screen.getByLabelText('One thing you are grateful for'), '   ');
       expect(button.hasAttribute('disabled')).toBe(true);
-      await user.click(screen.getByRole('radio', { name: 'Rough' }));
+      await user.click(screen.getByRole('radio', { name: 'Hard' }));
       expect(button.hasAttribute('disabled')).toBe(false);
       expect(screen.queryByText('Answer at least one question to close your day.')).toBeNull();
       await user.click(button);
