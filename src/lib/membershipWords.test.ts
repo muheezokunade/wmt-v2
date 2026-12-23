@@ -22,6 +22,12 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
       .toBe('FREE FOR NOW | Free for you until 15 January 2027. After that it is ₦3,000 a month to stay. You are never charged unless you choose to pay.');
   });
+  it('REFUND-TOLD: when it was refunded in full, says so rather than that it is due', () => {
+    expect(said(has({ status: 'past_due', current_period_end: '2026-12-22T10:00:00Z', grace_ends_at: '2026-12-27T10:00:00Z', refunded_kobo: 5000000 })))
+      .toBe('PAYMENT DUE | Your ₦50,000 was refunded. To keep ticking, pay by 27 December 2026.');
+    expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z', refunded_kobo: 500000 })))
+      .toBe('OVERDUE | Your ₦5,000 was refunded. You can’t tick until you pay. Your history stays safe either way.');
+  });
   it('when a payment is late: what was due, by when, and what stops', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z' })))
       .toBe('PAYMENT DUE | Your ₦5,000 was due on 21 December 2026. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');

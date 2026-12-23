@@ -41,6 +41,7 @@ import { adminCountsKey } from '../../lib/adminPages';
  * INVITE-1: /dev/you/invite (?zero, ?off, ?nocode) and /dev/you/invites-admin (?zero).
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
+ * REFUND-TOLD: /dev/you/membership?refunded (their only payment refunded in full).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  * SPACES-EXIT: /dev/you?groups (in two groups: the name at the top switches); /dev/you/settings lists and leaves them.
  * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
@@ -107,7 +108,13 @@ export function YouPreview() {
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(
       membershipKey(SPACE.id, USER.id),
-      params.has('renewal')
+      params.has('refunded')
+        ? {
+            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(0), next_charge_at: inDays(1), grace_ends_at: inDays(5), refunded_kobo: 500000 },
+            plan, card: null,
+            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: inDays(-2), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001', status: 'reversed' }],
+          }
+        : params.has('renewal')
         ? {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
             plan, card: null, payments: [],

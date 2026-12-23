@@ -414,6 +414,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
+                      {p.status === 'reversed' && <span className={own.twice}>Refunded</span>}
                       {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin will refund this one.</span>}
                     </summary>
                     <dl>
