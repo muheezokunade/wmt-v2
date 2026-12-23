@@ -29,6 +29,7 @@ jobs:
           ref: ${{ matrix.ref }}
           persist-credentials: false
       - run: mkdir -p scripts && cp -r /tmp/probe/late-parts scripts/
+      - run: git fetch -q --depth 1 origin c1-late-parts && git checkout FETCH_HEAD -- e2e/late-files.iphone.spec.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -37,13 +38,13 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: npx vite build --manifest
         env: { VITE_LOOKS: 'true', VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_ANON_KEY: 'local-anon' }
-      - run: node scripts/late-parts/probe.mjs webkit
-      - name: The spec itself, on an iPhone's size
-        if: always()
+      - name: The specs, on an iPhone's size
         run: |
           cat > pw.safari.config.ts <<'TS'
           import { defineConfig, devices } from '@playwright/test';
           import base from './playwright.config';
           export default defineConfig({ ...base, retries: 0, workers: 2, reporter: [['list']], projects: [{ name: 'iphone', use: { ...devices['iPhone 13'] } }], webServer: { command: 'npx vite preview --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: false } });
           TS
-          LOOKS_ON=1 npx playwright test -c pw.safari.config.ts e2e/late-parts.spec.ts
+          LOOKS_ON=1 npx playwright test -c pw.safari.config.ts e2e/late-files.iphone.spec.ts e2e/late-parts.spec.ts --repeat-each=3
+      - if: always()
+        run: node scripts/late-parts/probe.mjs webkit
