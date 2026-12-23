@@ -12,7 +12,7 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
+import { buildMyDataZip, isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { UseMyLocation } from '../../components/UseMyLocation';
@@ -117,22 +117,24 @@ export function Component() {
   }
 
   /** Saves a field she has just left. Nothing is switched off meanwhile: that would swallow the tap that left it. */
-  async function autosave(at: string, action: () => Promise<void>) {
+  async function autosave(at: string, action: () => Promise<void>, refused?: (error: unknown) => Note | undefined) {
     if (!userId) return;
     setNote(at);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       setNote(at, { text: 'Saved' });
-    } catch {
-      setNote(at, { text: 'Not saved. Check your connection.', bad: true, retry: () => void autosave(at, action) });
+    } catch (error) {
+      setNote(at, refused?.(error) ?? { text: 'Not saved. Check your connection.', bad: true, retry: () => void autosave(at, action, refused) });
     }
   }
   function leaveName() {
     const name = firstName.trim();
-    if (!loaded || name === savedName) return;
-    if (!name) { setFirstName(savedName); return; }
-    void autosave('name', () => updateProfile(userId as string, { first_name: name }));
+    // Back to the saved name: nothing to save, and a "taken" from before no longer applies.
+    if (!loaded || name === savedName) { if (loaded && notes.name?.bad) setNote('name'); return; }
+    if (!name) { setFirstName(savedName); setNote('name'); return; }
+    // UNIQUE-NAMES: a taken name keeps what she typed, says so under the box, and she can change it and leave again.
+    void autosave('name', () => updateProfile(userId as string, { first_name: name }), (error) => (isNameTaken(error) ? { text: NAME_TAKEN, bad: true } : undefined));
   }
   /** City and country are one answer: saved once she leaves the pair, not between the two. */
   function leavePlace(e: FocusEvent<HTMLElement>) {
@@ -169,7 +171,7 @@ export function Component() {
   ); };
   /** Under the box: beside the label it doesn't fit on a phone. */
   const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
-    <p className={s.error} role="alert">
+    <p id={'unsaved-' + at} className={s.error} role="alert">
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
     </p>
@@ -262,7 +264,8 @@ export function Component() {
                 </label>
                 {tick('name')}
               </div>
-              <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName} />
+              <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName}
+                aria-invalid={notes.name?.bad ? true : undefined} aria-describedby={notes.name?.bad ? 'unsaved-name' : undefined} />
               {unsaved('name')}
             </form>
             <span className={s.label}>Brother or sister</span>

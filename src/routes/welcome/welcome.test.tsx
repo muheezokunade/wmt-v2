@@ -114,6 +114,26 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
   });
 
+  it('UNIQUE-NAMES: step 1 says a taken name under the box, stays on the step, and goes on with another', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken'));
+    const name = (await screen.findByLabelText('What should we call you?')) as HTMLInputElement;
+    await user.type(name, 'Amina');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('That name is taken. Please choose another, for example by adding your surname.');
+    expect(name.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(name.value).toBe('Amina');
+    expect(view.router.state.location.pathname).toBe('/welcome/1');
+    expect(onb.saveOnboarding).not.toHaveBeenCalled();
+    await user.type(name, ' Bello');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Amina Bello', null, false));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
   it('step 1 offers this phone\'s time zone and saves it (WELCOME)', async () => {
     const user = userEvent.setup();
     device.zone = 'Europe/London';
