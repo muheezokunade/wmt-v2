@@ -438,8 +438,8 @@ export function Component() {
             <h3 id="privacy-h">Your family</h3>
             <p className={s.help}>
               {sharing
-                ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
-                : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
+                ? 'Your family sees your daily %, and if you’re paused or go quiet, as you agreed when you joined. They don’t see your goals or actions.'
+                : "Your family sees your daily %, and if you’re paused or go quiet. They don’t see your goals or actions."}{' '}
               {/* FAMILY-MUST: they see the number left beside the %, never which one. */}
               When you’re at 80% or more with a MUST action still open, they also see how many are left, never which.{' '}
               To leave your family, ask an admin.

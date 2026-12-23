@@ -343,6 +343,8 @@ describe('First 10 days (D-11)', () => {
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
       { ...PROFILE, first_name: 'Amina', gender: 'sister', family_visibility_at: '2027-01-02T09:00:00Z' });
     expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    // What they agree to is what the family's screens show.
+    expect(document.body.textContent).toMatch(/They don’t see: your goals or actions\./);
     await user.click(screen.getByRole('button', { name: 'I agree, my family can see my day' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
   });
