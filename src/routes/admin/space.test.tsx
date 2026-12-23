@@ -205,7 +205,7 @@ describe('SPACES-EXIT: closing the group', () => {
   it('isn’t there for WMT', async () => {
     answers({ ...base, slug: 'wmt' });
     open();
-    await screen.findByText('2 of 30 joined');
+    await screen.findByText(/^2 of 30 joined/); // Claude 7's rows add "· no end date" (c4-sunday join)
     expect(screen.queryByRole('button', { name: 'Close this group' })).toBeNull();
   });
 });
