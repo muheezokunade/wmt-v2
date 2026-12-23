@@ -6,6 +6,7 @@ import { Logo } from '../../components/Logo';
 import { Button } from '../../components/ui';
 import site from '../website/Website.module.css';
 import { WebsitePage } from '../website/WebsitePage';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { catalogueKey, SEPARATE, useBag, useStore, type Catalogue, type ProductType } from '../../lib/store';
 import s from './Store.module.css';
 
@@ -54,15 +55,18 @@ export function WithCatalogue({ title, children }: { title: string; children: (c
 }
 
 function Shut({ loading }: { loading: boolean }) {
+  const { closed } = useJoinOpen();
   useEffect(() => { document.title = 'Store · WMT'; }, []);
   return (
     <WebsitePage>
       {loading ? <p role="status">Loading the store…</p> : (
         <>
           <h1>The store isn’t open yet</h1>
+          {/* While sign-ups are closed, a Join button here ("Opens 30 December") reads as the store's own date. */}
+          {closed && <p>Sign-ups for WMT 2027 open {joinWhen()}.</p>}
           <div className={site.stack}>
-            <JoinLink className={site.button} />
-            <Link className={site.ghost} to="/">Back to home</Link>
+            {!closed && <JoinLink className={site.button} />}
+            <Link className={closed ? site.button : site.ghost} to="/">Back to home</Link>
           </div>
         </>
       )}
