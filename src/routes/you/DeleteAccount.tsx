@@ -118,7 +118,6 @@ export function Component() {
             <input
               id="confirm-delete"
               className={s.input}
-              placeholder="DELETE"
               autoComplete="off"
               autoCapitalize="characters"
               value={typed}

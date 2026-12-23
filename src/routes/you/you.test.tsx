@@ -263,6 +263,8 @@ describe('Delete my account (G-10)', () => {
     ]);
     const button = screen.getByRole('button', { name: 'Delete my account' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    // Empty until they type: a grey DELETE in it looked filled in already (UX Auditor).
+    expect(screen.getByLabelText('Type DELETE to confirm').getAttribute('placeholder')).toBeNull();
     await user.type(screen.getByLabelText('Type DELETE to confirm'), 'delete');
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.clear(screen.getByLabelText('Type DELETE to confirm'));
