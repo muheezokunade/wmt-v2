@@ -31,7 +31,7 @@ describe('UX-ADMIN: the admin pages', () => {
   it('puts only what can be counted under "Needs you"', () => {
     const counts = { reports: 0, missed: 3, extensions: 5, pauses: 1, changes: 2, problems: null, shop: 4 };
     expect(needsYou(counts, ADMIN).rows.map((r) => [r.label, r.count])).toEqual([
-      ['Reported posts', 0], ['Voice notes and proofs to confirm', 3], ['Pauses and action changes', 3], ['Members with no family', 0],
+      ['Reported posts and messages', 0], ['Voice notes and proofs to confirm', 3], ['Pauses and action changes', 3], ['Members with no family', 0],
     ]);
     expect(needsYou(counts, ADMIN).complete).toBe(false);
     expect(needsYou(counts, { ...ADMIN, shop: true }).rows.at(-1)).toEqual({ to: '/admin/shop', label: 'Shop requests', count: 4 });
@@ -80,7 +80,7 @@ describe('UX-ADMIN: the admin home', () => {
     open(counts, members);
     const needs = await screen.findByRole('region', { name: 'Needs you' });
     expect(within(needs).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Reported posts1', '/community/moderation'], ['Voice notes and proofs to confirm2', '/admin/missed-days'], ['Members with no family2', '/admin/families']]);
+      ['Reported posts and messages1', '/community/moderation'], ['Voice notes and proofs to confirm2', '/admin/missed-days'], ['Members with no family2', '/admin/families']]);
     expect(screen.getByText('1 in a family with no buddy · everyone’s week and membership')).toBeTruthy();
   });
 

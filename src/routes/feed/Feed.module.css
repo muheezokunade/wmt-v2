@@ -324,3 +324,14 @@ article.block p { margin: 0; }
   :global([data-laptop]) .frame { aspect-ratio: auto; height: 420px; }
   .season { max-width: calc(640px + 2 * var(--page-x)); }
 }
+
+/* HIDE: what an admin just hid, with Undo in its place; and a hidden post as its author sees it. */
+.gone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; flex: 1; padding: 8px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); color: var(--ink); }
+.gone p, .hiddenOwn p { margin: 0; }
+.ask { margin: 0 0 14px; }
+.gone [role='alert'] { flex: 1 0 100%; }
+.hiddenOwn { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); color: var(--ink); }
+.hiddenOwn p { color: var(--ink-soft); white-space: pre-wrap; }
+.hiddenList { display: grid; gap: 12px; margin-top: 8px; }
+.hiddenList h2 { margin: 0; font-size: 1.125rem; line-height: 1.5rem; }
+.goneComment { padding: 0 var(--page-x); }
