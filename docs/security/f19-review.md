@@ -32,6 +32,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 |---|---|---|---|
 | `admin_mark_membership_paid` | p_space; the target is active there, row locked | owner | OK |
 | `cancel_membership` | `is_member` | own subscription | OK |
+| `my_double_payments` | own rows only | read only: ids of the caller's own payments flagged as paid twice | OK |
 | `my_free_days` | own rows only; null for anyone not an active member | read only: the caller's own free days before their first check-in | OK |
 | `decide_extension` | from the row | owner | OK (an owner can decide their own request) |
 | `nudge_family_member` | `shares_family` only | none | R3 |
@@ -86,7 +87,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |
 | `leave_space` | `is_member`; the row is locked, and it's refused if the date shown has changed | self; never the owner, or their only group | OK (SPACES-EXIT) |
-| `close_space`, `reopen_space` | p_space, row locked; WMT is refused | owner; one WMT paused stays WMT's to open | OK (SPACES-EXIT) |
+| `close_space`, `reopen_space` | p_space, row locked; WMT is refused | owner; closing needs the second sign-in step (F17), opening again doesn't; one WMT paused stays WMT's to open | OK (SPACES-EXIT) |
 
 Helpers:
 

@@ -67,6 +67,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
   }
   const cant = l?.why === 'owner' ? 'You run this group, so you can’t leave it.'
     : l?.why === 'only_group' ? 'This is your only open group, so you can’t leave it.'
+    : l?.why === 'leaving_other' ? 'You’re already leaving your other group, so you can’t leave this one too.'
     : l?.why === 'payment_in_progress' ? 'A payment for this group is still going through. Wait for it to finish, then leave.'
     : l?.why === 'already' ? `You’re already leaving${l.until ? `. You’re in until ${day(l.until, l.trial)}` : ''}. Nothing more is charged.`
     : l?.why === 'cancel_first' ? `To leave ${group.name}, cancel your membership. ${here ? '' : `Open ${group.name} first, then go to You › Membership. `}It’s free, and you stay in until the end of what you’ve paid for.` : null;
