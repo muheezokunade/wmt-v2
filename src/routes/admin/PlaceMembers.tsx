@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, Sheet } from '../../components/ui';
 import { adminName, createFamily, familyMessage, familyTitle, type Family, type FamilyMember } from '../../lib/families';
-import { FAMILY_SIZE, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, waiting, type Who } from '../../lib/placeTogether';
+import { FAMILY_SIZE, mixed, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, waiting, type Who } from '../../lib/placeTogether';
 import s from './Admin.module.css';
 
 const NEW = 'new';
@@ -52,6 +52,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
   const count = (g: Who) => waiting(members, g).length;
   const unnamed = into === NEW && name.trim().length < 2;
   const over = chosen.length - room;
+  const both = mixed(members.filter((m) => chosen.includes(m.userId)));
 
   async function reload(): Promise<Data | undefined> {
     await Promise.all([
@@ -142,6 +143,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
           <div className={s.pickFoot}>
             {problem && <p className={s.errors} role="alert">{problem}</p>}
             {over > 0 && <p className={s.hint} role="status">{family ? familyTitle(family.name) : 'A family'} has room for {room}. Untick {over} to go on.</p>}
+            {both && <p className={s.hint} role="status">You’ve chosen {both}.</p>}
             <Button block disabled={busy || chosen.length === 0 || unnamed || over > 0} onClick={() => void place()}>
               {step ?? (chosen.length === 0 ? 'Choose who to place' : unnamed ? 'Name the new family' : `Place ${people(chosen.length)} in ${family ? familyTitle(family.name) : familyTitle(name)}`)}
             </Button>

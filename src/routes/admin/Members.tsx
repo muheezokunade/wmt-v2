@@ -27,6 +27,7 @@ import {
   familyMessage,
   familyTitle,
   initials,
+  pairsEnded,
   setBuddyPair,
   useFamiliesAdmin,
 } from "../../lib/families";
@@ -378,6 +379,8 @@ function MemberDetail({
       await onChanged();
       setNotice(done);
     } catch (err) {
+      // Another admin was here first: show the buddies as they are now.
+      if (err instanceof Error && err.message.includes("pair_changed")) await onChanged();
       setError(familyMessage(err));
     } finally {
       setBusy(false);
@@ -543,7 +546,7 @@ function MemberDetail({
                   disabled={busy || !buddy}
                   onClick={() =>
                     void run(async () => {
-                      await setBuddyPair(family.id, m.user_id, buddy);
+                      await setBuddyPair(family.id, m.user_id, buddy, 'buddy', pairsEnded(family, m.user_id, buddy));
                       setBuddy("");
                     }, "Buddy changed.")
                   }
