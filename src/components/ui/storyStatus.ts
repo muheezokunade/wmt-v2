@@ -11,8 +11,10 @@ export const STORY_WORD: Record<StoryStatus, string> = {
  * there's no % for today (no actions yet), missed when the day closed as missed. FAMILY-PCT: the family
  * always sees each member's %, consent or not, so there's no "private" any more.
  */
-export function storyStatus({ pct, target, quietDays = 0, quietAfter = 2, missed = false, paused = false }: {
+export function storyStatus({ pct, target, quietDays = 0, quietAfter = 2, missed = false, paused = false, mustLeft = 0 }: {
   pct: number | null | undefined; target: number; quietDays?: number | null; quietAfter?: number; missed?: boolean;
+  /** FAMILY-MUST: a MUST action still open makes the day missed, so not on track whatever the %. */
+  mustLeft?: number | null;
   /** PAUSE-REQUEST: on a full pause the family sees "on pause" (never why, or a partial pause). */
   paused?: boolean;
 }): StoryStatus {
@@ -20,5 +22,5 @@ export function storyStatus({ pct, target, quietDays = 0, quietAfter = 2, missed
   if (missed) return 'missed';
   if ((quietDays ?? 0) >= quietAfter) return 'quiet';
   if (pct === null || pct === undefined) return 'none';
-  return pct >= target ? 'onTrack' : 'behind';
+  return pct >= target && !mustLeft ? 'onTrack' : 'behind';
 }

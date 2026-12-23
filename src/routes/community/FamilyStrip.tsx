@@ -6,7 +6,9 @@ import s from './FamilyStrip.module.css';
 
 /** Today's status of one member, the same rule on the feed, in the Family tab and on Today: the group's own daily standard. */
 export const statusOf = (stat: FamilySpaceData['members'][number] | undefined, me: boolean, standard = 80) =>
-  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused) });
+  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
+    // FAMILY-MUST: a MUST action still open would miss the day, so it isn't on track.
+    mustLeft: me ? 0 : stat?.must_left });
 
 /** How many of the family are on track today. */
 export const onTrackCount = (family: Family, live: FamilySpaceData | null | undefined, user: string | null, standard?: number) =>

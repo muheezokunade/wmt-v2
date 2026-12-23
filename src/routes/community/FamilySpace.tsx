@@ -33,6 +33,7 @@ import { useMyInitials, useProfile } from '../../lib/you';
 import { useUnreadCount } from '../../lib/inbox';
 import { CommunityHead } from './CommunityHead';
 import { onTrackCount, statusOf } from './FamilyStrip';
+import { mustLeftWords } from '../../lib/today';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
@@ -107,7 +108,9 @@ export function FamilyPanel() {
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
   const note = owedNote(owed.data ?? [], buddy?.userId);
-  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
+  // FAMILY-MUST: someone at 80% or more with a MUST action still open comes next, while there's time to reach them.
+  const left = (id: string) => (id === me || stats.get(id)?.paused ? null : mustLeftWords(stats.get(id)?.must_left));
+  const rank = (id: string) => (id === note?.member_id ? -Infinity : left(id) ? -1000 : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
   const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? null;
@@ -178,6 +181,7 @@ export function FamilyPanel() {
             const st = stats.get(m.userId);
             const missed = note?.member_id === m.userId ? note : null;
             const status = missed ? 'missed' : statusOf(st, isMe, standard);
+            const mustLeft = missed ? null : left(m.userId);
             return (
               <li key={m.userId} className={s.person}>
                 <span aria-hidden="true"><StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" showName={false} /></span>
@@ -188,10 +192,13 @@ export function FamilyPanel() {
                     {buddy?.userId === m.userId && <span className={`${s.tag} ${s.buddy}`}>Your buddy</span>}
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
+                    : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
                     : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>
+                ) : mustLeft ? (
+                  <Button disabled={busy} aria-label={`Nudge ${name}`} onClick={() => void nudge(m.userId)}>Nudge</Button>
                 ) : status === 'quiet' ? (
                   <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
                 ) : typeof st?.pct === 'number' && status !== 'paused' && (
