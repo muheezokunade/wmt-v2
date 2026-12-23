@@ -141,21 +141,13 @@ export function missMessage(error: unknown): string {
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
 
-/** "9:00am today", "9:00am tomorrow", "11:00pm Sat 13 Mar": the deadline on the member's own clock, always with its day (M-27). */
+/** "9:00am", "11:00pm Sat 13 Mar": the deadline on the member's own clock. */
 export function dueText(dueAt: string, timeZone: string, now = Date.now()): string {
   const at = new Date(dueAt);
   const clock = formatTimeIn(at, timeZone);
-  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
-  const due = day(at.getTime());
-  return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
-}
-
-/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. */
-function missedWhen(day: string, timeZone: string, now: number): string {
-  const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
-  const at = Date.parse(day);
-  if (at >= today - 86_400_000) return 'yesterday';
-  return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
+  if (at.getTime() - now < 20 * 60 * 60 * 1000) return clock;
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
+  return `${clock} ${day}`;
 }
 
 const pronoun = (g: Gender) => pronouns(g).object;
@@ -191,11 +183,11 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   if (item.kind === 'buddy_note') {
     return overdue
       ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
-      : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+      : { text: `${name} missed yesterday. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
   }
   return overdue
     ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
-    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+    : { text: `You missed yesterday. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 
 /** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */

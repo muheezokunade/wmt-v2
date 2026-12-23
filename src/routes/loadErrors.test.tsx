@@ -49,7 +49,6 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/goals/week', what: 'your week', never: [] },
   { path: '/goals/review/2026-12-01', what: 'your month', never: [] },
   { path: '/community', what: 'the posts', never: [] },
-  { path: '/community', what: 'your family', never: [/no ticks/, /on track/] },
   { path: '/community?tab=seasons', what: 'the seasons', never: [] },
   { path: '/community?tab=voices', what: 'the voice notes', never: [/No voice notes yet/] },
   { path: '/community/seasons/s1', what: 'this season', never: [] },

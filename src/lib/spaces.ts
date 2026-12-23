@@ -20,8 +20,6 @@ export type JoinFailure =
   | 'space_full'
   | 'space_plan_ended'
   | 'removed'
-  /** DEACTIVATE: an admin brings them back, not a link. */
-  | 'deactivated'
   /** The request never reached the server. */
   | 'network'
   /** The server answered with an error we have no words for. */
@@ -36,7 +34,7 @@ export class JoinError extends Error {
   }
 }
 
-const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'space_full', 'space_plan_ended', 'removed', 'deactivated'];
+const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'space_full', 'space_plan_ended', 'removed'];
 
 /**
  * supabase-js reports a request that never reached the server with status 0 and the browser's

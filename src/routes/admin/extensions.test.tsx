@@ -32,10 +32,6 @@ describe('Ask for more time (D-20)', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask for more time' }));
     const send = screen.getByRole('button', { name: 'Send request' });
     expect((send as HTMLButtonElement).disabled).toBe(true);
-    // WHATS-THIS (Dec-35): who decides, from today's rule (Dec-52).
-    await user.click(screen.getByRole('button', { name: 'About Why do you need more time?' }));
-    expect(screen.getByRole('dialog', { name: 'Why do you need more time?' }).textContent).toMatch(/Only the owner decides, and if they agree, they pick the new date/);
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
     await user.type(screen.getByLabelText('Why do you need more time?'), 'My card was replaced');
     vi.mocked(extensions.requestExtension).mockImplementation(async () => {
       view.queryClient.setQueryData(extensions.myExtensionKey('s1'), request({ kind: 'renewal', deadline: inDays(3) }));

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Button } from '../../components/ui';
-import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
+import { Button, VoiceNotePlayer } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
 import { communityMedia } from '../../lib/files';
 import type { CommunityAttachment } from '../../lib/community';

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Logo } from '../../components/Logo';
-import { Button, FieldError, FieldHelp, Toggle, skyEnd, useThemed } from '../../components/ui';
+import { Button, FieldError, Toggle, skyEnd, useThemed } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { naira } from '../../lib/membership';
 import { rememberSpace } from '../../lib/spaces';
@@ -102,10 +102,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         {step === 0 && (
           <>
             {titled('Name your group', 'It’s yours to run: your people, your rules. You can change the name later.')}
-            <div className={s.helpRow}>
-              <FieldHelp label={<label className={`${s.label} ${s.inHelp}`} htmlFor={`${id}-name`}>Group name</label>}
-                help="What your members see for your group. Up to 60 letters. You can change it later." />
-            </div>
+            <label className={s.label} htmlFor={`${id}-name`}>Group name</label>
             <p id={`${id}-name-h`} className={s.hint}>For example, Abuja Sisters</p>
             <input id={`${id}-name`} className={s.input} value={name} maxLength={60} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-name-h ${id}-name-e` : `${id}-name-h`}
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void next(); }} />
@@ -115,25 +112,20 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         {step === 1 && (
           <>
             {titled('Set the rules', 'These are how WMT runs. Change what doesn’t suit you.')}
-            <Pills label="A day counts when this much is done" value={rules.daily_standard_pct} options={STANDARDS.map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })}
-              help="A member's day is on track when at least this share of their day is ticked before it closes. Below it, the day is missed." />
-            <Pills label="The day closes at" value={rules.lock_time} options={LOCK_TIMES} onPick={(v) => set({ lock_time: v })}
-              help="After this time, a day can't be ticked any more, and it counts as it stands." />
+            <Pills label="A day counts when this much is done" value={rules.daily_standard_pct} options={STANDARDS.map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })} />
+            <Pills label="The day closes at" value={rules.lock_time} options={LOCK_TIMES} onPick={(v) => set({ lock_time: v })} />
             <div className={s.group}>
-              <FieldHelp label={<h2 className={s.inHelp}>After a missed day</h2>}
-                help="What a member owes after a missed day, by 9am: their own 5-minute voice note on what happened, and a 2-minute note from their buddy. Turn off what you don't want." />
+              <h2>After a missed day</h2>
               <Toggle title="A voice note" subline="5 minutes on what happened, by 9am" checked={rules.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
               <Toggle title="A note from their buddy" subline="2 minutes, by 9am" checked={rules.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
             </div>
-            <Pills label="Leave days each month" value={rules.leave_credits_per_month} options={[0, 1, 2].map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })}
-              help="Days a member can book off each month, before the day. On a leave day their tasks pause and their streak is safe." />
+            <Pills label="Leave days each month" value={rules.leave_credits_per_month} options={[0, 1, 2].map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
           </>
         )}
         {step === 2 && (
           <>
             {titled('Set the price', 'What each member pays a month.')}
-            <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setProblem(null); }}
-              help="Free, or a price each member pays a month in naira. A paid group stays free until WMT approves the price, so nobody is charged by surprise." />
+            <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setProblem(null); }} />
             {paid && (
               <>
                 <label className={s.label} htmlFor={`${id}-price`}>Price a month (₦)</label>
@@ -149,8 +141,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         {step === 3 && (
           <>
             {titled('Invite your people', 'You’ll get a link to share as soon as your group is made.')}
-            <Pills label="How many people can use the link" value={uses} options={SIZES.map((n) => [n, String(n)])} onPick={setUses}
-              help="Your first invite link works for this many people. Once they've joined, it stops working." />
+            <Pills label="How many people can use the link" value={uses} options={SIZES.map((n) => [n, String(n)])} onPick={setUses} />
             <dl className={s.sums}>
               <div><dt>Name</dt><dd>{tidy}</dd></div>
               <div><dt>A day counts at</dt><dd>{rules.daily_standard_pct}%, by {LOCK_TIMES.find(([t]) => t === rules.lock_time)?.[1].toLowerCase()}</dd></div>

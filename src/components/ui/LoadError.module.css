@@ -8,15 +8,3 @@
   border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
-/* B-01: one slim line, for a part of a page that still works. */
-.strip {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap;
-  margin: 12px 0; padding: 4px 4px 4px 14px; border-radius: var(--look-card-radius, var(--radius-button));
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
-}
-.stripText { margin: 0; min-width: 0; font-size: var(--fs-small); line-height: 1.25rem; color: var(--ink); }
-.stripButton { min-height: 44px; padding: 0 10px; font-size: var(--fs-small); font-weight: 600; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .strip {
-  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
-  box-shadow: inset 0 0 0 1px var(--look-card-border);
-}

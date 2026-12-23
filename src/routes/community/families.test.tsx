@@ -44,11 +44,13 @@ describe('Family space (D-07)', () => {
   it('shows all ten members, me first, and my buddy', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
-    expect(await screen.findByRole('heading', { name: 'Ihsan family · today' })).toBeTruthy();
-    const people = within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem');
+    expect(await screen.findByRole('heading', { name: 'Ihsan family' })).toBeTruthy();
+    expect(screen.getByText('10 members · your buddy is Zainab')).toBeTruthy();
+    const people = screen.getAllByRole('listitem');
     expect(people).toHaveLength(10);
     expect(people[0]?.textContent).toContain('You');
-    expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
+    expect(screen.getByText('Your buddy')).toBeTruthy();
+    expect(screen.getByText('Family target 80%')).toBeTruthy();
   });
 
   it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
@@ -69,15 +71,13 @@ describe('Family space (D-07)', () => {
       { id: 'p1', author_id: null, kind: 'prompt', body: 'Thursday check-in: how is your week going?', created_at: '2027-03-11T07:00:00Z' },
       { id: 'p2', author_id: others[0]!.userId, kind: 'text', body: 'Alhamdulillah, a good week', created_at: '2027-03-11T08:00:00Z' },
     ]);
-    expect(await screen.findByText('74% this week. The family target is 80%.')).toBeTruthy();
-    expect(screen.getByText('1 of 10')).toBeTruthy();
+    expect(await screen.findByText('74')).toBeTruthy();
     expect(screen.getByText('100%')).toBeTruthy();
-    // Whoever has gone quiet is first, with the button to act.
-    expect(within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem')[0]?.textContent).toContain('Quiet for 2 days');
-    await user.click(screen.getByRole('button', { name: `Check in with ${others[0]!.firstName}` }));
+    expect(screen.getByText(/hasn.t ticked anything for 2 days/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Nudge' }));
     expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
-    expect(await screen.findByText('Sent. They get a notification.')).toBeTruthy();
-    expect(screen.getByText('WMT check-in')).toBeTruthy();
+    expect(await screen.findByText('Nudge sent. They get a notification.')).toBeTruthy();
+    expect(screen.getByText(/^WMT check-in · /)).toBeTruthy();
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -104,10 +104,10 @@ describe('Family space (D-07)', () => {
       { id: 't1', author_id: 'o1', kind: 'text', body: 'Salaam', created_at: '2026-12-03T08:00:00Z', voice_file_id: null, voice: null },
       { id: 't2', author_id: null, kind: 'prompt', body: 'Check-in', created_at: '2026-12-10T07:00:00Z', voice_file_id: null, voice: null },
     ]);
-    expect(await screen.findByRole('heading', { name: 'Test family · today' })).toBeTruthy();
-    expect(screen.getByText('0 of 3')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Test family' })).toBeTruthy();
+    expect(screen.getByText('3 members')).toBeTruthy();
     expect(screen.queryByText('Your buddy')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Check in with Umar' })).toBeTruthy();
+    expect(screen.getByText(/Umar/, { selector: 'strong' })).toBeTruthy();
     expect(screen.getByText('Salaam')).toBeTruthy();
   });
 
@@ -131,73 +131,10 @@ describe('Family space (D-07)', () => {
     expect(screen.getByRole('button', { name: 'Record a voice note' })).toBeTruthy();
   });
 
-  it('puts my buddy first when they missed a day, with the voice note I owe; the count and the words are the feed’s own', async () => {
-    const zainab = 'u3';
-    const seed = (view: ReturnType<typeof renderApp>, items: object[]) => {
-      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
-      view.queryClient.setQueryData(['miss-items', TEST_SPACE.id, TEST_USER.id], items);
-      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
-        id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
-        members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: false, pct: m.userId === zainab ? 100 : 40, quiet_days: i === 1 ? 3 : 0 })),
-      });
-    };
-    const note = { id: 'note-1', kind: 'buddy_note', status: 'open', member_id: zainab, owner_id: TEST_USER.id, day: new Intl.DateTimeFormat('en-CA').format(Date.now() - 86_400_000), due_at: new Date().toISOString() };
-    const view = renderApp('/community?tab=family');
-    seed(view, [note]);
-    const button = await screen.findByRole('link', { name: 'Voice note for Zainab' });
-    expect(button.getAttribute('href')).toBe('/today/item/note-1');
-    const people = within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem');
-    expect(people[0]?.textContent).toContain('Missed yesterday');
-    expect(people[1]?.textContent).toContain('Quiet for 3 days');
-    expect(people[2]?.textContent).toContain('Not yet');
-    // Zainab is on track today, whatever happened yesterday.
-    expect(screen.getByText('1 of 10')).toBeTruthy();
-    view.unmount();
-    const feed = renderApp('/community');
-    seed(feed, [note]);
-    expect((await screen.findByText('Zainab')).closest('a')?.textContent).toBe('ZAZainab, missed');
-    feed.unmount();
-    // Someone who isn't my buddy never shows as missed, and a note already sent is done.
-    const others = renderApp('/community?tab=family');
-    seed(others, [{ ...note, member_id: 'u5' }, { ...note, status: 'submitted' }]);
-    expect(await screen.findByText('1 of 10')).toBeTruthy();
-    expect(screen.queryByText(/Missed/)).toBeNull();
-  });
-
-  it('says so when the family’s day can’t load, on the feed and in the tab, and never "no ticks yet"', async () => {
-    for (const path of ['/community', '/community?tab=family']) {
-      const view = renderApp(path);
-      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
-      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), null);
-      expect(await screen.findByText("We couldn't load your family. Check your connection and try again."), path).toBeTruthy();
-      expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
-      expect(screen.queryByText(/no ticks|not yet|on track/i), path).toBeNull();
-      // In the tab, the names and the chat don't wait for the day.
-      if (path.includes('family')) {
-        expect(within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem')).toHaveLength(10);
-        expect(screen.getByRole('heading', { name: 'Family chat' })).toBeTruthy();
-      }
-      view.unmount();
-    }
-  });
-
-  it('COMMUNITY-LOOK, M-37: the Family tab is the family itself, and with none yet it says so there', async () => {
-    const view = renderApp('/community?tab=family');
-    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
-    expect(await screen.findByRole('heading', { name: 'Ihsan family · today' })).toBeTruthy();
-    view.unmount();
-    const none = renderApp('/community?tab=family');
-    none.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
-    expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Open your family' })).toBeNull();
-  });
-
   it('tells a member without a family that one is coming', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
     expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
-    // "See all families" is an admin's page.
-    expect(screen.queryByRole('link', { name: 'See all families' })).toBeNull();
   });
 
   it('QA-1g: tells an owner or admin without a family where every family is', async () => {
@@ -205,9 +142,11 @@ describe('Family space (D-07)', () => {
       const view = renderApp('/community/family', { spaces: [{ ...TEST_SPACE, role }] });
       view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
       expect((await screen.findByText(/You're not in a family/)).textContent)
-        .toBe("You're not in a family.");
-      expect(screen.getByRole('link', { name: 'See all families' }).getAttribute('href')).toBe('/admin/families');
+        .toBe("You're not in a family. Admins can see every family in Admin › Families.");
+      expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
+      // The sky ends under the words, so the skyline is never behind them.
+      expect(screen.getByText(/You're not in a family/).closest('[data-sky-end]')).toBeTruthy();
       view.unmount();
     }
   });

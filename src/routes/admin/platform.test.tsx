@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { planWords, type PlatformSpace } from '../../lib/platform';
+import type { PlatformSpace } from '../../lib/platform';
 import { flushTicks, queueTick } from '../../lib/ticks';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -40,7 +40,7 @@ describe('MT-05: who sees the console', () => {
   it('closed: says so', async () => {
     answers(null);
     open();
-    expect(await screen.findByText(/^All groups isn’t switched on yet\.$/)).toBeTruthy();
+    expect(await screen.findByText(/isn’t open yet/)).toBeTruthy();
     expect(said('platform_spaces')).toEqual([]);
   });
 });
@@ -57,7 +57,7 @@ describe('MT-05: what it does', () => {
     expect(said('platform_pause_space')).toEqual([]);
     await userEvent.type(form.getByRole('textbox'), ' A report ');
     await userEvent.click(form.getByRole('button', { name: 'Pause it' }));
-    expect(await screen.findByText('Paused')).toBeTruthy();
+    expect(await screen.findByText('PAUSED')).toBeTruthy();
     expect(said('platform_pause_space')).toEqual([{ p_space: 'one', p_reason: 'A report' }]);
     expect(screen.getByRole('button', { name: 'Open it again: Sample one' })).toBeTruthy();
   });
@@ -74,28 +74,6 @@ describe('MT-05: what it does', () => {
     await userEvent.click(form.getByRole('button', { name: 'Approve the price' }));
     expect((await form.findByRole('alert')).textContent).toMatch(/already been answered/);
     expect(said('platform_charging')).toEqual([{ p_space: 'two', p_reason: 'Fine', p_allow: true }]);
-  });
-});
-
-describe('N-129: All groups in words', () => {
-  it('says plan codes in words', () => {
-    expect(planWords('exempt')).toBe('No charge (WMT’s own)');
-    expect(planWords('starter · trialing')).toBe('Starter plan, on trial');
-    expect(planWords('growth · past_due')).toBe('Growth plan, payment late');
-  });
-  it('puts a group asking for a price first, flags one with no owner, and links the summary to it', async () => {
-    answers([
-      space('s1', { name: 'Calm Circle', owner: { first_name: 'Sample', email: 'sample@example.test' } }),
-      space('s2', { name: 'Nobody Circle', owner: null }),
-      space('s3', { name: 'Asking Circle', charging: 'waiting', asked_fee_kobo: 300_000 }),
-    ]);
-    open();
-    const items = await screen.findAllByRole('listitem');
-    expect(items.map((li) => li.querySelector('h2')?.textContent)).toEqual(['Asking Circle', 'Nobody Circle', 'Calm Circle']);
-    expect(within(items[0]!).getByText('Asking for a price')).toBeTruthy();
-    expect(within(items[1]!).getByText('No owner: nobody is in charge of this group')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '1 asking for a price' }).getAttribute('href')).toBe('#group-s3');
-    expect(within(items[2]!).getByText('Free to join')).toBeTruthy();
   });
 });
 

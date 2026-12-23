@@ -71,13 +71,11 @@
   gap: 10px;
 }
 
-/* UX-GROW (Qur'an home, N-68): the circle's members in one row of five; more scroll sideways. */
 .circles {
-  display: grid;
-  /* Five across on a phone; with more people or bigger text the rest go on the next row, so nobody is off the side. */
-  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  display: flex;
   align-items: start;
-  gap: 12px 4px;
+  gap: 12px;
+  flex-wrap: wrap;
   margin: 4px 0;
   padding: 0;
   list-style: none;
@@ -87,13 +85,13 @@
   display: grid;
   justify-items: center;
   gap: 4px;
-  min-width: 0;
+  width: 60px;
   text-align: center;
 }
 
 .memberFace {
-  width: 3rem;
-  height: 3rem;
+  width: 54px;
+  height: 54px;
   display: grid;
   place-items: center;
   border: 2px solid var(--line);
@@ -102,18 +100,7 @@
   font-weight: 750;
 }
 
-.tookPart { border-color: var(--teal); color: var(--teal); }
-.memberName { font-size: var(--fs-small); font-weight: 600; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.member .muted { font-size: 0.75rem; }
-.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.together { display: grid; gap: 6px; margin: 16px 0 8px; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--label-money) 9%, var(--surface)); }
-.togetherLabel { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-money); }
-.togetherGoal { margin: 0; font-size: var(--fs-row); font-weight: 600; color: var(--ink); }
-.togetherProgress { display: flex; align-items: center; gap: 12px; }
-.togetherTrack { flex: 1; height: 4px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
-.togetherTrack > span { display: block; height: 100%; background: var(--teal); }
-.togetherCount { font-size: var(--fs-meta); font-weight: 600; white-space: nowrap; }
-.badge { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger); color: var(--look-primary-ink, #fff); font-size: 0.75rem; font-weight: 700; }
+.tookPart { border-color: var(--accent); }
 
 @media (min-width: 390px) {
   .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -195,7 +182,11 @@
 
 
 
-/* UX-GROW (Qur'an home board): the circle is a plain card, like Memorising. */
+/* The circle's card is tinted, as in the pictures. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .block.lookCircle {
+  background: linear-gradient(135deg, var(--tint-quran), transparent 85%), var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-track), var(--look-card-shadow);
+}
 
 /* UX-GROW, Qur'an 2: Revision and the recitation check. */
 .chip { flex: none; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font-size: var(--fs-small); line-height: 1.125rem; font-weight: 700; white-space: nowrap; }
@@ -224,72 +215,3 @@
   .start { max-width: 22rem; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .start { margin-inline: auto; }
 }
-
-/* UX-GROW (Qur'an home): the main button with "Log pages read elsewhere" full width under it. */
-.lead { display: grid; gap: 10px; margin-top: 14px; }
-/* The last 7 days as seven dots, today last. */
-.week h2 { margin: 0; font-size: 1rem !important; line-height: 1.375rem; }
-.weekHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
-/* UX-GROW (Qur'an home board): each day a circle with its pages inside, filled when she read; today ringed. */
-.dot, .dotOn, .dotToday { display: grid; justify-items: center; gap: 6px; font-size: 0.75rem; color: var(--ink-muted); min-width: 0; }
-.dotFigure {
-  display: grid; place-items: center; width: min(36px, 100%); aspect-ratio: 1; border-radius: 50%; box-sizing: border-box;
-  border: 1.5px dashed var(--line); color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-.dotOn .dotFigure { border: 0; background: var(--teal); color: var(--look-primary-ink, #fff); font-weight: 700; }
-.dotToday .dotFigure { border: 2px solid var(--teal); color: var(--ink); font-weight: 700; }
-.dotOn:last-child, .dotToday { color: var(--ink); font-weight: 700; }
-
-
-.icon { width: 18px; height: 18px; flex: none; margin-right: 8px; vertical-align: -3px; }
-.sectionLabel { margin: 12px 0 -6px; font-size: 0.75rem !important; line-height: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-quran, var(--ink-muted)); }
-.focus { display: flex; align-items: center; gap: 14px; padding: 14px 0 12px; }
-.focus > div { min-width: 0; }
-.focusTitle { margin: 0; font-size: 1.125rem !important; line-height: 1.5rem; font-weight: 700; }
-.focus p { margin: 2px 0 0; }
-.ring {
-  --pct: 0; position: relative; flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem;
-  font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink);
-}
-/* The ring itself, cut out in the middle so the card shows through in every look. */
-.ring::before {
-  content: ''; position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(var(--teal) calc(var(--pct) * 1%), var(--line) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
-}
-.ring > span { position: relative; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; padding-bottom: 12px; }
-.due { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-rewards); color: var(--label-rewards); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; }
-
-/* UX-GROW (Qur'an home board): one teal for the khatm, the week and the ring, in every look. */
-.body { --teal: var(--look-accent-text, var(--accent)); }
-.heroUnit { margin-left: 6px; font-size: 1rem; font-weight: 500; letter-spacing: 0; vertical-align: baseline; }
-.lookCircle .weekHead h3, .block .weekHead h3 { margin: 0; font-size: 1.125rem !important; line-height: 1.5rem; font-weight: 700; }
-
-/* Board spacing: in Dawn and Dusk the week's card rides up over the foot of the skyline, as on the board. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero + .week,
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero ~ .week:nth-child(2) { position: relative; margin-top: -80px; }
-/* Board spacing: the rows inside the Qur'an cards are 64px, as drawn. */
-.lookPanel :is(a, button, div)[class*="_row_"], .block :is(a, button, div)[class*="_row_"] { min-height: 64px; padding-block: 10px; }
-.block > .details { padding-block: 6px; }
-
-/* UX pass (Muheez: "too easy to miss"): the board's two buttons, 50 and 48px, and a 1.5px ink outline on the second,
-   in every look, so it never reads as a blank strip on the sunrise. */
-.lead .mainButton { min-height: 50px; }
-.lead .elsewhere { min-height: 48px; box-shadow: inset 0 0 0 1.5px var(--ink); border-color: transparent; }
-:global(html[data-look="dusk"]) .lead .elsewhere { box-shadow: inset 0 0 0 1.5px var(--look-secondary-ink, #fff); }
-
-/* Plain (Reviewer, board c107): the same top as Dawn and Dusk, on the plain page: the Bismillah, then everything
-   centred, with no tinted band. */
-:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero > section { background: transparent; text-align: center; }
-:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .bismillah {
-  display: block;
-  margin: 0 0 .625rem;
-  font-family: var(--font-arabic);
-  font-size: clamp(1.375rem, 5.25vw, 1.875rem);
-  color: var(--label-money);
-}
-:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
-:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }

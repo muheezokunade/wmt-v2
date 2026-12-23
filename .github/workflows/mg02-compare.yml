@@ -1,10 +1,8 @@
 name: MG-02 compare gate (local)
 # MG-02: the migration dry run's compare must fail on a mismatch. The pgTAP file runs on a fresh LOCAL
-# database (must pass, 1..23, no "not ok"). Synthetic rows only. No staging, production, old-app
+# database twice in one run: "before" without this PR's migration (main's schema: must fail) and
+# "after" with it (must pass, 1..23, no "not ok"). Synthetic rows only. No staging, production, old-app
 # connection or secret.
-# It used to run a second time without 20270221140000, to prove the test fails without it. Since 19 Dec that
-# database can't be built at all: 20270221760000 needs the table 20270221140000 makes. The proof was made when
-# it merged, so that half is gone (22 Dec).
 on:
   pull_request:
     paths:
@@ -12,8 +10,6 @@ on:
       - 'supabase/tests/database/mg02_compare_totals.test.sql'
       - 'supabase/migrations/20270221140000_mg02_compare_totals.sql'
       - 'scripts/migration/**'
-      - 'scripts/go-live/private-log.sh'
-      - 'scripts/ci/private-log.test.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,24 +18,27 @@ concurrency:
   cancel-in-progress: true
 jobs:
   database:
-    name: Compare gate in the database
+    strategy:
+      fail-fast: false
+      matrix:
+        schema: [before, after]
+    name: Compare gate in the database (${{ matrix.schema }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: The move's dates are checked before anything runs
-        run: bash scripts/migration/check-dates.test.sh
+      - name: Main's schema (before only)
+        if: matrix.schema == 'before'
+        run: rm supabase/migrations/20270221140000_mg02_compare_totals.sql
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
       - run: supabase db start
-      - name: A member who can't be moved is never named in the log (LOG-PRIVACY)
-        env:
-          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: bash scripts/ci/private-log.test.sh
       - name: MG-02 compare gate test
+        env:
+          SCHEMA: ${{ matrix.schema }}
         run: |
           set +e -uo pipefail
           out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
@@ -47,5 +46,9 @@ jobs:
           echo "$out"
           pass=false
           [ $rc -eq 0 ] && grep -qx '1\.\.23' <<<"$out" && ! grep -q '^not ok' <<<"$out" && pass=true
-          echo "### MG-02 compare gate: $([ "$pass" = true ] && echo pass || echo fail)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### MG-02 compare gate, $SCHEMA: $([ "$pass" = true ] && echo pass || echo fail)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SCHEMA" = before ]; then
+            [ "$pass" = false ] && echo "Before: fails, as it must on main's schema." && exit 0
+            echo "::error::The test passed without the migration, so it proves nothing."; exit 1
+          fi
           [ "$pass" = true ]

@@ -245,13 +245,4 @@ describe('Family rings on a pause (PAUSE-REQUEST)', () => {
     render(<StoryCircle name="Aisha" face="A" status="paused" />);
     expect(screen.getByRole('img', { name: 'Aisha, on pause' })).toBeTruthy();
   });
-
-  it('WHATS-THIS (Dec-35): a short explainer on the request and on what to pause', async () => {
-    const user = userEvent.setup();
-    openPause();
-    await user.click(await screen.findByRole('button', { name: 'About New request' }));
-    expect(screen.getByRole('dialog', { name: 'New request' }).textContent).toMatch(/1 to 30\. An admin approves it or doesn't\. Until it's approved, your actions count as normal\./);
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(screen.getByRole('button', { name: 'About What to pause' })).toBeTruthy();
-  });
 });

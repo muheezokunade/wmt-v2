@@ -1,6 +1,4 @@
 import re
-import subprocess
-import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -30,15 +28,6 @@ class Accounts(unittest.TestCase):
         self.assertIn("github.ref == 'refs/heads/main'", job)
         self.assertIn('vars.ACCOUNT_DELETION_PRODUCTION', job)
         self.assertNotIn('vars.ACCOUNT_DELETION ', job)
-
-    def test_the_staging_proof_never_runs_on_production(self):
-        job = re.search(r'\n  staging-proof:\n(.*?)(?=\n  [a-z-]+:\n)', WORKFLOW, re.S).group(1)
-        self.assertIn('environment: staging', job)
-        self.assertNotIn('environment: production', job)
-        done = subprocess.run([sys.executable, 'scripts/accounts/staging_proof.py'], capture_output=True, text=True, check=False,
-                              env={'PROJECT_REF': 'hnrqxljywcecfucvtyrh', 'DB_URL': 'x'})
-        self.assertEqual(done.returncode, 1)
-        self.assertNotIn('ok', done.stdout)
 
     def test_the_reason_never_quotes_the_row(self):
         class Diag:

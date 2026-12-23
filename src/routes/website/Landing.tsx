@@ -2,12 +2,120 @@ import { BELTS } from '../../lib/beltDefinitions';
 import { COVERS_SCREEN, imageSet } from './imageSet';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
-import { Footer, SiteNav } from './SiteNav';
+import { Logo } from '../../components/Logo';
 import { signedInHere } from '../../lib/auth/storage';
 import { joinSoon, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
 
+const nav = [
+  ['How it works', '/how-it-works'],
+  ['Families', '/how-it-works#families'],
+  ['Seasons', '/how-it-works#seasons'],
+  ['Belts', '/how-it-works#belts'],
+  ['Rules', '/rules'],
+] as const;
+function NavLinks() {
+  return (
+    <>
+      {nav.map(([label, to]) => (
+        <Link key={label} to={to}>
+          {label}
+        </Link>
+      ))}
+    </>
+  );
+}
+/**
+ * UI audit 6 Dec, finding 11: on a phone the menu is a full-screen sheet (56px rows, a 44px close
+ * button, and Join pinned at the bottom), not a small floating box of links.
+ */
+function MenuSheet({ member, join }: { member: boolean; join: boolean }) {
+  const [open, setOpen] = useState(false);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+  return (
+    <div className={s.menu}>
+      <button type="button" className={s.menuButton} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(true)}>
+        Menu
+      </button>
+      {open && (
+        <div id="site-menu" className={s.menuSheet} role="dialog" aria-modal="true" aria-label="Menu">
+          <div className={s.menuTop}>
+            <Logo height={36} variant="black" alt="We Move Tomorrow" />
+            <button ref={close} type="button" className={s.menuClose} aria-label="Close menu" onClick={() => setOpen(false)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <nav className={s.menuRows} aria-label="Website menu">
+            {nav.map(([label, to]) => (
+              <Link key={label} to={to}>{label}</Link>
+            ))}
+            {!member && <Link to="/signin">Sign in</Link>}
+          </nav>
+          {member
+            ? <Link to="/today" className={s.menuJoin}>Open Today</Link>
+            : <Link to="/join/2027" className={s.menuJoin}>{join ? 'Join WMT 2027' : joinSoon()}</Link>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SiteNav() {
+  const { open: join } = useJoinOpen();
+  const [member] = useState(signedInHere);
+  return (
+    <header className={s.nav}>
+      <Link to="/" aria-label="We Move Tomorrow home">
+        <Logo height={44} variant="coloured" alt="" />
+      </Link>
+      <nav className={s.links} aria-label="Website">
+        <NavLinks />
+      </nav>
+      {/* EVENTS (onboarding): a new person always sees how to sign up. 21 Dec (a member): someone already
+          signed in on this device sees the way back to Today instead of Join and Sign in. */}
+      {member ? (
+        <Link to="/today" className={s.joinNav}>Open Today</Link>
+      ) : (
+        <>
+          <Link to="/join/2027" className={s.joinNav}>{join ? 'Join WMT' : joinSoon().replace('December', 'Dec')}</Link>
+          <Link to="/signin" className={s.signIn}>Sign in</Link>
+        </>
+      )}
+      <MenuSheet member={member} join={join} />
+    </header>
+  );
+}
+export function Footer({ tagline = true }: { tagline?: boolean }) {
+  return (
+    <footer className={s.footer}>
+      {tagline && <p>One day. One goal. One another.</p>}
+      <nav aria-label="Footer">
+        <Link to="/about">About</Link>
+        <Link to="/how-it-works">How it works</Link>
+        <Link to="/rules">Rules</Link>
+        <Link to="/how-it-works#seasons">Seasons</Link>
+        <Link to="/contact">Help</Link>
+        <Link to="/privacy">Privacy</Link>
+        <Link to="/terms">Terms</Link>
+      </nav>
+    </footer>
+  );
+}
 export function BeltProgression() {
   return (
     <ol className={s.belts} aria-label="Belt progression">
@@ -46,23 +154,21 @@ function SampleDay() {
   );
 }
 
-const scenes: { title: string; sub: string; art: string; button: string; mine: [string, string] | null; other: string; to: string }[] = [
+const scenes = [
   {
     title: 'WMT 2027',
     sub: 'Start the year with people who’ll check on you.',
     art: 'hero',
     button: 'Join WMT 2027',
-    mine: ['Open Today', '/today'],
     // EVENTS: the next open event (from the database), or no second button when none is open.
     other: '',
     to: '',
   },
   {
     title: 'Every day counts',
-    sub: 'Small tasks around your five prayers.\nTick off 80% by 11pm.',
+    sub: 'Small tasks around your five prayers. Tick off 80% by 11pm.',
     art: 'day',
     button: 'How it works',
-    mine: null,
     other: 'Read the rules',
     to: '/rules',
   },
@@ -71,16 +177,14 @@ const scenes: { title: string; sub: string; art: string; button: string; mine: [
     sub: 'Your family notices when you go quiet, and celebrates when you win.',
     art: 'family',
     button: 'Join WMT 2027',
-    mine: ['See your family', '/community/family'],
     other: 'How families work',
     to: '/how-it-works#families',
   },
   {
     title: 'Earn your belt',
-    sub: 'Earn XP each day you show up.\nMove from White to Black.',
+    sub: 'Earn XP each day you show up. Move from White to Black.',
     art: 'belt',
     button: 'Join WMT 2027',
-    mine: ['See your belt', '/you'],
     other: 'See the belts',
     to: '/how-it-works#belts',
   },
@@ -115,8 +219,6 @@ export function Landing() {
   const [next] = useUpcoming(1);
   // JOIN-SWITCH: while sign-ups are closed, each scene leads with what someone can do today.
   const { open } = useJoinOpen();
-  // N-25: someone signed in on this device is a member already, so no scene asks them to join or shows the price.
-  const [member] = useState(signedInHere);
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
@@ -128,7 +230,7 @@ export function Landing() {
           return (
             <section
               key={scene.art}
-              className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : '', scene.art === 'day' ? s.dayScene : ''].filter(Boolean).join(' ')}
+              className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : ''].filter(Boolean).join(' ')}
               aria-labelledby={'scene-' + i}
             >
               {scene.art !== 'belt' && <SceneArt name={scene.art} opening={i === 0} />}
@@ -140,10 +242,9 @@ export function Landing() {
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
-                <div className={s.buttons + ((i === 0 && !next) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
-                  {member && scene.mine && <Link className={s.button} to={scene.mine[1]}>{scene.mine[0]}</Link>}
-                  {!member && !open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
-                  {!(member && scene.mine) && (open || i < 2) && (
+                <div className={s.buttons + ((i === 0 && !next) || (!open && i > 1) ? ' ' + s.single : '')}>
+                  {!open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
+                  {(open || i < 2) && (
                     <Link
                       className={!open && i === 0 && next ? s.ghost : s.button}
                       to={i === 1 ? '/how-it-works' : '/join/2027'}
@@ -151,7 +252,7 @@ export function Landing() {
                       {open || i === 1 ? scene.button : joinSoon()}
                     </Link>
                   )}
-                  {i === 0 ? (open || member) && next && (
+                  {i === 0 ? open && next && (
                     <Link className={s.ghost} to={'/events/' + next.key}>
                       {next.title}
                     </Link>
@@ -161,7 +262,7 @@ export function Landing() {
                     </Link>
                   )}
                 </div>
-                {i === 0 && !member && (
+                {i === 0 && (
                   <small>
                     10 days free from the first day you tick, then ₦5,000 a month
                   </small>

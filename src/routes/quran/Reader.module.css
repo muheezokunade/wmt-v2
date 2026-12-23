@@ -10,6 +10,7 @@
   padding: 1rem clamp(1rem, 4vw, 2rem) 1.5rem;
 }
 
+.navigation,
 .audio,
 .footer {
   display: flex;
@@ -345,6 +346,8 @@
 }
 
 /* UI audit findings 9, 10 and 24. */
+.navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+.navigation > * { min-height: 48px; min-width: 0; white-space: normal; text-align: center; } /* wraps at 200% text on 360px */
 .audioNote { margin: 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
 .sheetStack { display: grid; gap: 16px; text-align: left; }
 .sheetStack .settings { margin: 0; }
@@ -430,7 +433,7 @@
 /* The frame around the page. The paper reaches a little past its text without moving a word of it. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > :is(.swipe, .readingPage) { box-shadow: 0 0 0 .5rem var(--surface), 0 0 0 calc(.5rem + 1px) var(--reader-line, var(--look-card-border)); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > .readingPage + .readingPage { margin-top: 1.5rem; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > :is(.swipe, .readingPage) + nav { margin-top: 1.25rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > .navigation { margin-top: 1.25rem; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .audio {
   margin-block: .75rem;
   background: var(--surface);
@@ -478,13 +481,19 @@
 
 /* QURAN-LOOK (Muheez, 19 Dec): the controls under the page. The page itself keeps its own layout. */
 .reader { --reader-gold: #c9a24a; --reader-gold-soft: color-mix(in srgb, #c9a24a 35%, transparent); }
+.navigation { grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 1rem; }
+.navigation > .pageOf { min-height: 0; align-self: center; }
 .footer > a { width: 100%; }
+.turn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 0 14px; border: 1px solid var(--reader-gold-soft); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer;
+}
+.turn:disabled { opacity: .4; cursor: not-allowed; }
+.turn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pageOf { font-size: var(--fs-meta); color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.audio { align-items: center; gap: 14px; margin-top: 1rem; padding: .75rem 1rem .75rem .75rem; border-radius: var(--radius-button); }
-/* N-69: with nothing to play, the whole bar is the row that opens the reciters. */
-.audio:has(> button:not(.play)) { padding: 0 1rem; }
-.problem { display: grid; justify-items: center; gap: 12px; margin-bottom: 24px; }
-.problem > :first-child { justify-self: stretch; margin-bottom: 0; }
+.audio { align-items: center; gap: 14px; margin-top: 1rem; padding: .75rem 1rem .75rem .75rem; border-radius: 1.25rem; }
 .play {
   flex: none; width: 52px; height: 52px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
   background: var(--label-quran); color: var(--surface); cursor: pointer;
@@ -510,24 +519,6 @@
 .tool[aria-pressed='true'] { font-weight: 700; }
 .tool:disabled { opacity: .45; cursor: not-allowed; }
 .tool:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-
-/* N-69: room between the words and the frame, and under a surah's last line. */
-.swipe:not([data-spread]) .arabic { padding-inline: 8px; }
-.line + .printHeading[data-kind='surah'] { margin-top: 8px; }
-
-/* M-44: in Dusk a dark page is the card colour, with warm off-white words and muted gold. */
-:global(html[data-look='dusk']) .reader[data-theme='dark'] {
-  --reader-paper: #211e27;
-  --reader-ink: #f3ead9;
-  --reader-ink-soft: #ddd3c1;
-  --reader-ink-muted: #b3aa9b;
-  --reader-line: #3a3542;
-  --reader-quran-tint: #3a3226;
-  --reader-quran-label: #dcc48a;
-  --reader-gold: #9c8450;
-  --medallion: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='translate%2832 32%29'%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' fill='%23332c23' stroke='%239c8450' stroke-width='2.2'/%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' transform='rotate%2845%29' fill='%23332c23' stroke='%239c8450' stroke-width='2.2'/%3E%3Ccircle r='12' fill='none' stroke='%239c8450' stroke-width='1.6'/%3E%3Cpath fill='%23dcc48a' d='M0-9 2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/%3E%3Ccircle r='2.4' fill='%23332c23'/%3E%3C/g%3E%3C/svg%3E");
-  --reader-gold-soft: color-mix(in srgb, #9c8450 35%, transparent);
-}
 
 /* QURAN-LOOK (Muheez, 19 Dec): decoration only. A gold frame and illuminated surah banners drawn around the page;
    none of it takes space, so every line of the Qur'an sits exactly where it did. */
@@ -557,7 +548,7 @@
   width: 2.5rem;
   height: 2.5rem;
   transform: translateY(-50%);
-  background: var(--medallion, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='translate%2832 32%29'%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' transform='rotate%2845%29' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Ccircle r='12' fill='none' stroke='%23c9a24a' stroke-width='1.6'/%3E%3Cpath fill='%23e6c873' d='M0-9 2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/%3E%3Ccircle r='2.4' fill='%230f5c4d'/%3E%3C/g%3E%3C/svg%3E")) center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='translate%2832 32%29'%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' transform='rotate%2845%29' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Ccircle r='12' fill='none' stroke='%23c9a24a' stroke-width='1.6'/%3E%3Cpath fill='%23e6c873' d='M0-9 2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/%3E%3Ccircle r='2.4' fill='%230f5c4d'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
   pointer-events: none;
 }
 .printHeading[data-kind='surah']::before { right: -2.35rem; }

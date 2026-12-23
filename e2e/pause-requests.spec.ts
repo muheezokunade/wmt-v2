@@ -66,7 +66,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/today?paused');
     const paused = page.getByRole('region', { name: 'Paused today' });
     await expect(paused.getByText('Gym session')).toBeVisible();
-    await expect(paused.getByText('An admin approved this pause. These don’t count today.')).toBeVisible();
+    await expect(paused.getByText('Paused: an admin approved it')).toBeVisible();
     await expect(paused.getByRole('checkbox')).toHaveCount(0);
     await noAxeFailures(page, 'today with a paused action');
   });

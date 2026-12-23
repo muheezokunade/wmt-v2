@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { leaderboardKey, seasonsKey, standingsKey, type Season, type SeasonStandings } from '../../lib/seasons';
 import { profileKey } from '../../lib/you';
-import { CommunityHead } from '../community/CommunityHead';
 import { SeasonsTab } from '../seasons/SeasonsTab';
 
 /**
@@ -47,7 +46,7 @@ export function SeasonsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div style={{ maxWidth: 850, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>
@@ -57,10 +56,9 @@ export function SeasonsPreview() {
 }
 
 export function SeasonsTabPreview() {
-  const navigate = useNavigate();
   return (
-    <CommunityHead tab="seasons" onTab={(id) => navigate({ feed: '/dev/community', family: '/dev/family', voices: '/dev/community/voices', seasons: '/dev/seasons' }[id])} unread={3} initials="AM">
+    <div style={{ padding: '0 var(--page-x)' }}>
       <SeasonsTab spaceId={SPACE.id} userId={USER.id} />
-    </CommunityHead>
+    </div>
   );
 }

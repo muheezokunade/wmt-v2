@@ -3,10 +3,7 @@ name: Workers
 # The files Worker (F-07): signed links to voice notes and proofs in private R2 buckets.
 #
 #   Pull request  -> deploy wmt-files-staging (staging is for testing; it talks to staging Supabase)
-#   Push to main  -> deploy wmt-files-staging only
-#   Production    -> WORKERS-WINDOW (22 Dec): deploy.yml starts this with target "production" and the released commit,
-#                    once the app's release is live and only when the Worker's code changed. So the 23:10 window, the
-#                    green CI and the database-first check hold for the Worker as well. A person can start it by hand.
+#   Push to main  -> deploy wmt-files-staging, then wmt-files-production
 #
 # One bucket and one bucket-scoped R2 token per environment. Pull request code runs on the
 # staging Worker, so staging keys must never be able to read production voice notes:
@@ -27,25 +24,13 @@ on:
   pull_request:
     paths:
       - "workers/**"
-      - "src/lib/opus/**"
       - ".github/workflows/workers.yml"
   push:
     branches: [main]
     paths:
       - "workers/**"
-      - "src/lib/opus/**"
       - ".github/workflows/workers.yml"
   workflow_dispatch:
-    inputs:
-      target:
-        description: "Where to"
-        type: choice
-        options: [staging, production, both]
-        default: staging
-      commit:
-        description: "The commit on main to deploy (empty: main as it is now)"
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -60,7 +45,7 @@ jobs:
     strategy:
       max-parallel: 1
       matrix:
-        target: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["staging"]' || inputs.target == 'both' && '["staging","production"]' || format('["{0}"]', inputs.target)) }}
+        target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
     runs-on: ubuntu-latest
     environment: ${{ matrix.target }}
     concurrency:
@@ -72,18 +57,7 @@ jobs:
       OWN_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files' || 'wmt-v2-files-staging' }}
       OTHER_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files-staging' || 'wmt-v2-files' }}
     steps:
-      - name: The commit is on main (production)
-        if: matrix.target == 'production'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ inputs.commit || github.sha }}
-        run: |
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a full commit id."; exit 1; }
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${COMMIT}...main" -q .status)
-          case "$status" in ahead|identical) echo "Deploying ${COMMIT}, which is on main." ;; *) echo "::error::${COMMIT} isn't on main (${status:-unknown})."; exit 1 ;; esac
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.commit || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -162,7 +136,7 @@ jobs:
           trap 'rm -f "$secrets"' EXIT
           chmod 600 "$secrets"
           node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY, SUPABASE_SERVICE_KEY: process.env.SUPABASE_SERVICE_KEY}))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} --message "commit $(git rev-parse HEAD)" \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
             --var "SUPABASE_URL:${SUPABASE_URL}" \
             --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
             --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
@@ -190,7 +164,7 @@ jobs:
     strategy:
       max-parallel: 1
       matrix:
-        target: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["staging"]' || inputs.target == 'both' && '["staging","production"]' || format('["{0}"]', inputs.target)) }}
+        target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
     runs-on: ubuntu-latest
     environment: ${{ matrix.target }}
     concurrency:
@@ -277,7 +251,6 @@ jobs:
   # only when the repository variable NOTIFY_SEND is "true" and the VAPID keys are set.
   notify:
     name: Notification sender (staging)
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'production'
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -336,7 +309,6 @@ jobs:
     # F-02 step 2 drill (#478): a fake push service on staging, so the drill's 1,000 synthetic reminders
     # reach no real phone (workers/push-sink). Staging only: it has no production environment.
     name: Fake push service for the drill (staging)
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'production'
     runs-on: ubuntu-latest
     environment: staging
     concurrency:

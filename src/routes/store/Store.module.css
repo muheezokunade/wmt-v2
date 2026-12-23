@@ -8,7 +8,7 @@
 .logoDark { display: none; }
 :global(html[data-look="dusk"]) .logoLight { display: none; }
 :global(html[data-look="dusk"]) .logoDark { display: block; }
-.bagLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 4px; box-sizing: border-box; color: var(--ink); text-decoration: none; font-weight: 600; }
+.bagLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .bagCount {
   min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 6px; border-radius: var(--radius-pill); display: grid; place-items: center;
   background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: var(--fs-small); font-variant-numeric: tabular-nums;
@@ -42,21 +42,6 @@
 .cardLine { display: block; margin-top: 2px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); overflow-wrap: anywhere; }
 .cardPrice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-weight: 600; }
 .tag { white-space: nowrap; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font-size: var(--fs-small); line-height: 1rem; font-weight: 600; }
-
-.cardWords { display: block; }
-/* N-146: something on its own fills the row, its picture beside its words, instead of one tile and a gap. */
-.one { grid-template-columns: minmax(0, 1fr); }
-.one .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 14px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--chip); }
-.one .picture { margin: 0; }
-.one .cardWords { padding: 14px 14px 14px 0; }
-.one .cardLine { color: var(--ink-soft); }
-.one .tag { background: var(--look-base, var(--surface)); }
-@media (min-width: 700px) {
-  .one .card { gap: 0 32px; }
-  .one .picture { aspect-ratio: 5 / 3; }
-  .one .picture svg { width: 26%; }
-  .one .cardName { font-size: var(--fs-subtitle); line-height: 1.75rem; }
-}
 
 .product { display: grid; gap: 22px; }
 @media (min-width: 820px) { .product { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; } .bigPicture { position: sticky; top: 88px; } }

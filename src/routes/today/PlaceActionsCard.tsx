@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Button, Chip, Sheet } from '../../components/ui';
+import { Button, Chip } from '../../components/ui';
 import { TIME_CHIPS } from '../../lib/actionTime';
 import type { Anchor } from '../../lib/goals';
 import s from './PlaceActionsCard.module.css';
 
-// "Any time" (where every moved action starts) first.
+// "Any time" (where every moved action starts) first, so what's chosen shows before the row scrolls sideways.
 const CARD_CHIPS = [...TIME_CHIPS.filter((c) => c.id === 'any_time'), ...TIME_CHIPS.filter((c) => c.id !== 'any_time')];
 
 /**
- * PLACE-ACTIONS: the one-time "8 actions have no time yet" row, and its sheet (M-30). Moved members' actions all came across as "Any time", so
+ * PLACE-ACTIONS: the one-time "Place your actions" card. Moved members' actions all came across as "Any time", so
  * Today put them in one block. She picks a time for each (no guessing from names; "Any time" stays a choice) and
  * saves once. "Not now" hides it for today; it's gone after saving or a second "Not now".
  */
@@ -18,7 +18,6 @@ export function PlaceActionsCard({ actions, onSave, onNotNow }: {
   onNotNow: () => void;
 }) {
   const [choice, setChoice] = useState<Record<string, Anchor>>({});
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -34,34 +33,29 @@ export function PlaceActionsCard({ actions, onSave, onNotNow }: {
   }
 
   return (
-    <section className={s.card} aria-label="Actions with no time yet">
-      <p className={s.count}>{actions.length} actions have no time yet.</p>
+    <section className={s.card} aria-labelledby="place-title">
+      <h3 id="place-title" className={s.title}>Place your actions</h3>
+      <p className={s.text}>When do you usually do each one? Today will sort them by your day. It doesn&apos;t change what counts.</p>
+      <ul className={s.list}>
+        {actions.map((a) => (
+          <li key={a.id} className={s.item}>
+            <span className={s.name} id={`place-${a.id}`}>{a.title}</span>
+            <div className={s.chips} role="radiogroup" aria-labelledby={`place-${a.id}`}>
+              {CARD_CHIPS.map((c) => (
+                <Chip key={c.id} mode="radio" selected={(choice[a.id] ?? 'any_time') === c.id}
+                  onClick={() => setChoice((m) => ({ ...m, [a.id]: c.id }))}>
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {problem && <p className={s.problem} role="alert">{problem}</p>}
       <div className={s.actions}>
-        <Button variant="secondary" onClick={() => setOpen(true)}>Set times</Button>
-        <Button variant="soft" onClick={onNotNow}>Not now</Button>
+        <Button onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+        <Button variant="soft" onClick={onNotNow} disabled={busy}>Not now</Button>
       </div>
-      {open && (
-        <Sheet title="When do you do these?" onClose={() => { if (!busy) setOpen(false); }} closeLabel="Cancel">
-          <p className={s.text}>Pick a time for each so Today shows them in order. Your score doesn&apos;t change.</p>
-          <ul className={s.list}>
-            {actions.map((a) => (
-              <li key={a.id} className={s.item}>
-                <span className={s.name} id={`place-${a.id}`}>{a.title}</span>
-                <div className={s.chips} role="radiogroup" aria-labelledby={`place-${a.id}`}>
-                  {CARD_CHIPS.map((c) => (
-                    <Chip key={c.id} mode="radio" selected={(choice[a.id] ?? 'any_time') === c.id}
-                      onClick={() => setChoice((m) => ({ ...m, [a.id]: c.id }))}>
-                      {c.label}
-                    </Chip>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {problem && <p className={s.problem} role="alert">{problem}</p>}
-          <Button block onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-        </Sheet>
-      )}
     </section>
   );
 }

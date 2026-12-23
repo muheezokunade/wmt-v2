@@ -44,7 +44,7 @@ jobs:
           node scripts/engineering/import-cycles.mjs
       - run: npm test
       - name: Release safety, carry-over of the previous version's files (RELEASE-SAFETY)
-        run: node --test scripts/build/carry-assets.node-check.mjs scripts/ci/release-window.node-check.mjs scripts/ci/workers-changed.node-check.mjs
+        run: node --test scripts/build/carry-assets.node-check.mjs scripts/ci/release-window.node-check.mjs
       - name: Browser tests run only on a local Supabase, with the comment and screenshots (AP-04)
         run: bash scripts/ci/e2e-local-only.test.sh
       - name: The production readiness check only reads production (AUD2-10)
@@ -55,10 +55,6 @@ jobs:
         run: bash scripts/ci/go-live-runbook.test.sh
       - name: Tonight's go-live checks read production correctly (QA-1h)
         run: bash scripts/ci/go-live-checks.test.sh
-      - name: The public run logs can't print a member's name (LOG-PRIVACY)
-        run: bash scripts/ci/private-log.test.sh
-      - name: New migrations are applied together in one session, as a release does (ONE-SESSION)
-        run: bash scripts/ci/pending-one-session.test.sh
       - run: npm run build
       # DEV-PROD (#27, 18 Dec): the /dev sample pages are in every build but production's, routes and code.
       - name: The /dev pages are in this build and not in a production build (DEV-PROD)

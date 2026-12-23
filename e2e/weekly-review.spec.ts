@@ -41,7 +41,7 @@ for (const look of LOOKS) {
     const walk = page.getByRole('radiogroup', { name: 'Next week, Walk 8,000 steps a day' });
     await walk.getByRole('radio', { name: 'Set an aim' }).click();
     await page.getByRole('combobox', { name: 'Days to aim for next week, Walk 8,000 steps a day' }).selectOption('5');
-    await page.getByLabel('What will you do differently next week?', { exact: true }).fill('Walk after Asr.');
+    await page.getByLabel('What will you do differently next week?').fill('Walk after Asr.');
     const save = page.getByRole('button', { name: 'Save my review' });
     await save.scrollIntoViewIfNeeded();
     await expect(save).toBeInViewport();

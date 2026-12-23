@@ -28,8 +28,7 @@ const details: CircleDetails = {
     { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null },
     { id: 'check-2', member_id: '0', checker_id: '1', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null },
   ],
-  // A meeting three days from whenever the preview is opened, so "Circle meeting" shows.
-  meetings: [{ id: 'm1', title: 'Circle meeting', starts_at: new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 + 3 * 86_400_000).toISOString(), quran_attendance: [] }], notes: [],
+  meetings: [], notes: [],
 };
 
 const logs: HifdhLog[] = [
@@ -60,8 +59,7 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [search] = useSearchParams();
-  // ?place: a member with a saved place, so the home shows "Continue from page 134" as on the board.
-  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 134 } : emptyReaderPlace);
+  const [place, setPlace] = useState(emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);
@@ -145,11 +143,10 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
-          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
-          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
-        <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
-        <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place}
+          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} />
+        <section className={`${s.block} ${s.lookCircle}`}>
+          <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}
             details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>

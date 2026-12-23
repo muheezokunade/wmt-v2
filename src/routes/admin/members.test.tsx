@@ -48,11 +48,6 @@ afterEach(() => vi.clearAllMocks());
 const asAdmin = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
 
 describe('Admin members (A-02)', () => {
-  it('N-119: opens the member named in the address, as Problems links to her', async () => {
-    renderApp('/admin/members?member=h', asAdmin);
-    expect(await screen.findByRole('region', { name: 'Halimah' })).toBeTruthy();
-  });
-
   it('is for owners and admins', async () => {
     renderApp('/admin/members');
     expect(await screen.findByText(/Only the group owner and admins/)).toBeTruthy();

@@ -201,7 +201,7 @@ export function FocusSession({ draftKey, start, settings, language = 'en', backT
         {ayah && <p>Juz {ayah.juz} · {ayah.juzLeft} ayat left<br />
           {ayah.name} {ayah.verse}/{ayah.total} · {ayah.surahLeft} ayat left</p>}
         {page.isPending && <p role="status">Loading ayah…</p>}
-        {page.isError && <div role="status">We couldn’t load this page. Check your connection and try again. <Button variant="secondary"
+        {page.isError && <div role="status">Couldn’t load this page. <Button variant="secondary"
           onClick={() => void page.refetch()}>Try again</Button></div>}
         {page.data && verse && !draft.pending && <FocusCard key={pageNumber + '/' + verse.key}
           page={page.data} verse={verse} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} actions={actions} onSwipe={navigate} preview={preview} />}

@@ -1,14 +1,11 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { graceKey } from '../../lib/grace';
 import { missItemsKey } from '../../lib/missed';
 import { sleptOffKey, sleptOffDayName, sleptOffMessage, spendSleptOff } from '../../lib/sleptOff';
-
-/** The question's own code comes when it's asked, not with every opening of Today. */
-const loadSheet = () => import('../today/SleptOffSheet');
-const SleptOffSheet = lazy(() => loadSheet().then((m) => ({ default: m.SleptOffSheet })));
+import { SleptOffSheet } from '../today/SleptOffSheet';
 
 type Props = {
   spaceId: string;
@@ -27,8 +24,6 @@ export function SleptOffButton({ spaceId, userId, day, to, variant = 'soft' }: P
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const ask = () => { setFailed(false); void loadSheet().then(() => setOpen(true), () => setFailed(true)); };
 
   async function yes() {
     setBusy(true);
@@ -51,12 +46,11 @@ export function SleptOffButton({ spaceId, userId, day, to, variant = 'soft' }: P
 
   return (
     <>
-      <Button variant={variant} onClick={ask}>
+      <Button variant={variant} onClick={() => setOpen(true)}>
         I slept off
       </Button>
-      {failed && <p role="alert">We couldn&apos;t open that. Check your connection and try again.</p>}
       {open && (
-        <Suspense fallback={null}><SleptOffSheet
+        <SleptOffSheet
           dayName={sleptOffDayName(day)}
           busy={busy}
           error={error}
@@ -65,7 +59,7 @@ export function SleptOffButton({ spaceId, userId, day, to, variant = 'soft' }: P
             setOpen(false);
             setError(null);
           }}
-        /></Suspense>
+        />
       )}
     </>
   );

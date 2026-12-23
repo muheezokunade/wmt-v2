@@ -27,12 +27,6 @@ Asking signs the member out and closes the account to them at once. A nightly jo
 - One account that fails waits for the next night. The others still go.
 - The log is public, so it has counts and database rule names only. Never who.
 
-## Rehearsing it on staging
-
-Actions › Account deletion › Run workflow › `staging-proof`. It makes four people of its own, three ask as the app does,
-the production code deletes them, and every other row in the database is compared before and after. Then it takes away
-what it made. It stops at once if someone else is waiting to be deleted there. The log has counts only.
-
 ## Switching it on in production
 
 1. Run it by hand: Actions › Account deletion › Run workflow › `production`, "delete" unticked. Read the count.

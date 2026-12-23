@@ -84,34 +84,9 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
   return out;
 }
 
-/** Whether this member has any tick, of any day, that the server doesn't have yet. */
-export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
-
 /** The actions with a tap for this day that is only in memory: not on the phone, and not yet taken by the server. */
 export function unsavedFor(userId: string, day: string): Set<string> {
   return new Set(memory.filter((t) => t.userId === userId && t.day === day).map((t) => t.taskId));
-}
-
-/**
- * TWO-TABS: the app can be open twice (two tabs, or a tab and the installed app) with one list of unsent ticks. Hears
- * the other copy change it, and is given the ticks it took off: sent, or refused. Returns how to stop.
- */
-export function onTicksElsewhere(userId: string, changed: (gone: PendingTick[]) => void): () => void {
-  const ticks = (raw: string | null): PendingTick[] => {
-    try {
-      const list = JSON.parse(raw ?? '[]') as PendingTick[];
-      return Array.isArray(list) ? list.filter((t) => t.userId === userId) : [];
-    } catch {
-      return [];
-    }
-  };
-  const hear = (e: StorageEvent) => {
-    if (e.key !== KEY) return;
-    const left = new Set(ticks(e.newValue).map((t) => t.id));
-    changed(ticks(e.oldValue).filter((t) => !left.has(t.id)));
-  };
-  window.addEventListener('storage', hear);
-  return () => window.removeEventListener('storage', hear);
 }
 
 export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; reason: string }>; offline: boolean };

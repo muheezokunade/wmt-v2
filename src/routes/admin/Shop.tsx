@@ -2,7 +2,7 @@ import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { LoadError, Button, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle, EmptyState } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useAuth } from '../../lib/auth';
 import { BELTS } from '../../lib/beltDefinitions';
@@ -64,7 +64,7 @@ export function Component() {
         {shop.data && (
           <>
             <div className={s.sectionHead}><h2>Requests</h2><span className={s.badge}>{live.length}</span></div>
-            {live.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
+            {live.length === 0 && <p className={s.empty}>No requests waiting.</p>}
             {live.map((r) => <Request key={r.id} r={r} own={r.user_id === userId} onDone={refresh} />)}
 
             <div className={m.headRow}>

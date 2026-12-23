@@ -21,8 +21,6 @@ describe('Report a problem (Dec-58)', () => {
     await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
     const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
     expect(within(sheet).getByText(/the screen you were on \(Today\), the app version and the time/)).toBeTruthy();
-    // WHATS-THIS (Dec-35): the field has its short explainer.
-    expect(within(sheet).getByRole('button', { name: 'About What happened?' })).toBeTruthy();
     const send = within(sheet).getByRole('button', { name: 'Send report' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     await user.type(within(sheet).getByLabelText('What happened?'), 'Fajr did not stay ticked.');
@@ -66,10 +64,6 @@ describe('Admin → Problems (Dec-58)', () => {
     expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
     // N-118: the screen by its name; the path and build are for whoever fixes it.
     expect(screen.getByText('On: Today')).toBeTruthy();
-    // N-119: the time as the other admin pages write it (9am in Lagos).
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Hafsa · Mon 1 Mar, 9:00am')).toBeTruthy();
-    // N-119: her name opens her in Members.
-    expect(screen.getByRole('link', { name: 'Hafsa' }).getAttribute('href')).toMatch(/^\/admin\/members\?member=/);
     const details = screen.getByText('For whoever fixes it: page /today, app version abc1234').closest('details')!;
     expect(details.open).toBe(false);
     await user.click(within(details).getByText('Details'));
@@ -80,11 +74,5 @@ describe('Admin → Problems (Dec-58)', () => {
     await waitFor(() => expect(problems.handleProblem).toHaveBeenCalledWith('p1', true));
     await user.click(screen.getByRole('button', { name: 'Handled' }));
     expect(await screen.findByText('Old one')).toBeTruthy();
-  });
-
-  it('N-119: with nothing to look at, says where members send them from', async () => {
-    const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
-    view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), []);
-    expect(await screen.findByText('Nothing to look at. Members send these from Settings.')).toBeTruthy();
   });
 });

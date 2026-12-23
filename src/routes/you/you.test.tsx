@@ -131,7 +131,7 @@ describe('Settings (G-10)', () => {
     await screen.findByRole('alert');
     await user.selectOptions(screen.getByLabelText(/calculation method/i), '5');
     expect(await screen.findByText('Saved')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain('Not saved. Check your connection and try again.');
+    expect(screen.getByRole('alert').textContent).toContain('Not saved. Check your connection.');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
@@ -147,7 +147,7 @@ describe('Settings (G-10)', () => {
     expect(you.updateProfile).not.toHaveBeenCalled();
     vi.mocked(you.updateProfile).mockRejectedValueOnce(new Error('offline'));
     await user.type(name, 'h{Enter}');
-    expect((await screen.findByRole('alert')).textContent).toContain('Not saved. Check your connection and try again.');
+    expect((await screen.findByRole('alert')).textContent).toContain('Not saved. Check your connection.');
     expect(name.value).toBe('Aminah');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Saved')).toBeTruthy();

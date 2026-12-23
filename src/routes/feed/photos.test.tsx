@@ -47,23 +47,16 @@ it('says so in the frame when a photo fails, and tries again', async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it('COMMUNITY-MOCKUP: a photo post reads like Instagram: photo, icons, the count in bold, then the caption and comments', () => {
+it('RANT-LINKEDIN: one card for every post: photos full width, the counts line, comments and the newest reply when sent', () => {
   show(rant);
   const post = within(screen.getByRole('article'));
   expect(post.getByText('14 people felt this')).toBeTruthy();
-  expect(post.getByText('1h · Only members see this')).toBeTruthy();
-  expect(post.getByRole('button', { name: 'View all 5 comments' })).toBeTruthy();
-  for (const name of ['Felt this', 'Comment', 'Share']) expect(post.getByRole('button', { name })).toBeTruthy();
-  // The caption starts with the author's name, in bold, and comes after the photos and the icons.
-  const caption = post.getByText('The view tonight');
-  expect(caption.querySelector('b')?.textContent?.trim()).toBe('Aisha');
-  const article = screen.getByRole('article');
-  const order = [article.querySelector('[aria-roledescription="carousel"]'), post.getByRole('button', { name: 'Felt this' }), caption];
-  for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(post.getByText('1h')).toBeTruthy();
+  expect(post.getByRole('button', { name: '5 comments' })).toBeTruthy();
   expect(post.getByRole('button', { name: 'Save' }).getAttribute('aria-pressed')).toBe('false');
   cleanup();
   show({ ...rant, belt: 'yellow', family_name: 'Falah family', saved: true, newest_reply: { author: 'Yusuf', body: 'Ameen' } });
-  expect(screen.getByText('Yellow belt · Falah family')).toBeTruthy();
+  expect(screen.getByText('Yellow belt · Falah family · 1h')).toBeTruthy();
   expect(screen.getByText('Ameen')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Saved' }).getAttribute('aria-pressed')).toBe('true');
 });
@@ -71,20 +64,11 @@ it('COMMUNITY-MOCKUP: a photo post reads like Instagram: photo, icons, the count
 it('never names the family or belt next to an anonymous post', () => {
   show({ ...rant, author: null, anonymous: true, family_name: 'Falah family', belt: 'yellow' });
   expect(screen.queryByText(/Falah|belt/)).toBeNull();
-  expect(screen.getAllByText('Anonymous member').length).toBeGreaterThan(0);
+  expect(screen.getByText('Anonymous')).toBeTruthy();
 });
 
-it('a Rant without photos is the LinkedIn card: its words in a paragraph, the counts line and worded buttons', () => {
+it('a Rant without photos is the same card, its words in a paragraph', () => {
   show({ ...rant, attachment: null, images: 0 });
   expect(screen.queryByRole('img')).toBeNull();
   expect(screen.getByText('The view tonight').tagName).toBe('P');
-  expect(screen.getByText('The view tonight').querySelector('b')).toBeNull();
-  expect(screen.getByRole('button', { name: '5 comments' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Felt this' }).textContent).toBe('Felt this');
-});
-
-it('COMMUNITY-MOCKUP: an anonymous photo post keeps the caption anonymous too', () => {
-  show({ ...rant, author: null, anonymous: true });
-  expect(screen.getByText('The view tonight').querySelector('b')?.textContent?.trim()).toBe('Anonymous member');
-  expect(screen.queryByText(/Aisha/)).toBeNull();
 });

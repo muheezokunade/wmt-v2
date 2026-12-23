@@ -9,11 +9,10 @@ import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
-  acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
+  BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
-  clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
+  clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
-import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPlan';
 import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
@@ -123,8 +122,6 @@ export function Component() {
   const family = useMyFamily(space.id, userId);
   const consent = useFamilyConsent(space.id, userId);
   const rules = useSpaceRules(space.id);
-  // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
-  const acceptedAt = useRulesAccepted(space.id, userId, step === STEPS);
 
   const [name, setName] = useState('');
   const [gender, setGender] = useState<'brother' | 'sister' | null>(null);
@@ -160,8 +157,6 @@ export function Component() {
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
-  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
-  const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
   const prev = path[path.indexOf(step) - 1];
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
@@ -341,7 +336,7 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers start on your first day too. These are extra.</p>
+        <p className={s.note}>Your five prayers start tomorrow too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
@@ -441,7 +436,6 @@ export function Component() {
             </div>
           ))}
         </div>
-        {!fromOldApp && <p className={s.note}>Your first day starts the day after you accept. Until then, nothing counts against you.</p>}
         <label className={s.check}>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
@@ -479,7 +473,7 @@ export function Component() {
         <ManifestoText level={1} heroRef={skyEnd}>
           <div className={s.read}>
             {errorLine}
-            <p className={s.last}>Last step.{dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
+            <p className={s.last}>Last step.{!fromOldApp && ' Your first day starts tomorrow at Fajr.'}</p>
             <Button
               block
               disabled={busy}
@@ -548,7 +542,7 @@ export function Component() {
             })
           }
         >
-          I agree, my family can see my day
+          I agree
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
@@ -572,10 +566,10 @@ export function Component() {
       {/* QA-1f: what happens next, and the short video on Today. */}
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
-        {(!family.data || dayOneTomorrow) && (
+        {(!family.data || !fromOldApp) && (
           <ul className={s.nextList}>
             {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
-            {dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
+            {!fromOldApp && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />

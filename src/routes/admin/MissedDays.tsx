@@ -92,11 +92,8 @@ export function Component() {
     setNotice(text);
     if (selected) void navigate(-1);
   }
-  // N-124: a page of its own when the page's column is narrow (the CSS splits at 900px of column, not window).
-  const column = useRef<HTMLDivElement>(null);
-  const narrow = () => (column.current?.clientWidth ?? window.innerWidth) < 900;
   useEffect(() => {
-    if (!narrow()) return;
+    if (window.innerWidth >= 1024) return;
     if (openId) detail.current?.scrollIntoView?.({ block: 'start' });
     else if (place.current) window.scrollTo(0, place.current);
   }, [openId]);
@@ -141,8 +138,8 @@ export function Component() {
   return (
     <>
       <SubHeader title="Missed days" subline="What members owe for missed days. Deadlines are in each member's own time."
-        onBack={() => void (openId && narrow() ? navigate(-1) : navigate('/you'))} />
-      <div ref={column} className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
+        onBack={() => void (openId && window.innerWidth < 1024 ? navigate(-1) : navigate('/you'))} />
+      <div className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
         <div className={s.tiles}>
           <div className={s.tile}>
             <div className={s.tileLabel}>TO CONFIRM</div>

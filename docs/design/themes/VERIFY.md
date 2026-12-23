@@ -27,4 +27,4 @@ fixture session in memory and never copies it into screenshots or reports. The d
 auth setup. Dynamic detail routes not seeded by the default fixture and full admin-role views still
 require their own isolated synthetic records.
 
-PRs touching TH-01 run the signed-in matrix in the e2e run's own "Pictures" job, on a local Supabase of its own, using the same synthetic session. The AP-04 guard, normal browser suite, and deployment workflow are unchanged. The authenticated report and screenshots appear in the e2e-local artifact.
+PRs touching TH-01 run the signed-in matrix inside the existing isolated e2e job, using the same synthetic session. The AP-04 guard, normal browser suite, and deployment workflow are unchanged. The authenticated report and screenshots appear in the e2e-local artifact.

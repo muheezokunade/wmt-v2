@@ -51,7 +51,7 @@ export function Component() {
     <StorePage title="Your order">
       {order.isPending && <ScreenSkeleton label="Loading your order" hero={false} rows={4} />}
       {order.isError && !o && (
-        <div className={s.state} role="alert"><h1>We couldn’t load your order</h1><p>Check your connection and try again. Your order is safe.</p>
+        <div className={s.state} role="alert"><h1>We couldn’t load your order</h1><p>Check your connection. Your order is safe.</p>
           <Button variant="secondary" disabled={order.isFetching} onClick={() => void order.refetch()}>Try again</Button></div>
       )}
       {o === null && <div className={s.state}><h1>We can’t find that order</h1><p>Check the link and try again.</p><ButtonLink to={base} variant="secondary">See the store</ButtonLink></div>}

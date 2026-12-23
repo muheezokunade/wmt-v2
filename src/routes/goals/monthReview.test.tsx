@@ -75,21 +75,9 @@ describe('Month review (G-13)', () => {
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(screen.getByText('Hit')).toBeTruthy();
     expect(screen.getByText('Missed')).toBeTruthy();
-    // WHATS-THIS (Dec-35): the questions have their short explainer.
-    expect(screen.getByRole('button', { name: "About The month's questions" })).toBeTruthy();
-    // N-31: each ring takes its result's colour, not its pillar's.
-    expect(screen.getAllByRole('img').filter((r) => r.hasAttribute('data-tone')).map((r) => r.getAttribute('data-tone')).sort()).toEqual(['hit', 'missed']);
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
     await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
-    expect(screen.queryByLabelText('Where did you fall short, and why?'), 'one question at a time').toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save review' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(document.activeElement).toBe(screen.getByLabelText('Where did you fall short, and why?'));
     await user.type(screen.getByLabelText('Where did you fall short, and why?'), 'Evenings');
-    await user.click(screen.getByRole('button', { name: 'Previous' }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>('What worked this month?').value).toBe('Mornings');
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.type(screen.getByLabelText("One thing you'll change next month"), 'Phone away at 10');
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));

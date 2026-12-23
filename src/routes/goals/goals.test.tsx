@@ -106,7 +106,7 @@ describe('Goals tab (D-01)', () => {
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
     expect(screen.getByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
-    expect(screen.getByText('Must do')).toBeTruthy();
+    expect(screen.getByText('MUST')).toBeTruthy();
     // N-38: 16 days out there is nothing to look back on, so one quiet line. N-41: how much of the month has gone.
     expect(screen.getByText('Your January review opens Fri 29 Jan.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Review January' })).toBeNull();
@@ -320,7 +320,7 @@ describe('action amounts (Dec-41)', () => {
     await user.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
     await user.click(screen.getByRole('button', { name: /^More options/ }));
     // Closed again, it still says what was chosen.
-    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · must do');
+    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · MUST');
     await user.click(screen.getByRole('button', { name: 'Add an action' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Action'));
   });

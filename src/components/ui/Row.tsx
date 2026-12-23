@@ -4,14 +4,11 @@ import { ChevronIcon } from './icons';
 import s from './Row.module.css';
 
 export type TagKind = 'must' | 'hit' | 'missed' | 'done' | 'soon';
-const TAG_WORD: Record<TagKind, string> = { must: 'Must do', hit: 'Hit', missed: 'Missed', done: 'Done', soon: 'Soon' };
+const TAG_WORD: Record<TagKind, string> = { must: 'Must', hit: 'Hit', missed: 'Missed', done: 'Done', soon: 'Soon' };
 
-/**
- * MUST DO, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). Design 1 (Muheez, 22 Dec):
- * MUST DO is a filled pill everywhere it's drawn, so the one thing that fails the day is hard to miss.
- */
-export function Tag({ kind, className }: { kind: TagKind; className?: string }) {
-  return <span className={`${s.tag} ${s[kind]}${className ? ` ${className}` : ''}`}>{TAG_WORD[kind]}</span>;
+/** MUST, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). */
+export function Tag({ kind }: { kind: TagKind }) {
+  return <span className={`${s.tag} ${s[kind]}`}>{TAG_WORD[kind]}</span>;
 }
 
 type RowProps = {
@@ -24,15 +21,10 @@ type RowProps = {
   leading?: ReactNode;
   to?: string;
   onClick?: () => void;
-  /** Keep the chevron beside a value (a count or DUE that still opens something). Off by default, as before. */
-  chevron?: boolean;
-  /** For a row that opens something on the same page: whether it's open, and what it opens. */
-  expanded?: boolean;
-  controls?: string;
 };
 
 /** Title, one subline, value or tag, chevron when it opens something, hairline (07 A3). */
-export function Row({ title, subline, value, tag, leading, to, onClick, chevron, expanded, controls }: RowProps) {
+export function Row({ title, subline, value, tag, leading, to, onClick }: RowProps) {
   const inner = (
     <>
       {leading}
@@ -42,10 +34,10 @@ export function Row({ title, subline, value, tag, leading, to, onClick, chevron,
       </span>
       {value !== undefined && <span className={s.value}>{value}</span>}
       {tag && <Tag kind={tag} />}
-      {(to || onClick) && ((value === undefined && !tag) || chevron) && <ChevronIcon />}
+      {(to || onClick) && value === undefined && !tag && <ChevronIcon />}
     </>
   );
   if (to) return <Link to={to} className={s.row}>{inner}</Link>;
-  if (onClick) return <button type="button" className={s.row} onClick={onClick} aria-expanded={expanded} aria-controls={controls}>{inner}</button>;
+  if (onClick) return <button type="button" className={s.row} onClick={onClick}>{inner}</button>;
   return <div className={`${s.row} ${s.static}`}>{inner}</div>;
 }

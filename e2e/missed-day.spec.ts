@@ -11,8 +11,8 @@ test('missed day: Today card, bail out of the voice note, send the donation proo
   await signIn(page);
   await page.goto('/today');
 
-  // The voice note is due first. The day was two days ago (setup-missed-day.sql), so it's named, not called "yesterday".
-  await expect(page.getByText(/You missed on \w{3} \d{1,2} \w{3}\. Record your voice note by/)).toBeVisible();
+  // The voice note is due first.
+  await expect(page.getByText(/You missed yesterday\. Record your voice note by/)).toBeVisible();
   await page.getByRole('link', { name: 'Record voice note' }).click();
   await expect(page.getByText('You missed a day')).toBeVisible();
   await expect(page.getByText(/5-minute voice note · due (today|tomorrow), /)).toBeVisible(); // M-27: with its day

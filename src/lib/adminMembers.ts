@@ -10,7 +10,7 @@ export type AdminMember = {
   gender: 'brother' | 'sister' | null;
   email: string | null;
   role: 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
-  membership_status: 'active' | 'left' | 'removed' | 'deactivated';
+  membership_status: 'active' | 'left' | 'removed';
   joined_at: string;
   time_zone: string;
   family_id: string | null;

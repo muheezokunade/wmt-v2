@@ -1,9 +1,0 @@
-/* P-46: the admin's Invites lists in the standard list card, with each status in its own colour. */
-ul.list { margin: 8px 0 0; padding: 0 14px; list-style: none; border-radius: var(--radius-button); border: 1px solid var(--line); background: var(--surface); }
-ul.list > li { border-bottom: 1px solid var(--line); }
-ul.list > li:last-child { border-bottom: 0; }
-.paid { color: var(--look-accent-text, var(--accent)); font-weight: 600; }
-.joined { color: var(--ink-muted); }
-.refunded { color: #8a4308; font-weight: 600; }
-:global(html:is([data-look="dusk"])) .refunded { color: #f0a35c; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { border-color: transparent; border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }

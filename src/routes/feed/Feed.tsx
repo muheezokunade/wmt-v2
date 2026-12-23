@@ -1,14 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, POST_KINDS } from '../../components/ui';
-import { KindIcon, PostCard } from '../../components/ui/PostCard';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button, ButtonLink, EmptyState, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
-import { PhotoIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import s from './Feed.module.css';
@@ -21,11 +19,8 @@ export function FeedCard({
   write,
   base = '/community',
   loadMedia,
-  onComment,
 }: {
   post: PhotoPost;
-  /** On the post's own page: Comment goes to the box there, and the newest reply is already in the list. */
-  onComment?: () => void;
   write: CommunityWrite;
   base?: string;
   loadMedia?: (post: string, n: number) => Promise<Blob>;
@@ -102,17 +97,16 @@ export function FeedCard({
           kind={post.kind}
           author={post.author && !post.anonymous ? { name: post.author, initials: initials(post.author) } : null}
           text={post.body}
-          photo={post.attachment === 'post_image'}
           attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} load={loadMedia} />}
           meta={postMeta(post)}
           reacted={post.reacted}
           othersCount={Math.max(0, post.reaction_count - Number(post.reacted))}
-          replyCount={onComment && post.attachment === 'post_image' ? undefined : post.reply_count}
-          topReply={post.newest_reply && !onComment ? { name: post.newest_reply.author, text: post.newest_reply.body } : undefined}
+          replyCount={post.reply_count}
+          topReply={post.newest_reply ? { name: post.newest_reply.author, text: post.newest_reply.body } : undefined}
           saved={Boolean(post.saved)}
           onReact={react}
-          onReply={onComment ?? (() => navigate(to))}
-          onViewReplies={onComment ?? (() => navigate(to))}
+          onReply={() => navigate(to)}
+          onViewReplies={() => navigate(to)}
           onShare={() => void share()}
           onSave={() => { if (!working) void submit('toggle_post_save', {}, post.saved ? 'Removed from your saved posts.' : 'Saved. Find it in Saved posts.'); }}
           onMore={() => setOptions(!options)}
@@ -183,32 +177,50 @@ export function FeedCard({
   );
 }
 
+const TAB_PROMPTS: Record<string, string | undefined> = {
+  rant: 'What’s weighing on you today?',
+  dua: 'What should your family and WMT make du’a for?',
+  wins: 'What’s one win you want to remember?',
+  deeds: 'What small kindness did you do today?',
+};
 const QUICK: Array<{ kind: PostKind; label: string }> = [
   { kind: 'rant', label: 'Rant' }, { kind: 'dua', label: "Du'a" }, { kind: 'wins', label: 'Win' }, { kind: 'deeds', label: 'Deed' },
 ];
 
-/** The one way to write a post: the prompt, a photo, or one of the four kinds. */
-function StartPost({ kind, me, onCompose }: {
+/** RANT-LINKEDIN: "What's on your mind, <name>?" into the composer (#609), four quick kinds, and Saved posts behind ⋯. */
+export function StartPost({ kind, me, onCompose, savedTo }: {
   kind?: string;
   me: { firstName: string | null; initials: string };
-  onCompose: (kind?: PostKind) => void;
+  onCompose: (kind: PostKind) => void;
+  savedTo?: string;
 }) {
-  const wall = kind && kind in POST_KINDS ? (kind as PostKind) : undefined;
+  const [menu, setMenu] = useState(false);
+  const wall = kind && kind in POST_KINDS ? (kind as PostKind) : null;
+  const ask = (wall && TAB_PROMPTS[wall]) || (me.firstName ? `What’s on your mind, ${me.firstName}?` : 'What’s on your mind?');
   return (
     <section className={s.start} aria-label="Start a post">
       <div className={s.startTop}>
         <span className={s.startAvatar} aria-hidden="true">{me.initials || '·'}</span>
-        <button type="button" className={s.startBox} onClick={() => onCompose(wall)}>{me.firstName ? `Share with WMT, ${me.firstName}` : 'Share with WMT'}</button>
-        {/* Only a rant holds photos. */}
-        <button type="button" className={s.startMore} aria-label="Add photos" onClick={() => onCompose('rant')}><PhotoIcon size={24} /></button>
+        <button type="button" className={s.startBox} onClick={() => onCompose(wall ?? 'rant')}>{ask}</button>
+        {savedTo && (
+          <button type="button" className={s.startMore} aria-label="Feed options" aria-haspopup="dialog" onClick={() => setMenu(true)}>···</button>
+        )}
       </div>
       <div className={s.quick}>
         {QUICK.map((q) => (
-          <button key={q.kind} type="button" className={`${s.quickButton} ${s['quick_' + q.kind]}`} onClick={() => onCompose(q.kind)}>
-            <KindIcon kind={q.kind} />{q.label}
+          <button key={q.kind} type="button" className={s.quickButton} onClick={() => onCompose(q.kind)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={REACTION_PATHS[POST_KINDS[q.kind].icon]} />
+            </svg>
+            {q.label}
           </button>
         ))}
       </div>
+      {menu && savedTo && (
+        <Sheet title="Feed options" closeLabel="Close" onClose={() => setMenu(false)}>
+          <Link className={s.sheetLink} to={savedTo}>Saved posts</Link>
+        </Sheet>
+      )}
     </section>
   );
 }
@@ -223,19 +235,15 @@ export function FeedView({
   kind,
   me,
   onCompose,
-  above,
-  waiting,
+  savedTo,
 }: {
-  /** The kind of post on show. */
+  /** The wall on show; its own prompt replaces the general one. */
   kind?: string;
-  /** The start-a-post card, when the screen can open the composer. */
+  /** RANT-LINKEDIN: the start-a-post card, when the screen can open the composer. */
   me?: { firstName: string | null; initials: string };
-  onCompose?: (kind?: PostKind) => void;
-  /** Between the start-a-post card and the posts: the pinned announcement and the filters. */
-  above?: ReactNode;
-  /** What stands in for the posts until they arrive, or if they can't. */
-  waiting?: ReactNode;
-  feed: CommunityFeed | undefined;
+  onCompose?: (kind: PostKind) => void;
+  savedTo?: string;
+  feed: CommunityFeed;
   write: CommunityWrite;
   page: number;
   onPage: (page: number) => void;
@@ -244,9 +252,11 @@ export function FeedView({
 }) {
   return (
     <div className={`${s.body} ${s.feed}`}>
-      {me && onCompose && <StartPost kind={kind} me={me} onCompose={onCompose} />}
-      {above}
-      {!feed ? waiting : feed.posts.length ? (
+      {/* UI audit finding 18: each wall asks its own question (in the start-a-post box); moderation lives on You. */}
+      {me && onCompose
+        ? <StartPost kind={kind} me={me} onCompose={onCompose} savedTo={savedTo} />
+        : (kind ? TAB_PROMPTS[kind] : feed.prompt) && <p className={s.prompt}>{kind && kind !== 'all' ? TAB_PROMPTS[kind] : feed.prompt}</p>}
+      {feed.posts.length ? (
         feed.posts.map((post) => (
           <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />
         ))
@@ -255,10 +265,22 @@ export function FeedView({
           Nothing has been posted here yet.
         </EmptyState>
       )}
-      {feed && (page > 1 || feed.more) && (
-        <div className={s.pages}>
-          {page > 1 && <button type="button" onClick={() => onPage(page - 1)}>See newer posts</button>}
-          {feed.more && <button type="button" onClick={() => onPage(page + 1)}>See earlier posts</button>}
+      {(page > 1 || feed.more) && (
+        <div className={s.actions}>
+          <Button
+            variant="secondary"
+            disabled={page === 1}
+            onClick={() => onPage(page - 1)}
+          >
+            Previous posts
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={!feed.more}
+            onClick={() => onPage(page + 1)}
+          >
+            Next posts
+          </Button>
         </div>
       )}
     </div>

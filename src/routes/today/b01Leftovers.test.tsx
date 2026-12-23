@@ -35,7 +35,7 @@ describe('B-01 leftovers on Today', () => {
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), today);
     failed(view, missItemsKey(TEST_SPACE.id, TEST_USER.id));
-    const alert = (await screen.findByText(/^We couldn't load your missed days\.$/)).closest('[role="alert"]') as HTMLElement;
+    const alert = (await screen.findByText(/^We couldn't load your missed days\. Check your connection and try again\.$/)).closest('[role="alert"]') as HTMLElement;
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
@@ -43,7 +43,7 @@ describe('B-01 leftovers on Today', () => {
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), today);
     failed(view, [...membershipKey(TEST_SPACE.id, TEST_USER.id), 'now']);
-    expect(await screen.findByText(/^We couldn't load your membership fee\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^We couldn't load your membership\. Check your connection and try again\.$/)).toBeTruthy();
   });
 
   it('says nothing when both loaded', async () => {

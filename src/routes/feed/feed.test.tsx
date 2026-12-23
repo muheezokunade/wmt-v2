@@ -12,31 +12,20 @@ it('lets a moderator hide a reported post',async()=>{
     id:'test',body:'A reported post',author:'Sample',anonymous:true,reasons:['Personal information'],
   }]}/></MemoryRouter>);
   expect(screen.getByText('Personal information')).toBeTruthy();
-  expect(screen.getByText('Reported by 1 person')).toBeTruthy();
   await userEvent.click(screen.getByRole('button',{name:'Hide post'}));
   expect(write).toHaveBeenCalledWith('moderate_community_post',{p_post:'test',p_hide:true});
 });
 
-it('N-49: a reported post says how many people reported it, when, and what they said', () => {
-  render(<MemoryRouter><ModerationView write={vi.fn()} posts={[{
-    id: 'test', body: 'A reported post', author: 'Sample', anonymous: false, reasons: ['Personal details', 'Unkind'], newest: '2026-12-20T10:00:00Z',
-  }]} /></MemoryRouter>);
-  expect(screen.getByText('Reported by 2 people, last on Sun 20 Dec')).toBeTruthy();
-  expect(screen.getByRole('list', { name: 'What they said' }).textContent).toBe('Personal detailsUnkind');
-});
-
-it.each([[true, 'Announcement'], [false, null]])(
+it.each([[true, 'announcement'], [false, 'rant']])(
   'opens the announcements composer for authorised members (%s)',
-  (canModerate, picked) => {
+  (canModerate, kind) => {
     render(
       <MemoryRouter initialEntries={['/community/new?kind=announcement']}>
         <NewPostView space="test" canModerate={canModerate} save={vi.fn()} />
       </MemoryRouter>,
     );
-    const kinds = screen.getAllByRole('radio').filter((r) => r.getAttribute('name') === 'kind') as HTMLInputElement[];
-    expect(kinds.find((r) => r.checked) ?? null).toBe(picked && screen.getByRole('radio', { name: picked }));
-    expect(screen.queryAllByRole('radio', { name: 'Announcement' })).toHaveLength(canModerate ? 1 : 0);
-    expect(screen.getByRole('button', { name: canModerate ? 'Publish announcement' : 'Publish' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('combobox', { name: 'Post type' })).toHaveProperty('value', kind);
+    expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
   },
 );
 
