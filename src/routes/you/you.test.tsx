@@ -1,7 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
+import { certificatesKey } from '../../lib/certificates';
+import { historyKey } from '../../lib/history';
+import { myDayKey } from '../../lib/today';
 import * as onb from '../../lib/onboarding';
 import * as you from '../../lib/you';
 import { crc32, makeZip } from '../../lib/zip';
@@ -283,9 +286,18 @@ describe('Delete my account (G-10)', () => {
     const view = open('/you/delete');
     const visited: string[] = [];
     view.router.subscribe((state) => visited.push(state.location.pathname));
-    expect(await screen.findByText(/This permanently deletes your goals, history, coins and posts\. It can't be undone\./)).toBeTruthy();
+    expect((await screen.findByText(/This deletes everything below for good\./)).textContent).toBe("This deletes everything below for good. It can't be undone.");
+    const list = screen.getByRole('list', { name: 'What is deleted' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Your goals and historyEvery tick, review and plan',
+      'Your coins and medalsYour balance, medals and their certificates',
+      'Your posts and commentsEverything you shared in Community',
+      "Your sign-upsFor 2027 or an event, made with your account's email address",
+    ]);
     const button = screen.getByRole('button', { name: 'Delete my account' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    // Empty until they type: a grey DELETE in it looked filled in already (UX Auditor).
+    expect(screen.getByLabelText('Type DELETE to confirm').getAttribute('placeholder')).toBeNull();
     await user.type(screen.getByLabelText('Type DELETE to confirm'), 'delete');
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.clear(screen.getByLabelText('Type DELETE to confirm'));
@@ -296,6 +308,36 @@ describe('Delete my account (G-10)', () => {
     expect(you.requestAccountDeletion).toHaveBeenCalledTimes(1);
     expect(auth.signOutEverywhere).toHaveBeenCalledTimes(1);
     expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('M-49: says what happens to the membership and card, offers the download here, and a way out', async () => {
+    const user = userEvent.setup();
+    vi.mocked(you.buildMyDataZip).mockRejectedValue({ code: 'PT429' });
+    open('/you/delete');
+    const money = await screen.findByRole('region', { name: 'Your membership' });
+    expect(money.textContent).toContain("If you have one, it ends as soon as you confirm. Your saved card is switched off and won't be charged again. What you've already paid isn't refunded.");
+    // Privacy says the same: private.delete_account unlinks the person, and the records stay (DEC-32).
+    expect(money.textContent).toContain('We keep payment records for 6 years, without your name, email or card details.');
+    await user.click(screen.getByRole('button', { name: 'Download my data' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('try again in an hour');
+    expect(screen.getByRole('link', { name: 'Keep my account' }).getAttribute('href')).toBe('/you/settings');
+    expect(you.requestAccountDeletion).not.toHaveBeenCalled();
+  });
+
+  it('M-49: counts what goes when it knows, and only for someone in one group', async () => {
+    const know = (view: ReturnType<typeof open>) => {
+      view.queryClient.setQueryData(historyKey(TEST_SPACE.id, TEST_USER.id), { days: Array.from({ length: 296 }, (_, i) => ({ day: String(i), status: 'met', pct: 90 })), sleptOff: [], xp: [], coins: [], streak: 0, bestStreak: 0 });
+      view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { stats: { coins: 40, xp: 0, streak: 0, best_streak: 0 } });
+      view.queryClient.setQueryData(certificatesKey(TEST_USER.id), [{ id: 'c1', revoked_at: null }, { id: 'c2', revoked_at: null }, { id: 'c3', revoked_at: '2026-12-01' }]);
+    };
+    know(open('/you/delete'));
+    expect(await screen.findByText('296 days of ticks, reviews and plans')).toBeTruthy();
+    expect(screen.getByText('40 coins, 2 medals and their certificates')).toBeTruthy();
+    cleanup();
+    // Deleting takes every group with it, so this group's numbers would be too small.
+    know(open('/you/delete', PROFILE, [TEST_SPACE, { ...TEST_SPACE, id: 'space-2', slug: 'two' }]));
+    expect(await screen.findByText('Every tick, review and plan')).toBeTruthy();
+    expect(screen.queryByText(/296/)).toBeNull();
   });
 
   it('still signs out here when the other devices could not be reached', async () => {

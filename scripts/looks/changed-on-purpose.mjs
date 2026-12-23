@@ -239,6 +239,10 @@ AGREED.push(
     pages: ['admin-member-open'], // check.mjs
     admin: ['390', '820', '1440'].flatMap((width) => ['Members, one open', 'Members, long name open'].map((name) => `${width} ${name}`)), // states/admin.mjs
   },
+  { // M-49: Delete my account to its approved board, with what happens to the membership and card. Measured against main a1cbd328 (Claude 1, 23 Dec).
+    pr: 811, states: [], admin: [],
+    pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], // check.mjs
+  },
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */

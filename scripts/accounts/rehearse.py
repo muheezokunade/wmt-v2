@@ -20,11 +20,14 @@ def one(query, args=()):
 
 with db:
     for name, user in people.items():
-        cur.execute('insert into auth.users (id, email) values (%s, %s)', (user, name + '@example.test'))
+        cur.execute('insert into auth.users (id, email, email_confirmed_at) values (%s, %s, now())', (user, name + '@example.test'))
     cur.execute("insert into public.spaces (id, slug, name) values (%s, 'accounts-rehearsal', 'Rehearsal')", (SPACE,))
     for name, user in people.items():
         cur.execute('insert into public.memberships (space_id, user_id, role) values (%s, %s, %s)',
                     (SPACE, user, 'owner' if name == 'owner' else 'member'))
+    for name in ('writer', 'stays'):
+        cur.execute("""insert into public.website_registrations (space_id, season, first_name, email, whatsapp, focus)
+                       values (%s, '2027', 'Sample', %s, '+2348000000001', array['Study'])""", (SPACE, name + '@example.test'))
     cur.execute("insert into public.buddy_families (id, space_id, name) values (%s, %s, 'Family')", (FAMILY, SPACE))
     cur.execute("insert into public.family_posts (space_id, family_id, author_id, kind, body) values (%s, %s, %s, 'text', 'Salaam')",
                 (SPACE, FAMILY, people['writer']))
@@ -62,6 +65,8 @@ assert counts(first) == (5, 3, 1, 1), first
 assert first['reasons'] == ['RuntimeError'], first
 assert one(alive, (everyone,)) == 3, 'the owner, the one whose file is stuck, and the member who never asked'
 assert len(removed) == 1
+assert one('select array_agg(email) from public.website_registrations where space_id = %s', (SPACE,)) == ['stays@example.test'], \
+    'a 2027 sign-up goes with its account, and nobody else\'s does'
 storage.down = False
 assert counts(process(db, True, storage, 20)) == (2, 1, 1, 0), 'the next night finishes it'
 assert one(alive, (everyone,)) == 2

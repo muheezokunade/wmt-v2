@@ -8,6 +8,7 @@ import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
+import { historyKey, type MyHistory } from '../../lib/history';
 import { membershipKey, planChoicesKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
 import { StoreContext } from '../../lib/store';
@@ -221,6 +222,11 @@ export function YouPreview() {
         : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
     }
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
+    // M-49: Delete my account counts what goes.
+    if (window.location.pathname.endsWith('/delete')) {
+      qc.setQueryData(mySpacesKey(USER.id), [SPACE]);
+      qc.setQueryData(historyKey(SPACE.id, USER.id), { days: Array.from({ length: 296 }, (_, i) => ({ day: String(i), status: 'met', pct: 90 })), sleptOff: [], xp: [], coins: [], streak: 12, bestStreak: 19 } satisfies MyHistory);
+    }
     return qc;
   });
   const [store] = useState(() => ({ api: makeStore(params), base: '/dev/store' }));

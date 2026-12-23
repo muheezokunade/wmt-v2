@@ -12,7 +12,8 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
+import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
+import { isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { UseMyLocation } from '../../components/UseMyLocation';
@@ -184,26 +185,9 @@ export function Component() {
     // D-15 follow-up: say what's happening next to the button, then that it's done.
     setProgress('Preparing your data…');
     try {
-      const { blob, missing } = await buildMyDataZip((done, total) =>
-        setProgress(total ? `Preparing your data… adding your files: ${done} of ${total}` : 'Preparing your data…'),
-      );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `wmt-my-data-${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setDataDone(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded. Check your downloads folder.');
+      setDataDone(await downloadMyData(setProgress));
     } catch (err) {
-      // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
-      const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
-      setNote('download', { bad: true,
-        text: limited
-          ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
-          : "We couldn't build your download. Check your connection and try again.",
-      });
+      setNote('download', { bad: true, text: downloadFailure(err) });
     } finally {
       setBusy(null);
       setProgress(null);
