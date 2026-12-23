@@ -80,8 +80,9 @@
 
 /* LEFT-MENU (M-02; the laptop boards Muheez approved, 22 Dec): the tabs on the left, the page beside them. */
 .laptopShell { max-width: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); border: 0; }
-/* The phone's column until a page lays itself out for a laptop. */
-.laptopShell .main { width: 100%; min-width: 0; max-width: 600px; justify-self: center; }
+/* The phone's column until a page lays itself out for a laptop. The page's own box is all the width beside the menu, so its
+   sky runs to both edges (looks.css); the column is what's left inside it. */
+.laptopShell .main { width: 100%; min-width: 0; box-sizing: border-box; padding-inline: max(0px, calc((100% - 600px) / 2)); }
 .rail {
   position: sticky; top: 0; z-index: 10; align-self: start; box-sizing: border-box; height: 100vh; height: 100dvh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-right: 1px solid var(--line); background: var(--look-nav, var(--surface));
@@ -95,11 +96,11 @@
 /* A page that says data-laptop has the whole width beside the menu, from where there is room for two columns (em: later
    with larger text). Its content stops at 1,072px and stays in the middle; its sky runs the full width. */
 @media (min-width: 82em) {
-  .laptopShell .main:has([data-laptop]) { max-width: none; box-sizing: border-box; padding-inline: max(0px, calc((100% - 1072px) / 2)); }
+  .laptopShell .main:has([data-laptop]) { padding-inline: max(0px, calc((100% - 1072px) / 2)); }
 }
 /* data-laptop="from-1024": its two tablet columns also fit beside the menu on a small laptop. */
 @media (min-width: 1024px) and (max-width: 81.98em) {
-  .laptopShell .main:has([data-laptop='from-1024']) { max-width: none; }
+  .laptopShell .main:has([data-laptop='from-1024']) { padding-inline: 0; }
 }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }
