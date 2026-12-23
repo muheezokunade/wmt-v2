@@ -58,8 +58,11 @@ export function PlaceActionsCard({ actions, onSave, onNotNow }: {
               </li>
             ))}
           </ul>
-          {problem && <p className={s.problem} role="alert">{problem}</p>}
-          <Button block onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          {/* In view however long the list is (Sheet.module.css). */}
+          <div data-foot>
+            {problem && <p className={s.problem} role="alert">{problem}</p>}
+            <Button block onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          </div>
         </Sheet>
       )}
     </section>
