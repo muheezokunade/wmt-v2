@@ -38,7 +38,7 @@ describe('ADMIN-ROLE: change a member\'s role on Admin › Members', () => {
     renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     const pick = screen.getByLabelText('Change role (now Member)');
-    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a role', 'Moderator', 'Admin']);
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose', 'Moderator', 'Admin']);
     await user.selectOptions(pick, 'admin');
     await user.click(screen.getByRole('button', { name: 'Change' }));
     const sheet = screen.getByRole('dialog', { name: 'Make Halimah an admin?' });

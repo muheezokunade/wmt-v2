@@ -547,9 +547,8 @@ function MemberDetail({
                   onChange={(e) => setBuddy(e.target.value)}
                 >
                   <option value="">
-                    {buddyOptions.length
-                      ? `Choose a ${m.gender ?? "member"} in ${family.name}`
-                      : `No other ${m.gender ?? "member"} in ${family.name}`}
+                    {/* Short: the panel is about 215px wide on a small laptop, with a button beside this. */}
+                    {buddyOptions.length ? "Choose" : `No other ${m.gender ?? "member"}`}
                   </option>
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
