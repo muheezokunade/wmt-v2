@@ -5,10 +5,11 @@ import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { groupQueue, itemState, namesOnce, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { clearable, groupQueue, itemState, namesOnce, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
+import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail } from './MissItemDetail';
 import { KIND, scored, shortDay } from './missedWords';
 import s from './Admin.module.css';
@@ -60,6 +61,7 @@ export function Component() {
   const [chosen, setChosen] = useState<Filter | null>(null);
   const [pages, setPages] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<{ name: string; items: QueueItem[] } | null>(null);
   // M-64: on a phone or tablet the item opens as a page of its own, so Back leads to the list and the same place in
   // it. Beside the list on a laptop, where the first one waiting is already open. The item isn't in the address.
   const navigate = useNavigate();
@@ -90,8 +92,11 @@ export function Component() {
     setNotice(text);
     if (selected) void navigate(-1);
   }
+  // N-124: a page of its own when the page's column is narrow (the CSS splits at 900px of column, not window).
+  const column = useRef<HTMLDivElement>(null);
+  const narrow = () => (column.current?.clientWidth ?? window.innerWidth) < 900;
   useEffect(() => {
-    if (window.innerWidth >= 1024) return;
+    if (!narrow()) return;
     if (openId) detail.current?.scrollIntoView?.({ block: 'start' });
     else if (place.current) window.scrollTo(0, place.current);
   }, [openId]);
@@ -136,8 +141,8 @@ export function Component() {
   return (
     <>
       <SubHeader title="Missed days" subline="What members owe for missed days. Deadlines are in each member's own time."
-        onBack={() => void (openId && window.innerWidth < 1024 ? navigate(-1) : navigate('/you'))} />
-      <div className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
+        onBack={() => void (openId && narrow() ? navigate(-1) : navigate('/you'))} />
+      <div ref={column} className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
         <div className={s.tiles}>
           <div className={s.tile}>
             <div className={s.tileLabel}>TO CONFIRM</div>
@@ -187,8 +192,10 @@ export function Component() {
           <div className={s.lookList}>
             {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
             {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
-            {visible.map((g) => (
-              <section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
+            {visible.map((g) => {
+              // CLEAR-OWED: all of that day's, whichever filter is on.
+              const owed = clearable(items, g.items[0]!.member_id, g.day, userId);
+              return (<section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
                 <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
                     {initials(g.name)}
@@ -200,6 +207,11 @@ export function Component() {
                     </span>
                   </span>
                 </h2>
+                {owed.length > 0 && (
+                  <button type="button" className={s.clearDay} aria-label={`Clear ${shortDay(g.day)} for ${g.name}`} onClick={() => { setNotice(null); setClearing({ name: g.name, items: owed }); }}>
+                    Clear
+                  </button>
+                )}
                 {g.items.map((i) => {
                   const b = badge(i, now);
                   const body = (
@@ -222,8 +234,8 @@ export function Component() {
                     <div key={i.id} className={`${s.item} ${s.groupItem} ${s.itemStill}`}>{body}</div>
                   );
                 })}
-              </section>
-            ))}
+              </section>);
+            })}
             {groups.length > visible.length && (
               <Button variant="secondary" block onClick={() => setPages((n) => n + 1)}>
                 Show {Math.min(PAGE, groups.length - visible.length)} more of {groups.length - visible.length}
@@ -239,6 +251,10 @@ export function Component() {
           )}
         </div>
       </div>
+      {clearing && (
+        <ClearOwedSheet name={clearing.name} items={clearing.items} onClose={() => setClearing(null)}
+          onDone={(words) => { setClearing(null); setNotice(words); window.scrollTo?.({ top: 0 }); }} />
+      )}
     </>
   );
 }

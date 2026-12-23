@@ -95,6 +95,9 @@ describe('Weekly review page (G-WR)', () => {
     expect(screen.getByText(/^Only you can see this\./)).toBeTruthy();
     expect(screen.getByText('5 of 6 days · 83%')).toBeTruthy();
     expect(screen.getByText('Aim was 3 days: 2 done')).toBeTruthy();
+    // WHATS-THIS (Dec-35): the aims and the question each have their short explainer.
+    expect(screen.getByRole('button', { name: 'About Keep it or set an aim' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'About What will you do differently next week?' })).toBeTruthy();
     const walk = screen.getByRole('radiogroup', { name: 'Next week, Walk' });
     await user.click(within(walk).getByRole('radio', { name: 'Set an aim' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Days to aim for next week, Walk' }), '4');

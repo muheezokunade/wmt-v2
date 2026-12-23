@@ -19,7 +19,7 @@ export function AppShell() {
   useEffect(() => rememberScreen(pathname), [pathname]);
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
-  const adminPage = /^\/(admin\/|community\/moderation)/.test(pathname);
+  const adminPage = /^\/(admin(\/|$)|community\/moderation)/.test(pathname);
   // M-06 (UX audit): only for people who can use it. Anyone else gets the page's own "Only…" line and a way back.
   const admin = adminPage && (role === 'owner' || role === 'admin' || role === 'moderator');
   // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and

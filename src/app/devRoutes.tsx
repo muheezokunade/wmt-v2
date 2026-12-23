@@ -18,6 +18,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/signed-up', lazy: () => import('../routes/dev/SignedUpPreview') }, // ADMIN-SIGNUPS (?none for an empty list)
+  { path: '/dev/inactive', lazy: () => import('../routes/dev/InactivePreview') }, // DEACTIVATE
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
@@ -105,6 +106,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'space', lazy: () => import('../routes/admin/Space') },
       { path: 'platform', lazy: () => import('../routes/admin/Platform') },
       { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
+      // UX-ADMIN (M-63): the admin home, its links pointing at these previews.
+      { path: 'admin', lazy: () => Promise.all([import('../routes/admin/Home'), import('../routes/dev/devAdminHref')]).then(([m, f]) => ({ Component: () => <m.Component href={f.devAdminHref} /> })) },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
     ],

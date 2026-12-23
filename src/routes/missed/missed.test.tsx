@@ -107,6 +107,7 @@ describe('the missed-day item screen (D-05)', () => {
     expect(screen.queryByText('Record here')).toBeNull();
     const coins = screen.getByRole('region', { name: 'Or pay with coins' });
     expect(coins.textContent).toContain('You have 240.');
+    expect(coins.textContent).toContain('Your own voice note costs 100 coins and the donation 50, as in the rules.');
     expect((within(coins).getByRole('button', { name: 'Use 100 coins instead' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
