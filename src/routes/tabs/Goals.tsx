@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
@@ -30,8 +29,8 @@ import {
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
-import { aboutPrayer, planningYear, shareCardsKey, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
-import { YearAhead, YearGoals } from '../goals/YearGoals';
+import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
+import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
@@ -49,7 +48,6 @@ export function Component() {
   const myInitials = useMyInitials();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   // What the last screen saved ("Added. It starts …"), said once: a reload or coming back doesn't repeat it.
   const [said, setSaid] = useState('');
   useEffect(() => {
@@ -105,19 +103,13 @@ export function Component() {
         {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
         {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
         {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
-        {view === '/goals/year' && (cards.failed ? (
-          <LoadError what="your year goals" reads={[{ refetch: () => queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, auth.user?.id ?? null) }) }]} />
-        ) : cards.on ? (
+        {/* Design 2 (Muheez, 22 Dec): the year's goals always show; only their share card waits for the cards switch. */}
+        {view === '/goals/year' && (
           <>
-            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
+            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={cards.on ? share : undefined} />
             {wrapped}
           </>
-        ) : (
-          <>
-            <YearAhead year={planningYear(today)} />
-            {wrapped}
-          </>
-        ))}
+        )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
       {sheet}

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_GROUPS, adminCountsKey, adminGroupsFor, needsYou, type AdminWho } from '../../lib/adminPages';
+import { adminMembersKey } from '../../lib/adminMembers';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
 // UX-ADMIN getting around (M-60, M-63, N-121): one list of admin pages, the laptop menu and the admin home.
@@ -28,9 +29,9 @@ describe('UX-ADMIN: the admin pages', () => {
   });
 
   it('puts only what can be counted under "Needs you"', () => {
-    const counts = { missed: 3, extensions: 5, pauses: 1, changes: 2, problems: null, shop: 4 };
+    const counts = { reports: 0, missed: 3, extensions: 5, pauses: 1, changes: 2, problems: null, shop: 4 };
     expect(needsYou(counts, ADMIN).rows.map((r) => [r.label, r.count])).toEqual([
-      ['Voice notes and proofs to confirm', 3], ['Pauses and action changes', 3],
+      ['Reported posts', 0], ['Voice notes and proofs to confirm', 3], ['Pauses and action changes', 3], ['Members with no family', 0],
     ]);
     expect(needsYou(counts, ADMIN).complete).toBe(false);
     expect(needsYou(counts, { ...ADMIN, shop: true }).rows.at(-1)).toEqual({ to: '/admin/shop', label: 'Shop requests', count: 4 });
@@ -38,7 +39,7 @@ describe('UX-ADMIN: the admin pages', () => {
   });
 
   it('#759 review: requests for more time are the owner\'s, and count only for her', () => {
-    const counts = { missed: 0, extensions: 2, pauses: 0, changes: 0, problems: 0, shop: null };
+    const counts = { reports: 0, missed: 0, extensions: 2, pauses: 0, changes: 0, problems: 0, shop: null };
     expect(needsYou(counts, ADMIN).rows.map((r) => r.label)).not.toContain('Requests for more time');
     expect(needsYou({ ...counts, extensions: null }, ADMIN).complete).toBe(true);
     expect(needsYou(counts, { ...ADMIN, owner: true }).rows).toContainEqual({ to: '/admin/extensions', label: 'Requests for more time', count: 2 });
@@ -46,7 +47,7 @@ describe('UX-ADMIN: the admin pages', () => {
   });
 
   it('#759 review: complete only when every count it needs was read', () => {
-    const all = { missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
+    const all = { reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
     expect(needsYou(all, ADMIN)).toEqual({ rows: expect.any(Array), complete: true });
     expect(needsYou({ ...all, changes: null }, ADMIN).complete).toBe(false);
     expect(needsYou({ ...all, pauses: null, changes: 2 }, ADMIN).rows).toContainEqual({ to: '/admin/requests', label: 'Pauses and action changes', count: 2 });
@@ -54,14 +55,15 @@ describe('UX-ADMIN: the admin pages', () => {
 });
 
 describe('UX-ADMIN: the admin home', () => {
-  function open(counts: object) {
+  function open(counts: object, members: object[] = []) {
     const view = renderApp('/admin', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), members);
     view.queryClient.setQueryData([...adminCountsKey(TEST_SPACE.id), false, false], counts);
     return view;
   }
 
   it('starts with what waits, most urgent first, then every page grouped', async () => {
-    open({ missed: 2, extensions: null, pauses: 1, changes: 1, problems: 3, shop: null });
+    open({ reports: 0, missed: 2, extensions: null, pauses: 1, changes: 1, problems: 3, shop: null });
     const needs = await screen.findByRole('region', { name: 'Needs you' });
     const links = within(needs).getAllByRole('link').map((a) => a.textContent);
     expect(links).toEqual(['Voice notes and proofs to confirm2', 'Pauses and action changes2', 'Problems reported3']);
@@ -70,27 +72,39 @@ describe('UX-ADMIN: the admin home', () => {
     expect(within(screen.getByRole('region', { name: 'Community' })).getByRole('link', { name: /Events/ }).getAttribute('href')).toBe('/admin/events');
   });
 
+  it('LAUNCH-EVENING: a reported post comes first, and people with no family are counted', async () => {
+    const m = (id: string, more = {}) => ({ user_id: id, membership_status: 'active', status: 'on_track', role: 'member', family_id: null, buddy_id: null, ...more });
+    const counts = { reports: 1, missed: 2, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
+    // Not whoever runs the group, or someone inactive.
+    const members = [m('a'), m('b'), m('c', { family_id: 'f' }), m('d', { role: 'admin' }), m('e', { membership_status: 'deactivated', status: 'inactive' })];
+    open(counts, members);
+    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    expect(within(needs).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Reported posts1', '/community/moderation'], ['Voice notes and proofs to confirm2', '/admin/missed-days'], ['Members with no family2', '/admin/families']]);
+    expect(screen.getByText('1 in a family with no buddy · everyone’s week and membership')).toBeTruthy();
+  });
+
   it('says so when nothing is waiting', async () => {
-    open({ missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
-    expect(await screen.findByText('Nothing is waiting for you.')).toBeTruthy();
+    open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
+    expect(await screen.findByText('Nothing is waiting for you here. Payments has its own list of things to sort out.')).toBeTruthy();
   });
 
   it('#759 review: when no count could be read, it never says nothing is waiting, and offers Try again', async () => {
-    open({ missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null });
+    open({ reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null });
     expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t check everything. Check your connection.');
-    expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
+    expect(screen.queryByText('Nothing is waiting for you here. Payments has its own list of things to sort out.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('#759 review: some counts read: shows those, and says it couldn\'t check the rest', async () => {
-    open({ missed: 2, extensions: null, pauses: null, changes: null, problems: 0, shop: null });
+    open({ reports: 0, missed: 2, extensions: null, pauses: null, changes: null, problems: 0, shop: null });
     const needs = await screen.findByRole('region', { name: 'Needs you' });
     expect(within(needs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Voice notes and proofs to confirm2']);
     expect(within(needs).getByRole('alert').textContent).toBe('We couldn’t check everything. Check your connection.');
   });
 
   it('the laptop menu highlights the page you are on', async () => {
-    open({ missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
+    open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
     const menu = await screen.findByRole('navigation', { name: 'Admin' });
     expect(within(menu).getByRole('link', { name: 'Admin home' }).getAttribute('aria-current')).toBe('page');
     expect(within(menu).getByRole('link', { name: 'Events' })).toBeTruthy();
@@ -106,7 +120,7 @@ describe('#759 review: the admin home row on You', () => {
   }
 
   it('is the one admin row, with everything else behind it', async () => {
-    you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
+    you({ reports: 0, missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
     const group = within(await screen.findByRole('region', { name: 'Admin' }));
     const links = group.getAllByRole('link');
     expect(links).toHaveLength(1);
@@ -126,7 +140,7 @@ describe('#759 review: the admin home row on You', () => {
   });
 
   it('gives the count when every one was read', async () => {
-    you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
+    you({ reports: 0, missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
     // The number once, as the red badge; a screen reader hears what it counts.
     expect((await screen.findByRole('link', { name: /^Admin tools/ })).textContent).toContain('3 waiting');
     expect(screen.getByText('What needs you, and every admin page')).toBeTruthy();
@@ -135,23 +149,23 @@ describe('#759 review: the admin home row on You', () => {
 
   it('sits above everything else while something waits, and lower down when nothing does', async () => {
     const groups = () => screen.getAllByRole('region').map((g) => g.getAttribute('aria-label') ?? g.querySelector('h2')?.textContent).filter((n) => ['Admin', 'Your account', 'Your record', 'Help and settings'].includes(n!));
-    const view = you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
+    const view = you({ reports: 0, missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
     await screen.findByRole('region', { name: 'Admin' });
     await waitFor(() => expect(groups()).toEqual(['Admin', 'Your account', 'Your record', 'Help and settings']));
     view.unmount();
-    you({ missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
+    you({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
     await screen.findByRole('region', { name: 'Admin' });
     expect(groups()).toEqual(['Your account', 'Your record', 'Admin', 'Help and settings']);
   });
 
   it('never reads as nothing waiting when it couldn\'t count', async () => {
-    you({ missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null });
+    you({ reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null });
     expect(await screen.findByText('We couldn’t check what’s waiting. Open to try again.')).toBeTruthy();
     expect(screen.queryByText('What needs you, and every admin page')).toBeNull();
   });
 
   it('with some read, says what it found and that it couldn\'t check the rest', async () => {
-    you({ missed: 2, extensions: null, pauses: null, changes: 0, problems: 0, shop: null });
+    you({ reports: 0, missed: 2, extensions: null, pauses: null, changes: 0, problems: 0, shop: null });
     expect((await screen.findByRole('link', { name: /^Admin tools/ })).textContent).toContain('2 waiting');
     expect(screen.getByText('We couldn’t check everything.')).toBeTruthy();
   });

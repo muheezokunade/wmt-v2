@@ -27,9 +27,10 @@ export function AppShell() {
   // GOAL-LOOK (#27, 20 Dec): Add and Edit goal pin their Save button to the bottom, so they have no tab bar either.
   const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|[^/]+\/edit)$/.test(pathname);
   // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left, first for the keyboard too. An
-  // admin page has its own menu there, never both.
+  // admin page has its own menu there, never both. The menu covers nothing, so the short flows keep it and the page doesn't
+  // jump sideways; only the Mushaf has the whole screen.
   const laptop = useLaptop();
-  const rail = laptop && !flow && !admin;
+  const rail = laptop && !admin && pathname !== '/grow/quran/read';
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''} ${rail ? s.laptopShell : ''}`}>
       {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}
@@ -44,7 +45,7 @@ export function AppShell() {
           <div className={s.railOffline}><OfflineBar on="device" /></div>
         </header>
       )}
-      <main className={s.main} id="main" data-wmt-app-main="">
+      <main className={s.main} id="main" data-wmt-app-main="" data-beside-menu={rail ? '' : undefined}>
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
           <Outlet />
         </Suspense>

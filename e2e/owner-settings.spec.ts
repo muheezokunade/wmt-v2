@@ -51,3 +51,20 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await check('new');
   });
 }
+
+// UX Auditor, 23 Dec: on a phone the save bar was behind the tab bar, so a tap on it opened Goals and lost the change.
+test('N-128: the save bar sits on top of the tab bar, and a tap on it saves', async ({ page }, testInfo) => {
+  await page.goto('/dev/you/space?shell');
+  await page.getByRole('group', { name: 'The day closes at' }).getByText('9pm').click();
+  const save = page.getByRole('button', { name: 'Save 1 change' });
+  await expect(save).toBeInViewport();
+  const at = (await save.boundingBox())!;
+  if (testInfo.project.name !== '1440') {
+    const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+    expect(at.y + at.height, 'all of the button is above the tabs').toBeLessThanOrEqual(tabs.y);
+  }
+  // Where a thumb lands, whatever is on top there.
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height - 4);
+  await expect(page.getByText('Save this change?')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/dev/you/space');
+});

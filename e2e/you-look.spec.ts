@@ -35,7 +35,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/you?new&member&nobuddy&trial&zero');
     await expect(page.getByText('Your first day is tomorrow')).toBeVisible();
-    await expect(page.getByText('An admin will pair you within 24 hours.')).toBeVisible();
+    await expect(page.getByText('An admin will pair you soon.')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `you-new-${look}`, 'You');
     await noViolations(page);
@@ -45,7 +45,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const tools = page.getByRole('region', { name: 'Admin' }).getByRole('link');
     await expect(tools).toHaveCount(1);
     await expect(tools).toHaveAttribute('href', '/admin');
-    await expect(tools).toContainText('5 without a buddy7 7 waiting');
+    await expect(tools).toContainText('5 in a family with no buddy');
     await checkScreen(page, testInfo, seen, `you-admin-${look}`, 'You');
     await noViolations(page);
 

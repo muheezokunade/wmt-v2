@@ -10,7 +10,9 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown>): Pr
   return data as T;
 }
 
-export const graceKey = (spaceId: string) => ['grace', spaceId] as const;
+import { graceKey } from './graceKey';
+
+export { graceKey };
 
 export type Grace = {
   leave: { this_month: number; next_month: number };

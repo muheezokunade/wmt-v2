@@ -27,19 +27,29 @@ const goal = (id: string, title: string, pillar: Goal['pillar'], target: number,
   ({ id, month, pillar, title, why: null, target_value: target, target_unit: unit, position: 0, dropped_from: null, actions: [] });
 
 describe('goals for the year (CARD-02)', () => {
-  it('N-39: with writing them off, says what the year’s goals are and offers a next step', async () => {
-    open('/goals/year', { on: false, worship_hidden: false });
-    expect(await screen.findByRole('heading', { name: `My ${year} goals` })).toBeTruthy();
-    expect(screen.getByRole('link', { name: "See this month's goals" }).getAttribute('href')).toBe('/goals');
-    expect(screen.queryByText(/goals? this month$/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Write my/ })).toBeNull();
+  it('design 2: with the cards off, she can still write, see and change her goals, with no share button', async () => {
+    const user = userEvent.setup();
+    const OFF: cards.MyShareCards = { on: false, worship_hidden: false };
+    const view = open('/goals/year', OFF);
+    expect(screen.queryByText(/Your year goals come from Goal-Setting Night/)).toBeNull();
+    await user.click(await screen.findByRole('button', { name: `Write my ${year} goals` }));
+    await user.type(screen.getByRole('textbox', { name: 'Goal 1' }), 'Run a 10k');
+    await user.click(screen.getByRole('button', { name: 'Save my goals' }));
+    expect(save).toHaveBeenCalledWith(TEST_SPACE.id, year, [{ title: 'Run a 10k', pillar: 'faith' }]);
+    view.queryClient.setQueryData(cards.yearGoalsKey(TEST_SPACE.id, TEST_USER.id, year), [{ title: 'Run a 10k', pillar: 'health' }]);
+    expect(await screen.findByText('Run a 10k')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change them' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Share my/ })).toBeNull();
   });
 
   it('N-39: names Goal-Setting Night until it has ended, and never after', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     for (const [at, shown] of [['2026-12-30T20:29:00Z', true], ['2026-12-30T20:31:00Z', false]] as const) {
       vi.setSystemTime(new Date(at));
-      renderApp('/goals/year').queryClient.setQueryData(cards.shareCardsKey(TEST_SPACE.id, TEST_USER.id), { on: false, worship_hidden: false });
+      const { queryClient } = renderApp('/goals/year');
+      queryClient.setQueryData(cards.shareCardsKey(TEST_SPACE.id, TEST_USER.id), { on: false, worship_hidden: false });
+      queryClient.setQueryData(cards.yearGoalsKey(TEST_SPACE.id, TEST_USER.id, 2027), []);
+      await screen.findByRole('button', { name: 'Write my 2027 goals' });
       expect(await screen.findByRole('heading', { name: 'My 2027 goals' })).toBeTruthy();
       expect(screen.queryByRole('link', { name: 'Goal-Setting Night, Wed 30 Dec' }) !== null).toBe(shown);
       cleanup();

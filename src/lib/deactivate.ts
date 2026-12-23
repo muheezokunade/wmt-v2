@@ -59,7 +59,7 @@ const FAILURES: Record<string, string> = {
   not_deactivated: 'That member is already active. Refresh and look again.',
   reason_too_short: `Say a little more: at least ${MIN_DEACTIVATE_REASON} characters.`,
   reason_too_long: 'Keep the reason under 500 characters.',
-  payment_in_progress: 'A payment is going through for this member. Try again tomorrow.',
+  payment_in_progress: 'A payment they started hasn’t arrived yet. Try again in an hour. If it’s a renewal by card, it can take until tomorrow.',
   already_leaving: 'This member has cancelled, so their access ends by itself on the date they were given.',
   family_full: 'That family is full now. Bring them back without it, then choose another.',
   family_not_found: 'That family is no longer there. Bring them back without it, then choose another.',

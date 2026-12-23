@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(36);
+select plan(40);
 
 insert into auth.users (id, email) select ('1ea00000-0000-4000-8000-0000000000e' || n)::uuid, '1ea-' || n || '@example.test' from generate_series(1, 6) n;
 update public.profiles set first_name = 'Synth' || right(id::text, 1), time_zone = 'Africa/Lagos', adult_confirmed_at = now() where id::text like '1ea00000-%';
@@ -73,6 +73,13 @@ select is((select amount_kobo || ' ' || voice_notes from public.membership_exits
 select is((select status || ' ' || coalesce(next_charge_at::text, 'none') from public.subscriptions where user_id = pg_temp.u(3)), 'cancelled none', 'and no card is charged again');
 select is(public.leaving_space(pg_temp.sp()) ->> 'why', 'already', 'asked again, the date stands');
 select is(public.leaving_space(pg_temp.sp()) ->> 'trial', 'false', 'and it says this was a paid month, not a free trial');
+-- On their way out of this one, their other group can't be left too: on the 20th they'd be in none.
+select is(public.leaving_space(pg_temp.sp(2)) ->> 'why', 'leaving_other', 'they can''t leave their last other group as well');
+select throws_ok($$ select public.leave_space(pg_temp.sp(2), null) $$, 'P0001', 'leaving_other', 'nor by asking directly');
+insert into public.spaces (id, slug, name, created_by) values (pg_temp.sp(3), '1ea-three', 'Third Circle', pg_temp.u(1));
+insert into public.memberships (space_id, user_id) values (pg_temp.sp(3), pg_temp.u(3));
+select is(public.leaving_space(pg_temp.sp(2)) ->> 'why', null, 'with a third group to stay in, they can');
+delete from public.memberships where space_id = pg_temp.sp(3);
 select pg_temp.act_as(0), pg_temp.at('2027-03-19 09:00+00');
 select private.end_cancelled_memberships();
 select is(pg_temp.status(3), 'active', 'the day before, still in');
@@ -80,6 +87,8 @@ select pg_temp.at('2027-03-20 09:30+00');
 select private.end_cancelled_memberships();
 select is(pg_temp.status(3), 'left', 'then out');
 select is((select count(*)::int from public.notifications where space_id = pg_temp.sp() and title = 'Synth3 has left your family'), 1, 'and the family is told that day');
+select pg_temp.act_as(3);
+select is(public.leaving_space(pg_temp.sp(2)) ->> 'why', 'only_group', 'once out, the other is their only group');
 
 -- Paid time already over: out at once, whatever their role.
 select pg_temp.act_as(5);

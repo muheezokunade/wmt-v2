@@ -221,11 +221,11 @@ export function YouPreview() {
     // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
     const calm = params.has('calm');
     // ?unread: no count could be read (a weak connection).
-    const none = { missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
+    const none = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
     for (const owner of [true, false]) {
       qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
-        ? { missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
-        : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
+        ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
+        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
     }
     // M-49: Delete my account counts what goes.
     if (window.location.pathname.endsWith('/delete')) {

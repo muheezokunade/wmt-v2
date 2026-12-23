@@ -3,7 +3,7 @@ import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
 import { CODES_WARN, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
-import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
 
 /**
@@ -15,12 +15,12 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   const who = useAdminWho();
   const counts = useAdminCounts(space.id, who.admin, who.shop, who.owner);
   const codes = useSignInCodes(space.id, who.admin).data ?? 0;
-  const { rows, complete } = needsYou(counts.data, who);
-  const waiting = rows.reduce((n, r) => n + r.count, 0);
   const groups = adminGroupsFor(who);
   // MY-BUDDY: how many members have no buddy, beside the page that lists them.
   const members = useAdminMembers(space.id, who.admin);
   const unpaired = members.data ? unpairedCount(members.data) : 0;
+  const { rows, complete } = needsYou(counts.data, who, members.data ? noFamilyCount(members.data, who.wmt) : members.isError ? null : 0);
+  const waiting = rows.reduce((n, r) => n + r.count, 0);
   return (
     <>
       <SubHeader title="Admin" subline={space.name} backTo={href('/you')} />
@@ -44,7 +44,8 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
               </>
             )}
             {/* #759 review: "nothing is waiting" only when every count was read. */}
-            {counts.data && complete && waiting === 0 && <p className={s.calm}>Nothing is waiting for you.</p>}
+            {/* Payments lists its own, too much to read here each minute. */}
+            {counts.data && complete && !members.isPending && waiting === 0 && <p className={s.calm}>Nothing is waiting for you here. Payments has its own list of things to sort out.</p>}
             {counts.data && waiting > 0 && rows.filter((r) => r.count > 0).map((r) => (
               <Row key={r.to} title={r.label} to={href(r.to)}
                 value={<span className={`${s.count} ${s.waiting}`} aria-label={`${r.count} waiting`}>{r.count}</span>} />
@@ -52,7 +53,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
             {counts.data && !complete && (
               <>
                 <p role="alert" className={s.calm}>We couldn’t check everything. Check your connection.</p>
-                <Button variant="secondary" disabled={counts.isFetching} onClick={() => void counts.refetch()}>Try again</Button>
+                <Button variant="secondary" disabled={counts.isFetching} onClick={() => { void counts.refetch(); if (members.isError) void members.refetch(); }}>Try again</Button>
               </>
             )}
           </section>
@@ -68,7 +69,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
           {groups.map((g) => (
             <section key={g.title} aria-labelledby={`admin-home-${g.title}`}>
               <h2 className={s.h2} id={`admin-home-${g.title}`}>{g.title}</h2>
-              {g.pages.map((p) => <Row key={p.to} title={p.label} subline={p.to === '/admin/members' && unpaired ? `${unpaired} without a buddy · everyone’s week and membership` : p.subline} to={href(p.to)} />)}
+              {g.pages.map((p) => <Row key={p.to} title={p.label} subline={p.to === '/admin/members' && unpaired ? `${unpaired} in a family with no buddy · everyone’s week and membership` : p.subline} to={href(p.to)} />)}
             </section>
           ))}
         </div>

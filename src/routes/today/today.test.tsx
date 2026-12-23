@@ -147,7 +147,7 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     const first = open(day());
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
     // It joins the done line, and the keyboard goes there with it.
     expect(screen.queryByRole('checkbox', { name: /Read 2 pages/ })).toBeNull();
@@ -492,7 +492,7 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
     expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
     await user.click(row);
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Taraweeh/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
@@ -535,7 +535,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     expect(screen.getByText('33')).toBeTruthy();
 
     await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     expect(screen.getByText('66')).toBeTruthy();
   });
 
@@ -549,7 +549,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
     expect(screen.getByText('33')).toBeTruthy();
     await user.click(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, uncheck it' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, uncheck it' }));
     expect(screen.getByText('0')).toBeTruthy();
   });
 
@@ -590,7 +590,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
     });
     try {
       await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
-      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
       await user.click(screen.getByRole('button', { name: /done.*Show/ }));
@@ -609,7 +609,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       const user = userEvent.setup();
       const view = open(day());
       await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
-      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
       return { reads: vi.spyOn(view.queryClient, 'invalidateQueries'), list: window.localStorage.getItem(listName) };
     };
     const daysRead = (reads: { mock: { calls: unknown[][] } }) => reads.mock.calls.filter(([q]) => (q as { queryKey: string[] }).queryKey[0] === 'my-day').length;
@@ -652,7 +652,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
     await readAgain();
     expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     vi.mocked(ticks.flushTicks).mockClear();
     await readAgain();
     expect(ticks.flushTicks, 'one waits').toHaveBeenCalledTimes(1);

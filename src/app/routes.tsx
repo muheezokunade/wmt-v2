@@ -66,7 +66,6 @@ export const routes: RouteObject[] = [
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
       // RANT-LINKEDIN: Saved posts, from the feed's ⋯.
       { handle: { title: "Saved posts · Community" }, path: '/community/saved', lazy: () => import('../routes/feed/Pages').then(({ Saved }) => ({ Component: Saved })) },
-      { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
       // G-02 slice 2: a season's standings.
       { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
@@ -76,6 +75,8 @@ export const routes: RouteObject[] = [
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
+          // LAUNCH-EVENING: outside the second step, an owner or admin was told this queue is for moderators.
+          { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
           // UX-ADMIN (M-63): the admin home, what needs you first, then every admin page.
           { handle: { title: "Admin" }, path: '/admin', lazy: () => import('../routes/admin/Home') },
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },

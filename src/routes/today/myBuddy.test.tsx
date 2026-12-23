@@ -157,14 +157,14 @@ describe('MY-BUDDY: You', () => {
   it('MY-BUDDY-7: a support pair is not a buddy: the card says an admin will pair you', async () => {
     you([{ id: 'p1', a: TEST_USER.id, b: 'b1', kind: 'support' }]);
     expect(await screen.findByText('No buddy yet')).toBeTruthy();
-    expect(screen.getByText('An admin will pair you within 24 hours.')).toBeTruthy();
+    expect(screen.getByText('An admin will pair you soon.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Your buddy/ })).toBeNull();
   });
 
   it('MY-BUDDY-8: admins see how many members are waiting for a buddy', async () => {
     you([], true);
     const row = await screen.findByRole('link', { name: /^Admin tools/ });
-    expect(row.textContent).toContain('2 without a buddy');
+    expect(row.textContent).toContain('2 in a family with no buddy');
     // An admin with no buddy can put that right: the card opens Families.
     expect((await screen.findByRole('link', { name: /^Your buddy.*No buddy yet/ })).getAttribute('href')).toBe('/admin/families');
   });

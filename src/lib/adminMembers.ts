@@ -52,6 +52,13 @@ export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
+/**
+ * LAUNCH-EVENING: how many members have no family yet, which only an admin can put right. Those who run the group aren't
+ * counted, and nobody is in a group that doesn't use families.
+ */
+export const noFamilyCount = (members: AdminMember[], usesFamilies: boolean) => usesFamilies || members.some((m) => m.family_id !== null)
+  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && m.role !== 'owner' && m.role !== 'admin').length : 0;
+
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
   const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;

@@ -3,16 +3,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TEST_SPACE, renderApp } from '../test/renderApp';
 
 // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left.
-let change: (() => void) | undefined;
+const watching = new Set<() => void>();
+const change = () => watching.forEach((fn) => fn());
 let wide = false;
 function screenIs(laptop: boolean) {
   wide = laptop;
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() { return query.includes('1024') ? wide : false; }, media: query,
-    addEventListener: (_: string, fn: () => void) => { if (query.includes('1024')) change = fn; }, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined,
+    addEventListener: (_: string, fn: () => void) => { if (query.includes('1024')) watching.add(fn); }, removeEventListener: (_: string, fn: () => void) => { watching.delete(fn); }, addListener: () => undefined, removeListener: () => undefined,
   }));
 }
-afterEach(() => { vi.unstubAllGlobals(); change = undefined; });
+afterEach(() => { vi.unstubAllGlobals(); watching.clear(); });
 const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent);
 const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -44,7 +45,7 @@ it('a window made wider gets the menu, and the page she is on is not started aga
   await screen.findByRole('navigation', { name: 'Main' });
   const main = screen.getByRole('main');
   wide = true;
-  act(() => change?.());
+  act(change);
   expect(before(screen.getByRole('navigation', { name: 'Main' }), main)).toBe(true);
   expect(screen.getByRole('main')).toBe(main);
 });
@@ -56,9 +57,33 @@ it('an admin page on a laptop has the admin menu only', async () => {
   expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 });
 
-it('Close your day keeps its own way out and has no menu', async () => {
+it.each(['/today/close', '/goals/new', '/goals/g1/edit'])('%s keeps the menu on a laptop, and has no bar on a phone', async (path) => {
   screenIs(true);
-  renderApp('/today/close');
+  renderApp(path);
+  expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
+  wide = false;
+  act(change);
+  expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+});
+
+it('the Mushaf has the whole screen', async () => {
+  screenIs(true);
+  renderApp('/grow/quran/read');
   await screen.findByRole('main');
   expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+});
+
+it('a row that sticks above the tab bar measures that bar, and never the menu', async () => {
+  const watched: Element[] = [];
+  vi.stubGlobal('ResizeObserver', class { constructor(private readonly run: () => void) {} observe(el: Element) { watched.push(el); this.run(); } unobserve() {} disconnect() {} });
+  screenIs(false);
+  renderApp('/community/new');
+  const bar = (await screen.findByRole('button', { name: 'Publish' })).closest<HTMLElement>('[style]')!;
+  expect(watched).toContain(document.querySelector('[data-tab-bar]'));
+  expect(bar.style.getPropertyValue('--tab-bar')).toBe('0px'); // jsdom has no layout: every height is 0
+  watched.length = 0;
+  wide = true;
+  act(change);
+  expect(watched).not.toContain(screen.getByRole('navigation', { name: 'Main' }));
+  expect(bar.style.getPropertyValue('--tab-bar')).toBe('');
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Membership, Subscription } from './membership';
-import { accessTo, firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from './membershipWords';
+import { accessTo, cardExpiry, firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
 
 const NOW = Date.parse('2026-12-22T10:00:00Z');
 const MONTHLY = { months: 1, amount_kobo: 500000 };
@@ -30,12 +30,30 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z' })))
       .toBe('OVERDUE | Your ₦5,000 was due on 10 December 2026. You can’t tick until you pay. Your history stays safe either way.');
   });
+  it('PAY-WRONG: a refused card is named, with whether it has expired or when it is tried again', () => {
+    const card = { card_brand: 'visa', last4: '4081', channel: 'card', exp_month: 11, exp_year: 2026 };
+    const late = has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z', next_charge_at: '2026-12-24T10:00:00Z' });
+    expect(said({ ...late, card, refused: true }))
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081, which has expired. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+    expect(said({ ...late, card: { ...card, exp_month: 12 }, refused: true }))
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081. Pay by 26 December 2026 to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
+    // A new card since: it wasn't the one refused.
+    expect(said({ ...late, card, refused: false })).toContain('Your ₦5,000 was due on 21 December 2026.');
+    expect([cardExpiry(card, NOW), cardExpiry(card, Date.parse('2026-11-30T20:00:00Z')), cardExpiry({ ...card, exp_month: null }, NOW)]).toEqual(['November 2026', null, null]);
+  });
   it('paid up: the last paid day, the day before the next payment; more time says until when', () => {
     expect(said(has({ current_period_end: '2027-01-21T10:00:00Z', next_charge_at: '2027-01-21T10:00:00Z' }))).toBe('ACTIVE | Paid up to 20 January 2027.');
     expect(said(has({ current_period_end: '2026-12-20T10:00:00Z', next_charge_at: '2026-12-28T10:00:00Z' })))
       .toBe('ACTIVE | Your ₦5,000 was due on 20 December 2026. You have until 28 December 2026 to pay.');
     expect(paidUpTo('2027-03-01T10:00:00Z')).toBe('28 February 2027');
   });
+});
+
+it('PAY-WRONG: a payment that has not arrived says when it was started, in their own time, and not to pay twice', () => {
+  const tail = 'and it hasn’t arrived. If you’ve already sent the money, don’t pay again: this page shows it when it arrives. If you didn’t send it, you can pay now.';
+  expect(waitingLine('2026-12-22T08:05:00Z', 'Africa/Lagos', NOW)).toBe(`You started a payment today at 9:05am, ${tail}`);
+  expect(waitingLine('2026-12-21T22:30:00Z', 'Africa/Lagos', NOW)).toBe(`You started a payment yesterday at 11:30pm, ${tail}`);
+  expect(waitingLine('2026-12-21T23:30:00Z', 'Africa/Lagos', NOW)).toContain('today at 12:30am');
 });
 
 describe('M-52: the terms of a first payment', () => {
