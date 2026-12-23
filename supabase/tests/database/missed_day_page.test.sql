@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(58);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('8d500000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.sp(n int) returns uuid language sql as $$ select ('8d500000-0000-4000-8000-0000000000a' || n)::uuid $$;
@@ -120,6 +120,43 @@ values (pg_temp.sp(1), pg_temp.u(2), pg_temp.u(3), '2027-03-12', 'buddy_note', '
 select pg_temp.close(1, '2027-03-13');
 select is(pg_temp.score(pg_temp.page(2, '2027-03-13')), 'missed overdue 5 5 100', 'everything done, but something overdue');
 select is(pg_temp.page(2, '2027-03-13') -> 'overdue', '[{"to": "Synth3", "day": "2027-03-12", "kind": "buddy_note"}]'::jsonb, 'and it says what');
+-- What was overdue then stays named, whatever became of it since: cleared, undone or pardoned.
+create function pg_temp.named() returns text language sql as $$
+  select pg_temp.score(pg_temp.page(2, '2027-03-13')) || ' ' || (pg_temp.page(2, '2027-03-13') -> 'overdue')::text || ' ' || (pg_temp.page(2, '2027-03-13') ->> 'status') $$;
+savepoint s0;
+update public.miss_items set status = 'void', voided_at = '2027-03-14 07:00+00', cleared_at = '2027-03-14 07:00+00' where owner_id = pg_temp.u(2) and kind = 'buddy_note';
+select is(pg_temp.named(), 'missed overdue 5 5 100 [{"to": "Synth3", "day": "2027-03-12", "kind": "buddy_note"}] missed', 'cleared by an admin since: it still says what was overdue');
+select is(pg_temp.page(1, '2027-03-13', 2) -> 'overdue', pg_temp.page(2, '2027-03-13') -> 'overdue', 'and so does an admin''s page');
+update public.miss_items set voided_at = '2027-03-13 22:30+00', cleared_at = '2027-03-13 22:30+00' where owner_id = pg_temp.u(2) and kind = 'buddy_note';
+select is(pg_temp.page(2, '2027-03-13') -> 'overdue', '[]'::jsonb, 'cleared before ticking closed: it wasn''t overdue then');
+update public.miss_items set voided_at = '2027-03-14 07:00+00', submitted_at = '2027-03-13 22:30+00' where owner_id = pg_temp.u(2) and kind = 'buddy_note';
+select is(pg_temp.page(2, '2027-03-13') -> 'overdue', '[]'::jsonb, 'nor sent before it');
+rollback to s0;
+-- The other's day is undone, and this one with it: its MUST wasn't ticked either, but ticking was paused.
+update public.task_days set done = false where task_id = pg_temp.task(1, 1) and day = '2027-03-13';
+insert into public.missed_day_undos (space_id, user_id, day, undone_at, followed) values
+  (pg_temp.sp(1), pg_temp.u(3), '2027-03-12', '2027-03-14 07:00+00', false), (pg_temp.sp(1), pg_temp.u(2), '2027-03-13', '2027-03-14 07:00+00', true);
+update public.miss_items set status = 'void', voided_at = '2027-03-14 07:00+00' where owner_id = pg_temp.u(2) and kind = 'buddy_note';
+select private.close_member_day(pg_temp.sp(1), pg_temp.u(2), '2027-03-13');
+select is((select status || ' ' || blocked from public.day_results where user_id = pg_temp.u(2) and day = '2027-03-13'), 'pardoned false', '(undone, and counted again without what blocked it)');
+select is(pg_temp.named(), 'pardoned overdue 4 5 80 [{"to": "Synth3", "day": "2027-03-12", "kind": "buddy_note"}] pardoned', 'undone with the day that blocked it: still why it was missed, never the MUST');
+rollback to s0;
+-- Their own note, held while a pardon was being decided, blocked nothing, so it isn't named.
+insert into public.miss_items (space_id, owner_id, member_id, day, kind, status, min_seconds, due_at, voided_at)
+values (pg_temp.sp(1), pg_temp.u(2), pg_temp.u(2), '2027-03-12', 'reflection_note', 'void', 300, '2027-03-13 09:00+00', '2027-03-14 07:00+00');
+select is(jsonb_array_length(pg_temp.page(2, '2027-03-13') -> 'overdue'), 2, 'their own, voided since: named too');
+insert into public.pardon_requests (space_id, member_id, day, status, created_at, decided_at) values (pg_temp.sp(1), pg_temp.u(2), '2027-03-12', 'granted', '2027-03-13 08:00+00', '2027-03-14 07:00+00');
+select is(jsonb_array_length(pg_temp.page(2, '2027-03-13') -> 'overdue'), 1, 'but not if a pardon was being decided when ticking closed: it blocked nothing then');
+delete from public.pardon_requests where member_id = pg_temp.u(2) and day = '2027-03-12';
+insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values (pg_temp.sp(1), pg_temp.u(2), '2027-03-12', '2027-03-01', '2027-03-13 10:00+00', '2027-03-13 23:00+00');
+select is(jsonb_array_length(pg_temp.page(2, '2027-03-13') -> 'overdue'), 1, 'or while I slept off held it');
+delete from public.slept_off_uses where user_id = pg_temp.u(2) and day = '2027-03-12';
+insert into private.note_checks (item_id, sent_at, until_at) select id, '2027-03-13 08:00+00', '2027-03-14 06:00+00' from public.miss_items where owner_id = pg_temp.u(2) and member_id = pg_temp.u(2) and day = '2027-03-12' and kind = 'reflection_note';
+select is(jsonb_array_length(pg_temp.page(2, '2027-03-13') -> 'overdue'), 1, 'or while an admin was checking it');
+delete from private.note_checks where sent_at = '2027-03-13 08:00+00';
+update public.miss_items set due_at = '2027-03-14 06:00+00' where owner_id = pg_temp.u(2) and member_id = pg_temp.u(2) and day = '2027-03-12' and kind = 'reflection_note';
+select is(jsonb_array_length(pg_temp.page(2, '2027-03-13') -> 'overdue'), 1, 'or if it only fell due later');
+rollback to s0;
 update public.miss_items set status = 'submitted', submitted_at = '2027-03-14 08:00+00' where owner_id = pg_temp.u(2) and status = 'open';
 -- 14 March: nothing ticked. An action renamed since, and one removed since, keep that day's list as it was.
 select pg_temp.close(1, '2027-03-14');
