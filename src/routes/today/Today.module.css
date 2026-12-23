@@ -132,6 +132,8 @@ p.foot { padding: 11px 16px; }
 .soonTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
 .family { container-type: inline-size; display: block; padding: 6px 0 4px; color: var(--ink); text-decoration: none; }
 .familyHead { min-height: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; }
+/* FAMILY-MUST: in the missed-day colour, as an open MUST action would miss the day. */
+.familyMust { display: block; margin: 0 0 8px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--danger); overflow-wrap: anywhere; }
 .familyOpen { font-size: var(--fs-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .circles { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: space-around; row-gap: 12px; overflow: hidden; }
 /* As in Community's strip: with large text each face is wider and they take a second row, so no name or status is cut. */

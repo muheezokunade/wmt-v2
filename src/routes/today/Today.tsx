@@ -23,7 +23,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -638,7 +638,9 @@ export function Component() {
   // Me, my buddy, then the rest by name: the same order as Community.
   const rank = (m: { me: boolean; buddy: boolean }) => (m.me ? 0 : m.buddy ? 1 : 2);
   const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
-  const onTrack = (family?.members ?? []).filter((m) => ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
+  // FAMILY-MUST: at 80% or more with a MUST action open isn't on track: that one open makes the day missed.
+  const mustOpen = (family?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left));
+  const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
@@ -894,6 +896,14 @@ export function Component() {
               <span className={s.label}>{familyTitle(family.name)} · {onTrack} of {family.members.length} on track</span>{' '}
               <span className={s.familyOpen}>Open family</span>
             </span>
+            {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
+            {mustOpen.length > 0 && (
+              <span className={s.familyMust}>
+                {mustOpen.length === 1
+                  ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
+                  : `${mustOpen.length} have a MUST left`}
+              </span>
+            )}
             <span className={s.circles}>
               {circles.map((m) => {
                 const pct = m.me ? myPct(m.pct) : m.pct;
@@ -902,6 +912,7 @@ export function Component() {
                   target: data.standard_pct,
                   quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                   quietAfter: QUIET_DAYS,
+                  mustLeft: m.me ? 0 : m.must_left,
                 });
                 return (
                   <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}

@@ -231,6 +231,9 @@ AGREED.push(
     'terms-excluded', 'public-excluded', // Terms and Privacy
     'member-today', 'member-goal-edit', 'member-welcome-5', '820 member-close', '1440 member-close',
   ] },
+  { // FAMILY-MUST: Settings says the family sees how many MUST actions are left. The rest shows only when someone has one open.
+    pr: 770, states: [], admin: [], pages: ['settings', 'member-settings'],
+  },
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */

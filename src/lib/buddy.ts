@@ -11,14 +11,16 @@ import type { MyDay } from './today';
  */
 export const NO_BUDDY = "You don't have a buddy yet. An admin will pair you soon.";
 
-export type Buddy = { userId: string; firstName: string; familyName: string; pct: number | null };
+export type Buddy = { userId: string; firstName: string; familyName: string; pct: number | null;
+  /** FAMILY-MUST: MUST actions still open, when they're at 80% or more. */
+  mustLeft?: number | null };
 
 /** The primary buddy from my_day's family, or null when there's no family or no buddy yet. */
 export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | null {
   if (!family) return null;
   const m = family.members.find((x) => x.buddy && !x.me);
   if (!m) return null;
-  return { userId: m.user_id, firstName: m.first_name?.trim() || 'Your buddy', familyName: familyTitle(family.name), pct: m.pct };
+  return { userId: m.user_id, firstName: m.first_name?.trim() || 'Your buddy', familyName: familyTitle(family.name), pct: m.pct, mustLeft: m.must_left };
 }
 
 /** "Aisha · Falah family": the You row's line. */

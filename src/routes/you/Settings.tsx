@@ -476,6 +476,8 @@ export function Component() {
               {sharing
                 ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
                 : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
+              {/* FAMILY-MUST: they see the number left beside the %, never which one. */}
+              When you’re at 80% or more with a MUST action still open, they also see how many are left, never which.{' '}
               To leave your family, ask an admin.
             </p>
           </section>
