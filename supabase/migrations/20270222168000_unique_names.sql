@@ -20,10 +20,17 @@
 
 create function private.name_key(p_name text) returns text
   language sql immutable parallel safe set search_path = ''
-as $$ select nullif(lower(btrim(regexp_replace(p_name, '\s+', ' ', 'g'))), '') $$;
+as $$
+  -- NFKC (no-break spaces, letters typed in two parts), lower case, NFKC again (a few letters, such as İ with an
+  -- accent, change form when lowered, and the key must be its own key), curly and other apostrophes made one, then
+  -- white space as before.
+  select nullif(btrim(regexp_replace(
+           translate(normalize(lower(normalize(p_name, NFKC)), NFKC), '’‘ʼ`', ''''''''''),
+           '\s+', ' ', 'g')), '')
+$$;
 
 comment on function private.name_key(text) is
-  'UNIQUE-NAMES: what makes two names the same: lower case, any run of white space (tabs and line breaks too) made one space, then the ends dropped.';
+  'UNIQUE-NAMES: what makes two names the same: Unicode NFKC, lower case, every apostrophe the same, and any run of white space (tabs and line breaks too) made one space with the ends dropped.';
 
 create table private.profile_names (
   key     text primary key check (key = private.name_key(key)),
@@ -103,8 +110,13 @@ begin
     return new;
   end if;
 
-  insert into private.profile_names (key, user_id) values (v_new, new.id) on conflict (key) do nothing;
-  if found then
+  -- Through the API, a name anyone else has is taken, held or not: a hand-over can pass over someone being saved at
+  -- that moment, and then nobody holds it. Over a direct connection (the move), take it only if nobody holds it.
+  if not (v_api and exists (select 1 from public.profiles p
+                             where private.name_key(p.first_name) = v_new and p.id <> new.id)) then
+    insert into private.profile_names (key, user_id) values (v_new, new.id) on conflict (key) do nothing;
+  end if;
+  if exists (select 1 from private.profile_names where key = v_new and user_id = new.id) then
     return new;
   end if;
 

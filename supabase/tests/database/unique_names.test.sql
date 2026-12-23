@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(45);
+select plan(50);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-00a1-000000000007', 'un7@example.test'),
@@ -45,6 +45,12 @@ select is(private.name_key(E'\tTestb'), 'testb', 'a tab in front makes no differ
 select is(private.name_key(E'Testb\n'), 'testb', 'nor does a line break at the end');
 select is(private.name_key(E'Aisha\t\r\nBello'), 'aisha bello', 'tabs and line breaks inside are one space');
 select is(private.name_key(E'\t'), null, 'a name that is only a tab is no name');
+select is(private.name_key('Sa’adah'), private.name_key('Sa''adah'), 'a curly apostrophe is the same as a straight one');
+select is(private.name_key(E'Aisha\u00a0Bello'), 'aisha bello', 'a no-break space is a space');
+select is(private.name_key(E'Fa\u0304tima'), private.name_key(E'F\u0101tima'), 'ā typed in two parts is the same as in one');
+select is((select count(*)::int from (values ('İ́brahim'), ('ǅemal'), ('ﬁrdaus'), ('Ⅻ')) v(n)
+            where private.name_key(private.name_key(n)) is distinct from private.name_key(n)), 0,
+  'every key is its own key, so the table check never refuses one');
 
 -- 1. A member takes a free name.
 select pg_temp.as_member('00000000-0000-0000-00a1-000000000001');
@@ -172,6 +178,16 @@ select is(pg_temp.holder('kareem'), null, 'and when the last one who has it is d
 select pg_temp.as_member('00000000-0000-0000-00a1-000000000006');
 select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000006', 'Kareem') $$, 'only then can someone new take it');
 select pg_temp.direct();
+
+-- 13. A name nobody holds, but someone has, is still taken through the API (a hand-over can pass over someone being
+-- saved at that moment). Made here by taking the holder's row away directly.
+select pg_temp.direct();
+select pg_temp.rename('00000000-0000-0000-00a1-000000000008', 'Musa');
+delete from private.profile_names where key = 'musa';
+select pg_temp.as_member('00000000-0000-0000-00a1-000000000007');
+select throws_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000007', 'MUSA') $$, '23505', 'name_taken', 'a name someone has is taken even if nobody holds it');
+select pg_temp.direct();
+select pg_temp.rename('00000000-0000-0000-00a1-000000000008', 'kareem');
 
 -- A deletion passes it on to a moved member who kept it.
 select pg_temp.direct();
