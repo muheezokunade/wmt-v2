@@ -220,19 +220,19 @@
 /* M-59: what needs the admin, with the button that deals with it. */
 .need { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 20px; padding: 14px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
 .need p { margin: 0; font-weight: 600; color: var(--ink); }
-/* PLACE-TOGETHER: a row a person. The list scrolls by itself, so the buttons under it are always in view. */
+/* PLACE-TOGETHER: a row a person. The buttons under the list stay in view (data-foot, Sheet.module.css). */
 .pickForm { display: grid; gap: 6px; margin-bottom: 16px; }
 .pickForm > label { font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
 .pickForm > * + label { margin-top: 8px; }
 .pickForm + div + .cardActs { margin-top: 12px; }
-.pickList { margin: 12px 0 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
-.pickLong { max-height: max(198px, 29vh); overflow-y: auto; overscroll-behavior: contain; }
+.pickList { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.pickHead { margin: 18px 0 -4px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
 .pickList li + li { border-top: 1px solid var(--line); }
 .pickList .check { min-height: 48px; padding: 6px 4px; }
 .pickList .check > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
 .pickList .check > :last-child, .pairRow > :last-child { margin-left: auto; flex: none; max-width: 45%; text-align: right; font-weight: 400; }
 .pairRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-weight: 600; }
-.pickFoot { display: grid; gap: 10px; margin-top: 14px; }
+.pickFoot { display: grid; gap: 10px; }
 .pickFoot > p { margin: 0; }
 
 /* N-109: a family's two buttons, and the forms they open. */
