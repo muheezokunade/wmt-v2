@@ -51,7 +51,7 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
   });
 
-  it('FAMILY-MUST: at 80% or more with a non-negotiable open, the % says so, with a Nudge', async () => {
+  it('FAMILY-MUST: at 80% or more with a MUST action open, the % says so, with a Nudge', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
     const view = renderApp('/community/family');
@@ -66,13 +66,13 @@ describe('Family space (D-07)', () => {
       ],
     });
     view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
-    // On the new Family tab: first in the list after a missed day, "85% · 1 non-negotiable left" in red, and Nudge.
+    // On the new Family tab: first in the list after a missed day, "85% · 1 MUST left" in red, and Nudge.
     const list = await screen.findByRole('list', { name: 'Family members' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows[0]!.textContent).toContain('Abdullah');
-    expect(within(rows[0]!).getByText('85% · 1 non-negotiable left')).toBeTruthy();
+    expect(within(rows[0]!).getByText('85% · 1 MUST left')).toBeTruthy();
     const yusuf = rows.find((r) => r.textContent?.includes('Yusuf'))!;
-    expect(yusuf.textContent).not.toContain('non-negotiable');
+    expect(yusuf.textContent).not.toContain('MUST left');
     expect(within(yusuf).getByText('On track')).toBeTruthy();
     await user.click(within(rows[0]!).getByRole('button', { name: 'Nudge Abdullah' }));
     expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);

@@ -106,7 +106,7 @@ export function FamilyPanel() {
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
   const note = owedNote(owed.data ?? [], buddy?.userId);
-  // FAMILY-MUST: someone at 80% or more with a non-negotiable still open comes next, while there's time to reach them.
+  // FAMILY-MUST: someone at 80% or more with a MUST action still open comes next, while there's time to reach them.
   const left = (id: string) => (id === me || stats.get(id)?.paused ? null : mustLeftWords(stats.get(id)?.must_left));
   const rank = (id: string) => (id === note?.member_id ? -Infinity : left(id) ? -1000 : statusOf(stats.get(id), id === me) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
   const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));

@@ -1,6 +1,6 @@
 -- FAMILY-MUST (Reviewer, #27 22 Dec, asked for by members through Muheez): a family sees each member's %, but not
 -- whether a non-negotiable is still open. Someone at 80% looks safe, though one open non-negotiable makes the whole
--- day missed, so nobody reaches out. Now, beside the %, the family sees "1 non-negotiable left".
+-- day missed, so nobody reaches out. Now, beside the %, the family sees "1 MUST left" (MUST: Muheez's word, 23 Dec).
 --
 -- Never a total, and nothing below 80%: on excused days a member's prayers are set aside, so a total that drops, or
 -- an early "none left", would show that they're excused (EXCUSED-PRIVATE, #657). So the number comes only from what

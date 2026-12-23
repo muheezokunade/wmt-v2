@@ -13,7 +13,7 @@ export const STORY_WORD: Record<StoryStatus, string> = {
  */
 export function storyStatus({ pct, target, quietDays = 0, quietAfter = 2, missed = false, paused = false, mustLeft = 0 }: {
   pct: number | null | undefined; target: number; quietDays?: number | null; quietAfter?: number; missed?: boolean;
-  /** FAMILY-MUST: a non-negotiable still open makes the day missed, so not on track whatever the %. */
+  /** FAMILY-MUST: a MUST action still open makes the day missed, so not on track whatever the %. */
   mustLeft?: number | null;
   /** PAUSE-REQUEST: on a full pause the family sees "on pause" (never why, or a partial pause). */
   paused?: boolean;
