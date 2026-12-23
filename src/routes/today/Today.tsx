@@ -18,7 +18,7 @@ import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/mem
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useShareCard } from '../../components/useShareCard';
-import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
+import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
@@ -544,7 +544,7 @@ export function Component() {
       action: { label: 'Share', onClick: () => share(async () => {
         const { streak, xp, best_streak: best } = data.stats;
         // Twice the streak reaches its first day, with the days off in between.
-        return (await shareCards()).streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+        return (await shareCards()).streakCard(streak, await (await import('../../lib/cardData')).myDays(space.id, userId, addDay(data.day, -2 * streak - 14), data.day), { xp, best });
       }) },
     });
   }
@@ -635,7 +635,7 @@ export function Component() {
       })}
     </ul>
   );
-  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDays(data.day, 1))}`;
+  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDay(data.day, 1))}`;
   // 5:35am is a big "5:35" and a small "am".
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;

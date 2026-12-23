@@ -139,6 +139,13 @@
   accent-color: var(--accent);
 }
 
+/* The settings sheet is drawn in a portal on document.body (Sheet), outside .reader, so its fields keep the
+   reader's 16px here too: no zoom on an iPhone (UI audit 6 Dec, finding 4). */
+.settings select,
+.settings input {
+  font-size: 1rem;
+}
+
 .swipe {
   touch-action: pan-y pinch-zoom;
 }
