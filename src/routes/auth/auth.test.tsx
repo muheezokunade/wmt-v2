@@ -116,6 +116,23 @@ describe('sign in (07 C20)', () => {
     renderApp('/signin/code', { auth: signedOut });
     await user.type(await screen.findByLabelText('8-digit code'), '00000000');
     expect((await screen.findByRole('alert')).textContent).toMatch(/wrong or has expired/);
+    // The same code can't work again: a new one is the way on.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  // #27, 23 Dec: with a dropped line the screen said "try again" and had nothing to tap.
+  it('a dropped line: Try again sends the same code, not another email', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.verifyCode).mockRejectedValueOnce(new auth.SignInError('network', 'Failed to fetch'));
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.type(await screen.findByLabelText('8-digit code'), '12345678');
+    expect((await screen.findByRole('alert')).textContent).toBe('No connection. Check your internet and try again.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(auth.verifyCode).toHaveBeenCalledTimes(2);
+    expect(auth.verifyCode).toHaveBeenLastCalledWith('amina@example.test', '12345678', true);
+    expect(auth.sendCode).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('waits a minute before sending the code again', async () => {

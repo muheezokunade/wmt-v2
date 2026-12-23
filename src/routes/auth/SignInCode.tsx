@@ -47,6 +47,8 @@ export function Component() {
   const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
   const [resting, setResting] = useState(google);
   const [notice, setNotice] = useState<string | null>(null);
+  // The code may still be good: her line or our side failed, not the code. "Try again" sends the same one; no new email.
+  const [again, setAgain] = useState(false);
   const [resendAt, setResendAt] = useState(pending.current?.resendAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
   const submitted = useRef('');
@@ -67,6 +69,7 @@ export function Component() {
     if (!email || !fullCode(value) || busy || submitted.current === value) return;
     submitted.current = value;
     setBusy(true);
+    setAgain(false);
     setError(null);
     setNotice(null);
     try {
@@ -75,6 +78,7 @@ export function Component() {
       navigate(peekNext(), { replace: true });
     } catch (err) {
       setError(signInMessage(err));
+      setAgain(!(err instanceof SignInError && err.kind === 'bad-code'));
       setBusy(false);
     }
   }
@@ -89,6 +93,7 @@ export function Component() {
       setResendAt(savePendingEmail(email, at).resendAt);
       setNow(at);
       setCode('');
+      setAgain(false);
       submitted.current = '';
       setNotice('A new code is on its way.');
     } catch (err) {
@@ -119,6 +124,7 @@ export function Component() {
     const digits = codeFrom(value);
     const whole = digits.length === OLD_CODE_LENGTH && (pasted || code.length === 0);
     setCode(digits);
+    setAgain(false);
     if (digits.length === CODE_LENGTH || whole) void submit(digits);
   }
 
@@ -228,6 +234,11 @@ export function Component() {
             {notice}
           </p>
         )}
+        {again && (
+          <div className={s.actions}>
+            <button type="submit" className={s.button}>Try again</button>
+          </div>
+        )}
         {/* UI audit finding 41: the code signs in by itself at 8 digits, so the button is there for
             screen readers and keyboards only; a line says it's working. */}
         {busy && (
@@ -235,9 +246,11 @@ export function Component() {
             Signing in…
           </p>
         )}
-        <button type="submit" className={s.srOnly} disabled={busy || !fullCode(code)}>
-          Sign in
-        </button>
+        {!again && (
+          <button type="submit" className={s.srOnly} disabled={busy || !fullCode(code)}>
+            Sign in
+          </button>
+        )}
       </form>
     </AuthScreen>
   );
