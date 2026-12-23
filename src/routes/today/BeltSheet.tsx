@@ -3,7 +3,6 @@ import { Button } from '../../components/ui';
 import { BELTS, beltByKey, type BeltKey } from '../../lib/belts';
 import { useShareCard } from '../../components/useShareCard';
 import { daysWithWmt } from '../../lib/cardData';
-import { beltCard } from '../../lib/shareCard';
 import s from './BeltSheet.module.css';
 
 /**
@@ -62,7 +61,7 @@ export function BeltSheet({ belt, onDone, me }: {
             Alhamdulillah
           </Button>
           {/* CARD-02: a card for WhatsApp status. */}
-          <Button variant="secondary" block onClick={() => share(async () => beltCard(info.name, { ...me, ...(me ? { daysWithWmt: await daysWithWmt(me.spaceId, me.userId, me.day) } : {}) }))}>
+          <Button variant="secondary" block onClick={() => share(async () => (await import('../../lib/shareCard')).beltCard(info.name, { ...me, ...(me ? { daysWithWmt: await daysWithWmt(me.spaceId, me.userId, me.day) } : {}) }))}>
             Share
           </Button>
         </div>

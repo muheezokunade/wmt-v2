@@ -49,7 +49,12 @@ test('D-20: the member is told the owner’s answer, and the donation shows its 
   const seen = watch(page);
   await signIn(page, fixtureSession('time'));
   await page.goto('/notifications');
-  await page.getByText('You have more time').first().click();
+  // A run that crosses midnight in Lagos finds the answer under yesterday's updates, which are folded into one line.
+  const told = page.getByText('You have more time').first();
+  const yesterday = page.getByRole('button', { name: /\d+ updates? from / });
+  await expect(told.or(yesterday).first()).toBeVisible();
+  if (!(await told.isVisible())) await yesterday.click();
+  await told.click();
   await expect(page).toHaveURL(/\/today\/item\/d20e0000-0000-4000-8000-000000000001$/);
   const answer = page.getByText(/^More time given: now due .*“Thank you for asking early\.”$/);
   await expect(answer).toBeVisible();

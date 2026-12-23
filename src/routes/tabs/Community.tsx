@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadError, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
@@ -52,6 +53,7 @@ export function Component() {
 
 function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }) {
   const { id: space } = useSpace();
+  const standard = useSpaceRules(space).data?.standard;
   const user = useAuth().user?.id ?? null;
   const firstName = useProfile(user).data?.first_name ?? null;
   const myInitials = useMyInitials();
@@ -70,7 +72,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   return (
     <FeedColumns
       family={familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
-        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} />
+        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} />
         : <div className={s.noFamily} />}
       pinned={news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}
       feed={(pinned) => <FeedView

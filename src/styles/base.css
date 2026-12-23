@@ -164,3 +164,6 @@ details > summary:focus-visible { outline: 2px solid var(--accent); outline-offs
 @media (min-width: 82em) {
   [data-wmt-app-main]:not(#main):has([data-laptop]) { max-width: 1072px !important; }
 }
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  [data-wmt-app-main]:not(#main):has([data-laptop='from-1024']) { max-width: calc(100vw - 240px) !important; }
+}

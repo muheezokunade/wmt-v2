@@ -76,7 +76,7 @@ const sheets = [
     answers: { 'rpc/my_day': (real) => untickFirst(real) }, open: (p) => p.getByRole('checkbox', { checked: true, disabled: false }).first().click() },
   { name: 'belt', who: 'member', path: '/today', once: ['rpc/my_belt'], answers: { 'rpc/my_belt': (real) => ({ ...(real ?? {}), belt: 'yellow', unseen: { belt: 'yellow', reached_at: new Date().toISOString() } }) },
     open: () => undefined },
-  { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: 'About the built-in prayers' }).click() },
+  { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: /^About the (built-in|five) prayers$/ }).click() },
   { name: 'slept-off-today', who: 'member', path: '/today', answers: missed(),
     open: (p) => p.getByRole('button', { name: 'I slept off' }).first().click() },
   // Through Today first, so the made-up missed day knows the test member's Space.

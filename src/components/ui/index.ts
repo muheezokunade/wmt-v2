@@ -12,7 +12,6 @@ export { EmptyState } from './EmptyState';
 export { HelpButton } from './HelpButton';
 export { Sheet } from './Sheet';
 export { Hero, type HeroTint } from './Hero';
-export { Comment, KindIcon, PostCard } from './PostCard';
 export { Row, Tag, type TagKind } from './Row';
 export { StoryCircle } from './StoryCircle';
 export { STORY_WORD, storyStatus, type StoryStatus } from './storyStatus';
@@ -24,6 +23,6 @@ export { Tabs } from './Tabs';
 export { Toggle } from './Toggle';
 export { FieldHelp } from './WhatsThis';
 export { VoiceNote } from './VoiceNote';
-export { VoiceNotePlayer } from './VoiceNotePlayer';
+// PostCard and VoiceNotePlayer are imported from their own files: listed here, they'd come with every opening of Today.
 export { skyEnd, useThemed } from './sky';
 export { POST_KINDS, REACTION_PATHS, RING_CIRCUMFERENCE, TABS, formatDuration, reactionCountText, reactionLine, type PostKind } from './constants';

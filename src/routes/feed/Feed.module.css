@@ -243,9 +243,10 @@ article.block p { margin: 0; }
 .pinned > svg { flex: none; color: var(--ink-muted); }
 .pinned:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pinnedIcon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--look-tag-wins-bg, var(--tint-rewards)); color: var(--look-tag-wins-fg, var(--label-rewards)); }
-.pinnedText { flex: 1; min-width: 0; display: grid; }
+.pinnedText { flex: 1; min-width: 0; display: grid; container-type: inline-size; }
 .pinnedText b { font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-rewards)); }
 .pinnedText span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.375rem; font-weight: 600; }
+@container (max-width: 10rem) { .pinnedText span { -webkit-line-clamp: 4; line-clamp: 4; } } /* large text on a phone */
 /* Which posts show: filters, each on or off. */
 .walls { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .wall { min-width: var(--tap); min-height: var(--tap); padding: 0 13px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }

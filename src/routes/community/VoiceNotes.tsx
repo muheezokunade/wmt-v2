@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { notLoaded } from '../../lib/loaded';
 import { useFileLink } from '../../lib/files';
 import { useAuth } from '../../lib/auth';
@@ -22,7 +23,7 @@ function Player({ note, label }: { note: SpaceVoiceNote; label: string }) {
     <>
       <VoiceNotePlayer wide src={link.data ?? null} label={label} seconds={note.seconds} autoPlay busy={link.isFetching && !link.data}
         onNeed={() => (link.isError ? void link.refetch() : setAsked(true))} />
-      {link.isError && !link.isFetching && <p className={s.error} role="alert">Couldn&apos;t load this voice note. Try again.</p>}
+      {link.isError && !link.isFetching && <p className={s.error} role="alert">We couldn&apos;t load this voice note. Check your connection and try again.</p>}
     </>
   );
 }
@@ -109,7 +110,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
           ))}
         </ul>
       )}
-      {list.isFetchNextPageError && <p className={s.error} role="alert">Couldn&apos;t load more. Try again.</p>}
+      {list.isFetchNextPageError && <p className={s.error} role="alert">We couldn&apos;t load more. Check your connection and try again.</p>}
       {list.hasNextPage && (
         <Button variant="secondary" block disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
           {list.isFetchingNextPage ? 'Loading…' : 'Show more'}

@@ -43,3 +43,16 @@ test('M-07: the chips choose on a tap and with the arrow keys, and Delete is wel
   const signOut = (await page.getByRole('button', { name: 'Sign out everywhere' }).boundingBox())!;
   expect(remove.y - (signOut.y + signOut.height)).toBeGreaterThanOrEqual(24);
 });
+
+// The leftovers a sweep of every sample page found (22 Dec): narrow words, and the goal's one-line box.
+test('M-07: "Done", "Stop", the bag and the goal box are at least 44 by 44 too', async ({ page }) => {
+  const FIND: Array<[string, string]> = [
+    ['/dev/goals/new', 'button:text-is("Done")'], ['/dev/goals/new', 'textarea >> nth=0'],
+    ['/dev/store', 'a[aria-label^="Bag"], a:text-is("Bag")'], ['/dev/you/space', 'button:text("Stop")'], ['/dev/you/platform', 'button:text("Pause")'],
+  ];
+  for (const [path, control] of FIND) {
+    await page.goto(path);
+    const box = (await page.locator(control).first().boundingBox())!;
+    expect(Math.min(box.width, box.height), `${path} ${control}`).toBeGreaterThanOrEqual(43.5);
+  }
+});

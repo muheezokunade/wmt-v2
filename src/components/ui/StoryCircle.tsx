@@ -16,14 +16,17 @@ type StoryCircleProps = {
   to?: string;
   /** The member's own circle: an orange ring in Dawn and Dusk. */
   me?: boolean;
+  /** Today: their % today, in place of the status word. */
+  word?: string;
 };
 
 /** A person as a story circle with a coloured ring (07 A3). The ring never carries meaning alone. */
-export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me }: StoryCircleProps) {
+export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me, word }: StoryCircleProps) {
   const cls = [s.story, s[status], size !== 'md' ? s[size] : '', me ? s.me : ''].filter(Boolean).join(' ');
-  const label = `${name}, ${STORY_WORD[status]}`;
-  // A link whose name and status are both on screen is read by those words, so what's said is what's shown.
-  const spoken = Boolean(to) && showName && showStatus;
+  const label = [name, status === 'none' && word ? null : STORY_WORD[status], word].filter(Boolean).join(', ');
+  // A link whose name and status are both on screen is read by those words, so what's said is what's shown. With a word of
+  // its own (Today's %), only the ring's colour shows the status, so the label says both.
+  const spoken = Boolean(to) && showName && showStatus && !word;
   const inner = (
     <>
       <span className={s.ring}>
@@ -31,7 +34,7 @@ export function StoryCircle({ name, face, status, photoUrl, size = 'md', showNam
       </span>
       {showName && <span className={s.name} aria-hidden={spoken ? undefined : true}>{name}</span>}
       {spoken && <span className={s.srOnly}>, </span>}
-      {showName && showStatus && <span className={s.word} aria-hidden={spoken ? undefined : true}>{STORY_WORD[status]}</span>}
+      {showName && showStatus && <span className={s.word} aria-hidden={spoken ? undefined : true}>{word ?? STORY_WORD[status]}</span>}
     </>
   );
   return to ? (

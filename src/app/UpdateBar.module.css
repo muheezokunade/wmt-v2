@@ -51,6 +51,10 @@
   outline: 2px solid var(--on-bar);
   outline-offset: 2px;
 }
+/* LEFT-MENU: no tab bar at the bottom of a laptop. */
+@media (min-width: 1024px) {
+  .bar { bottom: 24px; }
+}
 @media (forced-colors: active) {
   .bar, .button { border: 1px solid CanvasText; }
 }

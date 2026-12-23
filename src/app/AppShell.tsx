@@ -1,13 +1,15 @@
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { BottomNav, ButtonLink } from '../components/ui';
-import { AdminNav } from './AdminNav';
 import { OfflineBar } from './OfflineBar';
 import { useSpace } from './space';
 import { useLaptop } from './useLaptop';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
+
+// Only for people who run a group, on admin screens: its code isn't in what every opening downloads (Today's size).
+const AdminNav = lazy(() => import('./AdminNav').then((m) => ({ default: m.AdminNav })));
 
 /** The member app: one column, the tab's screen, and the five-tab bottom navigation (07 Part B). */
 export function AppShell() {
@@ -17,7 +19,7 @@ export function AppShell() {
   useEffect(() => rememberScreen(pathname), [pathname]);
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
-  const adminPage = /^\/(admin\/|community\/moderation)/.test(pathname);
+  const adminPage = /^\/(admin(\/|$)|community\/moderation)/.test(pathname);
   // M-06 (UX audit): only for people who can use it. Anyone else gets the page's own "Only…" line and a way back.
   const admin = adminPage && (role === 'owner' || role === 'admin' || role === 'moderator');
   // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and
@@ -30,16 +32,17 @@ export function AppShell() {
   const rail = laptop && !flow && !admin;
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''} ${rail ? s.laptopShell : ''}`}>
-      {admin && <AdminNav />}
+      {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}
+      {admin && <Suspense fallback={<div className={s.adminNav} />}><AdminNav /></Suspense>}
       {rail && (
-        <div className={s.rail}>
+        <header className={s.rail}>
           <Link to="/today" className={s.railLogo} aria-label="We Move Tomorrow, Today">
             <span className={s.logoLight}><Logo variant="coloured-on-light" height={48} alt="" /></span>
             <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
           </Link>
           <BottomNav rail />
           <div className={s.railOffline}><OfflineBar on="device" /></div>
-        </div>
+        </header>
       )}
       <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>

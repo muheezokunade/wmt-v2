@@ -44,6 +44,8 @@ export type MyDay = {
   focus?: string[] | null;
   /** D-19: Taraweeh on a Ramadan night. Never counted in tasks, done or the %. */
   bonus?: DayTask[];
+  /** RULES-FIRST: signed up but hasn't accepted the rules, so no day counts yet. */
+  rules_first?: boolean;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
@@ -225,22 +227,18 @@ export function clockIn(timeZone: string, at: Date): string {
 }
 
 /** Each closed day this week (Monday to yesterday), for You's seven boxes in Dawn and Dusk. Their own rows only (RLS). */
-export function useMyWeekDays(spaceId: string, userId: string | null, day: string | undefined) {
+export function useMyLastDays(spaceId: string, userId: string | null, day: string | undefined) {
   return useQuery({
-    queryKey: ['my-week-days', spaceId, userId ?? 'none', day ?? 'none'],
+    queryKey: ['my-last-days', spaceId, userId ?? 'none', day ?? 'none'],
     enabled: Boolean(userId && day),
     queryFn: async () => {
       const { data, error } = await supabase().from('day_results').select('day, status')
-        .eq('space_id', spaceId).eq('user_id', userId as string).gte('day', mondayOf(day as string)).lt('day', day as string);
+        .eq('space_id', spaceId).eq('user_id', userId as string).gte('day', sixDaysBefore(day as string)).lt('day', day as string);
       if (error) throw error;
       return data as Array<{ day: string; status: DayStatus }>;
     },
   });
 }
 
-/** The Monday of a day's week. Both are plain dates, so no time zone comes into it. */
-export function mondayOf(day: string): string {
-  const at = new Date(day + 'T00:00:00Z');
-  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
-  return at.toISOString().slice(0, 10);
-}
+/** Both are plain dates, so no time zone comes into it. */
+const sixDaysBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);

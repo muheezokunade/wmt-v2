@@ -3,7 +3,7 @@ import { Button, FieldError, FieldHelp, FormErrors, errorId, useFieldError, useF
 import { FieldProblem } from '../../lib/money';
 import s from './Money.module.css';
 
-export function MoneyField({ label, help, children }: { label: string; help: string; children: (id: string) => ReactNode }) {
+export function MoneyField({ label, help, children }: { label: string; help?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   const problem = useFieldError(id);
   return <div className={s.field}>

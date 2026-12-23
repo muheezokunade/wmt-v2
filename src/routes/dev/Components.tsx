@@ -8,7 +8,6 @@ import {
   ChipGroup,
   GoalRing,
   Hero,
-  PostCard,
   Row,
   StoryCircle,
   SubHeader,
@@ -20,6 +19,7 @@ import {
   VoiceNote,
   type PostKind,
 } from '../../components/ui';
+import { PostCard } from '../../components/ui/PostCard';
 import s from './Components.module.css';
 
 const noop = () => {};
@@ -119,7 +119,8 @@ export function Components() {
         <Card title="Button" sub="Primary, secondary, soft and a text link">
           <Button block>Close my day</Button>
           <div className={s.pair}>
-            <Button>Record voice note</Button>
+            {/* P-27: side by side, a label is two words at most, so it stays on one line. */}
+            <Button>Voice note</Button>
             <Button variant="soft">Later</Button>
           </div>
           <div className={s.row} style={{ alignItems: 'center' }}>
