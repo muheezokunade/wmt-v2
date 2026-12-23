@@ -23,5 +23,13 @@
 .time { flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .dot, .noDot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); }
 .dot { background: var(--accent); } /* finding 28: red means missed or due; unread is accent */
+/* At very large text the time goes under the words, and all of them show. */
+.list { container-type: inline-size; }
+@container (max-width: 15em) {
+  .row { flex-wrap: wrap; row-gap: 2px; }
+  .text { flex-basis: calc(100% - 100px); overflow: visible; overflow-wrap: anywhere; }
+  .sub { display: block; }
+  .time { order: 1; flex-basis: 100%; padding-inline-start: 52px; }
+}
 .note { margin: 24px 0 0; font-size: 0.875rem; line-height: 1.3125rem; color: var(--ink-muted); }
 .note a { color: var(--ink); font-weight: 600; }

@@ -74,7 +74,7 @@ test('G-05: redeem a reward, then cancel it', async ({ page }, testInfo) => {
   const seen = watch(page);
   await signIn(page);
   await page.goto('/you');
-  await page.getByRole('link', { name: /Coin shop/ }).click();
+  await page.getByRole('link', { name: /^Coins/ }).click();
   const balance = page.getByRole('region', { name: 'Your coins' });
   const coins = async () => Number(/[\d,]+/.exec((await balance.locator('p').nth(1).textContent()) ?? '')?.[0].replace(/,/g, ''));
   await expect(page.getByRole('button', { name: /^Sample prize: [\d,]+ coins to go$/ })).toBeDisabled();

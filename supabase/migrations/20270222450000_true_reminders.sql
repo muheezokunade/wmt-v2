@@ -6,7 +6,7 @@
 --    one in the morning of the last day to pay, with the time, and with what happens to that day if they don't. No rule
 --    about money changes.
 
--- "Your voice note for Sat 2 Jan is overdue. Record it to tick again. (and 3 more)", from the oldest; null when nothing is.
+-- "Your voice note for Sat 2 Jan is overdue. Record it to tick again. 3 more things are overdue too.", from the oldest; null when nothing is.
 create function private.paused_line(p_space uuid, p_user uuid, p_at timestamptz, out line text, out url text)
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -19,7 +19,7 @@ begin
   select * into i from private.overdue_items(p_space, p_user, p_at) o order by o.status <> 'open', o.due_at, o.id limit 1;
   v_day := to_char(i.day, 'Dy FMDD Mon');
   if i.note = 'membership fee' and i.kind = 'donation' and exists (select 1 from public.subscriptions s where s.id = i.id) then
-    line := (select 'Pay ' || private.money_text(p.amount_kobo, p.currency) || ' from Membership to tick again.'
+    line := (select 'Pay ' || private.money_text(p.amount_kobo, p.currency) || ' on your Membership page to tick again.'
                from public.subscriptions s join public.member_plans p on p.id = s.plan_id where s.id = i.id);
     url := '/you/membership';
     return;
@@ -36,7 +36,7 @@ begin
             when 'buddy_note' then format('Your voice note to %s for %s is overdue. Send it to tick again.',
               coalesce((select nullif(btrim(first_name), '') from public.profiles where id = i.member_id), 'your buddy'), v_day)
             else format('Your voice note for %s is overdue. Record it to tick again.', v_day) end
-          || case when v_n > 1 then format(' (and %s more)', v_n - 1) else '' end;
+          || case when v_n = 2 then ' 1 more thing is overdue too.' when v_n > 2 then format(' %s more things are overdue too.', v_n - 1) else '' end;
 end $$;
 revoke all on function private.paused_line(uuid, uuid, timestamptz) from public, anon, authenticated;
 
@@ -97,7 +97,7 @@ $n$     where x.status = 'trialing' and x.trial_ends_at is not null
                           at time zone private.member_time_zone(x.space_id, x.user_id))$n$);
 select pg_temp.patch('private.trial_payments()'::regprocedure,
 $o$        'Pay ' || v_fee || ' from Membership within 5 days to keep ticking.', '/you/membership'$o$,
-$n$        'Pay ' || v_fee || ' from Membership by '
+$n$        'Pay ' || v_fee || ' on your Membership page by '
           || lower(to_char((s.trial_ends_at + interval '5 days') at time zone s.tz, 'FMHH12am'))
           || to_char((s.trial_ends_at + interval '5 days') at time zone s.tz, ' FMDay FMDD FMMonth') || ' to keep ticking.', '/you/membership'$n$);
 select pg_temp.patch('private.trial_payments()'::regprocedure,
@@ -113,7 +113,7 @@ $n$  -- TRUE-REMINDERS: the last day to pay, after free days or a renewal that d
   loop
     continue when (v_now at time zone s.tz)::time < time '09:00';
     perform private.queue_notification(s.space_id, s.user_id, 'system', 'Last day to pay',
-      'Pay ' || private.money_text(s.amount_kobo, s.currency) || ' from Membership by '
+      'Pay ' || private.money_text(s.amount_kobo, s.currency) || ' on your Membership page by '
         || lower(to_char(s.grace_ends_at at time zone s.tz, 'FMHH12am'))
         || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then ' today. If not, today' else ' tomorrow. If not, that day' end
         || ' is missed and ticking is paused until you pay.',

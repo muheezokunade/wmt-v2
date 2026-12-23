@@ -1,0 +1,127 @@
+name: Update rehearsal
+
+# UPDATE-REHEARSAL (#27, Reviewer 23 Dec): the night's database updates, applied to a copy of real data before they run on
+# the real database. It dumps the project (read-only), restores the dump into a throwaway database on this runner, applies
+# every migration of the chosen code that the project hasn't run, in order and in one session, and prints only counts,
+# times, table names and error codes. Nothing is uploaded, and the runner's copy is deleted at the end.
+#
+#   Pull request  -> staging, with the migrations on `c4-launch` (only when this workflow or its script changes).
+#   Run workflow  -> staging or production (production only from main, and only when the Reviewer says Muheez agreed).
+#
+# Needs per environment: SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD; secrets.SUPABASE_ACCESS_TOKEN (as backups.yml).
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/update-rehearsal.yml"
+      - "scripts/rehearsal/**"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Whose data to rehearse on"
+        type: choice
+        options: [staging, production]
+        default: staging
+      updates:
+        description: "Branch or commit whose supabase/migrations are rehearsed (production: the full 40-character commit)"
+        type: string
+        default: c4-launch
+      night:
+        description: "The night the scheduled jobs run at on the copy, e.g. 2026-12-24 23:15+01 (empty: the next 23:15 in Lagos)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  rehearse:
+    # One dump of staging at a time, shared with the backups dry run.
+    concurrency:
+      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'production') && 'production-dump' || 'staging-dump' }}
+      cancel-in-progress: false
+      # Wait in line, as the backups dry run does. Without this, a run waiting here cancelled the dry run that was waiting
+      # too (#816, 23 Dec).
+      queue: max
+    name: Rehearse the updates on a copy of ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'staging' || github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+      UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.updates || 'c4-launch' }}
+      REHEARSAL_NIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.night || '' }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      # The updates are SQL that runs beside a copy of real data, and a branch can move between the Reviewer reading it and
+      # the run. So production's copy takes only a full commit (#815 review, change 2).
+      - name: For production, a full commit only
+        if: env.TARGET == 'production'
+        run: |
+          if ! [[ "$UPDATES" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::For production, give the full 40-character commit, not a branch or a short one."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The updates to rehearse
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.UPDATES }}
+          path: updates
+          persist-credentials: false
+          sparse-checkout: supabase/migrations
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: supabase link --project-ref "$PROJECT_REF"
+      - name: Database address (session pooler)
+        run: bash scripts/backup/db-url.sh
+      # As in backups.yml: read the applied list before and after the dump, and dump again if it changed in between.
+      - name: Dump the project (read-only), and the migrations already on it
+        run: |
+          set -euo pipefail
+          umask 077
+          applied() {
+            bash scripts/go-live/private-log.sh psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select version from supabase_migrations.schema_migrations order by 1"
+          }
+          for attempt in 1 2 3; do
+            applied > "$RUNNER_TEMP/applied-before.txt"
+            rm -rf "$RUNNER_TEMP/dump"
+            start=$(date +%s)
+            # A failed dump's own words could quote a row, so only that it failed is printed.
+            bash scripts/backup/dump.sh "$RUNNER_TEMP/dump" > /dev/null 2> "$RUNNER_TEMP/dump.log" ||
+              { echo "::error::The dump failed (its messages are kept off the log)."; rm -f "$RUNNER_TEMP/dump.log"; exit 1; }
+            rm -f "$RUNNER_TEMP/dump.log"
+            applied > "$RUNNER_TEMP/applied.txt"
+            if cmp -s "$RUNNER_TEMP/applied-before.txt" "$RUNNER_TEMP/applied.txt"; then
+              echo "Dumped in $(( $(date +%s) - start )) s. $(wc -l < "$RUNNER_TEMP/applied.txt") migrations are on $TARGET."
+              exit 0
+            fi
+            echo "The project's migrations changed during dump $attempt; dumping again."
+          done
+          echo "::error::The project kept changing during the dump." >&2
+          exit 1
+      - name: Restore into a throwaway database and apply the updates
+        run: |
+          set -euo pipefail
+          unset SUPABASE_DB_PASSWORD SUPABASE_ACCESS_TOKEN DB_URL PROJECT_REF
+          echo "Updates from \`$UPDATES\` ($(git -C updates rev-parse --short=8 HEAD)), on a copy of $TARGET." | tee -a "$GITHUB_STEP_SUMMARY"
+          status=0
+          REHEARSAL_TARGET="$TARGET" bash scripts/rehearsal/update-rehearsal.sh "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" updates/supabase/migrations \
+            > "$RUNNER_TEMP/report.md" || status=$?
+          cat "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Delete the copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/applied.txt" "$RUNNER_TEMP/applied-before.txt"

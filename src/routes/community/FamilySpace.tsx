@@ -91,6 +91,7 @@ export function FamilyPanel() {
   const { share, sheet } = useShareCard();
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
 
   if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
   if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
@@ -135,8 +136,9 @@ export function FamilyPanel() {
   async function sendVoice(note: Recording) {
     setVoiceError(null);
     try {
-      const file = await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds });
-      await postFamilyVoice(space.id, file.id);
+      // NOT-TWICE: sending the same recording again uses the file that already went up.
+      if (uploaded.current?.blob !== note.blob) uploaded.current = { blob: note.blob, id: (await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds })).id };
+      await postFamilyVoice(space.id, uploaded.current.id);
       setRecording(false);
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {
@@ -159,7 +161,9 @@ export function FamilyPanel() {
     setBusy(true);
     setChatError(null);
     try {
-      await postFamilyMessage(space.id, draft);
+      // Sent before the messages have loaded: only one from the last few minutes can be this one.
+      const newest = thread.data ? (thread.data.at(-1)?.created_at ?? null) : new Date(Date.now() - 5 * 60_000).toISOString();
+      await postFamilyMessage(space.id, draft, { familyId: family.data!.id, me, newest });
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {

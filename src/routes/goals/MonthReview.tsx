@@ -138,7 +138,7 @@ export function Component() {
                 </div>
               ))}
             </div>
-            {r.goals.length > 0 && <p className={s.empty}>{early ? `Too few days counted in ${monthName(month)} to judge these goals.` : 'A goal counts as hit at 80% of its target.'}</p>}
+            {r.goals.length > 0 && <p className={s.empty}>{early ? `Too few days counted in ${monthName(month)} to score these goals.` : 'A goal counts as hit at 80% of its target.'}</p>}
             {/* G-WR (Muheez, 3 B): the weekly reviews of the month, and what she wrote in them. */}
             {r.weekly && (
               <section className={s.weekly} aria-label="Weekly reviews">

@@ -7,6 +7,9 @@
 --   1. reminder queueing (private.queue_due_notifications, every 15 minutes), at 21:05 and 22:05;
 --   2. the 11pm day close (private.close_due_days, every minute, up to 200 days a call);
 --   3. renewal claims (public.claim_renewals, the Worker asks for 20 a minute).
+-- Then a page, not a job, with a month of history behind it (about 250,000 ticks):
+--   4. TODAY-COST: opening Today (public.my_day) and the family page (public.family_space), as 100 different members.
+--      It stops with an error if the middle one takes longer than its limit, so run it on a machine doing nothing else.
 \set ON_ERROR_STOP on
 \pset pager off
 \timing off
@@ -156,5 +159,46 @@ select relname as table, pg_size_pretty(pg_total_relation_size(relid)) as size
   from pg_catalog.pg_statio_user_tables where schemaname = 'public'
  order by pg_total_relation_size(relid) desc limit 8;
 select pg_size_pretty(pg_database_size(current_database())) as whole_database;
+
+-- 4. Opening Today and the family page, a month in ------------------------------------------------------------------
+-- Last, so its history doesn't count in the results and sizes above.
+do $$
+declare
+  v_space constant uuid := '10ad0000-0000-4000-8000-000000000001';
+  l record; t0 timestamptz; v_ms numeric; v_day numeric[] := '{}'; v_family numeric[] := '{}'; v_ticks bigint;
+begin
+  perform set_config('wmt.test_now', '2027-03-10 18:00+00', true);
+  set local session_replication_role = replica;
+  -- Five more actions each (eight in all), and every one ticked on each of the 31 days before today.
+  insert into public.tasks (space_id, owner_id, goal_id, title, effective_from, amount)
+  select v_space, p.id, ('10ad0000-0000-4000-8003-' || lpad(p.n::text, 12, '0'))::uuid, 'Action ' || a, '2027-02-01', 1
+    from load_people p, generate_series(4, 8) a;
+  insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  select t.space_id, t.id, t.owner_id, d::date, true, d, gen_random_uuid()
+    from public.tasks t, generate_series('2027-02-07'::timestamptz, '2027-03-09', interval '1 day') d where t.space_id = v_space;
+  set local session_replication_role = origin;
+  analyze public.tasks; analyze public.task_days; analyze public.buddy_family_members; analyze public.memberships;
+  select count(*) into v_ticks from public.task_days where space_id = v_space;
+
+  for l in select id from load_people where n % 10 = 3 order by n loop
+    perform set_config('request.jwt.claim.sub', l.id::text, true), set_config('request.jwt.claims', json_build_object('sub', l.id, 'role', 'authenticated')::text, true);
+    t0 := clock_timestamp(); perform public.my_day(v_space); v_day := v_day || extract(epoch from clock_timestamp() - t0) * 1000;
+    t0 := clock_timestamp(); perform public.family_space(v_space); v_family := v_family || extract(epoch from clock_timestamp() - t0) * 1000;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
+  create temporary table page_times (page text, members integer, ticks bigint, middle_ms numeric, slowest_ms numeric, limit_ms numeric) on commit drop;
+  insert into page_times
+  select x.page, cardinality(x.ms), v_ticks, round((select percentile_cont(0.5) within group (order by m) from unnest(x.ms) m)::numeric, 1),
+         round((select max(m) from unnest(x.ms) m), 1), x.lim
+    from (values ('Today (my_day)', v_day, 100), ('Family page (family_space)', v_family, 150)) x(page, ms, lim);
+end $$;
+\echo
+\echo '=== Opening a page, 1,000 members and a month of ticks ==='
+select * from page_times;
+do $$ begin
+  if exists (select 1 from page_times where middle_ms > limit_ms) then
+    raise exception 'A page is over its limit: %', (select string_agg(page || ' ' || middle_ms || ' ms, limit ' || limit_ms, '; ') from page_times where middle_ms > limit_ms);
+  end if;
+end $$;
 
 rollback;

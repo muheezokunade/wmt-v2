@@ -86,6 +86,10 @@
   flex: 1;
   min-width: 0;
 }
+/* At very large text a worded action goes under the title, never on it. */
+.subHeader:has(> .textAction) { flex-wrap: wrap; }
+.subHeader:has(> .textAction) > .subBody { flex-basis: min-content; }
+.subHeader > .textAction { margin-inline-start: auto; }
 .subTitle {
   margin: 0;
   font-size: var(--fs-subtitle);

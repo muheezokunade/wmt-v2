@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { lostSaves, mayHaveArrived } from './notTwice';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** D-13: the Family space's read, the check-in thread and nudges (07 C8). */
@@ -58,15 +59,40 @@ export function useFamilyThread(familyId: string | null) {
   });
 }
 
+/** NOT-TWICE: who is sending, where, and the newest message they could see, which anything sent now comes after. */
+export type Thread = { familyId: string; me: string; newest: string | null };
+const sameText = lostSaves<{ newest: string | null }>();
+const sameVoice = lostSaves();
+
 /** D-13 follow-up: a voice note (already uploaded as a post_voice_note) to the family thread. */
 export async function postFamilyVoice(spaceId: string, fileId: string, body = ''): Promise<void> {
-  const { error } = await supabase().rpc('post_family_voice', { p_space: spaceId, p_file: fileId, p_body: body });
-  if (error) throw new Error(error.message);
+  if (sameVoice.unsure(fileId)) {
+    const { data, error } = await supabase().from('family_posts').select('id').eq('voice_file_id', fileId).limit(1);
+    if (error) throw new Error(error.message);
+    if (data?.length) return sameVoice.settled(fileId);
+  }
+  const { error, status } = await supabase().rpc('post_family_voice', { p_space: spaceId, p_file: fileId, p_body: body });
+  if (!error) return sameVoice.settled(fileId);
+  if (mayHaveArrived(status)) sameVoice.lost(fileId);
+  throw new Error(error.message);
 }
 
-export async function postFamilyMessage(spaceId: string, body: string): Promise<void> {
-  const { error } = await supabase().rpc('post_family_message', { p_space: spaceId, p_body: body });
-  if (error) throw new Error(error.message);
+export async function postFamilyMessage(spaceId: string, body: string, thread?: Thread): Promise<void> {
+  const what = thread && JSON.stringify([thread.familyId, thread.me, body.trim()]);
+  const before = what ? sameText.unsure(what) : undefined;
+  if (thread && before) {
+    // The same words are often sent again on another day, so only a message newer than the thread was then counts.
+    let sent = supabase().from('family_posts').select('id').eq('family_id', thread.familyId).eq('author_id', thread.me).eq('body', body.trim());
+    if (before.newest) sent = sent.gt('created_at', before.newest);
+    const { data, error } = await sent.limit(1);
+    if (error) throw new Error(error.message);
+    if (data?.length) return sameText.settled(what as string);
+  }
+  const { error, status } = await supabase().rpc('post_family_message', { p_space: spaceId, p_body: body });
+  if (what) sameText.settled(what);
+  if (!error) return;
+  if (what && mayHaveArrived(status)) sameText.lost(what, before ?? { newest: thread.newest });
+  throw new Error(error.message);
 }
 
 export async function reportFamilyMessage(id: string, reason: string): Promise<void> {
