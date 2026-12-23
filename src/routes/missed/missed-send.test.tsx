@@ -112,7 +112,7 @@ describe('D-05c: "I sent it on WhatsApp"', () => {
     const sheet = screen.getByRole('dialog', { name: 'Sent on WhatsApp?' });
     expect(sheet.textContent).toContain("Confirm you've sent your voice note in the WMT WhatsApp group. An admin will check it.");
     // TICKS-WHILE-CHECKED: nothing waits for the admin.
-    expect(sheet.textContent).toContain('You can keep ticking while they do');
+    expect(sheet.textContent).toContain("This note doesn't pause your ticking while they do");
     expect(submitMissItemWhatsapp).not.toHaveBeenCalled();
     vi.mocked(submitMissItemWhatsapp).mockRejectedValueOnce(new Error('whatsapp_off'));
     await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
