@@ -53,6 +53,8 @@
   gap: 8px;
   padding: 24px var(--page-x) 8px;
 }
+/* A group's name under the title doesn't move the bell and avatar down. */
+.tabHeader:has(> div:first-child > button[aria-haspopup='dialog']) { align-items: flex-start; }
 .tabHeader > div:first-child { flex: 1 1 auto; min-width: 0; }
 .tabHeader > .actions { margin-left: auto; }
 .title {

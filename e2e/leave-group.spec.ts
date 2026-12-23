@@ -30,6 +30,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('dialog', { name: 'Your groups' }).getByRole('button', { name: 'Ramadan Circle' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `groups-switch-${look}`, 'You');
     await noAxeFailures(page, 'switch');
+    const bell = () => page.locator('header').getByRole('link', { name: /notif|inbox/i }).first().boundingBox();
+    const onYou = (await bell())!.y;
+    await page.goto('/dev/today?groups');
+    await expect(page.getByRole('button', { name: 'We Move Tomorrow. Switch group' })).toBeVisible();
+    // The bell stays where it was: the name goes under the title and doesn't push it down.
+    expect((await bell())!.y).toBe(onYou);
+    await checkScreen(page, testInfo, seen, `groups-today-${look}`, 'Today');
     await page.goto('/dev/you');
     await expect(page.getByRole('heading', { name: 'You', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Switch group/ })).toHaveCount(0);
