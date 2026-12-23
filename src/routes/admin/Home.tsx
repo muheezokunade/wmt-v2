@@ -2,7 +2,7 @@ import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
-import { adminGroupsFor, needsYou, useAdminCounts } from '../../lib/adminPages';
+import { CODES_WARN, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
 
@@ -14,6 +14,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   const space = useSpace();
   const who = useAdminWho();
   const counts = useAdminCounts(space.id, who.admin, who.shop, who.owner);
+  const codes = useSignInCodes(space.id, who.admin).data ?? 0;
   const { rows, complete } = needsYou(counts.data, who);
   const waiting = rows.reduce((n, r) => n + r.count, 0);
   const groups = adminGroupsFor(who);
@@ -25,6 +26,13 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
       <SubHeader title="Admin" subline={space.name} backTo={href('/you')} />
       <div className={s.body}>
         {!who.admin && !who.moderator && <p className={s.calm}>Only the group’s owner and admins see this.</p>}
+        {/* EMAIL-LIMIT: codes come out of about 100 emails a day. After that a newcomer can only use Google. */}
+        {who.admin && codes >= CODES_WARN && (
+          <p className={s.codes} role="status">
+            <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about 100
+            emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
+          </p>
+        )}
         {who.admin && (
           <section aria-labelledby="needs-you">
             <h2 className={s.h2} id="needs-you">Needs you</h2>

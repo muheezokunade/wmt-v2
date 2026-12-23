@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
-import { SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
+import { SignInError, sendCode, signInWithGoogle, useAuth, verifyCode } from '../../lib/auth';
+import { reportError } from '../../lib/monitoring';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import {
   CODE_LENGTH,
   OLD_CODE_LENGTH,
   CODE_MINUTES,
+  EMAIL_REFUSED,
   clearPendingEmail,
+  emailResting,
   holdResendUntil,
   maskEmail,
+  needsGoogle,
   pendingEmail,
+  restEmail,
   savePendingEmail,
   sendCodeMessage,
   signInMessage,
@@ -36,7 +41,10 @@ export function Component() {
   const [code, setCode] = useState('');
   const [stay, setStay] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (emailResting(pending.current?.email ?? '') ? EMAIL_REFUSED : null));
+  // EMAIL-LIMIT: when no email can go, Google is offered right here.
+  const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
+  const [resting, setResting] = useState(google);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(pending.current?.resendAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
@@ -82,6 +90,12 @@ export function Component() {
       setNotice('A new code is on its way.');
     } catch (err) {
       setError(sendCodeMessage(err));
+      if (needsGoogle(err)) setGoogle(true);
+      if (err instanceof SignInError && err.kind === 'email-refused') {
+        reportError(new Error('Sign-in codes: the mail service refused an email'));
+        restEmail(email);
+        setResting(true);
+      }
       // F-06: Supabase says exactly how long this address must wait; hold the button that long.
       if (err instanceof SignInError && err.kind === 'wait' && err.retryAfter) {
         const at = Date.now();
@@ -126,6 +140,15 @@ export function Component() {
     }
   }
 
+  async function withGoogle() {
+    setError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(signInMessage(err));
+    }
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     submitted.current = '';
@@ -150,7 +173,7 @@ export function Component() {
         ) : (
           <>
             No code?{' '}
-            <button type="button" onClick={resend}>
+            <button type="button" onClick={resend} disabled={resting}>
               Send it again
             </button>
           </>
@@ -191,6 +214,11 @@ export function Component() {
           <p className={s.error} role="alert">
             {error}
           </p>
+        )}
+        {google && (
+          <div className={s.actions}>
+            <button type="button" className={s.button} onClick={() => void withGoogle()}>Continue with Google</button>
+          </div>
         )}
         {notice && (
           <p className={s.lead} role="status">

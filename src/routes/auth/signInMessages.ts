@@ -26,6 +26,47 @@ const EMAIL_KEY = 'wmt.signin.email';
 const SENT_AT_KEY = 'wmt.signin.sent_at';
 const SENDS_KEY = 'wmt.signin.sends';
 const RESEND_AT_KEY = 'wmt.signin.resend_at';
+const REST_KEY = 'wmt.signin.email_rest';
+
+/** EMAIL-LIMIT: nothing was sent, and a minute won't help, so it never says "check your email" or "try again in a minute". */
+export const EMAIL_REFUSED =
+  'We can’t send codes by email right now, so no code is on its way. Continue with Google: it needs no code. No Google account? Try your email again tomorrow.';
+/** How long the email button rests after a refusal: each refused try uses up the hour's allowance too. */
+export const EMAIL_REST_MINUTES = 60;
+
+type Rest = { until: number; /** The refused address, or null once a second one was refused too. */ address: string | null };
+
+function rest(now: number): Rest | null {
+  try {
+    const saved = JSON.parse(session()?.getItem(REST_KEY) ?? 'null') as Rest | null;
+    return saved && saved.until > now ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The mail service refused: remember it in this tab. The first refusal may be about that one address (a typo), so
+ * another may still try once. Refused twice, it's the service, and email rests for every address.
+ */
+export function restEmail(address: string, now = Date.now()): void {
+  const before = rest(now);
+  const next: Rest = { until: now + EMAIL_REST_MINUTES * 60_000, address: before && before.address !== address ? null : address };
+  try {
+    session()?.setItem(REST_KEY, JSON.stringify(next));
+  } catch {
+    // Storage off: the message still shows, and the button stays usable.
+  }
+}
+
+export function emailResting(address: string, now = Date.now()): boolean {
+  const saved = rest(now);
+  return Boolean(saved && (saved.address === null || saved.address === address));
+}
+
+/** Whether Google is the only way in for now, so its button belongs beside the message. */
+export const needsGoogle = (error: unknown) =>
+  error instanceof SignInError && (error.kind === 'email-refused' || error.kind === 'email-capacity');
 
 export function signInMessage(error: unknown): string {
   const kind = error instanceof SignInError ? error.kind : 'unknown';
@@ -38,6 +79,8 @@ export function signInMessage(error: unknown): string {
     }
     case 'email-capacity':
       return 'We can’t send sign-in emails right now. Continue with Google, or try again in an hour.';
+    case 'email-refused':
+      return EMAIL_REFUSED;
     case 'rate-limited':
       return 'Too many codes asked for. Continue with Google, or wait a minute and try again.';
     case 'bad-code':
