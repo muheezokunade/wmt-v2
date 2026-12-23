@@ -2,4 +2,3 @@
 .who { margin: 0; font-weight: 700; color: var(--ink); }
 .hint { margin: 10px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink); }
 .list { margin: 12px 0; padding-left: 1.25rem; display: grid; gap: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
-.action { margin-top: 14px; }

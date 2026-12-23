@@ -238,6 +238,10 @@
 .pickFoot { display: grid; gap: 10px; }
 .pickFoot > p { margin: 0; }
 
+/* The foot of the undo, deactivate and reactivate sheets: the button, and why it failed, stay in view (data-foot, Sheet.module.css). */
+.sheetFoot { margin-top: 14px; }
+.sheetFoot > p { margin: 0 0 10px; }
+
 /* N-109: a family's two buttons, and the forms they open. */
 /* N-110: two or three families across, by the room the page's own column has. No container query: in some browsers it would hold a family's sheet inside the list. */
 .families { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 24px; align-items: start; }
