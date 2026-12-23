@@ -38,7 +38,7 @@ import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPla
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
-import { quietLazy } from '../../app/quietLazy';
+import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
 
@@ -48,8 +48,8 @@ import { useUnreadCount } from '../../lib/inbox';
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
-const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed }) =>
-  failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p></Sheet> : null);
+const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
+  failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
