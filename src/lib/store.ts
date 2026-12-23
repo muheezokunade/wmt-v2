@@ -173,7 +173,7 @@ export function dropText(at: string): string {
 
 const MESSAGES: Record<string, string> = {
   unavailable: 'Paying isn’t set up in this version of the store yet.',
-  network: 'We couldn’t reach the store. Check your connection. Nothing was charged.',
+  network: 'We couldn’t reach the store. Check your connection and try again. Nothing was charged.',
   sold_out: 'Something in your bag has just sold out. Nothing was charged.',
   not_dropped: 'Something in your bag isn’t out yet. Nothing was charged.',
   feature_paused: 'The store is closed at the moment. Nothing was charged.',

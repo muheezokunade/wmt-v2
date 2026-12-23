@@ -29,15 +29,28 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     const card = page.getByRole('region', { name: 'Your buddy' });
     await expect(card.getByRole('link', { name: /Abdullah/ })).toHaveAttribute('href', '/community/family');
-    await expect(card).toContainText('Ihsan family');
-    // 21 Dec: the buddy's % sits big on the right (screen readers still hear "90% done today").
-    await expect(card.getByTestId('buddy-score')).toContainText('90%');
-    await expect(card.getByTestId('buddy-score')).toHaveAttribute('data-tone', 'good');
-    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    // M-14: they missed yesterday, so it says that, not today's %, and asks once.
+    await expect(card.getByText('Missed yesterday')).toBeVisible();
+    await expect(card.getByText(/% today/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');
 
+    // Both of us missed: mine is a card under the list, theirs is on their card. Overdue, theirs is asked for at the top only.
+    await page.goto('/dev/today?missed=both');
+    await expect(page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
+    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    const [who, button] = [(await card.locator('[data-missed]').boundingBox())!, (await card.getByRole('link', { name: 'Record voice note' }).boundingBox())!];
+    expect(button.y, 'the button is under their name, not on it').toBeGreaterThanOrEqual(who.y + who.height);
+    await page.goto('/dev/today?overdue=buddy');
+    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveCount(1);
+    await expect(card.getByText(/^Missed \w{3} \d+ \w{3}$/)).toBeVisible();
+    const [face, box] = [(await card.locator('[data-missed] > span').first().boundingBox())!, (await card.boundingBox())!];
+    expect(face.x - box.x, 'their ring stays on the left').toBeLessThan(24);
+    await noAxeFailures(page, 'today with an overdue note to my buddy');
+
     await page.goto('/dev/today?heard');
+    await expect(card.getByText('On track · 90% today')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your buddy' }).getByRole('link', { name: 'Listen' })).toHaveAttribute('href', '/today/item/dev-heard');
 
     await page.goto('/dev/today?nobuddy');

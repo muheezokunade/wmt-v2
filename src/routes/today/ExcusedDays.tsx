@@ -29,18 +29,20 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
   };
 
   return (
-    <div className={s.row}>
+    <div className={state ? `${s.row} ${s.strip}` : s.row}>
       {state ? (
         <>
           <p className={s.text}>
-            <span className={s.title}>Excused days</span> · until {shortDay(state.ends_on)}
+            <span className={s.title}>Excused days</span>
+            <span>Until {shortDay(state.ends_on)} · your streak is safe</span>
           </p>
-          <button type="button" className={s.link} disabled={busy} onClick={() => void run(endExcused)}>End now</button>
+          <Button variant="secondary" disabled={busy} onClick={() => void run(endExcused)}>End now</Button>
         </>
       ) : (
-        <button type="button" className={s.link} onClick={() => { setBackOn(range.initial); setError(null); setAsking(true); }}>
-          Start excused days
-        </button>
+        <>
+          <span className={s.text}>Not praying these days?</span>
+          <Button variant="secondary" onClick={() => { setBackOn(range.initial); setError(null); setAsking(true); }}>Start excused days</Button>
+        </>
       )}
       {error && !asking && <p className={s.error} role="alert">{error}</p>}
       {asking && (
