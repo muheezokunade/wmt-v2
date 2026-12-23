@@ -3,12 +3,9 @@ name: F-13 old app against the new schema (local)
 # must still serve main's app (expand before deploy, contract later; docs/engineering/rules.md).
 # This applies the PR's migrations to a fresh LOCAL database and holds main's app source against
 # them with scripts/schema-compat/check.mjs. No staging or production connection, no secrets.
-# The PR's own app is held against them too: on 22 Dec #758 read memberships.joined_at, which doesn't
-# exist, and nothing noticed, as the unit tests make up their answers and the sample pages ask nobody.
 on:
   pull_request:
     paths:
-      - 'src/**'
       - 'supabase/migrations/**'
       - 'scripts/schema-compat/**'
       - 'scripts/testing/f13-old-app-compat.node.mjs'
@@ -56,11 +53,8 @@ jobs:
       - name: Main's app still works against them
         if: "!cancelled() && steps.db.outcome == 'success'"
         run: node scripts/schema-compat/check.mjs --src base/src --allow docs/engineering/contract-steps.json
-      - name: This PR's app works against them
-        if: "!cancelled() && steps.db.outcome == 'success'"
-        run: node scripts/schema-compat/check.mjs --src src
       # Last on this disposable database: the fixture deliberately breaks
-      # three contracts. The preceding app checks only read the catalog.
+      # three contracts. The preceding app check only reads the catalog.
       - name: The fixture's three breaks fail the check, each named
         if: "!cancelled() && steps.db.outcome == 'success'"
         run: |

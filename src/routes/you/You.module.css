@@ -158,14 +158,4 @@
 
 /* SALAH-LOC: prayer times from her location, in Settings. */
 .locationNow { display: grid; gap: 4px; justify-items: start; }
-.adminHowTo { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-/* P-44: each admin video is an outlined button, 44px tall, with its play icon; not a small underlined link. */
-.adminHowTo > button {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
-  border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--surface);
-  color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-decoration: none;
-}
-
-/* Dec-35: "What happened?" with its "What's this?". */
-.problemHelp { margin-bottom: 6px; }
-.problemLabel.inHelp { margin: 0; }
+.adminHowTo { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 0; border-bottom: 1px solid var(--line); }

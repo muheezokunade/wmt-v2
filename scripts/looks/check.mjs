@@ -196,9 +196,9 @@ async function checkSharedSurfaces() {
         await page.goto(new URL('/dev/today', candidate).href);
         const html = page.locator('html');
         await expect(html).toHaveAttribute('data-look', look);
-        const help = page.getByRole('button', { name: /^About the (built-in|five) prayers$/ });
+        const help = page.getByRole('button', { name: 'About the built-in prayers' });
         await help.click();
-        const sheet = page.getByRole('dialog', { name: /^the (built-in|five) prayers$/i });
+        const sheet = page.getByRole('dialog', { name: 'the built-in prayers' });
         await expect(sheet).toBeVisible();
         const appearance = await sheet.evaluate((el) => {
           const css = getComputedStyle(el);
@@ -249,21 +249,20 @@ async function assertSignedInScreen(page, pathname) {
   }
 }
 
-/** Main and this branch both come here, so each check fits the Today before 22 Dec's new look and the one after. */
 async function assertTodayPreviewState(page, url) {
   const { pathname, searchParams } = new URL(url, candidate);
   if (pathname !== '/dev/today') return;
   if (searchParams.has('new')) {
-    await expect(page.getByText(/^Tomorrow('s plan$| · )/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^tomorrow's plan/i })).toBeVisible();
   }
   if (searchParams.has('overdue')) {
-    await expect(page.getByRole('region', { name: 'Ticking is paused' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /paused until your overdue item is done/i })).toBeVisible();
   }
   if (searchParams.has('locked')) {
-    await expect(page.getByRole('region', { name: /^How today closed$|to the .* lock$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /locked at/i })).toBeVisible();
   }
   if (searchParams.has('long')) {
-    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true })).toBeVisible();
   }
 }
 
@@ -445,7 +444,7 @@ try {
 /** Why a page fails, so the log alone says it. */
 const wrong = (row) => {
   if (row.error) return [row.error];
-  const onPurpose = changedOnPurpose('pages', row.slug, undefined, undefined, row.width);
+  const onPurpose = changedOnPurpose('pages', row.slug);
   const says = (changed) => (onPurpose ? 'listed as changed on purpose, but identical to main' : `not identical to main (${changed ?? 'another size'}) and not listed`);
   const out = [];
   if (!plainOk(row.plain?.changedPixels, onPurpose)) out.push('plain (off): ' + says(row.plain?.changedPixels));

@@ -48,7 +48,7 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Did you genuinely sleep off?' });
+    const sheet = screen.getByRole('dialog', { name: 'Did you genuinely sleep off?' });
     expect(within(sheet).getByText('Allaah is witness to what you say.')).toBeTruthy();
     expect(within(sheet).getByText(/It reopens Mon 8 Mar/)).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
@@ -60,7 +60,7 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    await user.click(await screen.findByRole('button', { name: 'Yes, I genuinely slept off' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, I genuinely slept off' }));
     await waitFor(() => expect(slept.spendSleptOff).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-08'));
     expect(await screen.findByRole('heading', { name: 'I slept off' })).toBeTruthy();
     expect(screen.getByText(/1 of 2 done · 40%/)).toBeTruthy();
@@ -102,15 +102,6 @@ describe('D-21 I slept off', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText(/This day has closed again/)).toBeTruthy();
     expect(slept.tickReopenedDay).not.toHaveBeenCalled();
-  });
-
-  it('M-28: a day that isn’t open says which day, why, and where to go instead', async () => {
-    const view = renderApp('/today/slept-off/2027-03-08');
-    view.queryClient.setQueryData(slept.sleptOffDayKey(TEST_SPACE.id, '2027-03-08'), null);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Mon 8 Mar isn’t open to tick' })).toBeTruthy();
-    expect(screen.getByText(/stays open until the day closes that night, and for at least an hour\./)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to Today' }).getAttribute('href')).toBe('/today');
-    expect(screen.getByRole('link', { name: 'Leave and grace' }).getAttribute('href')).toBe('/you/grace');
   });
 
   it('D-21: the missed-day card on Today offers it for my own missed day', async () => {

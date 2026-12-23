@@ -39,13 +39,9 @@ select :'families' = '' as everyone \gset
   \endif
   \if :then_rest
     \set families ''
-    -- -v rest_running_on=YYYY-MM-DD: of everyone else, only those with a running membership (29 Dec).
-    \if :{?rest_running_on}
-      \set running_on :rest_running_on
-    \endif
     select ((now() at time zone 'Africa/Lagos')::date + 1)::text as moved_before \gset
     \ir scope.sql
-    select 'then everyone else (29 Dec)' as moving, count(*) as members from scope_old;
+    select 'then everyone else, as on 1 Jan' as moving, count(*) as members from scope_old;
     \ir move-steps.sql
     -- Dec-58: the beta members' old-app payments since their move (none new in a rehearsal: 0 added).
     select migration.rerun_beta_payments(:'moved_before') as beta_payments;

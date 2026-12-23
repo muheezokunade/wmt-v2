@@ -21,8 +21,6 @@ import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
 import { seedUndoMissed } from './undoMissedSample';
-import { DevAdminFrame } from './DevAdminFrame';
-import { adminCountsKey } from '../../lib/adminPages';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -41,7 +39,6 @@ import { adminCountsKey } from '../../lib/adminPages';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
- * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -171,10 +168,7 @@ export function YouPreview() {
       member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
       member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88 }),
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
-      // DEACTIVATE: someone on a break; her old family has room.
-      member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]);
-    qc.setQueryData(['deactivation', SPACE.id, 'ru'], { reason: 'Asked for a break until Ramadan.', deactivated_at: ahead(-12) + 'T09:00:00Z', family_id: 'fam-1', by: { first_name: 'Muheez' } });
     const fm = (userId: string, firstName: string, gender: 'brother' | 'sister') => ({ userId, firstName, gender });
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [
@@ -211,15 +205,6 @@ export function YouPreview() {
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
-    // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
-    const calm = params.has('calm');
-    // ?unread: no count could be read (a weak connection).
-    const none = { missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
-    for (const owner of [true, false]) {
-      qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
-        ? { missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
-        : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
-    }
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
@@ -228,9 +213,9 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <DevAdminFrame maxWidth={window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600}>
+          <div data-wmt-app-main="" style={{ maxWidth: window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600, margin: '0 auto' }}>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
-          </DevAdminFrame>
+          </div>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

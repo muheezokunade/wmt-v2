@@ -1,91 +1,127 @@
-/* New post (approved board, 22 Dec): the kind, the words, who sees it, then one button that stays in reach. */
-.page { min-height: calc(100dvh - 60px); display: flex; flex-direction: column; }
-.head { display: flex; align-items: center; gap: 2px; padding: calc(env(safe-area-inset-top, 0px) + 12px) var(--page-x) 12px calc(var(--page-x) - 10px); }
-.back { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
-.title { margin: 0; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; }
-.form { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 0 var(--page-x); min-width: 0; }
-
-/* N-42: the types in one row, a tap each, in the colours of their tags. */
-.types { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.type { position: relative; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: var(--radius-pill); background: var(--type-bg, var(--chip)); color: var(--type-fg, var(--ink)); font-size: .875rem; font-weight: 700; cursor: pointer; }
-.type input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.type svg { width: 18px; height: 18px; flex: none; }
-.type:has(:checked) { box-shadow: 0 0 0 2px var(--look-base, var(--surface)), 0 0 0 4px var(--ink); }
-.type:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
-.types:disabled .type { opacity: .45; cursor: not-allowed; }
-@media (forced-colors: active) { .type:has(:checked) { outline: 3px solid Highlight; } }
-.rant { --type-bg: var(--look-tag-rant-bg, var(--tint-money)); --type-fg: var(--look-tag-rant-fg, var(--label-money)); }
-.dua { --type-bg: var(--look-tag-dua-bg, var(--tint-quran)); --type-fg: var(--look-tag-dua-fg, var(--label-quran)); }
-.wins { --type-bg: var(--look-tag-wins-bg, var(--tint-rewards)); --type-fg: var(--look-tag-wins-fg, var(--label-rewards)); }
-.deeds { --type-bg: var(--look-tag-deeds-bg, var(--tint-learn)); --type-fg: var(--look-tag-deeds-fg, var(--label-learn)); }
-
-.box, .card { min-width: 0; padding: 16px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
-.box { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; }
-.text { flex: 1; width: 100%; min-height: 9rem; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.25rem; line-height: 1.875rem; resize: none; }
-.text::placeholder { color: var(--ink-muted); opacity: 1; }
-.text:focus { outline: none; }
-/* M-08: the ring goes round the whole box, in full ink. */
-.box:has(.text:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.count { margin: 0; color: var(--danger); font-size: var(--fs-meta); font-weight: 700; font-variant-numeric: tabular-nums; }
-.count:empty { display: none; }
-
-.tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.tools:empty { display: none; }
-.tool { position: relative; flex: 1 1 9rem; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: none; color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 700; cursor: pointer; }
-.tool:disabled, .tool:has(.file:disabled) { opacity: .4; cursor: not-allowed; }
-/* The photo field sits inside its label, so the ring is drawn round the whole button. */
-.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tool:has(.file:focus-visible), .tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.attached { display: grid; gap: 8px; }
-
-.card { display: grid; gap: 6px; padding-bottom: 8px; }
-.audience { min-width: 0; margin: 0; padding: 0 0 8px; border: 0; }
-.audience legend { padding: 0 0 10px; font-size: .9375rem; line-height: 1.25rem; font-weight: 700; }
-.audience > div { display: flex; flex-wrap: wrap; border: 1px solid var(--field-border); border-radius: var(--radius-button); overflow: hidden; }
-.audience label { position: relative; flex: 1 1 8rem; min-height: 46px; display: grid; place-items: center; padding: 0 8px; font-size: .875rem; font-weight: 600; text-align: center; cursor: pointer; }
-.audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.audience label:has(:checked) { background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
-/* In the words' own colour: it shows on the chosen half's dark fill too. */
-.audience label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
-@media (forced-colors: active) { .audience label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
-
-.who { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; }
-.who > span { min-width: 0; display: grid; }
-.who b { font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
-.who small { font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
-/* A checkbox drawn as a switch: the form still reads it the same way. The track is 32px tall in a 44px tap target. */
-.switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 52px; height: var(--tap); margin: 0; border-radius: var(--radius-pill); cursor: pointer; }
-.switch::before { content: ''; position: absolute; inset: 6px 0; border-radius: var(--radius-pill); background: var(--ink-faint); transition: background .15s; }
-.switch::after {
-  content: ''; position: absolute; top: 9px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .15s;
+/* RANT-COMPOSE (Muheez, 19 Dec): writing first. The text box takes most of the screen; the settings are a switch and two chips. */
+.page { min-height: 100dvh; display: flex; flex-direction: column; }
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: var(--tap) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--page-x) 10px calc(var(--page-x) - 10px);
+  background: var(--look-base, var(--bg));
+  border-bottom: 1px solid var(--line);
 }
-.switch:checked::before { background: var(--accent, #0f6e62); }
-.switch:checked::after { transform: translateX(20px); }
-/* P-18: Dusk's accent is a pale mint, so the knob is dark there. */
-:global(html[data-look="dusk"]) .switch:checked::after { background: var(--look-primary-ink); }
-.switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .switch::before, .switch::after { transition: none; } }
-
-
-.note { margin: 0; color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; }
-.error { margin: 0; color: var(--danger); }
-
-.publishBar { position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); display: grid; gap: 8px; margin: 8px calc(-1 * var(--page-x)) 0; padding: 12px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); }
-/* N-01: the app's one main button. */
+.back { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.title { margin: 0; text-align: center; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); }
 .publish {
-  width: 100%;
-  min-height: 50px;
+  min-height: var(--tap);
   padding: 0 20px;
   border: 0;
+  /* N-01: the app's one main button. */
   border-radius: var(--radius-button);
   background: var(--look-primary, var(--ink));
   color: var(--look-primary-ink, var(--surface));
   font: inherit;
-  font-size: .9375rem;
+  font-size: var(--fs-meta);
   font-weight: 700;
   cursor: pointer;
 }
 .publish:disabled { opacity: .45; cursor: not-allowed; }
 .publish:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.ask { margin: 0 0 16px; }
+
+.form { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px var(--page-x) 24px; min-width: 0; }
+
+.who { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; }
+.whoIcon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--chip, var(--line)); color: var(--ink); }
+.whoText { min-width: 0; }
+.whoTitle { margin: 0; font-weight: 700; font-size: var(--fs-body); line-height: 1.375rem; }
+.whoSub { margin: 0; color: var(--ink-muted); font-size: var(--fs-meta); line-height: 1.25rem; }
+/* A checkbox drawn as a switch: the form still reads it the same way. */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ink-faint);
+  cursor: pointer;
+  transition: background .15s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+  transition: transform .15s;
+}
+.switch:checked { background: var(--accent, #0f6e62); }
+.switch:checked::after { transform: translateX(20px); }
+.switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--chip, var(--line)); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; }
+/* The real select sits on top, invisible, so a tap opens the phone's own picker. */
+.chip select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.chip select:focus-visible { opacity: 0; }
+.chip:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.chip select:disabled { cursor: not-allowed; }
+
+.box {
+  position: relative;
+  flex: 1;
+  min-height: 46dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--compose-tint, var(--tint-money));
+}
+.rant { --compose-tint: var(--tint-money); }
+.dua { --compose-tint: var(--tint-quran); }
+.wins { --compose-tint: var(--tint-rewards); }
+.deeds { --compose-tint: var(--tint-learn); }
+.announcement { --compose-tint: var(--tint-today); }
+.text {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 22px 22px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
+  resize: none;
+}
+.text:focus { outline: none; }
+.box:focus-within { box-shadow: 0 0 0 2px var(--ink-faint); }
+.hint { position: absolute; top: 22px; left: 22px; right: 22px; pointer-events: none; }
+.hintBig { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 700; color: var(--ink-muted); }
+.hintSmall { margin: 10px 0 0; font-size: var(--fs-body); color: var(--ink-muted); }
+.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: var(--ink-muted); }
+/* Muted ink in every look (a11y-compose-goal): 45% and 60% ink were 2.8:1 and 4.4:1 in Plain, 2.6:1 and 3.8:1 in Dawn. */
+
+.tools { display: flex; align-items: center; gap: 4px; }
+.tool { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
+.tool:disabled, .tool:has(.file:disabled) { opacity: .4; cursor: not-allowed; }
+/* The photo field sits inside its label, so the ring is drawn round the whole 44px button. */
+label.tool { position: relative; }
+.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tool:has(.file:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.count { margin-left: auto; color: var(--ink-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.count[data-near] { color: var(--danger); font-weight: 700; }
+
+.attached { display: grid; gap: 8px; }
+.note { margin: 0; color: var(--ink-muted); font-size: var(--fs-meta); }
+.mindful svg { flex: none; }
+.mindful { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: var(--fs-meta); }
+.error { margin: 0; color: var(--danger); }

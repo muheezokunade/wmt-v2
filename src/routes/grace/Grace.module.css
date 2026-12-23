@@ -74,15 +74,3 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:disabled { color: var(--ink-muted); }
 
 .choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-
-/* M-28: a closed "I slept off" day, as a deliberate state. */
-.closedDay { display: grid; justify-items: center; gap: 4px; margin-top: 12vh; text-align: center; }
-.closedIcon { color: var(--ink-muted); margin-bottom: 8px; }
-.closedTitle { margin: 0; font-size: 1.125rem; font-weight: 700; }
-.closedDay .help { max-width: 34rem; }
-.closedActions { display: grid; justify-items: center; gap: 8px; margin-top: 20px; }
-.closedLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-
-/* Dec-35: a heading with its "What's this?" keeps the heading's space above and below. */
-.helpRow { margin: 24px 0 6px; }
-.h2.inHelp { margin: 0; }

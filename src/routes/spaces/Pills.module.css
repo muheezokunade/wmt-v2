@@ -7,5 +7,3 @@
 .pills input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pills label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pills .on { background: var(--look-primary, var(--ink)); box-shadow: none; color: var(--look-primary-ink, var(--surface)); }
-/* Dec-35: the legend and its "What's this?" on one line, the button at the end. */
-.pills legend.withHelp { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding-bottom: 4px; }

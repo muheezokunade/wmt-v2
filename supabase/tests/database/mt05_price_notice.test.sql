@@ -24,10 +24,7 @@ begin
   return 'ticked';
 exception when others then perform pg_temp.act_as(0); return sqlerrm; end $$;
 create function pg_temp.joins(n int) returns void language plpgsql as $$
-begin
-  -- RULES-FIRST: they accepted the rules in an earlier stay, so today counts.
-  insert into public.covenant_acceptances (space_id, user_id, version, accepted_at) values (pg_temp.sp(), pg_temp.u(n), 'old', '2027-01-01');
-  perform pg_temp.act_as(n); perform public.join_space('mt05n-code'); perform pg_temp.act_as(0); end $$;
+begin perform pg_temp.act_as(n); perform public.join_space('mt05n-code'); perform pg_temp.act_as(0); end $$;
 create function pg_temp.jobs() returns void language plpgsql as $$
 begin perform private.trial_payments(); perform private.block_lapsed_memberships(); perform private.renewal_reminders(); perform private.end_cancelled_memberships(); end $$;
 

@@ -44,8 +44,6 @@ export type MyDay = {
   focus?: string[] | null;
   /** D-19: Taraweeh on a Ramadan night. Never counted in tasks, done or the %. */
   bonus?: DayTask[];
-  /** RULES-FIRST: signed up but hasn't accepted the rules, so no day counts yet. */
-  rules_first?: boolean;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */

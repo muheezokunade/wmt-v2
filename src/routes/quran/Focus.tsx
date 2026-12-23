@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { LoadError, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { writeQuran, readingWeeksKey } from '../../lib/quran';
+import { writeQuran } from '../../lib/quran';
 import { quranRevisionAyahsKey, useQuranLanguage } from '../../lib/quranAyah';
 import { defaultReaderSettings, readerContent, type ReaderProgress } from '../../lib/quranReader';
 import type { FocusSummary } from '../../lib/quranFocus';
@@ -48,7 +48,6 @@ export function Component() {
       void Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({ queryKey: ['quran', space, user] }),
-        cache.invalidateQueries({ queryKey: readingWeeksKey(space, user) }),
         cache.invalidateQueries({ queryKey: myDayKey(space, user) }),
       ]);
       return result;

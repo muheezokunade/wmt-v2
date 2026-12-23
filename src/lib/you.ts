@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { useAuth } from './auth';
 import { initials } from './families';
 import { fileContent, isFilesConfigured } from './files';
-import type { ZipEntry } from './zip';
+import { makeZip, type ZipEntry } from './zip';
 
 /** You (G-10, 07 C18): the member's profile, settings, data download and account deletion. */
 
@@ -154,6 +154,5 @@ export async function buildMyDataZip(onProgress?: (done: number, total: number) 
     }
   }
   onProgress?.(files.length, files.length);
-  const { makeZip } = await import('./zip');
   return { blob: new Blob([makeZip(entries)], { type: 'application/zip' }), missing };
 }

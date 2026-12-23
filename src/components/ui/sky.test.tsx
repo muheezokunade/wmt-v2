@@ -1,6 +1,8 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DayArc } from '../../routes/today/DayArc';
+import { TabHeader } from './TabHeader';
 import { Hero } from './Hero';
 import { skyEnd } from './sky';
 import { updateDocumentLook } from '../../lib/looks';
@@ -11,6 +13,12 @@ vi.hoisted(() => { vi.stubEnv('VITE_LOOKS', 'true'); });
 const root = document.documentElement;
 const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top, x: 0, y: top, toJSON: () => null });
 afterEach(() => { cleanup(); delete root.dataset.look; vi.restoreAllMocks(); });
+
+const arc = (
+  <DayArc startHour={5} endHour={23} nowHour={10} pct={53} subline="of today" lockLabel="11:00pm"
+    prayers={[{ label: 'Fajr', hour: 5.5, time: '05:34' }, { label: 'Dhuhr', hour: 12.7, time: '12:42' }, { label: 'Isha', hour: 19.8, time: '19:46' }]}
+    tasks={[{ hour: 5.5, done: true }, { hour: 9, done: true }, { hour: 17, done: false }]} />
+);
 
 describe('M-11: one sky for every screen that opens with a big number', () => {
   it('stands behind those routes, a month or a season included, and nowhere else', () => {
@@ -38,46 +46,35 @@ describe('TH-01: the sky ends under the top section', () => {
   });
 });
 
-describe('NEW-TODAY: the day as an arc', () => {
-  const PRAYERS = [
-    { label: 'Fajr', hour: 5.57, time: '05:34', done: true }, { label: 'Dhuhr', hour: 12.7, time: '12:42', done: true }, { label: 'Asr', hour: 16.05, time: '16:03' },
-    { label: 'Maghrib', hour: 18.57, time: '18:34' }, { label: 'Isha', hour: 19.77, time: '19:46' },
-  ];
-  const arc = (nowHour: number | null, prayers = PRAYERS) => render(<DayArc startHour={5.5} endHour={23} nowHour={nowHour} figure={53} unit="%" subline="7 of 13 done" closes="11:00pm" prayers={prayers} />);
-  /** Every label's box, near enough: 12px letters are at most 7px wide. */
-  const boxes = (el: HTMLElement) => [...el.querySelectorAll('tspan, text:not(:has(tspan))')].map((t) => {
-    const at = (name: string) => Number(t.getAttribute(name));
-    const wide = (t.textContent ?? '').length * 6;
-    const anchor = (t.getAttribute('text-anchor') ?? t.parentElement?.getAttribute('text-anchor')) as 'start' | 'middle' | 'end';
-    const left = at('x') - (anchor === 'middle' ? wide / 2 : anchor === 'end' ? wide : 0);
-    return { text: t.textContent, left, right: left + wide, top: at('y') - 10, bottom: at('y') + 1 };
+describe('TH-01: what differs from Plain in more than style', () => {
+  it('draws the pictures’ arc in Dawn and Dusk, and today’s in Plain, also when the look changes while it shows', async () => {
+    const { container } = render(arc);
+    const dots = () => container.querySelectorAll('circle').length;
+    const plain = container.innerHTML;
+    await act(async () => { root.dataset.look = 'dusk'; await Promise.resolve(); });
+    // Three prayers, the lock and the point they're at; two actions, since Fajr's has its prayer's dot.
+    expect(dots()).toBe(7);
+    expect(container.textContent).toContain('Isha7:46pm'); // 21 Dec: outside the arc, name over time
+    expect(container.textContent).toContain('Lock11:00pm');
+    await act(async () => { root.dataset.look = 'plain'; await Promise.resolve(); });
+    expect(container.innerHTML).toBe(plain);
   });
 
-  it('names each prayer with its time, ticks the ones prayed, and says where the day has got to', () => {
-    const { container } = arc(14.5);
-    for (const words of ['Fajr5:34am', 'Dhuhr12:42pm', 'Asr4:03pm', 'Maghrib6:34pm', 'Isha7:46pm', 'Closes11:00pm', 'Now']) expect(container.textContent).toContain(words);
-    expect(container.querySelectorAll('g > path')).toHaveLength(2);
+  it('keeps late prayers out of the middle of the arc: no label just before the lock, nothing after it', () => {
+    root.dataset.look = 'dawn';
+    const { container } = render(<DayArc startHour={5} endHour={23} nowHour={10} pct={100} subline="of today" lockLabel="11:00pm" tasks={[]}
+      prayers={[{ label: 'Fajr', hour: 5, time: '05:00' }, { label: 'Maghrib', hour: 21.4, time: '21:24' }, { label: 'Isha', hour: 23.2, time: '23:12' }]} />);
+    expect(container.textContent).toContain('Lock11:00pm');
+    expect(container.textContent).not.toMatch(/Maghrib|Isha/);
+    // Fajr, Maghrib's dot, the lock and now.
+    expect(container.querySelectorAll('circle')).toHaveLength(4);
   });
 
-  it('never prints one label on another, at any minute, in a short winter day or a long summer one', () => {
-    const days: Array<[string, number[]]> = [['Lagos', [5.57, 12.7, 16.05, 18.57, 19.77]], ['London, December', [6.3, 12.0, 13.8, 15.9, 17.8]], ['London, June', [2.9, 13.05, 17.4, 21.4, 23.6]], ['Oslo, December', [6.9, 12.3, 13.1, 15.2, 17.6]]];
-    const clashes: string[] = [];
-    for (const [place, hours] of days) {
-      const prayers = PRAYERS.map((p, i) => ({ ...p, hour: hours[i]!, time: `${String(Math.floor(hours[i]!)).padStart(2, '0')}:00` }));
-      for (let now = 5; now <= 23; now += 0.25) {
-        const { container, unmount } = arc(now, prayers);
-        const all = boxes(container);
-        all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
-          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) clashes.push(`${place} ${now}: ${a.text} on ${b.text}`);
-        }));
-        unmount();
-      }
-    }
-    expect([...new Set(clashes)]).toEqual([]);
-  });
-
-  it("leaves out a prayer after closing, and the \"Now\" on tomorrow's arc", () => {
-    const { container } = arc(null, [PRAYERS[0]!, { label: 'Isha', hour: 23.2, time: '23:12' }]);
-    expect(container.textContent).not.toMatch(/Isha|Now/);
+  it('shows the logo on Today only, and not in Plain', async () => {
+    const { container } = render(<MemoryRouter><TabHeader logo title="Today" unread={0} /><TabHeader title="Goals" unread={0} /></MemoryRouter>);
+    expect(container.querySelector('img')).toBeNull();
+    await act(async () => { root.dataset.look = 'dawn'; await Promise.resolve(); });
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.replace(/Staging.*/i, ''))).toEqual(['Today', 'Goals']);
   });
 });

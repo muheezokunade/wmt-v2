@@ -4,7 +4,6 @@ import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { findSignups, signupsCsv, useSeasonSignups, type SeasonSignup, type SignupFilter } from '../../lib/seasonSignups';
 import a from './Admin.module.css';
 import s from './Events.module.css';
-import w from './SignedUp.module.css';
 
 const PAGE = 50;
 const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }).format(new Date(iso));
@@ -31,7 +30,7 @@ export function Component() {
           : list.isPending ? <ScreenSkeleton label="Loading sign-ups" hero={false} rows={6} />
             : list.data === undefined ? (
               <>
-                <p className={a.errors} role="alert">We couldn&apos;t load the sign-ups. Check your connection and try again.</p>
+                <p className={a.errors} role="alert">Couldn&apos;t load the sign-ups. Check your connection.</p>
                 <Button variant="secondary" onClick={() => void list.refetch()}>Try again</Button>
               </>
             ) : <SignedUp rows={list.data} onExport={download} />}
@@ -70,9 +69,8 @@ export function SignedUp({ rows, onExport }: { rows: SeasonSignup[]; onExport: (
       </p>
       {shown.length > 0 && (
         <ul className={s.list} aria-label="Sign-ups">
-          <li className={w.head} aria-hidden="true"><span>Name</span><span>Email and WhatsApp</span><span>Focus</span><span>Signed up</span></li>
           {shown.map((r) => (
-            <li key={r.id} className={w.row}>
+            <li key={r.id}>
               <span className={s.name}>{r.first_name}{r.joined ? <span className={`${a.badge} ${a.badgeOk}`} style={{ marginLeft: 8 }}>IN WMT</span> : null}</span>
               <span className={s.line}>{r.email} · {r.whatsapp}</span>
               <span className={s.line}>{r.focus.join(', ')}</span>
@@ -82,7 +80,7 @@ export function SignedUp({ rows, onExport }: { rows: SeasonSignup[]; onExport: (
         </ul>
       )}
       {found.length > shown.length && (
-        <Button variant="secondary" block className={w.more} onClick={() => setPages((n) => n + 1)}>Show {Math.min(PAGE, found.length - shown.length)} more</Button>
+        <Button variant="secondary" block onClick={() => setPages((n) => n + 1)}>Show {Math.min(PAGE, found.length - shown.length)} more</Button>
       )}
     </>
   );

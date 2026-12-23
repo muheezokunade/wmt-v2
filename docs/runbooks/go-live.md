@@ -6,8 +6,6 @@ Production Supabase project: `hnrqxljywcecfucvtyrh`. Staging (`ymyijyrbcnudogecv
 
 Every step can be run twice safely.
 
-**When a step fails (LOG-PRIVACY, 23 Dec).** Run logs are public, and a database error can quote a member's row, so the log shows only the error's code and place, such as `Database error 23514 at move-steps.sql:6`. The full error is printed below it, encrypted: the Reviewer opens it with the key for `ops/oneoff-recipient.pem`. `buddies` always works this way, because its list is names. New database commands in Go live, Move me, the migration dry run and Database migrations go through `scripts/go-live/private-log.sh`; `scripts/ci/private-log.test.sh` fails without it.
-
 ## 19 Dec: what's left, in this order
 
 Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 15 Dec 20:45 and 21:00 Lagos). Since then, 18 migrations, SESS-01's auth settings, changed Qur'an and notify Workers and the new watchdog have merged, so some of those steps run again. Rehearsed on 17 Dec on staging and throwaway databases (#27, Builder (Claude 3), 20:20 Lagos). Times are from the 15 Dec runs; each run also waits for Muheez's approval.
@@ -116,7 +114,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
 ## The launch (1 Jan)
 
-> **Changed by Muheez, 22 Dec.** Sign-up in the new app opens on **30 December**, during the Goal-Setting Night or a little before, with the sign-up switch. The old app and its sign-up stay open until then. Everyone still on the old app with a running membership moves on the **night of 29 December** (`migration-switch.md`), with his final yes that day. The payment steps below keep their order, and still wait for the ₦5,000 test.
+> **Changed by Muheez, 22 Dec.** Sign-up in the new app opens on **30 December**, during the Goal-Setting Night or a little before, with the sign-up switch. The old app and its sign-up stay open until then. Everyone still on the old app moves on the **night of 29 December** (`migration-switch.md`), with his final yes that day. The payment steps below keep their order, and still wait for the ₦5,000 test.
 
 - Payments: the live keys into the production environment → Go live `payments` → set the Paystack webhook → add `payments` to `LIVE_WORKERS` → Go live `watchdog` again, so the payments jobs are checked.
 - Everyone else: docs/runbooks/migration-switch.md, all families.

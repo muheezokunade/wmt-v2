@@ -5,10 +5,9 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
-import { storyWeek, useWeeklyStory, weekday, type WeeklyStory } from '../../lib/weeklyStory';
-import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
+import { storyWeek, useWeeklyStory, weekday, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
 import type { CardPerson } from '../../lib/cardCanvas';
-import { onTrack, type CardDay } from '../../lib/shareCard';
+import type { CardDay } from '../../lib/shareCard';
 import s from './Story.module.css';
 
 const labels = ['The week', 'Your family', 'Your best moment', 'What happened', 'Your next week'];
@@ -66,19 +65,6 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
   const prayerSummary = story.prayers_total > 0 ? `${story.prayers_done} of ${story.prayers_total} prayer actions ticked` : '';
   const stepSummary = story.steps === undefined ? '' : `walked ${story.steps.toLocaleString('en-GB')} steps`;
   const range = storyWeek(story.week_start, story.week_end);
-  // N-19: a week with no tracked day has no average.
-  const empty = story.average === null;
-  // N-28: the seven days, drawn in the gap under the headline.
-  const [weekDays, setWeekDays] = useState<CardDay[] | null>(null);
-  // Once per week shown: the loader is a new function on every render.
-  const loader = useRef(loadDays);
-  loader.current = loadDays;
-  useEffect(() => {
-    if (!loader.current || empty) return undefined;
-    let gone = false;
-    loader.current().then((d) => { if (!gone) setWeekDays(d); }, () => undefined);
-    return () => { gone = true; };
-  }, [story.week_start, empty]);
 
   return (
     <section className={s.screen} aria-label="Weekly story">
@@ -92,30 +78,19 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
           </nav>
           <div className={s.top}>
             <strong>Your week · {range}</strong>
-            {/* N-19, N-28: a 44 px close with a 20 px mark, not a 10 px glyph. */}
-            <ButtonLink variant="soft" to={back} aria-label="Close weekly story" className={s.close}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-            </ButtonLink>
+            <ButtonLink variant="soft" to={back} aria-label="Close weekly story">×</ButtonLink>
           </div>
         </header>
         <div className={s.content}>
           <h1 tabIndex={-1} ref={heading} className={s.kicker}>{card + 1} of 5 · {labels[card]}</h1>
-          {card === 0 && (empty ? (
-            // N-19: nothing tracked is said plainly, not shown as a result to share.
+          {card === 0 && (
             <>
-              <p className={s.headline}>Nothing was tracked this week.</p>
-              <p className={s.detail}>Your next week starts fresh.</p>
-            </>
-          ) : (
-            <>
-              {/* N-28: "5 of 7 days on track" in one style, then the best day as its own sentence. */}
-              <p className={s.stat}><strong>{story.days_on_track}</strong> of 7 days on track</p>
-              {story.best_day && <p className={s.headline}>Your best day was {weekday(story.best_day)}.</p>}
-              {weekDays && <WeekDots days={weekDays} start={story.week_start} />}
+              <p className={s.stat}><strong>{story.days_on_track}</strong> of 7 days</p>
+              <p className={s.headline}>on track.{story.best_day && ` Your best day was ${weekday(story.best_day)}.`}</p>
               {story.average !== null && <p className={s.detail}>{story.average}% average across your tracked days.</p>}
               {(prayerSummary || stepSummary) && <p className={s.detail}>{[prayerSummary, stepSummary].filter(Boolean).join(' · ')}.</p>}
             </>
-          ))}
+          )}
           {card === 1 && (
             <>
               <p className={s.headline}>{story.has_family ? 'You showed up together.' : 'Your family will show here.'}</p>
@@ -143,7 +118,7 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
         <footer>
           <p className={s.detail} role="status">{['Next: your family, your best moment, then a few questions', 'Next: your best moment', 'Next: reflect on the week', 'Next: make a plan for the week ahead', 'Take one small change into your week.'][card]}</p>
           <div className={s.actions}>
-            {!empty && <Button variant="secondary" onClick={() => share(async () => weeklyStoryCard(story, loadDays ? await loadDays() : []))}>Share</Button>}
+            <Button variant="secondary" onClick={() => share(async () => weeklyStoryCard(story, loadDays ? await loadDays() : []))}>Share</Button>
             {card === labels.length - 1 ? <ButtonLink to={back}>Done</ButtonLink> : <Button onClick={() => move(card + 1)}>Next</Button>}
           </div>
         </footer>
@@ -167,25 +142,4 @@ export function Component() {
   const key = `wmt.weekly-story.${space.id}.${user}.${story.week_start}`;
   return <Story key={key} story={story} back="/today" storageKey={key}
     loadDays={() => myDays(space.id, user ?? null, story.week_start, story.week_end)} />;
-}
-
-/** N-28: the week's seven days as dots: filled on track, a ring for a missed day, faint for the rest. */
-function WeekDots({ days, start }: { days: CardDay[]; start: string }) {
-  const byDay = new Map(days.map((d) => [d.day, d.status]));
-  const seven = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${start}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
-  const word = (status: string | undefined) => (status && onTrack(status) ? 'on track' : status === 'missed' ? 'missed' : 'not tracked');
-  return (
-    <ul className={s.dots} aria-label="Your seven days">
-      {seven.map((day) => {
-        const status = byDay.get(day);
-        const kind = status && onTrack(status) ? 'on' : status === 'missed' ? 'missed' : 'off';
-        return (
-          <li key={day} data-day={kind} aria-label={`${weekday(day)}: ${word(status)}`}>
-            <span className={s.dot} aria-hidden="true" />
-            <span className={s.dotDay} aria-hidden="true">{weekday(day).slice(0, 1)}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }

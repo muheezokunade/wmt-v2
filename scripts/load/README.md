@@ -27,7 +27,3 @@ The burst above starts all 1,000 members in the same second, so most of its p95 
 - `SPREAD_MINUTES=0` with `LOAD_POOL=15`: the one-second burst again, at 15 connections, for comparison.
 
 The workflow runs all three as the "L-02 phase 2" jobs. Besides the overall p95, it prints the p95 for each five-minute window (`by window`), so the busiest minutes before the lock are visible. The 23:00 close and the 23:15–23:30 checks run as before. Like phase 1, it measures database work through a local adapter, not PostgREST, sign-in, the hosted pooler or a phone's network.
-
-## LAUNCH-NIGHT-200: sign-ups open on Goal-Setting Night
-
-`scripts/load/launch-night-200.sh [AT] [NEW] [OLD] [SPREAD]` makes a throwaway local Postgres with every migration and made-up people only. 80 members are already in (they joined the day before). Then 200 newcomers join, each on its own connection, over `SPREAD` seconds (0 means all at once), while the 80 tick. `AT` is the Lagos time they join: `2030`, `2320` or `0010`. It then runs the 11pm close until nothing is left and the newcomers' first morning tick. It prints each call's median, 95th percentile and slowest time, every error, and anyone left without an active place, a trial after their first tick, or a spot on the admin's Members list to be put in a family. Nothing is sent and nothing reaches staging or production.

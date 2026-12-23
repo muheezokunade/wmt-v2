@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { WebsitePage } from '../website/WebsitePage';
+import { WebsitePage } from '../website/Website';
 import s from './PublicPage.module.css';
 
 type PublicPageProps = {

@@ -10,18 +10,8 @@
 .facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 14px; }
 /* M-21: Pause locks everyone out, so it isn't beside the everyday answers. */
-.apart { margin-left: auto; min-width: var(--tap); }
+.apart { margin-left: auto; }
 .form { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .what { font-size: 0.9375rem; line-height: 1.375rem; }
-/* N-129: states as chips; a group asking for a price or with no owner stands out, in amber. */
-.chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
-.chipBad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
-.chipWarn { background: color-mix(in srgb, #b45a0e 16%, transparent); color: #8a4308; }
-.itemAsking { border-color: #b45a0e; }
-.noOwner { font-size: 0.8125rem; line-height: 1.125rem; font-weight: 700; color: #8a4308; }
-.item p.why { margin-top: 6px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--danger); }
-/* UX pass: 44px to tap, without moving the line it sits in. */
-.jump { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.25rem) / -2); color: var(--look-accent-text, var(--accent)); font-weight: 600; }
 
-:global(html:is([data-look="dusk"])) .chipWarn, :global(html:is([data-look="dusk"])) .noOwner { color: #f0a35c; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .item { border-color: transparent; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }

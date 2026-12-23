@@ -231,8 +231,8 @@ it('explains a pre-live page limitation without counting the page', async () => 
       onSave={onSave} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()} /></MemoryRouter>
   </QueryClientProvider>);
   expect(await screen.findByText('This page isn’t available on the test server.')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Log pages I read elsewhere' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Done reading/ })).toBeNull(); // N-71
+  expect(screen.getByRole('link', { name: 'Log pages read elsewhere' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Done reading/ })).toHaveProperty('disabled', true);
   expect(onSave).not.toHaveBeenCalled();
 });
 

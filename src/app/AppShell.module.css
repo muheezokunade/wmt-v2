@@ -47,28 +47,21 @@
     grid-template-rows: 1fr;
     border: none;
   }
-  /* UX-ADMIN (N-131): one frame for every admin page. The content starts at the same left edge on every page and
-     stops at 1,080px; forms inside it stop at 420px, while lists and tables may use the full width. */
-  .adminShell .main { min-width: 0; max-width: 1080px; padding: 8px 24px 48px; }
-  .adminShell .main > * { margin-inline-start: 0; }
-  .adminShell .main :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea) { max-width: 420px; }
+  .adminShell .main { min-width: 0; max-width: 1200px; padding: 8px 24px 48px; }
   .adminShell .nav { display: none; }
   .adminNav {
     position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto;
     display: flex; flex-direction: column; gap: 2px; padding: 24px 16px;
     border-right: 1px solid var(--line); background: var(--surface);
   }
-  .adminGroup { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
-  .adminGroup .adminTitle { margin: 8px 0 4px 12px; }
   .adminTitle { margin: 0 0 12px 12px; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
   .adminLink {
-    display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 4px;
+    display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 4px;
     color: var(--ink); text-decoration: none; font-size: var(--fs-body); font-weight: 600;
   }
   .adminLink:hover { background: var(--chip); }
   .adminLink[aria-current='page'] { background: var(--ink); color: var(--surface); }
-  .adminBack { margin-top: auto; padding-top: 16px; font-weight: 400; color: var(--ink-muted); }
-  .adminHome { font-weight: 700; }
+  .adminBack { margin-top: auto; font-weight: 400; color: var(--ink-muted); }
 }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }

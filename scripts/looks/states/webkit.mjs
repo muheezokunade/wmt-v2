@@ -11,7 +11,7 @@ const main = [
   ['today', '/dev/today'], ['today-overdue', '/dev/today?overdue'], ['today-locked', '/dev/today?locked'], ['today-first-day', '/dev/today?new'],
   ['goals', '/dev/goals'], ['goal-new', '/dev/goals/new'], ['goals-plan', '/dev/goals/plan'], ['community', '/dev/community'], ['quran', '/dev/quran'],
   ['you', '/dev/you'], ['family', '/dev/family'], ['close', '/dev/today/close'], ['settings', '/dev/you/settings'], ['notifications', '/dev/today/notifications'],
-  ['sheet', '/dev/today', [['click', 'button', /^About the (built-in|five) prayers$/]]],
+  ['sheet', '/dev/today', [['click', 'button', 'About the built-in prayers']]],
 ];
 const list = [
   ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: { signedOut: pathname.startsWith('/signin') }, steps: (page) => runSteps(page, steps), width })),
@@ -43,7 +43,7 @@ async function capture(engine, item, look, width, origin = origins.on) {
         name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), inside: el.querySelectorAll('*').length,
       }));
       return {
-        blocks, install: Math.round(document.getElementById('install-title')?.closest('section')?.getBoundingClientRect().height ?? 0), look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
+        blocks, look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
         photo: /url\(/.test(getComputedStyle(app, '::before').backgroundImage), glass,
         nav: nav && getComputedStyle(nav).position === 'fixed' ? Math.round(innerHeight - box.bottom) : null,
       };
@@ -65,8 +65,6 @@ const taller = (w, c) => {
   const off = w.map((b, i) => ({ ...b, was: c[i].tall, by: b.tall - c[i].tall })).filter((b) => Math.abs(b.by) > 5).sort((a, b) => a.inside - b.inside || Math.abs(b.by) - Math.abs(a.by));
   return off.length ? ' (' + off.slice(0, 4).map((b) => `${b.name} ${b.was} to ${b.tall}`).join(', ') + ')' : '';
 };
-/** An iPhone or iPad is also shown how to put WMT on the home screen (InstallCard). A page taller by no more than that card and its gap is as meant. */
-const onlyTheInstallCard = (w, c) => w.install > 0 && c.install === 0 && w.height > c.height && w.height - c.height <= w.install + 32;
 const problemsOf = (w, c, look) => {
   const out = [];
   if (w.facts.look !== look) out.push('showed ' + w.facts.look);
@@ -74,7 +72,7 @@ const problemsOf = (w, c, look) => {
   if (w.facts.photo !== c.facts.photo) out.push('hero photo ' + (w.facts.photo ? 'only here' : 'missing'));
   if (w.facts.glass !== c.facts.glass) out.push(`frosted glass on ${w.facts.glass} elements, Chromium ${c.facts.glass}`);
   if (w.facts.nav !== c.facts.nav) out.push(`bottom nav ${w.facts.nav}px from the bottom, Chromium ${c.facts.nav}`);
-  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03) && !onlyTheInstallCard(w.facts, c.facts)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
+  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
   out.push(...blind(w.read, c.read));
   if (w.over > c.over + 1) out.push(`${w.over}px wider than the screen`);
   // A reading a hair under the limit in one engine only is letter shape, not colour.
@@ -91,8 +89,7 @@ const problemsOf = (w, c, look) => {
  */
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
   : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up'
-  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)'
-  : name === 'missed-voice' ? 'the fifth point fits on one line here; Chromium breaks before its last "…", which moves the rest down 24px (looked at on 23 Dec)' : '';
+  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)' : '';
 const rows = [];
 async function check(item, look, width) {
   const problems = [];

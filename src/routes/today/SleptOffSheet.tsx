@@ -51,7 +51,7 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
           Did you genuinely sleep off?
         </h2>
         <p id="slept-off-text" className={s.text}>
-          <strong>Allaah is witness to what you say.</strong> You can use “I slept off” once a month. It reopens {dayName} so you can tick it
+          <strong>Allaah is witness to what you say.</strong> You get one I slept off a month. It reopens {dayName} so you can tick it
           as if it were before 11pm. If you get it above 80%, anything still owed for it (voice notes, a donation) is cleared.
         </p>
         {error && (

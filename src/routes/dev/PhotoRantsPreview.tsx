@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TabHeader } from '../../components/ui';
 import type { CommunityWrite } from '../../lib/community';
-import { useNavigate } from 'react-router-dom';
 import { FeedView, type PhotoPost } from '../feed/Feed';
 import { ModerationView } from '../feed/Pages';
 
@@ -40,7 +39,7 @@ const samples = (): PhotoPost[] => [
   // The family name and newest reply are sample data: the real feed doesn't send them yet.
   post('two', {
     images: 2, family_name: 'Falah family', newest_reply: { author: 'Muheez', body: 'May Allaah accept the effort. The view though, I would have stopped the car as well.' },
-    body: 'Sat in traffic for 3 hours and missed Maghrib in the masjid. This was the view when I finally got out of the car and prayed by the side of the road. Tomorrow I leave an hour earlier. I have done this drive for two years and I still plan it as if the road will be empty. If you have a trick for praying on time on a long commute, please share it, I need it more than I thought. My plan for next week: leave before Asr, pray at the first masjid on the way, and keep my phone in the back seat so I stop checking the traffic map every two minutes. I will report back on Friday, in sha Allah, whether any of it worked.',
+    body: 'Sat in traffic for 3 hours and missed Maghrib in the masjid. This was the view when I finally got out of the car and prayed by the side of the road. Tomorrow I leave an hour earlier. I have done this drive for two years and I still plan it as if the road will be empty. If you have a trick for praying on time on a long commute, please share it, I need it more than I thought.',
   }),
   post('one', { author: 'Yusuf', body: 'Gym was shut. Walked instead.', reaction_count: 9, reacted: true, reply_count: 1, created_at: '2026-12-03T12:00:00Z' }),
   post('text', { author: 'Maryam', attachment: null, images: 0, body: 'Work ate my whole day. Missed my walk again. Starting fresh tomorrow.', created_at: '2026-12-03T12:00:00Z' }),
@@ -52,7 +51,6 @@ const samples = (): PhotoPost[] => [
 
 /** /dev/community/photos: ?state=loading, ?state=error (opens on "Try again") or ?state=moderation. */
 export function PhotoRantsPreview() {
-  const navigate = useNavigate();
   const state = useSearchParams()[0].get('state');
   const [posts, setPosts] = useState(samples);
   const [tried, setTried] = useState<string[]>([]);
@@ -77,8 +75,7 @@ export function PhotoRantsPreview() {
     <>
       <TabHeader title="Community" unread={0} />
       <FeedView kind="rant" feed={{ posts, more: false, can_moderate: false, prompt: '' }} write={write} page={1} onPage={() => {}}
-        base="/dev/community" loadMedia={loadMedia}
-        me={{ firstName: 'Aisha', initials: 'A' }} onCompose={(kind) => navigate('/dev/community/new' + (kind ? '?kind=' + kind : ''))} />
+        base="/dev/community" loadMedia={loadMedia} />
     </>
   );
 }

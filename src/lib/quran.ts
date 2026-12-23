@@ -2,8 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useSpace } from '../app/space';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
-import { pageForAyah } from './quranIndex';
-import { SURAH_NAMES } from './surahNames';
 
 export type QuranProgress = {
   today: string; start_page: number; page: number; today_pages: number; month_pages: number; monthly_goal: number;
@@ -56,28 +54,6 @@ export function revisionBank(logs: HifdhLog[], today: string) {
     older: portions.filter((log) => log.lastDay < recent),
   };
 }
-
-/** UX-GROW (Qur'an home): pages read on each of the last 7 days, today last; 0 for a day with none logged. */
-export async function readingWeek(space: string, user: string, today: string): Promise<Array<{ day: string; pages: number }>> {
-  const days = Array.from({ length: 7 }, (_, i) => quranDay(today, i - 6));
-  const { data, error } = await supabase().from('quran_reading_days').select('day,pages')
-    .eq('space_id', space).eq('user_id', user).gte('day', days[0]!).lte('day', today);
-  if (error) throw error;
-  const read = new Map((data ?? []).map((row: { day: string; pages: number }) => [row.day, row.pages]));
-  return days.map((day) => ({ day, pages: read.get(day) ?? 0 }));
-}
-
-export const readingWeekKey = (space: string, user: string, today: string) => ['quran-week', space, user, today] as const;
-/** Every week of hers, whatever today is: to refresh after pages are logged, read in the Mushaf or in a focus session. */
-export const readingWeeksKey = (space: string, user: string | undefined) => ['quran-week', space, user] as const;
-export function useReadingWeek(space: string, user: string, today: string | undefined) {
-  return useQuery({
-    queryKey: readingWeekKey(space, user, today ?? ''),
-    enabled: Boolean(user && today),
-    queryFn: () => readingWeek(space, user, today!),
-  });
-}
-
 
 export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 
@@ -136,29 +112,3 @@ export const writeQuran: QuranWrite = async (name, args) => {
   if (error) throw error;
   return data;
 };
-
-/** UX-GROW (Qur'an home board): the surah a Mushaf page is in, for "Surah Al-An'am" under the page number. */
-export function surahAtPage(page: number): string {
-  let found = '';
-  for (let surah = 1; surah <= 114; surah++) {
-    const start = pageForAyah(surah + ':1')?.page ?? 605;
-    if (start > page) break;
-    found = SURAH_NAMES[surah - 1] ?? found;
-  }
-  return found;
-}
-
-/** The last 7 days' line: days in a row up to today (or up to yesterday, while today has none yet), and the pages. */
-export function weekSummary(week: Array<{ pages: number }>): { inARow: number; pages: number } {
-  const days = [...week];
-  if (days.length && days[days.length - 1]!.pages === 0) days.pop();
-  let inARow = 0;
-  for (let i = days.length - 1; i >= 0 && days[i]!.pages > 0; i--) inARow++;
-  return { inARow, pages: week.reduce((n, d) => n + d.pages, 0) };
-}
-
-/** How many memorised portions are due for revision today or earlier. */
-export function revisionDue(logs: HifdhLog[], today: string): number {
-  const bank = revisionBank(logs, today);
-  return [...bank.recent, ...bank.older].filter((p) => p.due <= today).length;
-}

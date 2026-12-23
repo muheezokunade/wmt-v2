@@ -31,7 +31,7 @@ jobs:
           cp src/routes/admin/payments-reconciliation.test.tsx baseline/src/routes/admin/
           cd baseline
           # After the recovery control reaches main, there is no expected red baseline.
-          if grep -Eq "Retry reconciliation|last night’s check" src/routes/admin/Payments.tsx; then
+          if grep -Fq 'Retry reconciliation' src/routes/admin/Payments.tsx; then
             echo 'Base already includes the reconciliation retry; the positive job still runs.'
             exit 0
           fi

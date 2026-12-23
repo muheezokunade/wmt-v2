@@ -24,17 +24,20 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
 /** "Aisha · Falah family": the You row's line. */
 export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
-/** `missed`: the day they missed, when I owe them a voice note, so their card says so in red, not today's % (M-14). */
-export type BuddyAction = { text: string; label: string; to: string; missed?: string };
+/** "90% done today", or a plain line when the buddy's day can't be shown (no actions, or they haven't agreed to share). */
+export const buddyProgress = (pct: number | null) => (pct === null ? 'No progress to show today' : `${pct}% done today`);
 
-/** The voice note I owe my buddy for a day they missed, the first due. Only their buddy is told: the database shows it to nobody else in the family. */
-export const owedNote = (items: MissItem[], buddyId: string | null | undefined): MissItem | null =>
-  items.filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddyId)
-    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0] ?? null;
+/** 21 Dec (a member): the buddy's % big on the right, coloured, readable at a glance: red means reach out. */
+export function buddyTone(pct: number | null): 'low' | 'mid' | 'good' | 'none' {
+  if (pct === null) return 'none';
+  return pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'low';
+}
+
+export type BuddyAction = { text: string; label: string; to: string };
 
 /**
  * The buddy action due now: a voice note I owe them first (overdue, then due), then a note they
- * sent me to listen to, else "Check in", in the family.
+ * sent me to listen to, else "Check on them" in the family.
  */
 export function buddyAction(
   buddy: Buddy,
@@ -43,22 +46,23 @@ export function buddyAction(
   timeZone: string,
   now = Date.now(),
 ): BuddyAction {
-  const note = owedNote(owed, buddy.userId);
+  const note = owed
+    .filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy.userId)
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
   if (note) {
     const overdue = Date.parse(note.due_at) <= now && !note.held;
     return {
       text: overdue
         ? `Your voice note to ${buddy.firstName} is overdue.`
-        : `Send ${buddy.firstName} a voice note by ${dueText(note.due_at, timeZone, now)}.`,
+        : `${buddy.firstName} missed yesterday. Send a voice note by ${dueText(note.due_at, timeZone, now)}.`,
       label: 'Record voice note',
       to: `/today/item/${note.id}`,
-      missed: note.day,
     };
   }
   if (forMe) {
     return { text: `${buddy.firstName} sent you a voice note.`, label: 'Listen', to: `/today/item/${forMe.id}` };
   }
-  return { text: '', label: 'Check in', to: '/community/family' };
+  return { text: 'See how their day is going.', label: 'Check on them', to: '/community/family' };
 }
 
 export const buddyNoteForMeKey = (spaceId: string, userId: string) => ['buddy-note-for-me', spaceId, userId] as const;

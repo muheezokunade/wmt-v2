@@ -29,11 +29,6 @@
   font-size: var(--fs-body);
   line-height: 1.5rem;
 }
-/* P-49: about 70 characters a line on the pages with a line under the title: Terms, Privacy and a checked certificate. */
-.meta ~ .body p,
-.meta ~ .body li {
-  max-width: 31.5rem;
-}
 .body p {
   margin: 8px 0 0;
 }

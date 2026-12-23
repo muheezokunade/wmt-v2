@@ -15,7 +15,7 @@ import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '..
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
-import { Footer, SiteNav } from './WebsitePage';
+import { Footer, SiteNav } from './Website';
 import s from './Website.module.css';
 
 /** JOIN-SWITCH (Muheez, 22 Dec): what /join/2027 says until sign-ups open at launch. */
@@ -31,7 +31,7 @@ function OpeningSoon() {
           Your friend’s invite is saved on this device. To join with it, open their link again once sign-ups open.
         </p>
       ) : (
-        <p>WMT opens to everyone then, on this page.</p>
+        <p>The new WMT app opens to everyone then, on this page.</p>
       )}
       <p>Don’t want to wait? Sign up today on our current site.</p>
       <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>

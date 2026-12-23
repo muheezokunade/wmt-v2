@@ -81,7 +81,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: /Watch: managing members/ })).toHaveCount(0);
 
     // A contextual link: the missed-day card opens "Missed a day".
-    await page.goto('/dev/today?overdue&at=12:00');
+    await page.goto('/dev/today?missed&at=12:00');
     await page.getByRole('button', { name: /^Watch how \(43s\)$/ }).first().click();
     await expectPlayer(page, 'Missed a day', '04-missed-a-day');
     await page.getByRole('dialog', { name: 'Missed a day' }).getByRole('button', { name: 'Close' }).click();

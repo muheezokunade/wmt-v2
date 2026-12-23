@@ -52,8 +52,7 @@ const MISSED: Record<string, { undone: string[]; pct: number }> = {
 function closedAsMissed(data: MyDay): MyDay {
   const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
   const missed = reason ? MISSED[reason] : undefined;
-  // A day that counted: everything but the walk.
-  if (!missed) return data.result ? { ...data, tasks: data.tasks.map((t) => ({ ...t, done: t.id !== 't6' })), result: { status: 'met', pct: 92 } } : data;
+  if (!missed) return data;
   return {
     ...data,
     tasks: data.tasks.slice(0, 10).map((t) => ({ ...t, done: !missed.undone.includes(t.id) })),
@@ -92,7 +91,7 @@ function sample(): MyDay {
       task('t4', '90-minute deep work', 'at_time', '09:00', true, true),
       task('t5', 'Drink 2 litres of water', 'any_time', null, true),
       task('t6', 'Walk 6,000 steps', 'at_time', '17:00', false),
-      task('t7', 'One Python lesson', 'at_time', '20:30', false, true),
+      task('t7', 'One Python lesson', 'at_time', '20:30', false),
       task('t8', 'Evening muhasabah', 'evening', null, false),
       ]),
     ],
@@ -131,9 +130,7 @@ function sample(): MyDay {
   };
 }
 
-/** ?rules: a new member who hasn't accepted the rules yet (RULES-FIRST). */
-const noRules = () => new URLSearchParams(window.location.search).has('rules');
-const isNew = () => noRules() || new URLSearchParams(window.location.search).has('new');
+const isNew = () => new URLSearchParams(window.location.search).has('new');
 
 /** D-16: what a new member's tomorrow holds: the five prayers and a starter plan. */
 function tomorrowSample() {
@@ -172,7 +169,7 @@ export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     const first = closedAsMissed(sample());
-    const day = isNew() ? { ...first, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
     // (?moved), none otherwise.
@@ -188,12 +185,12 @@ export function TodayPreview() {
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
     if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
-    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
-    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
-    if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
+    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
+    if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const note = (id: string, kind: string, title: string, h: number, read = false) => ({
@@ -231,11 +228,7 @@ export function TodayPreview() {
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: false },
       { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
-    // ?missed=both: my own day too, both notes due tomorrow. ?overdue=buddy: theirs is the overdue one, for two days ago.
-    const how = new URLSearchParams(window.location.search);
-    const both = how.get('missed') === 'both', theirs = how.get('overdue') === 'buddy';
-    const items = missItems().map((i) => i.id === 'dev-reflection' && both ? { ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }
-      : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
+    const items = missItems();
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
     for (const item of items) {
@@ -249,13 +242,13 @@ export function TodayPreview() {
     // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
     if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
+      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
-    const reflection = items.find((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection'));
+    const reflection = items.find((i) => i.kind === 'reflection_note');
     const owed: OverdueItem[] = params.has('overdue') && reflection
-        ? [{ id: reflection.id, kind: reflection.kind, day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: theirs ? 'Abdullah' : null, after_trial: null }]
+        ? [{ id: reflection.id, kind: 'reflection_note', day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: null, after_trial: null }]
         : params.has('fee')
           ? [{ id: 'dev-fee', kind: 'membership_fee', day: reflection?.day ?? '', due_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'open', submitted_via: null, note: null, amount_kobo: 500000, member_first_name: null, after_trial: false }]
           : [];
@@ -277,9 +270,6 @@ export function TodayPreview() {
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
     } satisfies SleptOffDay);
-    // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.
-    const asked = /\/slept-off\/(\d{4}-\d{2}-\d{2})/.exec(window.location.pathname)?.[1];
-    if (asked && asked !== missedDay) qc.setQueryData(sleptOffDayKey(SPACE.id, asked), null);
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       ...(new URLSearchParams(window.location.search).has('nocity')

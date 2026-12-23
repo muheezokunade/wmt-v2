@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // was open. iPhone Safari zooms into any field under 16px when it gets focus, so on a touch
 // screen every field is at least 16px (src/styles/base.css). Runs in WebKit as an iPhone 13.
 const screens: { path: string; open?: string }[] = [
-  { path: '/dev/quran', open: 'Log pages read elsewhere' },
+  { path: '/dev/quran', open: 'Log today’s pages' },
   { path: '/dev/today/close' },
   // Live bug (6 Dec): with a voice-note entry and real-world long content, in voice mode.
   { path: '/dev/today/close?long', open: 'Record 60 seconds' },

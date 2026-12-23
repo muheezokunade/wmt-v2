@@ -1,5 +1,4 @@
-/* 34px chips with a 44px tap target (.chip::before): 10px between rows, so two rows' targets don't overlap. */
-.chips { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   position: relative;
   display: inline-flex;
@@ -81,9 +80,6 @@
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ringTrack { stroke: var(--line); }
 .ringFill { stroke: currentColor; stroke-linecap: round; }
-/* N-31: a result's colour, not the pillar's. */
-.toneHit { color: var(--look-accent-text, var(--accent)); }
-.toneMissed { color: var(--danger); }
 .ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); }
 
 /* FieldHelp: a label, a "What's this?" on the right, and the explanation under both */

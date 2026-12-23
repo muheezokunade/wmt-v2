@@ -5,7 +5,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
-import { goalProgressKey, goalsKey, goalsWithActions, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
+import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 import { profileKey } from '../../lib/you';
 import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
@@ -16,8 +16,6 @@ import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionReque
  * routes: /dev/goals (?progress for part way through the month), /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
  * G-WR: ?weekly=open, done or closed shows the weekly review (card and /dev/goals/week) as if the Space had it on.
  * CHANGE-REQUEST: /dev/goals/g1/change/a2 asks to change an action; ?requests adds a waiting and a not-approved one.
- * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
- * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
@@ -49,30 +47,6 @@ function sampleGoals(month: string): Goal[] {
       actions: [{ id: 'a6', title: 'Two hours of deep work', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null, must: true }],
     },
   ];
-}
-
-/** MOVED-ACTIONS: a moved member's goals, from the rows the database would give. */
-function movedGoals(month: string): Goal[] {
-  const day = (d: number) => `${month.slice(0, 8)}${String(d).padStart(2, '0')}`;
-  const end = monthEnd(month);
-  const row = (id: string, goal: string, title: string, from: string, to: string | null, rest: Partial<TaskRow> = {}): TaskRow => ({
-    id, goal_id: goal, series_id: `s-${id.replace(/-new$/, '')}`, title, schedule: 'daily', days: null, anchor: 'any_time', at_time: null,
-    must: false, amount: 1, target: null, effective_from: from, effective_to: to, ...rest,
-  });
-  const goals: Array<Omit<Goal, 'actions'>> = [
-    { id: 'g1', month, pillar: 'faith', title: 'Pray all five on time', why: 'I want my day built around salah, not squeezed in.',
-      target_value: 29, target_unit: 'actions', position: 0, dropped_from: null },
-    { id: 'g2', month, pillar: 'health', title: 'Walk 8,000 steps a day', why: null,
-      target_value: 17, target_unit: 'days', position: 1, dropped_from: null },
-  ];
-  const tasks = [
-    row('a1', 'g1', 'Pray Fajr on time', day(15), end, { anchor: 'at_time', at_time: '05:24:00', must: true }),
-    row('a2', 'g1', "Read 2 pages of Qur'an", day(15), end, { anchor: 'after_fajr' }),
-    row('a3', 'g1', 'Evening muhasabah', day(15), end, { anchor: 'at_time', at_time: '21:30:00' }),
-    row('a4', 'g2', 'Walk after Asr', day(15), day(20), { anchor: 'after_asr' }),
-    row('a4-new', 'g2', 'Walk after Asr', day(21), null, { anchor: 'after_asr', schedule: 'weekdays' }),
-  ];
-  return goalsWithActions(goals, tasks, new Set());
 }
 
 /** CHANGE-REQUEST: a waiting change to "Read 2 pages", and a delete of the walk that wasn't approved. */
@@ -111,8 +85,7 @@ export function GoalsPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     const today = new Date();
-    const moved = new URLSearchParams(window.location.search).has('moved');
-    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)));
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleGoals(monthStart(today)));
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
@@ -122,7 +95,7 @@ export function GoalsPreview() {
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
     const partWay = new URLSearchParams(window.location.search).has('progress');
-    qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(moved ? [['g1', 18], ['g2', 6]] : partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));
+    qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));
     qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
     // CARD-02, ?cards: the new share cards on, with this year's goals written, or none yet (?cards=new).
     if (askedForCards()) {

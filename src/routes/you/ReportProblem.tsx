@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Button, FieldHelp, Sheet } from '../../components/ui';
+import { Button, Sheet } from '../../components/ui';
 import { screenName } from '../../app/screenName';
 import { lastScreen, problemMessage, reportProblem } from '../../lib/problems';
 import s from './You.module.css';
@@ -54,10 +54,9 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
       )}
       {open && (
         <Sheet title="Report a problem" onClose={close} closeLabel="Cancel">
-          <div className={s.problemHelp}>
-            <FieldHelp label={<label className={`${s.problemLabel} ${s.inHelp}`} htmlFor={fieldId}>What happened?</label>}
-              help="Say what you did and what went wrong. We add the screen you were on, the app version and the time, nothing else. Your owner and admins read every report." />
-          </div>
+          <label className={s.problemLabel} htmlFor={fieldId}>
+            What happened?
+          </label>
           <textarea
             id={fieldId}
             className={`${s.problemField} ${look.field}`}

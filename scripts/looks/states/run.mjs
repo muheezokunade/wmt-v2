@@ -27,7 +27,7 @@ async function contrast(page) {
 
 async function state(area, name, pathname, { steps, ...options }, width) {
   const label = `${area}: ${name}`;
-  const onPurpose = changedOnPurpose('states', label, undefined, undefined, width);
+  const onPurpose = changedOnPurpose('states', label);
   const file = `${width}-${area}-${name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   const capture = async (origin, look, read) => {
     const { ctx, page, errors } = await open(browser, { origin, pathname, look, width, ...options });

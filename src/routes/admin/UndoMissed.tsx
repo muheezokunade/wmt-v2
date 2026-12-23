@@ -95,7 +95,7 @@ export function Component() {
         {notice && <p className={s.summary} role="status">{notice}</p>}
         {days.isLoading ? <ScreenSkeleton label="Loading missed days" hero={false} rows={6} /> : days.isError ? (
           <>
-            <p className={s.errors} role="alert">We couldn&apos;t load the missed days. Check your connection and try again.</p>
+            <p className={s.errors} role="alert">Couldn&apos;t load the missed days. Check your connection.</p>
             <Button variant="secondary" onClick={() => void days.refetch()}>Try again</Button>
           </>
         ) : (

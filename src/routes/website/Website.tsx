@@ -1,9 +1,8 @@
 import { imageSet } from './imageSet';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BeltProgression, Landing } from './Landing';
-import { RoutedLinks } from './WebsiteNavigation';
-import { RouterLink, WebsitePage } from './WebsitePage';
+import { BeltProgression, Landing, SiteNav as Navigation, Footer as SiteFooter } from './Landing';
+import { RoutedLinks, type Props } from './WebsiteNavigation';
 import { MANIFESTO_TITLE, ManifestoText } from '../manifesto/ManifestoText';
 import { useUpcoming } from '../../lib/publicEvents';
 import { eventWhen } from '../../lib/eventWhen';
@@ -11,8 +10,21 @@ import s from './Website.module.css';
 import e from './EventPage.module.css';
 import { JoinLink } from './JoinLink';
 
+function RouterLink(props: Props) {
+  return <Link {...props} />;
+}
+
 export function Home() {
   return <RoutedLinks link={RouterLink}><Landing /></RoutedLinks>;
+}
+
+export function SiteNav() {
+  const { pathname, hash } = useLocation();
+  return <RoutedLinks link={RouterLink}><Navigation key={pathname + hash} /></RoutedLinks>;
+}
+
+export function Footer({ tagline }: { tagline?: boolean }) {
+  return <RoutedLinks link={RouterLink}><SiteFooter tagline={tagline} /></RoutedLinks>;
 }
 
 /** EVENTS: the next one to three open events, from the database. Nothing when none is open. */
@@ -106,7 +118,6 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
           Some actions you mark as must-do. Miss one of those and the day is missed.
         </p>
-        <p>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
         <h2>If you miss a day</h2>
         <ol className={s.steps}>
           <li><strong>You send a 5-minute voice note</strong> by 9am the next morning, about what happened and what you’ll change.</li>
@@ -142,6 +153,16 @@ function InfoSection({ photo, title, id, children }: { photo: string; title: str
       <img className={s.infoPhoto} data-photo={photo} src={'/img/website/' + photo + '-1x.webp'} srcSet={imageSet(photo)} sizes="(min-width: 720px) 460px, 100vw" alt="" loading="lazy" />
       <p>{children}</p>
     </section>
+  );
+}
+
+export function WebsitePage({ children, wide, tagline }: { children: ReactNode; wide?: boolean; tagline?: boolean }) {
+  return (
+    <div className={s.site}>
+      <SiteNav />
+      <main id="main" className={wide ? s.info + ' ' + s.wide : s.info}>{children}</main>
+      <Footer tagline={tagline} />
+    </div>
   );
 }
 

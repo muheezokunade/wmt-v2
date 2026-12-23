@@ -70,7 +70,7 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
 }
 
 const Failed = ({ again, busy }: { again: () => void; busy: boolean }) => (
-  <div role="alert"><p>We couldn’t load your medals. Check your connection and try again.</p><Button variant="secondary" disabled={busy} onClick={again}>Try again</Button></div>
+  <div role="alert"><p>We couldn’t load your medals. Check your connection.</p><Button variant="secondary" disabled={busy} onClick={again}>Try again</Button></div>
 );
 
 /** /you/medals/:id (G-18): one medal, to turn over and read. */

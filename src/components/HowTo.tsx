@@ -37,13 +37,13 @@ export function HowToSheet({ id, onClose }: { id: HowToId; onClose: () => void }
 }
 
 /** "Watch how (48s)": opens that video in the sheet. One per video on a page. */
-export function WatchHow({ id, label, className }: { id: HowToId; label?: string; className?: string }) {
+export function WatchHow({ id, label }: { id: HowToId; label?: string }) {
   const { open, show, close } = useHowToVideo();
   const video = howTo(id);
   if (!video) return null;
   return (
     <>
-      <button type="button" className={className ?? s.watch} onClick={() => show(id)}>
+      <button type="button" className={s.watch} onClick={() => show(id)}>
         <svg className={s.play} width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M8 5v14l11-7z" />
         </svg>

@@ -25,7 +25,6 @@ export function WelcomePreview() {
     qc.setQueryData(profileKey(USER.id), PROFILE);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: null } satisfies Onboarding);
     qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
-    qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());
     qc.setQueryData(familyConsentKey(SPACE.id, USER.id), { perSpace: true, at: '2026-12-17T09:05:00Z' });
     qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : {
       id: 'fam-1', name: 'Ihsan',

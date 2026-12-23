@@ -25,39 +25,29 @@ function open(spaces = [TEST_SPACE]) {
   return view;
 }
 
-describe('MG-04: Bring your history with you (You → Settings)', () => {
+describe('MG-04: Move me to the new app (You → Settings)', () => {
   it('offers the move to a WMT member still on the old app, and queues it in one tap', async () => {
     vi.mocked(move.moveState).mockResolvedValue({ status: 'none', readOnlyAt: null });
     vi.mocked(move.requestMove).mockResolvedValue('queued');
     open();
-    const button = await screen.findByRole('button', { name: 'Bring my history' });
+    const button = await screen.findByRole('button', { name: 'Move me to the new app' });
     await userEvent.click(button);
     expect(move.requestMove).toHaveBeenCalledWith(TEST_SPACE.id);
-    expect(await screen.findByText(/Bringing your history…/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Bring my history' })).toBeNull();
+    expect(await screen.findByText(/Moving you…/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Move me to the new app' })).toBeNull();
   });
 
-  it('tells a moved member her history is here, with no button', async () => {
+  it('tells a moved member her old account is read-only, with no button', async () => {
     vi.mocked(move.moveState).mockResolvedValue({ status: 'moved', readOnlyAt: '2027-01-25T10:00:00Z' });
     open();
-    expect(await screen.findByText('Your history is here. You tick here only now.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Bring my history' })).toBeNull();
-  });
-
-  it('N-91: never names the old app, an old account or a new app, in any state', async () => {
-    for (const status of ['none', 'queued', 'moving', 'moved', 'kept_on_old_app', 'no_old_account'] as const) {
-      vi.mocked(move.moveState).mockResolvedValue({ status, readOnlyAt: null });
-      const view = open();
-      const card = (await screen.findByRole('heading', { name: /history/i })).closest('section')!;
-      expect(card.textContent, status).not.toMatch(/old app|old account|new app|read-only/i);
-      view.unmount();
-    }
+    expect(await screen.findByText('You have moved. Your old account is now read-only.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Move me to the new app' })).toBeNull();
   });
 
   it('keeps a member whose totals did not match on the old app, and says so', async () => {
     vi.mocked(move.moveState).mockResolvedValue({ status: 'kept_on_old_app', readOnlyAt: null });
     open();
-    expect(await screen.findByText(/We couldn't bring your history yet, so nothing has changed/)).toBeTruthy();
+    expect(await screen.findByText(/We couldn't move you yet, so nothing has changed/)).toBeTruthy();
   });
 
   it('MG-04: no button while move_me is off', async () => {
@@ -66,8 +56,8 @@ describe('MG-04: Bring your history with you (You → Settings)', () => {
     open();
     await waitFor(() => expect(move.moveMeOpen).toHaveBeenCalledWith(TEST_SPACE.id));
     await waitFor(() => expect(screen.getByRole('heading', { name: /Something not working/ })).toBeTruthy());
-    expect(screen.queryByRole('heading', { name: /history/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Bring my history' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /old app/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move me to the new app' })).toBeNull();
     expect(move.moveState).not.toHaveBeenCalled();
   });
 
@@ -75,7 +65,7 @@ describe('MG-04: Bring your history with you (You → Settings)', () => {
     vi.mocked(move.moveState).mockResolvedValue({ status: 'none', readOnlyAt: null });
     open([{ ...TEST_SPACE, id: 'space-other', slug: 'ibadan-brothers', name: 'Ibadan Brothers' }]);
     await waitFor(() => expect(screen.getByRole('heading', { name: /Something not working/ })).toBeTruthy());
-    expect(screen.queryByRole('heading', { name: /history/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /old app/i })).toBeNull();
     expect(move.moveState).not.toHaveBeenCalled();
   });
 });

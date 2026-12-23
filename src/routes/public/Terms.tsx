@@ -29,7 +29,6 @@ export function Component() {
         measurable commitments and recording them truthfully. The main rules for the WMT community are:
       </p>
       <ul>
-        <li>Your days start counting the day after you accept the rules. If you were already a WMT member before 2027, your days count as before.</li>
         <li>A day counts when you complete your group's daily standard (80% for WMT) of that day's tasks by its closing time (11pm for WMT, in your own time zone). Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
         <li>
           After a missed day, three things are due: a reflection voice note of at least 5 minutes by 9am the next morning, a

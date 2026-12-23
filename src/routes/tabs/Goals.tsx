@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
@@ -280,7 +280,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           {goal.actions.map((action) => (
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>
-              {action.must && <Tag kind="must" />}
+              {action.must && <span className={s.must}>MUST</span>}
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
@@ -316,16 +316,7 @@ function Archive({ spaceId, userId, before }: { spaceId: string; userId: string 
   const motion = useMotion();
   if (months.isLoading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
   if (notLoaded(months)) return <LoadError what="your past months" reads={[months]} />;
-  if (!months.data?.length) {
-    // N-05: a drawing, the sentence, and somewhere to go.
-    return (
-      <div data-sky-end="" ref={skyEnd}>
-        <EmptyState art="season" action={<ButtonLink to="/goals" variant="secondary">See this month&apos;s goals</ButtonLink>}>
-          Past months show here once a month has ended.
-        </EmptyState>
-      </div>
-    );
-  }
+  if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>
       {/* The sky is the page's, so all three tabs carry it; here it's a strip above the list. */}

@@ -3,10 +3,6 @@ import { formatDuration } from './constants';
 import { PlayIcon } from './icons';
 import s from './Social.module.css';
 
-/** The bars of the wide player, drawn from the same shape. */
-const WIDE = 32;
-const SPEEDS = [1, 1.5, 2];
-
 const LEVELS = [0.33, 0.58, 0.83, 0.5, 0.75, 1, 0.42, 0.67, 0.92, 0.5, 0.33, 0.58, 0.8, 0.45, 0.7, 0.55];
 
 /** The note that's playing. Starting one pauses the one before, wherever it is on the page. */
@@ -16,23 +12,12 @@ let nowPlaying: HTMLAudioElement | null = null;
  * UI audit 6 Dec, finding 25: a voice note plays in the app's own bubble (Qur'an tint, a 44px play
  * button, a waveform that fills as it plays, the time left), not the browser's audio player.
  */
-export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = false, busy = false, onNeed }: {
-  /** Null until it's asked for, with `onNeed`. */
-  src: string | null;
-  label: string;
-  seconds?: number | null;
-  autoPlay?: boolean;
-  /** Community → Voice notes: the full width of the page, with the speed beside it. */
-  wide?: boolean;
-  busy?: boolean;
-  onNeed?: () => void;
-}) {
+export function VoiceNotePlayer({ src, label, seconds, autoPlay = false }: { src: string; label: string; seconds?: number | null; autoPlay?: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState<number | null>(seconds ?? null);
   const [at, setAt] = useState(0);
-  const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
     const el = audio.current;
@@ -62,13 +47,12 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
 
   // For a note that was just asked for with a tap. Where the phone won't start it, Play is still there to tap.
   useEffect(() => {
-    if (!autoPlay || !src) return;
+    if (!autoPlay) return;
     button.current?.focus({ preventScroll: true });
     void audio.current?.play()?.then(() => setPlaying(true)).catch(() => setPlaying(false));
   }, [autoPlay, src]);
 
   function toggle() {
-    if (!src) { onNeed?.(); return; }
     const el = audio.current;
     if (!el) return;
     if (playing) {
@@ -78,18 +62,12 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
     void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
   }
 
-  function faster() {
-    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
-    setSpeed(next);
-    if (audio.current) audio.current.playbackRate = next;
-  }
-
   const total = duration ?? 0;
   const done = total ? Math.min(1, at / total) : 0;
   const left = total ? Math.max(0, Math.round(total - at)) : null;
   return (
-    <div className={wide ? `${s.player} ${s.widePlayer}` : s.player} data-playing={playing || undefined}>
-      <button ref={button} type="button" className={s.playBig} onClick={toggle} disabled={busy} aria-label={`${busy ? 'Loading' : playing ? 'Pause' : 'Play'} ${label}`}>
+    <div className={s.player}>
+      <button ref={button} type="button" className={s.playBig} onClick={toggle} aria-label={`${playing ? 'Pause' : 'Play'} ${label}`}>
         {playing ? (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
         ) : (
@@ -97,13 +75,12 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
         )}
       </button>
       <span className={s.wave} aria-hidden="true">
-        {(wide ? Array.from({ length: WIDE }, (_, i) => LEVELS[(i * 5) % LEVELS.length] ?? 0.5) : LEVELS).map((v, i, bars) => (
-          <span key={i} className={i / bars.length < done ? s.barOn : undefined} style={{ height: `${Math.round(8 + v * 16)}px` }} />
+        {LEVELS.map((v, i) => (
+          <span key={i} className={i / LEVELS.length < done ? s.barOn : undefined} style={{ height: `${Math.round(8 + v * 16)}px` }} />
         ))}
       </span>
-      <span className={s.time} aria-hidden="true">{busy ? 'Loading…' : left === null ? '' : wide && at > 0 ? `${formatDuration(Math.floor(at))} of ${formatDuration(Math.round(total))}` : formatDuration(left)}</span>
-      {wide && src && <button type="button" className={s.speed} aria-label={`Speed ${speed}×, ${label}`} onClick={faster}>{speed}×</button>}
-      {src && <audio ref={audio} src={src} preload="metadata" aria-label={label} />}
+      <span className={s.time} aria-hidden="true">{left === null ? '' : formatDuration(left)}</span>
+      <audio ref={audio} src={src} preload="metadata" aria-label={label} />
     </div>
   );
 }
