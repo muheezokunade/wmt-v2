@@ -104,7 +104,7 @@ export function Component() {
   const count = family.data.members.length;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   const quiet = (live.data?.members ?? []).filter((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
-  // FAMILY-MUST: at 80% or more with a non-negotiable still open, and not already listed as quiet.
+  // FAMILY-MUST: at 80% or more with a MUST action still open, and not already listed as quiet.
   const mustOpen = (live.data?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left) && !quiet.includes(m));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? 0;
@@ -199,9 +199,9 @@ export function Component() {
             onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
         )}
 
-        {/* FAMILY-MUST: one open non-negotiable makes the whole day missed, so the family can reach out in time. */}
+        {/* FAMILY-MUST: one open MUST action makes the whole day missed, so the family can reach out in time. */}
         {mustOpen.length > 0 && (
-          <section className={s.quiet} aria-label="A non-negotiable left">
+          <section className={s.quiet} aria-label="A MUST left">
             {mustOpen.map((m) => (
               <div key={m.user_id} className={s.quietRow}>
                 <span>

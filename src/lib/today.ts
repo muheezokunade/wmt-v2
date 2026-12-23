@@ -24,13 +24,13 @@ export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_ta
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
 export type MissedReason = 'overdue' | 'must' | 'under';
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null;
-  /** FAMILY-MUST: non-negotiables still open, only when they're at 80% or more with one open (else null or absent). */
+  /** FAMILY-MUST: MUST actions still open, only when they're at 80% or more with one open (else null or absent). */
   must_left?: number | null };
 
-/** FAMILY-MUST: "1 non-negotiable left", or nothing. The database sends a number only when the family should see it. */
+/** FAMILY-MUST: "1 MUST left", or nothing. The database sends a number only when the family should see it. */
 export function mustLeftWords(n: number | null | undefined): string | null {
   if (!n || n < 1) return null;
-  return `${n} non-negotiable${n === 1 ? '' : 's'} left`;
+  return `${n} MUST${n === 1 ? '' : 's'} left`;
 }
 
 export type MyDay = {

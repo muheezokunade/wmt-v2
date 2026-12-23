@@ -38,7 +38,7 @@ export function FamilyPreview() {
       members: FAMILY.members.map((m, i) => ({
         user_id: m.userId, first_name: m.firstName, me: m.userId === USER.id, buddy: false,
         pct: i === 3 ? null : [100, 80, 67, 0, 50, 100, 33, 90, 75, 60][i] ?? null, quiet_days: i === 4 ? 2 : 0,
-        // FAMILY-MUST: ?must, the member at 90% still has a non-negotiable open.
+        // FAMILY-MUST: ?must, the member at 90% still has a MUST action open.
         must_left: new URLSearchParams(window.location.search).has('must') && i === 7 ? 1 : null,
       })),
     });

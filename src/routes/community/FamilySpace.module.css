@@ -26,7 +26,7 @@
   font-size: 0.75rem;
   font-weight: 700;
 }
-/* FAMILY-MUST: under the %, in the missed-day colour, as the open non-negotiable would miss the day. */
+/* FAMILY-MUST: under the %, in the missed-day colour, as the open MUST action would miss the day. */
 .mustLeft {
   font-size: 0.625rem;
   line-height: 0.8125rem;

@@ -570,7 +570,7 @@ export function Component() {
             : `${sc.need} to go`;
   const family = data.family;
   const visible = family?.members.filter((m) => m.pct !== null) ?? [];
-  // FAMILY-MUST: at 80% or more with a non-negotiable open isn't on track: that one open makes the day missed.
+  // FAMILY-MUST: at 80% or more with a MUST action open isn't on track: that one open makes the day missed.
   const mustOpen = family?.members.filter((m) => !m.me && mustLeftWords(m.must_left)) ?? [];
   const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct && !mustLeftWords(m.must_left)).length;
 
@@ -883,12 +883,12 @@ export function Component() {
                   {onTrack} of {family.members.length} on track
                 </span>
               </div>
-              {/* FAMILY-MUST: who is at 80% or more with a non-negotiable still open. */}
+              {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
               {mustOpen.length > 0 && (
                 <p className={s.familyMust}>
                   {mustOpen.length === 1
                     ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
-                    : `${mustOpen.length} have a non-negotiable left`}
+                    : `${mustOpen.length} have a MUST left`}
                 </p>
               )}
               <div className={s.circles}>
