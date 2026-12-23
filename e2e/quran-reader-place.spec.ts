@@ -17,7 +17,8 @@ test('returns to the last ayah and manages a private bookmark separately from re
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.getByRole('link', { name: 'Continue from page 1' }).click();
+  await expect(page.getByText('You were last on page 1', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Open the Mushaf' }).click();
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: /Done reading/ })).toHaveCount(0);
