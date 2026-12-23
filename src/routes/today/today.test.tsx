@@ -90,7 +90,7 @@ describe('Today (D-02)', () => {
     open(day({ tasks: five }));
     expect(await screen.findByText('80')).toBeTruthy();
     expect(screen.queryByText(/· on track$/)).toBeNull();
-    expect(screen.getByText('4 of 5 done · 1 must do left')).toBeTruthy();
+    expect(screen.getByText('4 of 5 done · 1 MUST left')).toBeTruthy();
   });
 
   it('shows the day: ring, stats, what is next, what is done and the family', async () => {
@@ -108,7 +108,7 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('1 done').parentElement!.textContent).toBe('1 done · Pray Fajr on time');
     await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Must do')).toBeTruthy();
+    expect(screen.getByText('MUST')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('checkbox', { name: "Read 2 pages of Qur'an, After Fajr" })).toBeTruthy();
     const list = screen.getByRole('region', { name: "Today's actions" });
     expect(within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Walk 6,000 steps, Evening']);

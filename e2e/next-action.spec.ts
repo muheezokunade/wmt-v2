@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // The next action's time goes under its name. It used to be drawn over the second line of a longer one, and over the
-// MUST DO pill when that wrapped. Sample data.
+// MUST pill when that wrapped. Sample data.
 for (const title of ['Walk', '90-minute deep work', 'Read two pages of the Qurâ€™an with their meaning, then write one line about them']) {
   test(`the next action's time is clear of its name: "${title.slice(0, 20)}"`, async ({ page }) => {
     await page.goto('/dev/today?at=15:00');
@@ -22,7 +22,7 @@ for (const title of ['Walk', '90-minute deep work', 'Read two pages of the Qurâ€
       const under = card.querySelector('[role=checkbox] ~ *')!;
       name.textContent = '';
       name.append(words, ' ');
-      const pill = Object.assign(document.createElement('span'), { textContent: 'MUST DO' });
+      const pill = Object.assign(document.createElement('span'), { textContent: 'MUST' });
       pill.style.cssText = 'display:inline-block;padding:1px 8px;line-height:18px;font-size:11px;white-space:nowrap';
       name.append(pill);
       const text = document.createRange();
