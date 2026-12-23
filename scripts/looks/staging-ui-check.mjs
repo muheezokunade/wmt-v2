@@ -48,7 +48,7 @@ const memberPages = [
   ['goals-plan', '/goals/plan'], ['goals-review', `/goals/review/${year}-${month}-01`], ['goals-wrapped', `/goals/wrapped/${year}`],
   ['community', '/community'], ['community-family-tab', '/community?tab=family'], ['community-seasons-tab', '/community?tab=seasons'],
   ['community-family', '/community/family'], ['community-new', '/community/new'],
-  ['grow', '/grow'], ['quran', '/grow/quran'], ['quran-read', '/grow/quran/read'], ['quran-index', '/grow/quran/index'],
+  ['grow', '/grow'], ['quran', '/grow/quran'], ['quran-read', '/grow/quran/read'], ['quran-index', '/grow/quran/find'],
   ['quran-revision', '/grow/quran/revision'], ['quran-check', '/grow/quran/check'], ['quran-memorise', '/grow/quran/memorise'],
   ['quran-focus', '/grow/quran/focus'], ['learn', '/grow/learn'], ['money', '/grow/money'], ['money-donations', '/grow/money/donations'],
   ['money-budget', '/grow/money/budget'], ['money-plan', '/grow/money/plan'], ['money-goals', '/grow/money/goals'],

@@ -38,17 +38,17 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/looks/missed/whatsapp');
     await expect(page.getByText('Waiting for admin check')).toBeVisible();
-    await expect(page.getByText(/You can tick until/)).toBeVisible();
+    await expect(page.getByText(/This note doesn't pause your ticking while an admin checks it/)).toBeVisible();
     await noViolations(page);
     await page.goto('/dev/looks/missed/whatsapp-overdue');
-    await expect(page.getByText(/You can tick again once an admin confirms it/)).toBeVisible();
+    await expect(page.getByText(/This note doesn't pause your ticking while an admin checks it/)).toBeVisible();
     await checkScreen(page, testInfo, seen, `whatsapp-waiting-${look}`, 'Voice note');
     await noViolations(page);
 
     await page.goto('/dev/you/missed-days?whatsapp');
     await page.getByRole('button', { name: /Sent on WhatsApp: check the group/ }).click();
     const detail = page.getByRole('region', { name: 'Item to confirm' });
-    await expect(detail).toContainText("Maryam can't tick past the deadline until you confirm it.");
+    await expect(detail).toContainText("This note doesn't pause Maryam's ticking while you check.");
     await expect(detail.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
     await checkScreen(page, testInfo, seen, `whatsapp-admin-${look}`, 'Missed days');
     expect(seen.pageErrors).toEqual([]);

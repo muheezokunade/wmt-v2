@@ -108,6 +108,7 @@ function PaystackRefundSteps({ payment, longPlans }: { payment: AdminPayment; lo
       <li>Sign in to <a href={PAYSTACK} target="_blank" rel="noreferrer">Paystack</a> and open Transactions.</li>
       <li>Search for the reference <strong className={s.reference}>{payment.reference}</strong> and open the payment.</li>
       <li>Open the Refunds tab, choose New Refund, and refund the full amount, {amountLabel(payment.amount, payment.currency)}. A part refund isn&apos;t picked up here.</li>
+      <li>If they paid by bank transfer, Paystack may ask for their account details. Look in Refunds for “Needs attention”, and enter them there.</li>
       <li>There&apos;s nothing to record here. When Paystack has sent the money back, this payment changes to Reversed and the saved card is no longer charged. If they cancelled first, they keep the rest of that month. If not, the time it paid for is taken off.</li>
     </ol>
     <p>Paystack says the money takes 3 to 10 working days, and it keeps its own fee.</p>

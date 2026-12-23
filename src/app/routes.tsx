@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router-dom';
+import { Navigate, redirect, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './routeTitle';
@@ -118,7 +118,9 @@ const pages: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
-      { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/index', lazy: () => import('../routes/quran/ReaderIndex') },
+      // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
+      { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
+      { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },

@@ -723,6 +723,17 @@ describe('A missed renewal (PAY-04)', () => {
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 
+  it('REFUND-TOLD: after a full refund, says that, even with the card still saved', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, {
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z', refunded_kobo: 500000 },
+      plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
+    });
+    expect(await screen.findByText('Your ₦5,000 was refunded. To keep ticking, pay by Mon 15 Mar.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
+    expect(screen.queryByText(/didn't go through|is due/)).toBeNull();
+  });
+
   it('during the grace, with a saved card that was refused: the payment didn\'t go through', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {

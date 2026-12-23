@@ -57,8 +57,8 @@ export function DeactivateMember({ member: m, spaceId, onChanged }: { member: Ad
           <p id="deactivate-reason-help" className={s.itemLine}>
             Admins see this, and it&apos;s in {name}&apos;s own data download{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
           </p>
-          {error && <p className={s.errors} role="alert">{error}</p>}
-          <div style={{ marginTop: 14 }}>
+          <div className={s.sheetFoot} data-foot>
+            {error && <p className={s.errors} role="alert">{error}</p>}
             <Button block disabled={busy || left > 0} onClick={() => void run(async () => {
               await deactivateMember(spaceId, m.user_id, reason);
               await queryClient.invalidateQueries({ queryKey: deactivationKey(spaceId, m.user_id) });
@@ -119,8 +119,8 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
           {old && !room && <p className={s.itemLine}>{old.name}, the old family, is full now.</p>}
           {!(old && room && toFamily) && <p className={s.itemLine}>{name} comes back with no family. Add them to one from Move family.</p>}
           {old && room && toFamily && <p className={s.itemLine}>The old buddy pair doesn&apos;t come back by itself. Pair {name} again here once the family has started.</p>}
-          {error && <p className={s.errors} role="alert">{error}</p>}
-          <div style={{ marginTop: 14 }}>
+          <div className={s.sheetFoot} data-foot>
+            {error && <p className={s.errors} role="alert">{error}</p>}
             <Button block disabled={busy} onClick={() => void run(() => reactivateMember(spaceId, m.user_id, room && toFamily ? old.id : null), () => setOpen(false))}>
               {busy ? 'Bringing back…' : 'Reactivate'}
             </Button>

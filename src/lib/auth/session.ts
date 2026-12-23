@@ -142,6 +142,14 @@ export async function signInWithGoogleIdToken(token: string, nonce: string): Pro
 export const LEAVE_MS = 5000;
 
 /**
+ * Whether the sign-out under way was chosen. A session that ran out brings the person back to their page; someone who
+ * chose to leave may be handing the phone over, so the next to sign in starts on Today. True until the sign-in page opens.
+ */
+let chosen = false;
+export const leftByChoice = () => chosen;
+export const leavingDone = () => { chosen = false; };
+
+/**
  * Ends the sign-in on this device only (Muheez, 17 Dec: "like Instagram"); other devices stay signed in. If Supabase
  * can't be reached it still ends here: the session is removed, though its record at Supabase stays.
  * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
@@ -158,7 +166,11 @@ export async function signOut(): Promise<void> {
   const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
   try {
     await stopPushHere();
+    chosen = true;
     await supabase().auth.signOut({ scope: 'local' });
+  } catch (error) {
+    chosen = false;
+    throw error;
   } finally {
     window.clearTimeout(enough);
     doneLeaving();
@@ -181,8 +193,10 @@ export async function signOutEverywhere(): Promise<void> {
   if (leaving) await sendBeforeLeaving(leaving);
   try {
     const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
+    chosen = true;
     const { error } = await supabase().auth.signOut({ scope: 'global' });
     if (error) {
+      chosen = false;
       // If the connection has gone this fails too. Then each device saves itself again when it next opens (keepPushHere).
       await putPushBack();
       throw toSignInError(error);

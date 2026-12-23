@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signOut } from '../../lib/auth';
+import { leftByChoice, signOut } from '../../lib/auth';
 import { setNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { askServer, openAfresh } from '../../lib/reload';
@@ -11,7 +11,7 @@ import s from './AuthScreen.module.css';
 export function SendToSignIn({ from }: { from: string }) {
   const navigate = useNavigate();
   useEffect(() => {
-    setNext(from);
+    if (!leftByChoice()) setNext(from);
     navigate('/signin', { replace: true });
   }, [from, navigate]);
   return null;

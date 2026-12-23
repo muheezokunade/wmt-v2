@@ -117,3 +117,7 @@
 
 /* Room for all four cities on one line. */
 @media (min-width: 720px) { .elsewhere { max-width: none; } }
+
+/* TURNSTILE-JOIN: Cloudflare's tick box, only when it asks for one. Empty, it takes no room (no extra gap in the grid). */
+.robot { display: flex; justify-content: center; }
+.robot:empty { display: none; }

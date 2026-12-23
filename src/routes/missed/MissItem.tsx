@@ -238,9 +238,7 @@ export function Component() {
               <strong>Waiting for admin check</strong>
               <p className={s.help}>
                 You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
-                {it.held ? 'You can keep ticking while your pardon is being decided.'
-                  : overdue ? 'You can tick again once an admin confirms it.'
-                    : `You can tick until ${due}. After that, once an admin confirms it.`}
+                This note doesn&apos;t pause your ticking while an admin checks it.
               </p>
             </div>
             )}
@@ -309,8 +307,8 @@ export function Component() {
         )}
         {asking && it.status === 'open' && (
           <Sheet title="Sent on WhatsApp?" closeLabel="Cancel" onClose={() => { setAsking(false); setError(null); }}>
-            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. Until they do, it still
-              counts as owed, and a day that locks before they check stays as it locked.</p>
+            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. This
+              note doesn&apos;t pause your ticking while they do.</p>
             {error && <p className={s.error} role="alert">{error}</p>}
             <Button block disabled={busy} onClick={() => void onWhatsapp()}>{busy ? 'Saving…' : "Yes, I've sent it"}</Button>
           </Sheet>

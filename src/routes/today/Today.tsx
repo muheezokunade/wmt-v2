@@ -9,14 +9,14 @@ import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
-import { useClosedToday } from '../../lib/journal';
+import { useClosedToday } from '../../lib/closedToday';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
-import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
+import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
@@ -399,7 +399,7 @@ export function Component() {
   function tick(taskId: string, isDone: boolean) {
     if (!userId || !data || locked || blocked) return;
     setNotice(null);
-    queueTick({ userId, taskId, day: data.day, done: !isDone });
+    queueTick({ userId, taskId, day: data.day, done: !isDone, spaceId: space.id });
     setVersion((v) => v + 1);
     void flush();
   }
@@ -471,11 +471,13 @@ export function Component() {
           : 'Ticking is paused until your membership is renewed.'
         : afterTrial
           ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          : sub.refunded_kobo
+            ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
             ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
-      action: { label: afterTrial ? 'Pay' : 'Renew', to: '/you/membership' },
+      action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
   }
   // PAY-07 (DEC-20): from day 8 of the trial (its last 3 days), asked to pay.

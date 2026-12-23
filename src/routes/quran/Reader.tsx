@@ -669,8 +669,8 @@ export function Component() {
       : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage && !checking ? '/grow/quran/index' + from : backTo}
-    indexTo={'/grow/quran/index' + from}
+  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage && !checking ? '/grow/quran/find' + from : backTo}
+    indexTo={'/grow/quran/find' + from}
     resume={{ ...requested, trackedTo: '/grow/quran/read?track=1' + (fromToday ? '&from=today' : '') }}
     cardName={cardName} hideCard={worshipHidden} onPlace={checking ? undefined : onPlace} bookmarks={place.data?.reader_bookmarks}
     onBookmark={async (ayah, page, value) => {

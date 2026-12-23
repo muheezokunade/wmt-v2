@@ -194,8 +194,10 @@ jobs:
           npm ci --silent && npx vitest run workers/registration
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
+          # TURNSTILE-JOIN: the robot check runs only with JOIN_TURNSTILE "on" here AND the TURNSTILE_SECRET secret on the Worker.
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
+            --var "TURNSTILE_JOIN:${{ vars.JOIN_TURNSTILE == 'on' && 'on' || 'off' }}" --secrets-file "$secrets"
           echo "::notice::Registration Worker deployed to production. Add registration to the repository variable LIVE_WORKERS so the website uses it."
 
       # ---- payments --------------------------------------------------------------------------

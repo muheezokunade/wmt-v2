@@ -66,7 +66,8 @@ describe('Plan the month keeps what they chose', () => {
     await pick(user, 'Walk', 'Drop');
     await user.click(screen.getByRole('button', { name: /Add a new goal/ }));
     await user.click(screen.getByRole('link', { name: 'Write my own' }));
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await screen.findByRole('heading', { name: 'New goal' }); // Plan the month has a Back of its own
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText('2 kept · 0 to change · 1 dropped')).toBeTruthy();
     user = visit('/goals/plan', months);
     expect(await screen.findByText('2 kept · 0 to change · 1 dropped')).toBeTruthy();
