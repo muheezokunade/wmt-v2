@@ -19,6 +19,9 @@ name: Go live (production)
 #                  else). Inside this runner: export the old app (read-only), load it, create the accounts
 #                  (no email sent), move one member at a time, compare. No email address leaves the runner
 #                  or reaches the log: counts only. docs/runbooks/migration-switch.md.
+#
+# LOG-PRIVACY (23 Dec): these logs are public. psql runs through scripts/go-live/private-log.sh, which shows an error's
+# code and place only and encrypts the rest to the Reviewer.
 
 on:
   workflow_dispatch:
@@ -117,7 +120,7 @@ jobs:
         if: inputs.step == 'check'
         run: |
           # QA-1h: production's own record, not a parse of `supabase migration list` (which said 0 with 41 pending).
-          if ! psql "$DB_URL" -Atq -c "select version from supabase_migrations.schema_migrations" > applied.txt; then
+          if ! bash scripts/go-live/private-log.sh psql "$DB_URL" -Atq -c "select version from supabase_migrations.schema_migrations" > applied.txt; then
             echo "::warning::Could not read production's migrations"; exit 0
           fi
           local=$(ls supabase/migrations/*.sql | wc -l)
@@ -130,7 +133,7 @@ jobs:
           rm -f applied.txt
       - name: "Check: the WMT Space, its settings and owner"
         if: inputs.step == 'check'
-        run: psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
+        run: bash scripts/go-live/private-log.sh psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
       - name: "Check: sign-in health (yes/no only)"
         if: inputs.step == 'check'
         continue-on-error: true
@@ -254,11 +257,12 @@ jobs:
       # ---- owner -----------------------------------------------------------------------------
       - name: Make the WMT owner (production)
         if: inputs.step == 'owner'
-        env:
-          FIRST_NAME: ${{ inputs.first_name }}
+        # LOG-PRIVACY: a step's env is printed in the public log, so the name is read from the run's own file and masked.
         run: |
+          FIRST_NAME=$(jq -r '.inputs.first_name // empty' "$GITHUB_EVENT_PATH")
           if [ -z "$FIRST_NAME" ]; then echo "::error::Fill in first_name."; exit 1; fi
-          psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql
+          echo "::add-mask::$FIRST_NAME"
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql
 
       # ---- buddies (Reviewer, 20 Dec) ---------------------------------------------------------
       - name: Bring the moved members' old buddies across (production; dry run unless apply)
@@ -268,7 +272,7 @@ jobs:
         run: |
           echo "apply: $APPLY"
           # The pooler drops PGOPTIONS, so the setting goes in the same session before the file.
-          psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
 
       # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
       - name: Run a one-off SQL file on production
@@ -293,7 +297,7 @@ jobs:
           if sed -E 's/--.*$//' "scripts/oneoff/$SCRIPT" | grep -qiE '\b(first_name|last_name|full_name|display_name|username|email|whatsapp|phone)\b'; then
             echo "::error::scripts/oneoff/$SCRIPT mentions a name, email or phone column. Run logs here are public: print counts only, or name it .private.sql so its output is encrypted."; exit 1
           fi
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
 
       # ---- move ------------------------------------------------------------------------------
       - name: Move old-app members into production (export, accounts, move, compare)
@@ -323,19 +327,19 @@ jobs:
           cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
           cd "$work"
           echo "::group::1. Export the old app (read-only) and load it into production's migration schema"
-          psql "$OLD_APP_DB_URL" -q -f export-old.sql
-          psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
           echo "::endgroup::"
           echo "::group::2. Accounts for these members (no email sent; counts only)"
-          psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
             node "$GITHUB_WORKSPACE/scripts/migration/create-accounts.mjs" users_to_move.csv --confirm
           rm -f ./*.csv
           echo "::endgroup::"
           echo "::group::3. The move, one member at a time"
-          psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           echo "::endgroup::"
           echo "::group::4. Compare with the old app (counts only)"
-          psql "$DB_URL" -v families="$FAMILIES" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
           echo "::endgroup::"
           echo "::notice::Moved ${FAMILIES:-everyone}. Next: the media copy, then admins pair the unpaired (Admin → Members → No buddy)."

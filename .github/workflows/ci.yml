@@ -55,6 +55,8 @@ jobs:
         run: bash scripts/ci/go-live-runbook.test.sh
       - name: Tonight's go-live checks read production correctly (QA-1h)
         run: bash scripts/ci/go-live-checks.test.sh
+      - name: The public run logs can't print a member's name (LOG-PRIVACY)
+        run: bash scripts/ci/private-log.test.sh
       - name: New migrations are applied together in one session, as a release does (ONE-SESSION)
         run: bash scripts/ci/pending-one-session.test.sh
       - run: npm run build

@@ -66,6 +66,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none # REPO-SIZE: other branches' pictures aren't downloaded
           persist-credentials: false
       - uses: supabase/setup-cli@v1
         with:
@@ -128,8 +129,9 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Link the project
         run: supabase link --project-ref "$PROJECT_REF"
+      # LOG-PRIVACY: a failed migration's error can quote a member's row, so only names of files and codes show here.
       - name: Apply pending migrations
-        run: supabase db push --linked
+        run: bash scripts/go-live/private-log.sh supabase db push --linked
       - name: Migrations now on the database
         run: supabase migration list --linked
       # RELEASE-SAFETY (21 Dec): the database goes first, then the app. deploy.yml holds a release whose

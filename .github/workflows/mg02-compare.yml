@@ -12,6 +12,8 @@ on:
       - 'supabase/tests/database/mg02_compare_totals.test.sql'
       - 'supabase/migrations/20270221140000_mg02_compare_totals.sql'
       - 'scripts/migration/**'
+      - 'scripts/go-live/private-log.sh'
+      - 'scripts/ci/private-log.test.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +35,10 @@ jobs:
         with:
           version: 2.122.1
       - run: supabase db start
+      - name: A member who can't be moved is never named in the log (LOG-PRIVACY)
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/ci/private-log.test.sh
       - name: MG-02 compare gate test
         run: |
           set +e -uo pipefail

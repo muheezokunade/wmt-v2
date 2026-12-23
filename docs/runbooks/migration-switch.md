@@ -55,7 +55,7 @@ Muheez runs it from GitHub; no terminal is needed.
    4. moves them one member at a time;
    5. prints the compare.
 
-   The export and the email list never leave the runner, and the log shows counts only. It's safe to run again.
+   The export and the email list never leave the runner, and the log shows counts only. It's safe to run again. If it stops, the log shows the error's code and place; the Reviewer opens the full error (go-live.md, "When a step fails").
    - **Needs:** `OLD_APP_DB_URL` (the old app's read-only role, the same one the dry run uses on staging) in the **production** environment.
    - The numbers should match the last dry run (Actions → Migration dry run, families `Falah, Himmah, Sabr`).
 3. **Media**, as switch step 7 below.

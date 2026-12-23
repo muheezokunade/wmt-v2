@@ -79,19 +79,19 @@ jobs:
           work=$(mktemp -d)
           cp scripts/migration/*.sql "$work"/
           cd "$work"
-          psql "$OLD_APP_DB_URL" -q -f export-old.sql
-          psql "$SCRATCH_DB_URL" -q -f load-export.sql
-          psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql
           rm -f ./*.csv
           if [ "$AS_PRODUCTION" = "true" ] && [ -n "$FAMILIES" ]; then
             today=$(TZ=Africa/Lagos date +%F)
-            psql "$SCRATCH_DB_URL" -q -v step=emails -v families="$FAMILIES" -f move.sql
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -v step=emails -v families="$FAMILIES" -f move.sql
             echo "Email list rows (header included): $(wc -l < users_to_move.csv)"; rm -f users_to_move.csv
-            psql "$SCRATCH_DB_URL" -v step=move -v cutover="$today" -v families="$FAMILIES" -f move.sql
-            psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v compare_only=true -f run-and-compare.sql
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -v step=move -v cutover="$today" -v families="$FAMILIES" -f move.sql
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v compare_only=true -f run-and-compare.sql
           else
             running=(); [ "$RUNNING_ONLY" = "true" ] && running=(-v "rest_running_on=${RUNNING_DATE:-$(TZ=Africa/Lagos date +%F)}")
-            psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v then_rest="$THEN_REST" "${running[@]}" -f run-and-compare.sql
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v then_rest="$THEN_REST" "${running[@]}" -f run-and-compare.sql
           fi
       - name: Discard the scratch database
         if: always() && env.SKIP != '1'
