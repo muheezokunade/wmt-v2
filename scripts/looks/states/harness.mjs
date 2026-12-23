@@ -124,6 +124,14 @@ export async function open(browser, {
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);
+    // Every picture on the page loaded and decoded, as the fonts are. A certificate's picture was sometimes taken while
+    // its frame was still empty (Safari part 2, certificate-long, #770 and #788). At most 5 seconds; a broken one counts.
+    await page.evaluate(() => Promise.race([
+      Promise.all([...document.images].map((img) => (img.complete
+        ? img.decode().catch(() => undefined)
+        : new Promise((done) => { img.addEventListener('load', () => img.decode().catch(() => undefined).then(done), { once: true }); img.addEventListener('error', done, { once: true }); })))),
+      new Promise((done) => setTimeout(done, 5000)),
+    ]));
   }
   // A preview lives at another address than its screen, so give it the sky that screen's own address has.
   if (sky && origin === origins.on) await page.evaluate((name) => { document.documentElement.dataset.lookSky = name; }, sky);
