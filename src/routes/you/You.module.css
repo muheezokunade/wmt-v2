@@ -57,6 +57,7 @@
 .retry { margin: -12px 0 -12px 4px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .help { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .actions { margin-top: 12px; display: grid; gap: 10px; }
+.leaveNow { border-color: var(--danger) !important; color: var(--danger) !important; } /* as Cancel membership */
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .error { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .danger { background: var(--danger) !important; color: #ffffff !important; }

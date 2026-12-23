@@ -12,6 +12,8 @@
 .title { margin: 0; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 700; }
 .title:focus { outline: none; }
 .body { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
+.instead { margin-top: 10px; }
+
 @media (min-width: 768px) {
   .backdrop { align-items: center; }
   .sheet { border-radius: 12px; }

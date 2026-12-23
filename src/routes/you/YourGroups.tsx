@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { LeftNote } from '../../app/LeftNote';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, HoldButton, Sheet, TextButton } from '../../components/ui';
 import { longDate } from '../../lib/membershipWords';
@@ -28,7 +29,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
   }
 
   // Leaving one of two leaves one: the list goes, but what just happened still shows.
-  if (groups.length < 2) return left ? <p className={s.saved} role="status">{left}</p> : null;
+  if (groups.length < 2) return left ? <LeftNote>{left}</LeftNote> : null;
   return (
     <section className={s.section} aria-labelledby="spaces-h">
       <h3 id="spaces-h">Your groups</h3>
@@ -39,7 +40,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
           {g.id === space.id ? <span className={s.help}>Open now</span> : <Button variant="secondary" aria-label={`Switch to ${g.name}`} onClick={() => openGroup(g)}>Switch</Button>}
         </div>
       ))}
-      {left && <p className={s.saved} role="status">{left}</p>}
+      {left && <LeftNote>{left}</LeftNote>}
       {asking && <Leave group={asking} here={asking.id === space.id} onClose={() => setAsking(null)} onLeft={(until) => void done(asking, until)} />}
     </section>
   );
@@ -70,7 +71,8 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
     : l?.why === 'already' ? `You’re already leaving${l.until ? `. You’re in until ${day(l.until, l.trial)}` : ''}. Nothing more is charged.`
     : l?.why === 'cancel_first' ? `To leave ${group.name}, cancel your membership. ${here ? '' : `Open ${group.name} first, then go to You › Membership. `}It’s free, and you stay in until the end of what you’ve paid for.` : null;
   return (
-    <Sheet title={l?.why === 'already' ? `Leaving ${group.name}` : `Leave ${group.name}?`} closeLabel={cant ? 'Close' : 'Stay'} onClose={() => { if (!busy) onClose(); }}>
+    <Sheet title={l?.why === 'already' ? `Leaving ${group.name}` : `Leave ${group.name}?`} closeLabel={cant ? 'Close' : 'Stay'} onClose={() => { if (!busy) onClose(); }}
+      instead={l && !cant && !leaving.isError && <HoldButton block variant="secondary" className={s.leaveNow} disabled={busy} onConfirm={() => void go(l.until)}>{busy ? 'Leaving…' : `Leave ${group.name}`}</HoldButton>}>
       {error && <p className={s.error} role="alert">{error}</p>}
       {leaving.isError && !leaving.isFetching ? (
         <>
@@ -89,7 +91,6 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
             {l.until ? `You’ve paid up to ${day(l.until)}, so you’ll stay in until then. Nothing more is charged, and nothing is refunded.` : 'You’ll be out straight away.'}
           </p>
           <p className={s.readOnly}>What you did there is kept, so it’s here if you come back. If you have a family there, they’ll be told you’ve left.</p>
-          <div className={s.actions}><HoldButton block disabled={busy} onConfirm={() => void go(l.until)}>{busy ? 'Leaving…' : `Leave ${group.name}`}</HoldButton></div>
         </>
       )}
     </Sheet>

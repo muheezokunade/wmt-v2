@@ -46,6 +46,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText(/You’ve paid up to 19 March 2027/)).toBeVisible();
     await checkScreen(page, testInfo, seen, `groups-leave-${look}`, 'Settings');
     await noAxeFailures(page, 'leave');
+    // Stay is the strong one and comes first, as on Cancel membership.
+    const stay = page.getByRole('dialog').getByRole('button', { name: 'Stay' });
+    const leave = page.getByRole('dialog').getByRole('button', { name: /^Leave/ });
+    expect((await stay.boundingBox())!.y).toBeLessThan((await leave.boundingBox())!.y);
+    expect((await leave.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole('button', { name: 'Stay' }).click();
     answer = { why: 'payment_in_progress', until: null };
     await page.getByRole('button', { name: 'Leave Ramadan Circle' }).click();

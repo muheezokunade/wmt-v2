@@ -45,7 +45,7 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     expect(sent()).toEqual([]);
     const refetch = vi.spyOn(view.queryClient, 'invalidateQueries');
     await userEvent.click(sheet.getByRole('button', { name: 'Leave Sample Circle' }));
-    expect((await screen.findByText('You’ve left Sample Circle.')).getAttribute('role')).toBe('status');
+    expect((await screen.findByText('You’ve left Sample Circle.')).closest('[role="status"]')).toBeTruthy();
     expect(sent()).toEqual([{ p_space: 's2', p_until: null }]);
     expect(refetch).toHaveBeenCalledWith({ queryKey: mySpacesKey(TEST_USER.id) });
     expect(assign).not.toHaveBeenCalled();
@@ -150,7 +150,7 @@ describe('SPACES-EXIT: which group they are in after a move', () => {
     first.unmount();
 
     const next = renderApp('/you', { spaces: [OTHER] });
-    expect((await screen.findByText(`You’ve left ${WMT.name}.`)).getAttribute('role')).toBe('status');
+    expect((await screen.findByText(`You’ve left ${WMT.name}.`)).closest('[role="status"]')).toBeTruthy();
     next.unmount();
     renderApp('/you', { spaces: [OTHER] });
     expect(await screen.findByRole('heading', { level: 1, name: 'You' })).toBeTruthy();
