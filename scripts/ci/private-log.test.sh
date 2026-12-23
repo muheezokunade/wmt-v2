@@ -32,6 +32,7 @@ cat > "$tmp/bin/supabase" <<'P'
 #!/usr/bin/env bash
 echo 'Connecting to remote database...'
 echo 'Applying migration 20270222310000_unique_names.sql...'
+if [ "${MODE:-}" = order ]; then echo '{"_tag":"Error","error":{"code":"DbPushMissingRemoteError","message":"Found local migration files to be inserted before the last migration on remote database.","suggestion":"Madeupname"}}'; exit 1; fi
 if [ "${MODE:-}" = clean ]; then echo 'NOTICE (00000): Madeupname'; echo 'Finished supabase db push.'; exit 0; fi
 echo '{"_tag":"Error","error":{"code":"DbPushApplyError","message":"ERROR: new row for relation \"k\" violates check constraint \"k\" (SQLSTATE 23514)\nFailing row contains (Madeupname\t).\nAt statement: 1"}}'
 exit 1
@@ -57,6 +58,9 @@ t "supabase: the step still fails, with the same code" "$code" 1
 t "supabase: the Reviewer's key opens the whole error" "$(has "$(opened "$out")" 'Failing row contains (Madeupname')" yes
 out=$(MODE=clean run supabase db push --linked)
 t "supabase: a clean run says so, and holds back notices" "$(has "$out" 'Finished supabase db push')$(has "$out" Madeupname)" yesno
+
+out=$(MODE=order run supabase db push --linked)
+t "supabase: a migration out of order is still explained" "$(has "$out" 'Found local migration files to be inserted before the last migration')$(has "$out" Madeupname)" yesno
 
 out=$(PRIVATE_LOG_RECIPIENT="$tmp/none.pem" run psql url); code=$?
 t "with no certificate it shows no name, and still fails" "$(has "$out" Madeupname)$code" no3

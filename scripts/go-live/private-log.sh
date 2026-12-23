@@ -7,7 +7,8 @@
 #
 #   psql       its results (stdout) show as usual, so a script must still print counts only. Its errors and notices
 #              (stderr) don't: the log gets each error's code and place, "Database error 23514 at move-steps.sql:6".
-#   supabase   shows only which migrations it applies, whether it finished, and each error's code.
+#   supabase   shows only which migrations it applies, whether it finished, each error's code, and its own two fixed
+#              refusals about migrations that are out of order or missing.
 #
 # Everything held back is encrypted to the Reviewer's certificate (ops/oneoff-recipient.pem), as the private one-offs
 # are, and printed as ciphertext. The command's exit code is kept. What this script says itself goes to stderr, so a
@@ -31,7 +32,7 @@ case "$kind" in
     ;;
   supabase)
     "$@" 2>&1 | tee "$held" \
-      | sed -unE 's/^(Applying migration [0-9]+_[A-Za-z0-9_-]+\.sql).*$/\1/p; s/^(Finished supabase db push|Remote database is up to date).*$/\1/p; s/^.*\(SQLSTATE ([0-9A-Z]{5})\).*$/Database error \1/p' >&2
+      | sed -unE 's/^(Applying migration [0-9]+_[A-Za-z0-9_-]+\.sql).*$/\1/p; s/^.*(Finished supabase db push|Remote database is up to date|Found local migration files to be inserted before the last migration on remote database|Remote migration versions not found in local migrations directory).*$/\1/p; s/^.*\(SQLSTATE ([0-9A-Z]{5})\).*$/Database error \1/p' >&2
     code=${PIPESTATUS[0]}
     ;;
   *) echo "private-log.sh runs psql or supabase only." >&2; exit 2 ;;
