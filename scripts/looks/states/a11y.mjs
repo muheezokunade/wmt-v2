@@ -137,7 +137,11 @@ async function rings(page, keep, limit = 45) {
         last = now;
       }
       // A control drawn by another element (a hidden radio inside its label) shows its ring there.
-      const own = el.getBoundingClientRect();
+      // So does one whose ring goes round the whole box it sits in, as "Your post" does.
+      const ringed = (node) => { const c = getComputedStyle(node); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0; };
+      let holder = el;
+      while (holder && holder.id !== 'root' && !ringed(holder)) holder = holder.parentElement;
+      const own = (holder && holder.id !== 'root' ? holder : el).getBoundingClientRect();
       const box = own.width < 4 || Number(getComputedStyle(el).opacity) === 0 ? (el.closest('label') ?? el.parentElement).getBoundingClientRect() : own;
       return { x: box.x, y: box.y, w: box.width, h: box.height, name: (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent || el.id || el.tagName).trim().slice(0, 40), tag: el.tagName.toLowerCase() };
     });

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
 import * as onb from '../../lib/onboarding';
+import * as starter from '../../lib/starterPlan';
 import { myDayKey, type MyDay } from '../../lib/today';
 import * as you from '../../lib/you';
 import { mySpacesKey } from '../../lib/spaces';
@@ -49,6 +50,7 @@ function open(path: string, progress: onb.Onboarding | null, profile: you.Profil
   view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
   view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), RULES);
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+  view.queryClient.setQueryData(['rules-accepted', TEST_SPACE.id, TEST_USER.id], new Date().toISOString());
   return view;
 }
 
@@ -93,7 +95,9 @@ describe('First 10 days (D-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
     expect(onb.saveOnboarding).toHaveBeenCalledWith(TEST_SPACE.id, 5);
-    expect(screen.getByRole('img', { name: 'Step 2 of 3' })).toBeTruthy();
+    // The address changes before React has drawn the next step (the router moves inside a transition), so under CI's
+    // load the dots could still read "Step 1 of 3" here (#793, 23 Dec). Wait for the step's own dots.
+    expect(await screen.findByRole('img', { name: 'Step 2 of 3' })).toBeTruthy();
     // Back goes to about me, and the skipped steps send them on to the covenant.
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/1'));
@@ -204,7 +208,7 @@ describe('First 10 days (D-11)', () => {
     open('/welcome/4', { step: 4, focus: ['career'], blockers: [], completed_at: null });
     const row = await screen.findByRole('button', { name: /One focused work session/ });
     expect(row.textContent).toMatch(/Weekday mornings/);
-    expect(onb.STARTER_PLAN.find((p) => p.key === 'focus')?.goal.actions[0]?.schedule).toBe('weekdays');
+    expect(starter.STARTER_PLAN.find((p) => p.key === 'focus')?.goal.actions[0]?.schedule).toBe('weekdays');
   });
 
   it('step 4 pressed again (after going back) saves no goal twice (audit, 6 Dec)', async () => {
@@ -221,6 +225,7 @@ describe('First 10 days (D-11)', () => {
     open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
     const commit = (await screen.findByRole('button', { name: 'I commit, bi’idhnillah' })) as HTMLButtonElement;
     expect(commit.disabled).toBe(true);
+    expect(screen.getByText('Your first day starts the day after you accept. Until then, nothing counts against you.')).toBeTruthy();
     await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
     await user.click(commit);
     await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
@@ -247,6 +252,14 @@ describe('First 10 days (D-11)', () => {
     const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).not.toContain('first day');
     expect(next.textContent).not.toContain('Nothing is counted');
+  });
+
+  it('RULES-FIRST: who finishes the welcome days after accepting the rules has started already, so nothing says "tomorrow"', async () => {
+    const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    view.queryClient.setQueryData(['rules-accepted', TEST_SPACE.id, TEST_USER.id], new Date(Date.now() - 3 * 86_400_000).toISOString());
+    const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
+    expect(next.textContent).not.toContain('first day');
+    expect(next.textContent).toContain('Within 24 hours: we match you with a family.');
   });
 
   it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {
@@ -305,8 +318,8 @@ describe('First 10 days (D-11)', () => {
   });
 
   it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {
-    expect(onb.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
-    expect(onb.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
-    expect(onb.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
+    expect(starter.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
+    expect(starter.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
+    expect(starter.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
   });
 });
