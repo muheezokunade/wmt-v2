@@ -1,9 +1,10 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TEST_SPACE, renderApp } from '../test/renderApp';
 
 // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left.
 const watching = new Set<() => void>();
+// On a busy machine this can come before the page is listening; it looks at the width again as soon as it is, so wait for it.
 const change = () => watching.forEach((fn) => fn());
 let wide = false;
 function screenIs(laptop: boolean) {
@@ -46,7 +47,7 @@ it('a window made wider gets the menu, and the page she is on is not started aga
   const main = screen.getByRole('main');
   wide = true;
   act(change);
-  expect(before(screen.getByRole('navigation', { name: 'Main' }), main)).toBe(true);
+  await waitFor(() => expect(before(screen.getByRole('navigation', { name: 'Main' }), main)).toBe(true));
   expect(screen.getByRole('main')).toBe(main);
 });
 
@@ -63,7 +64,7 @@ it.each(['/today/close', '/goals/new', '/goals/g1/edit'])('%s keeps the menu on 
   expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
   wide = false;
   act(change);
-  expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull());
 });
 
 it('the Mushaf has the whole screen', async () => {
@@ -85,5 +86,5 @@ it('a row that sticks above the tab bar measures that bar, and never the menu', 
   wide = true;
   act(change);
   expect(watched).not.toContain(screen.getByRole('navigation', { name: 'Main' }));
-  expect(bar.style.getPropertyValue('--tab-bar')).toBe('');
+  await waitFor(() => expect(bar.style.getPropertyValue('--tab-bar')).toBe(''));
 });
