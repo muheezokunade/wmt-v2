@@ -264,10 +264,12 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
 }
 /* LEFT-MENU (M-02): beside the menu the page is wider than its 600px column, and so is its sky. The photo stays in the
-   middle at the column's width, so the city keeps its size and place under the words. On both sides go the photo's own
-   edge colours, at the same heights: the sky, then the dark ground, meeting in a haze about 40px deep at the rooftops. Community's sky has no city,
-   so there the photo itself fills the width. */
-@media (min-width: 1024px) {
+   middle at the column's width, so the city keeps its size and place under the words. Under it, across the whole width, go
+   the photo's own edge colours at the same heights: the sky, then the dark ground, meeting in a haze about 40px deep at the
+   rooftops. The photo fades into them over its last 90px on each side, so no building is cut in half. Community's sky has
+   no city, so there the photo itself fills the width. A new group's page has no menu, but the same wide sky and column.
+   sky.ts reads --look-sky-column: the photo is then 600px wide, however wide the page is. */
+@media (min-width: 720px) {
   html[data-look="dawn"] {
     --look-sky-left: linear-gradient(180deg, #8da8da 0%, #aeb9e3 20%, #bec2e5 30%, #d2cadf 40%, #ebd1d7 50%, #fbd5d3 55%, #fdd6cb 60%, #fed5bb 65%, #fed3ab 70%, #fed9a4 74%, #fee59e 80%, #fee59e 82.8%, #5a4e60 86.8%, #3f364b 90%, #31293a 100%);
     --look-sky-right: linear-gradient(180deg, #8ca8da 0%, #aeb9e3 20%, #bec4e4 30%, #d6cce2 40%, #f5d7db 50%, #fedfd9 55%, #fee7d2 60%, #ffebc9 65%, #feeebb 70%, #fef5b4 74%, #feffb0 80%, #feffb0 82.8%, #5a4e60 86.8%, #40364b 90%, #31293a 100%);
@@ -276,11 +278,50 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
     --look-sky-left: linear-gradient(180deg, #091433 0%, #112149 20%, #1b2d59 30%, #283766 40%, #3b4878 50%, #484e7d 55%, #5a567d 60%, #745f7f 65%, #956a7b 70%, #ae726f 74%, #b3665b 78%, #a05752 82%, #a05752 82.8%, #0b0a10 86.8%, #060710 90%, #030610 100%);
     --look-sky-right: linear-gradient(180deg, #071637 0%, #13234b 20%, #1c2e5c 30%, #2a3969 40%, #3d4a7a 50%, #49527f 55%, #5d5c85 60%, #7c6987 65%, #9f7884 70%, #be8178 74%, #ce7d63 78%, #af6354 82%, #af6354 82.8%, #110f14 86.8%, #040407 90%, #000001 100%);
   }
+}
+@media (min-width: 1024px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:is(:not([data-look-sky="community"], [data-look-sky="family"]), :has([data-sky-end])) #main[data-beside-menu] { --look-sky-column: 1; }
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:is(:not([data-look-sky="community"], [data-look-sky="family"]), :has([data-sky-end])) #main[data-beside-menu]::before {
     --photo: calc(600px * 1672 / 941);
-    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky), var(--look-sky-left), var(--look-sky-right);
-    background-position: top center, top center, bottom center, bottom left, bottom right;
-    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 600px auto, calc(50% + 1px) var(--photo), calc(50% + 1px) var(--photo);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky-left), var(--look-sky-right);
+    background-position: top center, top center, bottom left, bottom right;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), calc(50% + 1px) var(--photo), calc(50% + 1px) var(--photo);
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:is(:not([data-look-sky="community"], [data-look-sky="family"]), :has([data-sky-end])) #main[data-beside-menu]::after {
+    position: absolute; inset: 0 0 auto; z-index: -1; width: 600px; margin-inline: auto; content: ''; pointer-events: none;
+    height: calc(min(100%, var(--look-sky-height)) + var(--look-sky-drop));
+    clip-path: inset(0 0 var(--look-sky-drop) 0);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+    background-position: top center, top center, bottom center;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 600px auto;
+    background-repeat: no-repeat;
+    --melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+    --sides: linear-gradient(90deg, transparent, #000 90px, #000 calc(100% - 90px), transparent);
+    -webkit-mask-image: var(--melt), var(--sides); -webkit-mask-composite: source-in;
+    mask-image: var(--melt), var(--sides); mask-composite: intersect;
+  }
+}
+@media (min-width: 720px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="new-group"] #root:not(:has([data-wmt-app-main])) { --look-sky-column: 1; }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="new-group"] { --look-skyline: calc(.1956 * 600px + 58px); } /* M-10's room for the minaret, under the words */
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="new-group"] #root:not(:has([data-wmt-app-main]))::before {
+    --photo: calc(600px * 1672 / 941);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky-left), var(--look-sky-right);
+    background-position: top center, top center, bottom left, bottom right;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), calc(50% + 1px) var(--photo), calc(50% + 1px) var(--photo);
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="new-group"] #root:not(:has([data-wmt-app-main]))::after {
+    position: absolute; inset: 0 0 auto; z-index: -1; width: 600px; margin-inline: auto; content: ''; pointer-events: none;
+    height: calc(min(100%, var(--look-sky-height)) + var(--look-sky-drop));
+    clip-path: inset(0 0 var(--look-sky-drop) 0);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+    background-position: top center, top center, bottom center;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 600px auto;
+    background-repeat: no-repeat;
+    --melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+    --sides: linear-gradient(90deg, transparent, #000 90px, #000 calc(100% - 90px), transparent);
+    -webkit-mask-image: var(--melt), var(--sides); -webkit-mask-composite: source-in;
+    mask-image: var(--melt), var(--sides); mask-composite: intersect;
   }
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
