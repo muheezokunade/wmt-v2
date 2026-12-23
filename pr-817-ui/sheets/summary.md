@@ -1,4 +1,4 @@
-### Sheets and pop-ups at 390 px on 512a597a.wmt-v2.pages.dev
+### Sheets and pop-ups at 390 px on c1d59e6f.wmt-v2.pages.dev
 
 36 sheets opened, 3 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
 

@@ -1,6 +1,6 @@
 {
-  "base": "https://512a597a.wmt-v2.pages.dev",
-  "at": "2026-12-23T18:03:35.894Z",
+  "base": "https://c1d59e6f.wmt-v2.pages.dev",
+  "at": "2026-12-23T23:45:25.360Z",
   "rows": [
     {
       "who": "member",
@@ -106,12 +106,7 @@
       "look": "dawn",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (pixels): \"of\" 4.25 of 4.5",
-        "contrast (pixels): \"A goal counts as hit at 80% of its target.\" 1.91 of 4.5",
-        "contrast (pixels): \"Question\" 3.85 of 4.5",
-        "contrast (pixels): \"of 3\" 3.87 of 4.5"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dawn",
       "heading": "Month review",
@@ -125,7 +120,7 @@
       "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dawn",
-      "heading": "2026 Wrapped",
+      "heading": "1 of 2 · Your year",
       "file": "member-dawn-goals-wrapped.png"
     },
     {
@@ -569,9 +564,7 @@
       "look": "dusk",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (pixels): \"Missed\" 3.74 of 4.5"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dusk",
       "heading": "Month review",
@@ -585,7 +578,7 @@
       "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dusk",
-      "heading": "2026 Wrapped",
+      "heading": "1 of 2 · Your year",
       "file": "member-dusk-goals-wrapped.png"
     },
     {
@@ -1041,7 +1034,7 @@
       "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "plain",
-      "heading": "2026 Wrapped",
+      "heading": "1 of 2 · Your year",
       "file": "member-plain-goals-wrapped.png"
     },
     {
@@ -1483,9 +1476,7 @@
       "look": "auto",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (pixels): \"Missed\" 3.74 of 4.5"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dusk",
       "heading": "Month review",
@@ -1499,7 +1490,7 @@
       "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dusk",
-      "heading": "2026 Wrapped",
+      "heading": "1 of 2 · Your year",
       "file": "member-auto-goals-wrapped.png"
     },
     {
