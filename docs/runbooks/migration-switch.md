@@ -108,6 +108,19 @@ From a terminal, `move.sql` takes the same values:
 psql "$PRODUCTION_DB_URL" -v step=move -v cutover=2026-12-30 -v families='' -v moved_before=2026-12-29 -v running_on=2026-12-29 -f scripts/migration/move.sql
 ```
 
+### RETURNING: members who come back in January (Muheez, 23 Dec)
+
+Old accounts that were deactivated, moved by a list, before 29 December. They keep their ticks, coins, belt, journal, rants,
+certificates and payments. They bring no family, pair, open item or running goal.
+
+1. Rehearse: **Migration dry run**, `refs` = how many, a colon, then `md5(old user id)` of each with commas. Never a name or an email.
+2. **Go live**, step `returning`, the same `refs`, `apply` off: a practice run on production with every check, then undone. No account is made.
+3. The same with `apply` on: the practice run again, the accounts, then the real one. One failed check undoes all of it.
+
+After it: they can sign in, go through the whole Welcome and set goals. They're paused to 31 December, and no day counts until the
+day after they agree to the rules. ₦5,000 is due on 1 January, with the usual 5 days' grace. No message is sent to anyone.
+The runs of 29 December and 1 January leave them out (`moved_before`), and their old pairs are never made again.
+
 ## Step 4: creating the accounts
 
 `migration.run` finds each member by email in Supabase Auth, so the accounts come first. They are made through the Auth admin API, never by writing `auth.users`:
