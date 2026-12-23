@@ -114,7 +114,7 @@ select is((pg_temp.sub(11)).free_until, (select ends from e), 'and so do the fre
 
 -- The reminder -------------------------------------------------------------------------------------------------------------------
 insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at)
-select pg_temp.sp(), pg_temp.u(0), '0fd00000-0000-4000-8000-0000000000b1', 'trialing', '2027-03-07 23:00+00';
+select pg_temp.sp(), pg_temp.u(0), '0fd00000-0000-4000-8000-0000000000b1', 'trialing', '2027-03-07 22:00+00';  -- 11pm in Lagos, day 10; it's day 8
 select private.trial_payments();
 select is((select body from public.notifications where user_id = pg_temp.u(0) and dedupe_key like 'trial-pay:%'),
   'Pay ₦5,000 from Membership to keep going. You keep your free days: your paid month starts when they end.', 'the reminder says the free days are kept');

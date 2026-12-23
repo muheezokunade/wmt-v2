@@ -167,19 +167,17 @@ function ThisMonth({
   if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
 
   if (!goals?.length) {
+    const planning = win.open && win.month === month;
     return (
       <div data-sky-end="" ref={skyEnd} >
-        <p className={s.empty}>Your month starts with one goal.</p>
-        <ButtonLink to="/goals/new" block>
-          Add a goal
-        </ButtonLink>
-        {win.open && win.month === month && (
-          <div style={{ marginTop: 10 }}>
-            <ButtonLink to="/goals/plan" block variant="secondary">
-              Plan {monthName(month)}
-            </ButtonLink>
-          </div>
-        )}
+        {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
+        {planning ? <p className={s.empty}>Last month&apos;s goals can still carry on. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
+        {planning && <ButtonLink to="/goals/plan" block>Plan {monthName(month)}</ButtonLink>}
+        <div style={planning ? { marginTop: 10 } : undefined}>
+          <ButtonLink to="/goals/new" block variant={planning ? 'secondary' : undefined}>
+            Add a goal
+          </ButtonLink>
+        </div>
       </div>
     );
   }

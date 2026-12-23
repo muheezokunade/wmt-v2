@@ -15,7 +15,7 @@ import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
-import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
+import { justStarted, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
@@ -504,10 +504,10 @@ export function Component() {
   }
   if (data.plan_month) {
     const m = monthName(data.plan_month);
-    cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
+    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
   }
   if (!data.has_goals && !data.rules_first) {
-    cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+    cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
   const quietOne = (familyLive.data?.members ?? []).find((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
@@ -520,7 +520,8 @@ export function Component() {
   }
   // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
   // hour of the last day closing).
-  if (reviewMonth && monthRecap.data && !monthRecap.data.review) {
+  // TEN-DAYS: not in a month someone was here for less than 4 days of: their first day was yesterday.
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !justStarted(monthRecap.data)) {
     const name = monthLabel(reviewMonth).split(' ')[0];
     cards.push({
       id: `month-review:${reviewMonth}`,

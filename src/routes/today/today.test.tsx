@@ -226,8 +226,13 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('link', { name: 'Plan April' }).getAttribute('href')).toBe('/goals/plan');
     view.unmount();
 
+    // GOALS-CARRY: they're already in April as they were, and on the 1st the plan is open until noon.
+    const carried = open(day({ plan_month: '2027-03-01', plan_carried: true }));
+    expect(await screen.findByText('Your goals carry on into March. Change or drop them by noon today.')).toBeTruthy();
+    carried.unmount();
+
     open(day({ has_goals: false, tasks: [] }));
-    expect(await screen.findByText('Set your first goal for March. Its actions start tomorrow.')).toBeTruthy();
+    expect(await screen.findByText('You have no goals for March yet. Add one: its actions start tomorrow.')).toBeTruthy();
     expect(screen.getByText('Add a goal and its daily actions show here.')).toBeTruthy();
   });
 
@@ -239,7 +244,7 @@ describe('Today (D-02)', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
-    expect(await screen.findByText('Your voice note is overdue. Record it to tick again.')).toBeTruthy();
+    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Record it to tick again.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
