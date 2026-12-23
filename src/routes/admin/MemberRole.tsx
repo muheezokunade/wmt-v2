@@ -34,7 +34,7 @@ export function MemberRole({ member: m, spaceId, onChanged }: { member: AdminMem
       <label className={s.label} htmlFor="member-role">Change role (now {ROLE_WORD[m.role]})</label>
       <div className={s.inline}>
         <select id="member-role" className={s.select} value={to} onChange={(e) => { setTo(e.target.value as GivableRole | ''); setNotice(null); }}>
-          <option value="">Choose a role</option>
+          <option value="">Choose</option>
           {GIVABLE.filter((r) => r !== m.role).map((r) => <option key={r} value={r}>{ROLE_WORD[r]}</option>)}
         </select>
         <Button variant="secondary" disabled={!to} onClick={() => { setError(null); setAsking(true); }}>Change</Button>
