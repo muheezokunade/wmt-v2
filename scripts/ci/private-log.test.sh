@@ -92,7 +92,7 @@ Q
 fi
 
 # 3. No way round it. The private one-offs already encrypt everything, so their one line is let through.
-for f in go-live move-me migration-dry-run; do
+for f in go-live move-me migration-dry-run update-rehearsal; do
   bare=$(sed -E 's/^\s*#.*$//' ".github/workflows/$f.yml" | grep -E '\bpsql "' | grep -v 'private-log.sh"\? psql' \
     | grep -vF 'psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT" 2>&1 \')
   t "$f: every psql goes through private-log.sh" "$bare" ""
