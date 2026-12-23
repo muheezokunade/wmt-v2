@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** The first 10 days (D-11, 07 C20; canvas First 10 days 1 to 6). */
 export type Onboarding = { step: number; focus: string[]; blockers: string[]; completed_at: string | null; from_old_app?: boolean };
@@ -20,24 +21,26 @@ export function welcomeProgress(o: Onboarding | null | undefined): { done: numbe
 
 export const onboardingKey = (spaceId: string, userId: string) => ['onboarding', spaceId, userId] as const;
 
+/** The same read for the hook below and for NoSpace, which asks for it as she joins. */
+export const onboardingRead = (spaceId: string, userId: string | null) => ({
+  queryKey: onboardingKey(spaceId, userId ?? 'none'),
+  queryFn: async () => {
+    const { data, error } = await supabase()
+      .from('onboarding')
+      // '*' and not a column list: from_old_app only exists once its migration is on the database,
+      // and a build a migration ahead of the database must still load.
+      .select('*')
+      .eq('space_id', spaceId)
+      .eq('user_id', userId as string)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as Onboarding | null) ?? null;
+  },
+});
+
 /** null: not started yet. */
 export function useOnboarding(spaceId: string, userId: string | null) {
-  return useQuery({
-    queryKey: onboardingKey(spaceId, userId ?? 'none'),
-    enabled: Boolean(userId),
-    queryFn: async () => {
-      const { data, error } = await supabase()
-        .from('onboarding')
-        // '*' and not a column list: from_old_app only exists once its migration is on the database,
-        // and a build a migration ahead of the database must still load.
-        .select('*')
-        .eq('space_id', spaceId)
-        .eq('user_id', userId as string)
-        .maybeSingle();
-      if (error) throw error;
-      return (data as Onboarding | null) ?? null;
-    },
-  });
+  return useQuery({ ...onboardingRead(spaceId, userId), enabled: Boolean(userId) });
 }
 
 export type FamilyConsent = {
@@ -156,6 +159,18 @@ export async function saveAboutMe(userId: string, firstName: string, gender: 'br
   if (error) throw new Error(error.message);
 }
 
+export type FreeName = { /** The name asked for. */ name: string; /** The nearest one nobody has: itself, or "Fatima 2". */ free: string | null };
+/** FREE-NAME: a free name near this one, or near the one on their saved place when none is given. Null when there's no telling, or not within 4 seconds. */
+export async function freeName(name?: string): Promise<FreeName | null> {
+  try {
+    const late = new Promise<null>((give) => { setTimeout(() => give(null), 4000); });
+    const answer = await Promise.race([supabase().rpc('free_name', name === undefined ? {} : { p_name: name }), late]);
+    return !answer || answer.error ? null : (answer.data as FreeName | null);
+  } catch {
+    return null;
+  }
+}
+
 /** "Save and finish later": the app opens normally for the rest of the day; Today keeps a checklist card. */
 const LATER_KEY = 'wmt.onboarding-later';
 export function finishLater(spaceId: string): void {
@@ -185,5 +200,5 @@ const FAILURES: Record<string, string> = {
 export function onboardingMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }

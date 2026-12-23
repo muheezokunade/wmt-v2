@@ -228,7 +228,7 @@ export function Component() {
         <div className={s.newHere}>
           <p className={s.newHereText}>New to WMT?</p>
           <a className={`${s.button} ${s.glassButton}`} href={JOIN_URL}>
-            {join.open ? 'Join WMT 2027' : `Sign-ups open ${joinWhen()}`}
+            {join.closed ? `Sign-ups open ${joinWhen()}` : 'Join WMT 2027'}
           </a>
         </div>
       )}

@@ -59,3 +59,12 @@ it('N-19: a week with nothing tracked says so, and offers no Share', () => {
   expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
 });
+
+it('N-19: a week that closed at 0% is said, and not offered as something to share', () => {
+  render(<MemoryRouter><Story story={{ ...story, days_on_track: 0, average: 0, best_day: null }} back="/today" /></MemoryRouter>);
+  expect(screen.getByText('0% average across your tracked days.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+  cleanup();
+  render(<MemoryRouter><Story story={{ ...story, days_on_track: 0, average: 20 }} back="/today" /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+});

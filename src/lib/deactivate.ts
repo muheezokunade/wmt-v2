@@ -27,17 +27,17 @@ export function useDeactivation(spaceId: string, userId: string) {
 }
 
 /** The groups the signed-in member is deactivated in: asked only when they have no other group to open. */
+export const inactiveSpacesRead = (userId: string | null) => ({
+  queryKey: inactiveSpacesKey(userId ?? 'none'),
+  retry: false,
+  queryFn: async (): Promise<InactiveSpace[]> => {
+    const { data, error } = await supabase().rpc('my_deactivated_spaces');
+    if (error) throw error;
+    return (data ?? []) as InactiveSpace[];
+  },
+});
 export function useInactiveSpaces(userId: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: inactiveSpacesKey(userId ?? 'none'),
-    enabled: enabled && Boolean(userId),
-    retry: false,
-    queryFn: async (): Promise<InactiveSpace[]> => {
-      const { data, error } = await supabase().rpc('my_deactivated_spaces');
-      if (error) throw error;
-      return (data ?? []) as InactiveSpace[];
-    },
-  });
+  return useQuery({ ...inactiveSpacesRead(userId), enabled: enabled && Boolean(userId) });
 }
 
 export async function deactivateMember(spaceId: string, userId: string, reason: string): Promise<void> {

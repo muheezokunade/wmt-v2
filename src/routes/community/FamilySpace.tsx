@@ -29,7 +29,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
-import { useCommunityWrite } from '../../lib/community';
+import { TOO_MANY, tooMany, useCommunityWrite } from '../../lib/community';
 import { FamilyMessages } from './FamilyMessages';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { useUnreadCount } from '../../lib/inbox';
@@ -140,7 +140,7 @@ export function FamilyPanel() {
       setRecording(false);
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {
-      setVoiceError("Couldn't send your voice note. Check your connection and try again.");
+      setVoiceError(tooMany(err) ? TOO_MANY : "Couldn't send your voice note. Check your connection and try again.");
       throw err;
     }
   }
@@ -162,8 +162,8 @@ export function FamilyPanel() {
       await postFamilyMessage(space.id, draft);
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
-    } catch {
-      setChatError("Couldn't send that. Check your connection and try again.");
+    } catch (err) {
+      setChatError(tooMany(err) ? TOO_MANY : "Couldn't send that. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
