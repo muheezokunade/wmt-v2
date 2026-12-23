@@ -73,7 +73,7 @@ function MenuSheet({ member, join }: { member: boolean; join: boolean }) {
 }
 
 export function SiteNav() {
-  const { open: join } = useJoinOpen();
+  const join = !useJoinOpen().closed;
   const [member] = useState(signedInHere);
   return (
     <header className={s.nav}>

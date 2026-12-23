@@ -63,7 +63,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
     void joinNow(true);
   }, [asked, join.known, join.open, joinNow]);
 
-  const open = join.open || busy;
+  const open = !join.closed || busy;
   // #750 UX pass: when her email has no saved place, that is the whole point of the screen, so it opens with it.
   const placeNeeded = failure === 'place_needed';
   return (

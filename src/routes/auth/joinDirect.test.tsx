@@ -23,7 +23,7 @@ const signedOut: auth.AuthState = { status: 'signed-out', user: null };
 let open = true;
 beforeEach(() => {
   open = true;
-  vi.spyOn(joinOpen, 'useJoinOpen').mockImplementation(() => ({ open, known: true }));
+  vi.spyOn(joinOpen, 'useJoinOpen').mockImplementation(() => ({ open, known: true, closed: !open }));
 });
 afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks(); window.localStorage.clear(); window.sessionStorage.clear(); });
 
@@ -49,7 +49,7 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
 
   // FIRST-MINUTES (#27, 23 Dec): she saw the "Join WMT 2027" choice, then "Joining…", then an empty Today, on the way in.
   it('after "Open the app": joining from the first moment, before anyone has said whether sign-ups are open', async () => {
-    vi.mocked(joinOpen.useJoinOpen).mockImplementation(() => ({ open: false, known: false }));
+    vi.mocked(joinOpen.useJoinOpen).mockImplementation(() => ({ open: false, known: false, closed: false }));
     vi.mocked(joinDirect.joinOpenSeason).mockReturnValue(new Promise(() => {}));
     joinDirect.keepJoinIntent();
     renderApp('/today', { spaces: [] });
