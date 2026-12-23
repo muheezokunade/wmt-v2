@@ -374,7 +374,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.queryByText('0%')).toBeNull();
     // SALAH-LOC: the prompt offers "Use my location", or a city.
     expect(screen.getByText('See prayer times on your day')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Use my location' })).toBeTruthy(); // its file comes a moment after the page
     expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
     expect(screen.getByText("You'll be placed within 24 hours. We'll tell you when they're ready.")).toBeTruthy();
     // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
