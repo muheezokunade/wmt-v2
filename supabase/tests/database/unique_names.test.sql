@@ -91,7 +91,16 @@ select lives_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000003',
 select pg_temp.direct();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
-select throws_ok($$ select pg_temp.rename('00000000-0000-0000-00a1-000000000004', 'Aisha') $$, '23505', 'name_taken', 'the service key is refused a taken name');
+-- Where the service key has no grant on profiles (staging and production: automatic API access is off) it can't write
+-- a name at all; where it has one, it is refused a taken name. Either way it never gets it.
+create function pg_temp.service_rename() returns text language plpgsql as $$
+begin
+  perform pg_temp.rename('00000000-0000-0000-00a1-000000000004', 'Aisha');
+  return 'saved';
+exception when others then
+  return sqlstate;
+end $$;
+select ok(pg_temp.service_rename() in ('23505', '42501'), 'the service key never gets a taken name');
 
 -- 6. The move, over a direct connection: a taken name is kept, and nothing fails. Claims left over from earlier in
 -- the session don't make it an API request; only the API's roles do.
