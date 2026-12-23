@@ -52,8 +52,12 @@ it('shows the place by its page and lists bookmarks by surah and verse, never co
   render(<MemoryRouter><QuranPersonal save={async () => undefined} revisionTo="/grow/quran/revision" progress={{
     today: '2026-12-03', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,
     focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0,
-  }} place={{ reader_page: 11, reader_ayah: '2:71', reader_bookmarks: { '2:255': 42, '2:71': 11 } }} /></MemoryRouter>);
-  expect(screen.getByRole('link', { name: 'Continue from page 11' }).getAttribute('href')).toBe('/grow/quran/read');
+  }} place={{ reader_page: 597, reader_ayah: '2:71', reader_bookmarks: { '2:255': 42, '2:71': 11 } }} /></MemoryRouter>);
+  // Where the Mushaf was last open, said apart from the khatm: "2 of 604" beside "Continue from page 597" read as a mistake (Muheez).
+  const open = screen.getByRole('link', { name: 'Open the Mushaf' });
+  expect(open.getAttribute('href')).toBe('/grow/quran/read');
+  expect(document.getElementById(open.getAttribute('aria-describedby') ?? '')?.textContent).toBe('You were last on page 597');
+  expect(screen.queryByText(/Continue from page/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Al-Baqarah, verse 255 · page 42' }).getAttribute('href'))
     .toBe('/grow/quran/read?bookmark=2%3A255');
   expect(screen.queryByText(/\b\d+:\d+\b/)).toBeNull();

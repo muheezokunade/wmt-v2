@@ -227,6 +227,8 @@
 
 /* UX-GROW (Qur'an home): the main button with "Log pages read elsewhere" full width under it. */
 .lead { display: grid; gap: 10px; margin-top: 14px; }
+/* The page the Mushaf was last open at, close under the button it belongs to. */
+.lead .lastPage { margin: -4px 0 2px; font-size: 0.875rem; line-height: 1.25rem; text-align: center; }
 /* The last 7 days as seven dots, today last. */
 .week h2 { margin: 0; font-size: 1rem !important; line-height: 1.375rem; }
 .weekHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -239,7 +241,7 @@
 }
 .dotOn .dotFigure { border: 0; background: var(--teal); color: var(--look-primary-ink, #fff); font-weight: 700; }
 .dotToday .dotFigure { border: 2px solid var(--teal); color: var(--ink); font-weight: 700; }
-.dotOn:last-child, .dotToday { color: var(--ink); font-weight: 700; }
+.dotOn:last-child, .dotToday { color: var(--ink); font-weight: 700; white-space: nowrap; }
 
 
 .icon { width: 18px; height: 18px; flex: none; margin-right: 8px; vertical-align: -3px; }
