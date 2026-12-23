@@ -30,7 +30,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { accessTo, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -85,6 +85,7 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
 
   const m = membership.data;
+  const refetch = membership.refetch;
   // Dec-46: owners and admins never get a trial or a membership fee.
   const exempt = space.role === 'owner' || space.role === 'admin';
   // PLANS-01: switched off (long_plans), this page is exactly as it was.
@@ -184,6 +185,8 @@ export function Component() {
     } catch (e) {
       setError(FAILURE[e instanceof CheckoutError ? e.reason : 'server'] ?? FAILURE.server!);
       setPhase('idle');
+      // Paid in another tab, perhaps: show the page as it now is.
+      void membership.refetch();
       return;
     }
     setPhase('paying');
@@ -191,12 +194,17 @@ export function Component() {
     try {
       outcome = await openPopup(access);
     } catch {
-      setError(FAILURE.popup!);
-      setPhase('idle');
-      return;
+      // Paystack's window also fails when this payment is already paid (another tab, or a transfer that has just landed).
+      if (!['applied', 'already'].includes(await verifyPayment(reference))) {
+        setError(FAILURE.popup!);
+        setPhase('idle');
+        return;
+      }
+      outcome = 'paid';
     }
     if (outcome === 'closed') {
       setPhase('closed');
+      void membership.refetch();
       return;
     }
     setPhase('confirming');
@@ -219,12 +227,29 @@ export function Component() {
     if (phase !== 'slow' || !pending.current) return;
     const { reference } = pending.current;
     const started = Date.now();
+    // Every 30 seconds, since a member can ask 20 times an hour.
     const timer = window.setInterval(() => {
       if (Date.now() - started > 10 * 60_000) { window.clearInterval(timer); return; }
-      void verifyPayment(reference).then(() => membership.refetch());
-    }, 10_000);
+      void verifyPayment(reference).then(() => refetch());
+    }, 30_000);
     return () => window.clearInterval(timer);
-  }, [phase, membership]);
+  }, [phase, refetch]);
+  // PAY-WRONG: a payment from before that hasn't arrived. Ask Paystack as the page opens, then look again every minute
+  // (and ask again every five), so a transfer shows here when it lands.
+  const waiting = canPay && (phase === 'idle' || phase === 'closed') ? m?.waiting ?? null : null;
+  const awaited = waiting?.reference;
+  useEffect(() => {
+    if (!awaited) return;
+    let looks = 0;
+    const look = async () => {
+      if (looks % 5 === 0) await verifyPayment(awaited);
+      looks += 1;
+      void refetch();
+    };
+    void look();
+    const timer = window.setInterval(() => void (looks < 60 ? look() : window.clearInterval(timer)), 60_000);
+    return () => window.clearInterval(timer);
+  }, [awaited, refetch]);
   useEffect(() => {
     const now = membership.data?.subscription;
     if (phase === 'slow' && now?.status === 'active' && now.current_period_end !== (pending.current?.before ?? null)) setPhase('done');
@@ -233,6 +258,9 @@ export function Component() {
   const sub = m?.subscription;
   const underNotice = sub?.status === 'trialing' && Boolean(sub.under_notice);
   const renews = !exempt && !underNotice && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
+  // PAY-WRONG: a card that has expired, or will have by the next payment, is said before it's refused.
+  const expires = m?.card ? cardExpiry(m.card, Math.max(Date.now(), Date.parse(sub?.next_charge_at ?? '') || 0)) : null;
+  const expiry = expires && { month: expires, gone: Boolean(cardExpiry(m!.card!, Date.now())) };
   const notice =
     phase === 'starting'
       ? 'Opening Paystack…'
@@ -243,10 +271,14 @@ export function Component() {
           : phase === 'done'
             ? `Payment received. ${sub?.current_period_end ? `You're paid up to ${paidUpTo(sub.current_period_end)}.` : ''}`
             : phase === 'closed'
-              ? "Payment not finished, so nothing has changed. Pay whenever you're ready."
+              // Not once it has landed: the page then says what they're paid up to.
+              ? canPay ? `Payment not finished. Pay whenever you’re ready. ${SENT_ALREADY}` : null
               : phase === 'slow'
                 ? "Paystack says it's paid. We're still waiting for its confirmation; this page shows it as soon as it arrives."
-                : null;
+                : waiting ? waitingLine(waiting.created_at, timeZone) : null;
+
+  // While a payment may be on its way, that is read before Pay, and Pay is the lighter button (Reviewer, 23 Dec).
+  const unsure = Boolean(notice) && canPay && Boolean(m?.plan && owed) && ['idle', 'closed', 'slow'].includes(phase);
 
   // Never "Not paid yet", "No card" or "No payments" when we couldn't read them.
   if (!exempt && notLoaded(membership)) {
@@ -275,11 +307,12 @@ export function Component() {
             tint="neutral"
             sky
           >
-            {!choosing && canPay && m?.plan && owed && (
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+            {!choosing && canPay && m?.plan && owed && <>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
-            )}
+            </>}
           </Hero>
         </div>
 
@@ -294,7 +327,8 @@ export function Component() {
               {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
               {!isPaymentsConfigured && <p className={s.payOff}>{FAILURE.unavailable}</p>}
@@ -305,7 +339,7 @@ export function Component() {
           <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
-        {notice && (
+        {notice && !unsure && (
           <p className={s.notice} role="status">
             {notice}
           </p>
@@ -346,7 +380,8 @@ export function Component() {
           <p className={s.help}>
             {m?.card?.last4
               ? `${cardName(m.card)}. ${
-                  renews ? sub?.status === 'trialing' ? 'Your membership renews on it after your first payment.' : (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
+                  renews && expiry ? `It ${expiry.gone ? 'expired' : 'expires'} in ${expiry.month}${expiry.gone ? '' : ', before your next payment'}, so a payment on it may not go through. Change it below.`
+                  : renews ? sub?.status === 'trialing' ? 'Your membership renews on it after your first payment.' : (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
                     : 'Your membership renews on it each month.') : "It won't be charged again."}`
               : m ? 'No card saved yet.' : '…'}
           </p>
@@ -374,6 +409,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
+                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin can see this one.</span>}
                     </summary>
                     <dl>
                       {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>

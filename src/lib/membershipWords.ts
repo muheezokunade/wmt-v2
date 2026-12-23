@@ -1,4 +1,4 @@
-import { naira, type Membership, type PaymentRow, type Subscription } from './membership';
+import { naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
 const DAY = 86_400_000;
@@ -62,10 +62,14 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
     }
     case 'past_due':
     case 'blocked': {
-      const was = sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
+      // PAY-WRONG: a card that was tried and refused is named, so it's clear what to change.
+      const old = m.card && cardExpiry(m.card, now);
+      const was = m.refused && m.card?.last4 ? `We couldn’t take your ${due} from your ${cardName(m.card)}${old ? ', which has expired' : ''}.`
+        : sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
         : sub.trial_ends_at ? `Your free trial ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
+      const again = m.refused && !old && sub.next_charge_at && Date.parse(sub.next_charge_at) > now ? ` We’ll try the card again on ${longDate(sub.next_charge_at)}.` : '';
       if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} You can’t tick until you pay. Your history stays safe either way.` };
-      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking. Your history stays safe either way.` };
+      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
     }
     case 'paused':
       return { word: 'PAUSED', line: 'Your membership is paused.' };
@@ -77,6 +81,21 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       return { word: 'NOT ACTIVE', line: '' };
   }
 }
+
+/** PAY-WRONG: "November 2026" when the card has expired by `by`, else null. A card works to the end of its month. */
+export function cardExpiry(card: Card, by: number): string | null {
+  if (!card.exp_month || !card.exp_year || Date.UTC(card.exp_year, card.exp_month, 1) > by) return null;
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(card.exp_year, card.exp_month - 1, 1)));
+}
+
+/** PAY-WRONG: a payment started and not arrived. We can't tell a transfer on its way from a closed window, so it says both. */
+export function waitingLine(createdAt: string, timeZone: string, now = Date.now()): string {
+  const show = (options: Intl.DateTimeFormatOptions, at: number) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(new Date(at));
+  const at = Date.parse(createdAt);
+  const day = { day: 'numeric', month: 'long' } as const;
+  return `You started a payment ${show(day, at) === show(day, now) ? 'today' : 'yesterday'} at ${show({ hour: 'numeric', minute: '2-digit', hour12: true }, at).replace(/\s/g, '')}, and it hasn’t arrived. ${SENT_ALREADY} If you didn’t send it, you can pay now.`;
+}
+export const SENT_ALREADY = 'If you’ve already sent the money, don’t pay again: this page shows it when it arrives.';
 
 /** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
 export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null): string[] {
