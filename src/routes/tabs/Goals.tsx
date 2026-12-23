@@ -192,7 +192,8 @@ function ThisMonth({
         >
           {win.open && (
             <ButtonLink to="/goals/plan" block className={s.heroButton}>
-              Plan {monthName(win.month)}
+              {/* On the 1st the goals here have carried on already: there's nothing left to plan, only to change. */}
+              {win.month === month ? `See my ${monthName(month)} plan` : `Plan ${monthName(win.month)}`}
             </ButtonLink>
           )}
         </Hero>

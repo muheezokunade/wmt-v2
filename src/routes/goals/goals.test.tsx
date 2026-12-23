@@ -119,6 +119,12 @@ describe('Goals tab (D-01)', () => {
     expect(goals.isoDate(goals.reviewOpens(new Date(2027, 1, 10)))).toBe('2027-02-26');
   });
 
+  it('on the morning of the 1st, goals that carried on are there to see, not to plan', async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect((await screen.findByRole('link', { name: 'See my January plan' })).getAttribute('href')).toBe('/goals/plan');
+  });
+
   it('offers Plan February from noon on the last day', async () => {
     vi.setSystemTime(LAST_DAY);
     withGoals('/goals', { [JAN]: [GOAL] });
