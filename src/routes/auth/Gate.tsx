@@ -21,14 +21,15 @@ export function Waiting() {
   return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
 }
 
-/** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
+/** The member asked to delete their account (G-10): nothing else opens. No day is given for the deletion, because the nightly
+ *  job deletes nobody in production until ACCOUNT_DELETION_PRODUCTION is on (docs/runbooks/account-deletion.md). */
 export function AccountDeleting() {
   const navigate = useNavigate();
   return (
     <AuthScreen
-      documentTitle="Account being deleted"
-      title="Your account is being deleted"
-      lead="You asked to delete your WMT account. It and everything in it will be gone within a day."
+      documentTitle="Account closed"
+      title="Your account is closed"
+      lead="You asked us to delete your WMT account. Nobody can open it now, and we'll delete it for good."
       footer={<a href="/contact">Contact WMT</a>}
     >
       <div className={s.actions}>

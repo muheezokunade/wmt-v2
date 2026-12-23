@@ -93,7 +93,7 @@ export const JOIN_DIRECT_WHY: Record<JoinDirectFailure, string> = {
   place_needed: 'First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.',
   removed: 'You can’t rejoin this group. Ask the WMT team if you think this is wrong.',
   deactivated: 'Your membership is on hold. Ask an admin to bring you back.',
-  deletion_requested: 'This account is being deleted, so it can’t join.',
+  deletion_requested: 'You asked us to delete this account, so it can’t join.',
   space_closed: 'This group isn’t open right now.',
   network: 'You seem to be offline. Check your connection and try again.',
   unknown: 'Something went wrong. Try again in a moment.',

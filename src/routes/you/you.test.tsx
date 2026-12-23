@@ -277,6 +277,6 @@ describe('Delete my account (G-10)', () => {
 
   it('keeps an account waiting for deletion out of the app', async () => {
     open('/today', { ...PROFILE, deletion_requested_at: '2026-12-01T10:00:00Z' });
-    expect(await screen.findByText('Your account is being deleted')).toBeTruthy();
+    expect(await screen.findByText('Your account is closed')).toBeTruthy();
   });
 });
