@@ -106,3 +106,4 @@ const queue = [...jobs];
 const line = async () => { for (let job; (job = queue.shift());) await job().catch((e) => ok('ran to the end', false, String(e).slice(0, 400))); };
 await Promise.all(Array.from({ length: Number(process.env.ATONCE ?? 3) }, line));
 console.log(bad ? `${bad} failed` : 'all passed');
+process.exit(bad ? 1 : 0); // A browser left open by a failure would keep it running.

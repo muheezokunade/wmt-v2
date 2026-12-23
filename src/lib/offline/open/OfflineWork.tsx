@@ -71,7 +71,7 @@ export function OfflineWork({ open, keepSending, auth, offline, candidate, opene
       else void client.invalidateQueries();
     }
     setOpened(undefined);
-    void import('./leave').then((m) => m.tidyPhone(open)).catch(() => undefined); // Not in the first download, and not urgent.
+    void import('./leaving').then((m) => m.tidyPhone(open)).catch(() => undefined); // Not in the first download, and not urgent.
   }, [auth.status, signedIn, client, open, setOpened]);
 
   // Signed in, but the first read is slow or can't get out: show the copy meanwhile. The same pass is needed.
