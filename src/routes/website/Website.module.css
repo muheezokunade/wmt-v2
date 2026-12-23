@@ -463,11 +463,6 @@
 .dayScene .intro p { max-width: 38ch; }
 /* P-05: on a phone the moon is out of the picture, rather than cut by the edge and by the card. */
 @media (max-width: 719px) { .dayScene .art img { transform: scale(1.16); } }
-/* P-05: on a wide screen the buttons follow the words, so nothing covers the setting sun. */
-@media (min-width: 760px) and (orientation: landscape) {
-  .opening { grid-template-rows: auto auto 1fr; }
-  .opening .actions { padding-top: 1.75rem; align-content: start; }
-}
 .day {
   align-self: center; justify-self: center; display: flex; align-items: center; gap: 1.25rem; box-sizing: border-box;
   width: min(100% - 2rem, 27rem); margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #ffffff30; border-radius: 14px;
