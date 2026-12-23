@@ -88,7 +88,8 @@ describe('the error screen (Reviewer, 12 Dec)', () => {
     cleanup();
     vi.mocked(askServer).mockResolvedValue('new');
     show(<Gone />);
-    expect(await screen.findByText('A new version of the app is out. Try again to load it.')).toBeTruthy();
+    expect(await screen.findByText('Tap Try again to open the new version.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'WMT has been updated' })).toBeTruthy();
   });
 
   it('every page has it, join and sign-in too', () => {

@@ -52,11 +52,11 @@ export function RouteError() {
   };
   return (
     <PublicPage
-      documentTitle="Something went wrong"
-      title={chunk ? 'Something went wrong' : 'Sorry, something went wrong'}
+      documentTitle={answer === 'new' ? 'WMT has been updated' : 'Something went wrong'}
+      title={answer === 'new' ? 'WMT has been updated' : chunk ? 'Something went wrong' : 'Sorry, something went wrong'}
       lead={
         chunk
-          ? answer === 'new' ? 'A new version of the app is out. Try again to load it.' : 'This page didn’t load. Check your internet and try again.'
+          ? answer === 'new' ? 'Tap Try again to open the new version.' : 'This page didn’t load. Check your internet and try again.'
           : <>Try again. If it keeps happening, <Link className={s.leadLink} to="/contact" onClick={go('/contact')}>tell us</Link>.</>
       }
     >
