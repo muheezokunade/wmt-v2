@@ -360,6 +360,35 @@ describe('SESS-01: signed in until they sign out', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
+  it('Reconnecting asks again every 10 seconds while in view: the first answer lost, the second one opens it', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const wmt = vi.fn(async () => new Response(''));
+    vi.stubGlobal('fetch', wmt);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const view = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    window.sessionStorage.clear();
+    try {
+      renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
+      await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(wmt).not.toHaveBeenCalled();
+      view.mockReturnValue('visible');
+      wmt.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(wmt).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      // Back on this screen, as when the sign-in service is still down: not again within the minute, and then again.
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reload).toHaveBeenCalledTimes(2);
+    } finally { window.sessionStorage.clear(); vi.useRealTimers(); view.mockRestore(); vi.unstubAllGlobals(); }
+  });
+
   // M-01: opened with no connection, the app stayed a blank page.
   it('opened with no connection, says so within a second, and goes on by itself without a reload', async () => {
     const reload = vi.fn();

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { signOut } from '../../lib/auth';
 import { setNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { openAfresh } from '../../lib/reload';
+import { askServer, openAfresh } from '../../lib/reload';
 import { APP_HOST } from '../../lib/spaceHost';
 import s from './AuthScreen.module.css';
 
@@ -98,6 +98,23 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
 /** How long a connection has to hold before the Reconnecting screen tries again by itself. */
 const STEADY_MS = 1500;
 
+/** While the Reconnecting screen is in view, it asks this often whether WMT can be reached. */
+const ASK_EVERY_MS = 10_000;
+/** WMT can answer while the sign-in service still doesn't. Then opening leads back here, so by itself it's once a minute. */
+const OPEN_EVERY_MS = 60_000;
+const OPENED = 'wmt.reconnect-opened';
+async function openByItself() {
+  try {
+    if (Date.now() - Number(window.sessionStorage.getItem(OPENED) ?? 0) < OPEN_EVERY_MS) return;
+  } catch {
+    return; // Nowhere to keep count, so her own tap opens it.
+  }
+  // Asked here, as openAfresh() doesn't ask in the installed app: that one opens with no line, back to this screen.
+  if ((await askServer()) === 'none') return;
+  window.sessionStorage.setItem(OPENED, String(Date.now()));
+  await openAfresh();
+}
+
 /**
  * SESS-01: the member is signed in, but the app couldn't reach Supabase to carry on. It carries on by itself when the
  * connection is back. A reload starts a fresh attempt; the client would otherwise wait a minute after a failed one.
@@ -115,15 +132,17 @@ export function Reconnecting({ carriesOn = false }: { /** The app goes on by its
     setNoLine(true);
   }
   useEffect(() => {
-    if (carriesOn) return undefined;
+    if (carriesOn || leaving) return undefined;
     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
     let held: number | undefined;
-    const back = () => { window.clearTimeout(held); held = window.setTimeout(() => void openAfresh(), STEADY_MS); };
+    const back = () => { window.clearTimeout(held); held = window.setTimeout(() => void openByItself(), STEADY_MS); };
     const gone = () => window.clearTimeout(held);
+    // A phone often says it's online before the line really works, so one try isn't enough: ask while she's looking.
+    const asking = window.setInterval(() => { if (document.visibilityState === 'visible') void openByItself(); }, ASK_EVERY_MS);
     window.addEventListener('online', back);
     window.addEventListener('offline', gone);
-    return () => { gone(); window.removeEventListener('online', back); window.removeEventListener('offline', gone); };
-  }, [carriesOn]);
+    return () => { gone(); window.clearInterval(asking); window.removeEventListener('online', back); window.removeEventListener('offline', gone); };
+  }, [carriesOn, leaving]);
   return (
     <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
       <div className={s.actions}>
