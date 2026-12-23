@@ -14,7 +14,7 @@ import {
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
 import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPlan';
-import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
+import { isNameTaken, NAME_TAKEN, profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
@@ -139,6 +139,8 @@ export function Component() {
   // MAN-01: set when "I've read it, Bismillah" finishes joining here, so it goes on to the family, not to the read-again page.
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // UNIQUE-NAMES: said under the name box, not by the button, and gone once she changes the name.
+  const [nameTaken, setNameTaken] = useState(false);
 
   useEffect(() => {
     if (profile.data) {
@@ -177,7 +179,8 @@ export function Component() {
       }
       if (next) go(next);
     } catch (err) {
-      setError(onboardingMessage(err));
+      if (isNameTaken(err)) setNameTaken(true);
+      else setError(onboardingMessage(err));
     } finally {
       setBusy(false);
     }
@@ -218,7 +221,13 @@ export function Component() {
         <label className={s.label} htmlFor="onb-name">
           What should we call you?
         </label>
-        <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); setNameTaken(false); }}
+          aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
+        {nameTaken && (
+          <p id="onb-name-taken" className={s.error} role="alert">
+            {NAME_TAKEN}
+          </p>
+        )}
         {genderLocked ? (
           <p className={s.joining}>
             {fromOldApp ? 'We have you as a ' : 'You’re joining as a '}<b>{me?.gender === 'brother' ? 'Brother' : 'Sister'}</b>.

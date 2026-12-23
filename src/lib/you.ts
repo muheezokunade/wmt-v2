@@ -51,6 +51,16 @@ export function useProfile(userId: string | null) {
   });
 }
 
+/**
+ * UNIQUE-NAMES (#27, 23 Dec): no two accounts have the same name. The database refuses a taken one with 'name_taken'
+ * (unique_violation, 23505), and says nothing about who has it; nor does the app.
+ */
+export const NAME_TAKEN = 'That name is taken. Please choose another, for example by adding your surname.';
+export function isNameTaken(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  return Boolean(e && (e.message ?? '').includes('name_taken'));
+}
+
 /** Members change only their first name here. Brother/Sister is set by an admin (DEC-33). */
 export async function updateProfile(userId: string, patch: Pick<Profile, 'first_name'>): Promise<void> {
   const { error } = await supabase().from('profiles').update(patch).eq('id', userId);
