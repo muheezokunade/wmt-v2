@@ -43,13 +43,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/dev/you/members?posted');
     await page.getByRole('button', { name: /Tunde/ }).first().click();
-    await expect(page.getByText('42 posts and 17 comments in the last 24 hours.')).toBeVisible();
+    await expect(page.getByText('59 posts and comments in the last 24 hours.')).toBeVisible();
     await page.getByRole('button', { name: 'Deactivate Tunde' }).scrollIntoViewIfNeeded();
     await shot('all-panel');
     await checkScreen(page, testInfo, seen, `hide-all-panel-${look}`, 'Members');
     await page.getByRole('button', { name: 'Hide them all' }).click();
     const name = 'Hide everything Tunde posted in the last 24 hours?';
-    await expect(page.getByRole('dialog', { name }).getByRole('button', { name: 'Hide 42 posts and 17 comments' })).toBeEnabled();
+    await expect(page.getByRole('dialog', { name }).getByRole('button', { name: 'Hide 59 posts and comments' })).toBeEnabled();
     await shot('all-ask');
     await checkScreen(page, testInfo, seen, `hide-all-sheet-${look}`, 'Members');
     await fitsItself(page, name);

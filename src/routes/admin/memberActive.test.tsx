@@ -20,7 +20,7 @@ vi.mock('../../lib/deactivate', async (importOriginal) => {
   return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn(), useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
 });
 
-vi.mock('../../lib/recentPosts', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/recentPosts')>(), useRecentPosts: vi.fn(() => ({ isError: false, data: { posts: 0, comments: 0, sets: [] } })) }));
+vi.mock('../../lib/recentPosts', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/recentPosts')>(), useRecentPosts: vi.fn(() => ({ isError: false, data: { total: 0, sets: [] } })) }));
 
 const base: adminMembers.AdminMember = {
   user_id: 'h', first_name: 'Halimah', gender: 'sister', email: 'h@example.test', role: 'member', membership_status: 'active',

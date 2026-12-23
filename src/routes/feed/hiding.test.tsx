@@ -49,7 +49,7 @@ describe('a post', () => {
     render(<MemoryRouter><FeedView feed={feed([post('1'), post('2', { me: true, hidden: true })])} write={vi.fn()} page={1} onPage={vi.fn()} /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.queryByRole('button', { name: 'Hide post' })).toBeNull();
-    const mine = screen.getByText('An admin has hidden this. Only you can see it.').closest('article')!;
+    const mine = screen.getByText('An admin has hidden this. Other members can’t see it.').closest('article')!;
     expect(mine.textContent).toContain('Post 2');
     expect(within(mine).queryByRole('button')).toBeNull();
   });
@@ -86,14 +86,14 @@ describe('a comment', () => {
     render(page([reply('a', { hidden: true, author: null, body: null }), reply('b', { parent_id: 'a' }), reply('c', { hidden: true, me: true })]));
     expect(screen.queryByRole('button', { name: /^Hide/ })).toBeNull();
     expect(screen.getByText('This comment was hidden.')).toBeTruthy();
-    expect(screen.getByText('An admin has hidden this. Only you can see it.')).toBeTruthy();
+    expect(screen.getByText('An admin has hidden this. Other members can’t see it.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Reply to/ })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: '1 comment' })).toBeTruthy();
   });
 
   it('nobody can write under their own hidden post', () => {
     render(page([], { me: true, hidden: true }));
-    expect(screen.getByText('An admin has hidden this. Only you can see it.')).toBeTruthy();
+    expect(screen.getByText('An admin has hidden this. Other members can’t see it.')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByText(/Yours can be the first/)).toBeNull();
   });
@@ -118,7 +118,7 @@ describe('a family message', () => {
     await user.click(screen.getByRole('button', { name: 'Send report' }));
     expect(onReport).toHaveBeenCalledWith('1', 'Unkind');
     expect(await screen.findByText('Report sent. An admin or moderator will look at it.')).toBeTruthy();
-    expect(screen.getByText('An admin has hidden this. Only you can see it.')).toBeTruthy();
+    expect(screen.getByText('An admin has hidden this. Other members can’t see it.')).toBeTruthy();
   });
 
   it('says so when an admin already looked at their report', async () => {

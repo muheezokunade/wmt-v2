@@ -47,7 +47,7 @@ export function MemberPosts({ member: m, spaceId }: { member: AdminMember; space
       </div>
     ) : null;
   }
-  const words = countWords(d);
+  const words = d.total > 0 ? countWords(d.total) : '';
   if (!words && d.sets.length === 0 && !open) return null;
 
   return (
@@ -55,7 +55,7 @@ export function MemberPosts({ member: m, spaceId }: { member: AdminMember; space
       <div className={s.detailLabel}>POSTS AND COMMENTS</div>
       {d.sets.map((set) => (
         <div key={set.id} className={s.hiddenSet}>
-          <p role="status">{countWords(set)} hidden on {when(set.hidden_at)}.</p>
+          <p role="status">{countWords(set.total)} hidden on {when(set.hidden_at)}.</p>
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => showRecentPosts(spaceId, m.user_id, set.id), 'Couldn’t undo that. Try again.')}>Undo</Button>
         </div>
       ))}
@@ -71,8 +71,8 @@ export function MemberPosts({ member: m, spaceId }: { member: AdminMember; space
       {open && (
         <Sheet title={`Hide everything ${m.first_name ?? 'this member'} posted in the last 24 hours?`} onClose={() => { setOpen(false); setError(null); }} closeLabel="Keep them">
           <ul className={s.effects}>
-            <li>{words ? `That’s ${words}. Nobody else will see ${d.posts + d.comments === 1 ? 'it' : 'them'}.` : 'There’s nothing left to hide.'}</li>
-            <li>{name} still sees what they wrote, marked “An admin has hidden this. Only you can see it.” No message is sent.</li>
+            <li>{words ? `That’s ${words}. Nobody else will see them.` : 'There’s nothing left to hide.'}</li>
+            <li>{name} still sees what they wrote, marked “An admin has hidden this. Other members can’t see it.” No message is sent.</li>
             <li>Messages in their family&apos;s chat stay.</li>
             {m.membership_status === 'active' && <li>{name} can still post. To stop that, deactivate them.</li>}
             <li>You can undo this for 30 days.</li>

@@ -6,24 +6,23 @@
 --     someone who posted nothing. Otherwise "1 post" on a member's page would give away who wrote an anonymous one.
 --   * Undo brings back only what that press hid. Something hidden before it, or shown and hidden again since, stays as it is.
 
--- What there is to hide, and every set that is still hidden. It never says how many were anonymous.
-create function private.flood(p_space uuid,p_user uuid,out posts bigint,out comments bigint)
-language sql stable security definer set search_path = '' as $$
-  select case when a+b>=10 then a else 0 end,case when a+b>=10 then b else 0 end from (select
-    (select count(*) from public.community_posts where space_id=p_space and author_id=p_user and hidden_at is null and created_at>now()-interval '24 hours') as a,
-    (select count(*) from public.community_replies r join public.community_posts p on p.id=r.post_id
-      where p.space_id=p_space and r.author_id=p_user and r.hidden_at is null and r.created_at>now()-interval '24 hours') as b) x
+-- What there is to hide, and every set that is still hidden. One number for posts and comments together, and it never says how
+-- many were anonymous: "1 post and 10 comments" would still point to who wrote the anonymous post.
+create function private.flood(p_space uuid,p_user uuid)
+returns bigint language sql stable security definer set search_path = '' as $$
+  select case when n>=10 then n else 0 end from (select
+    (select count(*) from public.community_posts where space_id=p_space and author_id=p_user and hidden_at is null and created_at>now()-interval '24 hours')
+    +(select count(*) from public.community_replies r join public.community_posts p on p.id=r.post_id
+      where p.space_id=p_space and r.author_id=p_user and r.hidden_at is null and r.created_at>now()-interval '24 hours') as n) x
 $$;
 
 create function public.recent_posts(p_space uuid,p_user uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_flood record;
 begin
   if not private.has_role(p_space,'{owner,admin}') then raise exception 'not_allowed' using errcode='42501'; end if;
-  select * into v_flood from private.flood(p_space,p_user);
-  return jsonb_build_object('posts',v_flood.posts,'comments',v_flood.comments,
+  return jsonb_build_object('total',private.flood(p_space,p_user),
     'sets',coalesce((select jsonb_agg(to_jsonb(x) order by hidden_at desc,id) from (
-      select l.details->>'set' as id,l.created_at as hidden_at,count(p.id) as posts,count(r.id) as comments
+      select l.details->>'set' as id,l.created_at as hidden_at,count(p.id)+count(r.id) as total
       from public.audit_log l
       left join public.community_posts p on l.target_table='community_posts' and p.id=l.target_id and p.author_id=p_user and p.hidden_at=l.created_at
       left join public.community_replies r on l.target_table='community_replies' and r.id=l.target_id and r.author_id=p_user and r.hidden_at=l.created_at
@@ -38,7 +37,7 @@ declare u uuid := private.current_user_id(); v_set uuid := gen_random_uuid();
 begin
   if not private.has_role(p_space,'{owner,admin}') then raise exception 'not_allowed' using errcode='42501'; end if;
   if p_user=u then raise exception 'yourself' using errcode='42501'; end if;
-  if (select posts+comments from private.flood(p_space,p_user))=0 then raise exception 'too_few' using errcode='22023'; end if;
+  if private.flood(p_space,p_user)=0 then raise exception 'too_few' using errcode='22023'; end if;
   with gone as (
     update public.community_posts set hidden_at=now()
       where space_id=p_space and author_id=p_user and hidden_at is null and created_at>now()-interval '24 hours' returning id

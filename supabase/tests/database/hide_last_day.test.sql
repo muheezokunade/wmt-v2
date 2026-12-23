@@ -40,7 +40,7 @@ begin
   set local role authenticated;
 end $$;
 create function pg_temp.recent() returns text language sql as $$
-  select (q ->> 'posts') || ' ' || (q ->> 'comments') || coalesce((select string_agg('; ' || (x ->> 'posts') || ' ' || (x ->> 'comments'), '') from jsonb_array_elements(q -> 'sets') x), '') from public.recent_posts(pg_temp.u(90), pg_temp.u(4)) q $$;
+  select (q ->> 'total') || coalesce((select string_agg('; ' || (x ->> 'total'), '') from jsonb_array_elements(q -> 'sets') x), '') from public.recent_posts(pg_temp.u(90), pg_temp.u(4)) q $$;
 create function pg_temp.set_id() returns uuid language sql as $$ select (public.recent_posts(pg_temp.u(90), pg_temp.u(4)) -> 'sets' -> 0 ->> 'id')::uuid $$;
 grant execute on all functions in schema pg_temp to authenticated;
 -- What is hidden, read past the rules.
@@ -66,26 +66,26 @@ select throws_ok($$ select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(2))
 reset role;
 insert into public.community_posts (id, space_id, author_id, kind, body, anonymous) values (pg_temp.u(50), pg_temp.u(90), pg_temp.u(3), 'rant', 'Who wrote this?', true);
 select pg_temp.be(1);
-select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)), '{"posts": 0, "comments": 0, "sets": []}'::jsonb, 'someone who wrote one anonymous post');
+select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)), '{"total": 0, "sets": []}'::jsonb, 'someone who wrote one anonymous post');
 select is(public.recent_posts(pg_temp.u(90), pg_temp.u(2)), public.recent_posts(pg_temp.u(90), pg_temp.u(3)), 'looks the same as someone who wrote nothing');
 select throws_ok($$ select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(3)) $$, '22023', 'too_few', 'trying to hide it is refused');
 select throws_ok($$ select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(2)) $$, '22023', 'too_few', 'in the same words as for nothing at all');
 reset role;
 insert into public.community_replies (id, post_id, author_id, body) select gen_random_uuid(), pg_temp.u(15), pg_temp.u(3), 'Named ' || n from generate_series(1, 8) n;
 select pg_temp.be(1);
-select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)) - 'sets', '{"posts": 0, "comments": 0}'::jsonb, 'nine still say nothing');
+select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)) - 'sets', '{"total": 0}'::jsonb, 'nine still say nothing');
 reset role;
 insert into public.community_replies (id, post_id, author_id, body) values (gen_random_uuid(), pg_temp.u(15), pg_temp.u(3), 'Named 9');
 select pg_temp.be(1);
-select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)) - 'sets', '{"posts": 1, "comments": 9}'::jsonb, 'ten do');
+select is(public.recent_posts(pg_temp.u(90), pg_temp.u(3)) - 'sets', '{"total": 10}'::jsonb, 'ten do');
 select throws_ok($$ select private.flood(pg_temp.u(90), pg_temp.u(3)) $$, '42501', null, 'and the count behind it can''t be asked directly');
 select pg_temp.be(2);
 
 -- Hide --------------------------------------------------------------------------------------------------------------
-select is(pg_temp.recent(), '3 8', 'an admin is told how many: not the old ones, one already hidden, or another group''s');
+select is(pg_temp.recent(), '11', 'an admin is told how many: not the old ones, one already hidden, or another group''s');
 select lives_ok($$ select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(4)) $$, 'and hides them');
 select is(pg_temp.hidden(), '10 11 12 14 20 24 25 26 27 28 29 30', 'exactly those, and the one from before stays hidden');
-select is(pg_temp.recent(), '0 0; 3 8', 'nothing is left, and the set can be undone');
+select is(pg_temp.recent(), '0; 11', 'nothing is left, and the set can be undone');
 reset role;
 select is((select hidden_at from public.family_posts where id = pg_temp.u(40)), null, 'the family chat is left alone');
 select is((select count(*)::integer from public.community_reports where post_id = pg_temp.u(10) and reviewed_at is null), 0, 'its report is settled');
@@ -101,13 +101,13 @@ reset role;
 -- One was shown and hidden again since, so its time is another.
 update public.community_posts set hidden_at = now() + interval '1 second' where id = pg_temp.u(12);
 select pg_temp.be(1);
-select is(pg_temp.recent(), '0 0; 2 8', 'one hidden again since is no longer part of the set');
+select is(pg_temp.recent(), '0; 10', 'one hidden again since is no longer part of the set');
 create temp table s as select pg_temp.set_id() as id;
 select public.show_recent_posts(pg_temp.u(90), pg_temp.u(5), id) from s;
 select is(pg_temp.hidden(), '10 11 12 14 20 24 25 26 27 28 29 30', 'the set of one person can''t be undone in another''s name');
 select public.show_recent_posts(pg_temp.u(90), pg_temp.u(4), id) from s;
 select is(pg_temp.hidden(), '12 14', 'undo brings back that set and nothing else');
-select is(pg_temp.recent(), '2 8', 'and they can be hidden again');
+select is(pg_temp.recent(), '10', 'and they can be hidden again');
 reset role;
 select is((select string_agg(right(post_id::text, 2), ' ') from public.community_reports where post_id in (pg_temp.u(10), pg_temp.u(11)) and reviewed_at is null), '10', 'the report it settled waits again, and one decided before doesn''t');
 select is((select count(*)::integer from public.audit_log where actor_id = pg_temp.u(1) and action in ('community.post_shown', 'community.comment_shown')), 10, 'undoing is logged too');
@@ -124,7 +124,7 @@ reset role;
 insert into public.community_posts (id, space_id, author_id, kind, body, anonymous) select gen_random_uuid(), pg_temp.u(90), pg_temp.u(4), 'wins', 'Flood ' || n, false from generate_series(1, 300) n;
 select pg_temp.be(2);
 select public.hide_recent_posts(pg_temp.u(90), pg_temp.u(4));
-select matches(pg_temp.recent(), '^0 0; .*302 8', '300 more go in one press');
+select matches(pg_temp.recent(), '^0; .*310', '300 more go in one press');
 select is((select jsonb_array_length(q) from public.hidden_messages(pg_temp.u(90)) q), 50, 'the queue still lists 50');
 select is((select count(*)::integer from jsonb_array_elements(public.hidden_messages(pg_temp.u(90))) x where x ->> 'body' in ('Hidden before', 'Today, for the family')), 2, 'with what was hidden one at a time still on it');
 select is((select string_agg(coalesce(x ->> 'author', '-'), ',') from jsonb_array_elements(public.hidden_messages(pg_temp.u(90))) x where (x ->> 'anonymous')::boolean and x ->> 'author' is not null), null, 'and nobody''s name on an anonymous one');
