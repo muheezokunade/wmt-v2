@@ -74,7 +74,7 @@ insert into public.day_results (space_id, user_id, day, status, tasks_total, tas
 select is(pg_temp.score(pg_temp.page(2, '2027-03-10')), 'missed must 4 5 80', 'exactly 80% with the MUST left: it was the MUST');
 select is(pg_temp.titles(pg_temp.page(2, '2027-03-10'), 'left'), 'Action 1', 'and she reads which');
 select is(pg_temp.titles(pg_temp.page(2, '2027-03-10'), 'done'), 'Action 5, Action 4, Action 3, Action 2', 'what was done is in the order it was ticked');
-select is(pg_temp.page(2, '2027-03-10') #>> '{tasks,0,ticked_at}', '2027-03-10T21:29:00+00:00', 'with the moment they tapped');
+select is((pg_temp.page(2, '2027-03-10') #>> '{tasks,0,ticked_at}')::timestamptz, '2027-03-10T21:29:00+00:00'::timestamptz, 'with the moment they tapped');
 select ok(not (pg_temp.page(2, '2027-03-10') #> '{tasks,0}') ? 'saved_at', 'and nothing about saving, when it was saved then');
 select is(pg_temp.page(2, '2027-03-10') #>> '{owed,kind}', 'reflection_note', 'she still owes the voice note');
 select is((pg_temp.page(2, '2027-03-10') ->> 'lock_at')::timestamptz, '2027-03-10 23:00+00'::timestamptz, 'and when ticking closed');
@@ -82,7 +82,7 @@ select is((pg_temp.page(2, '2027-03-10') ->> 'lock_at')::timestamptz, '2027-03-1
 set local session_replication_role = replica;
 update public.task_days set synced_at = '2027-03-10 22:10+00' where task_id = pg_temp.task(1, 5) and day = '2027-03-10';
 set local session_replication_role = origin;
-select is(pg_temp.page(2, '2027-03-10') #>> '{tasks,0,saved_at}', '2027-03-10T22:10:00+00:00', 'a tick that reached us much later says when');
+select is((pg_temp.page(2, '2027-03-10') #>> '{tasks,0,saved_at}')::timestamptz, '2027-03-10T22:10:00+00:00'::timestamptz, 'a tick that reached us much later says when');
 
 -- The two ways in, and nobody else. ----------------------------------------------------------------
 select is((select count(*)::int from public.audit_log where space_id = pg_temp.sp(1) and action = 'missed_day.opened'), 0, 'reading your own day isn''t written to the audit log');
