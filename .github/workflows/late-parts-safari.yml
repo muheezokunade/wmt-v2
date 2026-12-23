@@ -1,0 +1,42 @@
+name: Late parts in Safari's engine (probe, not for main)
+# #27, Reviewer 23 Dec: after a part's file fails to load, does Safari's engine ask for it again? Only this branch runs it.
+# Everything is inside the runner, with a made-up address for Supabase: no secret, no staging, no production.
+on:
+  push:
+    branches: [c1-late-parts-safari]
+permissions:
+  contents: read
+concurrency:
+  group: late-parts-safari
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - run: npx vite build
+        env: { VITE_LOOKS: 'true', VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_ANON_KEY: 'local-anon' }
+      - run: node scripts/late-parts/probe.mjs webkit
+      - name: The spec itself, on an iPhone's size
+        if: always()
+        run: |
+          cat > pw.safari.config.ts <<'TS'
+          import { defineConfig, devices } from '@playwright/test';
+          import base from './playwright.config';
+          export default defineConfig({ ...base, retries: 0, workers: 2, reporter: [['list']], projects: [{ name: 'iphone', use: { ...devices['iPhone 13'] } }], webServer: { command: 'npx vite preview --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: false } });
+          TS
+          LOOKS_ON=1 npx playwright test -c pw.safari.config.ts e2e/late-parts.spec.ts
