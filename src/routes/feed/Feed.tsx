@@ -5,6 +5,8 @@ import { KindIcon, PostCard } from '../../components/ui/PostCard';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
+  TOO_MANY,
+  tooMany,
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
@@ -55,7 +57,7 @@ export function FeedCard({
         e instanceof Error && e.message === 'day_locked'
           ? 'Today has already locked.'
           : e instanceof Error && e.message === 'already_reviewed' ? 'An admin or moderator has already looked at your report and left it up.'
-            : 'Couldn’t save that. Try again.',
+            : tooMany(e) ? TOO_MANY : 'Couldn’t save that. Try again.',
       );
     } finally {
       setWorking(false);

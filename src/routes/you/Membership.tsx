@@ -409,7 +409,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
-                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin can see this one.</span>}
+                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin will refund this one.</span>}
                     </summary>
                     <dl>
                       {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>

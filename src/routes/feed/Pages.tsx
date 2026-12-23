@@ -10,6 +10,8 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
+  TOO_MANY,
+  tooMany,
   encodePostPhoto,
   useCommunityWrite,
   type CommunityKind,
@@ -151,7 +153,7 @@ export function NewPostView({
           ? 'Join a family before posting to it.'
           : posted.current
             ? 'Your post is up with its first photo, but the others didn’t attach. Tap Attach photos to try again.'
-            : 'Couldn’t post. Try again.',
+            : tooMany(e) ? TOO_MANY : 'Couldn’t post. Try again.',
       );
     } finally {
       setBusy(false);
@@ -362,7 +364,7 @@ export function DetailView({
     box.current?.focus();
   };
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
   const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
   const post = useHiding('post', [detail.post], moderate('post'));
   const comments = useHiding('comment', detail.replies, moderate('comment'));
@@ -371,7 +373,7 @@ export function DetailView({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError(false);
+    setError('');
     try {
       await write('reply_community_post', {
         p_post: detail.post.id,
@@ -382,8 +384,8 @@ export function DetailView({
       setDraft('');
       setParent(null);
       setId(crypto.randomUUID());
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(tooMany(e) ? TOO_MANY : 'Couldn’t send that. Try again.');
     } finally {
       setBusy(false);
     }
@@ -411,7 +413,7 @@ export function DetailView({
               <button type="button" onClick={() => answer(null)}>Cancel</button>
             </div>
           )}
-          {error && <p role="alert">Couldn’t send that. Try again.</p>}
+          {error && <p role="alert">{error}</p>}
           <div className={s.writeRow}>
             <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}

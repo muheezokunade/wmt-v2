@@ -110,6 +110,12 @@ describe('Family space (D-07)', () => {
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
+    // HOURLY-LIMIT: the 61st in an hour is refused, says why, and keeps what was typed.
+    vi.mocked(familySpace.postFamilyMessage).mockRejectedValueOnce(new Error('too_many'));
+    await user.type(screen.getByLabelText('Message to your family'), 'And again');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('That’s a lot in one hour. Try again a little later.')).toBeTruthy();
+    expect((screen.getByLabelText('Message to your family') as HTMLTextAreaElement).value).toBe('And again');
   });
 
   it("opens for the staging owner's shape: three members, a support pair but no buddy (Reviewer, 12 Dec)", async () => {
