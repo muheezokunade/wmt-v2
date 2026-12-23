@@ -15,7 +15,9 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
   const why = whyLine(page);
   return (
     <>
-      <Hero sky tint="today" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%" line={`${page.done} of ${page.total} done`} />
+      <div className={s.top}>
+        <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%" line={`${page.done} of ${page.total} done`} />
+      </div>
       <div className={s.body}>
         {why && <p className={s.why}>{why}</p>}
         {pardoned && <p className={s.since}>{page.undone ? 'An admin undid this since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
@@ -28,11 +30,12 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
                 <ul className={s.list}>{left.map((t, i) => <Line key={i} task={t} page={page} />)}</ul>
               </section>
             )}
-            <section aria-labelledby="done-h">
-              <h2 id="done-h" className={s.h2}>Done · {done.length}</h2>
-              {done.length > 0 ? <ul className={s.list}>{done.map((t, i) => <Line key={i} task={t} page={page} />)}</ul>
-                : <p className={s.quiet}>Nothing was ticked.</p>}
-            </section>
+            {done.length > 0 && (
+              <section aria-labelledby="done-h">
+                <h2 id="done-h" className={s.h2}>Done · {done.length}</h2>
+                <ul className={s.list}>{done.map((t, i) => <Line key={i} task={t} page={page} />)}</ul>
+              </section>
+            )}
           </>
         )}
 

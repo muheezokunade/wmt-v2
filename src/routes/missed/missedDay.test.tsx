@@ -88,7 +88,9 @@ describe('MISSED-DAY-PAGE: my own day', () => {
 
   it('nothing ticked; a day undone or pardoned since; nothing owed any more', async () => {
     const { queryClient } = openMine(page({ status: 'pardoned', undone: true, owed: null, done: 0, pct: 0, tasks: [task('Read the Quran', 'left', { must: true })] }));
-    expect(await screen.findByText('Nothing was ticked.')).toBeTruthy();
+    // Said once: no empty "Done" under it.
+    expect(await screen.findByText('Nothing was ticked before 11:00pm.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Done/ })).toBeNull();
     expect(screen.getByText('An admin undid this since, so it no longer counts as missed.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Record voice note' })).toBeNull();
     act(() => void queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, null), page({ status: 'pardoned', undone: false })));
@@ -209,6 +211,33 @@ describe('MISSED-DAY-PAGE: an owner or admin', () => {
     expect(seen.asked).toEqual([{ p_space: TEST_SPACE.id, p_day: DAY, p_member: 'm1' }]);
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findAllByRole('link', { name: /^See what happened/ })).toHaveLength(2);
+  });
+
+  it('Back brings the same list back: the filter, the place and the row they opened; opened afresh, it starts afresh', async () => {
+    watch(() => ({ data: forAdmin, error: null }));
+    const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const { router } = openQueue();
+    const user = userEvent.setup();
+    const all = () => screen.findByRole('button', { name: /^All 1$/ });
+    await user.click(await all());
+    for (const which of [0, 1]) { // the row's, then the open item's
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(551 + which);
+      await user.click((await screen.findAllByRole('link', { name: /^See what happened/ }))[which]!);
+      await screen.findByText(/is a MUST, and it wasn’t ticked/); // the list has a Back of its own
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect((await all()).getAttribute('aria-pressed')).toBe('true');
+      const links = screen.getAllByRole('link', { name: /^See what happened/ });
+      await waitFor(() => expect(document.activeElement).toBe(links[which]));
+      expect(scrolled).toHaveBeenCalledWith(0, 551 + which);
+      // It stays there: the page title doesn't take focus a moment later, as it does on every other move.
+      await act(() => new Promise((done) => setTimeout(done, 60)));
+      expect(document.activeElement).toBe(links[which]);
+      expect(router.state.location.search).toBe('');
+    }
+    await act(() => router.navigate('/today'));
+    await act(() => router.navigate('/admin/missed-days'));
+    expect((await all()).getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('[data-back-here]')).toBeNull();
   });
 
   it('a member who types the address reads nothing, and nothing is asked', async () => {

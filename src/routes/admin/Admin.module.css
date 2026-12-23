@@ -47,6 +47,8 @@
 @container (min-width: 900px) {
   .split { grid-template-columns: 400px minmax(360px, 1fr); gap: 24px; align-items: start; }
   .split .itemName, .split .itemLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* WHY-MISSED: why the day was missed is read whole, on two lines if it needs them. */
+  .split .groupHead .itemLine { white-space: normal; overflow: visible; }
   /* A sheet opened from the detail is drawn in here too, and its words must wrap. */
   .split [role='dialog'] :is(.itemName, .itemLine) { white-space: normal; overflow: visible; }
   .split .detail { position: sticky; top: 16px; }

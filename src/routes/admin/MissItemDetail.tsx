@@ -43,17 +43,20 @@ function Evidence({ item }: { item: QueueItem }) {
   );
 }
 
+/** `onOpen` is where the list keeps its place; `back` is the one they opened and have come back from. */
+export type SeeDayPlace = { back: boolean; onOpen: () => void };
+
 /** MISSED-DAY-PAGE: to that member's day, whole. Who and which day go with the tap, not in the address. */
-export function SeeDay({ member, name, day }: MemberDay) {
+export function SeeDay({ member, name, day, back, onOpen }: MemberDay & SeeDayPlace) {
   return (
-    <Link className={s.seeDay} relative="path" to="day" state={{ member, name, day } satisfies MemberDay} aria-label={`See what happened: ${name ?? 'a member'}, ${shortDay(day)}`}>
+    <Link className={s.seeDay} relative="path" to="day" state={{ member, name, day } satisfies MemberDay} onClick={onOpen} data-back-here={back || undefined} aria-label={`See what happened: ${name ?? 'a member'}, ${shortDay(day)}`}>
       See what happened
     </Link>
   );
 }
 
 /** One sent item: what it is, what was sent, then Confirm or Ask again. Beside the list on a laptop, its own page on a phone. */
-export function MissItemDetail({ item, why, userId, onDone }: { item: QueueItem; why?: MissedReason | null; userId: string | null; onDone: (notice: string) => void }) {
+export function MissItemDetail({ item, why, see, userId, onDone }: { item: QueueItem; why?: MissedReason | null; see: SeeDayPlace; userId: string | null; onDone: (notice: string) => void }) {
   const space = useSpace();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
@@ -83,7 +86,7 @@ export function MissItemDetail({ item, why, userId, onDone }: { item: QueueItem;
         {KIND[item.kind].toUpperCase()} · {(item.owner.first_name ?? 'A MEMBER').toUpperCase()}
       </div>
       <h2 className={s.detailTitle}>Missed {shortDay(item.day)}{scored(item.pct)}{why ? `: ${WHY[why]}` : ''}</h2>
-      <SeeDay member={item.member_id} name={item.member?.first_name ?? null} day={item.day} />
+      <SeeDay member={item.member_id} name={item.member?.first_name ?? null} day={item.day} {...see} />
       <p className={s.detailLine}>
         Due {formatDateTimeIn(new Date(item.due_at), tz)}, {zoneName(tz)}
         <br />

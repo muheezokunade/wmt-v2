@@ -68,5 +68,17 @@ for (const l of LOOKS) {
     await sound(page);
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page.getByRole('heading', { name: 'Missed days' })).toBeVisible();
+    // Their place is kept: the filter, how far down, and the row they opened. The reason in a row is never cut.
+    await page.getByRole('button', { name: /^All \d/ }).click();
+    const last = page.getByRole('link', { name: /^See what happened/ }).last();
+    const row = page.locator('section', { has: page.getByRole('link', { name: /^See what happened/ }) }).getByText(/^Missed .*: /).first();
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).whiteSpace === 'normal')).toBe(true);
+    await last.scrollIntoViewIfNeeded();
+    const name = (await last.getAttribute('aria-label'))!, at = await page.evaluate(() => window.scrollY);
+    await last.click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('button', { name: /^All \d/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('link', { name, exact: true }).last()).toBeFocused();
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - at)).toBeLessThan(3);
   });
 }
