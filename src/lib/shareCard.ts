@@ -115,7 +115,7 @@ export function monthCard(month: string, r: { onTrack: number; counted: number; 
   const counted = days.filter((d) => onTrack(d.status) || d.status === 'missed').sort((a, b) => (a.day < b.day ? -1 : 1));
   return {
     sky: 'day', label: new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month.slice(0, 7)}-01T12:00:00Z`)).toUpperCase(),
-    value: n(r.onTrack), unit: `/${n(r.counted)}`, line: `${plural(r.onTrack, 'day')} on track out of ${n(r.counted)}.`,
+    value: n(r.onTrack), unit: `/${n(r.counted)}`, line: `${plural(r.onTrack, 'day')} on track.`,
     ...(counted.length && counted.length === r.counted ? { visual: { kind: 'dots' as const, on: counted.map((d) => onTrack(d.status)) } } : {}),
     stats: stats({ value: n(r.perfect), label: `perfect ${plural(r.perfect, 'day')}` }, r.goals > 0 && { value: `${r.hit} of ${r.goals}`, label: 'goals hit' },
       r.counted > 0 && { value: `${percent(r.onTrack, r.counted)}%`, label: 'on track' }),
@@ -129,7 +129,7 @@ export function wrappedCard(w: { year: number; onTrack: number; counted: number;
     return { letter: 'JFMAMJJASOND'[i]!, pct: percent(mine.filter((d) => onTrack(d.status)).length, mine.length) };
   });
   return {
-    sky: 'dusk', label: `MY ${w.year} WRAPPED`, value: n(w.onTrack), line: `${plural(w.onTrack, 'day')} on track out of ${n(w.counted)}.`,
+    sky: 'dusk', label: `MY ${w.year} WRAPPED`, value: n(w.onTrack), unit: `/${n(w.counted)}`, line: `${plural(w.onTrack, 'day')} on track.`,
     ...(months.some((m) => m.pct > 0) ? { visual: { kind: 'bars' as const, values: months } } : {}),
     stats: stats({ value: n(w.bestStreak), label: 'longest run' }, { value: n(w.perfect), label: `perfect ${plural(w.perfect, 'day')}` }, w.belt && { value: w.belt, label: 'belt' }),
   };
@@ -149,7 +149,7 @@ export function yearGoalsCard(year: number, goals: { title: string; pillar: Pill
 
 export function inviteCard(code: string, me: { streak?: number; belt?: string; family?: string } = {}): ShareCard {
   return {
-    sky: 'sunrise', label: 'JOIN ME ON WMT', title: 'Move with me.', titleSize: 150, sub: 'A faith-centred accountability community for Muslims.',
+    sky: 'sunrise', label: 'JOIN ME ON WMT', title: 'Move with me.', titleSize: 138, sub: 'A faith-centred accountability community for Muslims.',
     visual: { kind: 'code', label: 'MY INVITE CODE', code },
     stats: stats(me.streak && { value: n(me.streak), label: 'day streak' }, me.belt && { value: me.belt, label: 'belt' }, me.family && { value: me.family, label: 'family' }),
   };
@@ -209,7 +209,6 @@ export function manifestoCard(): ShareCard {
   return { sky: 'dusk', community: true, label: 'THE WMT MANIFESTO', title: 'We move tomorrow, but we act today.', titleSize: 112, visual: { kind: 'lines', lines: MANIFESTO_LINES } };
 }
 
-export const STREAK_MILESTONES = [7, 30, 100, 365];
 
 /** Whether this device's share sheet takes pictures. Where it doesn't, as on most computers, the card is saved. */
 export function canShareImages(): boolean {

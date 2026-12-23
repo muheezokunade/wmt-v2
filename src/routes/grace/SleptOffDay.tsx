@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, ButtonLink, ScreenSkeleton, SubHeader, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { graceKey } from '../../lib/grace';
@@ -103,7 +103,7 @@ export function Component() {
               <span className={`${s.box} ${t.done ? s.boxOn : ''}`} aria-hidden="true" />
               <span className={s.rowText}>
                 <span className={s.rowTitle}>{t.title}</span>
-                {t.must && <span className={s.rowSub}>MUST</span>}
+                {t.must && <span className={s.rowSub}><Tag kind="must" /></span>}
               </span>
             </button>
           ))}

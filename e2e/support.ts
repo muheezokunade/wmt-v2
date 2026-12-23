@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /** The staging test member's session, written by e2e/setup-member.mjs (never committed). */
 export const SESSION_FILE = 'e2e/.auth/session.json';
@@ -19,6 +19,22 @@ export async function signIn(page: Page, sessionFile: string = SESSION_FILE): Pr
     },
     [session, until] as const,
   );
+}
+
+const doneLine = (page: Page) => page.getByRole('button', { name: /^\d+ done\b/ });
+/** Today folds ticked actions into one line, "1 done · Asr". Opens it, so a ticked action can be found. */
+export async function showDone(page: Page): Promise<void> {
+  await expect(doneLine(page)).toBeVisible();
+  if ((await doneLine(page).getAttribute('aria-expanded')) !== 'true') await doneLine(page).click();
+}
+
+/** Waits for Today, brings `action` into view if it's already ticked, and says whether it can be ticked now (not after 11pm Lagos). */
+export async function canTick(page: Page, action: Locator): Promise<boolean> {
+  const closed = page.getByRole('region', { name: 'How today closed' });
+  await expect(action.or(doneLine(page)).or(closed).first()).toBeVisible();
+  if (await closed.isVisible()) return false;
+  if (!(await action.isVisible())) await showDone(page);
+  return !(await action.isDisabled());
 }
 
 /**

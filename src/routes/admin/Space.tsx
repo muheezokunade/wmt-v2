@@ -30,7 +30,7 @@ export function Component() {
       <div className={s.body}>
         {note && <p className={s.empty}>{note}</p>}
         {!note && (open.isError || settings.isError) && !settings.data && (
-          <div role="alert"><p className={s.empty}>Couldn’t load your settings. Check your connection.</p><Button onClick={() => { void open.refetch(); void settings.refetch(); }}>Try again</Button></div>
+          <div role="alert"><p className={s.empty}>We couldn’t load your settings. Check your connection and try again.</p><Button onClick={() => { void open.refetch(); void settings.refetch(); }}>Try again</Button></div>
         )}
         {!note && !open.isError && !settings.isError && !settings.data && <ScreenSkeleton label="Loading your settings" hero={false} rows={6} />}
         {!note && settings.data && <Page key={space.id} space={space.id} data={settings.data} />}

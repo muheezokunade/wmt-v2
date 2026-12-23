@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ButtonLink, SubHeader } from '../../components/ui';
-import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
+import { useQuran, useQuranCircle, writeQuran, type QuranWrite, readingWeeksKey } from '../../lib/quran';
 import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
@@ -33,6 +33,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     const data = await writeQuran(action, SPACE_ACTIONS.has(action) ? { ...args, p_space: quran.space } : args);
     await Promise.all([
       client.invalidateQueries({ queryKey: ['quran', quran.space, quran.user] }),
+      client.invalidateQueries({ queryKey: readingWeeksKey(quran.space, quran.user) }),
       client.invalidateQueries({ queryKey: ['quran-circle', circle?.id, quran.user] }),
       // Today's pages can finish a khatm.
       client.invalidateQueries({ queryKey: shareCardsKey(quran.space, quran.user ?? null) }),
@@ -71,9 +72,10 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
 
   return (
     <div className={s.body}>
-      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm} />
-      <section className={`${s.block} ${s.lookCircle}`}>
-        <h2>Qur’an Circle</h2>
+      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
+        logs={quran.data.logs} space={quran.space} user={quran.user} />
+      <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+      <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
         {circle && !browse ? <>
           {notLoaded(details) && <LoadError what="this circle" reads={[details]} />}
           {details.isPending && <p role="status">Loading the circle…</p>}

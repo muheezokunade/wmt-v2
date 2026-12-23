@@ -112,7 +112,7 @@ const skyRoutes: Record<string, string> = {
 /** The same skies for the /dev sample pages, in previews only. */
 function devSkyRoutes(): Record<string, string> {
   return {
-    '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
+    '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community', '/dev/community/voices': 'community', '/dev/seasons': 'community',
     '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
     '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
     '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
