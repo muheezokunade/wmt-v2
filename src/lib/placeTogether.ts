@@ -13,6 +13,13 @@ export const waiting = (members: FamilyMember[], who: Who) => members
 /** The next ones waiting, up to `room`. The people who run the group are left for the admin to choose. */
 export const nextOnes = (members: FamilyMember[], who: Who, room: number) => waiting(members, who).filter((m) => !m.runs).slice(0, room).map((m) => m.userId);
 
+/** "7 sisters and 3 brothers", when both are chosen: families are often kept to one, and Everyone is what the list opens on. */
+export function mixed(members: FamilyMember[]): string | null {
+  const count = (g: 'sister' | 'brother') => { const n = members.filter((m) => m.gender === g).length; return n ? `${n} ${g}${n === 1 ? '' : 's'}` : null; };
+  const [sisters, brothers] = [count('sister'), count('brother')];
+  return sisters && brothers ? `${sisters} and ${brothers}` : null;
+}
+
 /** Buddies for everyone in the family without one: sisters with sisters, brothers with brothers. Only a suggestion. */
 export function suggestPairs(family: Family): { pairs: Array<[FamilyMember, FamilyMember]>; left: FamilyMember[] } {
   const free = waiting(family.members, 'all').filter((m) => !buddyOf(family, m.userId));
@@ -48,8 +55,8 @@ export async function placeTogether(familyId: string, userIds: string[], onStep:
 }
 
 /**
- * The pairs the admin saw and said yes to. `now` is the family read again a moment before: set_buddy_pair ends the pair
- * someone already has, so a pair another admin has made since is left as it is, never replaced.
+ * The pairs the admin saw and said yes to. `now` is the family read again a moment before, so a pair another admin has made
+ * since isn't even asked for. One made after that is refused by set_buddy_pair (pair_changed). Either way it's left alone.
  */
 export async function pairTogether(now: Family, pairs: Array<[string, string]>, onStep: (n: number) => void): Promise<Outcome> {
   const out: Outcome = { done: 0, taken: 0, problem: null };
@@ -57,9 +64,10 @@ export async function pairTogether(now: Family, pairs: Array<[string, string]>, 
     if (buddyOf(now, one) || buddyOf(now, two)) { out.taken += 1; continue; }
     onStep(i + 1);
     try {
-      await setBuddyPair(now.id, one, two, 'buddy');
+      await setBuddyPair(now.id, one, two, 'buddy', []);
       out.done += 1;
     } catch (err) {
+      if (says(err, 'pair_changed')) { out.taken += 1; continue; }
       out.problem = familyMessage(err);
       break;
     }

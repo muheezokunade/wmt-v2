@@ -135,6 +135,7 @@ const FAILURES: Record<string, string> = {
   same_person: 'Pick two different members.',
   family_not_found: 'That family is no longer there.',
   reason_needed: 'Say why, in a few words. It goes in the audit log.',
+  pair_changed: 'Someone has changed their buddies since you opened this. Look at what it says now, then pair them if you still want to.',
   already_in_that_family: "They're already in that family.",
 };
 
@@ -158,5 +159,8 @@ export const removeFamilyMember = (familyId: string, userId: string) => rpc('rem
 /** DEC-33: only owners and admins change Brother/Sister; a buddy pair it would make mixed ends. */
 export const setMemberGender = (spaceId: string, userId: string, gender: 'brother' | 'sister') =>
   rpc('set_member_gender', { p_space: spaceId, p_user: userId, p_gender: gender });
-export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support' = 'buddy') =>
-  rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind });
+/** The buddy pairs these two have now, as this page knows them: a new pair ends them. */
+export const pairsEnded = (family: Family, ...ids: string[]) => family.pairs.filter((p) => p.kind === 'buddy' && (ids.includes(p.a) || ids.includes(p.b))).map((p) => p.id);
+/** `ends`: the pairs the admin was told this one ends. Any other pair they have is never ended: it's refused (pair_changed). */
+export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support', ends: string[]) =>
+  rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind, p_ends: ends });

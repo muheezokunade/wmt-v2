@@ -52,6 +52,8 @@ export function Component() {
       await queryClient.invalidateQueries({ queryKey: ['my-family'] });
       return null;
     } catch (err) {
+      // Another admin was here first: show what they did, so the message's "what it says now" is true.
+      if (err instanceof Error && err.message.includes('pair_changed')) await queryClient.invalidateQueries({ queryKey: ['families-admin'] });
       return familyMessage(err);
     } finally {
       setBusy(false);
@@ -189,7 +191,7 @@ function FamilyCard({
       )}
       {sheet === 'pair' && (
         <PairSheet family={family} busy={busy} onClose={() => setSheet(null)}
-          onPair={(one, two, kind) => attempt(() => setBuddyPair(family.id, one, two, kind))} />
+          onPair={(one, two, kind, ends) => attempt(() => setBuddyPair(family.id, one, two, kind, ends))} />
       )}
     </section>
   );
