@@ -7,7 +7,8 @@ import { myDayKey, type MyDay } from '../../today';
 import { profileKey, type Profile } from '../../you';
 import { useOfflineNow } from './context';
 import { saveCopies } from './copy';
-import { OfflineOpen, SLOW_OPEN_MS, STORE_WAIT_MS } from './OfflineOpen';
+import { OfflineOpen, STORE_WAIT_MS } from './OfflineOpen';
+import { SLOW_OPEN_MS } from './OfflineWork';
 import { OPEN_DAYS, acceptSignIn, endPass } from './pass';
 import { standIn, type StandIn } from './standIn';
 

@@ -9,11 +9,23 @@ import { screenPreload } from './scripts/build/screenPreload';
 // TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
 const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
 
+// OFFLINE: the same for passkeys and crypto wallets inside the sign-in library (4 KB of what Today loads first), which this
+// app has no button for. Only with offline on: with it off, the sign-in code is byte for byte what it was.
+const unusedSignIn = {
+  name: 'wmt-unused-sign-in',
+  enforce: 'pre' as const,
+  resolveId(source: string, importer?: string) {
+    if (process.env.VITE_OFFLINE !== 'true' || !importer?.includes('/@supabase/auth-js/')) return null;
+    return /^\.\/lib\/(?:webauthn|web3\/ethereum)$/.test(source) ? fileURLToPath(new URL('./src/lib/signInUnused.ts', import.meta.url)) : null;
+  },
+};
+
 let looksEnabled = false;
 let buildEnv: Record<string, string | undefined> = {};
 
 export default defineConfig({
   plugins: [
+    unusedSignIn,
     react(),
     {
       name: 'wmt-looks-flag',

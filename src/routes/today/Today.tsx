@@ -244,6 +244,7 @@ export function Component() {
   // OFFLINE-1: with it on, the ticks are in the phone's store, and it sends them (null with it off).
   const phone = usePhoneTicks(space.id, userId, data?.day ?? null, query.dataUpdatedAt, (reasons) => void sayRefused(reasons));
   const phoneFlush = phone?.flush;
+  // With offline on, ticks.ts (the queue before the store) is never reached, and each `offlineOn` below lets the build leave it out.
 
   // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
   // next day read, and stop a read that started before it, which would bring the old copy back.
@@ -259,7 +260,7 @@ export function Component() {
   const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
-    if (phoneFlush) return phoneFlush();
+    if (offlineOn) return phoneFlush?.();
     flushing.current += 1;
     // TWO-TABS: ticks shown here that another copy of the app has taken off the list since. If the phone had this copy
     // asleep, it may not have been told.
@@ -274,7 +275,7 @@ export function Component() {
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.
   useEffect(() => {
-    if (!userId) return undefined;
+    if (offlineOn || !userId) return undefined; // The store tells every copy of the app itself.
     return onTicksElsewhere(userId, (gone) => {
       void (async () => {
         for (const tick of gone.sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) await keepShown(tick);
@@ -301,7 +302,7 @@ export function Component() {
   // (every minute): that read got through, so this may too. Nothing is sent when nothing waits.
   const dayReadAt = query.dataUpdatedAt;
   useEffect(() => {
-    if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
+    if (!offlineOn && dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
   }, [dayReadAt, flush, userId]);
 
   useEffect(() => {
@@ -320,13 +321,13 @@ export function Component() {
     }
   }, [data, locked, lockAt, now, refresh]);
 
-  const pending = phone?.pending ?? (data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>());
+  const pending = phone?.pending ?? (!offlineOn && data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>());
   useEffect(() => {
     shownPending.current = new Map([...pending.keys()].map((id) => [id, data?.day ?? '']));
   });
   // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
   // for an update: that would lose them.
-  const unsaved = phone?.unsaved ?? (data && userId ? unsavedFor(userId, data.day) : new Set<string>());
+  const unsaved = phone?.unsaved ?? (!offlineOn && data && userId ? unsavedFor(userId, data.day) : new Set<string>());
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
@@ -402,7 +403,7 @@ export function Component() {
   function tick(taskId: string, isDone: boolean) {
     if (!userId || !data || locked || blocked) return;
     setNotice(null);
-    if (phone) return phone.tick(taskId, !isDone);
+    if (offlineOn) return phone?.tick(taskId, !isDone);
     queueTick({ userId, taskId, day: data.day, done: !isDone });
     setVersion((v) => v + 1);
     void flush();
