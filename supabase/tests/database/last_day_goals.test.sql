@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(19);
+select plan(24);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('1da40000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '1da40000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -116,5 +116,39 @@ drop trigger fail_for_1 on public.goals;
 select pg_temp.at('2027-04-30 11:35+00');
 select pg_temp.job();
 select is(pg_temp.asked(1, '2027-05-01'), 'Read 5 pages, Read tafsir', 'and once the error is gone, the next run copies theirs');
+
+-- An action whose removal an admin approves on the month's last day stays gone in the new month (Claude 6). 2 leaves it to
+-- the noon copy, 3 keeps the goal by hand, and 5's removal is approved after the copy. 6's action ends on the last day with
+-- no request at all, as every member moved from the old app has it: it carries on.
+select pg_temp.at('2027-05-31 08:00+00');
+update public.goals set created_at = '2027-05-02' where space_id = pg_temp.s();
+update public.tasks set created_at = '2027-05-02' where space_id = pg_temp.s();
+insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, effective_from, created_at)
+select space_id, owner_id, id, 'Remove this', 'daily', 'any_time', '2027-05-02', '2027-05-02' from public.goals
+ where month = '2027-05-01' and dropped_from is null and owner_id in (pg_temp.u(2), pg_temp.u(3), pg_temp.u(5));
+update public.tasks set effective_to = '2027-05-31' where owner_id = pg_temp.u(6) and effective_from >= '2027-05-01';
+create function pg_temp.remove(n int) returns text language plpgsql as $$
+declare v uuid;
+begin
+  insert into public.action_requests (space_id, user_id, series_id, kind, before, reason)
+  select t.space_id, t.owner_id, t.series_id, 'delete', private.action_snapshot(t), 'I no longer need this one.'
+    from public.tasks t where t.owner_id = pg_temp.u(n) and t.title = 'Remove this' and t.effective_from < '2027-06-01' returning id into v;
+  return pg_temp.as_user(7, format('select public.decide_action_request(%L, true)::text', v));
+end $$;
+select pg_temp.remove(2);
+select pg_temp.remove(3);
+select is((select string_agg(distinct effective_to::text, ',') from public.tasks where title = 'Remove this' and owner_id in (pg_temp.u(2), pg_temp.u(3))), '2027-05-31', 'a removal approved on the 31st ends the action that day');
+select pg_temp.at('2027-05-31 11:05+00');
+select pg_temp.as_user(3, format('select public.confirm_month_plan(%L, %L, %L)::text', pg_temp.s(), '2027-06-01',
+  (select jsonb_build_array(jsonb_build_object('goal_id', id, 'decision', 'keep')) from public.goals where owner_id = pg_temp.u(3) and month = '2027-05-01' and dropped_from is null)));
+select is(pg_temp.asked(3, '2027-06-01'), 'Call my mother', 'kept by hand: the removed action stays gone');
+select pg_temp.at('2027-05-31 11:20+00');
+select pg_temp.job();
+select is(pg_temp.asked(2, '2027-06-01'), 'Walk outside', 'carried on: the removed action stays gone');
+select is(pg_temp.asked(6, '2027-06-01'), 'New version', 'an action that ends on the 31st with no removal carries on');
+select pg_temp.at('2027-05-31 15:00+00');
+select pg_temp.remove(5);
+select pg_temp.job();
+select is(pg_temp.asked(5, '2027-06-01'), 'Quick action', 'a removal approved after the copy: gone from June too');
 select * from finish();
 rollback;
