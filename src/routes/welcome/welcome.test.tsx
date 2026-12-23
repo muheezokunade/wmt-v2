@@ -166,6 +166,20 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
   });
 
+  it('FREE-NAME: somebody takes the free one first: the next is made from the name typed, not "Fatima 2 2"', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' }).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 3' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 3”' }));
+    expect(onb.freeName).toHaveBeenLastCalledWith('Fatima');
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Fatima 3', null, false));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
   it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
     const user = userEvent.setup();
     vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
