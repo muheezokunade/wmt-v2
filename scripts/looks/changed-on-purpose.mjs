@@ -199,9 +199,9 @@ AGREED.push(
 );
 
 AGREED.push(
-  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. Put the pull request's number
-    // in place of 8888 when it opens.
-    pr: 8888, admin: [],
+  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. #802.
+    // (Muheez's yes: 23 Dec.)
+    pr: 802, admin: [],
     states: ['photo: donation proof chosen', 'long text: family and thread', 'long text: month recap', 'early exit: cancelled',
       'recap: month recap', 'recap: month so far', 'recap: month recap, review filled', 'recap: month recap, couldn’t save',
       'recap: year Wrapped', 'recap: year Wrapped, big numbers', '820 offline and errors: bail-out refused', '1440 offline and errors: bail-out refused'],
@@ -212,6 +212,7 @@ AGREED.push(
       'grace-pause', 'grace-pause-some', 'grace-paused', 'you-move', 'you-move-error', 'you-move-queued', 'you-move-kept', 'you-report', 'you-report-error',
       '390 admin-member-open', '1440 admin-member-open', '820 terms-excluded', '1440 terms-excluded', '820 public-excluded', '1440 public-excluded', // shorter lines on wide screens
       '1440 admin-members', '1440 admin-members-none', // more room between two rows of chips
+      'member-today', // a missed day further back than yesterday is named
       'member-week', 'member-goals-archive', 'member-goals-new', 'member-goals-review', 'member-goals-wrapped', 'member-money-budget', 'member-money-plan',
       'member-membership', 'member-missed-note', 'member-pause',
       ...[1, 2, 3, 4, 5, 6].map((step) => `member-welcome-${step}`)],
