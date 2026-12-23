@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
+import { wentWrong } from './wentWrong';
 
 /** Missed-day items (D-05, 07 C5): what a missed day asks of the member and of their buddy. */
 export type MissKind = 'reflection_note' | 'buddy_note' | 'donation';
@@ -136,7 +137,7 @@ const FAILURES: Record<string, string> = {
 export function missMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;

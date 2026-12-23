@@ -16,6 +16,7 @@ import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
 import { isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
+import { wentWrong } from '../../lib/wentWrong';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
@@ -111,8 +112,8 @@ export function Component() {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       if (done) setNote(name, { text: done });
-    } catch {
-      setNote(name, { text: 'Something went wrong on our side. Please try again.', bad: true });
+    } catch (err) {
+      setNote(name, { text: wentWrong(err), bad: true });
     } finally {
       setBusy(null);
     }
@@ -224,7 +225,7 @@ export function Component() {
       setNote('zone', { bad: true,
         text: message.includes('too_soon') && nextChange
           ? `You changed your time zone less than 30 days ago. You can change it again from ${shortDate(nextChange)}.`
-          : 'Something went wrong on our side. Please try again.',
+          : wentWrong(err),
       });
     } finally {
       setBusy(null);

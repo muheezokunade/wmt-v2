@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** Leave and grace (D-06, 07 C6): leave days, pardons, comeback mode, pause, support plan. */
 
@@ -105,5 +106,5 @@ const FAILURES: Record<string, string> = {
 export function graceMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }
