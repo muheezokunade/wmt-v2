@@ -18,7 +18,7 @@ export function HelpButton({ about, children }: { about: string; children: React
         </svg>
       </button>
       {open && (
-        <Sheet title={about} onClose={() => setOpen(false)}>
+        <Sheet title={about.charAt(0).toUpperCase() + about.slice(1)} onClose={() => setOpen(false)}>
           {children}
         </Sheet>
       )}
