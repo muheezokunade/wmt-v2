@@ -15,16 +15,20 @@ for (const look of ['dawn', 'dusk'] as const) {
       test.skip((await page.locator('html').getAttribute('data-look')) !== look, 'this build has Looks off (VITE_LOOKS)');
       await expect(page.locator('[data-sky-end]').first()).toBeAttached();
       await page.waitForTimeout(500); // the sky is measured once the first section has drawn
-      // Only the sky and the page: everything on top is hidden.
-      const edge = await page.evaluate(() => {
+      // Only the sky and the page: everything on top is hidden. Beside a second column the sky is in its panel (data-sky-panel).
+      const { edge, middle } = await page.evaluate(() => {
         const main = document.querySelector<HTMLElement>('[data-wmt-app-main]')!;
+        const inPanel = getComputedStyle(main, '::before').content === 'none';
+        const holder = inPanel ? main.querySelector<HTMLElement>('[data-sky-panel]')! : main;
         main.querySelectorAll<HTMLElement>('*').forEach((el) => { el.style.visibility = 'hidden'; });
-        const sky = getComputedStyle(main, '::before');
+        if (inPanel) holder.style.visibility = 'visible';
+        const sky = getComputedStyle(holder, '::before');
         const cut = parseFloat(/inset\(0px 0px ([\d.]+)px/.exec(sky.clipPath)?.[1] ?? '0');
-        return Math.round(main.getBoundingClientRect().top + parseFloat(sky.height) - cut);
+        const box = holder.getBoundingClientRect();
+        return { edge: Math.round(box.top + parseFloat(sky.height) - cut), middle: Math.round(box.left + box.width / 2) };
       });
       const { data, info } = await sharp(await page.screenshot({ scale: 'css' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      const colour = (y: number) => [0, 1, 2].map((k) => data[(y * info.width + Math.round(info.width / 2)) * 3 + k]!);
+      const colour = (y: number) => [0, 1, 2].map((k) => data[(y * info.width + middle) * 3 + k]!);
       const [above, below] = [colour(edge - 2), colour(edge + 2)];
       expect(Math.max(...above.map((value, k) => Math.abs(value - below[k]!))), `${path}: ${above} then ${below}`).toBeLessThanOrEqual(2);
     }
