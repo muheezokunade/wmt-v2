@@ -227,6 +227,7 @@ AGREED.push(
     'money-goals-open',
     // One word, MUST, in place of "Must do" and "non-negotiable" (Muheez, 23 Dec).
     'today', 'today-long-name', 'today-overdue', 'welcome-5', '390 close', '820 close',
+    'member-today', 'member-goal-edit', 'member-welcome-5', '820 member-close', '1440 member-close',
   ] },
 );
 
