@@ -7,7 +7,8 @@ import { isOwnItem, queueKey, reviewErrorMessage, reviewItem, type QueueItem } f
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn, zoneName } from '../../lib/time';
-import { KIND, scored, shortDay } from './missedWords';
+import type { MissedReason } from '../../lib/today';
+import { KIND, scored, shortDay, WHY } from './missedWords';
 import s from './Admin.module.css';
 
 /** M-64: the voice note or the proof. It says when it's loading, and offers another try when it can't be read. */
@@ -41,7 +42,7 @@ function Evidence({ item }: { item: QueueItem }) {
 }
 
 /** One sent item: what it is, what was sent, then Confirm or Ask again. Beside the list on a laptop, its own page on a phone. */
-export function MissItemDetail({ item, userId, onDone }: { item: QueueItem; userId: string | null; onDone: (notice: string) => void }) {
+export function MissItemDetail({ item, why, userId, onDone }: { item: QueueItem; why?: MissedReason | null; userId: string | null; onDone: (notice: string) => void }) {
   const space = useSpace();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
@@ -70,7 +71,7 @@ export function MissItemDetail({ item, userId, onDone }: { item: QueueItem; user
       <div className={s.detailLabel}>
         {KIND[item.kind].toUpperCase()} · {(item.owner.first_name ?? 'A MEMBER').toUpperCase()}
       </div>
-      <h2 className={s.detailTitle}>Missed {shortDay(item.day)}{scored(item.pct)}</h2>
+      <h2 className={s.detailTitle}>Missed {shortDay(item.day)}{scored(item.pct)}{why ? `: ${WHY[why]}` : ''}</h2>
       <p className={s.detailLine}>
         Due {formatDateTimeIn(new Date(item.due_at), tz)}, {zoneName(tz)}
         <br />

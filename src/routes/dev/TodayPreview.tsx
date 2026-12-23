@@ -31,6 +31,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * WHY-MISSED: ?why=must, =overdue or =under is why yesterday was missed, with ?due or ?overdue.
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -176,6 +177,8 @@ export function TodayPreview() {
     const first = closedAsMissed(sample());
     // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
     const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
+    const why = new URLSearchParams(window.location.search).get('why') as MissedReason | null;
+    if (why) Object.assign(first, { yesterday: { status: 'missed', pct: why === 'under' ? 60 : why === 'overdue' ? 100 : 80, reason: why }, stats: { ...first.stats, streak: 0 } });
     const day = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
@@ -258,8 +261,8 @@ export function TodayPreview() {
     // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
     if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
-      params.has('due') ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+      // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am (WHY-MISSED: today at 9am with ?why).
+      params.has('due') ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + (params.has('why') ? 0 : 86_400_000)).toISOString() }))
         : params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { WhyMissed } from './missed';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
 
@@ -73,9 +74,10 @@ export type OverdueCard = { text: string; action: { label: string; to: string } 
 
 /**
  * The card at the top of Today while ticking is blocked: what is overdue, since when, and the one way back.
+ * `why` is why yesterday was missed (WHY-MISSED), said with the voice note for that day.
  * With payments switched off the fee can't be paid in the app, so it says so instead of a button that does nothing.
  */
-export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: boolean): OverdueCard | null {
+export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: boolean, why?: WhyMissed | null): OverdueCard | null {
   const item = items[0];
   if (!item) return null;
   const more = items.length > 1 ? ` (and ${items.length - 1} more)` : '';
@@ -96,7 +98,7 @@ export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: 
     return { text: `${name}, ${due}: an admin asked you to send it again: ${item.note}${more}`, action: { label: item.kind === 'donation' ? 'Donate' : 'Record again', to } };
   }
   return {
-    text: `${name}, ${due}. Ticking is paused until it's done.${more}`,
+    text: `${name}, ${due}. ${item.kind === 'reflection_note' && why?.day === item.day ? `${why.text} ` : ''}Ticking is paused until it's done.${more}`,
     action: { label: item.kind === 'donation' ? 'Donate' : 'Record voice note', to },
   };
 }

@@ -11,7 +11,8 @@ import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail } from './MissItemDetail';
-import { KIND, scored, shortDay } from './missedWords';
+import { useMissedDays } from '../../lib/undoMissed';
+import { KIND, scored, shortDay, WHY } from './missedWords';
 import s from './Admin.module.css';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -58,6 +59,10 @@ export function Component() {
   const space = useSpace();
   const userId = useAuth().user?.id ?? null;
   const queue = useMissedQueue(space.id);
+  // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
+  const missedDays = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin').data?.missed;
+  const reasons = useMemo(() => new Map((missedDays ?? []).map((d) => [`${d.member.id}:${d.day}`, d.reason ?? null])), [missedDays]);
+  const whyOf = (i: QueueItem) => reasons.get(`${i.member_id}:${i.day}`) ?? null;
   const [chosen, setChosen] = useState<Filter | null>(null);
   const [pages, setPages] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
@@ -195,6 +200,7 @@ export function Component() {
             {visible.map((g) => {
               // CLEAR-OWED: all of that day's, whichever filter is on.
               const owed = clearable(items, g.items[0]!.member_id, g.day, userId);
+              const why = whyOf(g.items[0]!);
               return (<section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
                 <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
@@ -203,7 +209,7 @@ export function Component() {
                   <span className={s.itemBody}>
                     <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      Missed {shortDay(g.day)}{scored(g.pct)} · {plural(g.items.length, 'item')}
+                      Missed {shortDay(g.day)}{scored(g.pct)}{why ? `: ${WHY[why]}` : ''} · {plural(g.items.length, 'item').replace(' ', '\u00a0')}
                     </span>
                   </span>
                 </h2>
@@ -246,7 +252,7 @@ export function Component() {
           {current && (
             <section ref={detail} className={s.detail} aria-label="Item to confirm">
               <div className={s.toList}><TextButton onClick={() => void navigate(-1)}><BackIcon size={18} />Back to the list</TextButton></div>
-              <MissItemDetail key={current.id} item={current} userId={userId} onDone={done} />
+              <MissItemDetail key={current.id} item={current} why={whyOf(current)} userId={userId} onDone={done} />
             </section>
           )}
         </div>

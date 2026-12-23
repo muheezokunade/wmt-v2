@@ -1,4 +1,5 @@
 import type { QueueItem } from '../../lib/adminMissed';
+import type { MissedReason } from '../../lib/today';
 
 /** The words the missed-day list and the open item share. */
 export const KIND: Record<QueueItem['kind'], string> = { reflection_note: 'Reflection voice note', buddy_note: 'Buddy voice note', donation: 'Donation' };
@@ -6,3 +7,5 @@ export const shortDay = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** " (scored 90%)": "Missed · 90%" read as if both could not be true (N-114). */
 export const scored = (pct: number | null) => (pct === null ? '' : ` (scored ${pct}%)`);
+/** WHY-MISSED: why the day closed as missed, as the close decided it. An admin reads that a MUST was left open, never which. */
+export const WHY: Record<MissedReason, string> = { must: 'a MUST was left open', overdue: 'something was overdue', under: 'not enough was done' };

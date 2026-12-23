@@ -161,13 +161,17 @@ function missedWhen(day: string, timeZone: string, now: number): string {
   return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
 }
 
+/** Why one day was missed, in a sentence for the member themself. */
+export type WhyMissed = { day: string; text: string };
+
 const pronoun = (g: Gender) => pronouns(g).object;
 
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
  * item due). Overdue items come first because they stop ticking, unless a pardon is being decided.
+ * `why` is why yesterday was missed (WHY-MISSED), said with the voice note for that day.
  */
-export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean } | null {
+export function missCard(items: MissItem[], timeZone: string, now = Date.now(), why?: WhyMissed | null): { text: string; label: string; to: string; blocked: boolean } | null {
   const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
   const item = open.find((i) => Date.parse(i.due_at) <= now && !i.held) ?? open.find((i) => !i.held) ?? open[0];
   if (!item) return null;
@@ -193,7 +197,7 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   }
   return overdue
     ? { text: `Your voice note for ${dayLabel(item.day)} is overdue. Record it to tick again.`, label: 'Record voice note', to, blocked: true }
-    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. ${why?.day === item.day ? `${why.text} ` : ''}Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 
 /** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */
