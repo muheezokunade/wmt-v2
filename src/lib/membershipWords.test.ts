@@ -45,6 +45,10 @@ describe('M-52: the terms of a first payment', () => {
       'You don’t have to pay yet: it’s free until 25 December 2026. If you pay now, you keep those free days.',
       'Pay ₦13,500 today and your 3 months start on 25 December 2026 and run to 24 March 2027. This payment can’t be refunded if you leave early.',
     ]);
+    // Before the first check-in (Claude 6, 23 Dec).
+    expect(firstPaymentTerms(MONTHLY, null, new Date(NOW), '2027-01-01T10:00:00Z')).toEqual([
+      'You don’t have to pay yet: your free days start at your first check-in. If you pay now, you keep them.',
+      'Pay ₦5,000 today and your month starts on 1 January 2027 and runs to 31 January 2027. If your first check-in is after today, both dates move on. This payment can’t be refunded if you leave early.']);
     expect(firstPaymentTerms(MONTHLY, null, new Date(NOW))).toEqual([
       'Pay ₦5,000 today and your month starts today and runs to 21 January 2027. This payment can’t be refunded if you leave early.']);
   });

@@ -12,7 +12,7 @@ const plan = (months: number, amount_kobo: number) => ({ id: `a4000000-0000-4000
 const PLANS = [plan(1, 500000), plan(3, 1350000), plan(6, 2600000), plan(12, 5000000)];
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
-type State = { role: 'member' | 'owner'; status: 'trialing' | 'active'; next: string | null; mine: number; saved?: unknown; chosen?: string | null };
+type State = { role: 'member' | 'owner'; status: 'none' | 'trialing' | 'active'; next: string | null; mine: number; saved?: unknown; chosen?: string | null };
 
 async function noAxeViolations(page: Page) {
   await page.evaluate(axeSource);
@@ -43,14 +43,15 @@ async function signedIn(page: Page, look: string, state: State) {
     const mine = PLANS.find((p) => p.months === state.mine)!;
     if (endpoint.endsWith('/memberships')) value = [{ role: state.role, space: SPACE }];
     if (endpoint.endsWith('/onboarding')) value = { step: 6, focus: [], blockers: [], completed_at: '2027-01-04T08:00:00Z' };
-    if (endpoint.endsWith('/subscriptions')) value = state.status === 'trialing'
+    if (endpoint.endsWith('/subscriptions')) value = state.status === 'none' ? null : state.status === 'trialing'
       ? { id: 's1', status: 'trialing', trial_ends_at: inDays(3), current_period_end: null, next_charge_at: null, grace_ends_at: null }
       : { id: 's1', status: 'active', trial_ends_at: null, current_period_end: inDays(20), next_charge_at: inDays(20), grace_ends_at: null };
     if (endpoint.endsWith('/member_plans')) value = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     if (endpoint.endsWith('/payment_methods') && state.status === 'active') value = { card_brand: 'visa', last4: '4081', channel: 'card' };
     if (endpoint.endsWith('/rpc/membership_plans')) value = {
-      on: true, plans: PLANS, mine, next: PLANS.find((p) => p.id === state.next) ?? null, first_payment: state.status === 'trialing',
+      on: true, plans: PLANS, mine, next: PLANS.find((p) => p.id === state.next) ?? null, first_payment: state.status !== 'active',
     };
+    if (endpoint.endsWith('/rpc/my_free_days')) value = inDays(10);
     if (endpoint.endsWith('/rpc/choose_next_plan')) { state.chosen = (req.postDataJSON() as { p_plan: string | null }).p_plan; state.next = state.chosen; value = {}; }
     if (endpoint.endsWith('/rpc/admin_payment_overview')) value = { members: [], payments: [], exits: [] };
     if (endpoint.endsWith('/rpc/member_plan_history')) value = [
@@ -89,6 +90,17 @@ for (const look of LOOKS) {
     const box = await page.getByText('12 months', { exact: true }).locator('xpath=ancestor::label').boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(56);
     await checkScreen(page, testInfo, seen, `plans-choose-${look}`);
+    await noAxeViolations(page);
+  });
+
+  test(`FREE-DAYS: paying before the first check-in keeps the free days, in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await signedIn(page, look, { role: 'member', status: 'none', next: null, mine: 1 });
+    await page.goto('/you/membership');
+    await looksRight(page, look);
+    await expect(page.getByText('your free days start at your first check-in. If you pay now, you keep them.')).toBeVisible();
+    await expect(page.getByText(/your month starts on .* If your first check-in is after today, both dates move on\./)).toBeVisible();
+    await checkScreen(page, testInfo, seen, `free-days-before-${look}`);
     await noAxeViolations(page);
   });
 
