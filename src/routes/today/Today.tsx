@@ -649,6 +649,8 @@ export function Component() {
   const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
   // FAMILY-MUST: at 80% or more with a MUST action open isn't on track: that one open makes the day missed.
   const mustOpen = (family?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left));
+  // Only my buddy has one left, and the buddy card just above already says it. (After a missed day that card says the miss instead.)
+  const buddySaysIt = mustOpen.length === 1 && mustOpen[0]!.buddy && !buddyDue?.missed;
   const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
@@ -910,7 +912,7 @@ export function Component() {
               <span className={s.familyOpen}>Open family</span>
             </span>
             {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
-            {mustOpen.length > 0 && (
+            {mustOpen.length > 0 && !buddySaysIt && (
               <span className={s.familyMust}>
                 {mustOpen.length === 1
                   ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
