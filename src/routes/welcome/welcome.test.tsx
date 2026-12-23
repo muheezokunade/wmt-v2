@@ -265,11 +265,91 @@ describe('First 10 days (D-11)', () => {
 
   it('step 4 pressed again (after going back) saves no goal twice (audit, 6 Dec)', async () => {
     const user = userEvent.setup();
-    vi.mocked(goals.myGoalTitles).mockResolvedValueOnce(['Walk every day']);
+    vi.mocked(goals.myGoalTitles).mockResolvedValue(['Walk every day']);
     open('/welcome/4', { step: 5, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
-    await user.click(await screen.findByRole('button', { name: 'Looks good' }));
-    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).not.toContain('Walk every day');
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Looks good' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).toEqual(["Read Qur'an every day"]);
+    vi.mocked(goals.myGoalTitles).mockResolvedValue([]);
+  });
+
+  // WELCOME-CHOICE (UX Auditor, #830, 23 Dec): opened again later, step 4 ticked our suggestion, and "Looks good" saved it.
+  describe('WELCOME-CHOICE: step 4 opened again shows what they chose', () => {
+    const PAST4: onb.Onboarding = { step: 5, focus: ['fitness', 'quran', 'sleep'], blockers: [], completed_at: null };
+    const ticks = () => starter.STARTER_PLAN.filter((a) => screen.getByRole('button', { name: new RegExp(a.label) }).getAttribute('aria-pressed') === 'true').map((a) => a.key);
+    afterEach(() => { vi.useRealTimers(); vi.mocked(goals.myGoalTitles).mockResolvedValue([]); });
+
+    it('after a reload, or "Save and finish later", or on another phone: only the goal they kept, and nothing more is saved', async () => {
+      const user = userEvent.setup();
+      const first = open('/welcome/4', { ...PAST4, step: 4 });
+      await user.click(await screen.findByRole('button', { name: /Walk for 20 minutes/ }));
+      await user.click(screen.getByRole('button', { name: /Phone away by 10pm/ }));
+      await user.click(screen.getByRole('button', { name: 'Looks good' }));
+      await waitFor(() => expect(first.router.state.location.pathname).toBe('/welcome/5'));
+      expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).toEqual(["Read Qur'an every day"]);
+      // Back at once, before the goals are read again.
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await screen.findByText('1 chosen.');
+      expect(ticks()).toEqual(['quran']);
+      first.unmount();
+      window.localStorage.clear(); // another phone, or this one after signing in again
+      vi.mocked(goals.myGoalTitles).mockResolvedValue(["Read Qur'an every day"]);
+      const later = open('/welcome/4', PAST4);
+      expect(await screen.findByText('1 chosen.')).toBeTruthy();
+      expect(ticks()).toEqual(['quran']);
+      await user.click(screen.getByRole('button', { name: 'Looks good' }));
+      await waitFor(() => expect(later.router.state.location.pathname).toBe('/welcome/5'));
+      expect(goals.saveGoal).toHaveBeenCalledTimes(1);
+    });
+
+    it('with only a goal of their own, ticks none of ours', async () => {
+      vi.mocked(goals.myGoalTitles).mockResolvedValue(['Learn Python']);
+      open('/welcome/4', PAST4);
+      expect(await screen.findByText('1 of your own.')).toBeTruthy();
+      expect(ticks()).toEqual([]);
+    });
+
+    it('says when their goals can’t be read, and never shows the suggestion in their place', async () => {
+      const user = userEvent.setup();
+      vi.mocked(goals.myGoalTitles).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(["Read Qur'an every day"]);
+      open('/welcome/4', PAST4);
+      expect((await screen.findByText(/We couldn't load your goals/)).textContent).toBe("We couldn't load your goals. Check your connection and try again.");
+      expect(screen.queryByRole('button', { name: 'Looks good' })).toBeNull();
+      expect(screen.queryByText(/chosen/)).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('1 chosen.')).toBeTruthy();
+      expect(ticks()).toEqual(['quran']);
+    });
+
+    it('a tap that saved only some of it: the ticks stay as they were here, and another phone shows what was saved', async () => {
+      const user = userEvent.setup();
+      vi.mocked(goals.saveGoal).mockResolvedValueOnce('g1').mockRejectedValueOnce(new Error('Failed to fetch'));
+      const here = open('/welcome/4', { ...PAST4, step: 4 });
+      await user.click(await screen.findByRole('button', { name: 'Looks good' }));
+      await screen.findByRole('alert');
+      expect(ticks()).toEqual(['quran', 'walk', 'sleep']);
+      here.unmount();
+      vi.mocked(goals.myGoalTitles).mockResolvedValue(["Read Qur'an every day"]);
+      const again = open('/welcome/4', { ...PAST4, step: 4 });
+      await screen.findByText('3 chosen. Nice.');
+      again.unmount();
+      window.localStorage.clear();
+      open('/welcome/4', { ...PAST4, step: 4 });
+      expect(await screen.findByText('1 chosen.')).toBeTruthy();
+      expect(ticks()).toEqual(['quran']);
+    });
+
+    it('on the last day of a month, looks at this month’s goals and the next one’s', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+      expect(goals.startingGoalMonths('Africa/Lagos')).toEqual(['2026-12-01']);
+      vi.setSystemTime(new Date('2026-12-31T10:00:00Z'));
+      expect(goals.startingGoalMonths('Africa/Lagos')).toEqual(['2026-12-01', '2027-01-01']);
+      vi.setSystemTime(new Date('2027-01-01T03:00:00Z')); // still 31 December in Toronto
+      expect(goals.startingGoalMonths('America/Toronto')).toEqual(['2026-12-01', '2027-01-01']);
+      expect(goals.startingGoalMonths('Africa/Lagos')).toEqual(['2027-01-01']);
+    });
   });
 
   // FIRST-MINUTES (#27, 23 Dec): on a 3G line every Continue took 2.5 to 3 s, most of it waiting to read back what it had just saved.
