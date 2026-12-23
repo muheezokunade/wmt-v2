@@ -205,7 +205,7 @@ export function Component() {
                 <span className={m.words}>
                   <span className={m.eyebrow}>Your buddy</span>
                   <span className={m.title}>No buddy yet</span>
-                  <span className={m.line}>An admin will pair you within 24 hours.</span>
+                  <span className={m.line}>An admin will pair you soon.</span>
                 </span>
               </div>
             )}

@@ -59,7 +59,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
 | `my_share_cards` (CARD-02) | `is_member`; every read filters on p_space | self; the family's figures only from members who share their days, giving as one total from at least three givers | OK |
-| `save_year_goals` (CARD-02) | `is_member`, and the `more_share_cards` flag | self; own list only | OK |
+| `save_year_goals` (CARD-02) | `is_member` (the `more_share_cards` flag now holds back only the card) | self; own list only | OK |
 | `why_paused` (MT-05) | why WMT paused a Space | that Space's active owner only; null for anyone else | OK |
 | `platform_spaces`, `platform_pause_space`, `platform_open_space`, `platform_charging` (MT-05) | every Space's owner, counts, price and status; pauses or opens one; allows or refuses its price | `private.is_platform_operator()`: WMT's owner at aal2, while the `platform_console` flag is on; never WMT itself | OK |
 | `owner_settings`, `save_owner_settings`, `make_space_invite`, `stop_space_invite` (MT-02) | one Space's settings, name, asked price and invite links | `private.assert_owner_settings`: that Space's owner at aal2, while the `owner_settings` flag is on | OK |

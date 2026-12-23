@@ -133,6 +133,10 @@ export function GoalsPreview() {
       ]);
     } else {
       qc.setQueryData(shareCardsKey(SPACE.id, USER.id), { on: false, worship_hidden: false });
+      // Design 2: with the cards off the year's goals still show (?year=new for none written yet).
+      qc.setQueryData(yearGoalsKey(SPACE.id, USER.id, planningYear(today)), new URLSearchParams(window.location.search).get('year') === 'new' ? [] : [
+        { title: 'Finish the Qur’an twice', pillar: 'faith' }, { title: 'Walk 6,000 steps every day', pillar: 'health' }, { title: 'Read 12 books', pillar: 'learning' },
+      ]);
     }
     const weekly = new URLSearchParams(window.location.search).get('weekly');
     qc.setQueryData(weeklyReviewKey(SPACE.id, USER.id), weekly ? sampleWeek(today, weekly) : { enabled: false });
