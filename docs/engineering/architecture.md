@@ -143,7 +143,7 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 - **Every change is a pull request**; the Reviewer merges; nobody else does. CI (`ci.yml`): type check,
   lint, unit tests, build, bundle budget; `migrations.yml`: every migration on a fresh database, the whole
   pgTAP suite, a dry run against staging; `deploy.yml`: a Pages preview per PR; `e2e-local.yml`: the browser
-  tests at 390, 820 and 1440 px on a Supabase inside the runner, never staging (AP-04); `workers.yml`: Worker tests (deploy from main only).
+  tests at 390, 820 and 1440 px on a Supabase inside the runner, never staging (AP-04); `workers.yml`: Worker tests (staging from main; the files Worker goes to production with the app's release).
 - **Staging** gets every merge: migrations, Workers (`workers.yml`, `quran-worker.yml`,
   `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
   `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
@@ -242,7 +242,7 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 | Group | Workflows |
 |---|---|
-| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `db-functions.yml` (each function's current body, on the `db-functions` branch), `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `db-functions.yml` (each function's current body, on the `db-functions` branch), `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` (three parts of the browser suite and a pictures job, each with its own local Supabase from `.github/actions/e2e-local-stack`, joined by the required check), `e2e-report.yml` (its result comment and screenshots, after it ends), `th01-pictures.yml` (TH-01's captures, after `th01-states.yml` ends) |
 | Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml`, `production-readiness.yml` (AUD2-10: run by hand, read-only: production's secrets by name, Workers, watchdog, newest backup, migrations dry run and sign-in settings, as one pass/fail table), `actionlint.yml` (AUD3-ACTIONLINT: lints every workflow when one changes, so one GitHub would refuse fails its pull request) |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
 | Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |

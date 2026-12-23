@@ -156,7 +156,7 @@ jobs:
           npm ci --silent && npx vitest run workers/notify
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to production; sending: ${SEND}. Add notify to the repository variable LIVE_WORKERS so Settings offers Send a test."
 
@@ -179,7 +179,7 @@ jobs:
           echo "::add-mask::$anon"
           bindings=$(mktemp); trap 'rm -f "$bindings"' EXIT; chmod 600 "$bindings"
           node -e 'const e = process.env; process.stdout.write(JSON.stringify({QF_CLIENT_ID:e.QF_CLIENT_ID,QF_CLIENT_SECRET:e.QF_CLIENT_SECRET}))' > "$bindings"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SUPABASE_ANON_KEY:$anon" \
             --var "QF_CONTENT_SCOPE:$QF_CONTENT_SCOPE" --var "QF_ENV:production" --secrets-file "$bindings"
           echo "::notice::Qur'an reader deployed to production. Add quran to the repository variable LIVE_WORKERS so the app uses it."
@@ -191,7 +191,7 @@ jobs:
           npm ci --silent && npx vitest run workers/registration
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           echo "::notice::Registration Worker deployed to production. Add registration to the repository variable LIVE_WORKERS so the website uses it."
 
@@ -215,7 +215,7 @@ jobs:
           npm ci --silent && npx vitest run workers/payments
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           PK="$PAYSTACK_SECRET_KEY" SK="$SERVICE_KEY" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
@@ -245,7 +245,7 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
           # SENTRY-1: DEPLOYED_AT lets a job that has never run (a Worker just gone live) have its first slot before it is "missing".
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
             --var "IGNORE_JOBS:${ignore}" \
             --var "DEPLOYED_AT:$(date -u +%Y-%m-%dT%H:%M:%SZ)" --secrets-file "$secrets"
