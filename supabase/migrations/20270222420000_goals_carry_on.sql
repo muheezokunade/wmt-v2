@@ -60,7 +60,11 @@ begin
        -- that day, only the newest version does.
        and t.effective_from <= v_last + 1
        and not exists (select 1 from public.tasks n where n.goal_id = t.goal_id and n.series_id = t.series_id
-                         and n.effective_from > t.effective_from and n.effective_from <= v_last + 1);
+                         and n.effective_from > t.effective_from and n.effective_from <= v_last + 1)
+       -- An action whose removal an admin approved from the 1st doesn't come back. Only the request tells it apart: every
+       -- moved member's December action ends on the last day too.
+       and not exists (select 1 from public.action_requests r where r.series_id = t.series_id and r.user_id = t.owner_id and r.space_id = t.space_id
+                         and r.kind = 'delete' and r.status = 'approved' and r.effective_from = t.effective_to + 1);
     v_count := v_count + 1;
   end loop;
   if v_count > 0 then
@@ -147,7 +151,9 @@ select pg_temp.patch('public.confirm_month_plan(uuid,date,jsonb)'::regprocedure,
 $o$         and t.effective_from < p_month;$o$,
 $n$         and t.effective_from <= p_month
          and not exists (select 1 from public.tasks n where n.goal_id = t.goal_id and n.series_id = t.series_id
-                           and n.effective_from > t.effective_from and n.effective_from <= p_month);$n$);
+                           and n.effective_from > t.effective_from and n.effective_from <= p_month)
+         and not exists (select 1 from public.action_requests r where r.series_id = t.series_id and r.user_id = t.owner_id and r.space_id = t.space_id
+                           and r.kind = 'delete' and r.status = 'approved' and r.effective_from = t.effective_to + 1);$n$);
 select pg_temp.patch('public.confirm_month_plan(uuid,date,jsonb)'::regprocedure,
 $o$  for v_item in select * from jsonb_array_elements(p_decisions) loop
 $o$,
