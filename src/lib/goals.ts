@@ -458,6 +458,14 @@ export async function myGoalTitles(spaceId: string, userId: string, month: strin
   return (data ?? []).map((goal: { title: string }) => goal.title.trim());
 }
 
+/** BIG-NUMBERS: the most a month's target can be, and the most one tick can count as. The database checks the same. */
+export const TARGET_TOP = 100_000_000;
+export const AMOUNT_TOP = 1_000_000;
+/** 500000 as "500,000". */
+export const withCommas = (n: number) => n.toLocaleString('en-GB');
+/** What was typed, as a number. 0 when it isn't a whole one: "2.5" is never 25, and never quietly 2. */
+export const wholeNumber = (typed: string) => (/\.\d/.test(typed) ? 0 : Number(typed.replace(/\D/g, '')));
+
 /** What the database is sent for one action. */
 function actionFields(a: Action) {
   return {
@@ -467,7 +475,7 @@ function actionFields(a: Action) {
     anchor: a.anchor,
     at_time: a.anchor === 'at_time' ? a.at_time : '',
     must: a.must,
-    amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
+    amount: Math.min(AMOUNT_TOP, Math.max(1, Math.round(a.amount ?? 1))),
     // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
     ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
     // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
@@ -525,14 +533,18 @@ export function draftProblems(draft: GoalDraft): string[] {
   const problems: string[] = [];
   if (draft.title.trim().length < 3) problems.push('Say what you want to achieve.');
   if (!(draft.target_value > 0) || !draft.target_unit.trim()) problems.push('Give it a target you can count, like 150 prayers on time.');
+  if (draft.target_value > TARGET_TOP) problems.push(`Target this month: up to ${withCommas(TARGET_TOP)}.`);
   if (!draft.actions.length) problems.push('Add at least one daily action.');
   return [...problems, ...actionProblems(draft.actions)];
 }
+
+export const amountOk = ({ amount = 1 }: Pick<Action, 'amount'>) => amount >= 1 && amount <= AMOUNT_TOP;
 
 export function actionProblems(actions: Action[]): string[] {
   const problems: string[] = [];
   if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
   if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
   if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
+  if (actions.some((a) => !amountOk(a))) problems.push(`Each tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
   return problems;
 }

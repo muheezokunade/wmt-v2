@@ -143,3 +143,37 @@ test('UX-GOALS: the goal’s box fits its words again once our font has loaded, 
   await page.setViewportSize({ width: 320, height: 844 });
   await expect.poll(fits).toBe(true);
 });
+
+// BIG-NUMBERS (#830, 23 Dec): the longest numbers a goal can have are whole on a narrow phone, also at 200% text.
+for (const [width, text] of [[360, 100], [360, 200], [390, 100]] as const) {
+  test(`BIG-NUMBERS: 100,000,000 and 1,000,000 at ${width} wide and ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    const whole = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await page.locator('input').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.id))).toEqual([]);
+    };
+    await page.addInitScript((size) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${size}%`; }), text);
+    await page.goto('/dev/goals?big');
+    await expect(page.getByText('31,000,000 of 100,000,000 naira saved')).toBeVisible();
+    await whole();
+    await page.goto('/dev/goals/new');
+    const target = page.getByRole('textbox', { name: 'Target number' });
+    await target.pressSequentially('100000000');
+    await expect(target).toHaveValue('100,000,000');
+    await page.getByRole('button', { name: /^More options/ }).click();
+    const tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+    await tick.fill('1000000');
+    await tick.blur();
+    await expect(tick).toHaveValue('1,000,000');
+    await expect(page.getByText(/^Up to/)).toHaveCount(0);
+    await whole();
+    // One digit more: it stays as typed, and the line is right under it.
+    await target.press('End');
+    await target.pressSequentially('0');
+    const line = page.getByText('Up to 100,000,000');
+    await expect(line).toBeVisible();
+    const [field, said] = [(await target.boundingBox())!, (await line.boundingBox())!];
+    expect(said.y - (field.y + field.height)).toBeLessThan(16);
+    expect(said.x + said.width).toBeLessThanOrEqual(width);
+  });
+}

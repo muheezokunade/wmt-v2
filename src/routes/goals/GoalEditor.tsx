@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -12,14 +12,17 @@ import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, 
 import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
+  AMOUNT_TOP,
   PILLARS,
   SCHEDULES,
+  TARGET_TOP,
   WEEKDAYS,
   GoalError,
   actionProblems,
   actionWhen,
   addGoalActions,
   addStarts,
+  amountOk,
   GOAL_TEMPLATES,
   draftProblems,
   dropGoal,
@@ -34,6 +37,8 @@ import {
   shortDay,
   startsLine,
   tomorrowOf,
+  wholeNumber,
+  withCommas,
   useGoals,
   windowSentence,
   type Action,
@@ -235,7 +240,7 @@ export function Component() {
     setProblems(found);
     setBadAction(null);
     if (found.length) {
-      mark(draft.actions.findIndex((a) => (!adding || !a.id) && !a.title.trim()));
+      mark(draft.actions.findIndex((a) => (!adding || !a.id) && (!a.title.trim() || !amountOk(a))));
       return;
     }
     setBusy(true);
@@ -350,7 +355,7 @@ export function Component() {
               <dt>Pillar</dt><dd>{PILLARS.find((p) => p.id === draft.pillar)?.label}</dd>
               <dt>Your goal</dt><dd>{draft.title}</dd>
               {draft.why && <><dt>Why it matters</dt><dd>{draft.why}</dd></>}
-              <dt>Target this month</dt><dd>{draft.target_value} {draft.target_unit}</dd>
+              <dt>Target this month</dt><dd>{withCommas(draft.target_value)} {draft.target_unit}</dd>
             </dl>
           </div>
         )}
@@ -402,13 +407,15 @@ export function Component() {
             onClick={() => setTarget(draft.target_value - 1)}>
             <span aria-hidden="true">−</span>
           </button>
-          <input
+          <NumberField
+            key={String(restored)}
+            id="target-number"
             aria-label="Target number"
             className={`${s.input} ${s.targetNumber}`}
-            inputMode="numeric"
             placeholder="0"
-            value={draft.target_value ? String(draft.target_value) : ''}
-            onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
+            top={TARGET_TOP}
+            value={draft.target_value}
+            onChange={(value) => update({ target_value: value })}
           />
           <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
             onClick={() => setTarget(draft.target_value + 1)}>
@@ -593,7 +600,38 @@ function GrowingText(props: ComponentProps<'textarea'>) {
   return <textarea ref={ref} {...props} />;
 }
 
-const TARGET_TOP = 100000;
+/**
+ * BIG-NUMBERS: a number of what they count. What's typed stays as it was typed, with its thousands marked, and a line under
+ * the field says when it can't be used. `value` is 0 while there's none, or it isn't a whole number.
+ */
+function NumberField({ id, top, value, onChange, className, empty = 0, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
+  id: string; top: number; value: number; onChange: (value: number) => void; /** What an empty field goes back to when it's left. */ empty?: number;
+}) {
+  const [typed, setTyped] = useState('');
+  // Changed from outside (the two buttons, Start again), the number wins over what was typed before.
+  const shown = wholeNumber(typed) === value ? typed : value ? withCommas(value) : '';
+  const grouped = (text: string) => (/^[\d,]*\d[\d,]*$/.test(text) ? withCommas(wholeNumber(text)) : text);
+  const problem = /\.\d/.test(shown) ? 'Whole numbers only' : value > top ? `Up to ${withCommas(top)}` : null;
+  return (
+    <>
+      <input {...props} id={id} className={className} inputMode="numeric" autoComplete="off" maxLength={15} value={shown}
+        aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
+        onChange={(e) => {
+          const { value: text, selectionStart } = e.target;
+          const kept = text.replace(/[^\d.,]/g, '');
+          // Only at the end: rewriting the middle of a number would move where they're typing.
+          setTyped(selectionStart === text.length ? grouped(kept) : kept);
+          onChange(wholeNumber(kept));
+        }}
+        onBlur={() => {
+          const none = !value && !problem;
+          setTyped(none ? '' : grouped(shown));
+          if (none && empty) onChange(empty);
+        }} />
+      <div className={s.numberProblem} role="status"><FieldError id={`${id}-problem`}>{problem}</FieldError></div>
+    </>
+  );
+}
 
 function DotsIcon({ size = 22 }: { size?: number }) {
   return (
@@ -715,7 +753,7 @@ export function ActionEditor({
   const set = [
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
-    (action.amount ?? 1) > 1 ? `counts as ${action.amount}` : null,
+    (action.amount ?? 1) > 1 ? `counts as ${withCommas(action.amount!)}` : null,
     action.must ? 'MUST' : null,
     action.excused ? 'skipped on excused days' : null,
   ].filter(Boolean).join(' · ');
@@ -832,17 +870,15 @@ export function ActionEditor({
           help={HELP.amount}
         />
         <div className={s.amount}>
-        <input
+        <NumberField
           id="action-amount"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={1000}
           className={s.input}
+          top={AMOUNT_TOP}
+          empty={1}
           value={action.amount ?? 1}
-          onChange={(e) => onChange({ amount: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
+          onChange={(amount) => onChange({ amount })}
         />
-        <span>{unit || 'of what you count'}</span>
+        <span className={s.amountUnit}>{unit || 'of what you count'}</span>
         </div>
       </div>
 

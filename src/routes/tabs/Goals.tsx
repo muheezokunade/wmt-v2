@@ -27,6 +27,7 @@ import {
   startsLine,
   windowSentence,
   type Goal,
+  withCommas,
 } from '../../lib/goals';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
@@ -287,7 +288,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
             <span className={s.lookOnly}><span className={`${s.legendDot} ${s[`dot_${goal.pillar}`]}`} aria-hidden="true" />{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
-            <span>{ticks} of {goal.target_value} {goal.target_unit}</span>
+            <span>{withCommas(ticks)} of {withCommas(goal.target_value)} {goal.target_unit}</span>
           </span>
         </span>
         <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
