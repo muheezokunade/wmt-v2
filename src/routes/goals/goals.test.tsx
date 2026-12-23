@@ -404,6 +404,27 @@ describe('action amounts (Dec-41)', () => {
     window.localStorage.clear(); // what was typed is kept for next time (KEEP-GOAL)
   });
 
+  it('BIG-NUMBERS: a number that can\'t be used, in an action they closed, is in front of them when Save refuses it', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.type(await screen.findByLabelText('Your goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Target number'), '30');
+    await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+    await user.type(screen.getByLabelText('Action'), 'Walk');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.clear(screen.getByLabelText('Each tick counts as'));
+    await user.type(screen.getByLabelText('Each tick counts as'), '2000000');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy(); // it can't be closed over
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByLabelText('Each tick counts as')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Each tick counts as').value).toBe('2,000,000');
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
+    expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).not.toBe('true'); // its name is fine
+    window.localStorage.clear();
+  });
+
   it('M-32, M-33: a new action asks its name and how often; the rest is under More options, and a tick says what it counts', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [] });
