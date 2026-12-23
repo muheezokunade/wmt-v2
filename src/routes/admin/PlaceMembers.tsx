@@ -200,7 +200,7 @@ function PairSuggestions({ family, note, more, onPair, onBack, onClose }: {
           <p className={s.pickHead} id="no-buddy">No buddy yet</p>
           <ul className={s.pickList} aria-labelledby="no-buddy">
             {left.map((m) => (
-              <li key={m.userId} className={s.pairRow}><span>{adminName(m)}</span><span className={s.muted}>{m.gender ? `No other ${m.gender} yet` : 'Brother or sister not set'}</span></li>
+              <li key={m.userId} className={s.pairRow}><span>{adminName(m)}</span><span className={s.muted}>{m.gender ? `No ${m.gender} free to pair with yet` : 'Brother or sister not set'}</span></li>
             ))}
           </ul>
           {left.some((m) => !m.gender) && <p className={s.hint}>Set Brother or Sister on their page in Members. Then you can pair them on the family’s card.</p>}
