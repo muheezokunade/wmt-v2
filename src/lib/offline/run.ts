@@ -4,6 +4,7 @@ import { myBeltKey } from '../belts';
 import { overdueKey } from '../overdue';
 import { myDayKey, type DayTask, type MyDay } from '../today';
 import { openOffline } from './index';
+import { TICKS } from './tap';
 import type { Send, StoreEvent } from './types';
 
 /**
@@ -14,6 +15,8 @@ const running = new Map<string, { asked: number; stop: () => void }>();
 
 /** A burst of answers (a day's ticks, back online) makes one read. */
 const SETTLE_MS = 200;
+/** How long a tab with the version from before the store gets to send its own ticks, before they go from here. */
+export const OLD_TAB_MS = 5000;
 const first = (key: readonly unknown[]) => key.slice(0, 1);
 const DAY_KEYS = [first(myDayKey('', '')), first(myBeltKey('', '')), first(overdueKey('', ''))];
 const ENTRY_KEYS = [['journal-closed'], ['journal-history'], ['gratitude-streak']];
@@ -41,14 +44,26 @@ function begin(memberId: string, client: QueryClient): () => void {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stale = new Set<readonly unknown[]>();
-    const readAgain = (send: Send) => {
-      for (const key of send.kind === 'entry' ? [...ENTRY_KEYS, ...DAY_KEYS] : DAY_KEYS) stale.add(key);
+    const readKeys = (keys: Array<readonly unknown[]>) => {
+      for (const key of keys) stale.add(key);
       timer ??= setTimeout(() => {
         timer = undefined;
         for (const queryKey of stale) void client.invalidateQueries({ queryKey });
         stale.clear();
       }, SETTLE_MS);
     };
+    const readAgain = (send: Send) => readKeys(send.kind === 'entry' ? [...ENTRY_KEYS, ...DAY_KEYS] : DAY_KEYS);
+
+    // TWO-TABS: a tab with the version from before the store keeps its ticks in the old list, and sends them itself. The
+    // day here follows, and what that tab leaves behind goes from here.
+    let leftBehind: ReturnType<typeof setTimeout> | undefined;
+    const oldTab = (event: StorageEvent) => {
+      if (event.key !== TICKS) return;
+      readKeys(DAY_KEYS);
+      clearTimeout(leftBehind);
+      leftBehind = setTimeout(() => void sender.flush().catch(() => undefined), OLD_TAB_MS);
+    };
+    window.addEventListener('storage', oldTab);
 
     // The app doesn't reload itself for an update while something is only in memory: that would lose it.
     let letGo: (() => void) | null = null;
@@ -69,6 +84,8 @@ function begin(memberId: string, client: QueryClient): () => void {
     stops.push(store.subscribe(hear), sender.start(), () => {
       letGo?.();
       clearTimeout(timer);
+      clearTimeout(leftBehind);
+      window.removeEventListener('storage', oldTab);
     });
     void hold();
   }).catch(() => undefined);

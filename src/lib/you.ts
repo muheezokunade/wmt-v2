@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
-import { initials } from './families';
+import { initials } from './names';
 import { fileContent, isFilesConfigured } from './files';
 import type { ZipEntry } from './zip';
 

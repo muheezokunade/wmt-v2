@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { keepSending, offlineOn, openOffline } from './index';
-import { madeTick } from './oldQueues';
+import { madeTick } from './tap';
 import type { RefusedReason } from './types';
 
 /** What Today shows of the member's own ticks, and does with a tap. In place of ticks.ts, which it follows. */

@@ -71,7 +71,7 @@ export type AddOptions = {
   now?: Date;
 };
 
-/** A tap, as it was the moment it was made (madeTick in oldQueues.ts). `onPhone`: written down already, in that moment. */
+/** A tap, as it was the moment it was made (madeTick in tap.ts). `onPhone`: written down already, in that moment. */
 export type MadeTick = { send: TickSend; onPhone: boolean };
 
 // Saved copies of server data ----------------------------------------------------------------------------------------

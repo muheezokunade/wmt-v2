@@ -1,4 +1,4 @@
-import { newId, type Item } from './oldQueues';
+import { newId, type Item } from './tap';
 import type { QueueStore } from './store';
 import type { FlushReport, Outcome, Refused, Sender, Transport } from './types';
 

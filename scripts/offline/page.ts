@@ -1,6 +1,7 @@
 // The page that proof.mjs drives. It uses the real store, sender and transport, and the real old queues.
 import { queueEntry } from '../../src/lib/journalQueue';
-import { madeTick, TIDY_MS } from '../../src/lib/offline/oldQueues';
+import { TIDY_MS } from '../../src/lib/offline/oldQueues';
+import { madeTick } from '../../src/lib/offline/tap';
 import { createSender } from '../../src/lib/offline/sender';
 import { openQueueStore } from '../../src/lib/offline/store';
 import { toServer } from '../../src/lib/offline/transport';

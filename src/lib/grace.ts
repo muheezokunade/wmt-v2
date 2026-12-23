@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { graceKey } from './graceKey';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
+
+export { graceKey };
 
 /** Leave and grace (D-06, 07 C6): leave days, pardons, comeback mode, pause, support plan. */
 
@@ -9,8 +12,6 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown>): Pr
   if (error) throw new Error(error.message);
   return data as T;
 }
-
-export const graceKey = (spaceId: string) => ['grace', spaceId] as const;
 
 export type Grace = {
   leave: { this_month: number; next_month: number };

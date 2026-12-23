@@ -7,9 +7,9 @@ import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
-import { familyTitle, initials } from '../../lib/families';
+import { familyTitle, initials } from '../../lib/names';
 import { useAfterPaint } from '../../lib/afterPaint';
-import { useClosedToday } from '../../lib/journal';
+import { useClosedToday } from '../../lib/closedToday';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
@@ -17,7 +17,7 @@ import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
-import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
+import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
@@ -275,7 +275,7 @@ export function Component() {
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.
   useEffect(() => {
-    if (offlineOn || !userId) return undefined; // The store tells every copy of the app itself.
+    if (offlineOn || !userId) return undefined; // The store tells every copy of the app itself; for one from before it, run.ts.
     return onTicksElsewhere(userId, (gone) => {
       void (async () => {
         for (const tick of gone.sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) await keepShown(tick);

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ButtonLink } from '../../components/ui';
-import { initials } from '../../lib/families';
+import { initials } from '../../lib/names';
 import { addDays, shortDay } from '../../lib/excused';
 import { NO_BUDDY, type Buddy, type BuddyAction } from '../../lib/buddy';
 import s from './BuddyCard.module.css';

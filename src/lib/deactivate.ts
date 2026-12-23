@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 
+export { inactiveSpacesKey, useInactiveSpaces, type InactiveSpace } from './inactiveSpaces';
+
 /** DEACTIVATE (Muheez, 22 Dec): an admin deactivates a member who is taking a break, and brings them back (database: deactivate_member). */
 export type Deactivation = { reason: string; deactivated_at: string; family_id: string | null; by: { first_name: string | null } | null };
-export type InactiveSpace = { id: string; slug: string; name: string };
 
 export const MIN_DEACTIVATE_REASON = 10;
 export const deactivationKey = (spaceId: string, userId: string) => ['deactivation', spaceId, userId] as const;
-export const inactiveSpacesKey = (userId: string) => ['my-inactive-spaces', userId] as const;
 
 export function useDeactivation(spaceId: string, userId: string) {
   return useQuery({
@@ -22,20 +22,6 @@ export function useDeactivation(spaceId: string, userId: string) {
       if (!row) return null;
       const by = row.deactivated_by ? (await peopleOrNone([row.deactivated_by])).get(row.deactivated_by) : undefined;
       return { reason: row.reason, deactivated_at: row.deactivated_at, family_id: row.family_id, by: by ? { first_name: by.first_name } : null };
-    },
-  });
-}
-
-/** The groups the signed-in member is deactivated in: asked only when they have no other group to open. */
-export function useInactiveSpaces(userId: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: inactiveSpacesKey(userId ?? 'none'),
-    enabled: enabled && Boolean(userId),
-    retry: false,
-    queryFn: async (): Promise<InactiveSpace[]> => {
-      const { data, error } = await supabase().rpc('my_deactivated_spaces');
-      if (error) throw error;
-      return (data ?? []) as InactiveSpace[];
     },
   });
 }

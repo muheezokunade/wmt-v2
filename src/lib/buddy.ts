@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
-import { familyTitle } from './families';
+import { familyTitle } from './names';
 import { dueText, type MissItem } from './missed';
 import type { MyDay } from './today';
 
