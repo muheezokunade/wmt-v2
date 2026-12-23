@@ -59,6 +59,7 @@ it('keeps the card when a photo can’t be opened', async () => {
 it('waits for her name, and says so when a card can’t be made', async () => {
   const { rerender } = render(<ShareCardSheet source={card} person={null} ready={false} onClose={vi.fn()} />);
   expect(screen.getByText('Making your card…')).toBeTruthy();
+  expect(screen.queryByText(/stays on your phone/)).toBeNull();
   expect(draw).not.toHaveBeenCalled();
   draw.mockRejectedValue(new Error('no_canvas'));
   rerender(<ShareCardSheet source={card} person={me} ready onClose={vi.fn()} />);
@@ -109,6 +110,14 @@ it('a photo wins over the style, and a style takes the photo off again', async (
   await userEvent.click(screen.getByRole('button', { name: 'Sunrise' }));
   await waitFor(() => expect(draw).toHaveBeenLastCalledWith(card, { person: me, photo: null, style: 'one' }));
   expect(photo.width).toBe(0);
+});
+
+it('says her photo stays on her phone only once she goes to add one', async () => {
+  styled();
+  await screen.findByRole('img');
+  expect(screen.queryByText(/stays on your phone/)).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Add your photo' }));
+  expect(screen.getByText(/stays on your phone/)).toBeTruthy();
 });
 
 it('shows no row until there are styles, and ignores one that no longer exists', async () => {

@@ -72,8 +72,12 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
   instead?: ReactNode;
 }) {
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
+  /** With styles to pick from, the line about her photo waits until she goes to add one. */
+  const [asked, setAsked] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const styles = picture?.styles ?? [];
+  /** Only a photo to add. Not known until there's a picture, so nothing shows and then goes. */
+  const photoOnly = Boolean(picture) && !styles.length;
   const style = picked ?? lastStyle(styles);
   const [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
   const [note, setNote] = useState('');
@@ -150,7 +154,7 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
               <span className={s.swatch} style={{ background: x.swatch }} />{x.name}
             </button>
           ))}
-          <button type="button" className={s.style} data-on={photo ? '' : undefined} aria-describedby={hint} onClick={() => picker.current?.click()}>
+          <button type="button" className={s.style} data-on={photo ? '' : undefined} aria-describedby={asked || photo ? hint : undefined} onClick={() => { setAsked(true); picker.current?.click(); }}>
             <span className={s.swatch}>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" /><circle cx="12" cy="13" r="3.2" />
@@ -161,14 +165,14 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
       )}
       <div className={s.actions}>
         <Button block disabled={!made || busy} onClick={() => void send()}>{canShareImages() ? 'Share' : 'Save the picture'}</Button>
-        {!styles.length && <Button variant="secondary" block aria-describedby={hint} onClick={() => picker.current?.click()}>{photo ? 'Change your photo' : 'Add your photo'}</Button>}
-        {!styles.length && photo && <Button variant="secondary" block onClick={() => setPhoto(null)}>Remove your photo</Button>}
+        {photoOnly && <Button variant="secondary" block aria-describedby={hint} onClick={() => picker.current?.click()}>{photo ? 'Change your photo' : 'Add your photo'}</Button>}
+        {photoOnly && photo && <Button variant="secondary" block onClick={() => setPhoto(null)}>Remove your photo</Button>}
         <input ref={picker} type="file" accept="image/*" hidden aria-label="Your photo" onChange={(e) => {
           void choose(e.target.files?.[0]);
           e.target.value = '';
         }} />
       </div>
-      <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>
+      {(photoOnly || asked || photo) && <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>}
       </>}
       {note && <p role="status" className={s.hint}>{note}</p>}
       {problem && <p role="alert" className={s.error}>{problem}</p>}
