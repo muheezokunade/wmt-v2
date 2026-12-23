@@ -122,23 +122,29 @@ test('signed in with no group yet, the first screen of someone new: "Try again" 
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
-test('Today: the tick sheet comes after "Try again", and a tick that was waiting is sent once, not lost', async ({ page }) => {
+test('Today: the tick sheet comes after "Try again", and a tick that was waiting is sent once, not lost', async ({ page: before, browser, contextOptions }) => {
+  await signIn(before);
+  const early = await answer(before, START);
+  // The first tick is made while nothing reaches the database, so it waits on the phone.
+  await before.goto(`${home}/today`);
+  const sure = (on: Page) => on.getByRole('button', { name: /^Yes, Alhamdulillah$/ });
+  await before.getByRole('checkbox', { name: /Read a page/ }).click();
+  await expect(sure(before)).toBeVisible();
+  down = true;
+  await sure(before).click();
+  await expect(sure(before)).toHaveCount(0);
+  // Opened again on a bad line, with only what the phone keeps: the tick sheet's files can't come. (Not a reload: Safari's
+  // engine still has the files in memory then, and the sheet just opens.)
+  const context = await browser.newContext({ ...contextOptions, serviceWorkers: 'block', storageState: await before.context().storageState() });
+  const page = await context.newPage();
+  const yes = sure(page);
+  const box = (name: RegExp) => page.getByRole('checkbox', { name });
   await signIn(page);
   const sent = await answer(page, START);
-  // The first tick is made while nothing reaches the database, so it waits on the phone.
   await page.goto(`${home}/today`);
-  const box = (name: RegExp) => page.getByRole('checkbox', { name });
-  await box(/Read a page/).click();
-  const yes = page.getByRole('button', { name: /^Yes, Alhamdulillah$/ });
-  await expect(yes).toBeVisible();
-  down = true;
-  await yes.click();
-  await expect(yes).toHaveCount(0);
-  // Opened again on a bad line: the tick sheet's files can't come.
-  await page.reload();
   await box(/Walk a mile/).click();
   await expect(page.getByText('No connection. Check your internet and try again.')).toBeVisible();
-  expect(sent, 'nothing has got through yet').toEqual([]);
+  expect([...early, ...sent], 'nothing has got through yet').toEqual([]);
   await backAgain(page);
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-one');
   if (!(await yes.isVisible())) await box(/Walk a mile/).click();
@@ -146,4 +152,5 @@ test('Today: the tick sheet comes after "Try again", and a tick that was waiting
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-two');
   // The same tick may be asked about twice, but always as the same one, so it counts once.
   expect(new Set(sent.map((tick) => `${tick.p_task} ${tick.p_mutation}`)).size).toBe(2);
+  await context.close();
 });
