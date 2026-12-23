@@ -11,7 +11,7 @@ const main = [
   ['today', '/dev/today'], ['today-overdue', '/dev/today?overdue'], ['today-locked', '/dev/today?locked'], ['today-first-day', '/dev/today?new'],
   ['goals', '/dev/goals'], ['goal-new', '/dev/goals/new'], ['goals-plan', '/dev/goals/plan'], ['community', '/dev/community'], ['quran', '/dev/quran'],
   ['you', '/dev/you'], ['family', '/dev/family'], ['close', '/dev/today/close'], ['settings', '/dev/you/settings'], ['notifications', '/dev/today/notifications'],
-  ['sheet', '/dev/today', [['click', 'button', 'About the built-in prayers']]],
+  ['sheet', '/dev/today', [['click', 'button', /^About the (built-in|five) prayers$/]]],
 ];
 const list = [
   ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: { signedOut: pathname.startsWith('/signin') }, steps: (page) => runSteps(page, steps), width })),
@@ -89,7 +89,8 @@ const problemsOf = (w, c, look) => {
  */
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
   : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up'
-  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)' : '';
+  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)'
+  : name === 'missed-voice' ? 'the fifth point fits on one line here; Chromium breaks before its last "…", which moves the rest down 24px (looked at on 23 Dec)' : '';
 const rows = [];
 async function check(item, look, width) {
   const problems = [];
