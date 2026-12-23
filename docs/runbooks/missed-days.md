@@ -21,6 +21,8 @@ missed, the buddy asks for a pardon instead.
 
 - The streak is kept, the voice notes and donation it asked for are cancelled (the buddy's too), and bail-out coins
   spent on them come back. The day earns no coins or XP.
+- The member is told. So is a buddy who still owed a voice note for it: "Voice note cleared for
+  Tue 22 Dec". At night that one waits for the morning.
 - Later days missed **only** because that one blocked ticking are undone with it, the buddy's as well. A day with
   another reason, such as an unpaid fee, stays missed.
 - It covers the last 31 days, needs a reason and can't be put back. Only admins can read the reason: neither the member
