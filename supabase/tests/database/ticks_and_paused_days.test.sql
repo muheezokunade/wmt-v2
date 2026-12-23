@@ -280,7 +280,7 @@ select pg_temp.sent(4);
 select private.queue_notification(pg_temp.s(), pg_temp.u(4), 'deadline', 'Your reflection is due', 'By 9am.', '/today', 'item:' || pg_temp.item(4, '2027-04-10', 'reflection_note') || ':2h', true);
 select pg_temp.at('2027-04-11 22:45+00');
 select pg_temp.review(pg_temp.item(4, '2027-04-10', 'reflection_note'), false);
-select is(pg_temp.again(4), 'An admin asked you to redo your voice note. Open it to see why. You can keep ticking until 9am Mon 12 Apr.', 'asked again at 10:45pm: told they have until 9am');
+select is(pg_temp.again(4), 'An admin asked you to redo your voice note. Open it to see why. Send it by 9am Mon 12 Apr.', 'asked again at 10:45pm: told they have until 9am');
 select pg_temp.at('2027-04-11 22:50+00');
 select is(pg_temp.tick(4, '2027-04-11') || ', ' || pg_temp.close(4, '2027-04-11'), 'ok, perfect', 'they can still tick, and that day counts');
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u(4) and dedupe_key like 'item:%:2h'), 0, 'the new deadline can have its own reminder');
@@ -293,7 +293,7 @@ select is(private.close_member_day(pg_temp.s(), pg_temp.u(4), '2027-04-11')::tex
 select pg_temp.sent(3);
 select pg_temp.at('2027-04-12 08:50+00');
 select pg_temp.review(pg_temp.item(3, '2027-04-10', 'reflection_note'), false);
-select is(pg_temp.tick(3, '2027-04-12') || ' / ' || pg_temp.again(3), 'ok / An admin asked you to redo your voice note. Open it to see why. You can keep ticking until 9am Mon 12 Apr.', 'asked again at 8:50am: until 9am that morning');
+select is(pg_temp.tick(3, '2027-04-12') || ' / ' || pg_temp.again(3), 'ok / An admin asked you to redo your voice note. Open it to see why. Send it by 9am Mon 12 Apr.', 'asked again at 8:50am: until 9am that morning');
 select pg_temp.at('2027-04-12 09:00+00');
 select is((select count(*)::int from private.overdue_items(pg_temp.s(), pg_temp.u(3), private.rules_now())), 1, 'and not a minute longer');
 

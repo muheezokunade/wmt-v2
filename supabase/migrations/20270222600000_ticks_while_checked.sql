@@ -129,7 +129,7 @@ $n$    v_until := private.night_until(v_item.space_id, v_item.owner_id, private.
 select pg_temp.patch('public.review_miss_item(uuid,boolean,text)'::regprocedure,
 $o$                       else 'An admin asked you to redo your voice note. Open it to see why.' end,$o$,
 $n$                       else 'An admin asked you to redo your voice note. Open it to see why.' end
-        || case when v_until is not null then (select format(' You can keep ticking until %s.', replace(lower(to_char(l, 'FMHH12:MIam')), ':00', '') || to_char(l, ' Dy FMDD Mon'))
+        || case when v_until is not null then (select format(' Send it by %s.', replace(lower(to_char(l, 'FMHH12:MIam')), ':00', '') || to_char(l, ' Dy FMDD Mon'))
                                                  from (select v_until at time zone private.member_time_zone(v_item.space_id, v_item.owner_id) as l) x)
                 when exists (select 1 from private.overdue_items(v_item.space_id, v_item.owner_id, private.rules_now()) o where o.id = v_item.id)
                 then ' Ticking is paused until you do.' else '' end,$n$);
