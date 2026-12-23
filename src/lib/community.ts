@@ -63,7 +63,7 @@ export type ReviewPost = {
   attachment?: CommunityAttachment | null;
   images?: number;
 };
-export type HiddenMessage = { what: HideWhat; id: string; body: string; author: string; anonymous: boolean; family: string | null; hidden_at: string; can_show: boolean };
+export type HiddenMessage = { what: HideWhat; id: string; body: string; /** Null when it was posted anonymously. */ author: string | null; anonymous: boolean; family: string | null; hidden_at: string; can_show: boolean };
 export type CommunityWrite = (
   action: string,
   args: Record<string, unknown>,

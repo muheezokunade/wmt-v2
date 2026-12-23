@@ -509,7 +509,7 @@ export function ModerationView({
                   ))}
                 </ul>
               </div>
-              {me && post.author_id === me ? <p>Someone else has to decide this one.</p> : <div className={s.actions}>
+              {me && post.author_id === me ? <p>This is yours, so someone else has to decide.</p> : <div className={s.actions}>
                 <Button
                   disabled={busy}
                   onClick={() => void decide(post.what ?? 'post', post.id, 'hide')}
@@ -534,10 +534,10 @@ export function ModerationView({
             <h2 id="hidden-h">Hidden in the last 30 days</h2>
             {hidden.map((m) => (
               <article className={s.hiddenOwn} key={m.id}>
-                <strong>{m.author}{m.anonymous ? ' · posted anonymously' : ''}</strong>
+                <strong>{m.author ?? 'Anonymous member'}</strong>
                 <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
                 <p>{m.body || 'Voice note'}</p>
-                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
+                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
                   : <small>This is yours, so someone else has to decide.</small>}
               </article>
             ))}
