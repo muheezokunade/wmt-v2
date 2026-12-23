@@ -98,6 +98,6 @@ for f in go-live move-me migration-dry-run; do
   t "$f: every psql goes through private-log.sh" "$bare" ""
 done
 t "migrations: so does applying them" "$(grep -cE 'run: bash scripts/go-live/private-log.sh supabase db push --linked$' .github/workflows/migrations.yml)" 1
-t "migrations: and nothing applies them without it" "$(grep -E 'supabase db push' .github/workflows/migrations.yml | grep -vE 'private-log.sh|--dry-run')" ""
+t "migrations: and nothing applies them without it" "$(grep -E 'supabase db push' .github/workflows/migrations.yml | grep -vE '^\s*#|private-log.sh|--dry-run')" ""
 t "go-live: the owner's first name isn't in a step's printed settings" "$(grep -cF '${{ inputs.first_name }}' .github/workflows/go-live.yml)" 0
 exit $fail
