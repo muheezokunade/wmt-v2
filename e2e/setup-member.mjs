@@ -52,12 +52,14 @@ if (created.ok) {
 // connection (the API has no table grants for the service key; automatic API access is off).
 
 // 5. A session without email: an admin sign-in link, verified directly. The token is one-use, so a
-// busy answer starts the pair again with a fresh link.
+// busy answer starts the pair again with a fresh link. So does "otp_expired": staging says that when the link was
+// already used or replaced, e.g. by another run making a link for the same member a moment later (#27, 23 Dec).
 const session = await retryStep('Test member session', async () => {
   const link = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: EMAIL } });
   const tokenHash = link.hashed_token ?? link.properties?.hashed_token;
   if (!tokenHash) throw new Error('No sign-in token came back');
-  const verified = await must('/auth/v1/verify', { method: 'POST', key: anon, body: { type: 'magiclink', token_hash: tokenHash } });
+  const verified = await must('/auth/v1/verify', { method: 'POST', key: anon, body: { type: 'magiclink', token_hash: tokenHash } })
+    .catch((error) => { if (error?.code === 'otp_expired') error.busy = true; throw error; });
   if (!verified?.access_token) throw new Error('Verifying the sign-in token gave no session');
   return verified;
 });
