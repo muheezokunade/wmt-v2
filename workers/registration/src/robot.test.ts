@@ -14,7 +14,7 @@ const site = 'https://wemovetomorrow.example.test';
 const season = { season: '2027', name: 'Example', email: 'example@example.test', phone: '+2348012345678', focus: ['Study'] };
 const event = { event: 'goal-setting-night-2027', firstName: 'Aisha', email: 'aisha@example.test', phone: '+2348012345678', reminder: true, contact: false };
 
-type Verdict = { success: boolean; hostname?: string; action?: string; 'error-codes'?: string[] } | 'down' | 'http500';
+type Verdict = { success: boolean; hostname?: string; action?: string; 'error-codes'?: string[]; status?: number } | 'down' | 'http500';
 
 function fixture(over: Partial<Env> = {}, verdict: Verdict = { success: true, hostname: 'wemovetomorrow.example.test', action: 'join' }, allowed = true) {
   const limit = vi.fn(async () => ({ success: allowed }));
@@ -24,7 +24,7 @@ function fixture(over: Partial<Env> = {}, verdict: Verdict = { success: true, ho
       verified.push(init?.body as FormData);
       if (verdict === 'down') throw new TypeError('fetch failed');
       if (verdict === 'http500') return new Response('oops', { status: 500 });
-      return Response.json(verdict);
+      return Response.json(verdict, { status: verdict.status ?? 200 });
     }
     if (String(input).endsWith('/register_event')) return Response.json({ title: 'Night', starts_at: null, ends_at: null, meet_link: null, whatsapp_link: null, token: 't' });
     return new Response(null, { status: 204 });
@@ -110,16 +110,16 @@ describe('TURNSTILE-JOIN: switched on', () => {
   });
 
   it('when Cloudflare itself can\'t answer, the sign-up goes ahead (the limit of 30 a minute is still in front)', async () => {
-    for (const verdict of ['down', 'http500', { success: false, 'error-codes': ['internal-error'] }] as Verdict[]) {
+    for (const verdict of ['down', 'http500', { success: false, 'error-codes': ['internal-error'] }, { success: true, hostname: 'wemovetomorrow.example.test', action: 'join', status: 502 }] as Verdict[]) {
       const f = fixture({}, verdict);
       expect((await handleRegistration(join({ ...season, turnstile: TOKEN }), f.env, f.send)).status).toBe(204);
     }
   });
 
   it('a wrong or missing secret key never refuses anyone: unchecked, and Sentry hears at once with no personal detail', async () => {
-    for (const code of ['invalid-input-secret', 'missing-input-secret']) {
+    for (const [code, status] of [['invalid-input-secret', 200], ['missing-input-secret', 200], ['invalid-input-secret', 400], ['missing-input-secret', 401]] as const) {
       vi.mocked(Sentry.captureMessage).mockClear();
-      const f = fixture({}, { success: false, 'error-codes': [code] });
+      const f = fixture({}, { success: false, 'error-codes': [code], status });
       expect((await handleRegistration(join({ ...season, turnstile: TOKEN }), f.env, f.send)).status).toBe(204);
       expect((await handleEvents(signUp({ ...event, turnstile: TOKEN }), f.env, f.send)).status).toBe(200);
       expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
