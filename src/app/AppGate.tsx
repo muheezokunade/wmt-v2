@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentProps } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -9,11 +9,13 @@ import { retrySlowReads } from '../lib/slowReads';
 import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
 import { Waiting } from '../routes/auth/Waiting';
+import { signedInHere } from '../lib/auth/storage';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
 import { useLookPrayers } from './useLookPrayers';
+import { useOffline } from './useOffline';
 
 // DEACTIVATE: few members ever see it, so it isn't in the first download.
 // Today's size (#27, 23 Dec): what a member sees when something isn't right loads only then, not with Today.
@@ -28,13 +30,29 @@ const AccountDeleting = () => <Suspense fallback={<Waiting />}><AccountDeletingS
 const LoadFailed = (p: ComponentProps<typeof LoadFailedScreen>) => <Suspense fallback={<Waiting />}><LoadFailedScreen {...p} /></Suspense>;
 const NotConfigured = () => <Suspense fallback={<Waiting />}><NotConfiguredScreen /></Suspense>;
 const NotThisSpace = (p: ComponentProps<typeof NotThisSpaceScreen>) => <Suspense fallback={<Waiting />}><NotThisSpaceScreen {...p} /></Suspense>;
-const Reconnecting = () => <Suspense fallback={<Waiting />}><ReconnectingScreen /></Suspense>;
+const Reconnecting = (p: ComponentProps<typeof ReconnectingScreen>) => <Suspense fallback={<Waiting />}><ReconnectingScreen {...p} /></Suspense>;
 const SendToSignIn = (p: ComponentProps<typeof SendToSignInScreen>) => <Suspense fallback={<Waiting />}><SendToSignInScreen {...p} /></Suspense>;
 const InactiveMembership = lazy(() => import('../routes/auth/InactiveMembership').then((m) => ({ default: m.InactiveMembership })));
 
 // Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).
 const NoSpace = lazy(() => import('../routes/auth/NoSpace').then((m) => ({ default: m.NoSpace })));
 const PausedSpace = lazy(() => import('../routes/spaces/PausedSpace').then((m) => ({ default: m.PausedSpace })));
+
+/** How long the app opens on a blank page before it says why: at once with no connection, after 4 seconds on a slow one. */
+const SAY_AFTER_MS = 4000;
+const SAY_OFFLINE_MS = 500;
+
+/** M-01: with no connection the app opened on a blank page, for 8 seconds or for good. */
+function Opening({ carriesOn = false }: { carriesOn?: boolean }) {
+  const offline = useOffline();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (late) return undefined;
+    const timer = window.setTimeout(() => setLate(true), offline ? SAY_OFFLINE_MS : SAY_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [late, offline]);
+  return late && signedInHere() ? <Reconnecting carriesOn={carriesOn} /> : <Waiting />;
+}
 
 /**
  * The five tabs are for signed-in members of a Space. Signed out: sign in, then come back here.
@@ -61,12 +79,12 @@ export function AppGate() {
   }, [space]);
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
-  if (auth.status === 'loading') return <Waiting />;
+  if (auth.status === 'loading') return <Opening />;
   if (auth.status === 'reconnecting') return <Reconnecting />;
   if (auth.status === 'signed-out') return <SendToSignIn from={`${location.pathname}${location.search}`} />;
   // Data already loaded wins over a failed refresh: a dropped connection should not lock the app.
   if (!spaces.data) {
-    return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Waiting />;
+    return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Opening carriesOn />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) {

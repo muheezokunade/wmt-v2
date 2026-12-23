@@ -102,7 +102,7 @@ const STEADY_MS = 1500;
  * SESS-01: the member is signed in, but the app couldn't reach Supabase to carry on. It carries on by itself when the
  * connection is back. A reload starts a fresh attempt; the client would otherwise wait a minute after a failed one.
  */
-export function Reconnecting() {
+export function Reconnecting({ carriesOn = false }: { /** The app goes on by itself when its reads come, so it isn't opened afresh. */ carriesOn?: boolean }) {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const [trying, setTrying] = useState(false);
@@ -115,6 +115,7 @@ export function Reconnecting() {
     setNoLine(true);
   }
   useEffect(() => {
+    if (carriesOn) return undefined;
     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
     let held: number | undefined;
     const back = () => { window.clearTimeout(held); held = window.setTimeout(() => void openAfresh(), STEADY_MS); };
@@ -122,7 +123,7 @@ export function Reconnecting() {
     window.addEventListener('online', back);
     window.addEventListener('offline', gone);
     return () => { gone(); window.removeEventListener('online', back); window.removeEventListener('offline', gone); };
-  }, []);
+  }, [carriesOn]);
   return (
     <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
       <div className={s.actions}>

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -357,6 +358,25 @@ describe('SESS-01: signed in until they sign out', () => {
     renderApp('/auth/callback', { auth: { status: 'reconnecting', user: null } });
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  // M-01: opened with no connection, the app stayed a blank page.
+  it('opened with no connection, says so within a second, and goes on by itself without a reload', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    authStorage.setItem('wmt-auth', JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1, user: { id: TEST_USER.id } }));
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onlineManager.setOnline(false);
+    try {
+      const view = renderApp('/goals', { spaces: null });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' }, { timeout: 2500 })).toBeTruthy();
+      offline.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event('online')); });
+      await new Promise((later) => setTimeout(later, 1700));
+      expect(reload).not.toHaveBeenCalled();
+      act(() => { view.queryClient.setQueryData(spaces.mySpacesKey(TEST_USER.id), [TEST_SPACE]); });
+      expect(await screen.findByRole('navigation', { name: 'Main' }, { timeout: 4000 })).toBeTruthy();
+    } finally { onlineManager.setOnline(true); vi.unstubAllGlobals(); }
   });
 
   it('tries again once a connection has held, not each time it flickers', async () => {
