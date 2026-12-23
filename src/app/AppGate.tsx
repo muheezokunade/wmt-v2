@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ComponentProps } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -8,7 +8,7 @@ import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/s
 import { retrySlowReads } from '../lib/slowReads';
 import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
-import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
+import { Waiting } from '../routes/auth/Waiting';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
@@ -16,6 +16,20 @@ import { SpaceContext } from './space';
 import { useLookPrayers } from './useLookPrayers';
 
 // DEACTIVATE: few members ever see it, so it isn't in the first download.
+// Today's size (#27, 23 Dec): what a member sees when something isn't right loads only then, not with Today.
+const gate = () => import('../routes/auth/Gate');
+const AccountDeletingScreen = lazy(() => gate().then((m) => ({ default: m.AccountDeleting })));
+const LoadFailedScreen = lazy(() => gate().then((m) => ({ default: m.LoadFailed })));
+const NotConfiguredScreen = lazy(() => gate().then((m) => ({ default: m.NotConfigured })));
+const NotThisSpaceScreen = lazy(() => gate().then((m) => ({ default: m.NotThisSpace })));
+const ReconnectingScreen = lazy(() => gate().then((m) => ({ default: m.Reconnecting })));
+const SendToSignInScreen = lazy(() => gate().then((m) => ({ default: m.SendToSignIn })));
+const AccountDeleting = () => <Suspense fallback={<Waiting />}><AccountDeletingScreen /></Suspense>;
+const LoadFailed = (p: ComponentProps<typeof LoadFailedScreen>) => <Suspense fallback={<Waiting />}><LoadFailedScreen {...p} /></Suspense>;
+const NotConfigured = () => <Suspense fallback={<Waiting />}><NotConfiguredScreen /></Suspense>;
+const NotThisSpace = (p: ComponentProps<typeof NotThisSpaceScreen>) => <Suspense fallback={<Waiting />}><NotThisSpaceScreen {...p} /></Suspense>;
+const Reconnecting = () => <Suspense fallback={<Waiting />}><ReconnectingScreen /></Suspense>;
+const SendToSignIn = (p: ComponentProps<typeof SendToSignInScreen>) => <Suspense fallback={<Waiting />}><SendToSignInScreen {...p} /></Suspense>;
 const InactiveMembership = lazy(() => import('../routes/auth/InactiveMembership').then((m) => ({ default: m.InactiveMembership })));
 
 // Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).

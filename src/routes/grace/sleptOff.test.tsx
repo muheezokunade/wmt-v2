@@ -90,7 +90,7 @@ describe('D-21 I slept off', () => {
     const view = renderApp('/today/slept-off/2027-03-08');
     view.queryClient.setQueryData(slept.sleptOffDayKey(TEST_SPACE.id, '2027-03-08'), REOPENED);
     await user.click(await screen.findByRole('checkbox', { name: /Morning adhkar/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     await waitFor(() => expect(slept.tickReopenedDay).toHaveBeenCalledWith('t2', '2027-03-08', true));
   });
 
