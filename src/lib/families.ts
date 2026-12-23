@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
 
+export { familyTitle, initials } from './names';
+
 /** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
 
 export type Gender = 'brother' | 'sister' | null;
@@ -10,21 +12,8 @@ export type FamilyMember = { userId: string; firstName: string | null; gender: G
 export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support' };
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
-/** "Amina" -> "AM"; no name yet -> "?" */
-/** "Ihsan family", but "Test family" stays as it is (no "Test family family"). */
-export function familyTitle(name: string): string {
-  return /\bfamily$/i.test(name.trim()) ? name.trim() : `${name.trim()} family`;
-}
-
 /** "Ihsan", from "Ihsan" or "Ihsan family": where the word "family" is already beside it. */
 export const familyShortName = (name: string): string => name.trim().replace(/\s+family$/i, '') || name.trim();
-
-export function initials(name: string | null): string {
-  const clean = (name ?? '').trim();
-  if (!clean) return '?';
-  const parts = clean.split(/\s+/);
-  return (parts.length > 1 ? (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '') : clean.slice(0, 2)).toUpperCase();
-}
 
 export function buddyOf(family: Family, userId: string): FamilyMember | null {
   const pair = family.pairs.find((p) => p.kind === 'buddy' && (p.a === userId || p.b === userId));

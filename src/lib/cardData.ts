@@ -1,4 +1,4 @@
-import { initials } from './families';
+import { initials } from './names';
 import type { CardPerson } from './cardCanvas';
 import type { CardDay } from './shareCard';
 import { supabase } from './supabase';

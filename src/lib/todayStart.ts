@@ -3,7 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { taskTargetsKey } from './actionTarget';
 import { myBeltKey, type MyBelt } from './belts';
 import { unreadKey } from './inbox';
-import { onboardingKey, type Onboarding } from './onboarding';
+import { onboardingKey, type Onboarding } from './onboardingState';
 import { overdueKey, type OverdueItem } from './overdue';
 import { prayerLocationKey, type PrayerLocation } from './prayerLocation';
 import { mySpacesKey, type MySpace } from './spaces';

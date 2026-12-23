@@ -17,7 +17,11 @@ vi.mock('../../lib/families', async (importOriginal) => {
 });
 vi.mock('../../lib/deactivate', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/deactivate')>();
-  return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn(), useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
+  return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn() };
+});
+vi.mock('../../lib/inactiveSpaces', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/inactiveSpaces')>();
+  return { ...real, useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
 });
 
 const base: adminMembers.AdminMember = {

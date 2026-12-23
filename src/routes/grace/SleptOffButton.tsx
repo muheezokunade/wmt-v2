@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
-import { graceKey } from '../../lib/grace';
+import { graceKey } from '../../lib/graceKey';
 import { missItemsKey } from '../../lib/missed';
 import { sleptOffKey, sleptOffDayName, sleptOffMessage, spendSleptOff } from '../../lib/sleptOff';
 
