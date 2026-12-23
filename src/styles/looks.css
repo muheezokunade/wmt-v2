@@ -112,8 +112,8 @@
   --look-tag-rant-fg: #ffd497;
   --look-tag-dua-bg: #1d3a36;
   --look-tag-dua-fg: #7fe0cf;
-  --look-tag-wins-bg: #3d3022;
-  --look-tag-wins-fg: #ffc27a;
+  --look-tag-wins-bg: #3b3a18; /* P-20: gold, apart from a rant's orange */
+  --look-tag-wins-fg: #f0e08c;
   --look-tag-deeds-bg: #263049;
   --look-tag-deeds-fg: #b9ccf2;
   --look-box-past: rgba(255,255,255,.14);
@@ -161,7 +161,7 @@ html[data-look-transition]::view-transition-new(root) {
 
 /* Keep structural and decorative tokens separate. Palette rules never alter Plain. */
 html:is([data-look="dawn"], [data-look="dusk"]) {
-  --look-progress: linear-gradient(90deg, var(--accent), var(--look-gold), var(--look-orange));
+  --look-progress: var(--look-accent-text, var(--accent)); /* P-31: more is good here, so one colour, not green to orange */
   --look-sky-height: clamp(19rem, 73vw, 26rem);
 }
 /* Until the screen has drawn its top section (components/ui/sky.ts measures it). */

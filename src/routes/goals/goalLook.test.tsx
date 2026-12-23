@@ -63,13 +63,21 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
 
   it('GOAL-LOOK: deleting from the menu still asks first and drops the goal', async () => {
     vi.mocked(goals.dropGoal).mockResolvedValue(undefined as never);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const browser = vi.spyOn(window, 'confirm').mockReturnValue(true);
     open('/goals/goal-1/edit');
-    fireEvent.click(await screen.findByRole('button', { name: 'Goal options' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }));
+    const ask = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Goal options' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }));
+      return screen.getByRole('dialog', { name: /^Delete “.+”\?$/ });
+    };
+    // M-21: the app's own sheet asks, naming the goal; Keep it changes nothing.
+    fireEvent.click(within(await ask()).getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(goals.dropGoal).not.toHaveBeenCalled();
+    fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete goal' }));
     await waitFor(() => expect(goals.dropGoal).toHaveBeenCalledWith('goal-1'));
-    expect(confirm).toHaveBeenCalledOnce();
-    confirm.mockRestore();
+    expect(browser).not.toHaveBeenCalled();
+    browser.mockRestore();
   });
 
   it('GOAL-LOOK: the sections are labelled, with their help lines', async () => {

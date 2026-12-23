@@ -62,7 +62,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
 
   return (
     <div>
-      <p className={s.muted}>Voice notes members record after a missed day. Every member can listen. Each one is deleted after 90 days. Star your own to keep them.</p>
+      <p className={s.muted}>After a missed day, members record a reflection, and their buddy records a note to them. Every member can listen. Each one is deleted after 90 days. Star your own to keep them.</p>
       <p ref={said} role="status" tabIndex={-1} className={s.notice}>{notice}</p>
       {notes.length > 0 && (
         <div className={`${f.walls} ${s.show}`} role="group" aria-label="Which voice notes">
