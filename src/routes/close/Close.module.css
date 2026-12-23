@@ -2,7 +2,7 @@
 .body { padding: 0 var(--page-x) 24px; }
 .hero { margin: 8px calc(-1 * var(--page-x)) 0; padding: 24px var(--page-x); background: var(--tint-today); }
 .heroLabel { font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 700; color: var(--label-today); }
-.heroPct { margin-top: 6px; font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
+.heroPct { margin-top: max(6px, 1rem - 10px); font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
 .heroUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
 .heroLine { margin-top: 4px; font-size: 0.875rem; color: var(--ink-soft); }
 .h2 { margin: 24px 0 10px; font-size: 1rem; font-weight: 700; }
@@ -16,11 +16,15 @@
 .prompt { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; font-style: italic; color: var(--ink-soft); }
 .promptRow { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
 .textBtn { display: inline-flex; align-items: center; min-height: var(--tap); border: none; background: none; padding: 0; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
-.modes { margin-bottom: 10px; }
+/* N-29: Record or Write is a choice of tabs, underlined, not two buttons (one of them solid). Still a radio group. */
+.modes { margin-bottom: 12px; }
+.modes :global([role="radiogroup"]) { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; border-radius: 0; background: none; border-bottom: 1px solid var(--field-border); }
+.body .modes :global([role="radiogroup"] [role="radio"]) { min-height: 46px; border-radius: 0; background: none; color: var(--ink-soft); font-weight: 600; box-shadow: none; }
+.body .reflectionCard .modes :global([role="radiogroup"] [role="radio"][aria-checked="true"]) { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
 .tomorrow { border-top: 1px solid var(--line); }
 .tRow { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
 .tWhen { width: 64px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); }
-.must { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
+.must { margin-left: 8px; }
 .muted { font-size: 0.875rem; color: var(--ink-muted); }
 .done { padding-top: 48px; text-align: center; }
 .doneTitle { margin: 0; font-size: min(1.5rem, 11vw); line-height: 1.875rem; font-weight: 700; }
@@ -114,7 +118,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="close"]) .heroLine { margin-bottom: 1rem; }
 
 /* TH-01: the reflection card as designed. An eyebrow, the prompt as the card's line, "Another prompt"
-   under it, and Record and Write as two buttons (still a radio group, so keys and screen readers work). */
+   under it. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard > .h2:first-child {
   margin-bottom: 6px; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--look-accent-text);
 }
@@ -126,19 +130,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard .textBtn {
   font-size: .8125rem; font-weight: 500; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px;
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radiogroup"]) {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; background: none;
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"]) {
-  min-height: 46px; border-radius: var(--radius-button); background: var(--surface); color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--field-border); font-weight: 600;
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"][aria-checked="true"]) {
-  background: var(--look-primary); color: var(--look-primary-ink); box-shadow: none;
-}
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .pastRow { border: 0; text-align: center; }
 /* High contrast drops backgrounds and shadows, so the chosen one needs a border the others don't have. */
 @media (forced-colors: active) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"]) { border: 1px solid ButtonText; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .body .modes :global([role="radiogroup"] [role="radio"]) { border: 1px solid ButtonText; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"][aria-checked="true"]) { border: 3px solid Highlight; }
 }

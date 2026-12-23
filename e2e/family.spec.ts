@@ -28,14 +28,16 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
   await expect(page).not.toHaveURL(/\/signin/, { timeout: 30_000 });
 
   await page.goto('/community/family');
-  const quiet = page.getByRole('region', { name: 'Quiet members' });
-  await expect(quiet).toContainText("Hafsa hasn't ticked anything for 3 days.", { timeout: 30_000 });
+  // COMMUNITY-LOOK: a quiet member is first in the list, with the button to check in.
+  const quiet = page.getByRole('list', { name: 'Family members' }).getByRole('listitem').first();
+  await expect(quiet).toContainText('Hafsa', { timeout: 30_000 });
+  await expect(quiet).toContainText('Quiet for 3 days');
 
   // A nudge reaches her once; a second within 2 hours is refused (D-13: 2 hours apart, 3 a day).
-  await quiet.getByRole('button', { name: 'Nudge' }).click();
-  await expect(page.getByText('Nudge sent. They get a notification.')).toBeVisible();
-  await quiet.getByRole('button', { name: 'Nudge' }).click();
-  await expect(page.getByText('You nudged them less than 2 hours ago.')).toBeVisible();
+  await quiet.getByRole('button', { name: 'Check in with Hafsa' }).click();
+  await expect(page.getByText('Sent. They get a notification.')).toBeVisible();
+  await quiet.getByRole('button', { name: 'Check in with Hafsa' }).click();
+  await expect(page.getByText('You checked in less than 2 hours ago.')).toBeVisible();
 
   // The family thread keeps what she writes.
   const words = `Salaam family, e2e ${Date.now().toString(36)}`;
@@ -46,7 +48,7 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   expect((await saved).ok()).toBe(true);
   await expect(box).toHaveValue('');
-  const thread = page.getByRole('region', { name: 'Check-ins' }).getByRole('listitem');
+  const thread = page.getByRole('region', { name: 'Family chat' }).getByRole('listitem');
   await expect(thread.filter({ hasText: words })).toBeVisible();
   await page.reload();
   await expect(thread.filter({ hasText: words })).toBeVisible();

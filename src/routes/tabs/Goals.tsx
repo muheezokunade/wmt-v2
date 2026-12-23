@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed } from '../../components/ui';
+import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
@@ -280,7 +280,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           {goal.actions.map((action) => (
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>
-              {action.must && <span className={s.must}>MUST</span>}
+              {action.must && <Tag kind="must" />}
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
