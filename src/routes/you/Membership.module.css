@@ -22,3 +22,22 @@
 .receipt dt { color: var(--ink-muted); }
 .receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 li:last-child > .receipt { border-bottom: 0; }
+
+/* M-51: leaving, on the card itself: what happens, two things to try first, then the two buttons. */
+.leave h3.leaveTitle {
+  margin: 20px 0 0 !important; font-size: 0.75rem !important; line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--look-label, var(--accent));
+}
+.leaveRows { margin: 0; padding: 0; list-style: none; }
+.leaveRows li { border-bottom: 1px solid var(--line); }
+.leaveRows li:last-child { border-bottom: 0; }
+.leaveRows li > span, .leaveRows a { box-sizing: border-box; min-height: 60px; padding: 8px 0; }
+.leaveRows li > span { display: grid; align-content: center; }
+.leaveRows a { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.leaveRows a > span { flex: 1; min-width: 0; }
+.leaveRows a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.leaveRows a svg { flex: none; color: var(--ink-muted); }
+.leaveRows b { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; color: var(--ink); }
+.leaveRows b + span { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.leaveActions { display: grid; gap: 10px; margin-top: 16px; }
+.leaveNow { border-color: var(--danger) !important; color: var(--danger) !important; }

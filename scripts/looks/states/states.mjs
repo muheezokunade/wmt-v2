@@ -36,10 +36,11 @@ const still = { init: () => document.addEventListener('DOMContentLoaded', () => 
   const style = document.createElement('style'); style.textContent = '* { transition: none !important; }'; document.head.append(style);
 }) };
 const lastDay = new Date('2026-12-31T13:00:00Z'); // Goals can be changed from noon on the month's last day.
-const quote = { in_trial: false, access_until: '2027-01-14T22:59:00Z', days_remaining: 12, fee_kobo: 500_000, amount_kobo: 6_000_000, voice_notes: 12 };
+// The end of the sample membership's paid period (30 days from the harness's clock), as the database gives it.
+const quote = { in_trial: false, access_until: '2027-01-15T09:30:00Z', days_remaining: 30, fee_kobo: 0, amount_kobo: 0, voice_notes: 0 };
 const askToCancel = async (page) => {
   await press(page, 'Cancel membership');
-  await expect(page.getByRole('group', { name: /Early-exit charge|No early-exit charge/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Cancel your membership\?|early-exit charge/i })).toBeVisible();
 };
 const alertSays = (page, text) => expect(page.getByRole('alert').filter({ hasText: text })).toBeVisible();
 const png = async (page, width, height) => Buffer.from((await page.evaluate(([w, h]) => {
@@ -96,12 +97,12 @@ export const areas = {
     ['none for this page', S + 'reader?silent', { ...still, steps: (page) => expect(page.getByText('There’s no recitation for this page yet.')).toBeVisible() }],
     ['listening settings', S + 'reader', { ...still, steps: async (page) => { await press(page, 'Reading settings'); await page.getByRole('combobox', { name: 'Repeat ayat from' }).selectOption('0'); await expect(page.getByRole('combobox', { name: 'Repeat ayat to' })).toBeVisible(); } }],
   ],
-  'early exit': [
-    ['charge shown', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote }, steps: askToCancel }],
-    ['still in the trial', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': { ...quote, in_trial: true, amount_kobo: 0, voice_notes: 0 } }, steps: askToCancel }],
-    ['cancelling', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': 'hang' }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel and owe/); await expect(button(page, 'Cancelling…')).toBeVisible(); } }],
-    ['couldn’t cancel', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': 'fail' }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel and owe/); await alertSays(page, "We couldn't cancel just now"); } }],
-    ['cancelled', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': quote }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel and owe/); await expect(page.getByText(/^Cancelled\. Your access runs to/)).toBeVisible(); } }],
+  cancelling: [
+    ['asked', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote }, steps: askToCancel }],
+    ['still in the trial', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': { ...quote, in_trial: true } }, steps: askToCancel }],
+    ['being cancelled', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': 'hang' }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel (membership|and owe)/); await expect(button(page, 'Cancelling…')).toBeVisible(); } }],
+    ['couldn’t cancel', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': 'fail' }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel (membership|and owe)/); await alertSays(page, "We couldn't cancel just now"); } }],
+    ['cancelled', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': quote, 'rpc/cancel_membership': quote }, steps: async (page) => { await askToCancel(page); await press(page, /^Cancel (membership|and owe)/); await expect(page.getByText(/^Cancelled\. Your access runs to/)).toBeVisible(); } }],
   ],
   certificate: [
     ['earned, in the list', L + 'certificates', { steps: (page) => expect(page.getByText('Yellow belt').first()).toBeVisible() }],
@@ -131,7 +132,7 @@ export const areas = {
     ['Community, not in a family yet', S + 'community?nofamily', { sky: 'community', steps: (page) => expect(page.getByRole('tab', { name: 'Rant' }).or(page.getByText('Rant').first()).first()).toBeVisible() }],
     ['goal not saved', S + 'goals/n1/edit?month=2027-01-01', { now: lastDay, api: { 'rpc/': 'offline' }, steps: async (page) => { await press(page, /^Save/); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
     ['certificates didn’t load', L + 'certificates?state=error', { api: { '/rest/': 'fail' }, steps: (page) => expect(page.getByRole('alert').or(page.getByText(/couldn.t/i)).first()).toBeVisible() }],
-    ['early-exit charge didn’t load', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': 'offline' }, steps: async (page) => { await press(page, 'Cancel membership'); await alertSays(page, "We couldn't work out your early-exit charge"); } }],
+    ['cancelling didn’t load', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': 'offline' }, steps: async (page) => { await press(page, 'Cancel membership'); await alertSays(page, /We couldn't (check when your access|work out your early-exit)/); } }],
     ['bail-out refused', L + 'missed/open?coins', { api: { 'rpc/bail_out_miss_item': 'fail' }, steps: async (page) => { await press(page, 'Use 50 coins instead'); await press(page, /^Use 50 coins$/); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
   ],
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Membership, Subscription } from './membership';
-import { firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from './membershipWords';
+import { accessTo, firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from './membershipWords';
 
 const NOW = Date.parse('2026-12-22T10:00:00Z');
 const MONTHLY = { months: 1, amount_kobo: 500000 };
@@ -59,4 +59,22 @@ it('N-99: a receipt says what it was for and how it was paid', () => {
   expect([paidFor({ ...row, kind: 'membership' }), paidFor({ ...row, kind: 'early_exit' }), paidFor({ ...row, kind: 'other', amount_kobo: 5000 }), paidFor({ ...row, kind: 'other' })])
     .toEqual(['Membership', 'Early-exit charge', 'Card check', 'Other payment']);
   expect([paidHow(row), paidHow({ ...row, channel: null })]).toEqual(['Bank transfer', null]);
+});
+
+describe('M-51: the day access ends is the same day everywhere', () => {
+  const noon = Date.parse('2027-01-02T12:00:00Z');
+  const sub = (over: object) => ({ subscription: { id: 's', status: 'active', trial_ends_at: null, current_period_end: '2027-01-21T12:00:00Z', next_charge_at: null, ...over }, plan: null, card: null, payments: [] }) as unknown as Parameters<typeof membershipStatus>[0];
+  it('a paid period: the last paid day, before and after cancelling', () => {
+    expect(membershipStatus(sub({}), null, noon).line).toBe('Paid up to 20 January 2027.');
+    expect(accessTo('2027-01-21T12:00:00Z', true, noon)).toBe('20 January 2027');
+    expect(membershipStatus(sub({ status: 'cancelled' }), null, noon).line).toBe('Your access runs to 20 January 2027. No more payments.');
+  });
+  it('a free trial: the day it ends', () => {
+    expect(accessTo('2027-01-21T12:00:00Z', false, noon)).toBe('21 January 2027');
+    expect(membershipStatus(sub({ status: 'cancelled', current_period_end: null, trial_ends_at: '2027-01-21T12:00:00Z' }), null, noon).line).toBe('Your access runs to 21 January 2027. No more payments.');
+  });
+  it('never a day that has passed, when the period ends today or was given more time', () => {
+    expect(accessTo('2027-01-02T15:00:00Z', true, noon)).toBe('2 January 2027');
+    expect(accessTo('2027-01-02T12:00:00Z', true, noon)).toBe('2 January 2027');
+  });
 });

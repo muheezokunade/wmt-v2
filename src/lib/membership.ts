@@ -102,9 +102,9 @@ export function useMembershipNowRead(spaceId: string, userId: string | null, ena
   return { data, read: { data, isError: now.isError, fetchStatus: now.fetchStatus, refetch: now.refetch } };
 }
 
-// Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------
+// Cancelling (PAY-06, NO-EXIT-CHARGE) --------------------------------------------------------------
 
-/** What leaving now costs: the fee for each day left in the period, and a buddy voice note for each. */
+/** Leaving now: when access ends. It costs nothing (Muheez, 22 Dec): fee, amount and voice notes are always 0. */
 export type ExitQuote = {
   /** FREE-DAYS: active in the free days means they have already paid for the month after them. */
   status?: string;
@@ -114,7 +114,7 @@ export type ExitQuote = {
   fee_kobo: number;
   amount_kobo: number;
   voice_notes: number;
-  /** PLANS-01: the length of her plan; above 1 there is no early-exit charge (option B). */
+  /** PLANS-01: the length of their plan. */
   plan_months?: number;
 };
 
@@ -126,7 +126,7 @@ export async function fetchExitQuote(spaceId: string): Promise<ExitQuote | null>
 
 export type CancelFailure = 'quote_changed' | 'not_cancellable' | 'nothing_to_cancel' | 'payment_in_progress' | 'other';
 
-/** Cancels with the charge the member was shown; refused if it has changed since. */
+/** Cancels, owing `expectedKobo` (0): refused if the database's amount is anything else. */
 export async function cancelMembership(spaceId: string, expectedKobo: number): Promise<ExitQuote> {
   const { data, error } = await supabase().rpc('cancel_membership', { p_space: spaceId, p_expected_kobo: expectedKobo });
   if (error) {

@@ -1,7 +1,6 @@
--- PAY-06. Done when: a member can cancel; the early-exit charge (DEC-23) is shown before they
--- confirm; access runs to the period end.
+-- PAY-06. Done when: a member can cancel; access runs to the period end. Leaving costs nothing (NO-EXIT-CHARGE).
 -- u1 paid on 10 Feb (period to 10 Mar) and cancels on 1 Mar: 9 days left (2 to 10 Mar, their date),
--- so 9 × ₦5,000 and 9 buddy voice notes. u2 is in the trial: nothing to pay. u3 is past due: pay
+-- and owes nothing. u2 is in the trial: nothing to pay. u3 is past due: pay
 -- first. u4 sees only their own exit.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -45,22 +44,22 @@ select results_eq(
   $$ select (q ->> 'in_trial')::boolean, (q ->> 'days_remaining')::int, (q ->> 'amount_kobo')::bigint, (q ->> 'voice_notes')::int,
             (q ->> 'access_until')::timestamptz
        from (select public.membership_exit_quote('f6000000-0000-4000-8000-0000000000a1') q) x $$,
-  $$ values (false, 9, 4500000::bigint, 9, '2027-03-10 10:00+00'::timestamptz) $$,
-  'after the trial: ₦5,000 for each of the 9 days left, and 9 buddy voice notes, shown first');
+  $$ values (false, 9, 0::bigint, 0, '2027-03-10 10:00+00'::timestamptz) $$,
+  'after the trial: 9 days left, and nothing to pay, shown first');
 select is((select status::text from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f1'), 'active', 'asking changes nothing');
 
 -- Cancel ------------------------------------------------------------------------------------------------
 select throws_ok($$ select public.cancel_membership('f6000000-0000-4000-8000-0000000000a1', 4000000) $$, 'P0001', 'quote_changed',
-  'a charge other than the one shown is refused');
-select is((public.cancel_membership('f6000000-0000-4000-8000-0000000000a1', 4500000) ->> 'amount_kobo')::bigint, 4500000::bigint,
-  'confirming the charge shown cancels');
+  'an amount other than the one shown is refused');
+select is((public.cancel_membership('f6000000-0000-4000-8000-0000000000a1', 0) ->> 'amount_kobo')::bigint, 0::bigint,
+  'confirming cancels');
 reset role;
 select results_eq(
   $$ select status::text, cancel_at_period_end, cancelled_at is not null, next_charge_at from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f1' $$,
   $$ values ('cancelled', true, true, null::timestamptz) $$, 'cancelled: no more renewals');
 select results_eq(
   $$ select amount_kobo, voice_notes, days_remaining, access_until, settled_at from public.membership_exits where user_id = 'f6000000-0000-4000-8000-0000000000e1' $$,
-  $$ values (4500000::bigint, 9, 9, '2027-03-10 10:00+00'::timestamptz, null::timestamptz) $$, 'the charge is recorded for an admin to collect (A-03)');
+  $$ values (0::bigint, 0, 9, '2027-03-10 10:00+00'::timestamptz, null::timestamptz) $$, 'recorded with nothing owed');
 select is((select count(*)::int from public.audit_log where action = 'subscription.cancelled' and target_id = 'f6000000-0000-4000-8000-0000000000f1'), 1,
   'and logged');
 select is((select count(*)::int from public.payments where user_id = 'f6000000-0000-4000-8000-0000000000e1'), 0, 'nothing is charged by itself');

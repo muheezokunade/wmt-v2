@@ -114,19 +114,20 @@ describe('PLANS-01: moving to a longer plan', () => {
 });
 
 describe('PLANS-01: leaving a longer plan (Muheez, option B)', () => {
-  it('has no early-exit charge: access to the end, nothing refunded', async () => {
+  it('is free: access to the end, nothing refunded', async () => {
     const user = userEvent.setup();
     const quote = { in_trial: false, access_until: inDays(200), days_remaining: 200, fee_kobo: 0, amount_kobo: 0, voice_notes: 0, plan_months: 12 };
     vi.mocked(membership.fetchExitQuote).mockResolvedValue(quote);
     vi.mocked(membership.cancelMembership).mockResolvedValue(quote);
     open(ACTIVE, { mine: PLANS[3]! });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByRole('heading', { name: 'No early-exit charge' })).toBeTruthy();
-    expect(screen.getByText(/You're on a 12-month plan, so there's no early-exit charge/).textContent).toContain("What you've already paid isn't refunded.");
+    expect(await screen.findByRole('heading', { name: 'Cancel your membership?' })).toBeTruthy();
+    expect(screen.getByText('You keep your access')).toBeTruthy();
+    expect(screen.getByText("What you've already paid isn't refunded")).toBeTruthy();
     expect(screen.queryByText(/for each day/)).toBeNull();
     await user.click(screen.getAllByRole('button', { name: 'Cancel membership' }).at(-1)!);
     expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 0);
-    expect((await screen.findByRole('status')).textContent).not.toContain('early-exit charge of');
+    expect((await screen.findByRole('status')).textContent).not.toContain('early-exit');
   });
 });
 

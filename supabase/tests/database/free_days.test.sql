@@ -51,10 +51,10 @@ select is(pg_temp.period(2), (select array[ends, ends + interval '1 month', ends
 select pg_temp.at('2027-03-05 09:00+00');
 select pg_temp.pay(4);
 select is(private.exit_quote(pg_temp.sp(), pg_temp.u(4)) - 'subscription_id', jsonb_build_object('status', 'active', 'in_trial', true,
-    'access_until', (select ends + interval '1 month' from e), 'days_remaining', 0, 'fee_kobo', 500000, 'amount_kobo', 0, 'voice_notes', 0, 'plan_months', 1),
+    'access_until', (select ends + interval '1 month' from e), 'days_remaining', 0, 'fee_kobo', 0, 'amount_kobo', 0, 'voice_notes', 0, 'plan_months', 1),
   'leaving in the free days has no charge, and access runs to the end of what they paid for');
 select pg_temp.at('2027-03-13 09:00+00');
-select is((private.exit_quote(pg_temp.sp(), pg_temp.u(4)) ->> 'days_remaining')::integer, (date '2027-04-11' - date '2027-03-13'), 'after the free days it is charged as before');
+select is((private.exit_quote(pg_temp.sp(), pg_temp.u(4)) ->> 'days_remaining')::integer, (date '2027-04-11' - date '2027-03-13'), 'after the free days the days left are counted again');
 
 -- A refund ---------------------------------------------------------------------------------------------------------------
 select pg_temp.at('2027-03-05 09:00+00');
