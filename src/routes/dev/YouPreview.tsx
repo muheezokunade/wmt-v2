@@ -178,6 +178,12 @@ export function YouPreview() {
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]);
+    // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
+    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { posts: 0, comments: 0, sets: [] });
+    if (params.has('posted')) {
+      const many = { posts: 42, comments: 17 };
+      qc.setQueryData(['recent-posts', SPACE.id, 't'], params.get('posted') === 'hidden' ? { posts: 0, comments: 0, sets: [{ id: 'set-1', hidden_at: '2026-12-31T19:05:00Z', ...many }] } : { ...many, sets: [] });
+    }
     qc.setQueryData(['deactivation', SPACE.id, 'ru'], { reason: 'Asked for a break until Ramadan.', deactivated_at: ahead(-12) + 'T09:00:00Z', family_id: 'fam-1', by: { first_name: 'Muheez' } });
     const fm = (userId: string, firstName: string, gender: 'brother' | 'sister') => ({ userId, firstName, gender });
     qc.setQueryData(['families-admin', SPACE.id], {

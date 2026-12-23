@@ -73,3 +73,11 @@ Nothing that lets a member reach another member's data, another Space, money or 
 | `report_family_message` | An active member of that message's family. Not their own message. |
 | `moderate_community_post` | Now goes through `moderate_message`, so a moderator can't hide a family's post that nobody reported. |
 | `private.may_hear_family_note` | A yes or no about the caller, for the files policy: in that family, or looking at an open report of it. |
+
+## Added 23 December (HIDE-ALL, `20270222480000`)
+
+| Function | How it checks the caller |
+|---|---|
+| `recent_posts` | Owner or admin of the Space, with the second sign-in step. Counts only, and it doesn't say how many were anonymous. |
+| `hide_recent_posts` | The same. Not for oneself. Only that person's posts and comments in that Space from the last 24 hours, each logged. |
+| `show_recent_posts` | The same. Not for oneself. Only what that press hid, for that person, in that Space. Logged. |
