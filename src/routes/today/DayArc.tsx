@@ -28,8 +28,9 @@ type Dot = { x: number; y: number; u: number };
 type Place = { lx: number; ly: number; anchor: 'start' | 'middle' | 'end' };
 /** Left, right, top, bottom of a label's words, near enough: 12px letters over 11px ones. */
 type Box = [number, number, number, number];
+const wideOf = (name: string, time: string) => Math.max(name.length * 6.6, time.length * 6.2);
 const boxOf = ({ lx, ly, anchor }: Place, name: string, time: string): Box => {
-  const wide = Math.max(name.length * 6.6, time.length * 6.2);
+  const wide = wideOf(name, time);
   const left = lx - (anchor === 'middle' ? wide / 2 : anchor === 'end' ? wide : 0);
   return [left, left + wide, ly - 10, ly + (time ? 15 : 2)];
 };
@@ -47,10 +48,11 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
   const end = at(endHour);
   const taken: Box[] = closes ? [boxOf({ lx: end.x, ly: end.y + 24, anchor: 'middle' }, 'Closes', closes)] : [];
   const place = (places: Place[], name: string, time = '') => {
-    const free = places.find((p) => {
+    const fits = (air: number) => places.find((p) => {
       const box = boxOf(p, name, time);
-      return box[1] <= 358 && !taken.some((b) => box[0] < b[1] && b[0] < box[1] && box[2] < b[3] && b[2] < box[3]);
+      return box[1] <= 358 && !taken.some((b) => box[0] < b[1] && b[0] < box[1] && box[2] < b[3] + air && b[2] < box[3] + air);
     });
+    const free = fits(4) ?? fits(0); // a little air between two close prayers where there's room, never a name lost for it
     if (free) taken.push(boxOf(free, name, time));
     return free;
   };
@@ -60,9 +62,12 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
     const time = /^\d\d:\d\d/.test(p.time) ? formatHHMM(p.time) : p.time;
     const above: Place = { lx: x, ly: y - 25, anchor: 'middle' };
     const left: Place = { lx: x - 12, ly: y - 8, anchor: 'end' };
-    const right: Place = { lx: x + 12, ly: y - 9, anchor: 'start' };
+    // Near the right-hand edge a name comes up to 2px closer to its dot, and from there it goes inside the arc, so Isha
+    // after 8pm still has one. Inside stops above the line under the big number.
+    const beside = Math.max(x + 10, Math.min(x + 12, 357 - wideOf(p.label, time)));
+    const right: Place = { lx: beside, ly: y - 9, anchor: 'start' };
     const lower: Place = { ...right, ly: y + 1 };
-    const spot = place(i === 0 ? [{ lx: x, ly: y + 24, anchor: 'middle' }, left] : u < 0.25 ? [left] : u < 0.7 ? [above, right, lower] : [right, lower, { ...right, ly: y + 10 }], p.label, time);
+    const spot = place(i === 0 ? [{ lx: x, ly: y + 24, anchor: 'middle' }, left] : u < 0.25 ? [left] : u < 0.7 ? [above, right, lower] : [right, lower, { ...right, ly: y + 10 }, ...(y < 154 ? [{ lx: x - 14, ly: y - 2, anchor: 'end' as const }] : [])], p.label, time);
     return { ...dot, name: p.label, time, done: p.done, spot };
   });
   // "Now" goes above its dot, or inside the arc when a prayer's name is there. At either end the dot speaks for itself.

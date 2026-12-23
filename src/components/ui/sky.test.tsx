@@ -96,6 +96,31 @@ describe('NEW-TODAY: the day as an arc', () => {
     expect([...new Set(clashes)]).toEqual([]);
   });
 
+  it('leaves a little room between Maghrib and Isha when they are close, all through the year in Lagos', () => {
+    // Maghrib's time sits over Isha's name. Letters stand about 8px over their line, so 13px from line to line is 5px of air.
+    for (const [maghrib, isha] of [['18:43', '19:56'], ['18:29', '19:41'], ['18:57', '20:08'], ['19:05', '20:19']]) {
+      const hour = (t: string) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
+      const { container, unmount } = arc(9.7, PRAYERS.map((p) => (p.label === 'Maghrib' ? { ...p, time: maghrib!, hour: hour(maghrib!) } : p.label === 'Isha' ? { ...p, time: isha!, hour: hour(isha!) } : p)));
+      const spans = [...container.querySelectorAll('tspan')];
+      const y = (text: string) => Number(spans[spans.findIndex((t) => t.textContent === text)]!.getAttribute('y'));
+      expect(y('Isha') - (y('Maghrib') + 13), `${maghrib} and ${isha}`).toBeGreaterThanOrEqual(13);
+      expect(container.textContent).toMatch(/Dhuhr.*Asr.*Maghrib.*Isha/);
+      unmount();
+    }
+  });
+
+  it('names Maghrib and Isha in every season, until just before ten', () => {
+    // Isha is at 8:19pm in Lagos in February and about 10pm in London in May. Its dot had no name from 8:06pm.
+    const nameless: string[] = [];
+    for (let isha = 19.5; isha <= 21.95; isha += 0.1) {
+      const time = (h: number) => `${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+      const { container, unmount } = arc(9.7, PRAYERS.map((p) => (p.label === 'Maghrib' ? { ...p, hour: isha - 1.2, time: time(isha - 1.2) } : p.label === 'Isha' ? { ...p, hour: isha, time: time(isha) } : p)));
+      for (const name of ['Maghrib', 'Isha']) if (!container.textContent!.includes(name)) nameless.push(`${name}, Isha at ${time(isha)}`);
+      unmount();
+    }
+    expect(nameless).toEqual([]);
+  });
+
   it("leaves out a prayer after closing, and the \"Now\" on tomorrow's arc", () => {
     const { container } = arc(null, [PRAYERS[0]!, { label: 'Isha', hour: 23.2, time: '23:12' }]);
     expect(container.textContent).not.toMatch(/Isha|Now/);
