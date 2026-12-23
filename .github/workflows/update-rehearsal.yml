@@ -39,6 +39,9 @@ jobs:
     concurrency:
       group: ${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'production') && 'production-dump' || 'staging-dump' }}
       cancel-in-progress: false
+      # Wait in line, as the backups dry run does. Without this, a run waiting here cancelled the dry run that was waiting
+      # too (#816, 23 Dec).
+      queue: max
     name: Rehearse the updates on a copy of ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
     if: >-
       github.event_name == 'pull_request' ||
