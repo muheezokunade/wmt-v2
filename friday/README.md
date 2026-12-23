@@ -25,6 +25,9 @@ Made-up people. Before on the left, after on the right. Dawn, on a phone (390).
 **Admin: Undo a missed day**
 ![Undo a missed day](must-admin-undo.png)
 
+**Terms, then Privacy**
+![Terms and Privacy](must-legal.png)
+
 ## 2. Savings goals: one (i) in place of six. And 3. Your own circle is orange on "One final connection"
 ![Savings goal form and the welcome step](goals-and-circle.png)
 
