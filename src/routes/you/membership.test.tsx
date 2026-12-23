@@ -37,10 +37,65 @@ describe('Membership: join and pay (PAY-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Pay ₦5,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id);
     expect(membership.openPopup).toHaveBeenCalledWith('ACCESS_test');
-    expect(await screen.findByText(/Payment not finished, so nothing has changed/)).toBeTruthy();
-    expect(membership.fetchMembership).not.toHaveBeenCalled();
+    expect(await screen.findByText('Payment not finished. Pay whenever you’re ready. If you’ve already sent the money, don’t pay again: this page shows it when it arrives.')).toBeTruthy();
     expect(membership.verifyPayment).not.toHaveBeenCalled(); // closed early: nothing to verify
     expect(screen.getByText('No payments yet. Each one you make shows here, with what it paid for.')).toBeTruthy();
+  });
+
+  const NONE: membership.Membership = { subscription: null, plan: PLAN, card: null, payments: [] };
+  const WAITING: membership.Membership = { ...NONE, waiting: { reference: 'wmt_open', created_at: new Date(Date.now() - 60_000).toISOString() } };
+
+  it('PAY-WRONG: a payment that has not arrived is remembered, and Paystack is asked as the page opens', async () => {
+    vi.mocked(membership.verifyPayment).mockResolvedValue('pending');
+    vi.mocked(membership.fetchMembership).mockResolvedValue(WAITING);
+    open(WAITING);
+    expect(await screen.findByText(/^You started a payment (today|yesterday) at .* don’t pay again/)).toBeTruthy();
+    expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open');
+    // They may not have sent it, so Pay stays, but the line is read first and Pay is the lighter button.
+    const pay = screen.getByRole('button', { name: 'Pay ₦5,000' });
+    const line = screen.getByText(/^You started a payment/);
+    expect(line.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([line.getAttribute('role'), /secondary/.test(pay.className)]).toEqual(['status', true]);
+  });
+
+  it('PAY-WRONG: with nothing on its way, Pay is the main button', async () => {
+    open(NONE);
+    expect((await screen.findByRole('button', { name: 'Pay ₦5,000' })).className).toMatch(/primary/);
+  });
+
+  it('PAY-WRONG: a payment made twice says so on its receipt, and only there', async () => {
+    const one = ACTIVE.payments[0]!;
+    open({ ...ACTIVE, payments: [{ ...one, id: 'second' }, one], twice: ['second'] });
+    const said = await screen.findAllByText('Paid twice. An admin can see this one.');
+    expect(said).toHaveLength(1);
+    expect(said[0]!.closest('summary')).toBeTruthy();
+  });
+
+  it('PAY-WRONG: a transfer that has landed shows as soon as the page is opened', async () => {
+    const view = open(WAITING);
+    vi.mocked(membership.verifyPayment).mockImplementation(async () => {
+      view.queryClient.setQueryData(membership.membershipKey(TEST_SPACE.id, TEST_USER.id), ACTIVE);
+      return 'applied';
+    });
+    expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
+    expect(screen.queryByText(/don’t pay again/)).toBeNull();
+  });
+
+  it('PAY-WRONG: a window that fails because the payment is already made says it is received', async () => {
+    const user = userEvent.setup();
+    vi.mocked(membership.startCheckout).mockResolvedValue({ access_code: 'ACCESS_test', reference: 'wmt_abc' });
+    vi.mocked(membership.openPopup).mockRejectedValue(new Error('popup_error'));
+    vi.mocked(membership.verifyPayment).mockResolvedValue('already');
+    vi.mocked(membership.fetchMembership).mockResolvedValue(ACTIVE);
+    open(NONE);
+    await user.click(await screen.findByRole('button', { name: 'Pay ₦5,000' }));
+    expect(await screen.findByText(/^Payment received\. You're paid up to/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('PAY-WRONG: a card that has expired is said on the Card section', async () => {
+    open({ ...ACTIVE, card: { ...ACTIVE.card!, exp_month: 1, exp_year: 2025 } });
+    expect(await screen.findByText('Visa ending 4081. It expired in January 2025, so a payment on it may not go through. Change it below.')).toBeTruthy();
   });
 
   it('after Paystack says paid, it waits for the verified webhook, then shows the new date', async () => {
