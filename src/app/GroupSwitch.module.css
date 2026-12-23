@@ -15,4 +15,4 @@
 }
 .pick > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .note { flex: none; font-size: 0.8125rem; font-weight: 400; color: var(--ink-muted); }
-.go { flex: none; font-size: 0.875rem; font-weight: 600; color: var(--accent); }
+.go { flex: none; font-size: 0.875rem; font-weight: 600; color: var(--look-accent-text, var(--accent)); }
