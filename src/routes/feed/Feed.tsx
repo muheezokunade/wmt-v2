@@ -11,6 +11,7 @@ import {
 import { PhotoIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
+import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';
 import s from './Feed.module.css';
 
 /** The post the feed sends, with RANT-LINKEDIN's extra lines. */
@@ -22,7 +23,10 @@ export function FeedCard({
   base = '/community',
   loadMedia,
   onComment,
+  onHide,
 }: {
+  /** HIDE: asks, then hides it. Offered only where the server says they may (can_hide). */
+  onHide?: () => void;
   post: PhotoPost;
   /** On the post's own page: Comment goes to the box there, and the newest reply is already in the list. */
   onComment?: () => void;
@@ -84,6 +88,8 @@ export function FeedCard({
     if (!working && !(post.kind === 'deeds' && post.reacted))
       void submit('react_community_post', { p_on: !post.reacted });
   };
+  if (post.hidden)
+    return <article className={s.hiddenOwn}><strong>{HIDDEN_WORDS}</strong><p>{post.body}</p></article>;
   return (
     <div className={s.block}>
       {post.kind === 'announcement' ? (
@@ -127,6 +133,7 @@ export function FeedCard({
           >
             Report post
           </Button>
+          {post.can_hide && onHide && <Button variant="secondary" disabled={working} onClick={onHide}>{hideWords('post')}</Button>}
           {post.kind === 'rant' && !post.repost && !post.me && (
             <Button variant="secondary" disabled={working} onClick={() => void submit('repost_community_post', {}, 'Reposted to Rant.')}>Repost</Button>
           )}
@@ -242,13 +249,14 @@ export function FeedView({
   base?: string;
   loadMedia?: (post: string, n: number) => Promise<Blob>;
 }) {
+  const hiding = useHiding('post', feed?.posts ?? [], (id, act) => write('moderate_message', { p_what: 'post', p_id: id, p_do: act }));
   return (
     <div className={`${s.body} ${s.feed}`}>
       {me && onCompose && <StartPost kind={kind} me={me} onCompose={onCompose} />}
       {above}
-      {!feed ? waiting : feed.posts.length ? (
-        feed.posts.map((post) => (
-          <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />
+      {!feed ? waiting : hiding.rows.length ? (
+        hiding.rows.map((post) => hiding.undo(post.id) ? <div key={post.id}>{hiding.undo(post.id)}</div> : (
+          <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} onHide={() => hiding.ask(post)} />
         ))
       ) : (
         <EmptyState art="posts" action={me && onCompose && <Button onClick={() => onCompose(kind && kind in POST_KINDS ? kind as PostKind : 'wins')}>Write the first post</Button>}>
@@ -261,6 +269,7 @@ export function FeedView({
           {feed.more && <button type="button" onClick={() => onPage(page + 1)}>See earlier posts</button>}
         </div>
       )}
+      {hiding.sheet}
     </div>
   );
 }

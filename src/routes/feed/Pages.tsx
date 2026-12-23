@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
 import { TabletColumn } from '../community/TabletColumn';
@@ -15,11 +15,14 @@ import {
   type CommunityKind,
   type CommunityAttachment,
   type CommunityReply,
+  type HiddenMessage,
   type CommunityWrite,
   type PostDetail,
   type ReviewPost,
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
+import { HIDDEN_WORDS, useHiding } from './useHiding';
+import { fileLink } from '../../lib/files';
 import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
@@ -360,6 +363,11 @@ export function DetailView({
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
+  const post = useHiding('post', [detail.post], moderate('post'));
+  const comments = useHiding('comment', detail.replies, moderate('comment'));
+  const shown = detail.replies.filter((r) => !r.hidden && !comments.undo(r.id)).length;
+  const closed = Boolean(detail.post.hidden || post.undo(detail.post.id));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -384,14 +392,19 @@ export function DetailView({
     <TabletColumn>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} />
+        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)} />}
         <section className={s.comments}>
-          <h2>{detail.replies.length ? `${detail.replies.length} ${detail.replies.length === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
-          {detail.replies.length ? detail.replies.map((reply) => (
-            <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)} onReply={() => answer(reply)} />
-          )) : <p>No comments yet. Yours can be the first.</p>}
+          <h2>{shown ? `${shown} ${shown === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
+          {comments.rows.length ? comments.rows.map((reply) => comments.undo(reply.id) ? <div key={reply.id} className={s.goneComment}>{comments.undo(reply.id)}</div> : (
+            <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)}
+              note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
+              onReply={closed || reply.hidden ? undefined : () => answer(reply)}
+              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined} />
+          )) : closed ? null : <p>No comments yet. Yours can be the first.</p>}
         </section>
-        <form ref={row} onSubmit={submit} className={s.write}>
+        {post.sheet}
+        {comments.sheet}
+        {!closed && <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
             <div className={s.replyingTo}>
               <span>Replying to {parent.author === 'Anonymous' ? 'Anonymous member' : parent.author}</span>
@@ -406,7 +419,7 @@ export function DetailView({
               placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
             <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
           </div>
-        </form>
+        </form>}
       </div>
     </TabletColumn>
   );
@@ -441,20 +454,26 @@ const reportDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: '
 
 export function ModerationView({
   posts,
+  hidden = [],
+  play = async (id) => new Audio(await fileLink(id)).play(),
   write,
   base = '/community',
 }: {
   posts: ReviewPost[];
+  /** Hidden in the last 30 days, newest first. */
+  hidden?: HiddenMessage[];
+  play?: (fileId: string) => Promise<void>;
   write: CommunityWrite;
   base?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  async function decide(post: string, hide: boolean) {
+  const [playError, setPlayError] = useState<string | null>(null);
+  async function decide(what: string, id: string, act: string) {
     setBusy(true);
     setError(false);
     try {
-      await write('moderate_community_post', { p_post: post, p_hide: hide });
+      await write('moderate_message', { p_what: what, p_id: id, p_do: act });
     } catch {
       setError(true);
     } finally {
@@ -473,7 +492,10 @@ export function ModerationView({
                 {post.author}
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
-              <p>{post.body}</p>
+              {post.what === 'family' && <small>In the {post.family} family’s private chat</small>}
+              {post.body && <p>{post.body}</p>}
+              {post.voice && <VoiceNote from={post.author} seconds={post.seconds ?? 30} onPlay={() => void play(post.voice!).catch(() => setPlayError(post.id))} />}
+              {playError === post.id && <p role="alert">That voice note won’t play right now. Try again.</p>}
               {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
               {/* N-49: a person can report a post once, so each reason is one person. */}
               <div className={s.reported}>
@@ -487,22 +509,36 @@ export function ModerationView({
               <div className={s.actions}>
                 <Button
                   disabled={busy}
-                  onClick={() => void decide(post.id, true)}
+                  onClick={() => void decide(post.what ?? 'post', post.id, 'hide')}
                 >
-                  Hide post
+                  Hide {post.what === 'family' ? 'message' : 'post'}
                 </Button>
                 <Button
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void decide(post.id, false)}
+                  onClick={() => void decide(post.what ?? 'post', post.id, 'keep')}
                 >
-                  Keep post
+                  Keep {post.what === 'family' ? 'message' : 'post'}
                 </Button>
               </div>
             </article>
           ))
         ) : (
           <p>No reports waiting.</p>
+        )}
+        {hidden.length > 0 && (
+          <section className={s.hiddenList} aria-labelledby="hidden-h">
+            <h2 id="hidden-h">Hidden in the last 30 days</h2>
+            {hidden.map((m) => (
+              <article className={s.hiddenOwn} key={m.id}>
+                <strong>{m.author}{m.anonymous ? ' · posted anonymously' : ''}</strong>
+                <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
+                <p>{m.body || 'Voice note'}</p>
+                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
+                  : <small>This is yours, so someone else has to decide.</small>}
+              </article>
+            ))}
+          </section>
         )}
       </div>
     </>
@@ -521,6 +557,11 @@ export function Moderation() {
         p_space: space.id,
       }),
   });
+  const hidden = useQuery({
+    queryKey: ['community', space.id, user, 'hidden'],
+    enabled: !!user,
+    queryFn: () => communityRpc<HiddenMessage[]>('hidden_messages', { p_space: space.id }),
+  });
   if (!query.data)
     return (
       <>
@@ -532,7 +573,7 @@ export function Moderation() {
         </div>
       </>
     );
-  return <ModerationView posts={query.data} write={write} />;
+  return <ModerationView posts={query.data} hidden={hidden.data} write={write} />;
 }
 
 function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {

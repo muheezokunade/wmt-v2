@@ -18,6 +18,9 @@ it('allows only the owner to mark a membership paid', async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /Mariam/ }));
   expect(screen.queryByText('Mark membership paid')).toBeNull();
+  expect(screen.getByText('Only the owner can mark someone paid.')).toBeTruthy();
+  // Leaving is free: the old charges show only when there is one.
+  expect(screen.queryByRole('heading', { name: 'Early-exit charges' })).toBeNull();
   rerender(<PaymentsScreen data={samplePayments} owner actions={actions} onExport={vi.fn()} />);
   await user.click(screen.getByText('Mark membership paid'));
   await user.type(screen.getByLabelText('Payment reference'), 'receipt-test');

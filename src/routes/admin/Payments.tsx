@@ -277,6 +277,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
     nameOf(payment).toLowerCase().includes(wanted) || payment.reference.toLowerCase().includes(wanted));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
   const exits = data.exits.filter((exit) => exit.user === member?.id);
+  const charged = exits.filter((exit) => exit.amount);
 
   return <div className={s.body} data-open={member ? true : undefined}>
     <div className={s.around}>
@@ -354,13 +355,14 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
         {member.membership !== 'deactivated' && member.paid_until && <p>Paid until {formatDate(member.paid_until)}</p>}
         {member.membership === 'active' && member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} coming={onItsWay(payments)} />}
+        {!owner && member.membership === 'active' && <p>Only the owner can mark someone paid.</p>}
         <h3>Payments</h3>
         {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans} testMode={testMode}
           duplicate={openDuplicate(payment, data.payments)} byHand={markedByHand(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
-        <h3>Early-exit charges</h3>
-        {exits.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
-        {exits.length === 0 && <p>No early-exit charges.</p>}
+        {/* Leaving is free now: only for a charge from before. */}
+        {charged.length > 0 && <h3>Early-exit charges</h3>}
+        {charged.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
       </section>}
     </div>
   </div>;

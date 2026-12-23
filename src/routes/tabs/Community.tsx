@@ -67,7 +67,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
   const feed = useFeed(space, wall, page, session, true);
-  const news = useFeed(space, 'announcement', 1, session, wall !== 'announcement').data?.posts[0];
+  const news = useFeed(space, 'announcement', 1, session, wall !== 'announcement').data?.posts.find((p) => !p.hidden);
   const write = useCommunityWrite();
   return (
     <FeedColumns

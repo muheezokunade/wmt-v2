@@ -151,7 +151,7 @@ export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamil
   const halves = [counts.pauses, counts.changes];
   const read = halves.filter((n): n is number => n !== null);
   const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean }> = [
-    { to: '/community/moderation', label: 'Reported posts', count: counts.reports, whole: counts.reports !== null },
+    { to: '/community/moderation', label: 'Reported posts and messages', count: counts.reports, whole: counts.reports !== null },
     { to: '/admin/missed-days', label: 'Voice notes and proofs to confirm', count: counts.missed, whole: counts.missed !== null },
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),
     { to: '/admin/requests', label: 'Pauses and action changes', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -18,6 +18,7 @@ import {
   nudgeFamilyMember,
   postFamilyMessage,
   postFamilyVoice,
+  reportFamilyMessage,
   threadKey,
   useFamilySpace,
   useFamilyThread,
@@ -28,7 +29,8 @@ import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
-import { formatTimeIn } from '../../lib/time';
+import { useCommunityWrite } from '../../lib/community';
+import { FamilyMessages } from './FamilyMessages';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { useUnreadCount } from '../../lib/inbox';
 import { CommunityHead } from './CommunityHead';
@@ -70,6 +72,7 @@ export function FamilyPanel() {
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
   const queryClient = useQueryClient();
+  const moderate = useCommunityWrite();
   const [draft, setDraft] = useState('');
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -224,31 +227,12 @@ export function FamilyPanel() {
         <h2 id="chat-h" className={s.label}>Family chat</h2>
         {notLoaded(thread) && <LoadError what="the family chat" reads={[thread]} />}
         {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
-        <ol className={s.posts}>
-          {(thread.data ?? []).map((p, i, all) => {
-            const at = new Date(p.created_at);
-            const day = dayIn(at, zone);
-            const before = all[i - 1];
-            const mine = p.author_id === me;
-            const from = names.get(p.author_id ?? '') ?? 'Former member';
-            return (
-              <li key={p.id} className={p.kind === 'prompt' ? s.promptRow : mine ? `${s.post} ${s.mine}` : s.post}>
-                {(!before || dayIn(new Date(before.created_at), zone) !== day) && <h3 className={s.day}>{day}</h3>}
-                {p.kind !== 'prompt' && !mine && <span className={s.face} aria-hidden="true">{initials(p.author_id ? (from === 'Former member' ? null : from) : null)}</span>}
-                <div className={p.kind === 'prompt' ? s.prompt : s.bubble}>
-                  <span className={s.postHead}>
-                    <strong>{p.kind === 'prompt' ? 'WMT check-in' : from}</strong>
-                    <time dateTime={p.created_at}>{formatTimeIn(at, zone)}</time>
-                  </span>
-                  {p.body && <span className={s.postBody}>{p.body}</span>}
-                  {p.voice_file_id && (
-                    <VoiceNote from={mine ? 'you' : from === 'Former member' ? 'your family' : from} seconds={p.voice?.duration_seconds ?? 30} onPlay={() => void play(p.voice_file_id as string)} />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <FamilyMessages posts={thread.data ?? []} me={me} names={names} dayOf={(at) => dayIn(at, zone)} zone={zone}
+          canHide={space.role === 'owner' || space.role === 'admin'} onPlay={(id) => void play(id)} onReport={reportFamilyMessage}
+          onModerate={async (id, act) => {
+            await moderate('moderate_message', { p_what: 'family', p_id: id, p_do: act });
+            await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
+          }} />
       </section>
 
       <div ref={bar} className={s.write}>
