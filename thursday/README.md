@@ -1,6 +1,6 @@
 # Thursday's set: before and after, on a phone
 
-Before is Wednesday's version. After is `thu-all` at `9f059264`. Dawn, 390 wide, sample people only.
+Before is Wednesday's version. After is `thu-all` at `6b877af4`. Dawn, 390 wide, except number 25. Sample people only.
 
 **Answer all at once, or by number:** "yes to all", or "yes, except 3 and 14".
 
@@ -87,3 +87,9 @@ Before is Wednesday's version. After is `thu-all` at `9f059264`. Dawn, 390 wide,
 - **22.** In Settings, the highlight on the look you pick opens in the right place.
 - **23.** Membership with no payments says each one will show there. Fewer (i) marks on the monthly plan too.
 - **24.** On a tablet or laptop: admin lists stack when there isn't room for two columns; the home page's belts and sample day are larger; the Terms and other legal pages have shorter lines.
+
+## 25. On a laptop in Dusk, the sky behind Sign in is a little darker, so the small words are easier to read. A phone held upright looks the same as before.
+
+Before is on top, after is below.
+
+<img src="25-signin.png" width="700" alt="Before and after: on a laptop in Dusk, the sky behind Sign in is a little darker, so the small words are easier to read.">
