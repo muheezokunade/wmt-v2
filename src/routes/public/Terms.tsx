@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="Last updated 23 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>

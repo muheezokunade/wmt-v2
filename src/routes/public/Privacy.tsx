@@ -13,7 +13,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 23 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
