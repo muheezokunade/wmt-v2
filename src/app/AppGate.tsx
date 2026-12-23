@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { useInactiveSpaces } from '../lib/deactivate';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { retrySlowReads } from '../lib/slowReads';
@@ -23,19 +22,16 @@ const gate = () => import('../routes/auth/Gate');
 const AccountDeletingScreen = lazy(() => gate().then((m) => ({ default: m.AccountDeleting })));
 const LoadFailedScreen = lazy(() => gate().then((m) => ({ default: m.LoadFailed })));
 const NotConfiguredScreen = lazy(() => gate().then((m) => ({ default: m.NotConfigured })));
-const NotThisSpaceScreen = lazy(() => gate().then((m) => ({ default: m.NotThisSpace })));
 const ReconnectingScreen = lazy(() => gate().then((m) => ({ default: m.Reconnecting })));
 const SendToSignInScreen = lazy(() => gate().then((m) => ({ default: m.SendToSignIn })));
 const AccountDeleting = () => <Suspense fallback={<Waiting />}><AccountDeletingScreen /></Suspense>;
 const LoadFailed = (p: ComponentProps<typeof LoadFailedScreen>) => <Suspense fallback={<Waiting />}><LoadFailedScreen {...p} /></Suspense>;
 const NotConfigured = () => <Suspense fallback={<Waiting />}><NotConfiguredScreen /></Suspense>;
-const NotThisSpace = (p: ComponentProps<typeof NotThisSpaceScreen>) => <Suspense fallback={<Waiting />}><NotThisSpaceScreen {...p} /></Suspense>;
 const Reconnecting = (p: ComponentProps<typeof ReconnectingScreen>) => <Suspense fallback={<Waiting />}><ReconnectingScreen {...p} /></Suspense>;
 const SendToSignIn = (p: ComponentProps<typeof SendToSignInScreen>) => <Suspense fallback={<Waiting />}><SendToSignInScreen {...p} /></Suspense>;
-const InactiveMembership = lazy(() => import('../routes/auth/InactiveMembership').then((m) => ({ default: m.InactiveMembership })));
+const NoActiveSpace = lazy(() => import('./NoActiveSpace').then((m) => ({ default: m.NoActiveSpace })));
 
 // Almost nobody opening the app sees these two, so their code isn't in what every opening downloads (Today's size).
-const NoSpace = lazy(() => import('../routes/auth/NoSpace').then((m) => ({ default: m.NoSpace })));
 const PausedSpace = lazy(() => import('../routes/spaces/PausedSpace').then((m) => ({ default: m.PausedSpace })));
 
 /** How long the app opens on a blank page before it says why: at once with no connection, after 4 seconds on a slow one. */
@@ -71,7 +67,6 @@ export function AppGate() {
   const profile = useProfile(userId);
   useLookPrayers(profile.data);
   const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
-  const inactive = useInactiveSpaces(userId, Boolean(spaces.data) && !space);
   const onboarding = useOnboarding(space?.id ?? 'none', space ? userId : null);
 
   useEffect(() => {
@@ -87,14 +82,7 @@ export function AppGate() {
     return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Opening carriesOn />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
-  if (!space) {
-    // DEACTIVATE: say so, rather than ask for an invite link. If this can't be read, the usual screen shows.
-    if (inactive.isLoading) return <Waiting />;
-    const away = inactive.data?.find((x) => !addressSlug() || x.slug === addressSlug());
-    if (away && location.pathname === '/you/delete') return <main id="main"><RouteFocus /><Outlet /></main>;
-    if (away) return <Suspense fallback={<Waiting />}><InactiveMembership space={away} onRefresh={() => { void spaces.refetch(); void inactive.refetch(); }} /></Suspense>;
-  }
-  if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <Suspense fallback={<Waiting />}><NoSpace /></Suspense>;
+  if (!space) return <Suspense fallback={<Waiting />}><NoActiveSpace userId={userId} elsewhere={spaces.data.length > 0} onRefresh={() => void spaces.refetch()} /></Suspense>;
   // MT-05: WMT has paused this Space. Nothing in it opens, and the database refuses anything sent to it.
   // Deleting an account stays open to everyone.
   if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') {
