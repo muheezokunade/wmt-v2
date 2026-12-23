@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
-  acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishLater, freeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
@@ -169,6 +169,9 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   // UNIQUE-NAMES: said under the name box, not by the button, and gone once she changes the name.
   const [nameTaken, setNameTaken] = useState(false);
+  // FREE-NAME: one like it that nobody has, a tap away.
+  const [free, setFree] = useState<string | null>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (profile.data) {
@@ -176,6 +179,18 @@ export function Component() {
       setGender((g) => g ?? profile.data?.gender ?? null);
     }
   }, [profile.data]);
+  // Joining leaves out a name somebody has. It's what she typed on the Join page, so it's in the box, with one that's free.
+  const nameless = step === 1 && Boolean(profile.data) && !profile.data?.first_name;
+  useEffect(() => {
+    if (!nameless) return undefined;
+    let here = true;
+    void freeName().then((found) => {
+      if (!here || !found || nameBox.current?.value) return;
+      setName(found.name);
+      if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
+    });
+    return () => { here = false; };
+  }, [nameless]);
   useEffect(() => {
     // A-02: the consent belongs to this Space's membership. Once given it stays given here.
     if (consent.data && profile.data) setConsented((c) => c || hasFamilyConsent(consent.data, profile.data?.family_visibility_at));
@@ -217,7 +232,7 @@ export function Component() {
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
 
-  async function run(action: () => Promise<void>, next?: number) {
+  async function run(action: () => Promise<void>, next?: number, named = name) {
     setBusy(true);
     setError(null);
     try {
@@ -237,7 +252,13 @@ export function Component() {
       }
       if (next) go(next);
     } catch (err) {
-      if (isNameTaken(err)) setNameTaken(true);
+      if (isNameTaken(err)) {
+        // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
+        const found = await freeName(named);
+        setNameTaken(true);
+        setFree(found && found.free !== found.name ? found.free : null);
+        nameBox.current?.scrollIntoView?.({ block: 'center' });
+      }
       else setError(onboardingMessage(err));
     } finally {
       setBusy(false);
@@ -263,6 +284,29 @@ export function Component() {
     const zoneSaved = me?.time_zone_next ?? me?.time_zone ?? 'Africa/Lagos';
     const zoneShown = zone || (me?.time_zone_changed_at ? zoneSaved : (deviceTimeZone() ?? zoneSaved));
     const zones = timeZones();
+    const missing = name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.';
+    const save = (called: string) => run(async () => {
+      await saveAboutMe(userId as string, called, genderLocked ? null : gender, !adultDone && adult);
+      if (zoneShown !== zoneSaved) {
+        try {
+          await setMyTimeZone(zoneShown);
+        } catch (err) {
+          // Changed less than 30 days ago: it stays as it was, and she can go on.
+          setZone(zoneSaved);
+          throw err;
+        }
+        await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+      }
+      await saveOnboarding(space.id, after1);
+    }, after1, called);
+    // The name was all that stopped her: the tap saves and goes on. Otherwise it fills the box.
+    const takeFree = (called: string) => {
+      setName(called);
+      setNameTaken(false);
+      setFree(null);
+      if (missing) nameBox.current?.focus();
+      else void save(called);
+    };
     return (
       <Frame step={1}>
         {fromOldApp ? (
@@ -279,12 +323,17 @@ export function Component() {
         <label className={s.label} htmlFor="onb-name">
           What should we call you?
         </label>
-        <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); setNameTaken(false); }}
+        <input id="onb-name" ref={nameBox} className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); setNameTaken(false); setFree(null); }}
           aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
         {nameTaken && (
           <p id="onb-name-taken" className={s.error} role="alert">
             {NAME_TAKEN}
           </p>
+        )}
+        {nameTaken && free && (
+          <button type="button" className={s.freeName} disabled={busy} onClick={() => takeFree(free)}>
+            Use “{free}”
+          </button>
         )}
         {genderLocked ? (
           <p className={s.joining}>
@@ -330,25 +379,8 @@ export function Component() {
         <Go
           error={errorLine}
           busy={busy || !me}
-          missing={
-            name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.'
-          }
-          onClick={() =>
-            void run(async () => {
-              await saveAboutMe(userId as string, name, genderLocked ? null : gender, !adultDone && adult);
-              if (zoneShown !== zoneSaved) {
-                try {
-                  await setMyTimeZone(zoneShown);
-                } catch (err) {
-                  // Changed less than 30 days ago: it stays as it was, and she can go on.
-                  setZone(zoneSaved);
-                  throw err;
-                }
-                await queryClient.invalidateQueries({ queryKey: ['my-day'] });
-              }
-              await saveOnboarding(space.id, after1);
-            }, after1)
-          }
+          missing={missing}
+          onClick={() => void save(name)}
         >
           Continue
         </Go>

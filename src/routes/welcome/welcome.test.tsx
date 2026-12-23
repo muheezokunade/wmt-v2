@@ -14,7 +14,7 @@ vi.mock('../../lib/onboarding', async (importOriginal) => {
   return {
     ...real,
     saveOnboarding: vi.fn().mockResolvedValue(undefined),
-    saveAboutMe: vi.fn().mockResolvedValue(undefined),
+    saveAboutMe: vi.fn().mockResolvedValue(undefined), freeName: vi.fn().mockResolvedValue(null),
     acceptCovenant: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
     giveFamilyConsent: vi.fn().mockResolvedValue(undefined),
     completeOnboarding: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
@@ -150,6 +150,31 @@ describe('First 10 days (D-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Amina Bello', null, false));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('FREE-NAME: a taken name comes with one that is free, and one tap saves it and goes on', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Fatima 2', null, false));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
+    const user = userEvent.setup();
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
+    open('/welcome/1', null);
+    const box = (await screen.findByLabelText('What should we call you?')) as HTMLInputElement;
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    expect(box.value).toBe('Fatima 2');
+    expect(document.activeElement).toBe(box);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onb.saveAboutMe).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose Brother or Sister to continue.')).toBeTruthy();
   });
 
   it('step 1 offers this phone\'s time zone and saves it (WELCOME)', async () => {
