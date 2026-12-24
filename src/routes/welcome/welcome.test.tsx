@@ -180,6 +180,24 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
   });
 
+  it('SMALL-FOUR 8: Sister chosen with the keyboard takes it on to the 18-or-over box; a tap leaves it where it is', async () => {
+    const user = userEvent.setup();
+    const first = open('/welcome/1', null);
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Amina');
+    const sister = screen.getByRole('radio', { name: 'Sister' });
+    sister.focus();
+    await user.keyboard('{Enter}');
+    expect(sister.getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /I’m 18 or over/ })));
+    first.unmount();
+    window.localStorage.clear();
+    open('/welcome/1', null);
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Amina');
+    await user.click(screen.getByRole('radio', { name: 'Sister' }));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Sister' }));
+  });
+
   it('FREE-NAME: after a reload with the offered name in the box, the next offer is still made from the name typed', async () => {
     const user = userEvent.setup();
     const sister = { ...PROFILE, gender: 'sister' as const, adult_confirmed_at: '2027-03-10T09:00:00Z' };
