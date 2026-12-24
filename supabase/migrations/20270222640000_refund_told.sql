@@ -1,6 +1,26 @@
 -- REFUND-TOLD (Reviewer, 23 Dec): a member hears about their refund once, when Paystack says it has gone through, and nobody is asked to
 -- pay straight after being refunded in full. `refunded_kobo` is set while a membership is unpaid because its payment was refunded, so
 -- Membership, Today and the reminders all go by the same fact.
+
+-- Both tables are taken before anything changes. It waits up to 2 seconds for the first, holding nothing, then takes the second at once
+-- or lets go of both and tries again: someone may hold the second and want the first. After 60 seconds it stops, nothing done.
+do $$
+declare
+  v_until constant timestamptz := clock_timestamp() + interval '60 seconds';
+begin
+  perform set_config('lock_timeout', '2s', true);
+  loop
+    begin
+      lock table public.subscriptions in access exclusive mode;
+      lock table public.audit_log in share row exclusive mode nowait;
+      exit;
+    exception when lock_not_available then
+      if clock_timestamp() > v_until then raise; end if;
+    end;
+    perform pg_sleep(0.05 + random() * 0.2);
+  end loop;
+end $$;
+
 alter table public.subscriptions add column refunded_kobo bigint check (refunded_kobo > 0);
 comment on column public.subscriptions.refunded_kobo is
   'REFUND-TOLD: the full refund that left this membership unpaid. Empty again once the status or the paid period changes.';
