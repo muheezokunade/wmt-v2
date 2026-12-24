@@ -157,3 +157,43 @@ The log shows only the code and the update's name (LOG-PRIVACY). The full messag
 Running it again applies only what's missing, then starts the app. If a `P0001` was read wrongly, running it again does no harm: it stops in the same place.
 
 **Never on the night:** a change by hand in the database, a restore over live data, or an update that already applied run a second time. Updates only go forward: a fix is a new update through a PR, on another night.
+
+## Saturday morning, 26 December: sign-ups open about 07:30
+
+Sign-ups stay closed after Friday night. Opening them is a live setting, so there's no merge, build or Worker deploy (go-live.md, "Opening sign-ups"). **On production it needs Muheez's yes on the morning.**
+
+### Before 07:30
+
+| What | How | Who |
+| --- | --- | --- |
+| Friday's version is what's live | The newest **Deploy to Cloudflare Pages** run on `main` is green and its commit is Friday's merge | Claude 4 |
+| Nothing new is red | **Production readiness (read-only)** on `main`: the same list as Friday's last look (the optional `PAYSTACK_WEBHOOK_SECRET` only). No new **WMT watchdog** issue in Sentry | Claude 4 reads; Muheez for Sentry |
+| The closed pages read right | `/join/2027`, the home page and the Store, signed out, at 390: "Sign-ups open on 30 December", "Opens 30 Dec", and "Sign up today" goes to the old app. That date is a day out until the switch, which is expected | Claude 4 |
+| Registration is ready | The `registration` Worker's last deploy is green, and the robot check is still off (`JOIN_TURNSTILE` not set) | Reviewer |
+
+Claude 4 posts "ready" on #830 with what each row showed, or the row that isn't. Nothing opens on a red row.
+
+### 07:30: open
+
+1. Muheez signs in: **Admin → Open or close sign-ups → Open sign-ups**, then confirms (it asks for the second sign-in step).
+2. Only if he can't: **Go live** (production) → step `oneoff`, script `sign-ups-open.sql`. The run's last line says `the_join_page_says_open: true`.
+3. A Join page left open turns into the form within 20 seconds. Claude 4 checks `/join/2027` signed out: "Save your place" and the form; the home page says "Join WMT".
+
+### One made-up sign-up, start to finish
+
+Done once by the Reviewer, with Muheez's yes, on a phone at 390. The name is made up (`QA Saturday`), and the email is an address Muheez gives for it.
+
+1. `/join/2027` → fill in the form → **Save your place**.
+2. The sign-in code arrives at that address; the code signs in.
+3. Today opens on the welcome for a new member. Admin → Sign-ups shows the place.
+
+That place stays until Muheez says how to remove it. Nothing is deleted on the morning.
+
+### If something is wrong: close again
+
+| What members see | What to do | Who |
+| --- | --- | --- |
+| The form is refused, the code doesn't come, or a page errors | **Admin → Open or close sign-ups → Close sign-ups**, or `oneoff` with `sign-ups-close.sql`. Places already saved are kept. Then post on #830 which step failed, never a name or an email | Muheez or the Reviewer closes; the builder of the failing part looks into it |
+| "We couldn't check this browser just now" | The robot check is on by mistake: as Friday's step 3 above | Reviewer; Muheez for the variable |
+
+Sign-ups open again only with a new yes from Muheez.
