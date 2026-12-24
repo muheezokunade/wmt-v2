@@ -147,7 +147,9 @@ test('Today: the tick sheet comes after "Try again", and a tick that was waiting
   expect([...early, ...sent], 'nothing has got through yet').toEqual([]);
   await backAgain(page);
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-one');
-  if (!(await yes.isVisible())) await box(/Walk a mile/).click();
+  // Where the page wasn't opened afresh, the sheet comes by itself a moment after the line. Asking at once whether it's there
+  // was too early on a slow machine: the tap then went to a row under the open sheet, and waited for ever.
+  await yes.waitFor({ timeout: 5_000 }).catch(() => box(/Walk a mile/).click({ timeout: 10_000 }));
   await yes.click();
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-two');
   // The same tick may be asked about twice, but always as the same one, so it counts once.
