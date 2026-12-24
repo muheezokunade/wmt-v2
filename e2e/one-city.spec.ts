@@ -57,6 +57,7 @@ test('Join on a short screen: each step opens at its heading, going on and going
   const second = page.getByRole('heading', { level: 1, name: 'What do you want to work on?' });
   await expect(second).toBeInViewport({ ratio: 1 });
   await expect(second).toBeFocused();
+  await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   const first = page.getByRole('heading', { level: 1, name: 'Save your place' });
   await expect(first).toBeInViewport({ ratio: 1 });
