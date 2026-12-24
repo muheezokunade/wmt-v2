@@ -22,9 +22,9 @@ test('Today on a first day: welcome, tomorrow’s plan, city prompt and family p
   })).toBe(1);
   const ink = (name: string | RegExp) => page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await ink("See tomorrow's plan")).not.toBe(await ink(/^Watch how a day works/));
-  // Four to start with; the button shows the whole plan.
+  // TODAY-BACK: the whole plan, as before; the button takes her to it.
   const actions = page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem');
-  await expect(actions).toHaveCount(4);
+  await expect(actions).toHaveCount(8);
   await plan.click();
   await expect(actions).toHaveCount(8);
   // SALAH-LOC: the prompt offers "Use my location", or a city.
