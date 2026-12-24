@@ -223,23 +223,8 @@
 .unsaved button { min-width: 44px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .unsaved button:disabled { text-decoration: none; color: var(--ink-muted); cursor: default; }
 
-/* Kept from since: the two columns on a tablet and a laptop (the day and the buddy left, the list right). With very large
-   text two columns don't fit and become one, in the phone's order. */
+/* ONE-COLUMN (Muheez's choice): on a tablet and a laptop Today is the phone's one column, as before #789. */
 .side, .more { min-width: 0; }
-@media (min-width: 48em) and (max-width: 1023.98px) {
-  .body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); grid-template-rows: auto auto 1fr; grid-auto-flow: row dense; column-gap: 32px; align-items: start; }
-  .side { grid-column: -2 / -1; grid-row: span 3; }
-  .body > :not(.side) { grid-column: 1 / 2; }
-  .hero { margin-left: 0; margin-right: 0; padding-left: 16px; padding-right: 16px; border-radius: var(--look-card-radius, var(--radius-button)); }
-  .side > .list:first-child, .side > :first-child { margin-top: 16px; }
-}
-@media (min-width: 82em) {
-  .body { display: grid; grid-template-columns: 408px minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-auto-flow: row dense; column-gap: 32px; align-items: start; }
-  .side { grid-column: 2; grid-row: span 3; }
-  .body > :not(.side) { grid-column: 1; }
-  .hero { margin-left: 0; margin-right: 0; padding-left: 25px; padding-right: 25px; border-radius: var(--look-card-radius, var(--radius-button)); }
-  .side > :first-child { margin-top: 16px; }
-}
 
 /* NEW-TODAY: the dotted track for a day not started yet (tomorrow's plan). */
 .arcDotted { stroke-dasharray: 1 7; stroke-linecap: round; }

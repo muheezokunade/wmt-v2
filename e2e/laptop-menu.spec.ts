@@ -72,8 +72,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       await expect(menu(page).getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(menu(page).locator('[aria-current]')).toHaveCount(1);
       await page.waitForTimeout(600);
-      // A page laid out for a laptop gets the board's two columns, 408 and 600, beside the menu.
-      if (path === '/today') expect(await page.locator('[data-laptop]').evaluate((el) => getComputedStyle(el).gridTemplateColumns)).toBe('408px 600px');
+      // ONE-COLUMN: Today is the phone's one column beside the menu, as before #789.
+      if (path === '/today') expect(await page.locator('[data-laptop]').count()).toBe(0);
       for (const width of [1440, 1280, 1024]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await fits(page), `${path} at ${width}`).toBe(true);

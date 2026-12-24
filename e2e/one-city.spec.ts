@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Today and You carry their sky in a panel beside a second column. The page's own sky must then be off, all of it: the laptop
 // sky's photo sits on ::after, and it showed a second city behind the list (the Auditor's walk of Friday's version, 23 Dec).
 for (const look of ['dawn', 'dusk'] as const) {
-  for (const path of ['/dev/today?at=14:30', '/dev/you']) {
+  for (const path of ['/dev/you']) { // ONE-COLUMN: Today has no laptop panel
     test(`one city on a laptop: ${path} in ${look}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== '1440', 'sets its own widths, once');
       await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
