@@ -152,7 +152,7 @@ select is((select board -> 'rows' from got where what = 'missed'), '[{"place": 1
 select is((select board -> 'rows' -> 0 from got where what = 'missed week'), '{"place": 1, "name": "Bilal", "value": 3}', 'BOARD-20: and how many days in the period');
 select is((select board -> 'rows' from got where what = 'late'), '[{"name": "Bilal"}, {}]'::jsonb, 'BOARD-21: something overdue: the name and nothing else');
 select is((select board ->> 'total' from got where what = 'late'), '2', 'BOARD-22: not what is due later, sent, or for an undone day, and never a late fee');
-select ok((select bool_and(board::text !~ '71000000|@|Gone|Other|finished') from got), 'BOARD-23: no ids, no emails, nobody who left or from another group, and no finish time anywhere');
+select ok((select bool_and(board::text !~ '71000000|@|Gone|Other|finished_at|"at"|\d\d:\d\d') from got), 'BOARD-23: no ids, no emails, nobody who left or from another group, and no finish time anywhere');
 
 select pg_temp.act(pg_temp.u(8));
 select throws_ok($$ select public.leaderboard(pg_temp.u(101)) $$, '42501', 'not_allowed', 'BOARD-24: another group''s member can''t read it');
