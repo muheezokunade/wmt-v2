@@ -338,6 +338,17 @@ describe('First 10 days (D-11)', () => {
       expect(goals.saveGoal).toHaveBeenCalledTimes(1);
     });
 
+    it('on another phone, while their goals load: the usual placeholder, not a blank page (SMALL-FOUR 6)', async () => {
+      let answer: (titles: string[]) => void = () => undefined;
+      vi.mocked(goals.myGoalTitles).mockReturnValueOnce(new Promise((ok) => { answer = ok; }));
+      open('/welcome/4', PAST4);
+      expect((await screen.findByRole('status')).getAttribute('aria-busy')).toBe('true');
+      expect(screen.queryByRole('button', { name: 'Looks good' })).toBeNull();
+      act(() => answer(["Read Qur'an every day"]));
+      expect(await screen.findByText('1 chosen.')).toBeTruthy();
+      expect(screen.queryByRole('status', { busy: true })).toBeNull();
+    });
+
     it('with only a goal of their own, ticks none of ours', async () => {
       vi.mocked(goals.myGoalTitles).mockResolvedValue(['Learn Python']);
       open('/welcome/4', PAST4);
