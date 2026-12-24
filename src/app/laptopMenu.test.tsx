@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TEST_SPACE, renderApp } from '../test/renderApp';
 
@@ -14,6 +14,12 @@ function screenIs(laptop: boolean) {
   }));
 }
 afterEach(() => { vi.unstubAllGlobals(); watching.clear(); });
+/** Resizes once the page is listening: it starts to just after it's drawn, so a busy machine can show the menu first. */
+async function resizeTo(laptop: boolean) {
+  await waitFor(() => expect(watching.size).toBeGreaterThan(0));
+  wide = laptop;
+  act(change);
+}
 const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent);
 const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -44,8 +50,7 @@ it('a window made wider gets the menu, and the page she is on is not started aga
   renderApp('/you');
   await screen.findByRole('navigation', { name: 'Main' });
   const main = screen.getByRole('main');
-  wide = true;
-  act(change);
+  await resizeTo(true);
   expect(before(screen.getByRole('navigation', { name: 'Main' }), main)).toBe(true);
   expect(screen.getByRole('main')).toBe(main);
 });
@@ -61,8 +66,7 @@ it.each(['/today/close', '/goals/new', '/goals/g1/edit'])('%s keeps the menu on 
   screenIs(true);
   renderApp(path);
   expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
-  wide = false;
-  act(change);
+  await resizeTo(false);
   expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 });
 
@@ -82,8 +86,7 @@ it('a row that sticks above the tab bar measures that bar, and never the menu', 
   expect(watched).toContain(document.querySelector('[data-tab-bar]'));
   expect(bar.style.getPropertyValue('--tab-bar')).toBe('0px'); // jsdom has no layout: every height is 0
   watched.length = 0;
-  wide = true;
-  act(change);
+  await resizeTo(true);
   expect(watched).not.toContain(screen.getByRole('navigation', { name: 'Main' }));
   expect(bar.style.getPropertyValue('--tab-bar')).toBe('');
 });

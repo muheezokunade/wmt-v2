@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -26,6 +26,7 @@ function codeScreenAfter(sends: number) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.mocked(auth.sendCode).mockResolvedValue();
 });
 afterEach(() => vi.clearAllMocks());
@@ -45,8 +46,7 @@ describe('sign-in email (F-06)', () => {
     renderApp('/signin', { auth: signedOut });
     expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amina@example.test');
     // Read once: it isn't kept for a later sign-in.
-    expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
-    window.localStorage.clear();
+    await waitFor(() => expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull());
   });
 
   it('#750 UX pass: without the wish to join, a kept email isn\'t filled in', async () => {
