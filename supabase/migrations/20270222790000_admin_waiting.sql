@@ -137,6 +137,7 @@ declare
   v_local timestamp;
   v_counts jsonb;
   v_lines text[] := '{}';
+  v_room boolean := true;
   v_total integer := 0;
   v_part record;
 begin
@@ -167,7 +168,13 @@ begin
     order by parts.place
   loop
     v_total := v_total + v_part.n;
-    v_lines := v_lines || format('%s %s', v_part.n, v_part.label);
+    -- The body holds 200 characters. Parts go in their order and stop at the first that doesn't fit whole, so the most
+    -- urgent come first and nothing is cut mid-word; the title still gives the full total.
+    if v_room and char_length(array_to_string(v_lines || format('%s %s', v_part.n, v_part.label), ' · ') || '.') <= 200 then
+      v_lines := v_lines || format('%s %s', v_part.n, v_part.label);
+    else
+      v_room := false;
+    end if;
   end loop;
   if v_total = 0 then return 0; end if;
   perform private.queue_notification(p_space, p_user, 'system',
