@@ -36,14 +36,12 @@ logged as (
     from counted returning 1)
 select count(*) as paid_months_counted from logged \gset
 \echo 'Free days replaced by the month they paid for in the old app (count):' :paid_months_counted
--- DAY-30 (a) (Muheez's yes, 22 Dec): in the run that moves everyone on the night of 29 Dec (moved_before given, cutover
--- 30 Dec), 30 Dec is a leave day WMT gives, since they first hear about v2 that morning. It uses none of their own
--- leave. Never the beta families (not in scope_old).
--- DAY-1-JAN (#830, 24 Dec): the 1 Jan run gives 1 Jan for the same reason, except to someone who already had goals of their
--- own in v2: they know the app, and their day counts.
-select :'moved_before' <> '' and :'cutover' in ('2026-12-30', '2027-01-01') as give_move_leave \gset
+-- DAY-30 (a) and DAY-1-JAN (Muheez's yes, 22 and 24 Dec): in a run of everyone who's left (moved_before given, no family named),
+-- the cutover day is a leave day WMT gives, since they first hear about v2 that morning. It uses none of their own leave.
+-- Not someone who already had goals of their own in v2: they know the app, and their day counts.
+select :'moved_before' <> '' and :'families' = '' as give_move_leave \gset
 \if :give_move_leave
   select coalesce(sum(migration.give_move_leave(s.email, :'cutover')), 0) as move_leave_given from scope_old s
-   where :'cutover' = '2026-12-30' or not exists (select 1 from own_v2 o where o.old_id = s.id and o.has_goals) \gset
+   where not exists (select 1 from own_v2 o where o.old_id = s.id and o.has_goals) \gset
   \echo 'Leave day given on the cutover day (count):' :move_leave_given
 \endif

@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${TEST_DB_URL:?TEST_DB_URL is needed}" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "A local database only." >&2; exit 1 ;; esac
-out=$(psql "$TEST_DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v cutover=2027-01-01 -v moved_before=2027-01-01 <<'SQL' 2>&1
+out=$(psql "$TEST_DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v cutover=2027-01-01 -v moved_before=2027-01-01 -v families= <<'SQL' 2>&1
 begin;
 select set_config('wmt.test_now', '2026-12-31 23:25+00', true) \gset ignored_
 create temp table who (k text, uid uuid, old uuid, email text);
