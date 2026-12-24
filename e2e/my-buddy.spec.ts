@@ -30,8 +30,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const card = page.getByRole('region', { name: 'Your buddy' });
     await expect(card.getByRole('link', { name: /Abdullah/ })).toHaveAttribute('href', '/community/family');
     // M-14: they missed yesterday, so it says that in red, and asks once. TODAY-BACK: today's % stays on the right (Reviewer, 24 Dec).
-    await expect(card.getByText('Missed yesterday')).toBeVisible();
-    await expect(card.getByText('Missed yesterday')).toHaveClass(/subMissed/);
+    // The sample's missed day is a fixed date: "yesterday" only on the day after it.
+    const missed = card.getByText(/^Missed (yesterday|\w{3} \d+ \w{3})$/);
+    await expect(missed).toBeVisible();
+    await expect(missed).toHaveClass(/subMissed/);
     await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');

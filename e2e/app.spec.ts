@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { canTick, checkScreen, hasMember, showDone, signIn, watch } from './support';
+import { answerSheet, canTick, checkScreen, hasMember, showDone, signIn, watch } from './support';
 
 // The app's main screens, signed in as the staging test member (e2e/setup-member.mjs).
 const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> = [
@@ -69,7 +69,7 @@ test.describe('signed in', () => {
     const pctBefore = await ring.innerText();
     await action.click();
     // D-17: confirm first (tick or untick), then the ring moves.
-    await page.getByRole('dialog').getByRole('button', { name: before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
+    await answerSheet(page, before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah');
     const after = before === 'true' ? 'false' : 'true';
     if (after === 'true') await showDone(page);
     await expect(action).toHaveAttribute('aria-checked', after);
@@ -82,7 +82,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', after);
 
     await page.getByRole('checkbox', { name: /Walk 6,000 steps/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
+    await answerSheet(page, after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah');
     await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', before ?? 'false');
     // The last tap must reach the server before the page closes, or the next run of this PR's test
     // member starts from the other state (12 Dec, #193: the run after began ticked).
