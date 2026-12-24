@@ -236,7 +236,7 @@ describe('SIGN-IN (UX audit, 22 Dec)', () => {
     window.history.replaceState(null, '', '/?closed');
     try {
       renderApp('/signin', { auth: signedOut });
-      expect((await screen.findByRole('link', { name: /^Sign-ups open (on 30 December|very soon)$/ })).getAttribute('href')).toBe('/join/2027');
+      expect((await screen.findByRole('link', { name: /^Sign-ups open (on 29 December|very soon)$/ })).getAttribute('href')).toBe('/join/2027');
     } finally { window.history.replaceState(null, '', '/'); }
   });
 
