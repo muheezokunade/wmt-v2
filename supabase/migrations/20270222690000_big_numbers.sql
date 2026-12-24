@@ -22,7 +22,7 @@ declare
 begin
   loop
     begin
-      perform set_config('lock_timeout', '20s', true);    -- nothing is held yet, so a slow page can be waited for
+      perform set_config('lock_timeout', '2s', true);     -- nothing is held yet; but everyone who asks after this waits behind it
       lock table public.tasks in access exclusive mode;
       lock table public.goals in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
       exit;
