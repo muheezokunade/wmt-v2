@@ -272,6 +272,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     if (direction > 0) previousTurns.current.set(next, offset);
     if (next < verseStart) setVerseStart(next);
     setOffset(next);
+    // A new page starts at its top, not where the last one was read down or across to.
+    window.scrollTo({ top: 0, left: 0 });
   }
 
   async function updateSettings(patch: Partial<Preferences>) {
