@@ -742,15 +742,6 @@ export function Component() {
               <p className={s.welcomeText}>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
               <ButtonLink block to={`/welcome/${onboarding.data?.step ?? 1}`}>Finish setting up</ButtonLink>
             </div>
-          ) : welcoming && preview ? (
-            <div className={s.welcome}>
-              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
-              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
-              {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
-              {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
-              <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
-              <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
-            </div>
           ) : (
             <div className={s.stats}>
               <div>
@@ -772,16 +763,22 @@ export function Component() {
           )}
         </section>
 
-        {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && tmr?.first_day ? (
-          <section className={s.familySoon} aria-label="Your buddy and family">
-            <h2 className={s.familySoonTitle}>Your buddy and family</h2>
-            <p className={s.familySoonText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+        {/* OLD-WELCOME (Muheez's choice): a new member's welcome is the old card right under the dial. */}
+        {welcoming && preview && !data.rules_first && (
+          <section className={s.card} aria-label="Next step">
+            <p className={s.cardText}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. Your first day starts tomorrow{preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.</p>
+            <div className={s.cardActions}>
+              {/* They put the last steps off after accepting the rules (kept since). */}
+              {onboarding.data && !onboarding.data.completed_at && <ButtonLink variant="secondary" to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
+              <Button variant="secondary" onClick={showPlan}>See tomorrow&apos;s plan</Button>
+            </div>
+            <WatchHow id="02-today" />
           </section>
-        ) : (
-          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
-            asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
+
+        {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
+        <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+          asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
 
         {/* On a tablet or a laptop this is the second column. */}
         <div className={s.side}>
@@ -935,6 +932,9 @@ export function Component() {
             </section>
           )}
 
+          {!family && tmr?.first_day && (
+            <p className={s.familySoon}>Your family is coming within 24 hours. You&apos;ll see them here.</p>
+          )}
           {family && (
             <Link to="/community/family" className={s.family}>
               <span className={s.familyHead}>

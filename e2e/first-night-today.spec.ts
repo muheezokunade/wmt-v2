@@ -18,7 +18,7 @@ for (const t of TIMES) {
   test(`FIRST-NIGHT: a new member's Today at ${t.name}`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await page.goto(`/dev/today?new&nocity&date=${t.day}&at=${t.at}${t.closed ? '&closed' : ''}`);
-    await expect(page.getByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Next step' }).getByText(/^Welcome, Muheez\. Your first day starts tomorrow/)).toBeVisible(); // OLD-WELCOME
     await expect(page.getByText(/your result comes in a few minutes/i)).toHaveCount(0);
     await expect(page.getByText(/Ticking closed|closed at|^Closes|^Lock$|locked at|^Locked/)).toHaveCount(0);
     await expect(page.getByText('actions tomorrow')).toBeVisible();
@@ -32,7 +32,7 @@ test('FIRST-NIGHT: an existing member with no actions, after the lock: tomorrow,
   for (const closed of ['', '&closed']) {
     await page.goto(`/dev/today?new=quiet&nocity&date=2026-12-30&at=23:20${closed}`);
     await expect(page.getByText('actions tomorrow')).toBeVisible();
-    await expect(page.getByText(/You start tomorrow/)).toHaveCount(0);
+    await expect(page.getByText(/Your first day starts tomorrow/)).toHaveCount(0);
     await expect(page.getByText(/your result comes in a few minutes/i)).toHaveCount(0);
   }
 });

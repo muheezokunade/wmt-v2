@@ -410,16 +410,15 @@ describe('An empty day previews tomorrow (D-16)', () => {
     return view;
   }
 
-  it('welcomes a new member and lists tomorrow’s plan in time order, saying "starts tomorrow" once', async () => {
+  it('welcomes a new member and lists tomorrow’s plan in time order, saying "starts tomorrow" once (OLD-WELCOME)', async () => {
     openEmpty(true);
     const user = userEvent.setup();
-    const welcome = await screen.findByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' });
-    expect(screen.getByText('6 actions are waiting. Nothing to tick today.')).toBeTruthy();
+    const welcome = await screen.findByRole('region', { name: 'Next step' });
+    expect(welcome.textContent).toMatch(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\./);
     expect(screen.getByText('actions tomorrow')).toBeTruthy();
     expect(screen.getByText('6')).toBeTruthy();
-    // TODAY-BACK: the whole plan, as before; the welcome's button takes her to it.
     expect(screen.getAllByRole('listitem')).toHaveLength(6);
-    await user.click(screen.getByRole('button', { name: "See tomorrow's plan" }));
+    await user.click(within(welcome).getByRole('button', { name: "See tomorrow's plan" }));
     const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
     expect([...rows].map((r) => r.textContent)).toEqual([
       'Fajr', '6:30amWalk 20 minutes', 'Dhuhr', 'Asr', 'Maghrib', 'Isha',
@@ -430,13 +429,13 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByText('See prayer times on your day')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Use my location' })).toBeTruthy(); // its file comes a moment after the page
     expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
-    expect(screen.getByText("You'll be placed within 24 hours. We'll tell you when they're ready.")).toBeTruthy();
-    // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
+    expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+    // The welcome comes right under the dial, before her buddy and the plan.
     const follows = (el: Element) => Boolean(welcome.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(screen.getByRole('region', { name: 'Your buddy and family' }))).toBe(true);
+    expect(follows(screen.getByRole('heading', { name: 'Your buddy' }))).toBe(true);
     expect(follows(screen.getByText('Tomorrow · Thursday 11 March'))).toBe(true);
     expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
-    expect(screen.queryByRole('region', { name: 'Next step' })).toBeNull();
+    expect(screen.getAllByRole('region', { name: 'Next step' })).toHaveLength(1);
   });
 
   // DAY-ONE: the close writes a result for this day too, moments after the lock, and the welcome used to go then.
@@ -446,7 +445,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
       now: '2027-03-10T22:20:00Z', tasks: [], family: null, result: { status: 'no_tasks', pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 },
     }));
     expect(await screen.findByText('actions tomorrow')).toBeTruthy();
-    expect(screen.queryAllByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toHaveLength(first ? 1 : 0);
+    expect(screen.queryAllByText(/^Welcome, Muheez\. Your first day starts tomorrow/)).toHaveLength(first ? 1 : 0);
     expect(screen.queryByText(/0 of 0|your result comes|closed at|^Closes/)).toBeNull();
   });
 
@@ -485,14 +484,12 @@ describe('An empty day previews tomorrow (D-16)', () => {
     finishLater(TEST_SPACE.id);
     const view = openEmpty(true);
     act(() => { view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), at(null)); });
-    await screen.findByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' });
-    const finish = await screen.findByRole('link', { name: 'Finish setting up' });
+    const welcome = await screen.findByRole('region', { name: 'Next step' });
+    const finish = await within(welcome).findByRole('link', { name: 'Finish setting up' });
     expect(finish.getAttribute('href')).toBe('/welcome/6');
-    expect(finish.className).toMatch(/primary/);
-    expect(screen.getByRole('button', { name: "See tomorrow's plan" }).className).not.toMatch(/primary/);
     act(() => { view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), at('2027-03-10T10:00:00Z')); });
     await waitFor(() => expect(screen.queryByText(/Finish setting up/)).toBeNull());
-    expect(screen.getByRole('button', { name: "See tomorrow's plan" }).className).toMatch(/primary/);
+    expect(within(welcome).getByRole('button', { name: "See tomorrow's plan" })).toBeTruthy();
   });
 
   it('shows the family once there is one', async () => {
