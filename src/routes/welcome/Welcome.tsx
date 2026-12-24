@@ -92,6 +92,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
 /** How long a save may take before the button says it's still going. */
 const STILL_MS = 3000;
 
+/** Each step's has a `key` of its own, so a quick second tap on it can't answer the next step (lib/secondTap.ts). */
 function Go({ missing, error, busy, onClick, children }: { missing?: string | false; error?: ReactNode; busy?: boolean; onClick: () => void; children: ReactNode }) {
   const id = useId();
   // #27, 23 Dec: on a slow line a grey button alone looks like a tap that went nowhere. Only after her own tap: a button
@@ -423,7 +424,7 @@ export function Component() {
           </label>
         )}
         <div className={s.spacer} />
-        <Go
+        <Go key="1"
           error={errorLine}
           busy={busy || !me}
           missing={missing}
@@ -449,7 +450,7 @@ export function Component() {
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(save, 3)}>
+        <Go key="2" error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(save, 3)}>
           That’s me
         </Go>
       </Frame>
@@ -472,7 +473,7 @@ export function Component() {
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} onClick={() => void run(save, 4)}>
+        <Go key="3" error={errorLine} busy={busy} onClick={() => void run(save, 4)}>
           {blockers.length ? 'Continue' : 'None of these'}
         </Go>
       </Frame>
@@ -528,7 +529,7 @@ export function Component() {
           </Link>
         </div>
         <div className={s.spacer} />
-        <Go
+        <Go key="4"
           error={errorLine}
           busy={busy}
           missing={all === 0 && 'Choose at least one to continue.'}
@@ -576,7 +577,7 @@ export function Component() {
           <h1 className={s.title}>We couldn’t load the rules.</h1>
           <p className={s.lead}>{rulesMessage(rules.error)}</p>
           <div className={s.spacer} />
-          <Go busy={rules.isFetching} onClick={() => void rules.refetch()}>
+          <Go key="5a" busy={rules.isFetching} onClick={() => void rules.refetch()}>
             Try again
           </Go>
         </Frame>
@@ -620,7 +621,7 @@ export function Component() {
           Read the full rulebook
         </Link>
         <div className={s.spacer} />
-        <Go
+        <Go key="5"
           error={errorLine}
           busy={busy}
           missing={!accepted && 'Tick the box to continue.'}
@@ -710,7 +711,7 @@ export function Component() {
         </ul>
         {familyCard}
         <div className={s.spacer} />
-        <Go
+        <Go key="6a"
           error={errorLine}
           busy={busy}
           onClick={() =>
@@ -755,7 +756,7 @@ export function Component() {
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
       </section>
       <div className={s.spacer} />
-      <Go error={errorLine} onClick={() => navigate('/welcome/manifesto')}>
+      <Go key="6b" error={errorLine} onClick={() => navigate('/welcome/manifesto')}>
         Continue to the manifesto
       </Go>
     </Frame>
