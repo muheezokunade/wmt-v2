@@ -82,6 +82,8 @@
   border-radius: var(--radius-pill);
   border: 4px solid var(--ink);
   background: #ffffff;
+  /* The button is white in every look, so what's drawn on it is dark in every look: Dusk's ink is white. */
+  --mark: #171a20;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -110,13 +112,13 @@
   margin-left: 6px;
   border-top: 13px solid transparent;
   border-bottom: 13px solid transparent;
-  border-left: 22px solid var(--ink);
+  border-left: 22px solid var(--mark, var(--ink));
 }
 .pause {
   width: 22px;
   height: 26px;
-  border-left: 7px solid var(--ink);
-  border-right: 7px solid var(--ink);
+  border-left: 7px solid var(--mark, var(--ink));
+  border-right: 7px solid var(--mark, var(--ink));
   box-sizing: border-box;
 }
 .message {

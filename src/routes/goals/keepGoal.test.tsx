@@ -86,6 +86,20 @@ it('saving it lets it go; a save that fails keeps it', async () => {
   expect((await title()).value).toBe('');
 });
 
+// TRUE-WORDS (Reviewer, #830, 24 Dec): a fault on our side doesn't blame the goal, and what was typed stays.
+it('a save that fails on our side says so, not that the goal was refused', async () => {
+  const user = visit('/goals/new');
+  await user.type(await title(), 'Walk every day');
+  await user.type(screen.getByLabelText('Target number'), '30');
+  await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('server'));
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  expect(await screen.findByText("We couldn't save your goal just now. Everything you typed is still here. Try again.")).toBeTruthy();
+  expect(screen.queryByText(/Something in the goal was refused/)).toBeNull();
+  expect((await title()).value).toBe('Walk every day');
+});
+
 it('one that did reach us is not offered again: the page is empty for another', async () => {
   const user = visit('/goals/new');
   await user.type(await title(), 'Walk every day');
