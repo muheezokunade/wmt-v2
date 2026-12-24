@@ -297,7 +297,7 @@ export function Component() {
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={`${s.body} ${own.page}`}>
-        <div className={s.heroBleed}>
+        <div className={`${s.heroBleed} ${exempt || free ? '' : own.price}`}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}

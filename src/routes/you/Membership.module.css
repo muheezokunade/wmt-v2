@@ -46,3 +46,6 @@ li:last-child > .receipt { border-bottom: 0; }
 .leaveRows b + span { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .leaveActions { display: grid; gap: 10px; margin-top: 16px; }
 .leaveNow { border-color: var(--danger) !important; color: var(--danger) !important; }
+/* "₦5,000 a month" on one line. At 360 it broke after "a", with a hero-sized gap before "month". 28px from 390 up, as before. */
+.price section > p > span { font-size: min(1.75rem, 7.18vw); }
+@media (max-width: 350px) { .price section > p > span { font-size: 6.5vw; } }
