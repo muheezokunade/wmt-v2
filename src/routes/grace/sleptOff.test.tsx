@@ -72,6 +72,13 @@ describe('D-21 I slept off', () => {
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
   });
 
+  it('is not offered on a day the database would refuse: ticking was paused, or its pardon is being decided', async () => {
+    openGrace({ ...AVAILABLE, refused: ['2027-03-08'] });
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
+    expect(slept.canSleptOff({ ...AVAILABLE, refused: ['2027-03-08'] }, '2027-03-07')).toBe(true);
+  });
+
   it('D-21: a Space with it off shows nothing about it', async () => {
     openGrace({ ...AVAILABLE, enabled: false });
     expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
@@ -157,8 +164,8 @@ describe('D-21 I slept off', () => {
     expect(slept.sleptOffMessage(new Error('pardon_open'))).toBe('A pardon for that day is being decided. Wait for the panel first.');
     expect(slept.sleptOffMessage(new Error('day_locked'))).toBe('The day closed again at 11pm, so that tick didn’t count.');
     expect(slept.sleptOffMessage(new Error('boom'))).toBe('Something went wrong on our side. Please try again.');
-    expect(slept.canSleptOff(AVAILABLE, 'missed')).toBe(true);
-    expect(slept.canSleptOff(AVAILABLE, 'leave')).toBe(false);
-    expect(slept.canSleptOff({ ...AVAILABLE, available: false }, 'missed')).toBe(false);
+    expect(slept.canSleptOff(AVAILABLE, '2027-03-08', 'missed')).toBe(true);
+    expect(slept.canSleptOff(AVAILABLE, '2027-03-08', 'leave')).toBe(false);
+    expect(slept.canSleptOff({ ...AVAILABLE, available: false }, '2027-03-08', 'missed')).toBe(false);
   });
 });

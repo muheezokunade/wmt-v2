@@ -11,7 +11,7 @@ import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/closedToday';
 import { missCard, useMyMissItems } from '../../lib/missed';
-import { useSleptOff } from '../../lib/sleptOff';
+import { canSleptOff, useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
@@ -456,7 +456,7 @@ export function Component() {
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
   const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
   const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
-  const sleptOffDay = ownDay && sleptOff.data?.enabled && sleptOff.data.available ? ownDay : null;
+  const sleptOffDay = ownDay && canSleptOff(sleptOff.data, ownDay) ? ownDay : null;
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;

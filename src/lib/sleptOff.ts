@@ -14,6 +14,8 @@ export type SleptOffState = {
   month: string;
   available: boolean;
   used: { day: string; used_at: string; open_until: string; open: boolean } | null;
+  /** Missed days use_slept_off would refuse: missed because ticking was paused, or with a pardon still being decided. */
+  refused?: string[];
 };
 
 export type SleptOffTask = { id: string; title: string; must: boolean; builtin: string | null; done: boolean };
@@ -40,7 +42,19 @@ export function useSleptOff(spaceId: string, userId: string | null, enabled = tr
   return useQuery({
     queryKey: sleptOffKey(spaceId),
     enabled: Boolean(userId) && enabled,
-    queryFn: () => rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
+    queryFn: async (): Promise<SleptOffState> => {
+      const db = supabase();
+      const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
+      // Together, so the button never shows and then goes. If the days can't be read it still shows: the server has the last word.
+      const [state, blocked, pardons] = await Promise.all([
+        rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
+        db.from('day_results').select('day').eq('space_id', spaceId).eq('user_id', userId as string)
+          .eq('status', 'missed').eq('blocked', true).gte('day', since),
+        db.from('pardon_requests').select('day').eq('space_id', spaceId).eq('member_id', userId as string)
+          .eq('status', 'open').gte('day', since),
+      ]);
+      return { ...state, refused: [...(blocked.data ?? []), ...(pardons.data ?? [])].map((d) => (d as { day: string }).day) };
+    },
   });
 }
 
@@ -54,8 +68,8 @@ export function useSleptOffDay(spaceId: string, day: string | undefined) {
 }
 
 /** Whether "I slept off" can be offered for this missed day. The server decides; this only hides the button. */
-export function canSleptOff(state: SleptOffState | undefined, status: string | null | undefined): boolean {
-  return Boolean(state?.enabled && state.available && status === 'missed');
+export function canSleptOff(state: SleptOffState | undefined, day: string, status: string | null | undefined = 'missed'): boolean {
+  return Boolean(state?.enabled && state.available && status === 'missed' && !state.refused?.includes(day));
 }
 
 export const spendSleptOff = (spaceId: string, day: string) =>

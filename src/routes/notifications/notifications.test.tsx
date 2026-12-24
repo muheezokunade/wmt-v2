@@ -133,6 +133,13 @@ describe('what a missed day still asks for (B-02)', () => {
     expect(screen.queryByText(/Nothing yet/)).toBeNull();
   });
 
+  it('leaves "I slept off" out for a day it can’t reopen', async () => {
+    const view = open('/notifications', [owed]);
+    view.queryClient.setQueryData(sleptOffKey(TEST_SPACE.id), { enabled: true, month: '2027-03-01', available: true, used: null, refused: [owed.day] });
+    expect(await screen.findByRole('link', { name: 'Record voice note' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
+  });
+
   it('shows each thing owed, and nothing once it is done', async () => {
     const view = open('/notifications', [owed, { ...owed, id: 'm2', kind: 'donation', amount_kobo: 500_000 }]);
     expect(await screen.findByRole('link', { name: 'Upload proof' })).toBeTruthy();
