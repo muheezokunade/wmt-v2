@@ -23,6 +23,8 @@ export function ignoreSecondTaps() {
     // While they go on tapping, it's still the first thing they tapped that they mean.
     last = { on: ignore ? last!.on : on, x: e.clientX, y: e.clientY, at: e.timeStamp };
   }, true);
+  // A finger that scrolled didn't tap anything (Claude 9).
+  window.addEventListener('pointercancel', () => { last = null; }, true);
   window.addEventListener('click', (e) => {
     // No `detail`: a key or a screen reader, not a finger.
     if (e.detail === 0) return;

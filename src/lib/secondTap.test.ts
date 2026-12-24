@@ -55,6 +55,18 @@ describe('a quick second tap on the same spot', () => {
     expect(next.done).toHaveBeenCalledTimes(5);
   });
 
+  it('still counts after a scroll that began there', () => {
+    const list = button('Fajr');
+    const row = button('Isha');
+    now += 200;
+    const start = new MouseEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 700 });
+    Object.defineProperty(start, 'timeStamp', { value: now });
+    list.on.dispatchEvent(start);
+    list.on.dispatchEvent(new Event('pointercancel', { bubbles: true }));
+    tap(row.on, 300);
+    expect(row.done).toHaveBeenCalledTimes(1);
+  });
+
   it('still counts somewhere else on the screen', () => {
     const one = button('Fajr');
     const two = button('Dhuhr');
