@@ -12,6 +12,7 @@ This order was tried on 24 December on a throwaway database with 72 made-up memb
 | --- | --- | --- |
 | By 27 Dec | On `main`: the compare fix and the family check (`c9-move-compare`). **Without it, the move ends red even when nothing is wrong** | Reviewer |
 | By 28 Dec | On `main`: the two scripts that close old accounts (`c9-old-accounts`) | Reviewer |
+| By 28 Dec | On `main`: a newcomer keeps their own January when their old account is moved on 1 January (`c9-second-move`) | Reviewer |
 | Before 28 Dec, midday | Brevo live on production, or the decision to stay on 100 sign-in emails a day ([brevo-steps.md](brevo-steps.md)) | Muheez, Claude 5 |
 | 28 Dec | Muheez agrees the message below, word for word | Muheez |
 | Before midday on the 30th | The "Your membership is due tomorrow" notice names the right day (`720000`). It goes to everyone due on 1 January, from about 12:45 on the 30th | Claude 1, Reviewer |
@@ -91,6 +92,29 @@ No email goes to anyone. Azm's ten took just over a minute, so expect two to fiv
 >
 > Can't get in? Reply here.
 
+### "I already have an account in the old app" (the 30th or 31st)
+
+**Don't use "Move me". It stays off until 1 January has passed.** Tried on made-up members that evening: it gives them their old goals back the same night, so the 30th closes as missed unless they do all of them by 23:00, and a missed 30th stops them ticking on the 31st. The button would also show to every newcomer.
+
+**Any admin:** open **Admin → Members** and search their name, then their old email.
+
+| What you find | What it means | What to do |
+| --- | --- | --- |
+| **Two accounts** | They moved last night, and joined again tonight with another email | They sign out, then sign in with **the old app's email**. Everything of theirs is there. Then deactivate the new account ([launch-night.md, case 4](launch-night.md)). Goals they set in it don't come across, so they set those again |
+| **One account, under the old app's email, with their old streak and coins** | They moved last night, and are already in the right place | Nothing |
+| **One account, under the old app's email, brand new** | Their membership wasn't running on the 29th, so they weren't moved | **They carry on in v2 and plan January there.** An admin looks in the old app for a December or January payment waiting to be confirmed, as below |
+| **One account, under another email** | They weren't moved, and 1 January's move goes by email: it would make them a second account | They join again tonight with **the old app's email**, and set their goals there. The same WhatsApp number is fine, but the name is taken by their first account, so they add a surname. Then deactivate the first one, and look for a payment as below |
+
+**The payment in the old app:**
+- **There is one, and the money came in:** an admin confirms it there **before midnight on the 31st**. The 1 January move then brings their ticks, coins, belt and streak by itself. Their January stays exactly as they set it in v2.
+- **There isn't one:** 1 January brings nothing, and that's fine. Give the Reviewer their name privately, never on the board. Their history can come later in January. They don't pay in the old app: they pay in v2, after their free days.
+
+**If they care about their old streak,** they also tick in the old app on the 30th and 31st. Their old account is still open, because only moved members' accounts were closed. The streak that comes over is the old app's, so without those two days it starts again. The 30th then shows as missed in their history, but they owe nothing for it.
+
+**To say to them (draft: Muheez decides the words):**
+
+> You're in the right place. Carry on here and plan January tonight. Your history from before isn't lost: we're looking at it, and we'll tell you when it's here.
+
 ## If something fails
 
 | Step | What members see | What to do | Who |
@@ -115,5 +139,7 @@ No email goes to anyone. Azm's ten took just over a minute, so expect two to fiv
 The same `move` once more, with Muheez's yes: families **empty**, cutover `2027-01-01`, moved_before `2027-01-01`, running_on `2026-12-31`. It moves anyone who paid in the old app after the 29th, and brings over old-app payments confirmed late. **It may move nobody, and that's fine.**
 
 Payments have been live in v2 since 19 December, so people can pay there from the 30th. If someone paid January in both apps, they get one month, not two: check for that in **Admin → Payments** and refund one.
+
+**Newcomers who had an old account:** the log says how many already used v2 before this move, and how many of those have goals of their own, which are kept. Tell each of them their history is here.
 
 Then close the old accounts of anyone it moved, with the dates in `close-old-list.sql` changed to that night.
