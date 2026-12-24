@@ -1,0 +1,28 @@
+name: Probe, late-files at 820 (throwaway)
+on:
+  push:
+    branches: [c1-late-820-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ['--shard=2/3', '--project=820 e2e/late-files.iphone.spec.ts --repeat-each=6']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/e2e-local-stack
+      - run: VITE_LOOKS=true npm run build
+      - run: |
+          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do if curl -fsS -o /dev/null "$PREVIEW_URL/"; then exit 0; fi; sleep 2; done; exit 1
+      - run: npx playwright test ${{ matrix.what }} --reporter=list
+      - if: always()
+        run: |
+          for f in $(find test-results -path "*late-files*" -name "error-context.md"); do echo "=== $f"; head -c 6000 "$f"; done
+          echo "=== wrangler"; grep -v " 200 \| 304 " wrangler.log | sort | uniq -c | sort -rn | head -30

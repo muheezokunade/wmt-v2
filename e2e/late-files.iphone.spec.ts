@@ -123,34 +123,54 @@ test('signed in with no group yet, the first screen of someone new: "Try again" 
 });
 
 test('Today: the tick sheet comes after "Try again", and a tick that was waiting is sent once, not lost', async ({ page: before, browser, contextOptions }) => {
+  console.log('LF', test.info().project.name, test.info().retry, 1, Date.now() % 1000000);
   await signIn(before);
+  console.log('LF', test.info().project.name, test.info().retry, 2, Date.now() % 1000000);
   const early = await answer(before, START);
   // The first tick is made while nothing reaches the database, so it waits on the phone.
+  console.log('LF', test.info().project.name, test.info().retry, 3, Date.now() % 1000000);
   await before.goto(`${home}/today`);
   const sure = (on: Page) => on.getByRole('button', { name: /^Yes, Alhamdulillah$/ });
+  console.log('LF', test.info().project.name, test.info().retry, 4, Date.now() % 1000000);
   await before.getByRole('checkbox', { name: /Read a page/ }).click();
+  console.log('LF', test.info().project.name, test.info().retry, 5, Date.now() % 1000000);
   await expect(sure(before)).toBeVisible();
   down = true;
+  console.log('LF', test.info().project.name, test.info().retry, 6, Date.now() % 1000000);
   await sure(before).click();
+  console.log('LF', test.info().project.name, test.info().retry, 7, Date.now() % 1000000);
   await expect(sure(before)).toHaveCount(0);
   // Opened again on a bad line, with only what the phone keeps: the tick sheet's files can't come. (Not a reload: Safari's
   // engine still has the files in memory then, and the sheet just opens.)
+  console.log('LF', test.info().project.name, test.info().retry, 8, Date.now() % 1000000);
   const context = await browser.newContext({ ...contextOptions, serviceWorkers: 'block', storageState: await before.context().storageState() });
+  console.log('LF', test.info().project.name, test.info().retry, 9, Date.now() % 1000000);
   const page = await context.newPage();
   const yes = sure(page);
   const box = (name: RegExp) => page.getByRole('checkbox', { name });
+  console.log('LF', test.info().project.name, test.info().retry, 10, Date.now() % 1000000);
   await signIn(page);
+  console.log('LF', test.info().project.name, test.info().retry, 11, Date.now() % 1000000);
   const sent = await answer(page, START);
+  console.log('LF', test.info().project.name, test.info().retry, 12, Date.now() % 1000000);
   await page.goto(`${home}/today`);
+  console.log('LF', test.info().project.name, test.info().retry, 13, Date.now() % 1000000);
   await box(/Walk a mile/).click();
+  console.log('LF', test.info().project.name, test.info().retry, 14, Date.now() % 1000000);
   await expect(page.getByText('No connection. Check your internet and try again.')).toBeVisible();
   expect([...early, ...sent], 'nothing has got through yet').toEqual([]);
+  console.log('LF', test.info().project.name, test.info().retry, 15, Date.now() % 1000000);
   await backAgain(page);
+  console.log('LF', test.info().project.name, test.info().retry, 16, Date.now() % 1000000);
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-one');
+  console.log('LF', test.info().project.name, test.info().retry, 17, Date.now() % 1000000);
   if (!(await yes.isVisible())) await box(/Walk a mile/).click();
+  console.log('LF', test.info().project.name, test.info().retry, 18, Date.now() % 1000000);
   await yes.click();
+  console.log('LF', test.info().project.name, test.info().retry, 19, Date.now() % 1000000);
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-two');
   // The same tick may be asked about twice, but always as the same one, so it counts once.
   expect(new Set(sent.map((tick) => `${tick.p_task} ${tick.p_mutation}`)).size).toBe(2);
+  console.log('LF', test.info().project.name, test.info().retry, 20, Date.now() % 1000000);
   await context.close();
 });
