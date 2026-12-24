@@ -108,7 +108,7 @@ So nobody ticks in two places. **Only after step 5's compare matches**, never be
 3. **Old app, SQL editor:** open [`scripts/migration/close-old-accounts.sql`](../../scripts/migration/close-old-accounts.sql), put the cell in place of `PASTE_OLD_IDS_HERE` (inside the quotes), and run it. It gives `closed`, which should equal step 1's `members`. Running it twice closes nothing more.
 4. **What they see in the old app:** the old app's own "Cohort Access Paused" screen, with Sign out. It's what the old app's Deactivate shows. Unlike that button, this ends no buddy pair and sends no notification.
 
-**Undo for one member.** First, in v2 production, find her old id from her email:
+**Undo for one member.** First, in v2 production, find their old id from their email:
 
 ```sql
 -- undo-lookup
@@ -122,7 +122,6 @@ Then, in the old app: `update public.users set is_active = true where id = 'OLD_
 
 Proved on throwaway databases with made-up accounts: `scripts/migration/close-old-accounts.test.sh`. That covers the night's members, an admin, a beta member, an unmoved member, one already closed, one moved after the window, running it twice, and the undo.
 
-**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`** and **moved_before `2027-01-01`**, after a rehearsal and Muheez's yes. It moves anyone who signed up in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
 **The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
 
 **On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
