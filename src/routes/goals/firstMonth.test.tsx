@@ -1,9 +1,14 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
 import * as review from '../../lib/monthReview';
 import { firstDayKey } from '../../lib/weeklyStory';
+import { drawShareCard } from '../../lib/drawShareCard';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/drawShareCard', () => ({ drawShareCard: vi.fn(() => Promise.resolve(new Blob(['png'], { type: 'image/png' }))) }));
+Object.assign(URL, { createObjectURL: () => 'blob:card', revokeObjectURL: () => undefined });
 
 /**
  * FIRST-MONTH (Reviewer, #830 24 Dec): someone whose first counted day is after the 25th has a few days of that month, and its
@@ -24,7 +29,7 @@ const LATE = ['2027-01-26', '2027-01-27', '2027-01-28', '2027-01-31'];
 const USUAL = '2026-11-10';
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 function goalsOn(now: Date, firstDay: string | null) {
   vi.setSystemTime(now);
@@ -102,4 +107,21 @@ describe('FIRST-MONTH: the review page', () => {
     view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, JAN), RECAP);
     expect(await screen.findByText('Missed')).toBeTruthy();
   });
+
+  // The card for WhatsApp says what the page says (Reviewer, 24 Dec 19:57): no "0 of 3 goals hit".
+  for (const [first, said] of [['2027-01-27', null], [USUAL, '0 of 1']] as const) {
+    it(`Share my month, first counted day ${first}: ${said ? `"${said}" goals hit` : 'no goals line'}`, async () => {
+      vi.setSystemTime(new Date(2027, 1, 1, 9, 0));
+      const user = userEvent.setup();
+      const view = renderApp('/goals/review/2027-01-01');
+      view.queryClient.setQueryData(firstDayKey(TEST_SPACE.id, TEST_USER.id), first);
+      view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, JAN), RECAP);
+      await user.click(await screen.findByRole('button', { name: 'Share my month' }));
+      await waitFor(() => expect(drawShareCard).toHaveBeenCalled());
+      const stats = vi.mocked(drawShareCard).mock.calls[0]![0].stats;
+      expect(stats).toContainEqual({ value: '5', label: 'perfect days' });
+      if (said) expect(stats).toContainEqual({ value: said, label: 'goals hit' });
+      else expect(stats?.some((x) => x.label === 'goals hit')).toBe(false);
+    });
+  }
 });

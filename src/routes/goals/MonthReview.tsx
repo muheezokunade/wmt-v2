@@ -183,7 +183,7 @@ export function Component() {
                 variant="secondary"
                 onClick={() =>
                   share(async () => monthCard(month,
-                    { onTrack: r.days_on_track, counted: r.days_counted, perfect: r.perfect_days, hit, goals: r.goals.length },
+                    { onTrack: r.days_on_track, counted: r.days_counted, perfect: r.perfect_days, hit, goals: early ? 0 : r.goals.length },
                     await myDays(space.id, userId, month, lastOfMonth(month))))
                 }
               >
