@@ -61,7 +61,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'pause requests for admins');
 
     await page.goto('/dev/you?admin');
-    await expect(page.getByRole('link', { name: /^Admin tools/ })).toContainText('7 waiting'); // the queues are on the admin home
+    await expect(page.getByRole('link', { name: /^Admin tools/ })).toContainText('9 waiting'); // the queues are on the admin home, and two members with no buddy (790000)
 
     await page.goto('/dev/today?paused');
     const paused = page.getByRole('region', { name: 'Paused today' });
