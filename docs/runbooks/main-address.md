@@ -15,7 +15,7 @@
 
 | Who | Does |
 |---|---|
-| **Muheez** | The old app's waiting transfers, Cloudflare, opening sign-ups, and the old app's job (the step the Reviewer sends) |
+| **Muheez** | Moving the domain's DNS to Cloudflare (part C0, with Claude 1 if he likes), the old app's waiting transfers, Cloudflare, opening sign-ups, and the old app's job (the step the Reviewer sends) |
 | **Reviewer** | The release before, the last run, and the yes at each step |
 | **Claude 5** | The checks after each part, from the test list (part F) |
 
@@ -37,16 +37,50 @@
 
 5. **The 23:10 release carries `c5-main-address`.** Check: nothing has changed on `app.wemovetomorrow.com` or on `wmt-v2.pages.dev`, because the code acts only on the main address.
 
+## C0. First, the domain's DNS moves to Cloudflare (plan A: Friday 25 or Saturday 26 December, Muheez)
+
+**Why:** on 24 December `wemovetomorrow.com`'s DNS was at **Netlify**, not Cloudflare (Claude 1's lookup). Cloudflare Pages can serve a bare domain only when its DNS (the zone, so the nameservers) is on Cloudflare, in the same account; `app` doesn't need that ([Cloudflare: custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)). So the DNS moves first, **two days or more before the 29th**, with every record copied and `@` and `www` still pointing at the old site, so nobody notices. Part C then works as written.
+
+**Only with Muheez's yes. Names and types may go on #830; values never.** Write values in a private note, not on the board.
+
+**If plan A can't be done in time,** use plan B: DNS stays at Netlify, and Netlify passes the main address through to our Pages site (a rewrite with status 200, not a redirect). Claude 4 writes that one on paper; skip C0 and follow the Reviewer's steps for it.
+
+C1. **Where is the domain registered?** In Netlify: **Domains** → `wemovetomorrow.com`. It says whether Netlify is the registrar or only serves the DNS.
+   - **Registered somewhere else** (a registrar such as Namecheap, GoDaddy or Whogohost): note where, and that you can sign in there. The nameservers change there in C7.
+   - **Bought through Netlify:** stop here and tell the Reviewer. Changing its nameservers may not be possible from Netlify's page, and plan B may be the way.
+C2. **List every record in Netlify's DNS:** for each, its **Name**, **Type**, **Value**, **TTL** and **Priority** (for MX). A screenshot of the whole list is fine, kept privately.
+   - Netlify shows its own records for the site as type **NETLIFY** (usually `@` and `www`). Cloudflare has no such type. They become: **`@` → A** record to Netlify's load balancer, and **`www` → CNAME** to the old site's `….netlify.app` name. Take both values from Netlify's page **Domains → `wemovetomorrow.com` → "external DNS"** instructions on that day, not from memory.
+   - Note whether **DNSSEC** is on (Netlify: the domain's **DNSSEC** section).
+C3. **Cloudflare** → **Add a domain** (or **Add a site**) → `wemovetomorrow.com` → **Free** plan. It must be the **same account** as the `wmt-v2` Pages project. If a `wemovetomorrow.com` zone is already there (active or pending), use it; don't add a second.
+C4. **Compare record by record.** Cloudflare imports what it finds; it often misses some. For every line of C2, the same Name, Type, Value (and Priority) must be in Cloudflare's **DNS** → **Records**:
+   - **Add** what's missing, and fix what differs. **Delete only what Cloudflare added that isn't in C2.**
+   - **Proxy status: DNS only (grey cloud) for every record**, `@`, `www` and `app` included. Orange would change how the old site, email signing and Pages answer.
+   - **Count them:** as many records in Cloudflare as in C2 (the NETLIFY two counted as their A and CNAME).
+   - **Don't touch anything under `send`, MX, or any TXT except to copy it.** These are email (Resend, Brevo) and verifications.
+C5. **DNSSEC off before the change.** If C2 says DNSSEC is on: turn it off at Netlify (or the registrar, if it's set there), and **wait until it's gone** before C7, a few hours and up to a day. Changing the nameservers with DNSSEC still on can make the domain stop answering for everyone.
+C6. Cloudflare shows **two nameservers** for the zone (`….ns.cloudflare.com`). Note them.
+C7. **At the registrar from C1:** replace Netlify's nameservers with Cloudflare's two. Note the old ones (they're the way back).
+C8. Cloudflare → the zone → **Check nameservers**. **You should see:** the zone **Active**, usually within an hour, at most a day. Cloudflare emails when it is.
+C9. **Check, once Active** (and again the next morning). On #830, write only "same" or "not working", never values:
+   - `wemovetomorrow.com` and `www` still open **the old app**;
+   - `app.wemovetomorrow.com` opens WMT, and in Cloudflare → **Workers & Pages** → `wmt-v2` → **Custom domains**, `app.wemovetomorrow.com` is still **Active**;
+   - a sign-in email arrives on staging and on production (from `send.wemovetomorrow.com`), and Resend's (and Brevo's) domain still shows **Verified**;
+   - email to any address at the domain still arrives, if there is one;
+   - the Reviewer runs **Address check → before** (part F) and it's green.
+C10. **Don't delete Netlify's DNS zone or its records** until after the 29th. **The way back from C0:** put Netlify's nameservers back at the registrar (C7's note). Netlify's zone answers again as before.
+
 ## C. The address, 29 December, 07:00 Lagos (Muheez, about 20 minutes)
+
+**Only if C0 is done:** Cloudflare shows `wemovetomorrow.com` as **Active**, with the checks in C9 passed. If not, stop here: plan B, from the Reviewer.
 
 6. **Before 07:00: confirm every transfer still waiting in the old app's Admin.** After 07:00 nobody can open it to do so.
 7. **Write down what's there now. It's the way back.**
    - In Cloudflare → `wemovetomorrow.com` → **DNS** → **Records**, write down (or screenshot) the records named **`wemovetomorrow.com`** (`@`) and **`www`**: their **Type**, **Content** and **Proxy status**.
-   - They're probably Netlify's, because the old app has a `netlify.toml`.
+   - They're the A and CNAME to Netlify from C2, DNS only.
    - Keep the note somewhere other than Cloudflare.
 8. **Don't touch any other record:** not **MX**, not anything under `send.`, not the TXT records (email, Brevo, verification), and not `app`.
 9. Cloudflare → **Workers & Pages** → the project **`wmt-v2`** → **Custom domains** → **Set up a custom domain** → type **`wemovetomorrow.com`** → **Continue**.
-10. Cloudflare says it will update the DNS record. **Confirm** (or **Activate domain**). It replaces the record from step 7 with one for Pages. The domain is already on Cloudflare, so it does this itself.
+10. Cloudflare says it will update the DNS record. **Confirm** (or **Activate domain**). It replaces the record from step 7 with one for Pages. The domain's DNS is on Cloudflare since C0, so it does this itself.
 11. **You should see:** `wemovetomorrow.com` in the list, first **Initializing** or **Verifying**, then **Active**. Usually a few minutes.
 12. Steps 9 to 11 again for **`www.wemovetomorrow.com`**.
 13. On #830: **"The address is changed"**, with the time. Don't post any record's value.
@@ -147,11 +181,13 @@
 ## G. After 1 January (Muheez)
 
 20. **The old site's Netlify address:** turn it off in Netlify, so nobody can still open the old app at its `….netlify.app` address. The database stays up until the Reviewer says it can go.
+    - **Netlify's old DNS zone** for `wemovetomorrow.com` (C10) can go then too, once the Reviewer says the way back isn't needed.
 
 ## If it goes wrong: putting it back (Muheez, 5 minutes)
 
 21. Cloudflare → **Workers & Pages** → `wmt-v2` → **Custom domains** → the **⋯** next to `wemovetomorrow.com` → **Remove domain**. The same for `www`.
 22. Cloudflare → `wemovetomorrow.com` → **DNS** → **Records**: put back the two records from step 7, exactly as written down.
+    - **Only if the nameservers themselves must go back** (C0 went wrong, not the 29th's step): put Netlify's nameservers back at the registrar, as in C10. That brings back every record as it was before C0.
 23. **What people see then:**
     - the old app opens at its address again, fetched afresh on phones that had opened the new pages;
     - sign-ups, if already opened, stay open on `app.wemovetomorrow.com`. Close them in Admin if needed.
