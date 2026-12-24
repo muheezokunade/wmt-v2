@@ -827,6 +827,23 @@ describe('Month review card (G-13)', () => {
     expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
   });
+
+  // FIRST-MONTH (Reviewer, #830 24 Dec): not for the month someone joined after the 25th of. Its targets were for all of it.
+  for (const [firstDay, shown] of [['2027-03-26', false], ['2027-03-27', false], ['2027-03-28', false], ['2027-03-31', false], ['2027-03-25', true], ['2027-01-10', true]] as const) {
+    it(`first counted day ${firstDay}: ${shown ? 'the card' : 'no card'} for March`, async () => {
+      const view = open(day({ day: '2027-04-01', now: '2027-04-01T08:00:00Z', lock_at: '2027-04-01T22:00:00Z' }, '2027-04-01T08:00:00Z'));
+      view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], firstDay);
+      view.queryClient.setQueryData(['month-recap', TEST_SPACE.id, TEST_USER.id, '2027-03-01'], {
+        month: '2027-03-01', ready: true, days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null,
+      });
+      await screen.findByText('Thu 1 Apr');
+      if (shown) expect(await screen.findByRole('link', { name: 'Review March' })).toBeTruthy();
+      else {
+        await act(async () => { await new Promise((done) => { setTimeout(done, 50); }); });
+        expect(screen.queryByRole('link', { name: 'Review March' })).toBeNull();
+      }
+    });
+  }
 });
 
 describe('B-01: what’s due couldn’t be read', () => {

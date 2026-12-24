@@ -18,6 +18,7 @@ import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
 import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
+import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
@@ -203,7 +204,12 @@ export function TodayPreview() {
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
-    qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
+    // FIRST-MONTH: ?first=YYYY-MM-DD is the member's first counted day, with a five-day recap of the month under review
+    // (open ?date= in its last 3 days or the first 3 of the next).
+    const firstDay = new URLSearchParams(window.location.search).get('first');
+    qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
+    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
