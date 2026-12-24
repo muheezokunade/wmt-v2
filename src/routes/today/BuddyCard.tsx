@@ -25,11 +25,21 @@ export function BuddyCard({ buddy, action, standard, today, asked }: {
             <span className={s.face} aria-hidden="true">{initials(buddy.firstName)}</span>
             <span className={s.text}>
               <span className={s.name}>{buddy.firstName}</span>
-              <span className={s.status}>{missed ? `Missed ${missed === addDays(today, -1) ? 'yesterday' : shortDay(missed).replace(',', '')}` : buddy.pct === null ? 'No progress to show today' : `${good ? 'On track · ' : ''}${buddy.pct}% today${mustLeft ? ` · ${mustLeft}` : ''}`}</span>
+              {/* TODAY-BACK: the old row (family name under, % on the right), with the words since: missed, MUST left, on track. */}
+              <span className={s.status}>{missed ? `Missed ${missed === addDays(today, -1) ? 'yesterday' : shortDay(missed).replace(',', '')}` : mustLeft ?? (good ? 'On track' : buddy.familyName)}</span>
+            </span>
+            <span className={s.score} data-tone={missed || mustLeft ? 'low' : good ? 'good' : buddy.pct === null ? 'none' : buddy.pct < 50 ? 'low' : undefined}>
+              <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
+              <span className={s.today} aria-hidden="true">today</span>
+              <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today`}</span>
             </span>
           </Link>
-          {!asked && action?.text && <p className={s.actionText}>{action.text}</p>}
-          {!asked && action && <ButtonLink variant={missed ? 'primary' : 'secondary'} to={action.to}>{action.label}</ButtonLink>}
+          {!asked && action && (
+            <div className={s.action}>
+              {action.text && <p className={s.actionText}>{action.text}</p>}
+              <ButtonLink variant={missed ? 'primary' : 'secondary'} to={action.to}>{action.label}</ButtonLink>
+            </div>
+          )}
         </>
       ) : (
         <p className={s.none}>{NO_BUDDY}</p>

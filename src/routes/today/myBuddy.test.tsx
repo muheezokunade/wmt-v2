@@ -50,7 +50,9 @@ describe('MY-BUDDY: Today', () => {
   it('MY-BUDDY-1b: at the standard or over, it says on track', async () => {
     const at = family(true)!;
     today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90 } : m)) });
-    expect(within(await screen.findByRole('region', { name: 'Your buddy' })).getByText('On track · 90% today')).toBeTruthy();
+    const card = within(await screen.findByRole('region', { name: 'Your buddy' }));
+    expect(card.getByText('On track')).toBeTruthy();
+    expect(card.getByText('90% today')).toBeTruthy();
   });
 
   it('MY-BUDDY-1: a "Your buddy" card names the buddy, and their progress, and opens the family', async () => {
@@ -58,7 +60,7 @@ describe('MY-BUDDY: Today', () => {
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     const who = within(card).getByRole('link', { name: /Aisha/ });
     expect(who.getAttribute('href')).toBe('/community/family');
-    expect(who.textContent).toBe('AIAisha75% today');
+    expect(who.textContent).toBe('AIAishaFalah family75%today75% today'); // TODAY-BACK: the old row: family under the name, % on the right
     expect(within(card).getByRole('link', { name: 'Check in' }).getAttribute('href')).toBe('/community/family');
   });
 
@@ -67,7 +69,8 @@ describe('MY-BUDDY: Today', () => {
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     expect(within(card).getByText(/^Send Aisha a voice note by \d+:\d\d[ap]m (today|tomorrow|\w+ \d+ \w+)\.$/)).toBeTruthy();
     // M-14: red words where a good day's % sits, and asked for once.
-    expect(within(card).getByRole('link', { name: /Aisha/ }).textContent).toBe('AIAishaMissed yesterday');
+    expect(within(card).getByRole('link', { name: /Aisha/ }).textContent).toMatch(/^AIAishaMissed yesterday/);
+    expect(within(card).getByText('Missed yesterday').closest('a')!.hasAttribute('data-missed')).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Record voice note' })).toHaveLength(1);
     expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
   });

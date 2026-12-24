@@ -1,24 +1,27 @@
-/* MY-BUDDY: "Your buddy" on Today: their ring, name and day on the left, what's due on the right. */
-.card { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
-.label { grid-column: 1; padding-left: 60px; margin: 0; font-size: var(--fs-label); line-height: 1.125rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--label-today); }
-.who { grid-column: 1; min-height: 44px; margin-top: -18px; padding-top: 18px; display: flex; gap: 12px; color: var(--ink); text-decoration: none; }
-.who:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
-.face { width: 48px; height: 48px; box-sizing: border-box; margin-top: -12px; flex: none; border: 2.5px solid var(--field-border); border-radius: var(--radius-pill); display: grid; place-items: center; font-size: .875rem; font-weight: 700; background: var(--look-face, var(--chip)); }
-.text { min-width: 0; display: grid; align-content: start; }
-.name { font-size: 1rem; line-height: 1.375rem; font-weight: 700; overflow-wrap: anywhere; }
-.status { font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); }
+/* MY-BUDDY: "Your buddy" on Today, laid out like the family row (ink and line tokens, so every look reads).
+   TODAY-BACK (24 Dec): the look from before #789, with the words since (missed, MUST left, on track). */
+.card { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.label { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
+.who { display: flex; align-items: center; gap: 12px; min-height: var(--tap); color: var(--ink); text-decoration: none; }
+.who:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+.face { width: 44px; height: 44px; flex: none; box-sizing: border-box; border: 2px solid transparent; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: .875rem; font-weight: 700; background: var(--look-face, var(--chip)); color: var(--ink); }
+.text { min-width: 0; display: grid; flex: 1; }
+.name { font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.status { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); overflow-wrap: anywhere; }
 .who[data-good] .face { border-color: var(--accent); }
-.who[data-good] .status { color: var(--look-accent-text, var(--accent)); }
+.who[data-good] .status { color: var(--look-accent-text, var(--accent)); font-weight: 600; }
 .who[data-missed] .face { border-color: var(--danger); }
-.who[data-missed] .status { color: var(--danger); }
-.card > .who + a { border-color: var(--ink); grid-column: 2; grid-row: 1 / span 2; }
-/* Something is due: what it is, then its button, across the card. */
-.actionText { grid-column: 1 / -1; margin: 10px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
-.card > .actionText + a { grid-column: 1 / -1; grid-row: auto; }
-/* Large text on a phone: the button goes under the name, so the name has the whole card and isn't broken. */
-@container (max-width: 14rem) {
-  .card > .label, .card > .who { grid-column: 1 / -1; }
-  .card > .who + a { grid-column: 1 / -1; grid-row: auto; margin-top: 10px; }
-}
-.none { grid-column: 1 / -1; margin: 4px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
-.card:has(.none) .label { padding-left: 0; }
+.who[data-missed] .status { color: var(--danger); font-weight: 600; }
+.action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.action > a { flex: 1 1 auto; }
+.actionText { margin: 0; flex: 1 1 100%; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
+.none { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+
+/* The buddy's % on the right, coloured like the arc: teal on track, ink in between, red below 50% or with a MUST open. */
+.score { position: relative; flex: none; display: grid; justify-items: end; line-height: 1; }
+.pct { font-size: 1.75rem; font-weight: 600; letter-spacing: -.01em; }
+.today { margin-top: 2px; font-size: .75rem; color: var(--ink-muted); }
+.score[data-tone="good"] .pct { color: var(--look-accent-text, var(--accent)); }
+.score[data-tone="low"] .pct { color: var(--danger); }
+.score[data-tone="none"] .pct { color: var(--ink-muted); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
