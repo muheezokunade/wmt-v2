@@ -74,3 +74,28 @@ test('after the Goal-Setting Night no place is kept', async ({ page }) => {
   await page.waitForTimeout(900);
   expect(await places(page, 'join')).toHaveLength(1);
 });
+
+// SMALL-FOUR 3 (UX Auditor's Minor, #27): with no event, or when the event's answer fails, Join slides about 173px sideways on
+// a tablet or a laptop: centred alone, not beside the event's place. Answered late, at 820 and 1440, before the 30th and on
+// launch night. It does move today, so these are marked as expected to fail until the Reviewer chooses how it should stay
+// (#830, 24 Dec): Playwright reports them if they start passing.
+for (const [width, height] of [[820, 1180], [1440, 900]] as const) {
+  for (const event of ['none', 'fails'] as const) {
+    for (const [when, now, open] of [
+      ['before the 30th', '2026-12-26T12:00:00+01:00', false],
+      ['launch night', '2026-12-30T21:00:00+01:00', true],
+    ] as const) {
+      test(`SMALL-FOUR 3: ${width} wide, ${when}, the event's late answer ${event === 'none' ? 'is none' : 'fails'}: Join never moves`, async ({ page }) => {
+        test.skip(test.info().project.name !== '390', 'sets its own sizes');
+        test.fail(true, 'Join moves today; waiting for the Reviewer');
+        await page.setViewportSize({ width, height });
+        await visit(page, now, { open, openAfter: 200, eventAfter: 1500, event });
+        const join = first(page).locator('a[href="/join/2027"]').last();
+        await expect(join).toBeVisible();
+        await expect(first(page).getByText('Goal-Setting Night')).toHaveCount(0, { timeout: 5000 });
+        await page.waitForTimeout(600);
+        expect(await places(page, 'join')).toHaveLength(1);
+      });
+    }
+  }
+}
