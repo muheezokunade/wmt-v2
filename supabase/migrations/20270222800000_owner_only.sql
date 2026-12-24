@@ -60,6 +60,25 @@ begin
   execute replace(def, p_old, p_new);
 end $$;
 
+-- Changing a policy needs its table to itself for a moment. Like 780000, it waits up to 2 seconds at a time, lets go, and tries
+-- again for up to 60 seconds, so nobody using the app waits behind it; then it stops, nothing done, and the release tries again.
+create function pg_temp.when_free(p_sql text) returns void language plpgsql as $$
+declare
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '2s', true);
+      execute p_sql;
+      perform set_config('lock_timeout', '0', true);
+      return;
+    exception when lock_not_available then
+      if clock_timestamp() > v_until then raise exception 'OWNER-ONLY: a table stayed in use too long; run this update again' using errcode = 'P0001'; end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+end $$;
+
 -- 1. Row policies: what an owner or admin could read is now the owner's. Each policy must still say owner-or-admin exactly once.
 create function pg_temp.owner_policy(p_table text, p_policy text) returns void language plpgsql as $$
 declare
@@ -77,7 +96,7 @@ begin
   v_sql := format('alter policy %I on public.%I', p_policy, p_table);
   if v_qual is not null then v_sql := v_sql || format(' using (%s)', replace(v_qual, v_old, v_new)); end if;
   if v_check is not null then v_sql := v_sql || format(' with check (%s)', replace(v_check, v_old, v_new)); end if;
-  execute v_sql;
+  perform pg_temp.when_free(v_sql);
 end $$;
 
 select pg_temp.owner_policy(t, p) from (values
@@ -103,7 +122,7 @@ begin
   if v_qual is null or (length(v_qual) - length(replace(v_qual, v_old, ''))) / length(v_old) <> 1 then
     raise exception 'OWNER-ONLY: policy files_select has changed; update this migration';
   end if;
-  execute format('alter policy files_select on public.files using (%s)', replace(v_qual, v_old, v_new));
+  perform pg_temp.when_free(format('alter policy files_select on public.files using (%s)', replace(v_qual, v_old, v_new)));
 end $$;
 
 -- 2. The owner's alone: the payments page and a member's amounts, refunds, settling an exit, plans, free days, deactivating
