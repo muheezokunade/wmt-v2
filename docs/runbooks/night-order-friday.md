@@ -6,6 +6,7 @@ It's the same night as Thursday's ([night-order.md](night-order.md)), with these
 - **`main` must be joined into `c4-friday` first,** in a particular way ("Before the night").
 - **Two updates (`630000` and `690000`) wait for their tables,** and give up after 60 seconds with a code of their own, `P0001`.
 - **One Worker, not three.** `payments` and `watchdog` don't change.
+- **If the head is `c4-friday-2` (10-minute voice notes):** update `780000` waits for its table the same way, and the `files` Worker follows the app by itself. See "If the head is `c4-friday-2`" below.
 - **The robot check on Join and event sign-ups (Turnstile) goes out switched off, and stays off tonight.**
 
 **Muheez is needed from 23:10 to about 23:30,** for the checks that use his own sign-ins. Agree it with him in the day.
@@ -43,6 +44,14 @@ git diff --stat origin/c4-friday "$join"
 - `origin/c4-launch` must be the commit that was merged on Thursday.
 - Then push `$join` to `c4-friday`. The PR shows Friday's changes only.
 
+### If the head is `c4-friday-2`
+
+The Reviewer chooses between `9f40bc28` and `c4-friday-2` at 15:00 on Friday. `c4-friday-2` adds the 10-minute voice notes, with these differences on the night:
+- **One more update, `780000` (files).** It lets the files table take notes up to 10 minutes. Like `630000` and `690000`, it waits up to 2 seconds at a time for the table and gives up after about 60 seconds with `P0001`, "files stayed in use too long; run this update again". Then: check Backups and run it again, once (the table in step 1).
+- **The `files` Worker goes out after the app, by itself.** The last job of Deploy, **Production Workers after the release**, starts **Workers → `production`** at the same commit. Nothing to start by hand.
+- **For those few minutes, a note over 5 minutes is refused** as too long, by the old Worker. The recording stays on the member's phone and can be sent again once the Worker is out. Nothing to do.
+- **The order is the usual one:** `780000` (step 1), then the app (step 2), then the `files` Worker. The new Worker before `780000` would accept a note the database then refuses.
+
 ## The night
 
 ### 1. Database updates, 23:00 to about 23:05
@@ -51,7 +60,7 @@ git diff --stat origin/c4-friday "$join"
 - It runs the whole database test suite first, about 4 minutes. Production isn't touched until about 23:04.
 - Then it applies every update in one session, as the practice run did.
 - **Watch it while it applies.** Look at Backups once more when the tests end, about 23:04: a late scheduled backup can start in those 4 minutes. **If one update sits for more than 10 seconds, look for a running backup and cancel the backup, not the updates.** They then go in by themselves.
-- **`630000` (families), `640000` (refunds) and `690000` (big numbers) need their tables to themselves.** They wait up to 2 seconds at a time, let go, and try again for up to 60 seconds. So this step can take a minute or two longer than Thursday's, and nobody using the app is refused.
+- **`630000` (families), `640000` (refunds) and `690000` (big numbers), and `780000` (files) on `c4-friday-2`, need their tables to themselves.** They wait up to 2 seconds at a time, let go, and try again for up to 60 seconds. So this step can take a minute or two longer than Thursday's, and nobody using the app is refused.
 - Then it starts **Deploy to Cloudflare Pages** by itself (step 2).
 
 **Check:** the run is green, then **Go live → `check`** says 0 updates to apply.
@@ -67,6 +76,7 @@ git diff --stat origin/c4-friday "$join"
 - In the build step's settings, `VITE_JOIN_TURNSTILE` is empty.
 - In a private window, the sign-in page and the Join page open.
 - Muheez, signed in on a phone: Today opens, and so do Settings, Community and the Admin home.
+- On `c4-friday-2` only: the last job, **Production Workers after the release**, starts **Workers → `production`** for `files`. That run is green.
 - The last job, **Production Workers after the release**, names `registration` (step 3). It also names `notify` and `quran`, only because they carry no stamp to compare: nothing to do. **If it names `payments` or `watchdog`, Thursday's step 3 or 4 wasn't done:** do it now, from night-order.md.
 
 The scheduled runs then find production already on this commit and release nothing. **After a rollback they release it again:** see "If a step fails".
@@ -103,6 +113,7 @@ The scheduled runs then find production already on this commit and release nothi
 | Backup or `check` | Nothing | Stop before step 1. Read the error and run it again once. Don't start the updates without a green backup | Reviewer |
 | 1. Database updates | Nothing. Thursday's app keeps working: it was checked against this whole database, so it works with part of it too | Updates that applied stay, and the one that failed is rolled back. Read the code and the last "Applying migration" line, then use the table below. Nothing carries on by itself: the scheduled runs release only the app, never updates | Reviewer decides; the update's builder fixes |
 | 2. The app | Thursday's version: the candidate smoke stops it before production, or the production smoke rolls it back by itself | Read which smoke failed. If the summary says the smoke failed after the rollback too, it isn't the build (Pages, DNS or the database): tell Muheez at once. If it looks like a Pages blip, re-run the deploy once. **Otherwise hold it: Actions → Deploy to Cloudflare Pages → Disable workflow, at once.** Without that, the scheduled runs put the same version out again in the night, with nobody watching. Enable it again when the fix is ready to go out: nothing can be released while it's off, urgent fixes included. The database stays as it is | Reviewer; Claude 4 looks into the build |
+| 2. The `files` Worker, on `c4-friday-2` | A note over 5 minutes is refused as too long; the recording stays on the phone | Start it by hand: **Actions → Workers**, target `production`, the merge commit. Run it once more if it fails. If it still fails, leave it for the day: notes up to 5 minutes work as before | Reviewer; Claude 4 looks into it |
 | 3. Registration | If the deploy fails: nothing, Thursday's Worker stays | Run it again once. If it still fails, leave it for the next day: the robot check is off anyway, and it must be done before that is switched on | Reviewer; Claude 5 looks into it |
 | 3. Sign-ups are refused after it | "We couldn't check this browser just now" | The check is on by mistake. Remove the variable `JOIN_TURNSTILE`, then run **Go live → `registration`** again | Reviewer; Muheez for the variable |
 | 4. Readiness | Depends on the row | A ❌ that wasn't in the day's list goes on #830 with the row's name, never a value | Reviewer |
@@ -114,8 +125,8 @@ The log shows only the code and the update's name (LOG-PRIVACY). The full messag
 | Code | Where | What it means | What to do |
 | --- | --- | --- | --- |
 | `40P01`, `55P03` | Any update | A table was in use | Check that nothing is running or waiting for **Backups**, then run Database migrations → `production` again, once |
-| `P0001` | `630000` or `690000` | Most likely the tables stayed in use for 60 seconds. The message says "stayed in use too long; run this update again", and the step took over a minute | The same: check Backups, then once more |
-| `P0001` | `630000` or `690000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
+| `P0001` | `630000`, `690000` or `780000`, after about 60 seconds | Most likely the tables stayed in use for 60 seconds. The message says "stayed in use too long; run this update again", and the step took over a minute | The same: check Backups, then once more |
+| `P0001` | `630000`, `690000` or `780000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
 | `P0001` | Any other update | The same: the database isn't as it expects | Stop |
 | Anything else, or the same again | | | Stop. The builder whose update it is fixes it forward in a new PR. Nothing more that night unless Muheez says so |
 
