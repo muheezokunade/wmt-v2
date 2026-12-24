@@ -27,7 +27,7 @@ As Friday's table, with `c5-friday` in place of `c4-friday`:
 
 **Database migrations → `production`**, from `main`, after 23:00, as Friday's step 1. `800000` is the last of them.
 - **`800000` changes the rules on some busy tables** (members, files, payments and others). Each change needs its table to itself for a moment. Like `780000`, it waits up to 2 seconds at a time, lets go and tries again, for up to 60 seconds, so nobody using the app waits behind it. It went in after 4 seconds here while another session held the members table for 5.
-- **If it stops with `P0001`, "a table stayed in use too long; run this update again":** none of its rules changed: they're all changed in one statement, before anything else in it (tried here: `supabase/tests/owner_only_wait_local.sh`). Look at Backups (a running backup holds every table), then run it again, once.
+- **If it stops with `P0001`, "a table stayed in use too long; run this update again":** none of its rules changed: they're all changed in one statement, before anything else in it (tried here: `supabase/tests/owner_only_wait_before_800000.sh`). Look at Backups (a running backup holds every table), then run it again, once.
 
 - **Between this update and the app (a few minutes), an admin still on Thursday's app sees the new rules on the old screens:** Payments shows its "couldn't load" message, Free days opens but adding or removing one is refused, an event shows its count with an empty list, and Members shows no emails. That isn't a fault; step 2 brings the screens that match.
 
