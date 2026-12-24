@@ -383,6 +383,16 @@ describe('First 10 days (D-11)', () => {
     expect(view.queryClient.getQueryState(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.isInvalidated).toBe(true);
   });
 
+  // #830 (24 Dec): the same button turned from "That’s me" into "None of these", so a double tap answered step 3 too.
+  it('the button on the next step is a new one, so a double tap cannot answer it', async () => {
+    const user = userEvent.setup();
+    open('/welcome/2', { step: 2, focus: [], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: "Qur'an" }));
+    const tapped = screen.getByRole('button', { name: 'That’s me' });
+    await user.click(tapped);
+    expect(await screen.findByRole('button', { name: 'None of these' })).not.toBe(tapped);
+  });
+
   it('says it is still saving after 3 seconds of a grey button, and says whose side it was if it fails', async () => {
     const user = userEvent.setup();
     let fail: (why: Error) => void = () => {};

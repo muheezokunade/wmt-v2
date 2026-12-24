@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Form
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
+import { StillTaps } from '../../components/StillTaps';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
 import { TabletColumn } from '../community/TabletColumn';
@@ -494,7 +495,7 @@ export function ModerationView({
       <div className={s.body}>
         {error && <p role="alert">Couldn’t save the review.</p>}
         {posts.length ? (
-          posts.map((post) => (
+          <StillTaps of={posts.map((post) => post.id).join()}>{posts.map((post) => (
             <article className={s.block} key={post.id}>
               <strong>
                 {post.author}
@@ -530,7 +531,7 @@ export function ModerationView({
                 </Button>
               </div>}
             </article>
-          ))
+          ))}</StillTaps>
         ) : (
           <p>No reports waiting.</p>
         )}

@@ -254,7 +254,7 @@ AGREED.push(
       ...['certificates', 'comeback', 'donations', 'goals-archive', 'goals-new', 'goals-review', 'goals-year', 'grace', 'grow', 'learn',
         'missed-note', 'money', 'money-budget', 'money-goals', 'money-plan', 'pause', 'quran-check', 'quran-index', 'quran-revision',
         'close', 'community', 'community-new', 'family', 'family-view', 'seasons-view', 'goals', 'goals-plan', 'goal-edit', 'delete',
-        'membership', 'notifications', 'week', 'welcome-5'].map((page) => `1440 member-${page}`),
+        'membership', 'notifications', 'welcome-5'].map((page) => `1440 member-${page}`),
       // Community, family and seasons on a tablet: one 680px column under a full-width sky (approved boards, 22 Dec).
       '820 member-community', '820 member-community-new', '820 member-family', '820 member-family-view', '820 member-seasons-view',
       // One word, MUST (#807), on Close your day at 820.
@@ -267,8 +267,8 @@ AGREED.push(
       '390 member-notifications', '820 member-notifications',
       // M-49: Delete my account to its approved board (#811).
       '390 member-delete', '820 member-delete',
-      // The weekly story's first card and an empty week (UX-TODAY part 2), and MUST on the welcome's step 5 (#807).
-      '390 member-week', '820 member-week', '390 member-welcome-5', '820 member-welcome-5',
+      // MUST on the welcome's step 5 (#807). Your week is off this list: main has it now, so it matches main (run 51461972737).
+      '390 member-welcome-5', '820 member-welcome-5',
       // Today (DAY-ONE, MUST, the family's MUST, the left menu), You as Muheez approved it (YOU-LOOK, 22 Dec) and Settings (FAMILY-MUST #770, the
       // free name), at every width.
       ...[390, 820, 1440].flatMap((width) => ['today', 'you', 'settings'].map((page) => `${width} member-${page}`)),

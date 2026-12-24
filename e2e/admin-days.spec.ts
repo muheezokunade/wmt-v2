@@ -42,6 +42,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
+    await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
     // The item opens in view, not far below the list, and Back returns to the same place.
     await donation.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);

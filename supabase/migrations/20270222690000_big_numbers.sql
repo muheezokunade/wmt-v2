@@ -9,6 +9,31 @@
 --
 -- The amount's column is written again once (every row of tasks), with the table held while it is. No row's number changes.
 -- Patched in place, so what other updates changed in these functions stays. If one isn't as expected, this stops.
+--
+-- Run while people use the app (Claude 1, #830, 24 Dec), so two more things:
+-- * Both tables are taken together, and never waited for long while holding the other: a request holds tasks and then wants
+--   goals, and each would wait for the other until the database cancels one, a member's tick or this update.
+-- * At the end every open connection forgets its plans. They remember tasks_on's rows with the old type, and the ticks and
+--   Todays sent over those connections would fail ("attribute 16 of type record has wrong type").
+do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';  -- then it stops, nothing done, and the release tries again later
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '2s', true);     -- nothing is held yet; but everyone who asks after this waits behind it
+      lock table public.tasks in access exclusive mode;
+      lock table public.goals in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
+      exit;
+    exception when lock_not_available then             -- lets go of both; those waiting go first
+      if clock_timestamp() > v_until then raise exception 'BIG-NUMBERS: goals and tasks stayed in use too long; run this update again'; end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
+end $$;
+
 alter table public.goals
   drop constraint goals_target_value_check,
   add constraint goals_target_value_check check (target_value between 1 and 100000000);
@@ -44,3 +69,8 @@ select pg_temp.patch('public.wrapped(uuid, integer)',
   'p.goal_id = g.id), 0) * 100 >= 80 * g.target_value', 'p.goal_id = g.id), 0)::bigint * 100 >= 80::bigint * g.target_value', 1);
 
 drop function pg_temp.patch(regprocedure, text, text, integer);
+
+-- A change to any schema makes every connection plan afresh, from its next request on. Changing a table's column doesn't, for
+-- a query that reads the table only through a function.
+create schema big_numbers_plan_again;
+drop schema big_numbers_plan_again;
