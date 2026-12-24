@@ -23,6 +23,8 @@ const tap = async (page: Page, on: Locator) => {
   return at;
 };
 
+test.skip(({ hasTouch }) => !hasTouch, 'taps on the screen: the laptop width has none');
+
 test('a double tap on "Use 100 coins instead" only asks', async ({ page }) => {
   await page.goto('/dev/looks/missed/note?coins');
   const ask = page.getByRole('button', { name: 'Use 100 coins instead' });
