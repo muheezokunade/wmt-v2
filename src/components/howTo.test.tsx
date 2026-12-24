@@ -93,7 +93,7 @@ describe('HOWTO-VIDEOS', () => {
     expect(dialog.querySelector('video')!.getAttribute('src')).toBe('/howto/01-signing-in.mp4');
   });
 
-  it('the I slept off sheet offers its video; closing the video leaves the sheet open, and focus still starts on Yes', async () => {
+  it('the I slept off sheet offers its video; closing the video leaves the sheet open, and focus starts on the question, not the video', async () => {
     let no = 0;
     render(
       <MemoryRouter initialEntries={['/today/slept-off/2026-12-18']}>
@@ -102,7 +102,7 @@ describe('HOWTO-VIDEOS', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(document.activeElement?.textContent).toBe('Yes, I genuinely slept off');
+    expect(document.activeElement?.textContent).toBe('Did you genuinely sleep off?');
     await userEvent.click(screen.getByRole('button', { name: 'Watch how (40s)' }));
     const video = await screen.findByRole('dialog', { name: 'I slept off' });
     expect(video.querySelector('video')!.getAttribute('src')).toBe('/howto/05-i-slept-off.mp4');
