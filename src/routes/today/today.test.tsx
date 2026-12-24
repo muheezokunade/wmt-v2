@@ -567,7 +567,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     const sheet = screen.getByRole('dialog', { name: 'Are you sure?' });
     expect(sheet.textContent).toContain("We don't see what you do in private, but Allaah sees you.");
     expect(sheet.textContent).toContain("Did you complete Read 2 pages of Qur'an to the required standard?");
-    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+    expect(document.activeElement?.textContent).toBe('Are you sure?');
     await user.click(screen.getByRole('button', { name: 'Not yet' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('33')).toBeTruthy();
@@ -601,10 +601,22 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     const user = userEvent.setup();
     open(day());
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
-    await user.tab();
+    for (const next of ['Yes, Alhamdulillah', 'Not yet', 'Yes, Alhamdulillah']) {
+      await user.tab();
+      expect(document.activeElement?.textContent).toBe(next);
+    }
+    await user.tab({ shift: true });
     expect(document.activeElement?.textContent).toBe('Not yet');
-    await user.tab();
-    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+  });
+
+  // #830 (24 Dec): Enter pressed twice ticked it, with the question unread.
+  it('Enter pressed twice only asks', async () => {
+    const user = userEvent.setup();
+    open(day());
+    (await screen.findByRole('checkbox', { name: /Read 2 pages/ })).focus();
+    await user.keyboard('{Enter}{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Are you sure?' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('false');
   });
 });
 

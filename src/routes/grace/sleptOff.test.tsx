@@ -56,6 +56,18 @@ describe('D-21 I slept off', () => {
     expect(slept.spendSleptOff).not.toHaveBeenCalled();
   });
 
+  // #830 (24 Dec): Enter pressed twice spent the month's only one, with the question unread.
+  it('Enter pressed twice only asks', async () => {
+    const user = userEvent.setup();
+    openGrace(AVAILABLE);
+    (await screen.findByRole('button', { name: 'I slept off' })).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Did you genuinely sleep off?' })).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Did you genuinely sleep off?');
+    await user.keyboard('{Enter}');
+    expect(slept.spendSleptOff).not.toHaveBeenCalled();
+  });
+
   it('D-21: "Yes, I genuinely slept off" spends it on that day and opens the day to tick', async () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);

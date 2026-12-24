@@ -21,7 +21,8 @@ export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    sheet.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    // The question, not "Yes": Enter pressed twice answered it unread. As every other sheet does (M-08).
+    sheet.current?.querySelector<HTMLElement>('h2')?.focus();
     return () => before?.focus?.();
   }, []);
 
@@ -54,7 +55,7 @@ export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
         onKeyDown={onKeyDown}
       >
         <span className={s.handle} aria-hidden="true" />
-        <h2 id="tick-sheet-title" className={s.title}>
+        <h2 id="tick-sheet-title" tabIndex={-1} className={s.title}>
           {tick ? 'Are you sure?' : 'Uncheck this task?'}
         </h2>
         <p id="tick-sheet-text" className={s.text}>
