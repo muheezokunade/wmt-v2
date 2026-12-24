@@ -21,6 +21,12 @@ export function ignoreSecondTaps() {
     const on = down = tapped(e.target);
     const again = last !== null && e.timeStamp - last.at < QUICK_MS && Math.abs(e.clientX - last.x) < SPOT_PX && Math.abs(e.clientY - last.y) < SPOT_PX;
     ignore = again && on !== last!.on;
+    // PROBE ONLY: every pair of taps on one spot, within 1.5 s, on two different controls.
+    const near = last !== null && e.timeStamp - last.at < 1500 && Math.abs(e.clientX - last.x) < SPOT_PX && Math.abs(e.clientY - last.y) < SPOT_PX && on !== last.on;
+    if (near) {
+      const name = (el: Element | null) => (el?.getAttribute('aria-label') || el?.textContent || el?.tagName || '').trim().replace(/[^A-Za-z0-9]+/g, '-').slice(0, 30);
+      void fetch(`/__near/${Math.round(e.timeStamp - last!.at)}/${ignore ? 'IGNORED' : 'counted'}/${name(last!.on)}/${name(on)}${location.pathname}`, { keepalive: true }).catch(() => undefined);
+    }
     // While they go on tapping, it's still the first thing they tapped that they mean.
     last = { on: ignore ? last!.on : on, x: e.clientX, y: e.clientY, at: e.timeStamp };
   }, true);
