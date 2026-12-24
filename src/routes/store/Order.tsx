@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ButtonLink, ScreenSkeleton } from '../../components/ui';
 import { naira } from '../../lib/membership';
-import { contributionLine, orderKey, SEPARATE, useStore, type OrderStatus } from '../../lib/store';
+import { catalogueKey, contributionLine, isCollected, orderKey, SEPARATE, useStore, type OrderStatus } from '../../lib/store';
 import { StorePage } from './StorePage';
 import s from './Store.module.css';
 
@@ -15,6 +15,19 @@ const TOP: Record<OrderStatus, { title: string; line: string }> = {
   delivered: { title: 'Delivered', line: 'Enjoy it.' },
   cancelled: { title: 'This order was cancelled', line: 'If you paid, your money is being sent back.' },
   refunded: { title: 'Refunded', line: 'The money goes back the way you paid. Your bank can take a few days to show it.' },
+};
+/** The same steps for an order the buyer comes for. */
+const COLLECT_STEPS: typeof STEPS = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'Ready'], ['delivered', 'Collected']];
+const COLLECT_TOP: typeof TOP = {
+  ...TOP, packed: { title: 'It’s packed', line: 'We’ll say here when it’s ready to collect.' },
+  sent: { title: 'It’s ready to collect', line: 'It’s packed and waiting for you.' }, delivered: { title: 'Collected', line: 'Enjoy it.' },
+};
+/** Until we know which it is (the store hasn't loaded, or that way was taken off since): words true of both. */
+const EITHER_STEPS: typeof STEPS = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'Ready'], ['delivered', 'Done']];
+const EITHER_TOP: typeof TOP = {
+  ...TOP, packed: { title: 'It’s packed', line: 'We’ll say here when it’s ready.' },
+  sent: { title: 'It’s ready', line: 'It’s packed. If you chose delivery, it’s on its way. If not, it’s waiting for you.' },
+  delivered: { title: 'All done', line: 'Enjoy it.' },
 };
 
 /**
@@ -29,21 +42,25 @@ export function Component() {
     refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3_000 : 60_000),
   });
   const o = order.data;
+  const catalogue = useQuery({ queryKey: catalogueKey, queryFn: () => api.catalogue(), enabled: Boolean(o) });
+  const options = catalogue.data?.delivery ?? [];
+  const [steps, top] = !o || !options.some((d) => d.name === o.delivery_name) ? [EITHER_STEPS, EITHER_TOP]
+    : isCollected(o, options) ? [COLLECT_STEPS, COLLECT_TOP] : [STEPS, TOP];
   const at = o ? STEPS.findIndex(([status]) => status === o.status) : -1;
   return (
     <StorePage title="Your order">
       {order.isPending && <ScreenSkeleton label="Loading your order" hero={false} rows={4} />}
       {order.isError && !o && (
-        <div className={s.state} role="alert"><h1>We couldn’t load your order</h1><p>Check your connection. Your order is safe.</p>
+        <div className={s.state} role="alert"><h1>We couldn’t load your order</h1><p>Check your connection and try again. Your order is safe.</p>
           <Button variant="secondary" disabled={order.isFetching} onClick={() => void order.refetch()}>Try again</Button></div>
       )}
       {o === null && <div className={s.state}><h1>We can’t find that order</h1><p>Check the link and try again.</p><ButtonLink to={base} variant="secondary">See the store</ButtonLink></div>}
       {o && (
         <div className={s.receipt}>
-          <div role="status"><h1 className={s.name}>{TOP[o.status].title}</h1><p className={s.about}>{TOP[o.status].line}</p></div>
+          <div role="status"><h1 className={s.name}>{top[o.status].title}</h1><p className={s.about}>{top[o.status].line}</p></div>
           {at >= 0 && (
             <ol className={s.steps} aria-label="Where it is">
-              {STEPS.map(([status, label], i) => <li key={status} className={i <= at ? s.done : undefined} aria-current={i === at ? 'step' : undefined}>{label}</li>)}
+              {steps.map(([status, label], i) => <li key={status} className={i <= at ? s.done : undefined} aria-current={i === at ? 'step' : undefined}>{label}</li>)}
             </ol>
           )}
           <ul className={s.lines}>

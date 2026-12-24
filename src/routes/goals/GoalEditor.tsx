@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -27,12 +27,15 @@ import {
   saveGoal,
   goalChange,
   goalWindow,
+  goalsKey,
+  lockedLine,
   shortDay,
   startsLine,
   tomorrowOf,
   useGoals,
   windowSentence,
   type Action,
+  type Goal,
   type GoalDraft,
 } from '../../lib/goals';
 import s from './Goals.module.css';
@@ -43,13 +46,9 @@ import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionReque
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
-  pillar: 'The part of your life this goal is about: Faith, Health, Learning or Work. It colours the goal so you can see your balance at a glance.',
-  goal: 'What you want to achieve this month, in a few words. For example, "Pray all five on time" or "Walk every day".',
-  why: 'Your own reason, in your own words. It shows when you open the goal, to keep you going on the hard days.',
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
-  actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
-  must: 'Non-negotiable (shown as MUST on Today): an action you can\'t skip. If you miss it, the day counts as missed, even if you ticked everything else.',
-  amount: 'How much one tick adds toward your target. "Read 2 pages" toward "Read 60 pages" adds 2 each time you tick it. Leave it at 1 when each tick is one of what you count.',
+  must: 'An action you can\'t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
+  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
 };
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
@@ -58,7 +57,7 @@ const WHY: Record<string, string> = {
   needs_an_action: 'Add at least one daily action.',
   month_closed: 'That month has ended, so its goals can no longer change.',
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
-  not_a_member: "You're not a member of this Space.",
+  not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
@@ -74,7 +73,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const space = useSpace();
   const auth = useAuth();
-  // EXCUSED-2: only sisters see the "Excused-days action" switch.
+  // EXCUSED-2: only sisters see the "Skip on excused days" switch.
   const sister = useProfile(auth.user?.id ?? null).data?.gender === 'sister';
   const today = new Date();
   const month = params.get('month') ?? monthStart(today);
@@ -82,7 +81,7 @@ export function Component() {
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
-  const [draft, setDraft] = useState<GoalDraft | null>(() => {
+  const [written, setDraft] = useState<GoalDraft | null>(() => {
     if (id) return null;
     if (template) {
       const { key: _key, ...rest } = template;
@@ -92,6 +91,8 @@ export function Component() {
     return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] };
   });
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
+  // N-13: only an action the member opened takes the cursor, not the first one as the screen opens.
+  const [tapped, setTapped] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   // The action a problem is about, opened and marked.
   const [badAction, setBadAction] = useState<number | null>(null);
@@ -106,10 +107,10 @@ export function Component() {
   const tick = useTick();
 
   useEffect(() => {
-    if (existing && !draft) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
-  }, [existing, draft]);
+    if (existing && !written) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
+  }, [existing, written]);
 
-  if (id && !draft) {
+  if (id && !written) {
     return (
       <>
         <SubHeader title="Edit goal" backTo="/goals" />
@@ -119,15 +120,34 @@ export function Component() {
       </>
     );
   }
-  if (!draft) return null;
+  if (!written) return null;
 
-  const change = goalChange(today, draft.month, draft.id ? { id: draft.id } : undefined);
+  const change = goalChange(today, written.month, written.id ? { id: written.id } : undefined);
+  // M-35: outside the window a saved goal reads as set, and only what still works stays a control.
+  const locked = Boolean(written.id) && !change.allowed;
+  // The window can close (noon on the 1st) with changes on the screen that were never saved. What is set is shown,
+  // with what can still be sent: new actions, and how much each day.
+  const draft: GoalDraft = locked && existing ? {
+    ...existing,
+    actions: [
+      ...existing.actions.map((a) => { const mine = written.actions.find((w) => w.id === a.id); return mine ? { ...a, target: mine.target } : { ...a }; }),
+      ...written.actions.filter((a) => !a.id),
+    ],
+  } : written;
   const starts = change.starts;
   // ADD-ACTION: outside the window a saved goal still takes new actions, on their own.
   const addFrom = draft.id && !change.allowed ? addStarts(today, draft.month) : null;
   const added = draft.actions.filter((a) => !a.id);
   const adding = Boolean(addFrom && added.length);
-  const otherEdits = adding && existing && JSON.stringify({ ...draft, actions: draft.actions.filter((a) => a.id) }) !== JSON.stringify(existing);
+  // "How much each day" has its own Save. One changed and then closed is said, so it isn't lost quietly.
+  const savedHowMuch = (a: Action) => existing?.actions.find((e) => e.id === a.id)?.target;
+  const unsaved = draft.id && !change.allowed ? draft.actions.find((a, i) => a.id && (adding || i !== openAction) && cleanTarget(a.target) !== cleanTarget(savedHowMuch(a))) : undefined;
+  /** What an action's own Save changed, on this screen's copy at once: the read after it can fail. */
+  const saved = (actionId: string, patch: Partial<Action>) => {
+    queryClient.setQueryData<Goal[]>(goalsKey(space.id, auth.user?.id ?? '', month), (all) =>
+      all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
+    void queryClient.invalidateQueries({ queryKey: ['goals'] });
+  };
   const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
@@ -139,6 +159,7 @@ export function Component() {
   const mark = (index: number) => {
     if (index < 0) return;
     setBadAction(index);
+    setTapped(true);
     setOpenAction(index);
   };
 
@@ -153,7 +174,22 @@ export function Component() {
     }
     setBusy(true);
     try {
-      if (adding) await addGoalActions(draft.id!, added);
+      if (adding) {
+        // This closes the screen, so an amount typed and not yet saved goes first. If it can't, nothing is added.
+        for (const a of draft.actions) {
+          if (!a.id || cleanTarget(a.target) === cleanTarget(savedHowMuch(a))) continue;
+          try {
+            await setActionTarget(a.id, cleanTarget(a.target));
+          } catch {
+            setProblems([`The change to “${a.title}” didn't save, so nothing was added yet. Try again.`]);
+            setBusy(false);
+            return;
+          }
+          saved(a.id, { target: cleanTarget(a.target) });
+          void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
+        }
+        await addGoalActions(draft.id!, added);
+      }
       else await saveGoal(space.id, draft);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
@@ -189,15 +225,8 @@ export function Component() {
 
   const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
   const win = goalWindow(today);
-  const windowText = addFrom
-    ? `You can add an action any day. One you add now counts from ${shortDay(addFrom)}. Changing or deleting opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`
-    : !change.allowed
-      ? windowSentence(win)
-      : starts.toDateString() === today.toDateString()
-      ? `Changes start today, ${shortDay(starts)}.`
-      : starts.toDateString() === tomorrowOf(today).toDateString()
-        ? `Changes start tomorrow, ${shortDay(starts)}.`
-        : `Changes start on ${shortDay(starts)}.`;
+  const day = starts.toDateString() === today.toDateString() ? `today, ${shortDay(starts)}` : starts.toDateString() === tomorrowOf(today).toDateString() ? `tomorrow, ${shortDay(starts)}` : `on ${shortDay(starts)}`;
+  const startLine = draft.id ? `Your changes start ${day}.` : `This goal starts ${day}.`;
   const setTarget = (value: number) => update({ target_value: Math.min(TARGET_TOP, Math.max(0, value)) });
 
   return (
@@ -222,12 +251,27 @@ export function Component() {
           <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); void onDelete(motion); }} disabled={busy || !change.allowed}>
             Delete goal
           </HoldButton>
-          <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(goalWindow(today))}</p>
+          <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(win, addFrom !== null)}</p>
         </Sheet>
       )}
 
       <div className={`${s.body} ${s.editorBody}`}>
-        <FieldHelp label={<span className={s.capsLabel} id="pillar-label">Pillar</span>} help={HELP.pillar} />
+        {locked && (
+          <div className={s.setGoal}>
+            <p className={s.planNote}>
+              {lockedLine(today, draft.month)}{addFrom ? ' You can still add an action.' : ''}
+              {win.open && win.month !== draft.month && <> <Link to="/goals/plan" className={s.inlineLink}>Plan {monthName(win.month)}</Link></>}
+            </p>
+            <dl>
+              <dt>Pillar</dt><dd>{PILLARS.find((p) => p.id === draft.pillar)?.label}</dd>
+              <dt>Your goal</dt><dd>{draft.title}</dd>
+              {draft.why && <><dt>Why it matters</dt><dd>{draft.why}</dd></>}
+              <dt>Target this month</dt><dd>{draft.target_value} {draft.target_unit}</dd>
+            </dl>
+          </div>
+        )}
+        {!locked && <>
+        <span className={s.capsLabel} id="pillar-label">Pillar</span>
         <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
             <button
@@ -244,66 +288,65 @@ export function Component() {
           ))}
         </div>
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-title">Your goal</label>} help={HELP.goal} />
-        <textarea
+        <label className={s.capsLabel} htmlFor="goal-title">Your goal</label>
+        <GrowingText
           id="goal-title"
           className={s.goalInput}
           rows={1}
           placeholder="What do you want to achieve?"
           value={draft.title}
           maxLength={120}
-          ref={grow}
           onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-          onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); grow(e.target); }}
+          onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); }}
         />
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>} help={HELP.why} />
+        <label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>
         <p className={s.help}>What would reaching this goal mean to you?</p>
-        <textarea
+        <GrowingText
           id="goal-why"
           className={s.whyInput}
           rows={2}
           placeholder="This shows when you open the goal, to keep you going on the hard days."
           value={draft.why ?? ''}
           maxLength={500}
-          ref={grow}
-          onChange={(e) => { update({ why: e.target.value }); grow(e.target); }}
+          onChange={(e) => { update({ why: e.target.value }); }}
         />
 
         <FieldHelp label={<span className={s.capsLabel} id="target-label">Target this month</span>} help={HELP.target} />
-        <p className={s.help}>What does success look like by the end of the month?</p>
         <div className={s.stepper} role="group" aria-labelledby="target-label">
           <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={draft.target_value <= 0}
             onClick={() => setTarget(draft.target_value - 1)}>
             <span aria-hidden="true">−</span>
           </button>
-          <div className={s.targetValue}>
+          <input
+            aria-label="Target number"
+            className={`${s.input} ${s.targetNumber}`}
+            inputMode="numeric"
+            placeholder="0"
+            value={draft.target_value ? String(draft.target_value) : ''}
+            onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
+          />
+          <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
+            onClick={() => setTarget(draft.target_value + 1)}>
+            <span aria-hidden="true">+</span>
+          </button>
+          <div className={s.targetUnit}>
+            <label className={s.label} htmlFor="target-unit">What are you counting?</label>
             <input
-              aria-label="Target number"
-              className={s.bigNumber}
-              inputMode="numeric"
-              placeholder="0"
-              size={Math.max(1, String(draft.target_value || '').length)}
-              value={draft.target_value ? String(draft.target_value) : ''}
-              onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
-            />
-            <input
-              aria-label="Target unit"
-              className={s.unitInput}
+              id="target-unit"
+              className={s.input}
               placeholder="prayers on time"
               value={draft.target_unit}
               maxLength={40}
               onChange={(e) => update({ target_unit: e.target.value })}
             />
           </div>
-          <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
-            onClick={() => setTarget(draft.target_value + 1)}>
-            <span aria-hidden="true">+</span>
-          </button>
         </div>
+        <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>
+        </>}
 
-        <FieldHelp label={<span className={s.capsLabel}>Daily actions</span>} help={HELP.actions} />
-        <p className={s.help}>Small things you can show up for. They appear on Today.</p>
+        <span className={s.capsLabel}>Daily actions</span>
+        <p className={s.help}>Small things you can show up for. You tick them on Today, and they decide whether the day counts.</p>
         <div className={s.actionsCard}>
           {draft.actions.length === 0 && (
             <div className={s.actionsEmpty}>
@@ -333,12 +376,16 @@ export function Component() {
               <ActionEditor
                 action={action}
                 invalid={badAction === index}
+                focus={tapped}
+                locked={locked && Boolean(action.id)}
+                unit={draft.target_unit.trim()}
+                saved={savedHowMuch(action)}
                 stuckUntil={!action.id && addFrom ? shortDay(win.opens) : undefined}
                 sister={sister}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
                   await setActionTarget(action.id!, target);
-                  void queryClient.invalidateQueries({ queryKey: ['goals'] });
+                  saved(action.id!, { target });
                   void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
                 } : undefined}
                 onDone={() => setOpenAction(null)}
@@ -352,12 +399,12 @@ export function Component() {
             ) : (
               <Fragment key={index}>
               <div className={s.actionRowWrap}>
-                <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
+                <button type="button" className={s.actionRow} onClick={() => { setTapped(true); setOpenAction(index); }}>
                   <span>
                     <span className={s.actionName}>{action.title || 'New action'}</span>
                     <span className={s.when}>{cleanTarget(action.target) ? `${cleanTarget(action.target)} · ` : ''}{actionWhen(action)}{startsLine(action, today)}</span>
                   </span>
-                  {action.must && <span className={s.mustPill}>MUST</span>}
+                  {action.must && <Tag kind="must" />}
                 </button>
                 {draft.id && action.id && (
                   <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>
@@ -376,6 +423,7 @@ export function Component() {
           disabled={!change.allowed && !addFrom}
           onClick={() => {
             update({ actions: [...draft.actions, { ...NEW_ACTION }] });
+            setTapped(true);
             setOpenAction(draft.actions.length);
           }}
         >
@@ -394,26 +442,31 @@ export function Component() {
               const index = timeFor;
               await setActionTime(draft.actions[index]!.id!, anchor, atTime);
               updateAction(index, { anchor, at_time: atTime });
-              void queryClient.invalidateQueries({ queryKey: ['goals'] });
+              saved(draft.actions[index]!.id!, { anchor, at_time: atTime });
               void queryClient.invalidateQueries({ queryKey: ['my-day'] });
             }}
             onClose={() => setTimeFor(null)}
           />
         )}
 
-        <div className={s.windowCard}>
-          <CalendarIcon />
-          <p>
-            <strong>Commitment window</strong>
-            <span>{windowText}</span>
-          </p>
-        </div>
+        {!locked && (
+          <div className={s.windowCard}>
+            <CalendarIcon />
+            <p>{startLine}</p>
+          </div>
+        )}
+        {locked && adding && addFrom && (
+          <div className={s.windowCard}>
+            <CalendarIcon />
+            <p>{added.length === 1 ? 'Your new action counts' : 'Your new actions count'} from {shortDay(addFrom)}.</p>
+          </div>
+        )}
 
-        {otherEdits && <p className={s.onlyNew} role="status">Only the new {added.length === 1 ? 'action' : 'actions'} will be saved. Your other changes can't be saved until the window opens.</p>}
+        {unsaved && <p className={s.onlyNew} role="status">The change to “{unsaved.title}” isn&apos;t saved yet. {adding ? 'It saves when you add the new action.' : 'Open it and tap Save.'}</p>}
       </div>
 
       {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
-      <div className={s.saveBar} data-save-bar="">
+      {(!locked || adding || problems.length > 0) && <div className={s.saveBar} data-save-bar="">
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
             <ul>
@@ -426,16 +479,34 @@ export function Component() {
         <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !(change.allowed || adding)} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
           {busy ? 'Saving…' : adding ? (added.length === 1 ? 'Add the action' : `Add ${added.length} actions`) : draft.id ? 'Save changes' : 'Save goal'}
         </Button>
-      </div>
+      </div>}
     </>
   );
 }
 
-/** Grows a textarea to fit its words (the goal stays one line until it wraps). */
-function grow(el: HTMLTextAreaElement | null) {
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = `${el.scrollHeight}px`;
+/** A textarea as tall as its words (the goal stays one line until it wraps). */
+function GrowingText(props: ComponentProps<'textarea'>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = () => {
+    const el = ref.current;
+    // With no width for a moment every word is a line of its own, and the box stayed thousands of pixels tall.
+    if (!el?.clientWidth) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fit, [props.value]);
+  // The words wrap again when our font replaces the phone's own, and when the phone is turned.
+  useEffect(() => {
+    const fonts = document.fonts as FontFaceSet | undefined;
+    window.addEventListener('resize', fit);
+    fonts?.addEventListener?.('loadingdone', fit);
+    void fonts?.ready?.then(fit);
+    // Safari can call the fonts ready before it has asked for this one, so ask for it by name.
+    const own = ref.current && getComputedStyle(ref.current).font;
+    if (own) void fonts?.load?.(own).then(fit, () => undefined);
+    return () => { window.removeEventListener('resize', fit); fonts?.removeEventListener?.('loadingdone', fit); };
+  }, []);
+  return <textarea ref={ref} {...props} />;
 }
 
 const TARGET_TOP = 100000;
@@ -486,11 +557,23 @@ export function ActionEditor({
   onSaveTarget,
   sister = false,
   invalid = false,
+  focus = false,
+  locked = false,
+  unit = '',
+  saved,
   stuckUntil,
 }: {
   action: Action;
   /** The save was refused because of this action's name. */
   invalid?: boolean;
+  /** N-13: the member opened it, so its name takes the cursor. */
+  focus?: boolean;
+  /** M-35: a saved action outside the window. Only how much each day still changes. */
+  locked?: boolean;
+  /** What the goal counts, said after "Each tick counts as". */
+  unit?: string;
+  /** What "How much each day" is on the server, so a change that isn't saved can still be. */
+  saved?: string | null | undefined;
   /** ADD-ACTION: added mid-month, it can't be changed again until this day. */
   stuckUntil?: string | undefined;
   sister?: boolean;
@@ -501,7 +584,7 @@ export function ActionEditor({
   onDone?: () => void;
   onRemove?: () => void;
 }) {
-  const [savedTarget, setSavedTarget] = useState(() => cleanTarget(action.target));
+  const [savedTarget, setSavedTarget] = useState(() => cleanTarget(saved));
   const [targetBusy, setTargetBusy] = useState(false);
   const [targetSaid, setTargetSaid] = useState<string | null>(null);
   async function saveTarget() {
@@ -511,11 +594,61 @@ export function ActionEditor({
       const next = cleanTarget(action.target);
       await onSaveTarget(next);
       setSavedTarget(next);
-      setTargetSaid(next ? 'Saved. Today shows it from today.' : 'Target removed.');
+      setTargetSaid(next ? 'Saved. Today shows it from today.' : 'Removed.');
     } catch {
-      setTargetSaid("Couldn't save the target. Try again.");
+      setTargetSaid("That didn't save. Try again.");
     }
     setTargetBusy(false);
+  }
+  const howMuch = (
+    <>
+      {/* GOAL-REF: the daily target, shown under the action on Today. */}
+      <label className={s.label} htmlFor="action-target">
+        How much each day <span className={s.optional}>(optional)</span>
+      </label>
+      <input
+        id="action-target"
+        className={s.input}
+        autoFocus={locked && focus}
+        placeholder="e.g. 15-20 mins"
+        value={action.target ?? ''}
+        maxLength={TARGET_MAX}
+        onChange={(e) => { onChange({ target: e.target.value }); setTargetSaid(null); }}
+      />
+      {onSaveTarget && cleanTarget(action.target) !== savedTarget && (
+        <div style={{ marginTop: 8 }}>
+          <Button variant="secondary" disabled={targetBusy} onClick={() => void saveTarget()}>
+            {targetBusy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      )}
+      {targetSaid && <p className={s.note} role="status">{targetSaid}</p>}
+    </>
+  );
+  // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
+  // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
+  const [more, setMore] = useState(!onDone);
+  const set = [
+    cleanTarget(action.target),
+    action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
+    (action.amount ?? 1) > 1 ? `counts as ${action.amount}` : null,
+    action.must ? 'must do' : null,
+    action.excused ? 'skipped on excused days' : null,
+  ].filter(Boolean).join(' · ');
+  if (locked) {
+    return (
+      <div className={s.actionEditor}>
+        <p className={s.lockedAction}>
+          <span className={s.actionName}>{action.title}</span>
+          <span className={s.when}>{actionWhen(action)}</span>
+        </p>
+        {howMuch}
+        <div className={s.editorFoot}>
+          <span />
+          <button type="button" className={s.textLink} onClick={onDone}>Done</button>
+        </div>
+      </div>
+    );
   }
   return (
     <div className={s.actionEditor}>
@@ -529,30 +662,9 @@ export function ActionEditor({
         value={action.title}
         maxLength={120}
         aria-invalid={invalid || undefined}
-        autoFocus={Boolean(onDone)}
+        autoFocus={focus}
         onChange={(e) => onChange({ title: e.target.value })}
       />
-
-      {/* GOAL-REF: the daily target, shown under the action on Today. */}
-      <label className={s.label} htmlFor="action-target">
-        Daily target <span className={s.optional}>(optional)</span>
-      </label>
-      <input
-        id="action-target"
-        className={s.input}
-        placeholder="e.g. 15-20 mins"
-        value={action.target ?? ''}
-        maxLength={TARGET_MAX}
-        onChange={(e) => { onChange({ target: e.target.value }); setTargetSaid(null); }}
-      />
-      {onSaveTarget && cleanTarget(action.target) !== savedTarget && (
-        <div style={{ marginTop: 8 }}>
-          <Button variant="secondary" disabled={targetBusy} onClick={() => void saveTarget()}>
-            {targetBusy ? 'Saving…' : 'Save target'}
-          </Button>
-        </div>
-      )}
-      {targetSaid && <p className={s.note} role="status">{targetSaid}</p>}
 
       <span className={s.label}>How often</span>
       <ChipGroup label="How often" single>
@@ -586,6 +698,14 @@ export function ActionEditor({
         </div>
       )}
 
+      <button type="button" className={s.moreOptions} aria-expanded={more} onClick={() => setMore((v) => !v)}>
+        <span>
+          <span className={s.actionName}>More options</span>
+          <span className={s.when}>{set || 'Time of day, how much, MUST'}</span>
+        </span>
+        <span className={s.moreChevron} aria-hidden="true" />
+      </button>
+      {more && <>
       <label className={s.label} htmlFor="action-when">
         When
       </label>
@@ -615,16 +735,19 @@ export function ActionEditor({
         />
       )}
 
+      {howMuch}
+
       {/* Dec-41: how much one tick adds toward the target. */}
       <div style={{ marginTop: 12 }}>
         <FieldHelp
           label={
             <label className={s.label} htmlFor="action-amount">
-              Each tick adds
+              Each tick counts as
             </label>
           }
           help={HELP.amount}
         />
+        <div className={s.amount}>
         <input
           id="action-amount"
           type="number"
@@ -635,11 +758,13 @@ export function ActionEditor({
           value={action.amount ?? 1}
           onChange={(e) => onChange({ amount: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
         />
+        <span>{unit || 'of what you count'}</span>
+        </div>
       </div>
 
       <div style={{ marginTop: 8 }}>
         <Toggle
-          title="Non-negotiable"
+          title="This is a MUST"
           subline="Missing it means the day counts as missed."
           checked={action.must}
           onChange={(must) => onChange({ must })}
@@ -651,14 +776,15 @@ export function ActionEditor({
       {sister && (
         <div style={{ marginTop: 8 }}>
           <Toggle
-            title="Excused-days action"
-            subline="Set aside on your excused days."
+            title="Skip on excused days"
+            subline="On your excused days it won't count for or against your day."
             checked={Boolean(action.excused)}
             onChange={(excused) => onChange({ excused })}
             help={EXCUSED_HELP}
           />
         </div>
       )}
+      </>}
 
       {onRemove && onDone && (
         <div className={s.editorFoot}>

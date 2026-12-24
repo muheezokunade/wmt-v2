@@ -125,56 +125,89 @@ function audioUrl(value: string | undefined) {
 
 type PageLanguage = 'en' | 'yo' | 'ha' | 'ar';
 
+/**
+ * A safeguard. Quran.com's public service lists its pages by an older print than the one whose lines and fonts it gives
+ * us (QCF v2): on 25 pages, up to 7 ayat printed there are listed under the page beside it. (page: the page to read them
+ * from, over all 604 pages, 22 Dec 2026.) On 22 Dec the live app's page 597 already listed what's printed on it, so the
+ * signed-in service may not do this. Each ayah goes by its own words, so it's right either way and never shows twice.
+ */
+const LISTED_BESIDE: Record<number, number> = {
+  120: 121, 121: 122, 122: 123, 145: 144, 531: 532, 532: 533, 533: 534, 564: 565, 567: 568,
+  569: 570, 575: 576, 583: 584, 586: 585, 588: 587, 589: 588, 590: 589, 592: 591, 593: 592,
+  594: 593, 595: 594, 596: 595, 597: 596, 598: 597, 599: 598, 600: 599,
+};
+
+async function listedVerses(env: Env, page: number, params: URLSearchParams): Promise<Verse[]> {
+  const verses: Verse[] = [];
+  for (let batch = 1; batch <= 5; batch++) {
+    const query = new URLSearchParams(params);
+    query.set('page', String(batch));
+    const data = await quranContent<{ verses: Verse[]; pagination: { next_page: number | null } }>(
+      env, '/verses/by_page/' + page + '?' + query,
+    );
+    verses.push(...data.verses);
+    if (data.pagination.next_page === null) return verses;
+  }
+  throw new Error('incomplete_page');
+}
+
+const inOrder = (a: Verse, b: Verse) => {
+  const [surah = 0, ayah = 0] = a.verse_key.split(':').map(Number);
+  const [otherSurah = 0, otherAyah = 0] = b.verse_key.split(':').map(Number);
+  return surah - otherSurah || ayah - otherAyah;
+};
+
 async function pageContent(env: Env, page: number, reciter: number | null, language: PageLanguage = 'en') {
   const params = new URLSearchParams({
     mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
     words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: englishTranslationIds, per_page: '50',
   });
   if (reciter !== null) params.set('audio', String(reciter));
-  const verses: Verse[] = [];
-  for (let batch = 1; batch <= 5; batch++) {
-    params.set('page', String(batch));
-    const data = await quranContent<{ verses: Verse[]; pagination: { next_page: number | null } }>(
-      env, '/verses/by_page/' + page + '?' + params,
-    );
-    verses.push(...data.verses);
-    if (data.pagination.next_page === null) {
-      if (!verses.length || verses.some((verse) => !verse.text_qpc_hafs)) throw new Error('incomplete_page');
-      const lines = new Map<number, { glyph: string; key: string; text?: string; n?: number }[]>();
-      for (const verse of verses) {
-        for (const word of verse.words ?? []) {
-          if (word.page_number !== page || !word.line_number || !word.code_v2) continue;
-          const line = lines.get(word.line_number) ?? [];
-          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs, ...(word.position ? { n: word.position } : {}) });
-          lines.set(word.line_number, line);
-        }
-      }
-      const get = <T,>(path: string) => quranContent<T>(env, path);
-      const [headings, surahs] = await Promise.all([
-        manuscriptHeadings(get, page, lines).catch(() => []),
-        surahStarts(get, verses.map((verse) => verse.verse_key)).catch(() => []),
-      ]);
-      // G-16: verse mode shows the member's language; Yoruba and Hausa come from QuranEnc.
-      const enc = language === 'yo' || language === 'ha'
-        ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
-        : null;
-      const translationOf = (verse: Verse) => language === 'ar' ? null
-        : language === 'en' ? englishTranslation(verse.translations)?.text ?? null
-        : enc?.get(verse.verse_key)?.text ?? null;
-      return {
-        page, juz: verses[0]!.juz_number,
-        ...(headings.length ? { headings } : {}),
-        ...(surahs.length ? { surahs } : {}),
-        lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
-        verses: verses.map((verse) => ({
-          key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
-          translation: translationOf(verse), audio: audioUrl(verse.audio?.url),
-          segments: audioUrl(verse.audio?.url) ? audioSegments(verse.audio?.segments) : null,
-        })),
-      };
+  const beside = LISTED_BESIDE[page];
+  const [listed, borrowed] = await Promise.all([listedVerses(env, page, params), beside ? listedVerses(env, beside, params) : []]);
+  const found = new Map<string, Verse>();
+  for (const [verse, from] of [...listed.map((v) => [v, page] as const), ...borrowed.map((v) => [v, beside] as const)]) {
+    // Every word of an ayah is on one page, on a line, in order. If one can't be placed, the page isn't complete.
+    const on = verse.words?.[0]?.page_number;
+    if (!on || verse.words!.some((word, index) => word.page_number !== on || !word.line_number || !word.code_v2
+      || (word.position ?? index + 1) !== index + 1)) throw new Error('incomplete_page');
+    if (on === page) found.set(verse.verse_key, verse);
+    // Listed here but printed on a page that doesn't read this one: it would show nowhere.
+    else if (from === page && LISTED_BESIDE[on] !== page) throw new Error('incomplete_page');
+  }
+  const verses = [...found.values()].sort(inOrder);
+  if (!verses.length || verses.some((verse) => !verse.text_qpc_hafs)) throw new Error('incomplete_page');
+  const lines = new Map<number, { glyph: string; key: string; text?: string; n?: number }[]>();
+  for (const verse of verses) {
+    for (const word of verse.words ?? []) {
+      const line = lines.get(word.line_number!) ?? []; // checked above
+      line.push({ glyph: word.code_v2!, key: verse.verse_key, text: word.text_qpc_hafs, ...(word.position ? { n: word.position } : {}) });
+      lines.set(word.line_number!, line);
     }
   }
-  throw new Error('incomplete_page');
+  const get = <T,>(path: string) => quranContent<T>(env, path);
+  const [headings, surahs] = await Promise.all([
+    manuscriptHeadings(get, page, lines).catch(() => []),
+    surahStarts(get, verses.map((verse) => verse.verse_key)).catch(() => []),
+  ]);
+  // G-16: verse mode shows the member's language; Yoruba and Hausa come from QuranEnc.
+  const enc = language === 'yo' || language === 'ha'
+    ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
+    : null;
+  const translationOf = (verse: Verse) => language === 'ar' ? null
+    : language === 'en' ? englishTranslation(verse.translations)?.text ?? null
+    : enc?.get(verse.verse_key)?.text ?? null;
+  return {
+    page, juz: verses[0]!.juz_number,
+    ...(headings.length ? { headings } : {}),
+    ...(surahs.length ? { surahs } : {}),
+    lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
+    verses: verses.map((verse) => ({
+      key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
+      translation: translationOf(verse), audio: audioUrl(verse.audio?.url),
+      segments: audioUrl(verse.audio?.url) ? audioSegments(verse.audio?.segments) : null,
+    })),
+  };
 }
 
 async function reciters(env: Env) {

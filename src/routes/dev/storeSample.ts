@@ -33,9 +33,10 @@ export function makeStore(params: URLSearchParams): StoreApi {
     delivery_name: 'Delivery in Lagos', delivery_kobo: 300000, total_kobo: 3400000, contribution_kobo: null, note: null,
     buyer: { name: 'Sample Buyer', email: 'buyer@example.test', phone: '0800 000 0000', address: '5 Sample Street, Ikeja' }, ...over,
   });
+  const delivery = [{ id: 'pickup', name: 'Pick up from WMT', price_kobo: 0, needs_address: false }, { id: 'lagos', name: 'Delivery in Lagos', price_kobo: 300000, needs_address: true }];
   let orders: AdminOrder[] = [
     order('SAMPLE-PAID', 'paid'), order('SAMPLE-SENT', 'sent', { contribution_kobo: 150000, items: [{ name: 'Sample tote and tee set', detail: 'Sample tote: Ivory · Sample tee: Ivory, M', quantity: 1, price_kobo: 2000000 }], delivery_name: 'Pick up from WMT', delivery_kobo: 0, total_kobo: 2000000 }),
-    order('SAMPLE-DONE', 'delivered', { placed_at: day(-20), buyer: null }), order('SAMPLE-REFUNDED', 'refunded', { placed_at: day(-30), buyer: null }), order('SAMPLE-CHECKING', 'pending'),
+    order('SAMPLE-DONE', 'delivered', { placed_at: day(-20) }), order('SAMPLE-REFUNDED', 'refunded', { placed_at: day(-30), buyer: null }), order('SAMPLE-CHECKING', 'pending'),
   ];
   const online = () => { if (has('offline')) throw new Error('Synthetic: no connection'); };
   return {
@@ -43,7 +44,7 @@ export function makeStore(params: URLSearchParams): StoreApi {
       online();
       return has('closed') ? { open: false, products: [], delivery: [] } : {
         open: true, products: products.filter((p) => p.shown),
-        delivery: [{ id: 'pickup', name: 'Pick up from WMT', price_kobo: 0, needs_address: false }, { id: 'lagos', name: 'Delivery in Lagos', price_kobo: 300000, needs_address: true }],
+        delivery,
       };
     },
     async buy() {
@@ -61,7 +62,7 @@ export function makeStore(params: URLSearchParams): StoreApi {
     async admin(): Promise<AdminStore> {
       online();
       return {
-        open: !has('closed'), products, orders: has('empty') ? [] : orders,
+        open: !has('closed'), products, delivery, orders: has('empty') ? [] : orders,
         contributed: has('empty') ? { total_kobo: 0, undecided: 0, quarters: [] }
           : { total_kobo: 4250000, undecided: 3, quarters: [{ quarter: 'Jan to Mar', sales_kobo: 31200000, contributed_kobo: 3120000 }, { quarter: 'Oct to Dec', sales_kobo: 11300000, contributed_kobo: 1130000 }] },
       };

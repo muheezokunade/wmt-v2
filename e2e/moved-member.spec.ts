@@ -28,10 +28,11 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
 
   // No invite: the move already made them a member, so they go straight to their welcome.
   await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Welcome to the new WMT.' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Welcome back to WMT.' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 1 of 3' })).toBeVisible();
-  await expect(page.getByLabel('What should I call you?')).toHaveValue('Maryam');
-  await expect(page.getByRole('radio', { name: 'Sister' })).toBeDisabled();
+  await expect(page.getByLabel('What should we call you?')).toHaveValue('Maryam');
+  await expect(page.getByText('We have you as a Sister.')).toBeVisible();
+  await expect(page.getByLabel('Your time zone')).toHaveValue('Africa/Lagos');
   await page.getByRole('checkbox', { name: /18 or over/ }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -46,7 +47,7 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // MAN-01: the family, then the manifesto, the last step of joining. Its button finishes joining and stays on screen.
-  await page.getByRole('button', { name: 'I agree' }).click();
+  await page.getByRole('button', { name: 'I agree, my family can see my day' }).click();
   await expect(page.getByRole('heading', { name: 'One final connection.' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/welcome\/manifesto$/, { timeout: 30_000 });

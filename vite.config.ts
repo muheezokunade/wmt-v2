@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cspPlugin } from './scripts/security/csp';
-import { todayPreload } from './scripts/build/todayPreload';
+import { screenPreload } from './scripts/build/screenPreload';
 
 // TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
 const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
@@ -36,7 +36,7 @@ export default defineConfig({
           : [];
       },
     },
-    todayPreload(),
+    screenPreload(),
     cspPlugin(() => buildEnv),
     // Service worker (F-04): precaches the app shell so it opens offline and installs as an app.
     // The manifest is our own public/manifest.webmanifest (DS-02), so the plugin does not write one.

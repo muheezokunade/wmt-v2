@@ -13,6 +13,13 @@ describe('Join WMT', () => {
     expect(normalizeWhatsapp('01110000000')).toBeNull();
     expect(normalizeWhatsapp('0801 234 567')).toBeNull();
   });
+  it('reads a Nigerian number however it was typed, without the 0 after +234', () => {
+    for (const typed of ['+234 0803 123 4567', '+234 803 123 4567', '2348031234567', '234 0803 123 4567', '00234 803 123 4567', '(0803) 123-4567']) {
+      expect(normalizeWhatsapp(typed), typed).toBe('+2348031234567');
+    }
+    expect(normalizeWhatsapp('+234 803 123 456')).toBeNull();
+    expect(normalizeWhatsapp('0044 7700 900123')).toBe('+447700900123');
+  });
   it('uses only a validated HTTPS WhatsApp group link', () => {
     expect(joinGroupLink('https://chat.whatsapp.com/ExampleGroup')).toBe(
       'https://chat.whatsapp.com/ExampleGroup',

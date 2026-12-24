@@ -58,7 +58,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   test(`EVENTS: an ended event and Admin › Events in ${look}`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await inLook(page, look, '/dev/events?ended');
-    await expect(page.getByText('This event has ended').first()).toBeVisible();
+    await expect(page.getByText('This event has ended.').first()).toBeVisible();
     await expect(page.getByLabel('First name')).toHaveCount(0);
     await noAxeFailures(page, 'event ended');
 

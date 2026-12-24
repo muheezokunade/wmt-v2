@@ -32,6 +32,7 @@
 }
 .goalTitle {
   display: block;
+  overflow-wrap: anywhere;
   font-size: var(--fs-row);
   line-height: 1.375rem;
   font-weight: 600;
@@ -47,26 +48,27 @@
 }
 .actionLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  align-content: center;
+  padding: 4px 0;
+  box-sizing: border-box;
+  gap: 0 10px;
   min-height: 40px;
   font-size: 0.9375rem;
 }
 .actionLine > span:first-child {
-  flex: 1;
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .when {
   font-size: 0.8125rem;
   color: var(--ink-muted);
 }
-.must {
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  color: var(--must);
-}
 .textLink {
   margin-top: 6px;
+  min-width: var(--tap);
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink);
@@ -124,6 +126,7 @@
   font: inherit;
   font-size: 0.9375rem;
 }
+textarea.input,
 .textarea {
   height: auto;
   min-height: 96px;
@@ -172,9 +175,11 @@
 }
 .actionRow > span:first-child {
   flex: 1;
+  min-width: 0;
 }
 .actionName {
   display: block;
+  overflow-wrap: anywhere;
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -340,12 +345,9 @@
 }
 
 /* G-13: year Wrapped. */
-.wrapped { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.wrapped li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); color: var(--ink-soft); }
-.wrappedValue { font-size: 1.375rem; font-weight: 700; color: var(--ink); margin-right: 4px; }
 /* G-13: Month review. */
-.hit { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
-.missed { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
+.hit { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
+.missed { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
 .reviewActions { margin-top: 20px; display: grid; gap: 10px; }
 
 /* Finding 37 */
@@ -360,7 +362,6 @@
 }
 
 /* Keep long unbroken goal titles inside the themed card and its summary. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .goalTitle { overflow-wrap: anywhere; }
 
 /* --ink is white in Dusk, where the chosen answer's label was white too. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choiceInput:checked + .choice {
@@ -376,12 +377,8 @@
   border-right: 2px solid var(--ink-muted); border-bottom: 2px solid var(--ink-muted); transform: rotate(-45deg);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .goalHead[aria-expanded="true"] .chevron { transform: rotate(45deg); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .legend {
-  display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 0; padding: 0; list-style: none;
-  font-size: var(--fs-meta); color: var(--ink-muted);
-}
-.legend li { display: inline-flex; align-items: center; gap: 6px; }
-.legendDot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* N-40: the pillar's colour sits beside its name on the goal, instead of a key under the list. */
+.legendDot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }
 .dot_faith { color: var(--faith); } .dot_health { color: var(--health); } .dot_learning { color: var(--learning); } .dot_work { color: var(--work); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reviewCard {
   margin-top: 16px; padding: .875rem; border-radius: var(--look-card-radius);
@@ -433,7 +430,7 @@
 .weeklyCount { margin: 0 0 8px; font-weight: 600; color: var(--ink); }
 .weeklyAnswers { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .weeklyAnswers li { display: grid; gap: 2px; color: var(--ink); }
-.weekPrivate { margin: 0 0 12px; font-size: var(--fs-meta); color: var(--ink-soft); }
+.weekPrivate { margin: 12px 0; font-size: var(--fs-meta); color: var(--ink-soft); }
 
 /* PLACE-ACTIONS: "···" beside a saved action sets when she usually does it, at once and from today. */
 .actionRowWrap { display: flex; align-items: stretch; }
@@ -548,22 +545,23 @@
 /* base.css draws every field at max(1rem, --field-fs) with a stronger selector than a class, and
    every textarea at least 96px tall, so the sizes are set through --field-fs and min-height here
    (Reviewer, #615 fixes 1 and 3: the goal starts one line tall, Why about two). */
-.goalInput { --field-fs: 1.25rem; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; min-height: calc(1.625rem + 14px); }
+.goalInput { --field-fs: 1.25rem; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; min-height: max(var(--tap), calc(1.625rem + 14px)); }
 .whyInput { font-size: 1rem; line-height: 1.375rem; min-height: calc(2 * 1.375rem + 14px); }
 .goalInput::placeholder,
-.whyInput::placeholder,
-.unitInput::placeholder,
-.bigNumber::placeholder { color: var(--ink-faint); font-weight: inherit; }
+.whyInput::placeholder { color: var(--ink-faint); font-weight: inherit; }
 /* These have no box of their own, so the ring keeps clear of the words. */
 .goalInput:focus-visible,
 .whyInput:focus-visible { outline-offset: 5px; }
 
-.stepper {
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
+/* UX-GOALS (M-34): the number is a field between its two buttons, and what it counts is a field of its own. */
+.stepper { display: grid; grid-template-columns: 44px 7rem 44px 1fr; align-items: center; gap: 0 10px; padding: 4px 0 0; }
+.targetNumber { --field-fs: 1.25rem; padding: 0 8px; text-align: center; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.targetUnit { grid-column: 1 / -1; }
+.example { margin: 8px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+@media (min-width: 640px) {
+  .stepper { grid-template-columns: 44px 7rem 44px minmax(0, 1fr); align-items: end; }
+  .targetUnit { grid-column: auto; margin-left: 14px; }
+  .targetUnit .label { margin-top: 0; }
 }
 .stepButton {
   display: grid;
@@ -580,47 +578,7 @@
   line-height: 1;
   cursor: pointer;
 }
-.stepButton:disabled { opacity: .4; cursor: default; }
-.targetValue {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  min-width: 0;
-}
-.bigNumber {
-  width: auto;
-  min-width: 1.2ch;
-  max-width: 7ch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  --field-fs: 2.75rem;
-  font-size: 2.75rem;
-  line-height: 3rem;
-  font-weight: 300;
-  letter-spacing: -.04em;
-  text-align: center;
-  field-sizing: content;
-}
-.unitInput {
-  min-width: 6ch;
-  max-width: 100%;
-  padding: 2px 0;
-  border: 0;
-  border-bottom: 1px dashed var(--field-border);
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 1rem; /* 16px: base.css keeps every field at 16px or more so iPhone Safari doesn't zoom */
-  field-sizing: content;
-}
-.bigNumber:focus-visible,
-.unitInput:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
+.stepButton:disabled { opacity: .6; cursor: default; }
 .actionsCard {
   padding: 0 14px;
   border-radius: 12px;
@@ -639,16 +597,9 @@
   text-align: center;
 }
 .actionsEmpty p { margin: 0; font-size: var(--fs-body); color: var(--ink-soft); }
-.mustPill {
-  flex: none;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-badge-bg, var(--chip));
-  color: var(--look-badge-fg, var(--must));
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .06em;
-}
+/* The labels carry their own space above; keep the help icon level with the words. */
+.capsLabel + button { translate: 0 9px; }
+.label + button { translate: 0 5px; }
 .addAction {
   display: flex;
   align-items: center;
@@ -657,7 +608,7 @@
   min-height: var(--button-h, 48px);
   margin-top: 12px;
   border: 1px solid var(--look-secondary-border, var(--field-border));
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-button);
   background: var(--look-secondary, var(--surface));
   color: var(--look-secondary-ink, var(--ink));
   font: inherit;
@@ -692,16 +643,48 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
-.saveButton {
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-primary, var(--ink));
-  color: var(--look-primary-ink, var(--surface));
-}
 .deleteButton { color: var(--danger); }
 
+/* UX-GOALS. The line that says why something is closed, or when it opens, at the top of the page. */
+.planNote { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
+.planGoal .planTitle > .planPct { flex: none; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
+.inlineLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.yearNext { margin-top: 12px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .yearNext { margin-top: 0; }
+/* P-12: the sentence starts just under the skyline's fade. */
+.yearStart { margin-top: 0; }
+/* The + sits inside its dashed box. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .addGoalButton { padding-inline: .875rem; }
+/* M-35: a goal that is set reads as words, not as a form. */
+.setGoal dl { margin: 6px 0 0; }
+.setGoal dt { margin: 16px 0 2px; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--ink-muted)); }
+.setGoal dd { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink); overflow-wrap: anywhere; }
+.lockedAction { margin: 12px 0 0; }
+/* M-32: everything past the name and how often. */
+.moreOptions {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 14px; padding: 6px 0;
+  border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.moreOptions > span:first-child { flex: 1; min-width: 0; }
+.moreChevron { flex: none; width: 8px; height: 8px; margin-right: 6px; border-right: 2px solid var(--ink-muted); border-bottom: 2px solid var(--ink-muted); transform: rotate(45deg); }
+.moreOptions[aria-expanded='true'] .moreChevron { transform: rotate(-135deg); }
+.moreOptions:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.amount { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body); color: var(--ink-soft); }
+.amount .input { width: 6rem; flex: none; }
+/* M-36: the number is one phrase with what it counts, under it so it never breaks part-way on a phone. */
+.recapOf { display: block; margin-bottom: 4px; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; color: var(--ink); }
+
+/* M-11: Previous and Next under the month review's one question. */
+.reviewSteps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+/* Dec-35: a label with its "What's this?" keeps the label's space above and below. */
+.helpRow { margin: 18px 0 8px; }
+.label.inHelp { margin: 0; }
 /* CHANGE-REQUEST: under a saved action outside the window, its latest request and "Request a change". */
 .requestRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
 .requestLink { color: var(--ink); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
 /* One line under each action and its request, none under the card's last. */
 .actionRowWrap:has(+ .requestRow) > .actionRow, .actionRowWrap:has(+ .requestRow) > .actionMore { border-bottom: 0; }
 .actionsCard > .requestRow:last-child { border-bottom: 0; }
+/* M-07: "Done" is narrower than its 44px target; it stays at the edge. */
+.editorFoot > .textLink:last-child { justify-content: flex-end; }

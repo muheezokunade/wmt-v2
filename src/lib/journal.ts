@@ -198,16 +198,17 @@ export function useHasMentor(spaceId: string, userId: string | null) {
 
 /**
  * QA-1c (#27, 19 Dec): "Tomorrow starts with" said "Fajr / Fajr / Fajr / Read 2 pages of Qur'an / Dhuhr / Dhuhr".
- * Each time shows once, then its actions; the prayer that gives the time its name shows as "Salah".
+ * Each time shows once, then its actions; the prayer that gives the time its name shows as "Fajr prayer" (N-21).
  * The first 3 actions, as before.
  */
 export function tomorrowGroups(list: Tomorrow[]): Array<{ when: string; actions: Array<{ title: string; must: boolean }> }> {
   const groups = new Map<string, Array<{ title: string; must: boolean }>>();
   for (const t of list.slice(0, 3)) {
     const when = taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null });
-    const title = t.title.trim().toLowerCase() === when.toLowerCase() ? 'Salah' : t.title;
+    const prayer = t.title.trim().toLowerCase() === when.toLowerCase();
+    const title = prayer ? `${when} prayer` : t.title;
     const actions = groups.get(when) ?? [];
-    if (title === 'Salah') actions.unshift({ title, must: t.must });
+    if (prayer) actions.unshift({ title, must: t.must });
     else actions.push({ title, must: t.must });
     groups.set(when, actions);
   }

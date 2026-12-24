@@ -9,6 +9,7 @@ import { WHY } from './inviteWords';
 import { errorId, useFormErrors } from '../../components/ui';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -18,7 +19,9 @@ export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
   const join = useJoinOpen();
-  const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
+  // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
+  const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
+  useEffect(() => clearJoinEmail(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // M-68: say it's an invite, and whether the link works, before she signs in.
@@ -34,6 +37,8 @@ export function Component() {
   const invited = Boolean(inviteCode) && !badInvite;
   const { errors, form } = useFormErrors();
   const wrongEmail = errors['signin-email'];
+  // JOIN-DIRECT: she tapped "Open the app" after saving her place. Signing in joins her (an invite link wins).
+  const joining = !invited && Boolean(readJoinIntent());
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -138,11 +143,13 @@ export function Component() {
   return (
     <AuthScreen
       documentTitle="Sign in"
-      title={invited ? 'You’ve been invited' : 'As salaamu alaykum'}
+      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : 'As salaamu alaykum'}
       // P-48: a hyphen that can't break, so "8-" never ends a line on its own.
       lead={
         invited
           ? `Sign in to join ${invite?.status === 'ok' ? invite.name : 'your group'}. New here? Signing in makes your account.`
+          : joining
+          ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={
@@ -205,7 +212,7 @@ export function Component() {
       </form>
       {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. Not for someone
           with a working invite: signing in is how she joins. */}
-      {!invited && (
+      {!invited && !joining && (
         <div className={s.newHere}>
           <p className={s.newHereText}>New to WMT?</p>
           <a className={`${s.button} ${s.glassButton}`} href={JOIN_URL}>

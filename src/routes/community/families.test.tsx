@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as families from '../../lib/families';
@@ -44,13 +44,11 @@ describe('Family space (D-07)', () => {
   it('shows all ten members, me first, and my buddy', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
-    expect(await screen.findByRole('heading', { name: 'Ihsan family' })).toBeTruthy();
-    expect(screen.getByText('10 members · your buddy is Zainab')).toBeTruthy();
-    const people = screen.getAllByRole('listitem');
+    expect(await screen.findByRole('heading', { name: 'Ihsan family · today' })).toBeTruthy();
+    const people = within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem');
     expect(people).toHaveLength(10);
     expect(people[0]?.textContent).toContain('You');
-    expect(screen.getByText('Your buddy')).toBeTruthy();
-    expect(screen.getByText('Family target 80%')).toBeTruthy();
+    expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
   });
 
   it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
@@ -71,13 +69,15 @@ describe('Family space (D-07)', () => {
       { id: 'p1', author_id: null, kind: 'prompt', body: 'Thursday check-in: how is your week going?', created_at: '2027-03-11T07:00:00Z' },
       { id: 'p2', author_id: others[0]!.userId, kind: 'text', body: 'Alhamdulillah, a good week', created_at: '2027-03-11T08:00:00Z' },
     ]);
-    expect(await screen.findByText('74')).toBeTruthy();
+    expect(await screen.findByText('74% this week. The family target is 80%.')).toBeTruthy();
+    expect(screen.getByText('1 of 10')).toBeTruthy();
     expect(screen.getByText('100%')).toBeTruthy();
-    expect(screen.getByText(/hasn.t ticked anything for 2 days/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Nudge' }));
+    // Whoever has gone quiet is first, with the button to act.
+    expect(within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem')[0]?.textContent).toContain('Quiet for 2 days');
+    await user.click(screen.getByRole('button', { name: `Check in with ${others[0]!.firstName}` }));
     expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
-    expect(await screen.findByText('Nudge sent. They get a notification.')).toBeTruthy();
-    expect(screen.getByText(/^WMT check-in · /)).toBeTruthy();
+    expect(await screen.findByText('Sent. They get a notification.')).toBeTruthy();
+    expect(screen.getByText('WMT check-in')).toBeTruthy();
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -104,10 +104,10 @@ describe('Family space (D-07)', () => {
       { id: 't1', author_id: 'o1', kind: 'text', body: 'Salaam', created_at: '2026-12-03T08:00:00Z', voice_file_id: null, voice: null },
       { id: 't2', author_id: null, kind: 'prompt', body: 'Check-in', created_at: '2026-12-10T07:00:00Z', voice_file_id: null, voice: null },
     ]);
-    expect(await screen.findByRole('heading', { name: 'Test family' })).toBeTruthy();
-    expect(screen.getByText('3 members')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Test family · today' })).toBeTruthy();
+    expect(screen.getByText('0 of 3')).toBeTruthy();
     expect(screen.queryByText('Your buddy')).toBeNull();
-    expect(screen.getByText(/Umar/, { selector: 'strong' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check in with Umar' })).toBeTruthy();
     expect(screen.getByText('Salaam')).toBeTruthy();
   });
 
@@ -131,19 +131,82 @@ describe('Family space (D-07)', () => {
     expect(screen.getByRole('button', { name: 'Record a voice note' })).toBeTruthy();
   });
 
+  it('puts my buddy first when they missed a day, with the voice note I owe; the count and the words are the feed’s own', async () => {
+    const zainab = 'u3';
+    const seed = (view: ReturnType<typeof renderApp>, items: object[]) => {
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+      view.queryClient.setQueryData(['miss-items', TEST_SPACE.id, TEST_USER.id], items);
+      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+        id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+        members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: false, pct: m.userId === zainab ? 100 : 40, quiet_days: i === 1 ? 3 : 0 })),
+      });
+    };
+    const note = { id: 'note-1', kind: 'buddy_note', status: 'open', member_id: zainab, owner_id: TEST_USER.id, day: new Intl.DateTimeFormat('en-CA').format(Date.now() - 86_400_000), due_at: new Date().toISOString() };
+    const view = renderApp('/community?tab=family');
+    seed(view, [note]);
+    const button = await screen.findByRole('link', { name: 'Voice note for Zainab' });
+    expect(button.getAttribute('href')).toBe('/today/item/note-1');
+    const people = within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem');
+    expect(people[0]?.textContent).toContain('Missed yesterday');
+    expect(people[1]?.textContent).toContain('Quiet for 3 days');
+    expect(people[2]?.textContent).toContain('Not yet');
+    // Zainab is on track today, whatever happened yesterday.
+    expect(screen.getByText('1 of 10')).toBeTruthy();
+    view.unmount();
+    const feed = renderApp('/community');
+    seed(feed, [note]);
+    expect((await screen.findByText('Zainab')).closest('a')?.textContent).toBe('ZAZainab, missed');
+    feed.unmount();
+    // Someone who isn't my buddy never shows as missed, and a note already sent is done.
+    const others = renderApp('/community?tab=family');
+    seed(others, [{ ...note, member_id: 'u5' }, { ...note, status: 'submitted' }]);
+    expect(await screen.findByText('1 of 10')).toBeTruthy();
+    expect(screen.queryByText(/Missed/)).toBeNull();
+  });
+
+  it('says so when the family’s day can’t load, on the feed and in the tab, and never "no ticks yet"', async () => {
+    for (const path of ['/community', '/community?tab=family']) {
+      const view = renderApp(path);
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), null);
+      expect(await screen.findByText("We couldn't load your family. Check your connection and try again."), path).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/no ticks|not yet|on track/i), path).toBeNull();
+      // In the tab, the names and the chat don't wait for the day.
+      if (path.includes('family')) {
+        expect(within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem')).toHaveLength(10);
+        expect(screen.getByRole('heading', { name: 'Family chat' })).toBeTruthy();
+      }
+      view.unmount();
+    }
+  });
+
+  it('COMMUNITY-LOOK, M-37: the Family tab is the family itself, and with none yet it says so there', async () => {
+    const view = renderApp('/community?tab=family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    expect(await screen.findByRole('heading', { name: 'Ihsan family · today' })).toBeTruthy();
+    view.unmount();
+    const none = renderApp('/community?tab=family');
+    none.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+    expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open your family' })).toBeNull();
+  });
+
   it('tells a member without a family that one is coming', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
-    expect(await screen.findByText("We'll match you with a buddy family within 24 hours.")).toBeTruthy();
+    expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
+    // "See all families" is an admin's page.
+    expect(screen.queryByRole('link', { name: 'See all families' })).toBeNull();
   });
 
   it('QA-1g: tells an owner or admin without a family where every family is', async () => {
     for (const role of ['owner', 'admin'] as const) {
       const view = renderApp('/community/family', { spaces: [{ ...TEST_SPACE, role }] });
       view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
-      expect((await screen.findByText(/You're not in a Buddy Family/)).textContent)
-        .toBe("You're not in a Buddy Family. Admins can see every family in Admin › Families.");
-      expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
+      expect((await screen.findByText(/You're not in a family/)).textContent)
+        .toBe("You're not in a family.");
+      expect(screen.getByRole('link', { name: 'See all families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
       view.unmount();
     }
@@ -153,7 +216,7 @@ describe('Family space (D-07)', () => {
 describe('Building families (D-07, owners and admins)', () => {
   it('is closed to members', async () => {
     renderApp('/admin/families');
-    expect(await screen.findByText('Only the Space owner and admins can build families.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can build families.')).toBeTruthy();
   });
 
   it('lets an admin create a family, add a member and pair buddies', async () => {
@@ -170,11 +233,18 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(families.createFamily).toHaveBeenCalledWith(TEST_SPACE.id, 'Noor'));
 
-    expect(screen.queryByLabelText('Add a member to Ihsan')).toBeNull(); // ten already: full
+    const card = within(screen.getByRole('region', { name: 'Ihsan family' }));
+    expect(card.queryByRole('button', { name: 'Add member' })).toBeNull(); // ten already: full
+    expect(screen.queryByRole('combobox')).toBeNull(); // N-109: no forms until one is asked for
+    await user.click(card.getByRole('button', { name: 'Pair two members' }));
     await user.selectOptions(screen.getByLabelText('First member'), 'u0');
-    await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
+    // Buddies are the same gender (DEC-25), so only brothers are offered to Abdullah.
+    const second = screen.getByLabelText('Second member');
+    expect([...second.querySelectorAll('option')].slice(1).every((o) => o.textContent?.includes('(brother)'))).toBe(true);
+    await user.selectOptions(second, 'u2');
     await user.click(screen.getByRole('button', { name: 'Pair them' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u0', 'u2', 'buddy');
+    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
   });
 
   it('M-21: Remove says who it affects and asks, and brother or sister is not beside it', async () => {
@@ -195,5 +265,98 @@ describe('Building families (D-07, owners and admins)', () => {
     await waitFor(() => expect(families.removeFamilyMember).toHaveBeenCalledWith('fam-9', 'h'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: /Make (brother|sister)/ })).toBeNull();
+  });
+
+  it('N-109: each row says who their buddy is, and a new pair says which one it ends', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.setBuddyPair).mockResolvedValue('p9');
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], {
+      families: [{ ...FAMILY, pairs: [...FAMILY.pairs, { id: 'p2', a: 'u0', b: 'u1', kind: 'support' }] }], unassigned: [],
+    });
+    expect((await screen.findAllByText('Buddy: Amina'))).toHaveLength(1);
+    expect(screen.getByText('Buddy: Zainab')).toBeTruthy();
+    expect(screen.getByText('Support: Yusuf')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pair two members' }));
+    await user.selectOptions(screen.getByLabelText('First member'), 'u3'); // Zainab, Amina's buddy
+    expect(screen.getByLabelText('Second member').textContent).not.toContain('Amina'); // paired already
+    await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
+    expect(screen.getByText('Zainab and Amina stop being buddies today.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pair them' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u3', 'u1', 'buddy');
+  });
+
+  it('N-109: a support link joins any two; Add member lists only people with no family', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const small = { ...FAMILY, members: FAMILY.members.slice(0, 3), pairs: [] };
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [small], unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }] });
+    await user.click(await screen.findByRole('button', { name: 'Pair two members' }));
+    await user.selectOptions(screen.getByLabelText('Kind of pair'), 'support');
+    expect(screen.getByText(/Nobody owes a voice note/)).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('First member'), TEST_USER.id);
+    expect(screen.getByLabelText('Second member').textContent).toContain('Abdullah (brother)');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    const who = screen.getByLabelText('Member with no family yet');
+    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member', 'Bilal (brother)']);
+    await user.selectOptions(who, 'n1');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-1', 'n1'));
+    expect((await screen.findByRole('status')).textContent).toBe('Bilal added.');
+  });
+
+  it('N-109: someone with no name yet is told apart by the day they joined', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const noName = (userId: string, joinedAt: string) => ({ userId, firstName: null, gender: null, joinedAt });
+    const small = { ...FAMILY, members: [...FAMILY.members.slice(0, 2), noName('x1', '2026-12-18T09:00:00Z')], pairs: [] };
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [small], unassigned: [noName('n1', '2026-12-19T09:00:00Z'), noName('n2', '2026-12-20T23:30:00Z')] });
+    expect(await screen.findByRole('button', { name: 'Remove No name yet, joined 18 Dec' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    const who = screen.getByLabelText('Member with no family yet');
+    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member',
+      'No name yet, joined 19 Dec (brother or sister not set)', 'No name yet, joined 21 Dec (brother or sister not set)']); // the day in Lagos
+    await user.selectOptions(who, 'n2');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect((await screen.findByRole('status')).textContent).toBe('This member added.');
+  });
+
+  it('M-59: members with no family come first, each with a family to pick', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], {
+      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
+      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: 'Hafsa', gender: 'sister' }],
+    });
+    expect(await screen.findByText('2 members have no family yet')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Place them' }));
+    const pick = screen.getByLabelText(/^Bilal/);
+    expect([...pick.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a family', 'Noor (0 of 10)']); // Ihsan is full
+    expect(screen.getByRole('button', { name: 'Place Bilal' }).hasAttribute('disabled')).toBe(true);
+    await user.selectOptions(pick, 'fam-2');
+    await user.click(screen.getByRole('button', { name: 'Place Bilal' }));
+    await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-2', 'n1'));
+  });
+
+  it('M-59: after the last one is placed, the notice goes and the sheet says so', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }] });
+    await user.click(await screen.findByRole('button', { name: 'Place this member' }));
+    act(() => { view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] }); });
+    expect(await screen.findByRole('dialog', { name: 'Everyone has a family' })).toBeTruthy();
+    expect(screen.queryByText(/0 members/)).toBeNull();
+  });
+
+  it('M-59: says nothing when everyone has a family', async () => {
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
+    expect(await screen.findByLabelText('New family')).toBeTruthy();
+    expect(screen.queryByText(/no family yet/)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, EmptyState } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
@@ -13,8 +13,11 @@ import { formatDateTimeIn } from '../../lib/time';
  * Only the Space owner approves (any new date, an optional note) or declines; admins can see them.
  */
 const KIND = { donation: 'Missed-day donation', renewal: 'Membership renewal' } as const;
-const STATUS = { approved: 'APPROVED', declined: 'DECLINED', expired: 'NO ANSWER', closed: 'NOT NEEDED', pending: 'OPEN' } as const;
+const STATUS = { approved: 'Approved', declined: 'Declined', expired: 'No answer', closed: 'Not needed', pending: 'Open' } as const;
 const when = (at: string, timeZone: string) => formatDateTimeIn(new Date(at), timeZone);
+/** "Wed 23 Dec" beside the date field, which shows no weekday of its own. */
+const weekday = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 /** The day after the deadline, in the member's zone, as yyyy-mm-dd: the earliest new date. */
 const dayAfter = (at: string, timeZone: string) => {
   const local = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
@@ -30,6 +33,8 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
   const name = r.member?.first_name ?? 'A member';
   const [date, setDate] = useState(dayAfter(r.deadline, tz));
   const [note, setNote] = useState('');
+  const [declining, setDeclining] = useState(false); // N-113: a "no" always comes with a reason
+  const why = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,23 +54,37 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: ${KIND[r.kind]}`}>
       <div className={s.detailLabel}>{KIND[r.kind].toUpperCase()}</div>
       <p className={s.detailTitle}>{name} asks for more time</p>
-      <p className={s.detailLine}>Due {when(r.deadline, tz)} · asked {when(r.created_at, tz)}</p>
+      <p className={`${s.detailLine} ${s.dotted}`}><span>Due {when(r.deadline, tz)}</span>{' '}<span>Asked {when(r.created_at, tz)}</span></p>
       <p className={s.detailLine}>“{r.reason}”</p>
       {owner ? (
         <>
-          <label className={s.label} htmlFor={`date-${r.id}`}>New date</label>
-          <input id={`date-${r.id}`} className={s.input} type="date" min={dayAfter(r.deadline, tz)} value={date}
-            onChange={(e) => setDate(e.target.value)} />
-          <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (optional)</label>
-          <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
-            />
-          <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <Button disabled={busy || !date} onClick={() => void decide(true)}>Approve</Button>
-            <Button variant="secondary" disabled={busy} onClick={() => void decide(false)}>Decline</Button>
+          {!declining && (
+            <>
+              <label className={s.label} htmlFor={`date-${r.id}`}>New due date</label>
+              <span className={s.dateRow}>
+                <input id={`date-${r.id}`} className={s.input} type="date" min={dayAfter(r.deadline, tz)} value={date} onChange={(e) => setDate(e.target.value)} />
+                {date && <strong>{weekday(date)}</strong>}
+              </span>
+            </>
+          )}
+          <label className={s.label} htmlFor={`note-${r.id}`}>{declining ? `Tell ${name} why` : `Note to ${name} (optional)`}</label>
+          <textarea ref={why} id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className={s.decide}>
+            {declining ? (
+              <>
+                <Button disabled={busy || note.trim().length < 3} onClick={() => void decide(false)}>Decline the request</Button>
+                <TextButton disabled={busy} onClick={() => setDeclining(false)}>Go back</TextButton>
+              </>
+            ) : (
+              <>
+                <Button disabled={busy || !date} onClick={() => void decide(true)}>Approve</Button>
+                <TextButton disabled={busy} onClick={() => { setDeclining(true); why.current?.focus(); }}>Decline</TextButton>
+              </>
+            )}
           </div>
         </>
       ) : (
-        <p className={s.detailLine}>Only the Space owner can decide.</p>
+        <p className={s.detailLine}>Only the group owner can decide.</p>
       )}
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -80,7 +99,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Extensions" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can see extension requests.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can see extension requests.</p>
       </>
     );
   }
@@ -97,7 +116,7 @@ export function Component() {
         {notLoaded(requests) ? <LoadError what="the requests" reads={[requests]} />
           : !requests.data ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
           : open.length ? open.map((r) => <Request key={r.id} r={r} owner={space.role === 'owner'} />)
-          : <p className={s.empty}>No requests waiting.</p>}
+          : <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
         {decided.length > 0 && (
           <>
@@ -105,16 +124,16 @@ export function Component() {
             <div className={s.lookGroup}>{decided.map((r) => {
               const tz = r.member?.time_zone ?? 'Africa/Lagos';
               return (
-                <div key={r.id} className={s.item}>
+                <div key={r.id} className={`${s.item} ${s.itemStill}`}>
                   <span className={s.ini} aria-hidden="true">{initials(r.member?.first_name ?? null)}</span>
                   <div className={s.itemBody}>
                     <div className={s.itemName}>{r.member?.first_name ?? 'A member'} · {KIND[r.kind]}</div>
                     <div className={s.itemLine}>
                       {r.status === 'approved' && r.new_due_at ? `Now due ${when(r.new_due_at, tz)}` : `Due ${when(r.deadline, tz)}`}
-                      {r.note ? ` · “${r.note}”` : ''}
+                      {r.note && <span className={s.said}>“{r.note}”</span>}
                     </div>
                   </div>
-                  <span className={`${s.badge} ${r.status === 'approved' ? s.badgeOk : r.status === 'declined' ? s.badgeBad : ''}`}>{STATUS[r.status]}</span>
+                  <span className={`${s.status} ${r.status === 'approved' ? s.chipGood : r.status === 'declined' ? s.chipBad : s.chipQuiet}`}>{STATUS[r.status]}</span>
                 </div>
               );
             })}</div>

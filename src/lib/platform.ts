@@ -15,6 +15,14 @@ export type PlatformSpace = {
   last: { action: string; reason: string; at: string } | null;
 };
 
+/** N-129: a stored plan code in words: "exempt" is "No charge (WMT’s own)", "starter · trialing" is "Starter plan, on trial". */
+const PLAN_STATE: Record<string, string> = { trialing: 'on trial', active: 'paid up', past_due: 'payment late', canceled: 'cancelled', cancelled: 'cancelled' };
+export function planWords(plan: string): string {
+  const [name = '', state] = plan.split('·').map((x) => x.trim());
+  if (name === 'exempt') return 'No charge (WMT’s own)';
+  const named = `${name.charAt(0).toUpperCase()}${name.slice(1).replace(/_/g, ' ')} plan`;
+  return state ? `${named}, ${PLAN_STATE[state] ?? state.replace(/_/g, ' ')}` : named;
+}
 export const platformKey = ['platform-spaces'] as const;
 export const platformFlagKey = ['platform-console-open'] as const;
 export const runsWmt = (space: Pick<MySpace, 'slug' | 'role'>) => space.slug === 'wmt' && space.role === 'owner';
@@ -63,7 +71,7 @@ const MESSAGES: Record<string, string> = {
   not_open: 'It’s already paused.',
   not_paused: 'It’s already open.',
   nothing_asked: 'This has already been answered.',
-  has_paying_members: 'Members have paid there, so its price can’t be taken away. Pause the Space instead.',
+  has_paying_members: 'Members have paid there, so its price can’t be taken away. Pause the group instead.',
 };
 export function platformMessage(error: unknown): string {
   const text = typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';

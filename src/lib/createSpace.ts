@@ -46,17 +46,17 @@ export async function createSpace(space: NewSpace): Promise<MadeSpace> {
 }
 
 const MESSAGES: Record<string, string> = {
-  feature_paused: 'New Spaces are closed at the moment. Nothing was made.',
+  feature_paused: 'New groups are closed at the moment. Nothing was made.',
   bad_name: 'The name has to be 3 to 60 letters.',
   name_taken: 'That name is too close to We Move Tomorrow’s. Try another.',
   bad_rules: 'One of the rules isn’t allowed. Go back and check them.',
   bad_price: 'The price has to be ₦100 or more.',
-  too_many_spaces: 'You already run 3 Spaces, which is the most one person can have.',
+  too_many_spaces: 'You already run 3 groups, which is the most one person can have.',
 };
 export function createSpaceMessage(error: unknown): string {
   const text = typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
   const key = Object.keys(MESSAGES).find((k) => text.includes(k));
-  return key ? MESSAGES[key]! : 'We couldn’t make your Space. Check your connection and try again. Nothing was made.';
+  return key ? MESSAGES[key]! : 'We couldn’t make your group. Check your connection and try again. Nothing was made.';
 }
 
 export const inviteUrl = (code: string) => `${window.location.origin}/invite/${code}`;

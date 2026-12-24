@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { LoadError, Button, SubHeader, Toggle } from "../../components/ui";
 import { useSpace } from "../../app/space";
 import { beltFor } from "../../lib/belts";
@@ -13,11 +14,14 @@ import {
   useSupportPlan,
   moveFamilyMember,
   setPardonReviewer,
-  statusLabel,
+  byNeed,
+  needsLine,
+  statusChip,
   useAdminMembers,
   isUnpaired,
   type AdminMember,
   type MemberStatus,
+  type Tone,
 } from "../../lib/adminMembers";
 import {
   familyMessage,
@@ -27,6 +31,8 @@ import {
   useFamiliesAdmin,
 } from "../../lib/families";
 import { MemberGender } from "./MemberGender";
+import { useAuth } from "../../lib/auth";
+import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -48,7 +54,7 @@ function byFamily(a: AdminMember, b: AdminMember): number {
   return fa.localeCompare(fb) || Number(unpaired(b)) - Number(unpaired(a)) || (a.gender ?? "~").localeCompare(b.gender ?? "~")
     || (a.first_name ?? "").localeCompare(b.first_name ?? "");
 }
-const BAD: MemberStatus[] = ["at_risk", "blocked"];
+const TONE: Record<Tone, string | undefined> = { bad: s.chipBad, warn: s.chipWarn, good: s.chipGood, quiet: s.chipQuiet };
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const sinceLabel = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }).format(
@@ -60,9 +66,12 @@ export function Component() {
   const queryClient = useQueryClient();
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
+  const me = useAuth().user?.id;
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  // N-119: /admin/members?member=… (from Problems) opens that member.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the member opens below the list: bring it into view.
   useEffect(() => {
@@ -94,7 +103,7 @@ export function Component() {
       <>
         <SubHeader title="Members" backTo="/you" />
         <p className={s.empty} style={{ padding: "0 var(--page-x)" }}>
-          Only the Space owner and admins can see the members list.
+          Only the group owner and admins can see the members list.
         </p>
       </>
     );
@@ -129,11 +138,12 @@ export function Component() {
       )
     );
   });
-  shown.sort(byFamily);
+  // M-58: whoever needs the admin first. "No buddy" keeps Dec-57's order, family by family, which is for pairing.
+  shown.sort(filter === "unpaired" ? byFamily : byNeed);
   const current = all.find((m) => m.user_id === selected) ?? null;
 
   const FILTERS: Array<[Filter, string, number]> = [
-    ["all", "All", counts.all],
+    ["all", "Active", counts.all],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
@@ -167,11 +177,13 @@ export function Component() {
               className={`${s.filter} ${filter === id ? s.filterOn : ""}`}
               onClick={() => setFilter(id)}
             >
-              {label} {n}
+              {label} {members.isPending ? '\u2007' : n}
             </button>
           ))}
         </div>
 
+
+        {members.data && <p className={s.needLine} role="status">{needsLine(all)}</p>}
 
         <div className={`${s.split} ${s.membersSplit}`}>
           <div className={`${s.lookList} ${s.membersList}`}>
@@ -181,7 +193,7 @@ export function Component() {
             >
               <span>MEMBER</span>
               <span>FAMILY</span>
-              <span>7-DAY</span>
+              <span>LAST 7 DAYS</span>
               <span>STATUS</span>
               <span>MEMBERSHIP</span>
             </div>
@@ -203,13 +215,10 @@ export function Component() {
                     <span className={s.itemName} title={m.first_name ?? undefined}>
                       {m.first_name ?? "No name yet"}
                     </span>
-                    <span className={s.itemLine} style={{ display: "block" }}>
-                      {m.gender === "sister"
-                        ? "Sister"
-                        : m.gender === "brother"
-                          ? "Brother"
-                          : "Not set"}{" "}
-                      · {unpaired(m) ? "No buddy · " : ""}{sinceLabel(m.joined_at)}
+                    <span className={`${s.itemLine} ${s.dotted}`}>
+                      <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
+                      {unpaired(m) && <><span>No buddy</span>{" "}</>}
+                      <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
                   </span>
                 </span>
@@ -219,19 +228,16 @@ export function Component() {
                 <span className={s.memberPct}>
                   {m.avg7 === null ? "—" : `${m.avg7}%`}
                 </span>
-                <span
-                  className={`${s.badge} ${BAD.includes(m.status) ? s.badgeBad : m.status === "on_track" ? s.badgeOk : ""}`}
-                >
-                  {statusLabel(m)}
+                <span className={s.badge}>
+                  <span className={`${s.status} ${TONE[statusChip(m).tone]}`}>{statusChip(m).label}</span>
                 </span>
                 <span className={s.badge}>{membershipLabel(m).short}</span>
               </button>
             ))}
-            <p className={s.summary}>
-              Showing {shown.length} of {all.length}. Select a member to open
-              them. At risk means 3 or more missed days in the last 7. Blocked
-              days count as missed.
-            </p>
+            {!members.isPending && <p className={s.summary}>
+              {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
+              At risk = 3 or more missed days in the last 7 (blocked days count).
+            </p>}
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>
             {current ? (
@@ -240,6 +246,7 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -250,8 +257,8 @@ export function Component() {
                   });
                 }}
               />
-            ) : (
-              <p className={s.empty}>
+            ) : !members.isPending && (
+              <p className={`${s.empty} ${s.wideOnly}`}>
                 Select a member to see their week, family, buddy and membership.
               </p>
             )}
@@ -329,12 +336,15 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  mayDeactivate,
   families,
   onChanged,
 }: {
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
+  mayDeactivate: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -395,15 +405,20 @@ function MemberDetail({
         </span>
       </div>
 
-      <div className={s.detailLabel} style={{ marginTop: 18 }}>
-        7-DAY AVERAGE
-      </div>
-      <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
-      <p className={s.detailLine} style={{ marginTop: 0 }}>
-        {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
-        {m.blocked ? " · ticking blocked" : ""}
-        {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
-      </p>
+      {/* DEACTIVATE: nothing counts while they're away, so there is no average to show. */}
+      {m.membership_status !== "deactivated" && (
+        <>
+          <div className={s.detailLabel} style={{ marginTop: 18 }}>
+            7-DAY AVERAGE
+          </div>
+          <div className={s.tileNum}>{m.avg7 === null ? "—" : `${m.avg7}%`}</div>
+          <p className={s.detailLine} style={{ marginTop: 0 }}>
+            {m.missed7} missed {m.missed7 === 1 ? "day" : "days"} in 7
+            {m.blocked ? " · ticking blocked" : ""}
+            {m.quiet_days >= 3 ? ` · no tick for ${m.quiet_days} days` : ""}
+          </p>
+        </>
+      )}
 
       <dl className={s.facts}>
         <dt>Buddy</dt>
@@ -550,6 +565,10 @@ function MemberDetail({
         <p className={s.summary} role="status">
           {notice}
         </p>
+      )}
+      {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
+      {m.membership_status === "deactivated" && (
+        <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />
       )}
     </section>
   );

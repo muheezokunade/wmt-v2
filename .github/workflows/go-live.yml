@@ -19,6 +19,12 @@ name: Go live (production)
 #                  else). Inside this runner: export the old app (read-only), load it, create the accounts
 #                  (no email sent), move one member at a time, compare. No email address leaves the runner
 #                  or reaches the log: counts only. docs/runbooks/migration-switch.md.
+#   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
+#                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
+#                  accounts, then the real one, all or nothing. Before 29 December.
+#
+# LOG-PRIVACY (23 Dec): these logs are public. psql runs through scripts/go-live/private-log.sh, which shows an error's
+# code and place only and encrypts the rest to the Reviewer.
 
 on:
   workflow_dispatch:
@@ -26,7 +32,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, buddies, oneoff]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -41,7 +47,7 @@ on:
         required: false
         default: ""
       apply:
-        description: "buddies only: make the pairs (leave off for the dry run, which changes nothing)"
+        description: "buddies, returning: do it (leave off for the dry run, which changes nothing)"
         type: boolean
         default: false
       families:
@@ -53,7 +59,15 @@ on:
         required: false
         default: ""
       moved_before:
-        description: "move only, 1 Jan: leave out members moved before this date (YYYY-MM-DD), i.e. the beta families"
+        description: "move only, needed when families is empty: leave out members moved before this date (YYYY-MM-DD), i.e. the beta families"
+        required: false
+        default: ""
+      running_on:
+        description: "move only, needed when families is empty: only members whose old-app membership still runs after this date (YYYY-MM-DD)"
+        required: false
+        default: ""
+      refs:
+        description: "returning only: how many, a colon, then md5(old user id) of each, comma-separated (12:ab…,cd…)"
         required: false
         default: ""
 
@@ -103,7 +117,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'buddies' || inputs.step == 'oneoff'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'buddies' || inputs.step == 'oneoff'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -113,7 +127,7 @@ jobs:
         if: inputs.step == 'check'
         run: |
           # QA-1h: production's own record, not a parse of `supabase migration list` (which said 0 with 41 pending).
-          if ! psql "$DB_URL" -Atq -c "select version from supabase_migrations.schema_migrations" > applied.txt; then
+          if ! bash scripts/go-live/private-log.sh psql "$DB_URL" -Atq -c "select version from supabase_migrations.schema_migrations" > applied.txt; then
             echo "::warning::Could not read production's migrations"; exit 0
           fi
           local=$(ls supabase/migrations/*.sql | wc -l)
@@ -126,7 +140,7 @@ jobs:
           rm -f applied.txt
       - name: "Check: the WMT Space, its settings and owner"
         if: inputs.step == 'check'
-        run: psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
+        run: bash scripts/go-live/private-log.sh psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
       - name: "Check: sign-in health (yes/no only)"
         if: inputs.step == 'check'
         continue-on-error: true
@@ -152,7 +166,7 @@ jobs:
           npm ci --silent && npx vitest run workers/notify
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to production; sending: ${SEND}. Add notify to the repository variable LIVE_WORKERS so Settings offers Send a test."
 
@@ -175,7 +189,7 @@ jobs:
           echo "::add-mask::$anon"
           bindings=$(mktemp); trap 'rm -f "$bindings"' EXIT; chmod 600 "$bindings"
           node -e 'const e = process.env; process.stdout.write(JSON.stringify({QF_CLIENT_ID:e.QF_CLIENT_ID,QF_CLIENT_SECRET:e.QF_CLIENT_SECRET}))' > "$bindings"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SUPABASE_ANON_KEY:$anon" \
             --var "QF_CONTENT_SCOPE:$QF_CONTENT_SCOPE" --var "QF_ENV:production" --secrets-file "$bindings"
           echo "::notice::Qur'an reader deployed to production. Add quran to the repository variable LIVE_WORKERS so the app uses it."
@@ -187,7 +201,7 @@ jobs:
           npm ci --silent && npx vitest run workers/registration
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           echo "::notice::Registration Worker deployed to production. Add registration to the repository variable LIVE_WORKERS so the website uses it."
 
@@ -211,7 +225,7 @@ jobs:
           npm ci --silent && npx vitest run workers/payments
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           PK="$PAYSTACK_SECRET_KEY" SK="$SERVICE_KEY" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
@@ -241,7 +255,7 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
           # SENTRY-1: DEPLOYED_AT lets a job that has never run (a Worker just gone live) have its first slot before it is "missing".
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production \
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production --message "commit ${GITHUB_SHA}" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
             --var "IGNORE_JOBS:${ignore}" \
             --var "DEPLOYED_AT:$(date -u +%Y-%m-%dT%H:%M:%SZ)" --secrets-file "$secrets"
@@ -250,11 +264,12 @@ jobs:
       # ---- owner -----------------------------------------------------------------------------
       - name: Make the WMT owner (production)
         if: inputs.step == 'owner'
-        env:
-          FIRST_NAME: ${{ inputs.first_name }}
+        # LOG-PRIVACY: a step's env is printed in the public log, so the name is read from the run's own file and masked.
         run: |
+          FIRST_NAME=$(jq -r '.inputs.first_name // empty' "$GITHUB_EVENT_PATH")
           if [ -z "$FIRST_NAME" ]; then echo "::error::Fill in first_name."; exit 1; fi
-          psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql
+          echo "::add-mask::$FIRST_NAME"
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql
 
       # ---- buddies (Reviewer, 20 Dec) ---------------------------------------------------------
       - name: Bring the moved members' old buddies across (production; dry run unless apply)
@@ -264,7 +279,7 @@ jobs:
         run: |
           echo "apply: $APPLY"
           # The pooler drops PGOPTIONS, so the setting goes in the same session before the file.
-          psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
 
       # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
       - name: Run a one-off SQL file on production
@@ -289,7 +304,7 @@ jobs:
           if sed -E 's/--.*$//' "scripts/oneoff/$SCRIPT" | grep -qiE '\b(first_name|last_name|full_name|display_name|username|email|whatsapp|phone)\b'; then
             echo "::error::scripts/oneoff/$SCRIPT mentions a name, email or phone column. Run logs here are public: print counts only, or name it .private.sql so its output is encrypted."; exit 1
           fi
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
+          bash scripts/go-live/private-log.sh psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
 
       # ---- move ------------------------------------------------------------------------------
       - name: Move old-app members into production (export, accounts, move, compare)
@@ -299,33 +314,72 @@ jobs:
           FAMILIES: ${{ inputs.families }}
           CUTOVER: ${{ inputs.cutover }}
           MOVED_BEFORE: ${{ inputs.moved_before }}
+          RUNNING_ON: ${{ inputs.running_on }}
         run: |
           if [ -z "$OLD_APP_DB_URL" ]; then
             echo "::error::OLD_APP_DB_URL (the old app's read-only role, as in the staging environment) is missing from the production environment."; exit 1
           fi
           if ! [[ "$CUTOVER" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]]; then echo "::error::Fill in cutover as YYYY-MM-DD."; exit 1; fi
           if [ -n "$MOVED_BEFORE" ] && ! [[ "$MOVED_BEFORE" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]]; then echo "::error::moved_before must be YYYY-MM-DD or empty."; exit 1; fi
+          if [ -n "$RUNNING_ON" ] && ! [[ "$RUNNING_ON" =~ ^20[0-9]{2}-[01][0-9]-[0-3][0-9]$ ]]; then echo "::error::running_on must be YYYY-MM-DD or empty."; exit 1; fi
+          # Muheez, 22 Dec: of everyone still on the old app, only those with a running membership move.
+          if ! [[ "$FAMILIES" =~ [A-Za-z] ]] && [ -z "$RUNNING_ON" ]; then echo "::error::With no family named, fill in running_on: only members with a running membership move (Muheez, 22 Dec)."; exit 1; fi
+          # Everyone at once: the dates must be there and make sense together (MOVE-REVIEW, 22 Dec).
+          if ! [[ "$FAMILIES" =~ [A-Za-z] ]]; then bash scripts/migration/check-dates.sh "$CUTOVER" "$MOVED_BEFORE" "$RUNNING_ON"; fi
           if ! [[ "$FAMILIES" =~ ^[A-Za-z\ ,\'-]*$ ]]; then echo "::error::families: letters, spaces and commas only."; exit 1; fi
-          echo "Moving: ${FAMILIES:-everyone}; cutover ${CUTOVER}${MOVED_BEFORE:+; leaving out members moved before $MOVED_BEFORE}"
+          echo "Moving: ${FAMILIES:-everyone}; cutover ${CUTOVER}${MOVED_BEFORE:+; leaving out members moved before $MOVED_BEFORE}${RUNNING_ON:+; only memberships running after $RUNNING_ON}"
           work=$(mktemp -d); chmod 700 "$work"
           # The export and the email list hold members' data: they stay in this folder and are deleted.
           trap 'rm -rf "$work"' EXIT
           cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
           cd "$work"
           echo "::group::1. Export the old app (read-only) and load it into production's migration schema"
-          psql "$OLD_APP_DB_URL" -q -f export-old.sql
-          psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
           echo "::endgroup::"
           echo "::group::2. Accounts for these members (no email sent; counts only)"
-          psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -f move.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
             node "$GITHUB_WORKSPACE/scripts/migration/create-accounts.mjs" users_to_move.csv --confirm
           rm -f ./*.csv
           echo "::endgroup::"
           echo "::group::3. The move, one member at a time"
-          psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -f move.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           echo "::endgroup::"
           echo "::group::4. Compare with the old app (counts only)"
-          psql "$DB_URL" -v families="$FAMILIES" -v compare_only=true -f run-and-compare.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
           echo "::endgroup::"
           echo "::notice::Moved ${FAMILIES:-everyone}. Next: the media copy, then admins pair the unpaired (Admin → Members → No buddy)."
+
+      # ---- returning -------------------------------------------------------------------------
+      - name: Move the members who come back in January
+        if: inputs.step == 'returning'
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          APPLY: ${{ inputs.apply && 'yes' || 'no' }}
+        run: |
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL is missing from the production environment."; exit 1; fi
+          # From the event file, so the list isn't printed with the step's settings.
+          refs=$(jq -r '.inputs.refs // ""' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
+          if ! [[ "$refs" =~ ^([0-9]{1,3}):([0-9a-f]{32}(,[0-9a-f]{32})*)$ ]]; then echo "::error::refs must be a count, a colon, then md5 values with commas."; exit 1; fi
+          cutover=$(TZ=Africa/Lagos date +%F)
+          args=(-v "expect=${BASH_REMATCH[1]}" -v "ids=${BASH_REMATCH[2]}" -v "cutover=$cutover")
+          work=$(mktemp -d); chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
+          cd "$work"
+          echo "1. Export the old app (read-only), load it, and check the list"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
+          echo "The list is right: ${BASH_REMATCH[1]} old accounts."
+          echo "2. The practice run: all of it, every check, then undone"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
+          if [ "$APPLY" != "yes" ]; then echo "::notice::Dry run: no account made and nobody moved."; exit 0; fi
+          echo "3. Accounts (no email sent; counts only)"
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
+            node create-accounts.mjs users_to_move.csv --confirm
+          rm -f ./*.csv
+          echo "4. The real one"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
+          echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."

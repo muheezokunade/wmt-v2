@@ -57,10 +57,12 @@ describe('FINISH-YOU: History and insights', () => {
     // 10 on track of 12 counted (free and leave don't count); the slept-off day counts as what it closed as.
     const hero = screen.getByRole('region', { name: 'ON TRACK' });
     expect(hero.textContent).toContain('83%');
-    expect(hero.textContent).toContain('10 days of 12 days since 1 December 2026');
+    // M-46: the hero says these are the days counted.
+    expect(hero.textContent).toContain('10 of 12 days counted, since 1 December 2026');
     const fact = (name: string) => screen.getByText(name).nextElementSibling?.textContent;
-    expect(fact('Current streak')).toBe('2 days');
-    expect(fact('Best streak')).toBe('6 days');
+    // N-83: numbers alone, the unit in the label.
+    expect(fact('Current streak (days)')).toBe('2');
+    expect(fact('Best streak (days)')).toBe('6');
     expect(fact('Perfect days')).toBe('2');
     expect(fact('Missed days')).toBe('2');
     expect(fact('Hardest weekday')).toBe('Friday');
@@ -76,6 +78,24 @@ describe('FINISH-YOU: History and insights', () => {
     expect(within(dec).getByRole('listitem', { name: '9 December 2026: Slept off' })).toBeTruthy();
     expect(within(dec).getByRole('listitem', { name: '13 December 2026: Leave' })).toBeTruthy();
     expect(within(dec).getByRole('listitem', { name: '20 December 2026: no day closed' })).toBeTruthy();
+  });
+
+  it('M-46: past days with no closed day say "Not counted", and today is ringed', async () => {
+    answers();
+    const view = renderApp('/you/history');
+    view.queryClient.setQueryData(['my-history', TEST_SPACE.id, TEST_USER.id],
+      { days: [row('2026-12-01', 'met'), row('2026-12-03', 'missed')], sleptOff: [], xp: [], coins: [], streak: 0, bestStreak: 1 });
+    view.queryClient.setQueryData(['my-day', TEST_SPACE.id, TEST_USER.id], { day: '2026-12-05', stats: { xp: 0, coins: 0, streak: 0, best_streak: 1 }, week: { on_track: 0, closed: 0 }, tasks: [] });
+    const dec = await screen.findByRole('list', { name: 'December 2026' });
+    expect(screen.getByRole('region', { name: 'ON TRACK' }).textContent).toContain('1 of 2 days counted, since 1 December 2026');
+    expect(within(dec).getByRole('listitem', { name: '2 December 2026: not counted' })).toBeTruthy();
+    // Yesterday, with nothing closed yet (days close in a run after midnight), isn't "Not counted".
+    expect(within(dec).getByRole('listitem', { name: '4 December 2026: not closed yet' }).getAttribute('data-mark')).toBe('closing');
+    const today = within(dec).getByRole('listitem', { name: '5 December 2026: today, still open' });
+    expect(today.getAttribute('aria-current')).toBe('date');
+    expect(within(dec).getByRole('listitem', { name: '6 December 2026: no day closed' })).toBeTruthy();
+    const legend = within(screen.getByRole('list', { name: 'What the colours mean' })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(legend).toEqual(['On track', 'Missed', 'Free day', 'Leave', 'Slept off', 'Not counted', 'Today']);
   });
 
   it('FINISH-YOU: three months show first, and the rest on a tap', async () => {
@@ -107,15 +127,18 @@ describe('FINISH-YOU: Coins, earned and spent', () => {
     const lines = within(section).getAllByRole('listitem').map((li) => li.textContent);
     expect(lines).toEqual([
       'Your buddy’s perfect day5 December 2026+1',
-      'Bail-out for a missed day4 December 2026−10',
+      'Coins used for a missed day4 December 2026−10',
       'A perfect day2 December 2026+3',
       'A perfect day1 December 2026+3',
       'Perfect week bonus20 November 2026+4',
-      'Coins from your history19 November 2026+2',
     ]);
+    // N-101: five first, then the rest on a tap.
+    await userEvent.setup().click(within(section).getByRole('button', { name: 'Show more' }));
+    expect(within(section).getAllByRole('listitem').map((li) => li.textContent).at(-1)).toBe('Coins from your history19 November 2026+2');
     // TIDY-LABELS: no member sees "old app" here.
     expect(section.textContent).not.toMatch(/old app/i);
-    // How to earn stays below it.
-    expect(screen.getByRole('region', { name: 'How you earn coins' })).toBeTruthy();
+    // N-101: how to earn comes first, above what she earned.
+    const earn = screen.getByRole('region', { name: 'How you earn coins' });
+    expect(earn.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

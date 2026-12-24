@@ -11,7 +11,9 @@ vi.mock('../../lib/you', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/you')>();
   return {
     ...real,
-    updateProfile: vi.fn().mockResolvedValue(undefined),
+    savePrayerPlace: vi.fn(async () => undefined),
+  savePrayerMethod: vi.fn(async () => undefined),
+  updateProfile: vi.fn().mockResolvedValue(undefined),
     requestAccountDeletion: vi.fn().mockResolvedValue(undefined),
     buildMyDataZip: vi.fn(),
   };
@@ -96,36 +98,98 @@ describe('You (G-10)', () => {
 });
 
 describe('Settings (G-10)', () => {
-  it('saves the first name; Brother/Sister is read-only (DEC-33)', async () => {
+  it('saves the first name when she leaves it; Brother/Sister is read-only (DEC-33)', async () => {
     const user = userEvent.setup();
     open('/you/settings');
     const name = await screen.findByLabelText('First name');
     await waitFor(() => expect((name as HTMLInputElement).value).toBe('Amina'));
     await user.clear(name);
     await user.type(name, 'Aminah');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(you.updateProfile).not.toHaveBeenCalled();
+    await user.tab();
     await waitFor(() => expect(you.updateProfile).toHaveBeenCalledWith(TEST_USER.id, { first_name: 'Aminah' }));
-    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect((await screen.findByText('Saved')).getAttribute('role')).toBe('status');
 
     expect(screen.getByText('Sister')).toBeTruthy();
     expect(screen.getByText('Ask an admin to change it.')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Brother' })).toBeNull();
   });
 
+  it('M-19: groups the settings in four cards', async () => {
+    open('/you/settings');
+    await screen.findByLabelText('First name');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['You', 'Prayer and Qur’an', 'Reminders and sharing', 'Account and data']);
+  });
+
+  it('a name that didn’t save keeps saying so while something else saves', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = (await screen.findByLabelText('First name')) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Amina'));
+    vi.mocked(you.updateProfile).mockRejectedValueOnce(new Error('offline'));
+    await user.type(name, 'h{Enter}');
+    await screen.findByRole('alert');
+    await user.selectOptions(screen.getByLabelText(/calculation method/i), '5');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Not saved. Check your connection and try again.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('M-19: an emptied name isn’t saved, and a failed save says so and can be tried again', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = (await screen.findByLabelText('First name')) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Amina'));
+    await user.clear(name);
+    await user.tab();
+    expect(name.value).toBe('Amina');
+    expect(you.updateProfile).not.toHaveBeenCalled();
+    vi.mocked(you.updateProfile).mockRejectedValueOnce(new Error('offline'));
+    await user.type(name, 'h{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toContain('Not saved. Check your connection and try again.');
+    expect(name.value).toBe('Aminah');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(you.updateProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('M-19: city and country are saved together, and the method on its own leaves her place alone', async () => {
+    const user = userEvent.setup();
+    open('/you/settings', { ...PROFILE, prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 });
+    const city = (await screen.findByLabelText('Or type your city')) as HTMLInputElement;
+    await waitFor(() => expect(city.value).toBe('Lagos'));
+    await user.clear(city);
+    await user.type(city, 'London');
+    await user.tab(); // on to Country: "London, Nigeria" is never saved
+    expect(you.savePrayerPlace).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText('Country'));
+    await user.tab();
+    expect((await screen.findByRole('alert')).textContent).toBe('Add the country too.');
+    expect(you.savePrayerPlace).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('Country'), 'United Kingdom');
+    await user.tab();
+    await waitFor(() => expect(you.savePrayerPlace).toHaveBeenCalledWith(TEST_USER.id, 'London', 'United Kingdom', 3));
+    vi.mocked(you.savePrayerPlace).mockClear();
+    await user.selectOptions(screen.getByLabelText('Calculation method'), '4');
+    await waitFor(() => expect(you.savePrayerMethod).toHaveBeenCalledWith(TEST_USER.id, 4));
+    expect(you.savePrayerPlace).not.toHaveBeenCalled();
+  });
+
   it('says what the Buddy Family sees, with no switch (DEC-34)', async () => {
     const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
     view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: '2026-11-03T09:00:00Z' });
     expect(
-      await screen.findByText(/Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
+      await screen.findByText(/Your family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
     ).toBeTruthy();
     // No switch in the Buddy Family section (the notification topics have switches of their own, elsewhere).
-    expect(within(screen.getByRole('region', { name: 'Your Buddy Family' })).queryByRole('switch')).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Your family' })).queryByRole('switch')).toBeNull();
   });
 
   it('A-02: consent given in another Space is not shown as given in this one', async () => {
     const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
     view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: null });
-    expect(await screen.findByText(/Your Buddy Family sees your daily %, but not your goals, daily actions or day results\./)).toBeTruthy();
+    expect(await screen.findByText(/Your family sees your daily %, but not your goals, daily actions or day results\./)).toBeTruthy();
   });
 
   it('only shows the Space switcher to members of more than one Space', async () => {

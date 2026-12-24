@@ -1,4 +1,4 @@
-// EXCUSED-2 (#27, 20 Dec): in Add and Edit goal, sisters see "Excused-days action" on each action, with its
+// EXCUSED-2 (#27, 20 Dec): in Add and Edit goal, sisters see "Skip on excused days" on each action, with its
 // "What's this?"; brothers never see it. The choice is saved with the action.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -37,12 +37,13 @@ function edit(gender: 'sister' | 'brother') {
 }
 
 describe('EXCUSED-2 in the goal editor', () => {
-  it('EXCUSED-2-UI-6: a sister marks an action "Excused-days action", and it saves with the action', async () => {
+  it('EXCUSED-2-UI-6: a sister marks an action "Skip on excused days", and it saves with the action', async () => {
     const user = userEvent.setup();
     vi.mocked(goals.saveGoal).mockResolvedValue('goal-1');
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    const toggle = screen.getByRole('switch', { name: /Excused-days action/ });
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    const toggle = screen.getByRole('switch', { name: /^Skip on excused days/ });
     expect(toggle.getAttribute('aria-checked') ?? String((toggle as HTMLInputElement).checked)).toMatch(/false/);
     await user.click(toggle);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -57,15 +58,17 @@ describe('EXCUSED-2 in the goal editor', () => {
     const user = userEvent.setup();
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: 'About Excused-days action' }));
-    expect((await screen.findByRole('dialog', { name: 'Excused-days action' })).textContent).toContain(EXCUSED_HELP);
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.click(screen.getByRole('button', { name: 'About Skip on excused days' }));
+    expect((await screen.findByRole('dialog', { name: 'Skip on excused days' })).textContent).toContain(EXCUSED_HELP);
   });
 
   it('EXCUSED-2-UI-8: brothers never see it', async () => {
     const user = userEvent.setup();
     edit('brother');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    expect(screen.getByRole('switch', { name: /Non-negotiable/ })).toBeTruthy();
-    expect(screen.queryByRole('switch', { name: /Excused-days action/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    expect(screen.getByRole('switch', { name: /^This is a MUST/ })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: /^Skip on excused days/ })).toBeNull();
   });
 });

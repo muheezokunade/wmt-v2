@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Button, Sheet } from '../../components/ui';
+import { Button, FieldHelp, Sheet } from '../../components/ui';
+import { screenName } from '../../app/screenName';
 import { lastScreen, problemMessage, reportProblem } from '../../lib/problems';
 import s from './You.module.css';
 import look from './Account.module.css';
@@ -39,7 +40,7 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
 
   return (
     <section className={s.section} aria-labelledby="problem-h">
-      <h2 id="problem-h">Something not working?</h2>
+      <h3 id="problem-h">Something not working?</h3>
       <p className={s.help}>Tell us what went wrong. An admin reads every report.</p>
       <div className={s.actions}>
         <Button variant="secondary" onClick={() => { setSent(false); setOpen(true); }}>
@@ -53,9 +54,10 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
       )}
       {open && (
         <Sheet title="Report a problem" onClose={close} closeLabel="Cancel">
-          <label className={s.problemLabel} htmlFor={fieldId}>
-            What happened?
-          </label>
+          <div className={s.problemHelp}>
+            <FieldHelp label={<label className={`${s.problemLabel} ${s.inHelp}`} htmlFor={fieldId}>What happened?</label>}
+              help="Say what you did and what went wrong. We add the screen you were on, the app version and the time, nothing else. Your owner and admins read every report." />
+          </div>
           <textarea
             id={fieldId}
             className={`${s.problemField} ${look.field}`}
@@ -66,7 +68,7 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
             onChange={(e) => setMessage(e.target.value)}
           />
           <p className={s.help}>
-            {screen ? `We'll add the screen you were on (${screen}), ` : "We'll add "}the app version and the time. Nothing else.
+            {screen ? `We'll add the screen you were on (${screenName(screen)}), ` : "We'll add "}the app version and the time. Nothing else.
           </p>
           {error && (
             <p className={s.error} role="alert">

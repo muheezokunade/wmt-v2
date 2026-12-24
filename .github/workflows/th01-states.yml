@@ -2,7 +2,7 @@ name: TH-01 states and browsers (local)
 # TH-01 (#27, 16 Dec): the states, browsers and accessibility checks for Dawn and Dusk that the signed-in run in
 # e2e-local.yml doesn't cover. Everything is inside the runner: a Supabase of its own for the admin pages, and made-up
 # answers for the rest. No secret, no environment, no staging, no production. scripts/looks/states/README.md says what
-# each script checks. `pictures` publishes the captures to the e2e-screens branch, as e2e-local.yml's report job does.
+# each script checks. th01-pictures.yml publishes the captures to the e2e-screens branch once a run ends (URGENT-CI).
 on:
   pull_request:
     paths:
@@ -40,7 +40,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # What the pull request is built on, as e2e-local.yml does: not always main (#778 is built on another pull request).
+          ref: ${{ github.event.pull_request.base.sha }}
           path: looks-main
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -91,43 +92,3 @@ jobs:
           name: th01-${{ matrix.id }}
           path: test-results/looks-states
           retention-days: 14
-
-  # Runs none of the pull request's code: it copies the captures (PNG) and tables (JSON, Markdown) to a branch that
-  # holds only pictures, in a folder of its own, so a reviewer who can't download artifacts can see them.
-  pictures:
-    name: Captures to the e2e-screens branch
-    needs: check
-    if: always() && needs.check.result != 'cancelled' && needs.check.result != 'skipped' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: e2e-screens-branch
-      queue: max
-      cancel-in-progress: false
-    permissions:
-      contents: write
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: th01-*
-          path: captures
-      - name: Push them
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          for attempt in 1 2 3 4; do
-            rm -rf branch && git clone -q --depth 1 --branch e2e-screens "$url" branch && cd branch
-            rm -rf "pr-$PR-looks" && mkdir "pr-$PR-looks"
-            (cd ../captures && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.json' \) ! -name '*-off.png' ! -name '*-plain.png' -print0 | tar --null -T - -cf -) | tar -xf - -C "pr-$PR-looks"
-            git add -A "pr-$PR-looks"
-            git commit -q -m "TH-01 captures for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
-            if git push -q origin e2e-screens; then exit 0; fi
-            cd .. && sleep $((attempt * 5))
-          done
-          echo "::error::Couldn't push the captures."; exit 1

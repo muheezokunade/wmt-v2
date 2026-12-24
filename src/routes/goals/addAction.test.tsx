@@ -2,9 +2,14 @@
 // from the next day. Changing or deleting what she has still waits for the window.
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActionTarget } from '../../lib/actionTarget';
 import * as goals from '../../lib/goals';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
+vi.mock('../../lib/actionTarget', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/actionTarget')>();
+  return { ...real, setActionTarget: vi.fn().mockResolvedValue('In the masjid') };
+});
 vi.mock('../../lib/goals', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/goals')>();
   return { ...real, saveGoal: vi.fn(), addGoalActions: vi.fn() };
@@ -19,6 +24,7 @@ const GOAL: goals.Goal = {
 function open() {
   const view = renderApp('/goals/goal-1/edit');
   view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [GOAL]);
+  return view;
 }
 async function add(title: string) {
   fireEvent.click(await screen.findByRole('button', { name: 'Add an action' }));
@@ -39,10 +45,11 @@ afterEach(() => {
 describe('ADD-ACTION', () => {
   it('ADD-ACTION-UI-1: mid-month, a new action is sent on its own, and the goal is not saved', async () => {
     open();
-    expect(await screen.findByText(/One you add now counts from Thu 11 Feb\./)).toBeTruthy();
-    expect(isOff('Save changes')).toBe(true);
+    expect(await screen.findByText(/You can still add an action\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     await add('Evening dhikr');
-    expect(screen.queryByText(/will be saved/)).toBeNull();
+    expect(screen.getByText('Your new action counts from Thu 11 Feb.')).toBeTruthy();
+    expect(screen.queryByText(/isn't saved yet/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add the action' }));
     await waitFor(() => expect(goals.addGoalActions).toHaveBeenCalledOnce());
     const [goal, sent] = vi.mocked(goals.addGoalActions).mock.calls[0]!;
@@ -63,20 +70,67 @@ describe('ADD-ACTION', () => {
     expect(goals.startsLine(pending, new Date(2027, 1, 28, 13, 0))).toBe('');
   });
 
-  it('ADD-ACTION-UI-8: a non-negotiable added mid-month says it stays until the window', async () => {
+  it('ADD-ACTION-UI-8: a MUST added mid-month says it stays until the window', async () => {
     open();
     await add('Evening dhikr');
     expect(screen.queryByText(/You can't change or remove this/)).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: /Non-negotiable/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^More options/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
     expect(screen.getByText("You can't change or remove this until noon on Sun 28 Feb.")).toBeTruthy();
   });
 
-  it('ADD-ACTION-UI-2: with other edits made too, it says only the new action is saved', async () => {
+  it('ADD-ACTION-UI-2: a change to how much each day that was closed without saving is said, and can still be saved', async () => {
     open();
-    fireEvent.change(await screen.findByLabelText('Your goal'), { target: { value: 'Another goal' } });
-    expect(isOff('Save changes')).toBe(true);
+    fireEvent.click(await screen.findByRole('button', { name: /^Pray Fajr on time/ }));
+    fireEvent.change(screen.getByLabelText(/How much each day/), { target: { value: 'In the masjid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('status').textContent).toBe('The change to “Pray Fajr on time” isn\'t saved yet. Open it and tap Save.');
+    fireEvent.click(screen.getByRole('button', { name: /^Pray Fajr on time/ }));
+    expect(isOff('Save')).toBe(false);
+  });
+
+  it('ADD-ACTION-UI-9: with a new action waiting, an amount typed on the open one is said before Add can close the screen', async () => {
+    open();
     await add('Evening dhikr');
-    expect(screen.getByText("Only the new action will be saved. Your other changes can't be saved until the window opens.")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Pray Fajr on time/ }));
+    // M-35: the only field on a set action takes the cursor.
+    expect(document.activeElement).toBe(screen.getByLabelText(/How much each day/));
+    fireEvent.change(screen.getByLabelText(/How much each day/), { target: { value: 'In the masjid' } });
+    expect(screen.getByRole('status').textContent).toBe('The change to “Pray Fajr on time” isn\'t saved yet. It saves when you add the new action.');
+    // It can't be saved: nothing is added, and nothing typed is lost.
+    vi.mocked(setActionTarget).mockRejectedValueOnce(new Error('network'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add the action' }));
+    expect(await screen.findByText(/The change to “Pray Fajr on time” didn't save, so nothing was added yet/)).toBeTruthy();
+    expect(goals.addGoalActions).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add the action' }));
+    await waitFor(() => expect(goals.addGoalActions).toHaveBeenCalledOnce());
+    expect(setActionTarget).toHaveBeenLastCalledWith('t1', 'In the masjid');
+  });
+
+  it('ADD-ACTION-UI-10: a saved amount is never called unsaved, even when the goals cannot be read again', async () => {
+    const view = open();
+    vi.spyOn(view.queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    fireEvent.click(await screen.findByRole('button', { name: /^Pray Fajr on time/ }));
+    fireEvent.change(screen.getByLabelText(/How much each day/), { target: { value: 'In the masjid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved. Today shows it from today.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByText(/isn't saved yet/)).toBeNull();
+    expect(screen.getByText('In the masjid · Daily · any time')).toBeTruthy();
+  });
+
+  it('ADD-ACTION-UI-11: when the window closes on unsaved changes, the goal shows what is set, and keeps the new action', async () => {
+    vi.setSystemTime(new Date(2027, 1, 1, 11, 59));
+    open();
+    fireEvent.change(await screen.findByLabelText('Your goal'), { target: { value: 'Pray three on time' } });
+    await add('Evening dhikr');
+    vi.setSystemTime(new Date(2027, 1, 1, 12, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText(/^This goal is set for February\./)).toBeTruthy();
+    expect(screen.getByText('Pray all five on time')).toBeTruthy();
+    expect(screen.queryByText('Pray three on time')).toBeNull();
+    expect(screen.getByText('Evening dhikr')).toBeTruthy();
+    expect(isOff('Add the action')).toBe(false);
   });
 
   it('ADD-ACTION-UI-3: two at once, and a new action with no name is not sent', async () => {
@@ -104,7 +158,7 @@ describe('ADD-ACTION', () => {
   it('ADD-ACTION-UI-5: on the last day before noon there is no day left, so Add is off', async () => {
     vi.setSystemTime(new Date(2027, 1, 28, 9, 0));
     open();
-    expect(await screen.findByText(/^You can add a goal any time/)).toBeTruthy();
+    expect(await screen.findByText('This goal is set for February. You can change it for March from noon Sun 28 Feb.')).toBeTruthy();
     expect(isOff('Add an action')).toBe(true);
   });
 

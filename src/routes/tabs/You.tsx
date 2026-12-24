@@ -1,6 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
 import { WatchHow } from '../../components/HowTo';
+import { useAdminWho } from '../../app/adminWho';
+import { needsYou, useAdminCounts } from '../../lib/adminPages';
+import home from '../admin/Home.module.css';
 import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -53,6 +56,16 @@ export function Component() {
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
+  // UX-ADMIN (M-63): the same count as the admin home's "Needs you".
+  const adminWho = useAdminWho();
+  const adminCounts = useAdminCounts(space.id, isAdmin, adminWho.shop, adminWho.owner);
+  const forAdmin = needsYou(adminCounts.data, adminWho);
+  const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
+  // #759 review: a count that couldn't be read is never shown as "nothing waiting".
+  // UX pass: the number once, as the admin home's red badge; the line says only what the badge can't.
+  const adminSubline = !adminCounts.data || forAdmin.complete
+    ? 'What needs you, and every admin page'
+    : (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.');
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -182,21 +195,28 @@ export function Component() {
           {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
           <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
           {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
-          {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
+          {canCreateSpace && <Row title="Start your own group" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
           <Row title="Medals and certificates" subline="Every belt and milestone, earned or still ahead" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
-          {/* HOWTO-VIDEOS: at the top of the admin tools, the two admin videos. */}
+          {/* UX-ADMIN (M-63): the admin home first, with how many things wait for an admin. Its own entry at the top of
+              You waits for the redesign of You. */}
+          {isAdmin && (
+            <Row title="Admin home"
+              subline={adminSubline}
+              value={waitingForAdmin ? <span className={`${home.count} ${home.waiting}`} aria-label={`${waitingForAdmin} waiting`}>{waitingForAdmin}</span> : undefined} to="/admin" />
+          )}
+          {/* HOWTO-VIDEOS: the two admin videos. P-44: as two outlined buttons with a play icon, not small links. */}
           {isAdmin && (
             <div className={s.adminHowTo}>
               <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
               <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
             </div>
           )}
-          {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
-          {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
+          {platform && <Row title="All groups" subline="Every group on WMT: prices, pausing" to="/admin/platform" />}
+          {ownerSettings && <Row title="Group settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && (
             <Row
               title="Members"
@@ -205,7 +225,7 @@ export function Component() {
             />
           )}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
@@ -213,7 +233,7 @@ export function Component() {
             <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
               value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
           )}
-          {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}
@@ -250,7 +270,8 @@ function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: 
     <section className={s.week} aria-label="This week">
       <div className={s.weekHead}>
         <h2>THIS WEEK</h2>
-        <span>{onTrack} of 7 days on track</span>
+        {/* B-01: no "0 of 7" when the week didn't load; the error below says so instead. */}
+        {!notLoaded(week) && <span>{onTrack} of 7 days on track</span>}
       </div>
       {notLoaded(week) && <LoadError what="your week" reads={[week]} />}
       {monday && !notLoaded(week) && (

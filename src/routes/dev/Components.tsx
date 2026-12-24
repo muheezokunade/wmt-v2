@@ -3,11 +3,11 @@ import {
   Bell,
   BottomNav,
   Button,
+  EmptyState,
   Chip,
   ChipGroup,
   GoalRing,
   Hero,
-  PostCard,
   Row,
   StoryCircle,
   SubHeader,
@@ -19,6 +19,7 @@ import {
   VoiceNote,
   type PostKind,
 } from '../../components/ui';
+import { PostCard } from '../../components/ui/PostCard';
 import s from './Components.module.css';
 
 const noop = () => {};
@@ -49,7 +50,7 @@ const POSTS: {
 }[] = [
   { id: 'r', kind: 'rant', author: null, meta: '1h · kind replies only', text: 'Third day in a row I slept through Fajr. Starting over again feels embarrassing.', others: 31, reply: { name: 'Abdullah', text: "You're not alone in this. Starting over is the whole point." }, replies: 11 },
   { id: 'd', kind: 'dua', author: null, meta: '3h', text: "Job interview on Thursday. Please make du'a it goes well.", others: 23, reply: { name: 'Maryam', text: 'Ameen. May Allaah make it easy for you.' }, replies: 9 },
-  { id: 'w', kind: 'wins', author: { name: 'Yusuf A.', initials: 'YA' }, meta: 'Ihsan family · 2h', text: 'Finished my first full juz since Ramadan. Two pages a day for three weeks.', others: 14, reply: { name: 'Zainab', text: 'MashaAllah! This is the push I needed.' }, replies: 5 },
+  { id: 'w', kind: 'wins', author: { name: 'Yusuf A.', initials: 'YA' }, meta: 'Ihsan family · 2h', text: 'Finished my first full juz since Ramadan. Two pages a day for three weeks.', others: 14, reply: { name: 'Zainab', text: 'Maa shaa Allaah! This is the push I needed.' }, replies: 5 },
   { id: 'g', kind: 'deeds', author: { name: 'Maryam O.', initials: 'MO' }, meta: 'Falah family · 6h', text: 'Call a grandparent today, just to ask how they are. No agenda.', others: 18, reply: { name: 'Ibrahim', text: 'Did this at lunch. She cried. Thank you.' }, replies: 3 },
 ];
 
@@ -99,7 +100,7 @@ export function Components() {
               label="Community sections"
               value={communityTab}
               onChange={setCommunityTab}
-              tabs={[{ id: 'rant', label: 'Rant' }, { id: 'dua', label: "Du'a" }, { id: 'seasons', label: 'Seasons' }, { id: 'wins', label: 'Wins' }, { id: 'deeds', label: 'Good deeds' }, { id: 'family', label: 'Ihsan family' }]}
+              tabs={[{ id: 'rant', label: 'Rant' }, { id: 'dua', label: "Du'a" }, { id: 'seasons', label: 'Seasons' }, { id: 'wins', label: 'Wins' }, { id: 'deeds', label: 'Deeds' }, { id: 'family', label: 'Ihsan family' }]}
             />
           </div>
         </Card>
@@ -118,7 +119,8 @@ export function Components() {
         <Card title="Button" sub="Primary, secondary, soft and a text link">
           <Button block>Close my day</Button>
           <div className={s.pair}>
-            <Button>Record voice note</Button>
+            {/* P-27: side by side, a label is two words at most, so it stays on one line. */}
+            <Button>Voice note</Button>
             <Button variant="soft">Later</Button>
           </div>
           <div className={s.row} style={{ alignItems: 'center' }}>
@@ -210,13 +212,21 @@ export function Components() {
           </div>
         </Card>
 
-        <Card title="PostCard" sub="Rant, Du'a, Wins and Good deeds" flush>
+        <Card title="EmptyState" sub="Nothing here yet: a drawing, a sentence, and the next step when there is one">
+          <EmptyState art="posts" action={<Button onClick={noop}>Write the first post</Button>}>Nothing has been posted here yet.</EmptyState>
+          <EmptyState art="saved" action={<Button variant="secondary" onClick={noop}>Go to Community</Button>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>
+          <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>
+          <EmptyState art="family">We’ll match you with a buddy family within 24 hours.</EmptyState>
+          <EmptyState art="coins">No coins yet. Your first come when a day closes on track.</EmptyState>
+        </Card>
+
+        <Card title="PostCard" sub="Rant, Du'a, Win and Deed" flush>
           {POSTS.map((p) => (
             <PostCard
               key={p.id}
               kind={p.kind}
               author={p.author}
-              meta={p.meta}
+              meta={[p.meta]}
               text={p.text}
               reacted={!!reacted[p.id]}
               othersCount={p.others}

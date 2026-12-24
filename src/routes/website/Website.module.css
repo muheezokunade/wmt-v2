@@ -117,14 +117,16 @@
   line-height: 1.05;
   letter-spacing: -0.04em;
   margin: 0 auto;
-  max-width: 18ch;
+  max-width: 17ch;
   text-wrap: balance;
 }
 .intro p {
   font-size: clamp(1rem, 2vw, 1.25rem);
-  max-width: 22ch;
+  max-width: 30ch;
   margin: 1rem auto 0;
   text-wrap: balance;
+  /* P-05: a sentence starts on its own line where the scene's words say so. */
+  white-space: pre-line;
 }
 .actions {
   grid-row: 3;
@@ -201,7 +203,8 @@
   --manifesto-quote: #ffffff12;
   --manifesto-rule: #ffffff30;
   --manifesto-accent: #ffc904;
-  width: min(100%, 47rem);
+  /* About 65 characters a line. */
+  width: min(100%, 41.5rem);
   padding: clamp(2rem, 8vw, 5rem) 1.2rem;
   margin: auto;
   line-height: 1.65;
@@ -372,11 +375,37 @@
 .join p[id$='-error'] { color: var(--danger-on-dark); }
 
 /* Finding 44: How it works, one section per idea with its photo; the Join button as on home. */
-.infoSection { margin-top: 2.5rem; }
-.infoSection h2 { margin-top: 1rem; }
-.infoSection p { margin: 0.5rem 0 0; max-width: 40ch; }
-.infoPhoto { display: block; width: 100%; height: 50vh; max-height: 420px; object-fit: cover; border-radius: 4px; background: #19283c; }
-.info > .button { display: flex; width: 100%; min-height: 48px; margin-top: 2.5rem; }
+.wide { width: min(100%, 60rem); }
+.info h1 small { display: block; margin-bottom: 0.5rem; font-size: 1.125rem; line-height: 1.4; letter-spacing: 0; color: #c1ccdc; }
+.infoSection { margin-top: 2.75rem; }
+.info .infoSection h2 { margin: 0 0 0.75rem; font-size: 1.5rem; scroll-margin-top: 1rem; }
+.infoSection p { margin: 0; max-width: 60ch; }
+.infoPhoto, .band { display: block; width: 100%; height: 220px; object-fit: cover; object-position: center 72%; border-radius: 4px; background: #19283c; }
+.infoPhoto { margin-bottom: 0.85rem; }
+.infoPhoto[data-photo='day'] { object-position: center 60%; }
+.band { margin-top: 1.75rem; }
+.info .three { display: grid; gap: 0.75rem; margin: 1.75rem 0 0; padding: 0; list-style: none; counter-reset: three; }
+.three li { display: flex; align-items: center; gap: 0.85rem; font-size: 1.125rem; font-weight: 600; line-height: 1.4; counter-increment: three; }
+.three li::before {
+  content: counter(three); flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  border-radius: 50%; background: #ffc904; color: #171a20; font-weight: 700;
+}
+.info .price { margin: 2.75rem 0 0; font-weight: 600; }
+.info .button, .info .ghost { display: flex; width: 100%; box-sizing: border-box; min-height: 48px; }
+.info > .button, .info article .button { margin-top: 2.5rem; }
+.info > .price + .button { margin-top: 0.85rem; }
+@media (min-width: 720px) {
+  .info .button, .info .ghost { max-width: 22.5rem; }
+  .three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+  .infoPhoto { height: 260px; margin: 0; }
+  .band { height: 260px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 2.5rem; }
+  .pair .infoPhoto { grid-area: 1 / 1 / 5 / 2; }
+  .pair h2 { grid-area: 2 / 2; }
+  .pair p { grid-area: 3 / 2; }
+  /* N-132: the headline keeps to one line every time. */
+  .intro h1, .intro h2 { max-width: none; }
+}
 
 .termsLink { display: inline-flex; align-items: center; min-height: 44px; }
 .joinBody { align-content: start; }
@@ -398,7 +427,7 @@
 .belts li { display: grid; gap: 12px; }
 .belts span {
   position: relative;
-  height: clamp(32px, 4vw, 48px);
+  height: clamp(44px, 5vw, 64px);
   border: 1px solid #ffffff50;
   border-radius: 4px;
   background-image: linear-gradient(#ffffff15, transparent 45%, #0002);
@@ -421,11 +450,63 @@
   box-shadow: 2px 1px 4px #0004;
 }
 .scene > .belts {
-  width: min(90%, 52rem);
-  align-self: center;
+  width: min(92%, 75rem);
   justify-self: center;
-  margin: 2.5rem 0;
+  margin: 3rem 0 2rem;
 }
+/* N-133: the belts have no picture behind them, so their scene is as tall as what's in it, not the whole screen. */
+.beltScene { grid-template-rows: auto auto auto; align-content: center; min-height: 0; padding-block: clamp(1rem, 6vw, 4rem); }
+.scene.beltScene { contain-intrinsic-block-size: auto 40rem; }
+/* P-05: each sentence on one line. */
+.dayScene .intro p { max-width: 38ch; }
+/* P-05: on a phone the moon is out of the picture, rather than cut by the edge and by the card. */
+@media (max-width: 719px) { .dayScene .art img { transform: scale(1.16); } }
+.day {
+  align-self: center; justify-self: center; display: flex; align-items: center; gap: 1.25rem; box-sizing: border-box;
+  width: min(100% - 2rem, 27rem); margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #ffffff30; border-radius: 14px;
+  background: #0d1a2e; text-align: left;
+}
+.ring { position: relative; flex: none; display: grid; place-items: center; width: clamp(92px, 28vw, 136px); aspect-ratio: 1; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: #ffffff25; stroke-width: 9; }
+.ring .ringDone { stroke: #ffc904; stroke-linecap: round; }
+.ring strong { font-size: 1.5rem; }
+.day ul { flex: 1; min-width: 0; display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.day li { display: flex; align-items: center; gap: 0.7rem; line-height: 1.25; }
+.day li svg { flex: none; fill: none; stroke: #ffffff80; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.day .ticked svg { stroke: #ffc904; }
+.day small { display: block; font-size: 0.8125rem; color: #c1ccdc; }
 @media (max-width: 719px) {
-  .belts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 28px; }
+  .belts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
+/* N-133: on a tablet the belts are three to a row, and the sample day is drawn larger where the screen is tall enough. */
+@media (min-width: 720px) and (min-height: 760px) {
+  .day { width: min(100% - 2rem, 38rem); gap: 2.5rem; padding: 2rem 2.25rem; font-size: 1.1875rem; }
+  .day ul { gap: 0.9rem; }
+  .day small { font-size: 0.9375rem; }
+  .ring { width: 200px; }
+  .ring strong { font-size: 2.25rem; }
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  .scene > .belts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; }
+  .scene > .belts span { height: 72px; }
+}
+
+/* The rules' numbered steps. */
+.steps { display: grid; gap: 0.75rem; margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+.steps li { padding-left: 0.25rem; }
+
+/* N-137: the whole skyline, in its own band above the footer. */
+.skyline {
+  display: block; width: 100%; height: clamp(170px, 24vw, 300px); object-fit: cover; object-position: center 88%;
+  -webkit-mask-image: linear-gradient(transparent, #000 45%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 45%, #000 88%, transparent);
+}
+
+/* N-141: a code to check. */
+.check { display: grid; gap: 0.5rem; max-width: 22.5rem; margin-top: 1.75rem; }
+.check label { font-weight: 600; }
+.check input {
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.65rem 0.85rem; border: 1px solid #ffffff90; border-radius: var(--radius-button);
+  background: #16213b; color: white; font: inherit; font-size: max(1rem, 16px); text-transform: uppercase;
+}
+.stack { display: grid; gap: 0.75rem; margin-top: 1.75rem; }

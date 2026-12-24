@@ -44,6 +44,9 @@ export const COIN_RULES: ReadonlyArray<{ what: string; coins: number }> = [
   { what: 'A perfect day', coins: 3 },
   { what: 'Your buddy has a perfect day', coins: 1 },
 ];
+
+/** N-84: where the group has invites on, a friend's first payment pays her (private.friend_reward(), 50). */
+export const INVITE_RULE = { what: 'A friend you invite joins and pays', coins: 50 } as const;
 export const beltName = (rank: number) => BELTS[rank]?.name ?? 'White';
 
 /** Why she can't have this one now, in her words; null when she can. The database's order, so both say the same. */

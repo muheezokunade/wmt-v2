@@ -1,12 +1,30 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, LoadError, skyEnd } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, LoadError, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
 import { yearGoalsCard } from '../../lib/shareCard';
 import { MAX_YEAR_GOALS, saveYearGoals, useYearGoals, yearGoalsKey, type YearGoal } from '../../lib/shareCards';
 import s from './Goals.module.css';
+
+/** Goal-Setting Night 2027 ends at 9:30pm WAT on 30 December; after that nothing asks members to come. */
+const nightAhead = (year: number) => year === 2027 && Date.now() < Date.parse('2026-12-30T20:30:00Z');
+const Night = () => <Link to="/goal-setting-night" className={s.inlineLink}>Goal-Setting Night, Wed 30 Dec</Link>;
+
+/** The Year tab while writing year goals here is off (N-39): what the year's goals are, and something to do next. */
+export function YearAhead({ year }: { year: number }) {
+  return (
+    <>
+      <div data-sky-end="" ref={skyEnd}>
+        <h2 className={s.yearTitle}>My {year} goals</h2>
+        <p className={s.yearNote}>{nightAhead(year) ? <>We set them together at <Night />.</> : 'Each month’s goals move your year forward.'}</p>
+      </div>
+      <div className={s.yearNext}><ButtonLink to="/goals" block variant="secondary">See this month&apos;s goals</ButtonLink></div>
+    </>
+  );
+}
 
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
@@ -21,11 +39,14 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   const saved = query.data;
 
   // Only the title sits over the sky: the photo grows with what's on it, and a long form would stretch the skyline.
-  const screen = (content: ReactNode) => (
+  const screen = (content: ReactNode, help = false) => (
     <>
       <div data-sky-end="" ref={skyEnd}>
         <h2 className={s.yearTitle}>My {year} goals</h2>
-        <p className={s.yearNote}>Up to five. Only you see them.</p>
+        {help ? (
+          <FieldHelp label={<p className={s.yearNote}>Up to five. Only you see them.</p>} about={`Your ${year} goals`}
+            help={`Write up to five goals for ${year}, and pick the part of your life each one is for: Faith, Health, Learning or Work. They aren't scored and don't change Today. Only you see them, unless you share their card. Clear a goal to remove it.`} />
+        ) : <p className={s.yearNote}>Up to five. Only you see them.</p>}
       </div>
       {content}
     </>
@@ -75,13 +96,14 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
           <Button variant="secondary" block disabled={busy} onClick={() => { setDraft(null); setError(''); }}>Cancel</Button>
         </div>
       </form>,
+      true,
     );
   }
 
   if (!saved.length) {
     return screen(
       <>
-        <p className={s.empty}>What do you want {year} to be? Write your goals at Goal-Setting Night, or now.</p>
+        <p className={`${s.empty} ${s.yearStart}`}>What do you want {year} to be? {nightAhead(year) ? <>Write your goals at <Night />, or now.</> : 'Write your goals now. You can change them later.'}</p>
         <Button block onClick={() => setDraft([{ title: '', pillar: 'faith' }])}>Write my {year} goals</Button>
       </>,
     );

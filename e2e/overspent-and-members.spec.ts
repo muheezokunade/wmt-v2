@@ -35,7 +35,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/money');
     await page.getByRole('combobox', { name: 'Month' }).selectOption('2026-10-01');
     await expect(page.getByText('−₦125,000')).toBeVisible();
-    await expect(page.getByText('October 2026 · overspent')).toBeVisible();
+    await expect(page.getByText('Overspent', { exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await check(page, project, `money-overspent-${look}`);
 

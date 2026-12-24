@@ -56,7 +56,7 @@ describe('OVERDUE-UX: the card names the item and its due time', () => {
   it('the fee while payments are switched off: says so, and no button that does nothing', () => {
     const card = overdueCard([fee()], tz, false);
     expect(card?.action).toBeNull();
-    expect(card?.text).toBe("Membership fee: your grace ended on Tue 15 Dec. Ticking is paused, and payments aren't switched on in the app yet, so it can't be paid here. Ask your Space's admin.");
+    expect(card?.text).toBe("Membership fee: your grace ended on Tue 15 Dec. Ticking is paused, and payments aren't switched on in the app yet, so it can't be paid here. Ask your group's admin.");
   });
 
   it('nothing overdue: no card', () => {

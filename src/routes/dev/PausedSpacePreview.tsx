@@ -8,6 +8,7 @@ export function Component() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(['why-paused', 'dev-1'], 'Checking a report');
+    qc.setQueryData(['who-runs', 'dev-1'], 'Aisha');
     return qc;
   });
   return (

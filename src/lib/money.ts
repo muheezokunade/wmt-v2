@@ -29,7 +29,14 @@ export function naira(kobo: string | bigint | number) {
 
 export function koboInput(kobo: string | bigint | number | null | undefined) {
   if (kobo == null) return '';
-  return (BigInt(kobo) / 100n).toString() + '.' + String(BigInt(kobo) % 100n).padStart(2, '0');
+  return naira(kobo).replace('₦', '');
+}
+
+/** "1250000" as "1,250,000". Anything that isn't an amount yet is left as it was typed. */
+export function groupNaira(typed: string) {
+  const [, whole, fraction = ''] = /^([\d,]+)(\.\d*)?$/.exec(typed.replace(/[₦\s]/g, '')) ?? [];
+  const digits = whole?.replaceAll(',', '').replace(/^0+(?=\d)/, '');
+  return digits ? digits.replace(/\B(?=(\d{3})+$)/g, ',') + fraction : typed;
 }
 
 export function parseNaira(value: string): bigint | null {
@@ -43,12 +50,27 @@ const utc = (date: string) => new Date(date + 'T00:00:00Z');
 export const labelMoneyMonth = (date: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(date));
 export const labelMoneyDate = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(utc(date));
 export const moneyField = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
+/** A field that can't be saved as it is: the form says which one, marks it and goes to it. */
+export class FieldProblem extends Error {
+  readonly field: string;
+  constructor(field: string, message: string) {
+    super(message);
+    this.field = field;
+  }
+}
 export function requiredKobo(data: FormData, name: string, allowZero = false) {
-  const parsed = parseNaira(moneyField(data, name));
-  if (parsed === null || (!allowZero && parsed === 0n)) throw new Error('Enter a valid amount in naira and kobo.');
+  // Typed into the middle of a number, the commas can be out of place until the field is left: "5100,000".
+  const parsed = parseNaira(groupNaira(moneyField(data, name)));
+  if (parsed === null || (!allowZero && parsed === 0n)) throw new FieldProblem(name, 'Enter an amount in naira, like 5,000.');
   return parsed.toString();
 }
 export const optionalKobo = (data: FormData, name: string) => moneyField(data, name) ? requiredKobo(data, name, true) : null;
+
+/** The month's category limits. Nothing deletes one, so one set to ₦0 is one they removed. `total` is null with none. */
+export function categoryLimits(money: Pick<Money, 'budget_items'>) {
+  const items = money.budget_items.filter((item) => item.amount_kobo > 0);
+  return { items, total: items.length ? items.reduce((sum, item) => sum + BigInt(item.amount_kobo), 0n) : null };
+}
 
 export const ZAKAT_SOURCE = 'https://nzf.org.uk/wp-content/uploads/2020/04/NZF_Understanding-Calculating-Zakat_Guide.pdf#page=4';
 export const NISAB = { gold: { grams: '87.48', hundredths: 8748n }, silver: { grams: '612.36', hundredths: 61236n } };

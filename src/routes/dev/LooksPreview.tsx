@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
@@ -8,17 +8,18 @@ import { graceKey, type Grace } from '../../lib/grace';
 import { seedPauseRequests } from './pauseRequestsSample';
 import type { Course } from '../../lib/learn';
 import { missedDonationsKey, type DonationData } from '../../lib/missedDonations';
-import type { MissItem } from '../../lib/missed';
+import { missItemsKey, type MissItem } from '../../lib/missed';
 import { moveKey, moveOpenKey } from '../../lib/move';
 import type { Money } from '../../lib/money';
-import { familyConsentKey, onboardingKey, type Onboarding } from '../../lib/onboarding';
+import { familyConsentKey, onboardingKey, spaceRulesKey, type Onboarding, type SpaceRules } from '../../lib/onboarding';
 import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace } from '../auth/Gate';
+import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace } from '../auth/Gate';
+import { NoSpace } from '../auth/NoSpace';
 import { AuthScreen } from '../auth/AuthScreen';
-import { ReconciliationReport } from '../admin/Payments';
+import { SortOut } from '../admin/Payments';
 import { MoveMe } from '../you/MoveMe';
 import { ReportProblem } from '../you/ReportProblem';
 import you from '../you/You.module.css';
@@ -73,6 +74,8 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   qc.setQueryData(['inbox-unread', USER.id], 0);
   if (state === 'loading' || state === 'error') return;
 
+  qc.setQueryData(spaceRulesKey(SPACE_ID), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
+  qc.setQueryData(['rules-accepted', SPACE_ID, USER.id], new Date().toISOString()); // RULES-FIRST
   qc.setQueryData(onboardingKey(SPACE_ID, USER.id), {
     step: 1, focus: empty ? [] : ['deen', 'health'], blockers: [], completed_at: null, from_old_app: params.has('old'),
   } satisfies Onboarding);
@@ -87,15 +90,26 @@ function seed(qc: QueryClient, params: URLSearchParams) {
 
   qc.setQueryData(graceKey(SPACE_ID), {
     leave: { this_month: empty ? 0 : 2, next_month: 1 },
-    bookedLeave: empty ? [] : [{ day: date(4) }],
+    bookedLeave: empty || params.has('paused') ? [] : [{ day: date(4) }],
     pause: params.has('paused') ? { start_day: date(3), end_day: date(17) } : null,
     support: empty ? null : { mentor: name },
     recent: empty ? [] : [
       { day: date(-2), status: 'missed' }, { day: date(-6), status: 'pardoned' }, { day: date(-9), status: 'leave' },
     ],
     pardonable: empty ? [] : [{ member_id: 'h', first_name: name, day: date(-2) }],
-    toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: true }],
+    toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: params.has('vote') ? null : true }],
   } satisfies Grace);
+  qc.setQueryData(spaceRulesKey(SPACE_ID), {
+    standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
+    pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+  } satisfies SpaceRules);
+
+  // ?coins: enough coins to pay for a missed day's donation.
+  // ?owed: a donation still open, so coins can pay for it.
+  qc.setQueryData(missItemsKey(SPACE_ID, USER.id), params.has('owed') ? [{
+    id: 'open', space_id: SPACE_ID, owner_id: USER.id, member_id: USER.id, day: date(-1), kind: 'donation', due_at: iso(2), min_seconds: null,
+    amount_kobo: 500_000, status: 'open', note: null, submitted_at: null, member: { first_name: 'Amina', gender: 'sister' },
+  } satisfies MissItem] : []);
 
   // PAUSE-REQUEST: her requests and her actions for the request form (?state=empty: none).
   seedPauseRequests(qc, SPACE_ID, USER.id, empty ? new URLSearchParams('none') : params);
@@ -109,7 +123,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
       task('t1', long ? LONG_TEXT : "Read 2 pages of Qur'an"), task('t2', 'Morning adhkar'), task('t3', 'Walk 6,000 steps'),
       task('t4', 'One Python lesson'),
     ],
-    result: null, yesterday: null, stats: { coins: 46, xp: 420, streak: 3, best_streak: 9 }, week: { on_track: 2, closed: 3 },
+    result: null, yesterday: null, stats: { coins: params.has('coins') ? 120 : 46, xp: 420, streak: 3, best_streak: 9 }, week: { on_track: 2, closed: 3 },
     family: null, has_goals: true, plan_month: null, bonus: [],
   } satisfies MyDay);
 
@@ -222,12 +236,13 @@ function seed(qc: QueryClient, params: URLSearchParams) {
 
 function AuthStates() {
   const { state } = useParams();
-  if (state === 'no-space') return <NoSpace />;
+  // #750 review: ?place shows the "save your place first" step, naming the signed-in email.
+  if (state === 'no-space') return <NoSpace failed={new URLSearchParams(window.location.search).has('place') ? 'place_needed' : null} />;
   if (state === 'not-this-space') return <NotThisSpace elsewhere />;
   if (state === 'deleting') return <AccountDeleting />;
   if (state === 'not-configured') return <NotConfigured />;
   if (state === 'load-failed') return <LoadFailed onRetry={() => undefined} />;
-  if (state === 'joining') return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your Space." />;
+  if (state === 'joining') return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your group." />;
   return <NotConfigured />;
 }
 
@@ -243,10 +258,10 @@ const RECONCILIATION = {
   run_at: iso(0), ok: false, paystack_count: 12, wmt_count: 11, missing_in_wmt: [line('sample-reference-one')], missing_in_paystack: [],
   amount_mismatch: [{ reference: 'sample-reference-two', paystack_kobo: 500_000, wmt_kobo: 450_000 }],
   status_mismatch: [{ reference: 'sample-reference-three', paystack_status: 'success', wmt_status: 'pending' }],
-} as unknown as Parameters<typeof ReconciliationReport>[0]['report'];
+} as unknown as Parameters<typeof SortOut>[0]['report'];
 
 function PaymentsCheck() {
-  return <ReconciliationReport report={new URLSearchParams(window.location.search).get('state') === 'empty' ? null : RECONCILIATION} />;
+  return <div style={{ padding: '0 var(--page-x)' }}><SortOut report={new URLSearchParams(window.location.search).get('state') === 'empty' ? null : RECONCILIATION} /></div>;
 }
 
 export function Component() {
@@ -278,12 +293,15 @@ export function Component() {
   );
 }
 
+/** The app's own column (AppShell.module.css), so these screens show as wide as a member sees them. */
+const Column = ({ children }: { children: ReactNode }) => <div style={{ maxWidth: 600, margin: '0 auto' }}>{children}</div>;
+
 function Screens() {
   return (
     <Routes>
-      <Route path="grace" element={<GraceScreen />} />
-      <Route path="comeback" element={<Comeback />} />
-      <Route path="pause" element={<Pause />} />
+      <Route path="grace" element={<Column><GraceScreen /></Column>} />
+      <Route path="comeback" element={<Column><Comeback /></Column>} />
+      <Route path="pause" element={<Column><Pause /></Column>} />
       <Route path="certificates" element={<Certificates />} />
       <Route path="certificates/:id" element={<CertificateScreen />} />
       <Route path="problems" element={<Problems />} />

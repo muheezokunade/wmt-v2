@@ -78,6 +78,28 @@ export async function reviewItem(itemId: string, accept: boolean, note?: string)
   if (error) throw new Error(error.message);
 }
 
+/** CLEAR-OWED: everything one missed day still asks for, sent or not, except the admin's own. */
+export async function clearMissedDay(spaceId: string, memberId: string, day: string): Promise<{ cleared: number; kept_own: number }> {
+  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day });
+  if (error) throw new Error(error.message);
+  return data as { cleared: number; kept_own: number };
+}
+
+/** What Clear would settle: not sent yet, or sent and waiting for an admin. Nobody clears their own. */
+export function clearable(items: QueueItem[], memberId: string, day: string, userId: string | null): QueueItem[] {
+  return items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted') && !isOwnItem(i, userId));
+}
+
+export function clearErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  if (message.includes('nothing_owed')) return 'Nothing is owed for that day any more. Close this and look again.';
+  if (message.includes('own_item')) return 'What’s left for that day is yours. Another admin clears it.';
+  if (message.includes('not_allowed')) return 'Only the group’s owner and admins can do that.';
+  if (message.includes('space_paused')) return 'This group is paused, so nothing can change until it’s back.';
+  if (/network|fetch|timeout/i.test(message)) return 'No connection. Check your internet and try again.';
+  return 'Something went wrong. Please try again.';
+}
+
 /**
  * QA-1i (#27, 19 Dec): what an admin reads when Confirm or Ask again is refused, in place of
  * "Something went wrong". review_miss_item refuses an admin's own item (not_allowed): nobody confirms

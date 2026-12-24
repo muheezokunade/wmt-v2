@@ -48,7 +48,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     // A member sees six videos, no admin ones.
     await page.goto('/dev/you/how-to?member');
-    const list = page.getByRole('list', { name: 'How-to videos' });
+    const list = page.getByRole('list', { name: 'How-to videos', exact: true });
     await expect(list.getByRole('listitem')).toHaveCount(6);
     await expect(list.getByRole('button', { name: /Admin:/ })).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `howto-list-${look}`, 'How-to videos');
@@ -68,9 +68,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // An admin sees all eight, and the admin tools on You start with the two admin videos.
+    // An admin sees all eight, the two admin ones last under "For admins" (P-42), and the admin tools on You start
+    // with the two admin videos.
     await page.goto('/dev/you/how-to?admin');
-    await expect(page.getByRole('list', { name: 'How-to videos' }).getByRole('listitem')).toHaveCount(8);
+    await expect(page.getByRole('list', { name: 'How-to videos', exact: true }).getByRole('listitem')).toHaveCount(6);
+    await expect(page.getByRole('list', { name: 'How-to videos for admins' }).getByRole('listitem')).toHaveCount(2);
     await page.goto('/dev/you?admin');
     await page.getByRole('button', { name: 'Watch: managing members (37s)' }).click();
     await expectPlayer(page, 'Admin: managing members', '08-admin-members');
@@ -79,7 +81,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: /Watch: managing members/ })).toHaveCount(0);
 
     // A contextual link: the missed-day card opens "Missed a day".
-    await page.goto('/dev/today?missed&at=12:00');
+    await page.goto('/dev/today?overdue&at=12:00');
     await page.getByRole('button', { name: /^Watch how \(43s\)$/ }).first().click();
     await expectPlayer(page, 'Missed a day', '04-missed-a-day');
     await page.getByRole('dialog', { name: 'Missed a day' }).getByRole('button', { name: 'Close' }).click();

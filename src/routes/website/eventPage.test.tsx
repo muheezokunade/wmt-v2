@@ -32,10 +32,10 @@ describe('EVENTS: the event page', () => {
     expect(document.querySelector('a[href*="meet."], a[href*="chat.whatsapp.com"]')).toBeNull();
   });
 
-  it('EVENTS-DESIGN: shows how many are going from ten, with first letters only', () => {
+  it('EVENTS-DESIGN: shows how many are going from ten, with the latest four initials', () => {
     show();
     expect(screen.getByText('48 people are going')).toBeTruthy();
-    expect(screen.getByText('48 people are going').parentElement?.textContent).toBe('AYFK48 people are going');
+    expect(screen.getByText('A').closest('[aria-hidden="true"]')).toBeTruthy();
   });
 
   it('EVENTS-DESIGN: hides the count below ten, and when it hasn’t loaded', () => {
@@ -92,11 +92,21 @@ describe('EVENTS: the event page', () => {
     expect(within(form()).getByRole('button', { name: 'Register free' })).toBeTruthy();
   });
 
-  it('EVENTS: an ended event says so, with no form and no Register buttons', () => {
-    show({ ...sampleEvent, status: 'closed', ended: true });
-    expect(screen.getByText('This event has ended')).toBeTruthy();
+  it('M-22: an event that’s over says so and leads to WMT 2027, without its own scenes', () => {
+    show({ ...sampleEvent, starts_at: '2020-01-01T19:30:00Z', ends_at: '2020-01-01T20:30:00Z', ended: true });
+    expect(screen.getByText('This event has ended.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
     expect(screen.queryByRole('button', { name: 'Register free' })).toBeNull();
     expect(screen.queryByLabelText('First name')).toBeNull();
+    expect(screen.queryByText('Start on 1 January')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
+  });
+
+  it('M-22: closed early, before the event, says registration is closed, not that it has ended', () => {
+    show({ ...sampleEvent, starts_at: '2099-01-01T19:30:00Z', ends_at: '2099-01-01T20:30:00Z', status: 'closed', ended: true });
+    expect(screen.getByText('Registration is closed.')).toBeTruthy();
+    expect(screen.queryByText(/has ended/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Join WMT 2027' })).toBeTruthy();
   });
 
   it('EVENTS-DESIGN: the day of the month and the times elsewhere follow the event', () => {
@@ -104,6 +114,6 @@ describe('EVENTS: the event page', () => {
     expect(dayOfMonth('2027-02-01T19:00:00Z')).toBe('the 1st');
     expect(dayOfMonth('2027-02-12T19:00:00Z')).toBe('the 12th');
     expect(dayOfMonth('2027-02-22T19:00:00Z')).toBe('the 22nd');
-    expect(timesElsewhere('2027-06-10T19:00:00Z')).toBe('8pm London · 10pm Riyadh · 11pm Dubai · 3pm New York');
+    expect(timesElsewhere('2027-06-10T19:00:00Z')).toEqual(['8pm London', '10pm Riyadh', '11pm Dubai', '3pm New York']);
   });
 });

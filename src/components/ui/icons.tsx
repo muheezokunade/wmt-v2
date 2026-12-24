@@ -75,3 +75,24 @@ export const PlayIcon = (p: IconProps) => (
     <path d="M7 4v16l13-8z" />
   </svg>
 );
+
+export const SaveIcon = (p: IconProps) => (
+  <svg {...base(p)} strokeWidth={1.8}>
+    <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z" />
+  </svg>
+);
+
+export const PhotoIcon = (p: IconProps) => (
+  <svg {...base(p)} strokeWidth={1.75}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-8 8" />
+  </svg>
+);
+
+export const MicIcon = (p: IconProps) => (
+  <svg {...base(p)} strokeWidth={1.75}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+);

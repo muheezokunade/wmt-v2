@@ -14,13 +14,13 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="For the new WMT app. Last updated 1 December 2026."
+      meta="Last updated 22 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
         You must be 18 or over, give accurate account information, keep access to your email or Google account secure, and
-        complete the first 10 days set-up, including the covenant. We record when you accept the covenant and which version of
-        the rulebook you accepted.
+        complete the first 10 days set-up, including the commitment, where you agree to{' '}
+        <Link to="/rules">our rules</Link>. We record when you agreed and which version of the rules you agreed to.
       </p>
 
       <h2>Accountability commitments</h2>
@@ -29,7 +29,8 @@ export function Component() {
         measurable commitments and recording them truthfully. The main rules for the WMT community are:
       </p>
       <ul>
-        <li>A day counts when you complete 80% or more of that day's tasks by 11pm in your own time zone. Missing a non-negotiable task makes it a missed day.</li>
+        <li>Your days start counting the day after you accept the rules. If you were already a WMT member before 2027, your days count as before.</li>
+        <li>A day counts when you complete your group's daily standard (80% for WMT) of that day's tasks by its closing time (11pm for WMT, in your own time zone). Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
         <li>
           After a missed day, three things are due: a reflection voice note of at least 5 minutes by 9am the next morning, a
           2-minute voice note from your buddy by 9am, and a ₦5,000 donation to a charity of your choice, with proof, by 11pm on
@@ -37,7 +38,11 @@ export function Component() {
         </li>
         <li>You can clear your own voice note with 100 coins, or the donation with 50 coins. A buddy's voice note can't be cleared with coins.</li>
         <li>While anything is overdue, you can't tick tasks.</li>
-        <li>Leave, buddy pardons, comeback mode and support plans work as described in the rulebook.</li>
+        <li>
+          <Link to="/rules">Our rules</Link> explain leave (days off you book ahead) and pardons (your buddy asks for a missed day
+          to be forgiven). Comeback mode puts up to 3 actions first for 3 days; everything else still counts. A support plan pairs you
+          with a mentor.
+        </li>
       </ul>
       <p>
         Streaks, XP, belts, coins, missed-day items, buddy duties, pardons, leave and membership follow the rules in force for
@@ -45,7 +50,7 @@ export function Component() {
         cannot be bought or exchanged for money.
       </p>
 
-      <h2>Your Buddy Family</h2>
+      <h2>Your family</h2>
       <p>
         You'll be part of a family of ten. Your family can see your goals, daily tasks, day results, streak and status, as the{' '}
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.

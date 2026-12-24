@@ -55,9 +55,10 @@ describe('weekly review helpers (G-WR)', () => {
 });
 
 describe('Weekly review on Goals (G-WR)', () => {
-  it('shows nothing while the Space has it switched off, and keeps the month review link', async () => {
+  it('shows nothing while the Space has it switched off, and says when the month review opens (N-38)', async () => {
     goalsTab({ enabled: false });
-    expect(await screen.findByRole('link', { name: 'Review March' })).toBeTruthy();
+    expect(await screen.findByText('Your March review opens Mon 29 Mar.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Review March' })).toBeNull();
     expect(screen.queryByText('Weekly review · Sunday')).toBeNull();
   });
   it('on Sunday, offers the review; the month review waits for the month\'s last 3 days', async () => {
@@ -94,6 +95,9 @@ describe('Weekly review page (G-WR)', () => {
     expect(screen.getByText(/^Only you can see this\./)).toBeTruthy();
     expect(screen.getByText('5 of 6 days · 83%')).toBeTruthy();
     expect(screen.getByText('Aim was 3 days: 2 done')).toBeTruthy();
+    // WHATS-THIS (Dec-35): the aims and the question each have their short explainer.
+    expect(screen.getByRole('button', { name: 'About Keep it or set an aim' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'About What will you do differently next week?' })).toBeTruthy();
     const walk = screen.getByRole('radiogroup', { name: 'Next week, Walk' });
     await user.click(within(walk).getByRole('radio', { name: 'Set an aim' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Days to aim for next week, Walk' }), '4');
@@ -116,10 +120,11 @@ describe('Weekly review page (G-WR)', () => {
     expect(await screen.findByText(/Your weekly review opens on Sunday/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save my review' })).toBeNull();
   });
-  it('says it isn\'t on when the Space has it off', async () => {
+  it('M-31: when it\'s off, says it isn\'t open yet and goes back to Goals', async () => {
     const view = renderApp('/goals/week');
     view.queryClient.setQueryData(KEY, { enabled: false });
-    expect(await screen.findByText(/isn.t on in this Space yet/)).toBeTruthy();
+    expect(await screen.findByText(/^The weekly review isn.t open yet\.$/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Goals' }).getAttribute('href')).toBe('/goals');
   });
 });
 

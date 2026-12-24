@@ -64,6 +64,24 @@ for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP]
   });
 }
 
+// LAUNCH-NIGHT (#27, 22 Dec): on a slow phone the Join page's own stylesheet (one the app asks for after the page's own)
+// was still on its way at 5 seconds. "Still opening…" swapped it out, the app waited for it for ever, and the page never
+// opened. Now only the page's own stylesheets are swapped, and the page opens once its stylesheet is in.
+test('BOOT-RECOVERY: a stylesheet the app asked for later, slow past 5 seconds, still lets the page open', async ({ page }) => {
+  await ready(page);
+  let held = 0;
+  await page.route(/\/assets\/(?!index-)[^/]+\.css$/, async (route) => {
+    held += 1;
+    await new Promise((done) => setTimeout(done, 7_000));
+    await route.continue();
+  });
+  await page.goto('/signin', { waitUntil: 'commit' });
+  await expect(notice(page)).toContainText('Still opening', { timeout: 6_000 });
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(notice(page)).toBeHidden();
+  expect(held).toBeGreaterThan(0);
+});
+
 test('BOOT-RECOVERY: offline, it says so and waits for the connection instead of reloading', async ({ page, context }) => {
   const opened = await ready(page);
   // The page is here, its app is not, and the connection has gone.

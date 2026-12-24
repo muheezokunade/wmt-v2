@@ -9,6 +9,6 @@ Made by the Reviewer from real app screens (sample members only, no real data), 
 | 03-goals | Setting goals | 43.0 | everyone |
 | 04-missed-a-day | Missed a day | 42.5 | everyone |
 | 05-i-slept-off | I slept off | 40.2 | everyone |
-| 06-buddy-family | Buddy Family and Community | 45.0 | everyone |
+| 06-buddy-family | Family and Community | 45.0 | everyone |
 | 07-admin-daily-round | Admin: the daily round | 46.8 | admins |
 | 08-admin-members | Admin: managing members | 36.8 | admins |

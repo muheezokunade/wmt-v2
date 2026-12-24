@@ -14,6 +14,10 @@
   background-image: image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x);
   animation: settle 9s ease-out both;
 }
+/* A wide screen at 1x would stretch the 480 px picture to three times its size (N-136). */
+@media (min-width: 760px) {
+  .photo { background-image: url('/img/sign-in-2x.webp'); }
+}
 @keyframes settle {
   from { transform: scale(1.06); }
   to { transform: scale(1); }
@@ -66,6 +70,14 @@
   line-height: 1.5rem;
   color: var(--on-photo-muted);
 }
+/* #750: an email address on its own line; a very long one wraps rather than running off a 390 screen. */
+.address {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 600;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
 .spacer {
   flex: 1;
   min-height: 24px;
@@ -99,6 +111,9 @@
   text-decoration: none;
   cursor: default;
 }
+
+/* A footer link nobody should be drawn to: Delete my account under a paused or closed group. */
+.footer a.quiet { color: var(--on-photo-muted); font-weight: 400; }
 
 /* Fields and buttons on the photo */
 .field {
@@ -300,6 +315,7 @@
   color: var(--ink);
   caret-color: var(--ink);
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .footer a.quiet { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or, .codeTip) { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .button, .codeInput, .paste, .otherEmail, .footer a, .footer button):focus-visible {
   outline-color: var(--ink);
@@ -349,4 +365,10 @@
   font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink);
+}
+/* On a wide window the sunset's brightest band sits right behind the form, too bright even for white words. */
+@media (min-aspect-ratio: 1/1) {
+  :global(html[data-look="dusk"]) .shade {
+    background: linear-gradient(180deg, transparent 70%, var(--look-base) 94%), linear-gradient(rgba(20,17,24,.28), rgba(20,17,24,.28)), var(--look-sky-fade);
+  }
 }

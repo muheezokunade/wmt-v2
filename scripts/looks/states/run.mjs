@@ -27,7 +27,7 @@ async function contrast(page) {
 
 async function state(area, name, pathname, { steps, ...options }, width) {
   const label = `${area}: ${name}`;
-  const onPurpose = changedOnPurpose('states', label);
+  const onPurpose = changedOnPurpose('states', label, undefined, undefined, width);
   const file = `${width}-${area}-${name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   const capture = async (origin, look, read) => {
     const { ctx, page, errors } = await open(browser, { origin, pathname, look, width, ...options });
@@ -49,6 +49,7 @@ async function state(area, name, pathname, { steps, ...options }, width) {
     rows.push({ state: label, width, look: 'main', problems: ['could not reach this state: ' + error.message.split('\n')[0]] });
     return;
   }
+  let before = main.ink.read; // how much text there is to read; a Plain changed on purpose is the new measure
   for (const [look, origin, choice] of [['plain (off)', origins.off, 'dusk'], ['plain', origins.on, 'plain'], ['dawn', origins.on, 'dawn'], ['dusk', origins.on, 'dusk']]) {
     const problems = [];
     let read = 0;
@@ -69,7 +70,8 @@ async function state(area, name, pathname, { steps, ...options }, width) {
       // Read for contrast and width: Dawn and Dusk, and a Plain that's new.
       if (got.ink) {
         read = got.ink.read;
-        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(Math.round(read), Math.round(main.ink.read)));
+        if (plain) before = read;
+        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(Math.round(read), Math.round(before)));
         if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
       }
       for (const error of got.errors) if (!main.errors.includes(error)) problems.push('page error ' + error);

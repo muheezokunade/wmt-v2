@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, ButtonLink, ScreenSkeleton, SubHeader, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { graceKey } from '../../lib/grace';
@@ -28,19 +28,30 @@ export function Component() {
   const d = query.data;
   if (query.isPending) return <ScreenSkeleton label="Loading the day" />;
   if (!d) {
+    const failed = notLoaded(query) && sleptOffMessage(query.error) === sleptOffMessage(null);
     return (
       <>
-        <SubHeader title="I slept off" backTo="/today" />
+        <SubHeader title="I slept off" subline={name || undefined} backTo="/today" />
         <div className={s.body}>
           {/* A plain "no" from the server has its reason; anything else is a read that failed. */}
-          {notLoaded(query) && sleptOffMessage(query.error) === sleptOffMessage(null)
-            ? <LoadError what="that day" reads={[query]} />
-            : <p className={s.help}>{query.error ? sleptOffMessage(query.error) : "That day isn't open to tick."}</p>}
-          <div style={{ marginTop: 16 }}>
-            <ButtonLink variant="secondary" to="/today">
-              Back to Today
-            </ButtonLink>
-          </div>
+          {failed ? <LoadError what="that day" reads={[query]} /> : (
+            // M-28: a deliberate state that says which day, why it's closed, and where to go instead.
+            <div className={s.closedDay}>
+              <svg className={s.closedIcon} width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /><path d="m10 14 4 4M14 14l-4 4" />
+              </svg>
+              <h2 className={s.closedTitle}>{name ? `${name} isn’t open to tick` : 'That day isn’t open to tick'}</h2>
+              <p className={s.help}>
+                {query.error ? sleptOffMessage(query.error)
+                  : 'A day you reopen with “I slept off” stays open until the day closes that night, and for at least an hour. After that it’s closed, and it stays as it was worked out.'}
+              </p>
+              <p className={s.help}>Anything still owed for a missed day is on Today.</p>
+              <div className={s.closedActions}>
+                <ButtonLink to="/today">Back to Today</ButtonLink>
+                <Link className={s.closedLink} to="/you/grace">Leave and grace</Link>
+              </div>
+            </div>
+          )}
         </div>
       </>
     );
@@ -103,7 +114,7 @@ export function Component() {
               <span className={`${s.box} ${t.done ? s.boxOn : ''}`} aria-hidden="true" />
               <span className={s.rowText}>
                 <span className={s.rowTitle}>{t.title}</span>
-                {t.must && <span className={s.rowSub}>MUST</span>}
+                {t.must && <span className={s.rowSub}><Tag kind="must" /></span>}
               </span>
             </button>
           ))}

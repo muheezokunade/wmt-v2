@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { Medal3D } from '../../components/medal/Medal3D';
 import { MedalArt } from '../../components/medal/MedalArt';
@@ -7,7 +7,7 @@ import { FlatMedal, MedalPicture } from '../../components/medal/MedalPicture';
 import { Button, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { useMyCertificates } from '../../lib/certificates';
-import { medalCase, medalDay, medalLeft, medalsEnabled } from '../../lib/medals';
+import { medalCase, medalDay, medalProgress, medalsEnabled } from '../../lib/medals';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from './Medals.module.css';
@@ -50,13 +50,13 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
             )}
             {ahead.length > 0 && (
               <>
-                <h2 className={s.h2}>Still ahead</h2>
+                <h2 className={s.h2}>Still to earn</h2>
                 <ul className={s.grid}>
                   {ahead.map((m) => (
                     <li key={m.id} className={s.medal}>
                       {(() => { const art = artFor(m); return art ? <MedalArt art={art} locked /> : <FlatMedal medal={m} />; })()}
                       <span className={s.title}>{m.title}</span>
-                      <span className={s.line}>{medalLeft(m, stats) ?? m.how}</span>
+                      <span className={s.line}>{medalProgress(m, stats)}</span>
                     </li>
                   ))}
                 </ul>
@@ -70,7 +70,7 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
 }
 
 const Failed = ({ again, busy }: { again: () => void; busy: boolean }) => (
-  <div role="alert"><p>We couldn’t load your medals. Check your connection.</p><Button variant="secondary" disabled={busy} onClick={again}>Try again</Button></div>
+  <div role="alert"><p>We couldn’t load your medals. Check your connection and try again.</p><Button variant="secondary" disabled={busy} onClick={again}>Try again</Button></div>
 );
 
 /** /you/medals/:id (G-18): one medal, to turn over and read. */
@@ -101,7 +101,15 @@ export function One({ base = '/you/medals' }: { base?: string }) {
   );
 }
 
-/** While the medals are off, neither address shows anything to find. */
-const Off = () => (<><SubHeader title="Medals" backTo="/you" /><p className={s.body}>Medals aren’t here yet.</p></>);
-export const MedalsRoute = () => (medalsEnabled ? <Case /> : <Off />);
-export const MedalRoute = () => (medalsEnabled ? <One /> : <Off />);
+/**
+ * M-48, MEDALS-SWITCH: while the medal case is off (VITE_MEDALS), its addresses go to Medals and certificates, which
+ * shows the same medals (what's earned, and what's still to earn) and each certificate. A medal notification
+ * (its own server switch, `medals`) opens /you/medals/:id, which lands on that certificate, never an empty page.
+ */
+export function MedalsRoute() {
+  return medalsEnabled ? <Case /> : <Navigate to="/you/certificates" replace />;
+}
+export function MedalRoute() {
+  const { id } = useParams();
+  return medalsEnabled ? <One /> : <Navigate to={id ? `/you/certificates/${id}` : '/you/certificates'} replace />;
+}

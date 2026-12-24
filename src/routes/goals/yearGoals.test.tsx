@@ -27,10 +27,24 @@ const goal = (id: string, title: string, pillar: Goal['pillar'], target: number,
   ({ id, month, pillar, title, why: null, target_value: target, target_unit: unit, position: 0, dropped_from: null, actions: [] });
 
 describe('goals for the year (CARD-02)', () => {
-  it('says what it says today while the cards are off', async () => {
+  it('N-39: with writing them off, says what the year’s goals are and offers a next step', async () => {
     open('/goals/year', { on: false, worship_hidden: false });
-    expect(await screen.findByText(/Your year goals come from Goal-Setting Night/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: `My ${year} goals` })).toBeTruthy();
+    expect(screen.getByRole('link', { name: "See this month's goals" }).getAttribute('href')).toBe('/goals');
+    expect(screen.queryByText(/goals? this month$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Write my/ })).toBeNull();
+  });
+
+  it('N-39: names Goal-Setting Night until it has ended, and never after', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const [at, shown] of [['2026-12-30T20:29:00Z', true], ['2026-12-30T20:31:00Z', false]] as const) {
+      vi.setSystemTime(new Date(at));
+      renderApp('/goals/year').queryClient.setQueryData(cards.shareCardsKey(TEST_SPACE.id, TEST_USER.id), { on: false, worship_hidden: false });
+      expect(await screen.findByRole('heading', { name: 'My 2027 goals' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Goal-Setting Night, Wed 30 Dec' }) !== null).toBe(shown);
+      cleanup();
+    }
+    vi.useRealTimers();
   });
 
   it('plans next year from December', () => {
@@ -40,7 +54,12 @@ describe('goals for the year (CARD-02)', () => {
   it('writes up to five goals, saves them trimmed and without the empty ones, then shares them', async () => {
     const user = userEvent.setup();
     open('/goals/year', ON);
+    expect(screen.queryByRole('button', { name: `About Your ${year} goals` })).toBeNull();
     await user.click(await screen.findByRole('button', { name: `Write my ${year} goals` }));
+    // WHATS-THIS (Dec-35): while writing them, what they are and who sees them.
+    await user.click(screen.getByRole('button', { name: `About Your ${year} goals` }));
+    expect(screen.getByRole('dialog', { name: `Your ${year} goals` }).textContent).toMatch(/aren't scored and don't change Today\. Only you see them, unless you share their card\./);
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
     await user.type(screen.getByRole('textbox', { name: 'Goal 1' }), '  Finish the Qur’an twice ');
     for (let i = 0; i < 4; i += 1) await user.click(screen.getByRole('button', { name: 'Add another goal' }));
     expect(screen.queryByRole('button', { name: 'Add another goal' })).toBeNull();

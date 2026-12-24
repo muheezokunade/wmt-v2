@@ -20,7 +20,9 @@ describe('Report a problem (Dec-58)', () => {
     renderApp('/you/settings');
     await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
     const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
-    expect(within(sheet).getByText(/the screen you were on \(\/today\), the app version and the time/)).toBeTruthy();
+    expect(within(sheet).getByText(/the screen you were on \(Today\), the app version and the time/)).toBeTruthy();
+    // WHATS-THIS (Dec-35): the field has its short explainer.
+    expect(within(sheet).getByRole('button', { name: 'About What happened?' })).toBeTruthy();
     const send = within(sheet).getByRole('button', { name: 'Send report' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     await user.type(within(sheet).getByLabelText('What happened?'), 'Fajr did not stay ticked.');
@@ -51,7 +53,7 @@ describe('Admin → Problems (Dec-58)', () => {
 
   it('is for owners and admins only', async () => {
     renderApp('/admin/problems');
-    expect(await screen.findByText('Only the Space owner and admins can read problem reports.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can read problem reports.')).toBeTruthy();
   });
 
   it('lists what to look at, with the screen and version, and marks one handled', async () => {
@@ -62,12 +64,27 @@ describe('Admin → Problems (Dec-58)', () => {
       report({ id: 'p2', message: 'Old one', handled_at: '2027-03-02T08:00:00Z' }),
     ]);
     expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
-    expect(screen.getByText('Screen /today · Version abc1234')).toBeTruthy();
+    // N-118: the screen by its name; the path and build are for whoever fixes it.
+    expect(screen.getByText('On: Today')).toBeTruthy();
+    // N-119: the time as the other admin pages write it (9am in Lagos).
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Hafsa · Mon 1 Mar, 9:00am')).toBeTruthy();
+    // N-119: her name opens her in Members.
+    expect(screen.getByRole('link', { name: 'Hafsa' }).getAttribute('href')).toMatch(/^\/admin\/members\?member=/);
+    const details = screen.getByText('For whoever fixes it: page /today, app version abc1234').closest('details')!;
+    expect(details.open).toBe(false);
+    await user.click(within(details).getByText('Details'));
+    expect(details.open).toBe(true);
     expect(screen.queryByText('Old one')).toBeNull();
     expect(screen.getByRole('button', { name: 'To look at 1' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Mark handled' }));
     await waitFor(() => expect(problems.handleProblem).toHaveBeenCalledWith('p1', true));
     await user.click(screen.getByRole('button', { name: 'Handled' }));
     expect(await screen.findByText('Old one')).toBeTruthy();
+  });
+
+  it('N-119: with nothing to look at, says where members send them from', async () => {
+    const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), []);
+    expect(await screen.findByText('Nothing to look at. Members send these from Settings.')).toBeTruthy();
   });
 });

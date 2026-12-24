@@ -41,7 +41,7 @@ export type Order = {
 export type AdminOrder = Order & { id: string; buyer: Buyer | null; note: string | null };
 export type AdminProduct = Product & { shown: boolean };
 export type AdminStore = {
-  open: boolean; products: AdminProduct[]; orders: AdminOrder[];
+  open: boolean; products: AdminProduct[]; orders: AdminOrder[]; delivery: DeliveryOption[];
   /** Paid orders less refunds, newest quarter first. */
   contributed: { total_kobo: number; undecided: number; quarters: Array<{ quarter: string; sales_kobo: number; contributed_kobo: number }> };
 };
@@ -104,6 +104,9 @@ export const adminStoreKey = (spaceId: string) => ['admin-store', spaceId] as co
 
 // Working things out from the catalogue ---------------------------------------------------------------------------
 
+/** The buyer comes for it: an order keeps only its way's name, so its address-or-not is looked up. */
+export const isCollected = (order: { delivery_name: string }, delivery: DeliveryOption[]) => delivery.some((d) => d.name === order.delivery_name && !d.needs_address);
+
 export const isDropped = (product: Product, now = Date.now()) => !product.drop_at || Date.parse(product.drop_at) <= now;
 
 /** The items to pick a variant for: each of a bundle's, or the product itself. */
@@ -154,9 +157,22 @@ export function priceBag(bag: BagLine[], catalogue: Catalogue): { lines: PricedL
 
 /** What this sale gives to Educate an Orphan, in words. Until the share is set, only that there is one. */
 export function contributionLine({ basis, value }: Contribution): string {
-  if (value === null || value <= 0) return 'A defined portion of every purchase supports Educate an Orphan.';
+  if (value === null || value <= 0) return 'Part of every purchase supports Educate an Orphan.';
   if (basis === 'fixed') return `${naira(value)} from each one supports Educate an Orphan.`;
   return basis === 'revenue' ? `${value}% of the price supports Educate an Orphan.` : `${value}% of WMT’s profit on this supports Educate an Orphan.`;
+}
+/** N-146: the line at the top of the shop: the share, the range when they're all set the same way, or where to find it. */
+export function sharesLine(shares: Contribution[]): string {
+  const lines = new Set(shares.map(contributionLine));
+  if (lines.size === 1) return [...lines][0]!;
+  const any = contributionLine({ basis: 'revenue', value: null });
+  const values = shares.map((c) => c.value ?? 0);
+  if (!shares.length || values.some((v) => v <= 0)) return any;
+  const basis = shares[0]!.basis;
+  if (shares.some((c) => c.basis !== basis)) return `${any} Each product’s page says how much.`;
+  const [least, most] = [Math.min(...values), Math.max(...values)];
+  if (basis === 'fixed') return `From ${naira(least)} to ${naira(most)} from each one supports Educate an Orphan.`;
+  return `From ${least}% to ${most}% of ${basis === 'revenue' ? 'the price' : 'WMT’s profit on each one'} supports Educate an Orphan.`;
 }
 export const SEPARATE = 'WMT is the seller. Educate an Orphan is a separate organisation.';
 
@@ -170,7 +186,7 @@ export function dropText(at: string): string {
 
 const MESSAGES: Record<string, string> = {
   unavailable: 'Paying isn’t set up in this version of the store yet.',
-  network: 'We couldn’t reach the store. Check your connection. Nothing was charged.',
+  network: 'We couldn’t reach the store. Check your connection and try again. Nothing was charged.',
   sold_out: 'Something in your bag has just sold out. Nothing was charged.',
   not_dropped: 'Something in your bag isn’t out yet. Nothing was charged.',
   feature_paused: 'The store is closed at the moment. Nothing was charged.',

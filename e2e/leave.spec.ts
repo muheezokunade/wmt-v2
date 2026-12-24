@@ -14,7 +14,7 @@ test('leave: book a day ahead, then cancel it', async ({ page }, testInfo) => {
   await page.waitForLoadState('networkidle');
 
   // A day left over from an interrupted run is cancelled first.
-  const leftover = page.getByRole('button', { name: 'Cancel', exact: true });
+  const leftover = page.getByRole('button', { name: /^Cancel leave on / });
   while (await leftover.count()) {
     await leftover.first().click();
     await expect(page.getByRole('status')).toHaveText('Leave cancelled.');
@@ -25,15 +25,15 @@ test('leave: book a day ahead, then cancel it', async ({ page }, testInfo) => {
   // Three days from now on the member's clock (Lagos): always this month or next.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(Date.now() + 3 * 86_400_000));
   await page.getByRole('button', { name: 'Take a leave day' }).click();
-  await page.getByLabel('Leave day', { exact: true }).fill(day);
+  await page.getByLabel('Leave day', { exact: true }).selectOption(day);
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Leave booked for');
-  await expect(page.getByText(/^Leave on /)).toBeVisible();
+  await expect(page.getByText(/^Leave booked\. /)).toBeVisible();
   await checkScreen(page, testInfo, seen, 'leave-booked', 'Leave and grace');
 
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: /^Cancel leave on / }).click();
   await expect(page.getByRole('status')).toHaveText('Leave cancelled.');
-  await expect(page.getByText(/^Leave on /)).toHaveCount(0);
+  await expect(page.getByText(/^Leave booked\. /)).toHaveCount(0);
   await expect.poll(() => leaveLeft(page)).toBe(before);
 });
 

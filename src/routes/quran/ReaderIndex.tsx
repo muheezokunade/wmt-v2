@@ -39,7 +39,7 @@ export function ReaderIndex({ readerTo, from = '' }: { readerTo: string; from?: 
       <Tabs label="Find a place in the Qur’an" tabs={tabs} value={tab}
         onChange={(value) => { setTab(value); setError(''); }} />
       {tab === 'surahs' && <section role="tabpanel" aria-label="Surahs" className={s.form}>
-        <Field label="Find a surah" help="Search by its name or number.">
+        <Field label="Find a surah" hint="By name or number.">
           {(id) => <input id={id} value={search} onChange={(event) => setSearch(event.target.value)} type="search" />}
         </Field>
         {surahs.length ? <ul className={indexStyle.links}>
@@ -54,13 +54,13 @@ export function ReaderIndex({ readerTo, from = '' }: { readerTo: string; from?: 
       </section>}
       {tab === 'pages' && <section role="tabpanel" aria-label="Pages" className={s.form}>
         <form className={s.form} onSubmit={(event) => go(event, 'page')}>
-          <Field label="Page number" help="Enter a number from 1 to 604.">
+          <Field label="Page number" hint="From 1 to 604.">
             {(id) => <input id={id} name="target" type="text" inputMode="numeric" required />}
           </Field>
           <Button type="submit">Go to page</Button>
         </form>
         <form className={s.form} onSubmit={(event) => go(event, 'ayah')}>
-          <Field label="Ayah reference" help="Enter the surah and ayah, separated by a colon, like 2:255.">
+          <Field label="Ayah reference" hint="The surah, a colon, then the ayah.">
             {(id) => <input id={id} name="target" type="text" placeholder="2:255" required />}
           </Field>
           <Button type="submit" variant="secondary">Go to ayah</Button>

@@ -12,6 +12,12 @@ describe('Mushaf index', () => {
     expect(pageForAyah('2:0')).toBeNull();
   });
 
+  it('goes by the page an ayah is printed on, where the older print breaks elsewhere (22 Dec)', () => {
+    const pages = (keys: string[]) => keys.map((key) => pageForAyah(key)?.page);
+    expect(pages(['5:77', '5:78', '6:130', '6:131', '55:18', '55:19'])).toEqual([120, 121, 144, 145, 531, 532]);
+    expect(pages(['87:10', '87:11', '96:12', '96:13', '96:19', '97:1', '100:6'])).toEqual([591, 592, 597, 598, 598, 598, 600]);
+  });
+
   it('accepts exactly the printed page range', () => {
     expect(readerPage('1')).toBe(1);
     expect(readerPage('604')).toBe(604);

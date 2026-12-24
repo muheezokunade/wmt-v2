@@ -1,0 +1,100 @@
+import { supabase } from './supabase';
+import { clearFriendCode, readFriendCode } from './friendCode';
+import { isNetworkFailure } from './spaces';
+
+/**
+ * JOIN-DIRECT (Reviewer, #27 22 Dec; Muheez: at launch "people can just sign up directly there and then continue their
+ * life"). Once someone has saved a place on /join/2027, "Open the app" signs them in and puts them straight into WMT, with
+ * no invite link: the database's join_open_season joins them to the one group whose season is open. The wish to join is
+ * kept on the device, as the friend's code is, so it survives the Google redirect and an email code in another tab.
+ */
+const KEY = 'wmt.join-intent';
+const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+export const JOIN_SEASON = '2027';
+
+export function keepJoinIntent(season = JOIN_SEASON, now = Date.now()) {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify({ season, at: now }));
+  } catch {
+    // Private mode: the "Join WMT 2027" button after sign-in does the same.
+  }
+}
+
+/** The season she asked to join from this device, if it's under a week old. */
+export function readJoinIntent(now = Date.now()): string | null {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return null;
+    const kept = JSON.parse(raw) as { season?: unknown; at?: unknown };
+    if (typeof kept.season !== 'string' || !/^20\d{2}$/.test(kept.season) || typeof kept.at !== 'number' || now - kept.at > KEEP_MS) {
+      window.localStorage.removeItem(KEY);
+      return null;
+    }
+    return kept.season;
+  } catch {
+    return null;
+  }
+}
+
+export function clearJoinIntent() {
+  try { window.localStorage.removeItem(KEY); } catch { /* nothing kept */ }
+}
+
+/**
+ * #750 review: the email she is signed in with, kept for the Join form's Email box when she taps "Save my place". It stays
+ * in this tab only (sessionStorage), never in the address bar or a log, and is cleared once the form has it.
+ */
+const EMAIL_KEY = 'wmt.join-email';
+export function keepJoinEmail(email: string) {
+  try { window.sessionStorage.setItem(EMAIL_KEY, email); } catch { /* she types it instead */ }
+}
+export function readJoinEmail(): string {
+  try { return window.sessionStorage.getItem(EMAIL_KEY) ?? ''; } catch { return ''; }
+}
+export function clearJoinEmail() {
+  try { window.sessionStorage.removeItem(EMAIL_KEY); } catch { /* nothing kept */ }
+}
+
+/**
+ * "Save your place first", naming the email she is signed in with, since many will have picked another Google account.
+ * #750 UX pass: the point comes first, with the address on its own line, then what to do.
+ */
+export const PLACE_NEEDED_FOR = 'No place is saved for';
+export const PLACE_NEEDED_NEXT = 'Save your place with this email. It takes a minute, and your family needs your WhatsApp number.';
+
+export type JoinDirectFailure = 'season_unavailable' | 'place_needed' | 'removed' | 'deactivated' | 'deletion_requested' | 'space_closed' | 'network' | 'unknown';
+const FAILURES: JoinDirectFailure[] = ['season_unavailable', 'place_needed', 'removed', 'deactivated', 'deletion_requested', 'space_closed'];
+
+export class JoinDirectError extends Error {
+  readonly reason: JoinDirectFailure;
+  constructor(reason: JoinDirectFailure) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** Joins the group whose season is open and returns its id. Safe to call twice. */
+export async function joinOpenSeason(season = JOIN_SEASON): Promise<string> {
+  // INVITE-1: the friend's code she arrived with, if any; the database records it only at a first join.
+  const friend = readFriendCode();
+  const { data, error, status } = await supabase().rpc('join_open_season', friend ? { p_season: season, p_friend: friend } : { p_season: season });
+  if (error) {
+    const known = FAILURES.find((r) => error.message.includes(r));
+    throw new JoinDirectError(known ?? (isNetworkFailure(status, error.message) ? 'network' : 'unknown'));
+  }
+  if (friend) clearFriendCode();
+  clearJoinIntent();
+  return data as string;
+}
+
+/** What to say when joining didn't work, in plain words. */
+export const JOIN_DIRECT_WHY: Record<JoinDirectFailure, string> = {
+  season_unavailable: 'Sign-ups aren’t open right now.',
+  place_needed: 'First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.',
+  removed: 'You can’t rejoin this group. Ask the WMT team if you think this is wrong.',
+  deactivated: 'Your membership is on hold. Ask an admin to bring you back.',
+  deletion_requested: 'This account is being deleted, so it can’t join.',
+  space_closed: 'This group isn’t open right now.',
+  network: 'You seem to be offline. Check your connection and try again.',
+  unknown: 'Something went wrong. Try again in a moment.',
+};

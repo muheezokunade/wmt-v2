@@ -60,7 +60,7 @@ export function MemberPlans({ spaceId, owner }: { spaceId: string; owner: boolea
       const reason = (e as { reason?: string }).reason;
       setResult({ error: true, text: reason === 'bad_price'
         ? 'Each price must be in whole naira, and no more than paying monthly for the same months.'
-        : reason === 'owner_required' ? 'Only the Space owner can change prices.' : 'Couldn’t save the plans. Nothing changed. Please try again.' });
+        : reason === 'owner_required' ? 'Only the group owner can change prices.' : 'Couldn’t save the plans. Nothing changed. Please try again.' });
     } finally {
       setBusy(false);
     }
@@ -69,7 +69,7 @@ export function MemberPlans({ spaceId, owner }: { spaceId: string; owner: boolea
   return (
     <section className={s.body} aria-labelledby="member-plans-h">
       <h2 id="member-plans-h">Plans</h2>
-      <p>Monthly is {monthly ? naira(monthly.amount_kobo) : 'not set'} (the Space’s fee). Members choose a plan at their first payment, and can
+      <p>Monthly is {monthly ? naira(monthly.amount_kobo) : 'not set'} (the group’s fee). Members choose a plan at their first payment, and can
         move to a longer one from their next payment. Leaving early is never refunded.</p>
       <form className={s.member} onSubmit={(event) => void save(event)}>
         {LENGTHS.map((months) => {
@@ -88,7 +88,7 @@ export function MemberPlans({ spaceId, owner }: { spaceId: string; owner: boolea
           );
         })}
         {owner ? <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save plans'}</Button>
-          : <p>Only the Space owner can change prices.</p>}
+          : <p>Only the group owner can change prices.</p>}
         {result && <p role={result.error ? 'alert' : 'status'}>{result.text}</p>}
       </form>
       <h3>Changes</h3>

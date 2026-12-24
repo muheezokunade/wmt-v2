@@ -1,19 +1,23 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
 import { howTo, lengthLabel } from '../../lib/howto';
-import { Button, skyEnd } from '../../components/ui';
+import { Button, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
-  BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
-  onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
+  clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
-import { profileKey, useProfile } from '../../lib/you';
+import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPlan';
+import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
+import { deviceTimeZone } from '../../lib/deviceZone';
+import { WHATSAPP } from '../../lib/support';
+import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
 import s from './Welcome.module.css';
 
@@ -65,6 +69,46 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
   );
 }
 
+/**
+ * The step's main button, with what's still missing said above it (N-16): the button is off until then. The line keeps
+ * its height when there's nothing to say, so the button never moves under a thumb.
+ */
+function Go({ missing, error, busy, onClick, children }: { missing?: string | false; error?: ReactNode; busy?: boolean; onClick: () => void; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={s.go}>
+      {error}
+      <p id={id} className={s.missing}>{missing || null}</p>
+      <Button block className={missing ? s.off : ''} disabled={busy || Boolean(missing)} aria-describedby={missing ? id : undefined} onClick={onClick}>
+        {children}
+      </Button>
+    </div>
+  );
+}
+
+const Tick = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+/** The three things the consent step says, each with its own small drawing (M-25). */
+const SHARE_ICONS = {
+  sees: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  why: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z',
+  nobody: 'M6 11h12v9H6v-9Zm2.5 0V8a3.5 3.5 0 0 1 7 0v3',
+} as const;
+function ShareRow({ icon, title, children }: { icon: keyof typeof SHARE_ICONS; title: string; children: ReactNode }) {
+  return (
+    <li className={s.shareRow}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={SHARE_ICONS[icon]} />
+      </svg>
+      <span><b>{title}</b> {children}</span>
+    </li>
+  );
+}
+
 export function Component() {
   const params = useParams();
   const reading = params.step === 'manifesto';
@@ -78,10 +122,14 @@ export function Component() {
   const onboarding = useOnboarding(space.id, userId);
   const family = useMyFamily(space.id, userId);
   const consent = useFamilyConsent(space.id, userId);
+  const rules = useSpaceRules(space.id);
+  // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
+  const acceptedAt = useRulesAccepted(space.id, userId, step === STEPS);
 
   const [name, setName] = useState('');
   const [gender, setGender] = useState<'brother' | 'sister' | null>(null);
   const [adult, setAdult] = useState(false);
+  const [zone, setZone] = useState('');
   const [focus, setFocus] = useState<string[]>([]);
   const [blockers, setBlockers] = useState<string[]>([]);
   const [plan, setPlan] = useState<string[] | null>(null);
@@ -112,6 +160,8 @@ export function Component() {
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
+  const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
+  const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
   const prev = path[path.indexOf(step) - 1];
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
@@ -144,66 +194,97 @@ export function Component() {
   if (fromOldApp && step > 1 && step < 5) return <Navigate to="/welcome/5" replace />;
 
   if (step === 1) {
-    const genderLocked = Boolean(profile.data?.gender);
-    const adultDone = Boolean(profile.data?.adult_confirmed_at);
+    const me = profile.data;
+    const genderLocked = Boolean(me?.gender);
+    const adultDone = Boolean(me?.adult_confirmed_at);
+    // Her day closes on this clock, and everyone starts on the Space's zone (Lagos), so ask here. This phone's own zone
+    // is offered until she has chosen one; what she saves starts tomorrow, like her first day (DEC-19).
+    const zoneSaved = me?.time_zone_next ?? me?.time_zone ?? 'Africa/Lagos';
+    const zoneShown = zone || (me?.time_zone_changed_at ? zoneSaved : (deviceTimeZone() ?? zoneSaved));
+    const zones = timeZones();
     return (
       <Frame step={1}>
         {fromOldApp ? (
           <>
-            <h1 className={s.title}>Welcome to the new WMT.</h1>
-            <p className={s.lead}>Your goals, days, coins and belt came with you. Check a few things first.</p>
+            <h1 className={s.title}>Welcome back to WMT.</h1>
+            <p className={s.lead}>Your goals, days, coins and belt are here. Check a few things first.</p>
           </>
         ) : (
           <>
-            <h1 className={s.title}>Before we start disturbing your life, let&apos;s get to know you a little.</h1>
-            <p className={s.lead}>I can&apos;t not know your name.</p>
+            <h1 className={s.title}>Before we start disturbing your life, let’s get to know you a little.</h1>
+            <p className={s.lead}>First, your name.</p>
           </>
         )}
         <label className={s.label} htmlFor="onb-name">
-          What should I call you?
+          What should we call you?
         </label>
         <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
-        <span className={s.label}>And how should we identify you?</span>
-        <div className={s.pills} role="radiogroup" aria-label="Brother or sister">
-          {(['brother', 'sister'] as const).map((g) => (
-            <button
-              key={g}
-              type="button"
-              role="radio"
-              aria-checked={gender === g}
-              disabled={genderLocked}
-              className={`${s.pill} ${gender === g ? s.pillOn : ''}`}
-              onClick={() => setGender(g)}
-            >
-              {g === 'brother' ? 'Brother' : 'Sister'}
-            </button>
+        {genderLocked ? (
+          <p className={s.joining}>
+            {fromOldApp ? 'We have you as a ' : 'You’re joining as a '}<b>{me?.gender === 'brother' ? 'Brother' : 'Sister'}</b>.
+            {!fromOldApp && ` Your buddy will be a ${me?.gender} too.`} Not right? Tell an admin.
+          </p>
+        ) : (
+          <>
+            <span className={s.label}>Are you a brother or a sister?</span>
+            <div className={s.pills} role="radiogroup" aria-label="Brother or sister">
+              {(['brother', 'sister'] as const).map((g) => (
+                <button key={g} type="button" role="radio" aria-checked={gender === g} className={`${s.pill} ${gender === g ? s.pillOn : ''}`} onClick={() => setGender(g)}>
+                  {g === 'brother' ? 'Brother' : 'Sister'}
+                </button>
+              ))}
+            </div>
+            <p className={s.note}>{gender ? `Your buddy will be a ${gender} too.` : 'Your buddy will be the same as you.'}</p>
+          </>
+        )}
+        <label className={s.label} htmlFor="onb-zone">
+          Your time zone
+        </label>
+        <select id="onb-zone" className={s.zone} value={zoneShown} aria-describedby="onb-zone-help" onChange={(e) => setZone(e.target.value)}>
+          {(zones.includes(zoneShown) ? zones : [zoneShown, ...zones]).map((z) => (
+            <option key={z} value={z}>
+              {zoneCity(z)}
+            </option>
           ))}
-        </div>
-        <p className={s.note}>
-          This helps us make safer accountability matches.{' '}
-          {gender ? `Your buddy will always be a ${gender} too. ` : ''}
-          {genderLocked ? 'Ask an admin if this is wrong. ' : ''}WMT is for members aged 18 and over.
+        </select>
+        <p id="onb-zone-help" className={s.note}>
+          Your day closes at {rules.data ? clockLabel(rules.data.lockTime) : 'the same hour each night'} on this clock. You can change it once in 30 days.
         </p>
         {!adultDone && (
           <label className={s.check}>
             <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-            I&apos;m 18 or over.
+            <span>
+              I’m 18 or over.
+              <span className={s.checkHelp}>WMT is for members aged 18 and over.</span>
+            </span>
           </label>
         )}
         <div className={s.spacer} />
-        {errorLine}
-        <Button
-          block
-          disabled={busy || name.trim().length < 1 || !gender || (!adultDone && !adult)}
+        <Go
+          error={errorLine}
+          busy={busy || !me}
+          missing={
+            name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.'
+          }
           onClick={() =>
             void run(async () => {
               await saveAboutMe(userId as string, name, genderLocked ? null : gender, !adultDone && adult);
+              if (zoneShown !== zoneSaved) {
+                try {
+                  await setMyTimeZone(zoneShown);
+                } catch (err) {
+                  // Changed less than 30 days ago: it stays as it was, and she can go on.
+                  setZone(zoneSaved);
+                  throw err;
+                }
+                await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+              }
               await saveOnboarding(space.id, after1);
             }, after1)
           }
         >
           Continue
-        </Button>
+        </Go>
       </Frame>
     );
   }
@@ -212,7 +293,7 @@ export function Component() {
     return (
       <Frame step={2} onBack={back}>
         <h1 className={s.title}>What would you really like to make progress on right now?</h1>
-        <p className={s.lead}>Tap everything that&apos;s true. This is the big picture; we&apos;ll make it small and daily next.</p>
+        <p className={s.lead}>Tap everything that’s true. This is the big picture; we’ll make it small and daily next.</p>
         <div className={s.chips}>
           {FOCUS.map((f) => (
             <button key={f.id} type="button" aria-pressed={focus.includes(f.id)} className={`${s.pill} ${focus.includes(f.id) ? s.pillOn : ''}`} onClick={() => setFocus(toggle(focus, f.id))}>
@@ -221,10 +302,9 @@ export function Component() {
           ))}
         </div>
         <div className={s.spacer} />
-        {errorLine}
-        <Button block disabled={busy || focus.length === 0} onClick={() => void run(() => saveOnboarding(space.id, 3, focus), 3)}>
-          That&apos;s me
-        </Button>
+        <Go error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(() => saveOnboarding(space.id, 3, focus), 3)}>
+          That’s me
+        </Go>
       </Frame>
     );
   }
@@ -232,20 +312,20 @@ export function Component() {
   if (step === 3) {
     return (
       <Frame step={3} onBack={back}>
-        <h1 className={s.title}>What usually happens between &ldquo;I&apos;m going to do this&rdquo; and… not doing it?</h1>
-        <p className={s.lead}>Be honest. Nobody else sees this. It helps us remind you at the right moments.</p>
+        <h1 className={s.title}>What usually happens between “I’m going to do this” and… not doing it?</h1>
+        <p className={s.lead}>Pick any that fit, and be honest. Only you and your group’s admins can see this.</p>
         <div className={s.choices}>
           {BLOCKERS.map((b) => (
             <button key={b.id} type="button" aria-pressed={blockers.includes(b.id)} className={`${s.choice} ${blockers.includes(b.id) ? s.on : ''}`} onClick={() => setBlockers(toggle(blockers, b.id))}>
-              {b.label}
+              <span className={s.planText}>{b.label}</span>
+              <span className={`${s.box} ${blockers.includes(b.id) ? s.boxOn : ''}`} aria-hidden="true">{blockers.includes(b.id) && <Tick />}</span>
             </button>
           ))}
         </div>
         <div className={s.spacer} />
-        {errorLine}
-        <Button block disabled={busy} onClick={() => void run(() => saveOnboarding(space.id, 4, undefined, blockers), 4)}>
-          Continue
-        </Button>
+        <Go error={errorLine} busy={busy} onClick={() => void run(() => saveOnboarding(space.id, 4, undefined, blockers), 4)}>
+          {blockers.length ? 'Continue' : 'None of these'}
+        </Go>
       </Frame>
     );
   }
@@ -259,9 +339,9 @@ export function Component() {
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
-        <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more after day 10.</p>
+        <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Fajr, Dhuhr, Asr, Maghrib and Isha are already on your Today. These are on top.</p>
+        <p className={s.note}>Your five prayers start on your first day too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
@@ -277,27 +357,23 @@ export function Component() {
                   </span>
                 </span>
                 <span className={`${s.box} ${on ? s.boxOn : ''}`} aria-hidden="true">
-                  {on && (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  )}
+                  {on && <Tick />}
                 </span>
               </button>
             );
           })}
         </div>
         <div className={s.planFoot}>
-          <span>{chosen.length === 0 ? 'Choose at least one.' : `${chosen.length} chosen.${chosen.length >= 3 && chosen.length <= 5 ? ' Nice.' : ''}`}</span>
+          <span>{`${chosen.length} chosen.${chosen.length >= 3 && chosen.length <= 5 ? ' Nice.' : ''}`}</span>
           <Link className={s.link} to="/goals/new">
             Write my own
           </Link>
         </div>
         <div className={s.spacer} />
-        {errorLine}
-        <Button
-          block
-          disabled={busy || chosen.length === 0}
+        <Go
+          error={errorLine}
+          busy={busy}
+          missing={chosen.length === 0 && 'Choose at least one to continue.'}
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
@@ -316,42 +392,68 @@ export function Component() {
           }
         >
           Looks good
-        </Button>
+        </Go>
       </Frame>
     );
   }
 
   if (step === 5) {
-    const rules = [
-      ["80% by 11pm? You're good.", "100% is a perfect day. Every task counts on the day it's due."],
-      ["Less than 80%? That's a missed day.", 'A 5-minute voice note by 9am, and ₦5,000 to a charity you choose, with proof within 72 hours.'],
-      ['Your family sees your day.', 'Your family of ten can see your goals and daily tasks. Your buddy checks on you daily; if they miss, you send a 2-minute note.'],
-      ['Life happens.', 'One leave day a month, booked ahead. Your buddy can stand in for a pardon.'],
+    // The rules as this group has them today (space_settings), so what she accepts is what's applied.
+    const r = rules.data;
+    if (!r && rules.isError) {
+      return (
+        <Frame step={5} onBack={back}>
+          <h1 className={s.title}>We couldn’t load the rules.</h1>
+          <p className={s.lead}>{rulesMessage(rules.error)}</p>
+          <div className={s.spacer} />
+          <Go busy={rules.isFetching} onClick={() => void rules.refetch()}>
+            Try again
+          </Go>
+        </Frame>
+      );
+    }
+    if (!r) return <Frame step={5} onBack={back}>{null}</Frame>;
+    const lock = clockLabel(r.lockTime);
+    const owed = [
+      r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
+      r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
+    ].filter(Boolean);
+    const list: Array<[string, ReactNode]> = [
+      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a non-negotiable and the day is missed, however much you ticked.'}</>],
+      [`Under ${r.standard}%? That’s a missed day.`,
+        owed.length
+          ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
+          : <>It shows on your record, and tomorrow is a new day.</>],
+      ['Your family sees your day.',
+        <>They can see your goals and daily tasks. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
+      ['Life happens.',
+        <>{r.leave > 0 && `You get ${r.leave === 1 ? 'one leave day' : `${r.leave} leave days`} a month, booked ahead. `}{r.pardon && 'If you miss a day for a good reason, your buddy can ask for it to be forgiven. '}For a hard stretch, ask an admin for a pause.</>],
     ];
     return (
       <Frame step={5} onBack={back}>
-        <h1 className={s.title}>WMT works because we don&apos;t just say &ldquo;I&apos;ll try.&rdquo;</h1>
+        <h1 className={s.title}>WMT works because we don’t just say “I’ll try.”</h1>
         <p className={s.lead}>We agree on what counts as showing up. Here it is, straight.</p>
         <div className={s.rules}>
-          {rules.map(([title, text]) => (
+          {list.map(([title, text]) => (
             <div key={title} className={s.rule}>
               <div className={s.ruleTitle}>{title}</div>
               <div className={s.ruleText}>{text}</div>
             </div>
           ))}
         </div>
+        {!fromOldApp && <p className={s.note}>Your first day starts the day after you accept. Until then, nothing counts against you.</p>}
         <label className={s.check}>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-          I&apos;ve read the commitment and accept the WMT rules.
+          <span>I’ve read the commitment and accept the WMT rules.</span>
         </label>
-        <div className={s.spacer} />
-        <Link className={s.link} to="/terms">
+        <Link className={s.rulebook} to="/terms">
           Read the full rulebook
         </Link>
-        {errorLine}
-        <Button
-          block
-          disabled={busy || !accepted}
+        <div className={s.spacer} />
+        <Go
+          error={errorLine}
+          busy={busy}
+          missing={!accepted && 'Tick the box to continue.'}
           onClick={() =>
             void run(async () => {
               await acceptCovenant(space.id);
@@ -359,8 +461,8 @@ export function Component() {
             }, 6)
           }
         >
-          I commit, bi&apos;idhnillah
-        </Button>
+          I commit, bi’idhnillah
+        </Go>
       </Frame>
     );
   }
@@ -377,6 +479,7 @@ export function Component() {
         <ManifestoText level={1} heroRef={skyEnd}>
           <div className={s.read}>
             {errorLine}
+            <p className={s.last}>Last step.{dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
             <Button
               block
               disabled={busy}
@@ -406,20 +509,37 @@ export function Component() {
   }
 
   // Step 6: first the separate consent (DEC-15), then the family.
+  const members = family.data?.members ?? [];
+  const familyCard = family.data ? (
+    <section className={s.family} aria-label={familyTitle(family.data.name)}>
+      <div className={s.familyLabel}>YOUR FAMILY</div>
+      <div className={s.familyName}>{family.data.name}</div>
+      <div className={s.grid}>
+        {members.map((m) => (
+          <div key={m.userId} className={s.person}>
+            <span className={`${s.ring} ${m.userId === userId ? s.me : ''}`} aria-hidden="true">
+              <span className={s.face}>{initials(m.firstName)}</span>
+            </span>
+            {m.userId === userId ? 'You' : (m.firstName ?? '—')}
+          </div>
+        ))}
+      </div>
+    </section>
+  ) : null;
   if (!consented) {
     return (
       <Frame step={6} onBack={back}>
         <h1 className={s.title}>Your family will see your day.</h1>
-        <p className={s.lead}>
-          Your family always sees your daily %. Sharing lets them see your actions too: your goals, your daily actions and whether
-          each day was on track. That&apos;s how they notice when you go quiet. Nobody outside your family sees them.
-        </p>
-        <p className={s.note}>You can ask an admin about it any time.</p>
+        <ul className={s.share}>
+          <ShareRow icon="sees" title="Your family sees:">your daily %, your goals, your daily actions and whether each day was on track.</ShareRow>
+          <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
+          <ShareRow icon="nobody" title="Only your family">and the group’s owner and admins see your goals and actions. No other member does.</ShareRow>
+        </ul>
+        {familyCard}
         <div className={s.spacer} />
-        {errorLine}
-        <Button
-          block
-          disabled={busy}
+        <Go
+          error={errorLine}
+          busy={busy}
           onClick={() =>
             void run(async () => {
               await giveFamilyConsent(space.id);
@@ -428,53 +548,42 @@ export function Component() {
             })
           }
         >
-          I agree
-        </Button>
+          I agree, my family can see my day
+        </Go>
+        {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
+        <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
+          I have a question
+        </TextButton>
       </Frame>
     );
   }
 
-  const members = family.data?.members ?? [];
   const buddy = family.data && userId ? buddyOf(family.data, userId) : undefined;
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
-      <p className={s.lead}>Meet the ten people who&apos;ll notice when you go quiet.</p>
-      {family.data ? (
-        <section className={s.family} aria-label={familyTitle(family.data.name)}>
-          <div className={s.familyLabel}>YOUR FAMILY</div>
-          <div className={s.familyName}>{family.data.name}</div>
-          <div className={s.grid}>
-            {members.map((m) => (
-              <div key={m.userId} className={s.person}>
-                <span className={`${s.ring} ${m.userId === userId ? s.me : ''}`} aria-hidden="true">
-                  <span className={s.face}>{initials(m.firstName)}</span>
-                </span>
-                {m.userId === userId ? 'You' : (m.firstName ?? '—')}
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <p className={s.lead}>Meet the people who’ll notice when you go quiet.</p>
+      {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>
-          <b>{buddy.firstName ?? 'Your buddy'}</b> is your buddy. You&apos;ll check on each other every day.
+          <b>{buddy.firstName ?? 'Your buddy'}</b> is your buddy. You’ll check on each other every day.
         </p>
       )}
       {/* QA-1f: what happens next, and the short video on Today. */}
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
-        <ul className={s.nextList}>
-          {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
-          <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>
-        </ul>
+        {(!family.data || dayOneTomorrow) && (
+          <ul className={s.nextList}>
+            {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
+            {dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
+          </ul>
+        )}
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
       </section>
       <div className={s.spacer} />
-      {errorLine}
-      <Button block onClick={() => navigate('/welcome/manifesto')}>
-        Continue
-      </Button>
+      <Go error={errorLine} onClick={() => navigate('/welcome/manifesto')}>
+        Continue to the manifesto
+      </Go>
     </Frame>
   );
 }

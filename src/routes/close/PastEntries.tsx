@@ -107,7 +107,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
           <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
           {playError && (
             <p className={s.error} role="alert">
-              This voice note won&apos;t play right now. Check your connection.
+              This voice note won&apos;t play right now. Check your connection and try again.
             </p>
           )}
         </div>

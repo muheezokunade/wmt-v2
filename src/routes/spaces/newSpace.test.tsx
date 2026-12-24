@@ -28,20 +28,20 @@ describe('MT-01: who sees it', () => {
     renderApp('/today', { spaces: [] });
     expect(await screen.findByRole('button', { name: /sign out/i })).toBeTruthy();
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('feature_enabled', { p_key: 'create_space', p_space: null }));
-    expect(screen.queryByRole('button', { name: 'Start your own Space' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start your own group' })).toBeNull();
   });
   it('closed: the page offers nothing to fill in', async () => {
     answers(false);
     renderApp('/spaces/new');
-    expect(await screen.findByRole('heading', { name: 'You can’t start a Space yet' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'You can’t start a group yet' })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
   it('open: someone with no Space is offered one', async () => {
     answers(true);
     const { router } = renderApp('/today', { spaces: [] });
-    await userEvent.click(await screen.findByRole('button', { name: 'Start your own Space' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start your own group' }));
     expect(router.state.location.pathname).toBe('/spaces/new');
-    expect(await screen.findByRole('heading', { name: 'Name your Space' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Name your group' })).toBeTruthy();
   });
   it('signed out: sign in first', async () => {
     answers(true);
@@ -55,12 +55,17 @@ describe('MT-01: the four steps', () => {
   it('needs a name, keeps every answer on the way back, and sends what was chosen', async () => {
     answers(true, () => ({ space_id: 's9', slug: 'x', code: 'abc123', charging: 'waiting' }));
     renderApp('/spaces/new');
-    await screen.findByRole('heading', { name: 'Name your Space' });
-    await userEvent.type(screen.getByLabelText('Name'), ' a ');
+    await screen.findByRole('heading', { name: 'Name your group' });
+    expect(screen.getByRole('button', { name: 'About Group name' })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Group name'), ' a ');
     await userEvent.click(next());
     expect(screen.getByText('Give it a name of 3 to 60 letters.')).toBeTruthy();
-    await userEvent.type(screen.getByLabelText('Name'), 'b   circle');
+    await userEvent.type(screen.getByLabelText('Group name'), 'b   circle');
     await userEvent.click(next());
+    // WHATS-THIS (Dec-35): each rule has its short explainer, and its group keeps its own name.
+    for (const about of ['A day counts when this much is done', 'The day closes at', 'After a missed day', 'Leave days each month']) {
+      expect(screen.getByRole('button', { name: `About ${about}` })).toBeTruthy();
+    }
     await pick('A day counts when this much is done', '70%');
     await pick('The day closes at', '10pm');
     expect(screen.queryByText(/donation/i)).toBeNull();
@@ -78,7 +83,7 @@ describe('MT-01: the four steps', () => {
     await userEvent.click(next());
     await pick('How many people can use the link', '100');
     expect(sent()).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Make my Space' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Make my group' }));
     expect(await screen.findByRole('heading', { name: 'a b circle is ready' })).toBeTruthy();
     expect(sent()).toEqual([{
       p_name: 'a b circle', p_fee_kobo: 250_000, p_trial_days: 7, p_invite_uses: 100,
@@ -93,13 +98,13 @@ describe('MT-01: the four steps', () => {
     let refuse = true;
     answers(true, () => { if (refuse) throw { message: 'too_many_spaces' }; return { space_id: 's9', slug: 'x', code: 'c', charging: 'off' }; });
     renderApp('/spaces/new');
-    await userEvent.type(await screen.findByLabelText('Name'), 'Sample Circle');
+    await userEvent.type(await screen.findByLabelText('Group name'), 'Sample Circle');
     for (let i = 0; i < 3; i++) await userEvent.click(next());
-    await userEvent.click(screen.getByRole('button', { name: 'Make my Space' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/already run 3 Spaces/);
+    await userEvent.click(screen.getByRole('button', { name: 'Make my group' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/already run 3 groups/);
     expect(lastSpaceId()).toBeNull();
     refuse = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Make my Space' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Make my group' }));
     expect(await screen.findByRole('heading', { name: 'Sample Circle is ready' })).toBeTruthy();
     // Free: no price and no trial, whatever was looked at on the way.
     expect(sent().at(-1)).toMatchObject({ p_fee_kobo: 0, p_trial_days: 0, p_invite_uses: 30, p_rules: STARTING_RULES });

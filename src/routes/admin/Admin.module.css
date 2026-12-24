@@ -8,6 +8,8 @@
 }
 .input:focus-visible, .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+/* A box stops at 420px in the laptop's admin frame, so its button follows it there. */
+@media (min-width: 1024px) { .inline { grid-template-columns: minmax(0, 420px) auto; justify-content: start; } }
 .stack { display: grid; gap: 8px; margin-top: 8px; }
 .sectionHead { display: flex; align-items: baseline; justify-content: space-between; margin: 28px 0 6px; }
 .sectionHead h2 { margin: 0; font-size: var(--fs-subtitle); font-weight: 700; }
@@ -36,14 +38,19 @@
 .filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .filter { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }
 .filterOn { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+@media (forced-colors: active) { .filterOn { outline: 3px solid Highlight; } }
 .split { margin-top: 16px; display: grid; gap: 20px; }
-/* Finding 7: list and detail side by side on a laptop (400px list, flexible detail); rows stay on one
-   line and buttons never wrap. */
-@media (min-width: 1024px) {
-  .split { grid-template-columns: 400px minmax(0, 1fr); gap: 24px; align-items: start; }
+/* Finding 7: list and detail side by side when there's room (400px list, a detail of 360px or more); rows stay on
+   one line and buttons never wrap. N-124: "room" is the page's own column, not the window, so a narrow column
+   (a small laptop, a tablet on its side with the admin menu) stacks instead of crushing the detail. */
+.pages { container-type: inline-size; }
+@container (min-width: 900px) {
+  .split { grid-template-columns: 400px minmax(360px, 1fr); gap: 24px; align-items: start; }
   .split .itemName, .split .itemLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A sheet opened from the detail is drawn in here too, and its words must wrap. */
+  .split [role='dialog'] :is(.itemName, .itemLine) { white-space: normal; overflow: visible; }
   .split .detail { position: sticky; top: 16px; }
-  .row2 > * { white-space: nowrap; min-width: 160px; }
+  .row2 > * { white-space: nowrap; min-width: 0; }
 }
 .item { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: none; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .itemOn { background: var(--chip); }
@@ -68,7 +75,10 @@
    page, so beside the details the columns printed on top of each other). */
 .members { container: members / inline-size; }
 .membersList { container: members-list / inline-size; }
-@container members (min-width: 1060px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 360px; } }
+/* The list is the wide side and the details a 320px column, once the page column has 960px: from 1280 with the admin
+   menu (the console's column stops at 1,032px, so the old 1,060 never came, #27 23 Dec). The list then has 580px or
+   more, which is where its table columns show. */
+@container members (min-width: 960px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 320px; } }
 /* Family, time zone and email: all of it, on as many lines as it needs. */
 @media (min-width: 1024px) {
   .membersSplit .detail .memberWho > * { min-width: 0; }
@@ -84,7 +94,7 @@
 .memberRow > .itemLine, .memberRow > .memberPct { display: none; }
 .memberPct { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .memberRow > .badge + .badge { display: none; }
-@container members-list (min-width: 640px) {
+@container members-list (min-width: 580px) {
   .memberRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 64px minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
   .memberHead { display: grid; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
   .memberRow > .itemLine, .memberRow > .memberPct, .memberRow > .badge + .badge { display: block; }
@@ -97,8 +107,11 @@
 .facts dd { margin: 0; font-weight: 600; }
 
 /* #27, 12 Dec: the queue grouped by member and missed day. */
-.group { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.group { position: relative; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .groupHead { display: flex; gap: 12px; align-items: center; margin: 0; padding: 12px 12px 4px; font: inherit; }
+/* CLEAR-OWED: beside the member's name, as its own button; the heading leaves it room. */
+.group:has(> .clearDay) > .groupHead > .itemBody { padding-right: 80px; }
+.clearDay { position: absolute; top: 10px; right: 12px; min-width: 68px; min-height: 44px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .groupItem { padding-left: 60px; border-bottom: none; min-height: 44px; }
 
 /* TH-01: lists, tiles and the open record are cards; the chosen filter uses the primary pair. */
@@ -156,9 +169,76 @@
 /* Dawn's chips are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.detail, .lookCard) { --chip: var(--line); }
 
+/* N-118: what's only for whoever fixes the problem, quieter than the member's own words. */
+.quiet > summary { min-height: 44px; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); justify-content: flex-start; gap: 6px; }
 /* M-21: a row's one action, big enough to tap, and what its sheet says. */
-.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--danger); cursor: pointer; }
+.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-muted); cursor: pointer; }
 .effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 .sheetAct { margin-top: 14px; }
 .dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .dangerBtn { background: var(--look-danger-badge) !important; }
+/* M-58: a status is a small filled chip, coloured by how much it needs the admin. Every pair is at least 4.5 to 1. */
+.needLine { margin: 14px 0 0; font-weight: 600; color: var(--ink); }
+.status { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 0.75rem; line-height: 1rem; letter-spacing: 0; font-weight: 600; }
+.chipBad { background: #fbe4e1; color: #8f2218; }
+.chipWarn { background: #fcecc8; color: #664600; }
+.chipGood { background: #dff1ec; color: #0b5748; }
+.chipQuiet { background: #e9ebee; color: #434a53; }
+:global(html[data-look="dusk"]) .chipBad { background: #4a2526; color: #ffc2b8; }
+:global(html[data-look="dusk"]) .chipWarn { background: #45391a; color: #ffdf7e; }
+:global(html[data-look="dusk"]) .chipGood { background: #173f3a; color: #a6ece0; }
+:global(html[data-look="dusk"]) .chipQuiet { background: #3a3f4a; color: #e4e6ea; }
+@media (max-width: 1023px) { .wideOnly { display: none; } }
+
+.undoRow { margin-top: 16px; }
+/* M-64: in a narrow column a chosen item is a page of its own; with room (N-124: 900px of column) it sits beside the list. */
+@container (max-width: 899.98px) {
+  .pages:not([data-open]) .detail { display: none; }
+  .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
+  .pages[data-open] :is(.tiles, .undoRow, .filters, .summary, .lookList) { display: none; }
+}
+.toList { margin: -10px 0 4px; }
+.toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }
+@container (min-width: 900px) { .toList { display: none; } }
+.itemStill { cursor: default; }
+.plainList { list-style: none; margin: 16px 0 0; padding: 0; }
+.evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 14px 0 0; padding: 12px 14px; min-height: 44px; border-radius: var(--radius-button); background: var(--chip); color: var(--ink); font-size: 0.875rem; line-height: 1.25rem; }
+.proof { display: inline-block; max-width: 100%; color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
+.proof > span { display: block; padding: 6px 0; }
+.proof > img { display: block; max-height: 60vh; }
+.hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+
+/* N-113: "Decline" is quieter than "Approve" and can't be hit by mistake. */
+.decide { margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+.decide > :first-child { flex: 1; }
+.dateRow { display: flex; align-items: center; gap: 12px; }
+.dateRow > input { flex: 1; min-width: 0; }
+.said { display: block; margin-top: 4px; font-style: italic; }
+
+/* Items with a dot between them; the dot that would start a line is clipped off (P-43). */
+.dotted { display: flex; flex-wrap: wrap; margin-left: -12px; clip-path: inset(0 0 0 12px); }
+.dotted > span { position: relative; padding-left: 12px; min-width: 0; }
+.dotted > span::before { content: '·'; position: absolute; left: 4px; }
+
+/* M-59: what needs the admin, with the button that deals with it. */
+.need { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 20px; padding: 14px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
+.need p { margin: 0; font-weight: 600; color: var(--ink); }
+.place { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 16px; }
+.place label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+
+/* N-109: a family's two buttons, and the forms they open. */
+.cardActs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.form { display: grid; gap: 6px; }
+.form > label { margin-top: 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.form > :last-child { margin-top: 12px; }
+.form .hint { margin: 0; }
+.hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+
+/* DEACTIVATE: the end of a member's panel, and what its sheets say. */
+.lastAction { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.lastAction > .muted { margin: 8px 0 0; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--ink); }
+.check input { width: 22px; height: 22px; accent-color: var(--ink); }
+
+/* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
+.tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }

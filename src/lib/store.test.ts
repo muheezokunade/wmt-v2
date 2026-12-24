@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bagStore, contributionLine, isSoldOut, liveStore, MOST_OF_ONE, priceBag, storeMessage, type Catalogue, type Product } from './store';
+import { bagStore, contributionLine, isSoldOut, liveStore, MOST_OF_ONE, priceBag, sharesLine, storeMessage, type Catalogue, type Product } from './store';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
@@ -54,12 +54,22 @@ describe('G-05b: the bag against today’s catalogue', () => {
 
 describe('G-05b: what it says about Educate an Orphan', () => {
   it.each([
-    [{ basis: 'revenue', value: null }, 'A defined portion of every purchase supports Educate an Orphan.'],
-    [{ basis: 'profit', value: 0 }, 'A defined portion of every purchase supports Educate an Orphan.'],
+    [{ basis: 'revenue', value: null }, 'Part of every purchase supports Educate an Orphan.'],
+    [{ basis: 'profit', value: 0 }, 'Part of every purchase supports Educate an Orphan.'],
     [{ basis: 'revenue', value: 10 }, '10% of the price supports Educate an Orphan.'],
     [{ basis: 'profit', value: 25 }, '25% of WMT’s profit on this supports Educate an Orphan.'],
     [{ basis: 'fixed', value: 50000 }, '₦500 from each one supports Educate an Orphan.'],
   ] as const)('%o', (contribution, line) => expect(contributionLine(contribution)).toBe(line));
+  it.each([
+    [[], 'Part of every purchase supports Educate an Orphan.'],
+    [[{ basis: 'revenue', value: 10 }, { basis: 'revenue', value: 10 }], '10% of the price supports Educate an Orphan.'],
+    [[{ basis: 'revenue', value: 25 }, { basis: 'revenue', value: 10 }], 'From 10% to 25% of the price supports Educate an Orphan.'],
+    [[{ basis: 'profit', value: 25 }, { basis: 'profit', value: 50 }], 'From 25% to 50% of WMT’s profit on each one supports Educate an Orphan.'],
+    [[{ basis: 'fixed', value: 50000 }, { basis: 'fixed', value: 100000 }], 'From ₦500 to ₦1,000 from each one supports Educate an Orphan.'],
+    [[{ basis: 'fixed', value: 50000 }, { basis: 'revenue', value: 10 }], 'Part of every purchase supports Educate an Orphan. Each product’s page says how much.'],
+    // One with no share set: no figure is promised.
+    [[{ basis: 'revenue', value: 10 }, { basis: 'revenue', value: null }], 'Part of every purchase supports Educate an Orphan.'],
+  ] as const)('N-146: for the whole shop, %o', (shares, line) => expect(sharesLine([...shares])).toBe(line));
 });
 
 describe('G-05b: the bag on this device', () => {

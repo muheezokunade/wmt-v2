@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMoney, writeMoney, type MoneyWrite } from '../../lib/money';
 import { MoneyOverview } from './MoneyOverview';
-import { MoneyBudget, MoneyGoals, MoneyPlan, ZakatCheck } from './MoneyTools';
+import { MoneyGoals } from './MoneyGoals';
+import { MoneyPlan } from './MoneyPlan';
+import { ZakatCheck } from './ZakatCheck';
 import { DonationSection } from '../donations/DonationSection';
 import { Transaction } from './Transaction';
 import s from './Money.module.css';
@@ -27,10 +29,10 @@ export function MoneyWorkspace({ overview = false }: { overview?: boolean }) {
 
   if (notLoaded(query)) return <div className={s.body}><LoadError what="your money" reads={[query]} /></div>;
   if (query.isPending) return <p className={s.body} role="status">Loading Money…</p>;
-  if (!money) return <p className={s.body}>Money is unavailable in this Space.</p>;
+  if (!money) return <p className={s.body}>Money isn’t open yet.</p>;
   if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} donations={<DonationSection />} />;
-  if (screen === 'budget') return <MoneyBudget key={money.month} money={money} back={back} save={save} />;
-  if (screen === 'plan') return <MoneyPlan key={money.month} money={money} back={back} save={save} />;
+  // N-60: one monthly plan. Budget was a screen of its own, so its links still open here.
+  if (screen === 'plan' || screen === 'budget') return <MoneyPlan key={money.month} money={money} back={back} save={save} />;
   if (screen === 'goals') return <MoneyGoals money={money} back={back} save={save} />;
   if (screen === 'zakat') return <ZakatCheck today={money.today} back={back} />;
   if (screen === 'new' || screen === 'entry') {

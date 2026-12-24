@@ -5,7 +5,8 @@ import { supabase } from './supabase';
 /** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
 
 export type Gender = 'brother' | 'sister' | null;
-export type FamilyMember = { userId: string; firstName: string | null; gender: Gender };
+/** `joinedAt` is only read for the admins' lists: it's how they tell apart people with no name yet. */
+export type FamilyMember = { userId: string; firstName: string | null; gender: Gender; joinedAt?: string | null };
 export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support' };
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
@@ -30,6 +31,13 @@ export function buddyOf(family: Family, userId: string): FamilyMember | null {
   if (!pair) return null;
   const other = pair.a === userId ? pair.b : pair.a;
   return family.members.find((m) => m.userId === other) ?? null;
+}
+
+/** A member's name for an admin. With no name yet it says when they joined, as Members does, so two of them aren't the same words. */
+export function adminName(m: FamilyMember | undefined): string {
+  if (m?.firstName) return m.firstName;
+  if (!m?.joinedAt) return 'No name yet';
+  return `No name yet, joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })}`;
 }
 
 async function loadFamilies(spaceId: string, onlyIds?: string[]): Promise<Family[]> {
@@ -92,27 +100,32 @@ export function useFamiliesAdmin(spaceId: string) {
       const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
       const { data: memberships, error } = await supabase()
         .from('memberships')
-        .select('user_id')
+        .select('user_id, created_at')
         .eq('space_id', spaceId)
         .eq('status', 'active');
       if (error) throw error;
+      const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.created_at as string | null]));
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
       const people = await loadPeople(free);
       const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
         userId: p.id,
         firstName: p.first_name,
         gender: p.gender,
+        joinedAt: joined.get(p.id) ?? null,
       }));
-      return { families, unassigned };
+      return {
+        families: families.map((f) => ({ ...f, members: f.members.map((m) => ({ ...m, joinedAt: joined.get(m.userId) ?? null })) })),
+        unassigned,
+      };
     },
   });
 }
 
 const FAILURES: Record<string, string> = {
-  not_allowed: 'Only the Space owner and admins can build families.',
+  not_allowed: 'Only the group owner and admins can build families.',
   family_full: 'That family already has ten members.',
   already_in_a_family: 'That member is already in a family.',
-  not_a_member: "That person isn't an active member of this Space.",
+  not_a_member: "That person isn't an active member of this group.",
   mixed_gender_buddies: 'Buddies must both be brothers or both be sisters.',
   gender_unknown: "One of them hasn't said brother or sister yet.",
   not_in_family: 'Both must be in this family.',

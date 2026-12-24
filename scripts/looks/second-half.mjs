@@ -1,7 +1,7 @@
 /**
  * TH-01, second half of the screens (PR base th-01-looks): sign-in and first run, the Qur'an frame,
  * Grow and the other member screens, the You sub-pages and admin, with their states.
- * [slug, path, steps?, only at this width?]. A step is ['click', role, name], ['open', summary text] or ['fill', label, text].
+ * [slug, path, steps?, only at this width?]. A step is ['click', role, name], ['open', summary text], ['unfold', text of a summary or an opening button] or ['fill', label, text].
  * /dev/looks/... exists only on this branch: prepare the main checkout with prepare-baseline.mjs.
  */
 const L = '/dev/looks/';
@@ -24,8 +24,9 @@ export const secondHalf = [
   ['not-found-menu', '/not-a-real-looks-route', [['click', 'button', 'Menu']], 390],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
-  ['quran-grow-form', L + 'grow/quran', [['click', 'button', 'Log today’s pages'], ['open', 'Log memorisation']]],
-  ['quran-grow-error', L + 'grow/quran', [['click', 'button', 'Log today’s pages'], ['click', 'button', 'Save pages']]],
+  // The Qur'an home before 23 Dec and after it: main and this branch both come here.
+  ['quran-grow-form', L + 'grow/quran', [['click', 'button', /^Log (today’s pages|pages read elsewhere)$/], ['unfold', /^Log (memorisation|progress)$/]]],
+  ['quran-grow-error', L + 'grow/quran', [['click', 'button', /^Log (today’s pages|pages read elsewhere)$/], ['click', 'button', 'Save pages']]],
   ['quran-grow-circle', L + 'grow/quran', [['open', 'Meetings and attendance'], ['open', 'Peer reviews and encouragement'], ['open', 'Manage members']]],
   ['quran-grow-browse', L + 'grow/quran', [['click', 'button', 'Browse circles']]],
   ['quran-grow-empty', L + 'grow/quran?state=empty'],
@@ -71,7 +72,7 @@ export const secondHalf = [
   ['money-goals-open', L + 'grow/money/goals', [['open', 'Emergency fund'], ['open', 'Add a goal']]],
   ['money-goals-empty', L + 'grow/money/goals?state=empty'],
   ['money-zakat', L + 'grow/money/zakat'],
-  ['money-zakat-result', L + 'grow/money/zakat', [['fill', 'Savings to check (₦)', '5000000'], ['fill', 'Price per gram of silver (₦)', '1500'], ['fill', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
+  ['money-zakat-result', L + 'grow/money/zakat', [['fill', /^(How much have you saved\?|Savings to check \(₦\))$/, '5000000'], ['fill', /^(Today’s price for 1|Price per) gram of silver/, '1500'], ['fill if shown', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
   // Leave and grace, missed days, donations, certificates, seasons, story, feed
   ['grace', L + 'grace'],
   ['grace-pick', L + 'grace', [['click', 'button', 'Take a leave day']]],
@@ -111,14 +112,14 @@ export const secondHalf = [
   ...[2, 3, 4, 5].map((n) => ['story-card-' + n, '/dev/weekly-story', [['click', 'button', 'Card ' + n]]]),
   ['feed-options', '/dev/community/post/sample', [['click', 'button', 'More options'], ['click', 'button', 'Report post']]],
   ['feed-reply', '/dev/community/post/sample', [['click', 'button', 'Reply to Aisha']]],
-  ['feed-new-record', '/dev/community/new', [['click', 'button', 'Record a voice rant']]],
+  ['feed-new-record', '/dev/community/new?kind=rant', [['click', 'button', 'Record a voice rant']]],
   // You sub-pages
   ['membership-unpaid', '/dev/you/membership'],
   ['membership-owner', '/dev/you/membership?owner'],
   ['membership-more-time', '/dev/you/membership?renewal', [['click', 'button', 'Ask for more time']]],
   ['membership-cancel-error', '/dev/you/membership?paid', [['click', 'button', 'Cancel membership']]],
   ['you-move', L + 'you-sections'],
-  ['you-move-error', L + 'you-sections', [['click', 'button', 'Move me to the new app']]],
+  ['you-move-error', L + 'you-sections', [['click', 'button', /^(Move me to the new app|Bring my history)$/]]],
   ['you-move-queued', L + 'you-sections?move=queued'],
   ['you-move-kept', L + 'you-sections?move=kept_on_old_app'],
   ['you-report', L + 'you-sections', [['click', 'button', 'Report a problem']]],
@@ -164,8 +165,11 @@ export const listedElsewhere = [
 export async function runSteps(page, steps = []) {
   for (const [kind, a, b] of steps) {
     if (kind === 'click') await page.getByRole(a, { name: b }).first().click({ timeout: 5000 });
+    else if (kind === 'unfold') await page.locator('summary, button[aria-expanded]').filter({ hasText: a }).first().click({ timeout: 5000 });
     else if (kind === 'open') await page.locator('details:not([open]) > summary', { hasText: a }).first().click({ timeout: 5000 });
     else if (kind === 'fill') await page.locator('input, select, textarea').and(page.getByLabel(a)).first().fill(b, { timeout: 5000 });
+    // A field one side of the comparison no longer has.
+    else if (kind === 'fill if shown') { if (await page.getByLabel(a).count()) await runSteps(page, [['fill', a, b]]); }
     else throw new Error('Unknown step ' + kind);
   }
   if (steps.length) await page.waitForTimeout(250);

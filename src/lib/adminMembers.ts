@@ -10,7 +10,7 @@ export type AdminMember = {
   gender: 'brother' | 'sister' | null;
   email: string | null;
   role: 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
-  membership_status: 'active' | 'left' | 'removed';
+  membership_status: 'active' | 'left' | 'removed' | 'deactivated';
   joined_at: string;
   time_zone: string;
   family_id: string | null;
@@ -94,19 +94,45 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
   }
 }
 
-export function statusLabel(m: AdminMember): string {
+/** M-58: a status, in words and in the colour that says how much it needs the admin. */
+export type Tone = 'bad' | 'warn' | 'good' | 'quiet';
+/** Quiet this long needs the admin as much as "at risk" does. */
+export const LONG_QUIET = 14;
+
+export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days' | 'joined_at'>, now = Date.now()): { label: string; tone: Tone } {
   switch (m.status) {
-    case 'at_risk':
-      return 'AT RISK';
     case 'blocked':
-      return 'BLOCKED';
+      return { label: 'Blocked', tone: 'bad' };
+    case 'at_risk':
+      return { label: 'At risk', tone: 'warn' };
     case 'quiet':
-      return `QUIET ${m.quiet_days} ${m.quiet_days === 1 ? 'DAY' : 'DAYS'}`;
+      return { label: `Quiet ${m.quiet_days} ${m.quiet_days === 1 ? 'day' : 'days'}`, tone: m.quiet_days >= LONG_QUIET ? 'warn' : 'quiet' };
     case 'inactive':
-      return 'INACTIVE';
+      return { label: 'Inactive', tone: 'quiet' };
     default:
-      return 'ON TRACK';
+      // N-108: a first week has too few days to call it on track beside "0%".
+      return now - Date.parse(m.joined_at) < 7 * 86_400_000 ? { label: 'New', tone: 'quiet' } : { label: 'On track', tone: 'good' };
   }
+}
+
+const NEED: Record<MemberStatus, number> = { blocked: 0, at_risk: 1, quiet: 2, on_track: 3, inactive: 4 };
+/** M-58: blocked first, then at risk, then quiet (the longest first), then on track; by name within each. */
+export function byNeed(a: AdminMember, b: AdminMember): number {
+  return NEED[a.status] - NEED[b.status]
+    || (a.status === 'quiet' ? b.quiet_days - a.quiet_days : 0)
+    || (a.first_name ?? '\uffff').localeCompare(b.first_name ?? '\uffff');
+}
+
+/** The line above the list: how many need the admin today, and why. */
+export function needsLine(members: AdminMember[]): string {
+  const count = (f: (m: AdminMember) => boolean) => members.filter(f).length;
+  const blocked = count((m) => m.status === 'blocked');
+  const atRisk = count((m) => m.status === 'at_risk');
+  const quiet = count((m) => m.status === 'quiet' && m.quiet_days >= LONG_QUIET);
+  const all = blocked + atRisk + quiet;
+  if (all === 0) return 'Nobody needs you today.';
+  const parts = [blocked && `${blocked} blocked`, atRisk && `${atRisk} at risk`, quiet && `${quiet} quiet for ${LONG_QUIET} days or more`].filter(Boolean);
+  return `${all} ${all === 1 ? 'needs' : 'need'} you today: ${parts.join(', ')}.`;
 }
 
 // D-06 (audit, 6 Dec): support plans had functions but no screen. Owners and admins start and end them here.

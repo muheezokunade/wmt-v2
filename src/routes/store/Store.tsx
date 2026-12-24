@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { contributionLine, dropText, isDropped, isSoldOut, PRODUCT_TYPES, useStore, type Catalogue, type Product } from '../../lib/store';
+import { dropText, isDropped, isSoldOut, PRODUCT_TYPES, sharesLine, useStore, type Catalogue, type Product } from '../../lib/store';
 import { naira } from '../../lib/membership';
 import { Placeholder, WithCatalogue } from './StorePage';
 import s from './Store.module.css';
@@ -18,11 +18,11 @@ function List({ catalogue }: { catalogue: Catalogue }) {
     <>
       <div className={s.intro}>
         <h1>WMT Store</h1>
-        <p>{contributionLine({ basis: 'revenue', value: null })}</p>
+        <p>{sharesLine(catalogue.products.map((p) => p.contribution))}</p>
       </div>
       {catalogue.products.length === 0 && <p className={s.muted}>Nothing here yet. Come back soon.</p>}
       {coming.length > 0 && <Section title="Coming soon" products={coming} all={catalogue.products} />}
-      {names.map((name) => <Section key={name ?? ''} title={name ?? (names.length > 1 ? 'More' : 'Everything')} products={out.filter((p) => p.collection === name)} all={catalogue.products} />)}
+      {names.map((name) => <Section key={name ?? ''} title={name ?? (names.length > 1 ? 'Everyday' : 'Everything')} products={out.filter((p) => p.collection === name)} all={catalogue.products} />)}
     </>
   );
 }
@@ -32,17 +32,24 @@ function Section({ title, products, all }: { title: string; products: Product[];
   return (
     <section aria-label={title}>
       <h2 className={s.h2}>{title}</h2>
-      <ul className={s.grid}>
+      <ul className={products.length === 1 ? `${s.grid} ${s.one}` : s.grid}>
         {products.map((p) => {
-          const tag = !isDropped(p) ? `Out ${dropText(p.drop_at!)}` : isSoldOut(p, all) ? 'Sold out' : p.limited ? 'Limited' : null;
+          const soldOut = isDropped(p) && isSoldOut(p, all);
+          // The day only; the product's page has the time.
+          const tag = !isDropped(p) ? `Out ${dropText(p.drop_at!).split(',')[0]}` : p.limited && !soldOut ? 'Limited' : null;
           const colours = [...new Map(p.variants.map((v) => [v.colour, v.hex])).entries()];
           return (
             <li key={p.id}>
               <Link to={`${base}/${p.slug}`} className={s.card}>
-                <Placeholder type={p.type} hex={colours[0]?.[1]} />
-                <span className={s.cardName}>{p.name}</span>
-                <span className={s.cardLine}>{PRODUCT_TYPES[p.type]}{colours.length > 1 ? ` · ${colours.length} colours` : ''}</span>
-                <span className={s.cardPrice}>{naira(p.price_kobo)}{tag && <span className={s.tag}>{tag}</span>}</span>
+                <span className={s.photo}>
+                  <Placeholder type={p.type} hex={colours[0]?.[1]} soldOut={soldOut} />
+                  {soldOut && <span className={s.soldOut}>Sold out</span>}
+                </span>
+                <span className={s.cardWords}>
+                  <span className={s.cardName}>{p.name}</span>
+                  <span className={s.cardLine}>{PRODUCT_TYPES[p.type]}{colours.length > 1 ? ` · ${colours.length} colours` : ''}</span>
+                  <span className={s.cardPrice}>{naira(p.price_kobo)}{tag && <span className={s.tag}>{tag}</span>}</span>
+                </span>
               </Link>
             </li>
           );

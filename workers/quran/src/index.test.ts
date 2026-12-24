@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { expect, it, vi, afterEach } from 'vitest';
+import { pageForAyah } from '../../../src/lib/quranIndex';
+import pages from './fixtures/pages.json';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allowedOrigin, handle, qfContent, qfOauth } from './index';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,6 +15,7 @@ it('checks member auth before serving the edge cache and reuses the provider tok
     if (url.includes('/v1/')) throw new Error('unexpected request');
     return Response.json({
       verses: [{ verse_key: '112:1', juz_number: 30, text_qpc_hafs: 'fixture',
+        words: [{ code_v2: 'x', text_qpc_hafs: 'fixture', page_number: Number(/by_page\/(\d+)/.exec(url)?.[1]), line_number: 5, position: 1 }],
         audio: { url: 'https://verses.quran.foundation/example.mp3', segments: [[1, 0, 820], [0, 2, 820, 1500], ['x', 1, 2], [3, 900, 400]] } }],
       pagination: { next_page: null },
     });
@@ -32,7 +35,7 @@ it('checks member auth before serving the edge cache and reuses the provider tok
   expect((await call('/v1/mushaf/604?reciter=7', false)).status).toBe(401);
   const result = await call('/v1/mushaf/604?reciter=7');
   expect(await result.json()).toEqual({
-    page: 604, juz: 30, lines: [], verses: [{ key: '112:1', text: 'fixture', indoPak: null, translation: null, audio: 'https://verses.quran.foundation/example.mp3',
+    page: 604, juz: 30, lines: [[{ glyph: 'x', key: '112:1', text: 'fixture', n: 1 }]], verses: [{ key: '112:1', text: 'fixture', indoPak: null, translation: null, audio: 'https://verses.quran.foundation/example.mp3',
       // Word timings, numbers only; a 4-number row keeps its last three; bad rows are dropped.
       segments: [[1, 0, 820], [2, 820, 1500]] }],
   });
@@ -165,7 +168,7 @@ it('says where the time went, and checks a member with Supabase once a minute, n
     urls.push(url);
     if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
     if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
-    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture' }], pagination: { next_page: null } });
+    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture', words: [{ code_v2: 'x', text_qpc_hafs: 'fixture', page_number: Number(/by_page\/(\d+)/.exec(url)?.[1]), line_number: 2, position: 1 }] }], pagination: { next_page: null } });
   }));
   const entries = new Map<string, Response>();
   const cache = {
@@ -224,7 +227,7 @@ it('G-15d speed: a member token signed with the project key is checked in the Wo
     if (url.endsWith('/auth/v1/.well-known/jwks.json')) return Response.json({ keys: [publicJwk] });
     if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
     if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
-    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture' }], pagination: { next_page: null } });
+    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture', words: [{ code_v2: 'x', text_qpc_hafs: 'fixture', page_number: Number(/by_page\/(\d+)/.exec(url)?.[1]), line_number: 2, position: 1 }] }], pagination: { next_page: null } });
   }));
   const entries = new Map<string, Response>();
   const cache = {
@@ -257,4 +260,74 @@ it('G-15d speed: a member token signed with the project key is checked in the Wo
   expect(legacyAnswer.headers.get('Server-Timing')).toMatch(/^auth;desc="supabase";dur=\d+, /);
   expect((await call(await sign(member, 'rotated-away'))).status).toBe(200);
   expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(2);
+});
+
+// QURAN-PAGES (#755). fixtures/pages.json holds page, line and word numbers for all 604 pages, and no Qur'an text.
+describe('every ayah on the page its words are printed on, once', () => {
+  type Word = { code_v2?: string; text_qpc_hafs: string; page_number: number; line_number?: number; position: number };
+  type Listed = { verse_key: string; juz_number: number; text_qpc_hafs: string; words: Word[] };
+  const order = pages.words.flatMap((surah, s) => surah.split(' ').map((words, a) => ({ key: (s + 1) + ':' + (a + 1), words })));
+  const starts = (first: string[]) => first.map((key) => order.findIndex((ayah) => ayah.key === key));
+  const pageOf = (first: number[], index: number) => first.filter((start) => start <= index).length;
+  const printed = starts(pages.printed);
+  const ayat: Listed[] = order.map(({ key, words }, index) => ({
+    verse_key: key, juz_number: 1, text_qpc_hafs: 'fixture',
+    words: words.split(',').flatMap((run) => {
+      const [line, count] = run.split('x').map(Number) as [number, number];
+      return Array.from({ length: count }, () => line);
+    }).map((line_number, word) => ({ code_v2: 'x', text_qpc_hafs: 'fixture', page_number: pageOf(printed, index), line_number, position: word + 1 })),
+  }));
+  const listing = (first: number[]) => Array.from({ length: 604 }, (_, page) => ayat.slice(first[page], first[page + 1]));
+
+  async function reader(listed: Listed[][]) {
+    vi.resetModules();
+    const { handle: fresh } = await import('./index');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+      if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+      const page = /by_page\/(\d+)/.exec(url)?.[1];
+      return page ? Response.json({ pagination: { next_page: null }, verses: listed[Number(page) - 1] }) : new Response('{}', { status: 404 });
+    }));
+    const put = vi.fn(async () => {});
+    const cache = { match: async () => undefined, put } as unknown as Cache;
+    const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+    const read = (page: number) => fresh(new Request('https://worker.example.test/v1/mushaf/' + page, {
+      headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer app-token' },
+    }), env, { waitUntil: vi.fn() }, cache);
+    return { read, put };
+  }
+
+  it.each([['the older print', pages.listed], ['the print its words are on', pages.printed]])('when pages are listed by %s', async (_, first) => {
+    const { read } = await reader(listing(starts(first)));
+    const words: string[] = [];
+    const verses: string[] = [];
+    for (let page = 1; page <= 604; page++) {
+      const response = await read(page);
+      expect(response.status, 'page ' + page).toBe(200);
+      const data = await response.json() as { verses: { key: string }[]; lines: { key: string; n: number }[][] };
+      verses.push(...data.verses.map((verse) => verse.key));
+      words.push(...data.lines.flat().map((word) => word.key + ':' + word.n));
+      const elsewhere = data.verses.filter((verse) => pageForAyah(verse.key)?.page !== page);
+      expect(elsewhere, "not where the app's table says").toEqual([]);
+    }
+    expect(verses).toEqual(order.map((ayah) => ayah.key));
+    expect(words).toEqual(ayat.flatMap((ayah) => ayah.words.map((word) => ayah.verse_key + ':' + word.position)));
+    expect([verses.length, words.length]).toEqual([6236, 83665]);
+  }, 60_000);
+
+  const change = (key: string, edit: (words: Word[]) => Word[]) => listing(printed)
+    .map((page) => page.map((ayah) => (ayah.verse_key === key ? { ...ayah, words: edit(ayah.words) } : ayah)));
+  it.each<[string, number, Listed[][]]>([
+    ['a word has no line', 562, change('67:5', (words) => words.map((word, i) => (i === 2 ? { ...word, line_number: undefined } : word)))],
+    ['a word has no glyph', 562, change('67:5', (words) => words.map((word, i) => (i === 2 ? { ...word, code_v2: undefined } : word)))],
+    ['a word is left out', 562, change('67:5', (words) => words.filter((_, i) => i !== 2))],
+    ['an ayah has no words', 562, change('67:5', () => [])],
+    ['an ayah is printed on a page that would not pick it up', 562, change('67:5', (words) => words.map((word) => ({ ...word, page_number: 563 })))],
+  ])('says the page could not open, and keeps no copy, when %s', async (_, page, listed) => {
+    const { read, put } = await reader(listed);
+    const response = await read(page);
+    expect(response.ok).toBe(false);
+    expect(put).not.toHaveBeenCalled();
+    expect((await read(1)).status).toBe(200);
+  });
 });

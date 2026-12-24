@@ -69,7 +69,7 @@ describe('MAN-01: our manifesto', () => {
       id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
       deletion_requested_at: null, created_at: '2026-11-03T09:00:00Z',
     } satisfies you.Profile);
-    const about = await screen.findByRole('heading', { level: 2, name: 'About' }, { timeout: 5_000 });
+    const about = await screen.findByRole('heading', { level: 3, name: 'About' }, { timeout: 5_000 });
     await userEvent.setup().click(within(about.closest('section') as HTMLElement).getByRole('link', { name: 'Our manifesto' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/you/manifesto'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Our manifesto' }, { timeout: 5_000 })).toBeTruthy();

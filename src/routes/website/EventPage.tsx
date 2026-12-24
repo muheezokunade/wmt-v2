@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { JoinLink } from './JoinLink';
 import { FieldError } from '../../components/ui';
 import {
   EVENT_FIELDS, GOING_SHOWN_FROM, calendarLink, checkEventForm, emptyEventForm, eventWhen, googleCalendarLink,
@@ -7,8 +8,8 @@ import {
   type EventField, type EventForm, type EventGoing, type PublicEvent, type Registered,
 } from '../../lib/events';
 import { dayOfMonth, timesElsewhere } from '../../lib/eventWhen';
-import { imageSet } from './imageSet';
-import { Footer, SiteNav } from './Website';
+import { COVERS_SCREEN, imageSet } from './imageSet';
+import { Footer, SiteNav } from './WebsitePage';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 
@@ -17,7 +18,8 @@ import e from './EventPage.module.css';
  * page's scenes. Registering sits on the first screen where the home page's two buttons sit: "N people are going",
  * first name and WhatsApp side by side, email, Register free. After registering, the same place says "You're in",
  * with the Meet link, Add to calendar and the WhatsApp group. Each later scene pairs Register free with one more
- * step. No link to the meeting or the group shows before registering. A closed or past event says it has ended.
+ * step. No link to the meeting or the group shows before registering. An event that's over, or closed to new people
+ * (UX audit M-22), says which, and leads on to WMT 2027 with one more scene in place of the event's own.
  */
 
 /** On wide screens, where each photo's subject sits (as on the design canvas): the skyline, the notebook, the call, the mosque. */
@@ -37,7 +39,7 @@ function Art({ name, opening }: { name: string; opening: boolean }) {
   const position = { '--focus': FOCUS[name] ?? '50%' } as CSSProperties;
   const placeholder = { ...position, '--ph': `url(/img/website/${name}-1x.webp)` } as CSSProperties;
   return <picture className={s.art + ' ' + e.art} aria-hidden="true" ref={picture} style={opening || !visible ? position : placeholder}>
-    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)} alt=""
+    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)} sizes={COVERS_SCREEN} alt=""
       loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'}
       data-loaded={opening || loaded ? '' : undefined}
       ref={(img) => { if (!opening && img?.complete && img.naturalWidth) setLoaded(true); }}
@@ -141,6 +143,13 @@ function Done({ event, done, name }: { event: PublicEvent; done: Registered; nam
   );
 }
 
+/** After the event, or once an admin has closed registration: what's next instead of the event's own scenes. */
+const NEXT = { title: 'Every day counts', text: 'Small tasks around your five prayers. Tick off 80% by 11pm.', image: 'day', chips: undefined };
+
+function JoinNext() {
+  return <JoinLink className={s.button} />;
+}
+
 /** The page itself, also used by tests and the /dev preview. */
 export function EventView({ event, register, going }: { event: PublicEvent; register: Register; going?: EventGoing | null }) {
   const [done, setDone] = useState<{ r: Registered; name: string } | null>(null);
@@ -166,7 +175,10 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
       : <a className={s.ghost} target="_blank" rel="noopener noreferrer"
           href={googleCalendarLink({ ...event, meet_link: done?.r.meet_link ?? null, whatsapp_link: done?.r.whatsapp_link ?? null })}>Add to calendar</a>;
   };
-  const scenes = [{ title: event.title, text: eventWhen(event.starts_at), image: event.hero_image, chips: undefined }, ...event.scenes];
+  // "ended" from the database covers both an event that's over and one an admin has closed early.
+  const over = event.status === 'past' || new Date(event.ends_at).getTime() <= Date.now();
+  const hero = { title: event.title, text: eventWhen(event.starts_at), image: event.hero_image, chips: undefined };
+  const scenes = [hero, ...(event.ended ? [NEXT] : event.scenes)];
   return (
     <div className={s.site}>
       <main id="main">
@@ -180,7 +192,7 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
               <div className={s.intro}>
                 <Heading id={'event-scene-' + i}>{scene.title}</Heading>
                 {scene.text && <p className={i === 0 ? e.when : e.line}>{scene.text}</p>}
-                {i === 0 && event.subline && <p className={e.subline}>{event.subline}</p>}
+                {i === 0 && !event.ended && event.subline && <p className={e.subline}>{event.subline}</p>}
                 {scene.chips && scene.chips.length > 0 && (
                   <ul className={e.chips} aria-label="Areas of life">
                     {scene.chips.map((chip) => <li key={chip} className={e.chip}><span className={e.dot} style={{ background: CHIP_DOT[chip] ?? '#ffffffb3' }} aria-hidden="true" />{chip}</li>)}
@@ -190,18 +202,26 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
               {i === 0 ? (
                 <div id="register" className={s.actions + ' ' + e.register}>
                   {event.ended
-                    ? <p className={e.ended}>This event has ended</p>
+                    ? (
+                      <div className={e.over}>
+                        <p className={e.ended}>{over ? 'This event has ended.' : 'Registration is closed.'}</p>
+                        <p className={e.overLine}>{over ? 'WMT 2027 is next.' : 'If you’ve registered, your place is safe. WMT 2027 is next.'}</p>
+                        <JoinNext />
+                      </div>
+                    )
                     : done
                       ? <Done event={event} done={done.r} name={done.name} />
                       : <RegisterForm event={event} register={register} going={going} onDone={(r, name) => setDone({ r, name })} />}
                 </div>
               ) : (
-                !event.ended && (
-                  <div className={s.actions}>
-                    {last && <p className={e.elsewhere}>{timesElsewhere(event.starts_at)}</p>}
-                    <div className={s.buttons}>{first}{second(i, last)}</div>
+                <div className={s.actions}>
+                  {last && !event.ended && <p className={e.elsewhere}>{timesElsewhere(event.starts_at).join(' · ')}</p>}
+                  <div className={s.buttons}>
+                    {event.ended
+                      ? <><Link className={s.button} to="/how-it-works">How it works</Link><Link className={s.ghost} to="/rules">Read the rules</Link></>
+                      : <>{first}{second(i, last)}</>}
                   </div>
-                )
+                </div>
               )}
             </section>
           );

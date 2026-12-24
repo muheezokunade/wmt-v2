@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as review from '../../lib/monthReview';
+import { mustRuleKey } from '../../lib/today';
 import { drawShareCard } from '../../lib/drawShareCard';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -45,25 +46,50 @@ describe('Month review (G-13)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/goals/review/2027-03-01'));
   });
 
+  it('leaves MUST out where a missed MUST does not fail the day, and "yet" once the month can be reviewed', async () => {
+    const view = renderApp('/goals/review/2027-03-01');
+    const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');
+    view.queryClient.setQueryData(mustRuleKey(TEST_SPACE.id), false);
+    view.queryClient.setQueryData(key, RECAP);
+    expect(await screen.findByText(/you did enough of your actions that day\. Perfect/)).toBeTruthy();
+    view.queryClient.setQueryData(key, { ...RECAP, days_counted: 0 });
+    expect(await screen.findByText('No days counted in March.')).toBeTruthy();
+    view.queryClient.setQueryData(key, { ...RECAP, days_counted: 0, ready: false });
+    expect(await screen.findByText('No days counted in March yet.')).toBeTruthy();
+  });
+
   it('says a link that is not a month is wrong, instead of blaming the connection', async () => {
     renderApp('/goals/review/2027-13');
     expect(await screen.findByText(/That link doesn.t point to a month/)).toBeTruthy();
     expect(screen.queryByText(/Check your connection/)).toBeNull();
   });
 
-  it('shows days on track, each goal HIT or MISSED at 80%, and saves the three answers', async () => {
+  it('shows days on track, each goal hit or missed at 80%, and saves the three answers', async () => {
     const user = userEvent.setup();
     vi.mocked(review.saveMonthReview).mockResolvedValue(true);
     const view = renderApp('/goals/review/2027-03-01');
     view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
     expect(await screen.findByText('22')).toBeTruthy();
-    expect(screen.getByText('on track · 4 perfect · 1 of 2 goals hit')).toBeTruthy();
+    expect(screen.getByText('of 28 days on track')).toBeTruthy();
+    expect(screen.getByText(/^4 perfect days · 1 of 2 goals hit/).textContent).toContain('On track: you did enough of your actions that day, and every MUST. Perfect');
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
-    expect(screen.getByText('HIT')).toBeTruthy();
-    expect(screen.getByText('MISSED')).toBeTruthy();
+    expect(screen.getByText('Hit')).toBeTruthy();
+    expect(screen.getByText('Missed')).toBeTruthy();
+    // WHATS-THIS (Dec-35): the questions have their short explainer.
+    expect(screen.getByRole('button', { name: "About The month's questions" })).toBeTruthy();
+    // N-31: each ring takes its result's colour, not its pillar's.
+    expect(screen.getAllByRole('img').filter((r) => r.hasAttribute('data-tone')).map((r) => r.getAttribute('data-tone')).sort()).toEqual(['hit', 'missed']);
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
     await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
+    expect(screen.queryByLabelText('Where did you fall short, and why?'), 'one question at a time').toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save review' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Where did you fall short, and why?'));
     await user.type(screen.getByLabelText('Where did you fall short, and why?'), 'Evenings');
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('What worked this month?').value).toBe('Mornings');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.type(screen.getByLabelText("One thing you'll change next month"), 'Phone away at 10');
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));
@@ -73,6 +99,19 @@ describe('Month review (G-13)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
   });
 
+  it('M-36: a month with nothing in it says so and offers no card; one of anything is singular', async () => {
+    const view = renderApp('/goals/review/2027-03-01');
+    const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');
+    view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 0, days_counted: 0, perfect_days: 0, goals: [] });
+    expect(await screen.findByText('You had no goals in March.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share my month' })).toBeNull();
+    expect(screen.queryByText(/0 of 0/)).toBeNull();
+    expect(screen.queryByText(/counts as hit/)).toBeNull();
+    view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 1, days_counted: 1, perfect_days: 1, goals: RECAP.goals.slice(0, 1) });
+    expect(await screen.findByText('of 1 day on track')).toBeTruthy();
+    expect(screen.getByText(/^1 perfect day · 1 of 1 goal hit/)).toBeTruthy();
+  });
+
   it('shares the month as a card (CARD-02)', async () => {
     const user = userEvent.setup();
     const view = renderApp('/goals/review/2027-03-01');
@@ -80,7 +119,7 @@ describe('Month review (G-13)', () => {
     await user.click(await screen.findByRole('button', { name: 'Share my month' }));
     expect(await screen.findByRole('dialog', { name: 'Share your card' })).toBeTruthy();
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({
-      label: 'MARCH', value: '22', unit: '/28', line: 'days on track out of 28.',
+      label: 'MARCH', value: '22', unit: '/28', line: 'days on track.',
       stats: [{ value: '4', label: 'perfect days' }, { value: '1 of 2', label: 'goals hit' }, { value: '79%', label: 'on track' }],
     }), expect.anything()));
     expect(await screen.findByRole('img', { name: /^Your card: MARCH\. 22\/28/ })).toBeTruthy();

@@ -60,7 +60,7 @@ export const paymentLabel = (status: string) => ({
   success: 'Paid', reversed: 'Reversed', pending: 'Pending', failed: 'Failed', abandoned: 'Abandoned', trialing: 'Trial',
   active: 'Paid', past_due: 'Past due', blocked: 'Blocked', paused: 'Paused', ended: 'Ended', cancelled: 'Cancelled',
   reserved: 'Waiting for Paystack confirmation', processed: 'Refunded', processing: 'Refund processing',
-  'needs-attention': 'Needs attention in Paystack', left: 'Left', removed: 'Removed',
+  'needs-attention': 'Needs attention in Paystack', left: 'Left', removed: 'Removed', deactivated: 'Inactive',
 }[status] ?? status);
 
 /**
@@ -160,4 +160,106 @@ export function useLatestReconciliation(spaceId: string, enabled: boolean) {
       return (data as Reconciliation | null) ?? null;
     },
   });
+}
+
+// UX-ADMIN (M-61, M-62): what needs somebody, first -----------------------------------------------------------------
+
+/** One thing to sort out: whose payment, what's wrong in a few words, and the one next step. */
+export type SortItem = {
+  reference: string; user: string | null; what: string; why: string; amount: string | null; at: string | null;
+  /** Red: a member may be locked out, or there's a deadline. */
+  urgent: boolean; action: 'member' | 'paystack';
+};
+
+/** Disputes the bank is waiting for WMT to answer. The others are with the bank, or over. */
+export const isOpenDispute = (status: string) => status === 'awaiting-merchant-feedback' || status.startsWith('charge.dispute.'); // The event's name, when Paystack gives no status.
+export const openDispute = (payment: AdminPayment) => payment.dispute !== null && isOpenDispute(payment.dispute);
+
+/** Mark paid refuses a reference we already hold, whatever its status. */
+const LOCKED_OUT = 'They may be without access. Mark paid won’t take this reference: check it in Paystack, then send it to the WMT team with Report a problem.';
+
+/**
+ * Everything waiting, once each, most urgent first: the nightly check with Paystack, and what the payments themselves
+ * say. The check is from last night, so anything put right since then is left out.
+ */
+export function toSortOut(payments: AdminPayment[], report: Reconciliation | null | undefined): SortItem[] {
+  const ours = new Map(payments.map((payment) => [payment.reference, payment]));
+  const items = new Map<string, SortItem>();
+  const add = (reference: string, item: Omit<SortItem, 'reference' | 'user' | 'amount' | 'at'> & { amount?: string | null; at?: string | null }) => {
+    if (items.has(reference)) return;
+    const payment = ours.get(reference);
+    items.set(reference, {
+      reference, user: payment?.user ?? null, ...item,
+      amount: item.amount ?? (payment ? amountLabel(payment.amount, payment.currency) : null), at: item.at ?? payment?.recorded_at ?? null,
+    });
+  };
+  const word = (status: string | null | undefined) => (status === 'success' ? 'paid' : status ?? 'no record');
+
+  for (const item of report?.missing_in_wmt ?? []) {
+    const payment = ours.get(item.reference);
+    if (payment && payment.status !== 'pending') continue;
+    add(item.reference, {
+      what: payment ? 'Paid on Paystack, still pending here' : 'Paid on Paystack, not recorded here',
+      why: payment ? LOCKED_OUT
+        : 'Somebody may be without access. Find who paid in Paystack, then the owner can use Mark paid on that member.',
+      amount: amountLabel(item.amount_kobo ?? 0), at: item.paid_at ?? null, urgent: true, action: 'paystack',
+    });
+  }
+  for (const payment of payments.filter(openDispute)) add(payment.reference, {
+    what: 'Dispute to answer', why: 'The bank is asking for this money back. Answer in Paystack before the deadline it gives.', urgent: true, action: 'paystack',
+  });
+  for (const payment of payments.filter((p) => p.after_cancel && p.refundable && !p.refund)) add(payment.reference, {
+    what: 'Paid after cancelling', why: 'It didn’t restart the membership. Refund it by hand.', urgent: false, action: 'member',
+  });
+  for (const payment of payments.filter((p) => openDuplicate(p, payments) && !p.refund)) add(payment.reference, payment.duplicate
+    ? { what: 'Paid twice', why: 'Two checkouts were open, and this one didn’t add a month. Refund it by hand.', urgent: false, action: 'member' }
+    : { what: 'May have paid twice', why: 'If so, refund one of the two.', urgent: false, action: 'member' });
+  for (const item of report?.possible_duplicate ?? []) {
+    const payment = ours.get(item.reference);
+    if (payment && (payment.status !== 'success' || payment.refund)) continue;
+    add(item.reference, {
+      what: 'May have paid twice', why: `If so, refund one of the two. The other is ${item.other_reference ?? 'in their payments'}.`,
+      amount: amountLabel(item.amount_kobo ?? 0), at: item.paid_at ?? null, urgent: false, action: payment?.user ? 'member' : 'paystack',
+    });
+  }
+  for (const item of report?.status_mismatch ?? []) {
+    const payment = ours.get(item.reference);
+    if (payment && payment.status !== item.wmt_status) continue;
+    // Paid there, but we took it as failed or given up: like a pending one, they may be locked out.
+    if (item.paystack_status === 'success' && (item.wmt_status === 'failed' || item.wmt_status === 'abandoned')) {
+      add(item.reference, { what: `Paid on Paystack, ${item.wmt_status} here`, why: LOCKED_OUT, urgent: true, action: 'paystack' });
+      continue;
+    }
+    add(item.reference, {
+      what: `Paystack says ${word(item.paystack_status)}, we say ${word(item.wmt_status)}`,
+      why: (item.invoice_status && item.invoice_status !== 'paid' ? `Its invoice is ${item.invoice_status}. ` : '') + 'Check it in Paystack before doing anything.',
+      urgent: false, action: 'paystack',
+    });
+  }
+  for (const item of report?.missing_in_paystack ?? []) add(item.reference, {
+    what: 'Recorded here, not on Paystack', why: 'Check it in Paystack before doing anything.',
+    amount: amountLabel(item.amount_kobo ?? 0), at: item.paid_at ?? null, urgent: false, action: 'paystack',
+  });
+  for (const item of report?.amount_mismatch ?? []) add(item.reference, {
+    what: 'Different amounts', why: `Paystack has ${amountLabel(item.paystack_kobo ?? 0)} and we have ${amountLabel(item.wmt_kobo ?? 0)}. Check it in Paystack before doing anything.`,
+    amount: amountLabel(item.paystack_kobo ?? 0), at: item.paid_at ?? null, urgent: false, action: 'paystack',
+  });
+  return [...items.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent));
+}
+
+export type MemberStanding = { word: string; tone: 'bad' | 'warn' | 'ok' | 'quiet'; fact: string; rank: number };
+
+/** A member's line in the list: the status, how it's coloured, the date that matters, and where it sorts. */
+export function memberStanding(member: PaymentMember, date: (iso: string) => string, now = Date.now()): MemberStanding {
+  const until = member.paid_until;
+  if (member.membership !== 'active') return { word: paymentLabel(member.membership), tone: 'quiet', fact: '', rank: 5 };
+  switch (member.subscription) {
+    case 'blocked': return { word: 'Blocked', tone: 'bad', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 0 };
+    case 'past_due': return { word: 'Past due', tone: 'warn', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 1 };
+    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(until)}` : '', rank: 2 };
+    case 'active': return { word: 'Paid', tone: 'ok', rank: 3,
+      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid until ${date(until)}` : '' };
+    case null: case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
+    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid until ${date(until)}` : '', rank: 3 };
+  }
 }

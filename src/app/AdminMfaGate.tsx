@@ -135,7 +135,7 @@ function SecondStep({ step, onSetup, onPassed }: {
           </form>
         ) : null}
         {error ? <p className={s.errors} role="alert">{error}</p> : null}
-        <p className={s.summary}>Lost your phone? Ask the Space owner or WMT support to reset your two-step sign-in.</p>
+        <p className={s.summary}>Lost your phone? Ask the group owner or WMT support to reset your two-step sign-in.</p>
       </div>
     </>
   );

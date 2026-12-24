@@ -7,12 +7,12 @@ export function eventWhen(startsAt: string) {
   return `${day} · ${time} WAT`;
 }
 
-/** EVENTS-DESIGN: where else members join from, at the start: "7:30pm London · 10:30pm Riyadh · …". */
+/** EVENTS-DESIGN: where else members join from, at the start: "7:30pm London", "10:30pm Riyadh", … */
 const ELSEWHERE: Array<[string, string]> = [['London', 'Europe/London'], ['Riyadh', 'Asia/Riyadh'], ['Dubai', 'Asia/Dubai'], ['New York', 'America/New_York']];
 export function timesElsewhere(startsAt: string) {
   const at = new Date(startsAt);
   return ELSEWHERE.map(([place, timeZone]) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone })
-    .format(at).replace(/\s/g, '').replace(':00', '').toLowerCase() + ' ' + place).join(' · ');
+    .format(at).replace(/\s/g, '').replace(':00', '').toLowerCase() + ' ' + place);
 }
 
 /** "the 30th": the event's day of the month where WMT is. */

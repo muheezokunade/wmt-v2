@@ -187,6 +187,23 @@ export function feeMoveLine(sub: Subscription | null | undefined, days: number):
   return trial ? ` Your free trial ends on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
 }
 
+/** What a pause of all her actions does to her fee once an admin approves it: the other way round (private.pause_moves_fee). */
+export function feePausedLine(sub: Subscription | null | undefined, days: number): string {
+  const trial = sub?.status === 'trialing';
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
+  if (!at) return '';
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
+  const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];
+  return trial ? `Your free trial would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
+}
+
+/** The days a pause or a leave day can start on, from one date to another, as "Wed 23 Dec". */
+export function dayOptions(from: string, to: string, without: (day: string) => boolean = () => false): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) if (!without(day)) days.push(day);
+  return days;
+}
+
 /** A yyyy-mm-dd some days after another. */
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -214,8 +231,8 @@ const FAILURES: Record<string, string> = {
   already_decided: 'That request has already been decided.',
   note_required: 'Add a note to say why it isn’t approved.',
   too_late: 'Those days have passed, so there’s nothing left to pause.',
-  not_a_member: 'They aren’t a member of this Space.',
-  not_allowed: 'Only the Space’s admins can do that.',
+  not_a_member: 'They aren’t a member of this group.',
+  not_allowed: 'Only the group’s admins can do that.',
   not_found: 'That request is no longer there.',
   too_large: 'That photo is over 10 MB.',
   invalid_file: 'That file can’t be used. Send a photo or a PDF.',

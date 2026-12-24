@@ -25,10 +25,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    await expect(page.getByText(/^Excused days$/)).toBeVisible();
+    await expect(page.getByText(/^Until \w{3} \d+ \w{3} · your streak is safe$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End now' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeVisible();
-    const aside = page.getByRole('region', { name: 'Set aside for excused days' });
+    await expect(page.getByRole('checkbox', { name: /^Remember Allaah, Asr time/ })).toBeVisible();
+    const aside = page.getByRole('region', { name: 'Paused while you’re excused' });
     await expect(aside.getByText('Tahajjud')).toBeVisible();
     await expect(aside.getByRole('checkbox')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `excused-today-${look}`, 'Today');
@@ -37,22 +37,22 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/today?sister');
     await page.getByRole('button', { name: 'Start excused days' }).click();
     const sheet = page.getByRole('dialog', { name: 'When do you expect to be back?' });
-    await expect(sheet.getByLabel('Back on')).toBeVisible();
+    await expect(sheet.getByLabel('Back on', { exact: true })).toBeVisible();
     await noAxeFailures(page, 'start excused days');
 
     await page.goto('/dev/today');
     await expect(page.getByRole('checkbox', { name: /Asr/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start excused days' })).toHaveCount(0);
 
-    await page.goto('/dev/goals/g1/edit?sister');
-    await page.getByRole('button', { name: /^Read 2 pages of Qur'an/ }).click();
-    await expect(page.getByRole('switch', { name: /Excused-days action/ })).toBeVisible();
-    await checkScreen(page, testInfo, seen, `excused-goal-${look}`, 'Edit goal');
+    await page.goto('/dev/goals/new?sister');
+    await page.getByRole('button', { name: /^More options/ }).click();
+    await expect(page.getByRole('switch', { name: /^Skip on excused days/ })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `excused-goal-${look}`, 'New goal');
     await noAxeFailures(page, 'goal editor for a sister');
 
-    await page.goto('/dev/goals/g1/edit');
-    await page.getByRole('button', { name: /^Read 2 pages of Qur'an/ }).click();
-    await expect(page.getByRole('switch', { name: /Non-negotiable/ })).toBeVisible();
-    await expect(page.getByRole('switch', { name: /Excused-days action/ })).toHaveCount(0);
+    await page.goto('/dev/goals/new');
+    await page.getByRole('button', { name: /^More options/ }).click();
+    await expect(page.getByRole('switch', { name: /^This is a MUST/ })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /^Skip on excused days/ })).toHaveCount(0);
   });
 }

@@ -6,7 +6,7 @@ import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceMessage, startComeback } from '../../lib/grace';
-import { useMyDay } from '../../lib/today';
+import { taskHour, useMyDay } from '../../lib/today';
 import s from './Grace.module.css';
 
 /**
@@ -22,7 +22,8 @@ export function Component() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const tasks = day.data?.tasks ?? [];
+  // The order of the day, as on Today.
+  const tasks = [...(day.data?.tasks ?? [])].sort((a, b) => taskHour(a) - taskHour(b) || a.title.localeCompare(b.title));
 
   async function start() {
     setBusy(true);
@@ -42,8 +43,7 @@ export function Component() {
       <SubHeader title="Comeback mode" subline="Three days, three things" backTo="/you/grace" />
       <div className={s.body}>
         <p className={s.help}>
-          Pick up to 3 of today&apos;s actions to focus on for the next 3 days. They go to the top of Today. The rest still count: the 80% standard and
-          everything after a miss stay the same.
+          Pick up to 3 things to put first for the next 3 days. They move to the top of Today. Everything else still counts as normal.
         </p>
         <h2 className={s.h2}>Focus on</h2>
         {notLoaded(day) && <LoadError what="today's actions" reads={[day]} />}
@@ -69,8 +69,11 @@ export function Component() {
             {error}
           </p>
         )}
-        <div style={{ marginTop: 24 }}>
-          <Button block disabled={busy || chosen.length === 0} onClick={() => void start()}>
+        {tasks.length > 0 && (
+          <p className={s.count} role="status">{chosen.length === 0 ? 'Pick 1 to 3 things to start.' : `${chosen.length} of 3 picked`}</p>
+        )}
+        <div style={{ marginTop: 12 }}>
+          <Button block className={s.start} disabled={busy || chosen.length === 0} onClick={() => void start()}>
             Start comeback mode
           </Button>
         </div>

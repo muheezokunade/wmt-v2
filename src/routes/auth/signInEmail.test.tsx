@@ -38,6 +38,22 @@ describe('sign-in email (F-06)', () => {
     expect(screen.getByRole('button', { name: 'Send me a code' })).toBeTruthy();
   });
 
+  it('#750 UX pass: straight from "Open the app" on the Join page, the Email box has the email she saved her place with', async () => {
+    window.localStorage.setItem('wmt.join-intent', JSON.stringify({ season: '2027', at: Date.now() }));
+    window.sessionStorage.setItem('wmt.join-email', 'amina@example.test');
+    renderApp('/signin', { auth: signedOut });
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amina@example.test');
+    // Read once: it isn't kept for a later sign-in.
+    expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
+    window.localStorage.clear();
+  });
+
+  it('#750 UX pass: without the wish to join, a kept email isn\'t filled in', async () => {
+    window.sessionStorage.setItem('wmt.join-email', 'amina@example.test');
+    renderApp('/signin', { auth: signedOut });
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('');
+  });
+
   it('says plainly when sign-in emails have run out, and points to Google', async () => {
     const user = userEvent.setup();
     vi.mocked(auth.sendCode).mockRejectedValue(failure('email-capacity', 'email rate limit exceeded'));

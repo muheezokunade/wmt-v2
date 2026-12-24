@@ -1,4 +1,5 @@
-import { act, screen, within } from '@testing-library/react';
+import { finishLater, onboardingKey } from '../../lib/onboarding';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ticks from '../../lib/ticks';
@@ -88,35 +89,43 @@ describe('Today (D-02)', () => {
     ];
     open(day({ tasks: five }));
     expect(await screen.findByText('80')).toBeTruthy();
-    expect(screen.queryByText('On track')).toBeNull();
-    expect(screen.queryByText(/The day counts/)).toBeNull();
-    expect(screen.getByText('MUST open')).toBeTruthy();
-    expect(screen.getByText('of today · tick your MUST action for the day to count')).toBeTruthy();
+    expect(screen.queryByText(/· on track$/)).toBeNull();
+    expect(screen.getByText('4 of 5 done · 1 must do left')).toBeTruthy();
   });
 
-  it('shows the day: ring, stats, actions and family', async () => {
+  it('shows the day: ring, stats, what is next, what is done and the family', async () => {
+    const user = userEvent.setup();
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
-    expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done · 2 more for 80%')).toBeTruthy();
+    expect(screen.getByText('Wed 10 Mar')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
-    expect(screen.getByText('Yellow')).toBeTruthy();
-    expect(screen.getByText(/1 of 3 done · locks 11:00pm/)).toBeTruthy();
+    expect(screen.getByText('Yellow belt')).toBeTruthy();
+    expect(screen.getByText('Ticking closes at 11:00pm')).toBeTruthy();
+    // What's done folds into one line; Show brings it back, still ticked.
+    expect(screen.queryByRole('checkbox', { name: /Pray Fajr on time/ })).toBeNull();
+    expect(screen.getByText('1 done').parentElement!.textContent).toBe('1 done · Pray Fajr on time');
+    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('MUST')).toBeTruthy();
-    // UI audit finding 21: grouped under headers, no time column.
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['EVENING']));
-    expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    expect(screen.getByText('Must do')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('checkbox', { name: "Read 2 pages of Qur'an, After Fajr" })).toBeTruthy();
+    const list = screen.getByRole('region', { name: "Today's actions" });
+    expect(within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Walk 6,000 steps, Evening']);
+    expect(within(list).getByRole('link', { name: /Close your day/ }).getAttribute('href')).toBe('/today/close');
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
-    expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah/ }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: /Ihsan family · 1 of 3 on track Open family.*Halimah.*Yusuf/ }).getAttribute('href'))
       .toBe('/community/family');
-    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
-    expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Voice note', '/today/close'],
-      ['Close your dayMuhasabah', '/today/close'],
-      ['Family', '/community/family'],
-      ["Qur'an", '/grow/quran/read?from=today'],
-    ]);
+  });
+
+  it('the family: me, my buddy, then the rest by name; and mine is the figure on the dial once the day has closed', async () => {
+    const base = day().family!;
+    const who = (first_name: string, more = {}) => ({ user_id: first_name, first_name, me: false, buddy: false, pct: 50, ...more });
+    open(day({ result: { status: 'met', pct: 92 } as never, family: { ...base, members: [who('Zaynab'), who('Hafsa'), who('Yusuf', { buddy: true }), who('Amina', { me: true, pct: 62 })] } }));
+    const row = await screen.findByRole('link', { name: /Open family/ });
+    expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track, 92%', 'Yusuf, not yet, 50%', 'Hafsa, not yet, 50%', 'Zaynab, not yet, 50%']);
+    // My own ring is orange in Dawn and Dusk, as in Community.
+    expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([true, false, false, false]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
@@ -125,6 +134,10 @@ describe('Today (D-02)', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
+    // It joins the done line, and the keyboard goes there with it.
+    expect(screen.queryByRole('checkbox', { name: /Read 2 pages/ })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^2 done/));
+    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
     expect(ticks.flushTicks).toHaveBeenCalled();
     first.unmount();
@@ -132,6 +145,7 @@ describe('Today (D-02)', () => {
     // A refresh: the server hasn't got the tick yet, but the queue still has it.
     open(day());
     expect(await screen.findByText('66')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -139,16 +153,35 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     open(day({}, '2027-03-10T21:29:30Z'));
     expect(await screen.findByText('Your actions lock in 30 minutes. 2 more for 80%.')).toBeTruthy();
-    expect(screen.getByText(/locks in 30 min/)).toBeTruthy();
+    expect(screen.getByText('Ticking closes in 30 min')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.queryByText(/Your actions lock in/)).toBeNull();
   });
 
   it('after the lock, nothing can be ticked', async () => {
-    open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
-    expect(await screen.findByText('The day counted · +10 XP · +1 coin')).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
+    // Until the result comes, the list is there but nothing in it can be ticked.
+    const user = userEvent.setup();
+    const view = open(day({}, '2027-03-10T22:05:00Z'));
+    const row = await screen.findByRole('checkbox', { name: /Walk 6,000 steps/ });
+    expect(row.getAttribute('aria-disabled')).toBe('true');
+    await user.click(row);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Next' })).toBeNull();
+    expect(screen.getByText('Ticking closed at 11:00pm')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done · your result comes in a few minutes')).toBeTruthy();
+    view.unmount();
+
+    // Then what the day gave, what wasn't done, and tomorrow.
+    const closed = open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
+    closed.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: false, tasks: day().tasks });
+    const card = await screen.findByRole('region', { name: 'How today closed' });
+    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins.Not doneRead 2 pages of Qur'anWalk 6,000 steps");
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    const next = screen.getByRole('region', { name: 'Tomorrow' });
+    expect(within(next).getByText('Tomorrow · Thu 11 Mar')).toBeTruthy();
+    expect(within(next).getByText('3 actions')).toBeTruthy();
+    await user.click(within(next).getByRole('button', { name: "See tomorrow's plan" }));
+    expect(within(next).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('MISS-REASON: a missed day says why the close made it one', async () => {
@@ -280,26 +313,23 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos' });
     expect(await screen.findByRole('checkbox', { name: /Asr/ })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'About the built-in prayers' }));
+    await user.click(screen.getByRole('button', { name: 'About the five prayers' }));
+    expect(screen.getByRole('dialog', { name: 'The five prayers' })).toBeTruthy();
     expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
     expect(screen.queryByText(/Not praying these days/)).toBeNull();
     expect(screen.queryByRole('switch', { name: /Excused days/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start excused days' })).toBeNull();
   });
 
-  it('for a sister: a gentle line once, and Excused days relabels the five (EXCUSED-2: on her account)', async () => {
-    const user = userEvent.setup();
+  it('for a sister: one line with its button, and Excused days relabels the five (EXCUSED-2: on her account)', async () => {
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
-    const lines = await screen.findAllByText(/Not praying these days\? Remember Allaah at this time and tick it\./);
-    expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
+    expect(await screen.findByText('Not praying these days?')).toBeTruthy(); // N-32
     expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Remember Allaah/ })).toBeNull();
     // EXCUSED-2: once her account has excused days, the five read "Remember Allaah"; other actions are unchanged.
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...salahDay(), excused: { ends_on: '2027-03-13' } });
-    expect(await screen.findByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /^Remember Allaah, Asr time/ })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
   });
 });
@@ -327,34 +357,68 @@ describe('An empty day previews tomorrow (D-16)', () => {
 
   it('welcomes a new member and lists tomorrow’s plan in time order, saying "starts tomorrow" once', async () => {
     openEmpty(true);
-    expect(await screen.findByText('Welcome, Muheez. Your first day starts tomorrow at Fajr.')).toBeTruthy();
+    const user = userEvent.setup();
+    const welcome = await screen.findByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' });
+    expect(screen.getByText('6 actions are waiting. Nothing to tick tonight.')).toBeTruthy();
     expect(screen.getByText('actions tomorrow')).toBeTruthy();
     expect(screen.getByText('6')).toBeTruthy();
-    expect(screen.getByText("Tomorrow's plan")).toBeTruthy();
+    // Four to start with; the welcome's button shows them all.
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'See all 6' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: "See tomorrow's plan" }));
     const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
     expect([...rows].map((r) => r.textContent)).toEqual([
-      'SalahFajr', '6:30amWalk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
+      'Fajr', '6:30amWalk 20 minutes', 'Dhuhr', 'Asr', 'Maghrib', 'Isha',
     ]);
     expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
     expect(screen.queryByText('0%')).toBeNull();
     // SALAH-LOC: the prompt offers "Use my location", or a city.
     expect(screen.getByText('See prayer times on your day')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Use my location' })).toBeTruthy(); // its file comes a moment after the page
     expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
-    expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+    expect(screen.getByText("You'll be placed within 24 hours. We'll tell you when they're ready.")).toBeTruthy();
+    // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
+    const follows = (el: Element) => Boolean(welcome.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByRole('region', { name: 'Your buddy and family' }))).toBe(true);
+    expect(follows(screen.getByText('Tomorrow · Thu 11 Mar'))).toBe(true);
+    expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Next step' })).toBeNull();
   });
 
   it('after the first day: the plan, no welcome, no family promise', async () => {
     openEmpty(false);
     expect(await screen.findByText('actions tomorrow')).toBeTruthy();
     expect(screen.queryByText(/Welcome, Muheez/)).toBeNull();
-    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+    expect(screen.queryByText(/placed within 24 hours/)).toBeNull();
+  });
+
+  it('RULES-FIRST: before the rules are accepted it says when Day 1 comes, and never "tomorrow"', async () => {
+    finishLater(TEST_SPACE.id);
+    const view = open(day({ tasks: [], family: null, has_goals: false, rules_first: true }));
+    view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: true, tasks: day().tasks });
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+    });
+    view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), { step: 3, focus: [], blockers: [], completed_at: null });
+    expect(await screen.findByText(/Your first day starts the day after you accept the rules/)).toBeTruthy();
+    const finish = screen.getByRole('link', { name: 'Finish setting up' });
+    expect(finish.getAttribute('href')).toBe('/welcome/3');
+    expect(finish.className).toMatch(/primary/); // NEW-TODAY: under the dial, where the first-day welcome is, so there's no Later
+    expect(screen.getAllByText(/Finish setting up/)).toHaveLength(1);
+    expect(screen.getByText('Nothing counts yet.')).toBeTruthy();
+    expect(screen.queryByText('3'), 'how many actions tomorrow has').toBeNull();
+    expect(screen.getByText('Your actions show here from your first day.')).toBeTruthy();
+    expect(screen.queryByText(/clos(es|ing)/i), 'nothing closes on a day that does not count').toBeNull();
+    expect(screen.queryByRole('region', { name: /ticking closes/ })).toBeNull();
+    expect(screen.queryByText('Start excused days')).toBeNull();
+    expect(screen.queryByText('Walk 6,000 steps')).toBeNull();
+    expect(screen.queryByText(/tomorrow/i)).toBeNull();
   });
 
   it('shows the family once there is one', async () => {
     openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
-    expect(await screen.findByText('Ihsan family')).toBeTruthy();
-    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+    expect(await screen.findByText(/^Ihsan family ·/)).toBeTruthy();
+    expect(screen.queryByText(/placed within 24 hours/)).toBeNull();
   });
 });
 describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
@@ -393,11 +457,12 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     const user = userEvent.setup();
     open(day({ bonus: [taraweeh] }, '2027-03-10T20:30:00Z'));   // 21:30 in Lagos, after Isha
     const row = await screen.findByRole('checkbox', { name: /Taraweeh/ });
-    expect(row.textContent).toContain('BONUS');
+    expect(row.textContent).toContain('Bonus');
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
     expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
     await user.click(row);
     await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Taraweeh/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
     expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
@@ -446,7 +511,8 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
     const user = userEvent.setup();
     open(day());
-    await user.click(await screen.findByRole('checkbox', { name: /Pray Fajr on time/ }));
+    await user.click(await screen.findByRole('button', { name: /done.*Show/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }));
     const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
     expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
     await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
@@ -496,11 +562,72 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
+      await user.click(screen.getByRole('button', { name: /done.*Show/ }));
       expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
       expect(screen.getByText('66')).toBeTruthy();
     } finally {
       vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
     }
+  });
+
+  // Today went from "1 of 8 done" to "0 of 8 done" for up to a minute, although the tick was saved.
+  describe('TWO-TABS: the app open twice, with one list of unsent ticks', () => {
+    const listName = ['wmt', 'pending-ticks', 'v1'].join('.');
+    const doneLine = () => screen.getByRole('button', { name: /\d done/ }).textContent; // NEW-TODAY: ticked actions fold into it
+    const tickHere = async () => {
+      const user = userEvent.setup();
+      const view = open(day());
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      return { reads: vi.spyOn(view.queryClient, 'invalidateQueries'), list: window.localStorage.getItem(listName) };
+    };
+    const daysRead = (reads: { mock: { calls: unknown[][] } }) => reads.mock.calls.filter(([q]) => (q as { queryKey: string[] }).queryKey[0] === 'my-day').length;
+
+    it('the other one sent the tick: it stays ticked here, and the day is read again', async () => {
+      const { reads, list } = await tickHere();
+      window.localStorage.removeItem(listName);
+      await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: list, newValue: null })); });
+      expect(doneLine()).toMatch(/Read 2 pages/);
+      expect(daysRead(reads)).toBe(1);
+    });
+
+    it('this one was asleep and wasn’t told: the day is read again when it’s opened', async () => {
+      const { reads } = await tickHere();
+      window.localStorage.removeItem(listName);
+      expect(daysRead(reads)).toBe(0);
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(daysRead(reads)).toBe(1);
+    });
+
+    it('a tick made in the other one shows here at once', async () => {
+      open(day());
+      await screen.findByRole('checkbox', { name: /Read 2 pages/ });
+      const list = JSON.stringify([{ id: 'm1', userId: TEST_USER.id, taskId: 't2', day: '2027-03-10', done: true, tickedAt: '2027-03-10T12:00:00Z' }]);
+      window.localStorage.setItem(listName, list);
+      await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: null, newValue: list })); });
+      expect(doneLine()).toMatch(/Read 2 pages/);
+    });
+  });
+
+  // An action showed as ticked while its tick was never sent again until the next tap or reopening: past the lock, it was refused.
+  it('TICK-RETRY: a tick that couldn’t be sent is tried again when the day is read, and nothing is sent once none waits', async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    const key = myDayKey(TEST_SPACE.id, TEST_USER.id);
+    let tries = 0;
+    const readAgain = () => act(async () => { view.queryClient.setQueryData(key, { ...day() }, { updatedAt: Date.now() + 60_000 * (tries += 1) }); await new Promise((resolve) => setTimeout(resolve, 10)); });
+    await screen.findByRole('checkbox', { name: /Read 2 pages/ });
+    vi.mocked(ticks.flushTicks).mockClear();
+    await readAgain();
+    expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    vi.mocked(ticks.flushTicks).mockClear();
+    await readAgain();
+    expect(ticks.flushTicks, 'one waits').toHaveBeenCalledTimes(1);
+    window.localStorage.clear();
+    await readAgain();
+    expect(ticks.flushTicks, 'sent: nothing waits').toHaveBeenCalledTimes(1);
   });
 });
 
@@ -592,7 +719,7 @@ describe('Belts (G-04)', () => {
     view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'green', unseen: { belt: 'green', reached_at: '2027-03-10T12:00:00Z' } });
     const sheet = await screen.findByRole('dialog', { name: 'Green belt' });
     expect(sheet.textContent).toContain("Alhamdulillah, you've reached the Green belt. Next: Blue at 9,000 XP.");
-    expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
+    expect(screen.getByText('Green belt', { selector: 'span' })).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -600,8 +727,8 @@ describe('Belts (G-04)', () => {
   it('a member moved from the old app shows the belt held at the switch, not the one their XP says (Dec-45)', async () => {
     const view = open(day({ stats: { coins: 0, xp: 6000, streak: 0, best_streak: 0 } }));
     view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'yellow', unseen: null });
-    expect(await screen.findByText('Yellow')).toBeTruthy();
-    expect(screen.queryByText('Green')).toBeNull();
+    expect(await screen.findByText('Yellow belt')).toBeTruthy();
+    expect(screen.queryByText('Green belt')).toBeNull();
   });
 });
 
@@ -613,6 +740,19 @@ describe('Month review card (G-13)', () => {
     });
     expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
+  });
+});
+
+describe('B-01: what’s due couldn’t be read', () => {
+  it('says so, with Try again, so a deadline never passes unseen', async () => {
+    const view = open(day());
+    await screen.findByText('Wed 10 Mar');
+    expect(screen.queryByText(/We couldn't load/)).toBeNull();
+    await act(async () => {
+      await view.queryClient.fetchQuery({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id), queryFn: () => Promise.reject(new Error('down')), retry: false }).catch(() => undefined);
+    });
+    expect(await screen.findByText("We couldn't load your missed days.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
 
@@ -643,13 +783,13 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
 
   it('a brand-new member, with no closed day yet, doesn’t see it', async () => {
     withWeek(null);
-    await screen.findByText('Pray Fajr on time');
+    await screen.findByText(/Pray Fajr on time/);
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 
   it('a member who joined mid-week doesn’t see that week', async () => {
     withWeek('2027-03-04');
-    await screen.findByText('Pray Fajr on time');
+    await screen.findByText(/Pray Fajr on time/);
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 

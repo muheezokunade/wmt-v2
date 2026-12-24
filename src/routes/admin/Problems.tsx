@@ -1,13 +1,16 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, SubHeader } from '../../components/ui';
+import { screenName } from '../../app/screenName';
 import { useSpace } from '../../app/space';
 import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
+import { formatDateTimeIn } from '../../lib/time';
 import s from './Admin.module.css';
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }).format(new Date(iso));
+// N-119: "Mon 21 Dec, 9:10pm", as Missed days, Extensions and Payments write it.
+const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos');
 
 /**
  * /admin/problems (Dec-58): what members reported from You → Settings → Report a problem, newest
@@ -27,7 +30,7 @@ export function Component() {
       <>
         <SubHeader title="Problems" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can read problem reports.
+          Only the group owner and admins can read problem reports.
         </p>
       </>
     );
@@ -70,16 +73,25 @@ export function Component() {
         {!reports.data && !notLoaded(reports) && <p className={s.empty}>Loading…</p>}
         {notLoaded(reports) && <LoadError what="the reports" reads={[reports]} />}
         {reports.data && list.length === 0 && (
-          <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members report problems from You → Settings.' : 'Nothing handled yet.'}</p>
+          <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members send these from Settings.' : 'Nothing handled yet.'}</p>
         )}
         <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
           {list.map((r) => (
             <li key={r.id} className={s.tile}>
-              <p className={s.itemName}>{r.member?.first_name ?? 'A member'} · {when(r.created_at)}</p>
-              <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
-              <p className={s.itemLine}>
-                {r.screen ? `Screen ${r.screen}` : 'No screen'} · Version {r.app_version ?? 'unknown'}
+              <p className={s.itemName}>
+                {/* N-119: the name opens that member in Members. */}
+                {r.user_id ? <Link className={s.tapName} to={'/admin/members?member=' + encodeURIComponent(r.user_id)}>{r.member?.first_name ?? 'A member'}</Link> : (r.member?.first_name ?? 'A member')}
+                {' · '}{when(r.created_at)}
               </p>
+              {/* N-119: a long report wraps at a readable width on a laptop. */}
+              <p style={{ margin: '6px 0', maxWidth: '680px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
+              {r.screen && <p className={s.itemLine}>On: {screenName(r.screen)}</p>}
+              <details className={s.quiet}>
+                <summary>Details</summary>
+                <p className={s.itemLine} style={{ overflowWrap: 'anywhere' }}>
+                  For whoever fixes it: {r.screen ? `page ${r.screen}, ` : ''}app version {r.app_version ?? 'not known'}
+                </p>
+              </details>
               <div style={{ marginTop: 10 }}>
                 <Button variant="secondary" disabled={busy === r.id} onClick={() => void mark(r, !r.handled_at)}>
                   {r.handled_at ? 'Move back to look at' : 'Mark handled'}

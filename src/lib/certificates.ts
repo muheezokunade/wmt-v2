@@ -13,6 +13,10 @@ export type Certificate = {
 };
 export type Verified = { code: string; first_name: string; title: string; detail: string | null; space: string; issued_at: string; valid: boolean };
 
+/** M-05: a belt or streak from before v2 is stored as "Reached in WMT before the new app". Members see the year instead. */
+const plainDetail = <T extends { detail: string | null; issued_at: string }>(c: T): T =>
+  c.detail === 'Reached in WMT before the new app' ? { ...c, detail: `Reached in ${new Date(c.issued_at).getFullYear()}` } : c;
+
 export const certificatesKey = (userId: string) => ['certificates', userId] as const;
 
 export function useMyCertificates(userId: string | null) {
@@ -26,7 +30,7 @@ export function useMyCertificates(userId: string | null) {
         .eq('user_id', userId as string)
         .order('issued_at', { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Certificate[];
+      return ((data ?? []) as Certificate[]).map(plainDetail);
     },
   });
 }
@@ -35,7 +39,7 @@ export function useMyCertificates(userId: string | null) {
 export async function verifyCertificate(code: string): Promise<Verified | null> {
   const { data, error } = await supabase().rpc('verify_certificate', { p_code: code });
   if (error) throw error;
-  return (data as Verified | null) ?? null;
+  return data ? plainDetail(data as Verified) : null;
 }
 
 export function useVerifiedCertificate(code: string) {

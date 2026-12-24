@@ -54,6 +54,28 @@ jobs:
       - name: Database tests (supabase/tests/database)
         run: supabase test db
 
+  # ONE-SESSION (#27, Reviewer 23 Dec): a release runs `supabase db push`, which applies every pending migration in one
+  # session, so a temporary helper one leaves behind stops the next ("already exists", pg_temp.patch on 22 Dec). The
+  # job above starts from empty; this one starts at the base's level and applies only this PR's new files, together.
+  pending:
+    name: New migrations together in one session, as a release applies them
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none # REPO-SIZE: other branches' pictures aren't downloaded
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: The base's migrations, then this PR's in one session
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci/pending-one-session.sh "$BASE"
+
   staging-dry-run:
     name: Dry run against staging
     if: github.event_name == 'pull_request'
@@ -107,8 +129,9 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Link the project
         run: supabase link --project-ref "$PROJECT_REF"
+      # LOG-PRIVACY: a failed migration's error can quote a member's row, so only names of files and codes show here.
       - name: Apply pending migrations
-        run: supabase db push --linked
+        run: bash scripts/go-live/private-log.sh supabase db push --linked
       - name: Migrations now on the database
         run: supabase migration list --linked
       # RELEASE-SAFETY (21 Dec): the database goes first, then the app. deploy.yml holds a release whose

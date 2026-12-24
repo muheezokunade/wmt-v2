@@ -61,9 +61,14 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByLabel('Your name')).toBeFocused();
     await check('bag', 'Your bag');
     await page.goto('/dev/store/order/SAMPLE-SENT');
-    await check('order', 'It’s on its way');
+    // Its buyer is picking it up, so nothing is on its way (N-126).
+    await expect(page.getByRole('heading', { name: 'It’s ready to collect' })).toBeVisible();
+    await check('order', 'It’s ready to collect');
 
     await page.goto('/dev/you/store-admin');
+    await expect(page.getByRole('region', { name: 'Order SAMPLE-SENT' }).getByRole('button', { name: 'Mark as collected' })).toBeVisible();
+    // N-125: an amount never leaves its card.
+    expect(await page.locator('dl > div').evaluateAll((cards) => cards.filter((c) => c.scrollWidth > c.clientWidth).length)).toBe(0);
     await page.getByRole('button', { name: /^Sample tee Graphic/ }).click();
     await expect(page.getByRole('form', { name: 'Change Sample tee' })).toBeVisible();
     await check('admin', 'Merch store', false);

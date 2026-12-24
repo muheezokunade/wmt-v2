@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FieldHelp, SubHeader } from '../../components/ui';
 import { ENTRY_TYPES, koboInput, moneyField, requiredKobo, type EntryKind, type MoneyEntry, type MoneyWrite } from '../../lib/money';
+import { NairaInput } from './Naira';
 import { MoneyField, MoneyForm } from './MoneyForm';
 import s from './Money.module.css';
 
@@ -24,7 +25,7 @@ export function Transaction({ entry, today, back, save, onDone }: {
         onDone(date);
       }}>
         <div className={s.block} role="group" aria-label="Transaction type">
-          <FieldHelp label="Type" help="Choose Spent for money out, Came in for income, or Saved for money moved to savings." />
+          <FieldHelp label={<span>Type</span>} help="Choose Spent for money out, Came in for income, or Saved for money moved to savings." />
           <div className={s.choices}>
             {ENTRY_TYPES.map((item) => <label className={s.choice} key={item.id}>
               <input type="radio" name="type" value={item.id} checked={item.id === kind} onChange={() => setKind(item.id)} />
@@ -32,11 +33,11 @@ export function Transaction({ entry, today, back, save, onDone }: {
             </label>)}
           </div>
         </div>
-        <MoneyField label="Amount in naira" help="Enter the amount in naira with up to two digits for kobo.">
-          {(field) => <input className={s.amount} id={field} name="amount" inputMode="decimal" placeholder="0.00" defaultValue={koboInput(entry?.amount_kobo)} maxLength={24} required />}
+        <MoneyField label="Amount in naira">
+          {(field) => <NairaInput large id={field} name="amount" placeholder="0" defaultValue={koboInput(entry?.amount_kobo)} maxLength={24} required />}
         </MoneyField>
         <div className={s.block} role="group" aria-label="Category" key={kind}>
-          <FieldHelp label="Category" help="Pick the label that best describes this transaction." />
+          <FieldHelp label={<span>Category</span>} />
           <div className={s.choices}>
             {categories.map((category, index) => <label className={s.choice} key={category}>
               <input type="radio" name="category" value={category} defaultChecked={originalCategory ? category === originalCategory : index === 0} required />
@@ -44,10 +45,10 @@ export function Transaction({ entry, today, back, save, onDone }: {
             </label>)}
           </div>
         </div>
-        <MoneyField label="Note (optional)" help="Add a few words to help you remember this transaction.">
+        <MoneyField label="Note (optional)">
           {(field) => <input id={field} name="note" maxLength={2000} defaultValue={entry?.note} />}
         </MoneyField>
-        <MoneyField label="Date" help="Use the date the money came in, was spent or moved to savings.">
+        <MoneyField label="Date">
           {(field) => <input id={field} name="date" type="date" defaultValue={entry?.entry_on ?? today} max={today} required />}
         </MoneyField>
       </MoneyForm>

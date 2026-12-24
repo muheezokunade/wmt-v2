@@ -38,18 +38,30 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list > :last-child > * { border-bottom: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed {
-  text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: var(--look-band-at);
-  background-size: cover;
-  padding-bottom: var(--look-skyline);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed > * { background: transparent; }
 
-/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
-@media (min-width: 700px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed {
-    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
-  }
-}
+/* The Seasons tab (approved board, 22 Dec). */
+.caps { margin: 0; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-rewards)); }
+.section .caps { margin-bottom: 8px; font-size: .75rem; }
+.place { display: grid; justify-items: center; gap: 12px; margin: 0 calc(-1 * var(--page-x)); padding: 26px 24px 24px; text-align: center; }
+.number { margin: 0; font-size: 1rem; color: var(--ink-soft); }
+.number > span { font-size: 5rem; line-height: 1; font-weight: 300; letter-spacing: -.04em; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.number small { font-size: 2rem; font-weight: 400; letter-spacing: 0; }
+.progress { width: min(15rem, 100%); height: var(--progress-h); border-radius: var(--radius-pill); background: var(--accent-track); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); }
+.line { margin: 0; font-size: .9375rem; line-height: 1.375rem; color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums; }
+.line strong { color: var(--ink); }
+.button { width: 100%; margin-top: 4px; }
+.table { margin-bottom: 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); overflow: hidden; }
+.tableHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 14px 16px 8px; }
+.tableHead h2 { margin: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
+.tableHead span { font-size: var(--fs-meta); color: var(--ink-muted); }
+.table ol { margin: 0; padding: 0; list-style: none; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-top: 1px solid var(--line); font-variant-numeric: lining-nums tabular-nums; }
+.mine { background: var(--look-tag-rant-bg, var(--tint-rewards)); color: var(--look-tag-rant-fg, var(--ink)); }
+.rank { min-width: 1.75rem; font-weight: 700; }
+.row > .face { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: min(.75rem, 14px); font-weight: 700; }
+.mine > .face { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); }
+.name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.mine .name { font-weight: 700; }
+.gap { padding: 0 16px 6px; color: var(--ink-muted); }
+.none { margin: 0; padding: 0 16px 16px; color: var(--ink-muted); }

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { Button, FieldError, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
 import { naira } from '../../lib/membership';
-import { act, platformKey, platformMessage, runsWmt, usePlatformConsoleOpen, usePlatformSpaces, type PlatformAction, type PlatformSpace } from '../../lib/platform';
+import { act, planWords, platformKey, platformMessage, runsWmt, usePlatformConsoleOpen, usePlatformSpaces, type PlatformAction, type PlatformSpace } from '../../lib/platform';
 import s from './Admin.module.css';
 import p from './Platform.module.css';
 
@@ -17,22 +17,26 @@ export function Component() {
   const open = usePlatformConsoleOpen(space);
   const spaces = usePlatformSpaces(mine && open.data === true);
   const queryClient = useQueryClient();
-  const note = !mine ? 'Only WMT’s owner can see this.' : open.data === false ? 'The platform console isn’t open yet.' : null;
-  const list = spaces.data ?? [];
+  const note = !mine ? 'Only WMT’s owner can see this.' : open.data === false ? 'All groups isn’t switched on yet.' : null;
+  // N-129: the groups that need a decision (asking for a price) first, then those with nobody in charge.
+  const list = [...(spaces.data ?? [])].sort((a, b) => Number(b.charging === 'waiting') - Number(a.charging === 'waiting')
+    || Number(!b.owner && !b.is_wmt) - Number(!a.owner && !a.is_wmt));
+  const firstAsking = list.find((x) => x.charging === 'waiting');
   const asking = list.filter((x) => x.charging === 'waiting').length;
   return (
     <>
-      <SubHeader title="All Spaces" subline={note ? undefined : 'Counts only, never what people write'} backTo="/you" />
+      <SubHeader title="All groups" subline={note ? undefined : 'Counts only, never what people write'} backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
         {note && <p className={s.empty}>{note}</p>}
         {!note && !spaces.data && (open.isError || spaces.isError) && (
-          <div role="alert"><p className={s.empty}>Couldn’t load the Spaces. Check your connection.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
+          <div role="alert"><p className={s.empty}>We couldn’t load the groups. Check your connection and try again.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
         )}
-        {!note && !spaces.data && !open.isError && !spaces.isError && <ScreenSkeleton label="Loading the Spaces" hero={false} rows={5} />}
+        {!note && !spaces.data && !open.isError && !spaces.isError && <ScreenSkeleton label="Loading the groups" hero={false} rows={5} />}
         {spaces.data && !note && (
           <>
             <p className={s.summary}>
-              {list.length} {list.length === 1 ? 'Space' : 'Spaces'}, {people(list.reduce((n, x) => n + x.members, 0))}{asking ? `. ${asking} asking for a price` : ''}.
+              {list.length} {list.length === 1 ? 'group' : 'groups'}, {people(list.reduce((n, x) => n + x.members, 0))}
+              {asking > 0 && firstAsking ? <>. <a href={`#group-${firstAsking.id}`} className={p.jump}>{asking} asking for a price</a></> : null}.
             </p>
             <ul className={p.list}>
               {list.map((x) => <Item key={x.id} x={x} took={(next) => queryClient.setQueryData(platformKey, next)} />)}
@@ -73,23 +77,26 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
     setBusy(false);
   }
   const price = x.charging === 'waiting' ? `Free. Asking for ${naira(x.asked_fee_kobo ?? 0)} a month${x.asked_trial_days ? `, ${x.asked_trial_days}-day trial` : ''}`
-    : x.fee_kobo ? `${naira(x.fee_kobo)} a month, ${x.paying} paying${x.deciding ? `, ${x.deciding} still choosing` : ''}` : 'Free';
+    : x.fee_kobo ? `${naira(x.fee_kobo)} a month, ${x.paying} paying${x.deciding ? `, ${x.deciding} here before the price and still choosing` : ''}` : 'Free to join';
   return (
-    <li className={p.item} aria-labelledby={`${id}-n`}>
+    <li className={`${p.item} ${x.charging === 'waiting' ? p.itemAsking : ''}`} id={`group-${x.id}`} aria-labelledby={`${id}-n`}>
       <div className={p.top}>
         <h2 id={`${id}-n`}>{x.name}</h2>
-        {x.status !== 'active' && <span className={`${s.badge} ${s.badgeBad}`}>{x.status === 'suspended' ? 'PAUSED' : 'CLOSED'}</span>}
-        {x.charging === 'waiting' && <span className={s.badge}>ASKING FOR A PRICE</span>}
+        {x.status !== 'active' && <span className={`${p.chip} ${p.chipBad}`}>{x.status === 'suspended' ? 'Paused' : 'Closed'}</span>}
+        {x.charging === 'waiting' && <span className={`${p.chip} ${p.chipWarn}`}>Asking for a price</span>}
       </div>
-      <p className={s.itemLine}>{x.is_wmt ? 'WMT itself' : x.owner ? `${x.owner.first_name ?? 'No name yet'} · ${x.owner.email}` : 'No owner'}</p>
+      {x.is_wmt || x.owner
+        ? <p className={s.itemLine}>{x.is_wmt ? 'WMT itself' : `${x.owner!.first_name ?? 'No name yet'} · ${x.owner!.email}`}</p>
+        : <p className={p.noOwner}>No owner: nobody is in charge of this group</p>}
       <dl className={p.facts}>
         <div><dt>Members</dt><dd>{x.members.toLocaleString('en-GB')}</dd></div>
         <div><dt>Ticked this week</dt><dd>{x.active_week.toLocaleString('en-GB')}</dd></div>
         <div><dt>Started</dt><dd>{day(x.created_at)}</dd></div>
-        {x.plan && <div><dt>Plan with WMT</dt><dd>{x.plan}</dd></div>}
+        {x.plan && <div><dt>Plan with WMT</dt><dd>{planWords(x.plan)}</dd></div>}
       </dl>
       <p className={s.itemLine}>{price}</p>
-      {x.last && <p className={s.itemLine}>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</p>}
+      {/* N-129: why it's paused or closed on its own line, in red; other changes stay quiet. */}
+      {x.last && <p className={x.status !== 'active' ? p.why : s.itemLine}>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</p>}
       {!x.is_wmt && !doing && x.status !== 'archived' && (
         <div className={p.acts}>
           {x.charging === 'waiting' && <Button aria-label={`Approve the price: ${x.name}`} onClick={() => start('allow')}>Approve the price</Button>}
@@ -103,7 +110,7 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
       {doing && (
         <form className={p.form} aria-label={`${says(doing, x).go}: ${x.name}`} onSubmit={(e) => void go(e)} noValidate>
           <p className={p.what}>{says(doing, x).what}</p>
-          <label className={s.label} htmlFor={`${id}-why`}>Reason (the Space’s owner sees it)</label>
+          <label className={s.label} htmlFor={`${id}-why`}>Reason (the group’s owner sees it)</label>
           <input id={`${id}-why`} className={s.input} value={reason} maxLength={300} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-why-e` : undefined} onChange={(e) => setReason(e.target.value)} />
           <FieldError id={`${id}-why-e`}>{problem}</FieldError>
           {error && <p className={s.errors} role="alert">{error}</p>}

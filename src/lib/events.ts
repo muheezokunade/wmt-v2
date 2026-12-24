@@ -25,7 +25,7 @@ export const EVENT_PHOTOS = [
   { name: 'gsn-dawn', label: 'Dawn' },
   { name: 'hero', label: 'WMT 2027' },
   { name: 'day', label: 'Every day' },
-  { name: 'family', label: 'Buddy Family' },
+  { name: 'family', label: 'Family' },
   { name: 'belt', label: 'Belts' },
   { name: 'wide', label: 'Wide' },
 ] as const;

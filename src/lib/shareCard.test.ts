@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD, contrast, luminance, photoFit, scrimFor } from './cardCanvas';
+import { CARD, STATUS, contrast, luminance, photoFit, scrimFor } from './cardCanvas';
 import { cardPerson, addDays, daysBetween, lastOfMonth } from './cardData';
 import {
   MANIFESTO_LINES, beltCard, canShareImages, familyWeekCard, givingCard, goalAchievedCard, inviteCard, khatmCard, manifestoCard, monthCard, perfectDayCard,
   shareImage, shortNaira, streakCard, streakRun, wrappedCard, yearGoalsCard, type CardDay, type ShareCard, type WeekDay,
 } from './shareCard';
-import { weeklyStoryCard } from './weeklyStory';
+import { weeklyStoryCard } from './weeklyStoryCard';
 
 afterEach(() => vi.restoreAllMocks());
 const png = new Blob(['png'], { type: 'image/png' });
@@ -34,7 +34,7 @@ describe('share cards (CARD-02)', () => {
 
   it('shows a month’s dots only when they say the same as its figure', () => {
     const r = { onTrack: 2, counted: 3, perfect: 1, hit: 1, goals: 2 };
-    expect(monthCard('2027-02-01', r, days('2027-02-01', '1-02'))).toMatchObject({ label: 'FEBRUARY', value: '2', unit: '/3', line: 'days on track out of 3.',
+    expect(monthCard('2027-02-01', r, days('2027-02-01', '1-02'))).toMatchObject({ label: 'FEBRUARY', value: '2', unit: '/3', line: 'days on track.',
       visual: { kind: 'dots', on: [true, false, true] }, stats: [{ value: '1', label: 'perfect day' }, { value: '1 of 2', label: 'goals hit' }, { value: '67%', label: 'on track' }] });
     expect(monthCard('2027-02-01', r, days('2027-02-01', '11')).visual).toBeUndefined();
     expect(monthCard('2027-02-01', { ...r, goals: 0 }).stats).toHaveLength(2);
@@ -56,7 +56,7 @@ describe('share cards (CARD-02)', () => {
     const story = { week_start: '2026-12-07', week_end: '2026-12-13', days_on_track: 5, average: 90, best_day: null, prayers_done: 0, prayers_total: 0, family_average: null, has_family: false, best_moment: null };
     const marks = (card: ShareCard) => (card.visual as { days: WeekDay[] }).days.map((d) => d.day);
     const onLeave = weeklyStoryCard(story, days('2026-12-07', '11--111'));
-    expect(onLeave).toMatchObject({ value: '5', unit: '/5', line: 'days on track out of 5.' });
+    expect(onLeave).toMatchObject({ value: '5', unit: '/5', line: 'days on track.' });
     expect(marks(onLeave)).toEqual(['on', 'on', 'off', 'off', 'on', 'on', 'on']);
     for (const status of ['leave', 'free', 'paused', 'pardoned', 'no_tasks']) {
       const week = days('2026-12-07', '1111101').map((d, i) => (i === 3 ? { ...d, status } : d));
@@ -93,6 +93,16 @@ describe('share cards (CARD-02)', () => {
     expect(givingCard({ month: '2026-12-01', totalKobo: 1 }).stats).toBeUndefined();
   });
   it('has the manifesto’s five lines', () => expect(manifestoCard()).toMatchObject({ community: true, visual: { kind: 'lines', lines: MANIFESTO_LINES } }));
+});
+
+describe('WhatsApp status (N-54, N-56)', () => {
+  it('keeps the first 220 and last 250 of the 1,920 clear of words', () => expect(STATUS).toEqual({ top: 220, bottom: 250 }));
+  it('says each figure once', () => {
+    for (const card of [monthCard('2027-02-01', { onTrack: 22, counted: 30, perfect: 1, hit: 1, goals: 2 }), wrappedCard({ year: 2027, onTrack: 280, counted: 330, bestStreak: 2, perfect: 1 })]) {
+      expect(card.line).toBe('days on track.');
+      expect(card.unit).toMatch(/^\/3[03]0?$/);
+    }
+  });
 });
 
 describe('the name on a card, and the days behind it', () => {

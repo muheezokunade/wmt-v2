@@ -1,8 +1,8 @@
+import { WHATSAPP } from '../../lib/support';
 import { PublicPage } from './PublicPage';
-import s from './PublicPage.module.css';
+import site from '../website/Website.module.css';
 
-// Public WMT support contacts (Muheez, 15 Dec): WhatsApp is the Muheez AI (Moon) line.
-const whatsapp = 'https://wa.me/2348060811164';
+const whatsapp: string = WHATSAPP;
 const email = 'info@wemovetomorrow.com';
 
 export function Component() {
@@ -13,19 +13,13 @@ export function Component() {
       title="Contact WMT"
       lead="You don’t need to be a member to ask a question. Reach the WMT team on WhatsApp or by email."
     >
-      <div className={s.channels}>
-        <a href={whatsapp.startsWith('https://') ? whatsapp : undefined}>
-          <strong>Message us on WhatsApp</strong>
-          {whatsapp.startsWith('[') && <span>{whatsapp}</span>}
-        </a>
-        <a href={email.includes('@') ? 'mailto:' + email : undefined}>
-          <strong>Email us</strong>
-          <span>{email}</span>
-        </a>
+      <div className={site.stack}>
+        <a className={site.button} href={whatsapp}>Message us on WhatsApp</a>
+        <a className={site.ghost} href={'mailto:' + email}>Email {email}</a>
       </div>
       <h2>Members</h2>
       <p>
-        Message the WMT admin team in the official WMT community on WhatsApp, or ask your Buddy Family lead to pass your
+        Message the WMT admin team in the official WMT community on WhatsApp, or ask your family lead to pass your
         question on. For anything about your account, payments, a missed day or your data, the admins can look up your records
         and help.
       </p>

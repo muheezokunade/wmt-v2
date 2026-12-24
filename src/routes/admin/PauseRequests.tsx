@@ -1,7 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
@@ -265,7 +265,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Requests" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can see requests.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can see requests.</p>
       </>
     );
   }
@@ -291,7 +291,7 @@ export function Component() {
         {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
         {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
         {!unread && loading && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
-        {!loading && waiting.length === 0 && <p className={s.empty}>No requests waiting.</p>}
+        {!loading && waiting.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
         <PauseAMember />
 

@@ -196,9 +196,9 @@ async function checkSharedSurfaces() {
         await page.goto(new URL('/dev/today', candidate).href);
         const html = page.locator('html');
         await expect(html).toHaveAttribute('data-look', look);
-        const help = page.getByRole('button', { name: 'About the built-in prayers' });
+        const help = page.getByRole('button', { name: /^About the (built-in|five) prayers$/ });
         await help.click();
-        const sheet = page.getByRole('dialog', { name: 'the built-in prayers' });
+        const sheet = page.getByRole('dialog', { name: /^the (built-in|five) prayers$/i });
         await expect(sheet).toBeVisible();
         const appearance = await sheet.evaluate((el) => {
           const css = getComputedStyle(el);
@@ -249,20 +249,21 @@ async function assertSignedInScreen(page, pathname) {
   }
 }
 
+/** Main and this branch both come here, so each check fits the Today before 22 Dec's new look and the one after. */
 async function assertTodayPreviewState(page, url) {
   const { pathname, searchParams } = new URL(url, candidate);
   if (pathname !== '/dev/today') return;
   if (searchParams.has('new')) {
-    await expect(page.getByRole('button', { name: /^tomorrow's plan/i })).toBeVisible();
+    await expect(page.getByText(/^Tomorrow('s plan$| · )/).first()).toBeVisible();
   }
   if (searchParams.has('overdue')) {
-    await expect(page.getByRole('button', { name: /paused until your overdue item is done/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ticking is paused' })).toBeVisible();
   }
   if (searchParams.has('locked')) {
-    await expect(page.getByRole('button', { name: /locked at/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^How today closed$|to the .* lock$/ })).toBeVisible();
   }
   if (searchParams.has('long')) {
-    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true })).toBeVisible();
+    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true }).first()).toBeVisible();
   }
 }
 
@@ -310,7 +311,7 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     const shown = await page.locator('html').getAttribute('data-look');
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
-    if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+    if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Sorry, something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
     else await assertTodayPreviewState(page, pathname);
@@ -441,6 +442,23 @@ try {
   await browser.close();
   await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, sharedSurfaces, routes: statuses }, null, 2));
 }
-if (!picker?.passed || !sharedSurfaces?.passed || statuses.some((row) => row.error || !plainOk(row.plain?.changedPixels, changedOnPurpose('pages', row.slug))
-  || (!['settings', 'member-settings'].includes(row.slug) && !plainOk(row.enabledPlain?.changedPixels, changedOnPurpose('pages', row.slug)))
-  || Object.values(row.looks).some((value) => value.horizontalScroll || value.violations.length || value.pageErrors.length))) process.exitCode = 1;
+/** Why a page fails, so the log alone says it. */
+const wrong = (row) => {
+  if (row.error) return [row.error];
+  const onPurpose = changedOnPurpose('pages', row.slug, undefined, undefined, row.width);
+  const says = (changed) => (onPurpose ? 'listed as changed on purpose, but identical to main' : `not identical to main (${changed ?? 'another size'}) and not listed`);
+  const out = [];
+  if (!plainOk(row.plain?.changedPixels, onPurpose)) out.push('plain (off): ' + says(row.plain?.changedPixels));
+  if (!['settings', 'member-settings'].includes(row.slug) && !plainOk(row.enabledPlain?.changedPixels, onPurpose)) out.push('plain: ' + says(row.enabledPlain?.changedPixels));
+  for (const [label, look] of Object.entries(row.looks)) {
+    if (look.horizontalScroll) out.push(label + ': wider than the screen');
+    if (look.violations.length) out.push(`${label}: ${look.violations.length} contrast failures`);
+    if (look.pageErrors.length) out.push(`${label}: page error ${look.pageErrors[0]}`);
+  }
+  return out;
+};
+if (!picker?.passed) console.log('NOT OK the look picker');
+if (!sharedSurfaces?.passed) console.log('NOT OK the shared surfaces');
+const failing = statuses.map((row) => [row, wrong(row)]).filter(([, why]) => why.length);
+for (const [row, why] of failing) console.log(`NOT OK ${row.width} ${row.slug}: ${why.join('; ')}`);
+if (!picker?.passed || !sharedSurfaces?.passed || failing.length) process.exitCode = 1;

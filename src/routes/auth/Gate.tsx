@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signOut, useAuth } from '../../lib/auth';
+import { signOut } from '../../lib/auth';
 import { setNext } from '../../app/next';
-import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import { APP_HOST } from '../../lib/spaceHost';
 import s from './AuthScreen.module.css';
@@ -20,36 +19,6 @@ export function SendToSignIn({ from }: { from: string }) {
 /** Shown while the session or the member's Spaces load: the launch splash stays in view. */
 export function Waiting() {
   return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
-}
-
-/** Signed in, but not in any Space yet: they need an invite link. */
-export function NoSpace() {
-  const auth = useAuth();
-  const navigate = useNavigate();
-  const canCreate = useCanCreateSpace(true).data === true;
-  return (
-    <AuthScreen
-      documentTitle="You're signed in"
-      title="You're signed in"
-      lead="To join WMT, open the invite link you were sent. If you don't have one, ask the WMT team."
-      footer={<a href="/contact">Contact WMT</a>}
-    >
-      {auth.user?.email && <p className={s.lead}>Signed in as {auth.user.email}</p>}
-      <div className={s.actions}>
-        {canCreate && <button type="button" className={s.button} onClick={() => navigate('/spaces/new')}>Start your own Space</button>}
-        <button
-          type="button"
-          className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
-        >
-          Sign out
-        </button>
-      </div>
-    </AuthScreen>
-  );
 }
 
 /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
@@ -85,9 +54,9 @@ export function AccountDeleting() {
 export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
   const navigate = useNavigate();
   return (
-    <AuthScreen documentTitle="Not your Space" title="You're not in this Space" lead="Check the address, or open the invite link you were sent.">
+    <AuthScreen documentTitle="Not your group" title="You're not in this group" lead="Check the address, or open the invite link you were sent.">
       <div className={s.actions}>
-        {elsewhere && <a className={s.button} href={`https://${APP_HOST}/today`}>Open my Space</a>}
+        {elsewhere && <a className={s.button} href={`https://${APP_HOST}/today`}>Open my group</a>}
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
@@ -117,7 +86,7 @@ export function NotConfigured() {
 /** Something failed loading the member's Spaces. */
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
-    <AuthScreen documentTitle="Something went wrong" title="Something went wrong" lead="We couldn't load your Space. Check your connection and try again.">
+    <AuthScreen documentTitle="Something went wrong" title="Something went wrong" lead="We couldn't load WMT. Check your connection and try again.">
       <div className={s.actions}>
         <button type="button" className={s.button} onClick={onRetry}>
           Try again

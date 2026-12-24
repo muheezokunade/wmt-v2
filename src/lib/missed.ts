@@ -141,13 +141,21 @@ export function missMessage(error: unknown): string {
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
 
-/** "9:00am", "11:00pm Sat 13 Mar": the deadline on the member's own clock. */
+/** "9:00am today", "9:00am tomorrow", "11:00pm Sat 13 Mar": the deadline on the member's own clock, always with its day (M-27). */
 export function dueText(dueAt: string, timeZone: string, now = Date.now()): string {
   const at = new Date(dueAt);
   const clock = formatTimeIn(at, timeZone);
-  if (at.getTime() - now < 20 * 60 * 60 * 1000) return clock;
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
-  return `${clock} ${day}`;
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
+  const due = day(at.getTime());
+  return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
+}
+
+/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. */
+function missedWhen(day: string, timeZone: string, now: number): string {
+  const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
+  const at = Date.parse(day);
+  if (at >= today - 86_400_000) return 'yesterday';
+  return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
 }
 
 const pronoun = (g: Gender) => pronouns(g).object;
@@ -183,11 +191,11 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   if (item.kind === 'buddy_note') {
     return overdue
       ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
-      : { text: `${name} missed yesterday. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+      : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
   }
   return overdue
     ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
-    : { text: `You missed yesterday. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 
 /** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */
@@ -206,4 +214,31 @@ export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
   } catch {
     return file;
   }
+}
+
+/**
+ * M-27 (UX audit): when something is due, always with its day, and how long is left, so "2:06am" can't be read as
+ * tonight or in three days. "today, 9:00am" + "in 8h 40m"; "Thu 24 Dec, 11:00pm" + "2 days left"; past it, no left.
+ */
+export function dueWhen(dueAt: string, timeZone: string, now = Date.now()): { when: string; left: string | null } {
+  const at = new Date(dueAt);
+  const dayOf = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(t);
+  const day = dayOf(at);
+  const today = dayOf(new Date(now));
+  const tomorrow = dayOf(new Date(now + 86_400_000));
+  const date = day === today ? 'today' : day === tomorrow ? 'tomorrow'
+    : new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
+  const ms = at.getTime() - now;
+  let left: string | null = null;
+  if (ms > 0) {
+    if (ms < 86_400_000) {
+      const h = Math.floor(ms / 3_600_000);
+      const m = Math.floor((ms % 3_600_000) / 60_000);
+      left = `in ${h ? `${h}h ` : ''}${m}m`;
+    } else {
+      const days = Math.floor(ms / 86_400_000);
+      left = `${days} ${days === 1 ? 'day' : 'days'} left`;
+    }
+  }
+  return { when: `${date}, ${formatTimeIn(at, timeZone)}`, left };
 }

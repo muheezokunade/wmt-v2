@@ -77,8 +77,10 @@
           $('wmt-boot-again').hidden = !button;
           $('wmt-splash')?.remove();
           // A stylesheet still on its way would keep all of this from being painted. The app waits behind this until it's here.
+          // Only the page's own: a stylesheet the app asked for later doesn't hold up painting, and the app waits for its
+          // load event before showing its page, so swapping it out would leave the page waiting for ever (LAUNCH-NIGHT).
           for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
-            if (link.sheet || link.media === 'print') continue;
+            if (link.sheet || link.media === 'print' || (page && !page.includes(link))) continue;
             const late = link.cloneNode();
             late.media = 'print';
             unstyled += 1;

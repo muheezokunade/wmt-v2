@@ -1,17 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useMatches, type Params } from 'react-router-dom';
-
-/** A route's screen name for the page title: a string, or one made from the route's params. */
-export type RouteTitle = string | ((params: Params) => string);
-export type RouteHandle = { title?: RouteTitle };
-
-function titleFor(matches: ReturnType<typeof useMatches>): string {
-  for (const match of [...matches].reverse()) {
-    const title = (match.handle as RouteHandle | undefined)?.title;
-    if (title) return typeof title === 'function' ? title(match.params) : title;
-  }
-  return '';
-}
+import { useLocation, useMatches } from 'react-router-dom';
+import { titleFor } from './routeTitle';
 
 /**
  * UI audit 6 Dec, finding 6: every screen names itself ("Today · WMT", "Qur'an · Grow · WMT"), so

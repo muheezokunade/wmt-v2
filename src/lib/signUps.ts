@@ -17,6 +17,6 @@ export async function setSignUpsOpen(open: boolean): Promise<boolean> {
 export function signUpsMessage(error: unknown): string {
   const text = typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
   if (text.includes('not_allowed')) return 'Only WMT’s owner can do this, after the second sign-in step. Nothing was changed.';
-  if (text.includes('season_unavailable')) return 'WMT is paused, or another Space already has this season open. Nothing was changed.';
+  if (text.includes('season_unavailable')) return 'WMT is paused, or another group already has this season open. Nothing was changed.';
   return 'That didn’t go through. Check your connection and try again.';
 }

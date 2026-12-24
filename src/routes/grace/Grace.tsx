@@ -1,18 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Sheet, SubHeader, LoadError } from '../../components/ui';
+import { Button, ButtonLink, LoadError, Sheet, SubHeader, skyEnd } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
-import { useMyMissItems } from '../../lib/missed';
+import { isoDate } from '../../lib/goals';
+import { BAIL_COST, naira, useMyMissItems } from '../../lib/missed';
+import { clockLabel, useSpaceRules, type SpaceRules } from '../../lib/onboarding';
+import { addDays, dayOptions, pauseDates } from '../../lib/pauseRequests';
 import { canSleptOff, useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from './SleptOffButton';
 import s from './Grace.module.css';
 
-const shortDay = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const shortDay = (day: string) => pauseDates(day, day);
+const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 const STATUS: Record<string, { word: string; tone: 'ok' | 'bad' | '' }> = {
   missed: { word: 'MISSED', tone: 'bad' },
   pardoned: { word: 'PARDONED', tone: 'ok' },
@@ -22,8 +26,9 @@ const STATUS: Record<string, { word: string; tone: 'ok' | 'bad' | '' }> = {
 
 /**
  * Leave and grace (D-06; 07 C6; canvas "You › Leave and grace"): leave days left with "Take a
- * leave day" and "Use coins instead"; how grace works; standing in for your buddy (a pardon);
- * pardons to review if you're on the panel; comeback mode, pause and support plan; recent days.
+ * leave day", or the pause that's booked or running; "Pay with coins" while something is owed;
+ * standing in for your buddy (a pardon); pardons to review if you're on the panel; what you can do;
+ * recent days. The words are the UX audit's (22 Dec, M-50 to M-57), true to what the database does.
  */
 export function Component() {
   const space = useSpace();
@@ -33,6 +38,8 @@ export function Component() {
   const grace = useGrace(space.id, userId);
   const items = useMyMissItems(space.id, userId);
   const sleptOff = useSleptOff(space.id, userId);
+  const rules = useSpaceRules(space.id);
+  const [changing, setChanging] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,9 +63,16 @@ export function Component() {
   }
 
   const g = grace.data;
-  const month = new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date()).toUpperCase();
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const lastOfNext = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 2, 0)).toISOString().slice(0, 10);
+  const today = isoDate(new Date());
+  const month = monthName(today);
+  const lastOfNext = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 1, 0)).toISOString().slice(0, 10);
+  const pause = g?.pause ?? null;
+  const paused = pause !== null && pause.start_day <= today;
+  // Leave is for this month or next, not a day already booked, and not one inside a pause (it already counts for nothing).
+  const leaveDays = dayOptions(addDays(today, 1), lastOfNext, (d) =>
+    (pause !== null && d >= pause.start_day && d <= pause.end_day)
+    || (g?.bookedLeave ?? []).some((l) => l.day === d)
+    || (d.slice(0, 7) === today.slice(0, 7) ? g?.leave.this_month : g?.leave.next_month) === 0);
   const bailable = (items.data ?? []).find((i) => i.status === 'open' && i.kind !== 'buddy_note');
   const left = g?.leave.this_month ?? 0;
 
@@ -67,47 +81,69 @@ export function Component() {
       <SubHeader title="Leave and grace" subline="For the days that go wrong" backTo="/you" />
       <div className={s.body}>
         {notLoaded(grace) ? <LoadError what="your leave days" reads={[grace]} /> : (
-        <section className={s.hero} aria-label="Leave days">
-          <div className={s.heroLabel}>{month}</div>
-          <div className={s.heroNum}>
-            {g ? left : '…'}
-            <span className={s.heroUnit}> leave day{left === 1 ? '' : 's'} left</span>
-          </div>
-          <div className={s.heroLine}>You get 1 leave day a month; an unused day carries over, up to 2.</div>
-          <div className={s.pair}>
-            <Button disabled={busy || !g} onClick={() => setPicking((p) => !p)}>
+        <section className={s.hero} aria-label="Leave days" data-sky-end="" ref={skyEnd}>
+          {pause ? (
+            <>
+              <div className={s.heroLabel}>{paused ? 'PAUSED NOW' : 'PAUSE BOOKED'}</div>
+              <div className={s.heroDates}>{pauseDates(pause.start_day, pause.end_day)}</div>
+              <div className={s.heroLine}>
+                {paused ? 'Nothing counts' : 'Nothing will count'} on these days and your streak is safe. You&apos;re back on {shortDay(addDays(pause.end_day, 1))}.
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={s.heroLabel}>{month.toUpperCase()}</div>
+              <div className={s.heroNum}>
+                {g ? left : '…'}
+                <span className={s.heroUnit}> leave day{left === 1 ? '' : 's'} left</span>
+              </div>
+              <div className={s.heroLine}>You get 1 leave day a month. An unused day carries over, up to 2.</div>
+            </>
+          )}
+          <div className={pause || bailable ? s.pair : s.single}>
+            {pause && <ButtonLink to="/you/grace/pause">{paused ? 'See your pause' : 'See or cancel it'}</ButtonLink>}
+            <Button variant={pause ? 'secondary' : 'primary'} disabled={busy || !g || leaveDays.length === 0} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
               Take a leave day
             </Button>
-            {bailable ? (
+            {bailable && !pause && (
               <ButtonLink variant="secondary" to={`/today/item/${bailable.id}`}>
-                Use coins instead
+                Pay with coins
               </ButtonLink>
-            ) : (
-              <Button variant="secondary" disabled>
-                Use coins instead
-              </Button>
             )}
           </div>
+          {g && leaveDays.length === 0 && <div className={s.heroLine}>You have no leave days left to book for this month or next.</div>}
           {picking && (
             <div className={s.picker}>
-              <input aria-label="Leave day" type="date" className={s.input} min={tomorrow} max={lastOfNext} value={day} onChange={(e) => setDay(e.target.value)} />
+              <select aria-label="Leave day" className={s.input} value={day} onChange={(e) => setDay(e.target.value)}>
+                <option value="">Choose a day</option>
+                {leaveDays.map((d) => <option key={d} value={d}>{shortDay(d)}</option>)}
+              </select>
               <Button
                 disabled={busy || !day}
-                onClick={() => void run(() => bookLeave(space.id, day), `Leave booked for ${shortDay(day)}. Tasks pause that day and your streak is safe.`).then(() => setPicking(false))}
+                onClick={() => void run(() => bookLeave(space.id, day), `Leave booked for ${shortDay(day)}. Nothing counts that day and your streak is safe.`).then(() => { setPicking(false); setDay(''); })}
               >
                 Book
               </Button>
             </div>
           )}
-          {(g?.bookedLeave ?? []).map((l) => (
-            <p key={l.day} className={s.notice}>
-              Leave on {shortDay(l.day)}.{' '}
-              <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.')}>
-                Cancel
-              </button>
-            </p>
-          ))}
         </section>
+        )}
+
+        {(g?.bookedLeave ?? []).length > 0 && (
+          <div className={`${s.lookGroup} ${s.booked}`}>
+            {(g?.bookedLeave ?? []).map((l) => (
+              <div key={l.day} className={s.row}>
+                <span className={s.rowText}>
+                  <span className={s.rowTitle}>{shortDay(l.day)}</span>
+                  <span className={s.rowSub}>{l.day > today ? `Leave booked. Already taken off ${monthName(l.day)}'s days.` : 'A leave day. Nothing counts today; your streak is safe.'}</span>
+                </span>
+                {l.day > today && <Button variant="secondary" disabled={busy} aria-label={`Cancel leave on ${shortDay(l.day)}`}
+                  onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.')}>
+                  Cancel leave
+                </Button>}
+              </div>
+            ))}
+          </div>
         )}
 
         {notice && (
@@ -124,8 +160,11 @@ export function Component() {
         {(g?.pardonable ?? []).map((p) => (
           <div key={`${p.member_id}-${p.day}`} className={s.card}>
             <p className={s.cardText}>
-              {p.first_name ?? 'Your buddy'} missed {shortDay(p.day)}. You can stand in and ask the panel for a pardon. It costs you 10 coins; if
-              it&apos;s granted you get them back plus 5.
+              {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. You can stand in for them and ask for a pardon.
+              Members chosen by your admins vote on it: the pardon panel.
+            </p>
+            <p className={s.cardText}>
+              It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
             </p>
             <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.')}>
               Stand in for 10 coins
@@ -139,40 +178,49 @@ export function Component() {
             {(g?.toReview ?? []).map((r) => (
               <div key={r.id} className={s.card}>
                 <p className={s.cardText}>
-                  {r.buddy_name ?? 'A buddy'} stood in for {r.member_name ?? 'a member'}&apos;s {shortDay(r.day)}.
+                  {r.member_name ?? 'A member'} missed {shortDay(r.day)}. {r.buddy_name ?? 'Their buddy'} is standing in for them. Should the miss be pardoned?
                 </p>
-                <p className={s.votes}>
-                  {r.yes} yes · {r.no} no · a majority of {r.panel} decides{r.my_vote === null ? '' : ` · you said ${r.my_vote ? 'yes' : 'no'}`}
-                </p>
-                <div className={s.pair}>
-                  <Button disabled={busy} onClick={() => void run(() => votePardon(r.id, true), 'Vote counted.')}>
-                    Grant
-                  </Button>
-                  <Button variant="secondary" disabled={busy} onClick={() => void run(() => votePardon(r.id, false), 'Vote counted.')}>
-                    Don&apos;t grant
-                  </Button>
-                </div>
+                {r.my_vote !== null && changing !== r.id ? (
+                  <>
+                    <p className={s.voted}>You said {r.my_vote ? 'yes' : 'no'}.</p>
+                    <p className={s.votes}>{r.yes} yes and {r.no} no so far. It&apos;s decided when more than half of the panel agrees.</p>
+                    <button type="button" className={s.link} disabled={busy} onClick={() => setChanging(r.id)}>Change my answer</button>
+                  </>
+                ) : (
+                  <>
+                    <p className={s.votes}>{r.yes} yes and {r.no} no so far. It&apos;s decided when more than half of the panel agrees.</p>
+                    <div className={s.pair}>
+                      {[true, false].map((yes) => (
+                        <Button key={String(yes)} variant={yes ? 'primary' : 'secondary'} disabled={busy}
+                          onClick={() => void run(() => votePardon(r.id, yes), 'Your answer is counted.').then(() => setChanging(null))}>
+                          {yes ? 'Yes, pardon it' : 'No'}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </>
         )}
 
-        <h2 className={s.h2}>How grace works</h2>
+        <h2 className={s.h2}>What you can do</h2>
         {/* UI audit finding 33: each rule is a short row; the detail is one tap deeper. */}
         <div className={s.lookGroup}>
         <RuleRow title="Leave day" summary="Book it before the day. 1 a month.">
-          Book a leave day before the day. Your tasks pause and your streak is protected. You get 1 a month, and an unused day
+          Book a leave day before the day. Nothing counts that day and your streak is safe. You get 1 a month, and an unused day
           carries over, up to 2.
         </RuleRow>
         <RuleRow title="Pardon" summary="For a day already missed.">
-          Your buddy stands in for you for 10 coins. The review panel votes, and a majority grants it.
+          Your buddy can stand in for you, within 7 days, for 10 of their coins. The pardon panel, members chosen by your admins, votes. If more
+          than half say yes, the day is pardoned and you owe nothing for it.
         </RuleRow>
-        <RuleRow title="After a miss" summary="Two voice notes by 9am, then a donation.">
-          A 5-minute voice note from you by 9am, your buddy&apos;s 2-minute note by 9am, and proof of a ₦5,000 donation within 72
-          hours. Anything overdue pauses ticking until it&apos;s cleared.
+        <RuleRow title="After a missed day" summary={rules.data ? missSummary(rules.data) : 'What you owe, and by when.'}>
+          {rules.data ? <MissRules r={rules.data} /> : <LoadError what="the rules" reads={[rules]} />}
         </RuleRow>
-        <RuleRow title="Use coins instead" summary="Clear your own voice note or a donation.">
-          Your own voice note: 100 coins. A donation: 50 coins. Your buddy&apos;s note can&apos;t be cleared with coins.
+        <RuleRow title="Pay with coins" summary="Use coins to cover a voice note or a donation you owe.">
+          Your own voice note costs {BAIL_COST.reflection_note} coins. A donation costs {BAIL_COST.donation}. You can&apos;t use coins for a voice note you owe your buddy.
+          Open what you owe on Today to pay.
         </RuleRow>
         {sleptOff.data?.enabled && (
           <RuleRow title="I slept off" summary="Once a month, reopen a missed day.">
@@ -185,28 +233,30 @@ export function Component() {
         <Link to="/you/grace/comeback" className={s.row}>
           <span className={s.rowText}>
             <span className={s.rowTitle}>Comeback mode</span>
-            <span className={s.rowSub}>Had a hard run? Comeback mode gives you a 3-day plan with up to 3 focus tasks.</span>
+            <span className={s.rowSub}>After a hard run: put up to 3 things first for 3 days.</span>
           </span>
+          <ChevronIcon />
         </Link>
         <Link to="/you/grace/pause" className={s.row}>
           <span className={s.rowText}>
-            <span className={s.rowTitle}>Request a pause</span>
+            <span className={s.rowTitle}>Pause</span>
             <span className={s.rowSub}>
-              {g?.pause
-                ? `Paused ${shortDay(g.pause.start_day)} to ${shortDay(g.pause.end_day)}.`
+              {pause
+                ? `${paused ? 'On now' : 'Booked'}: ${pauseDates(pause.start_day, pause.end_day)}.`
                 : 'For a hard stretch: 1 to 30 days, all your actions or some. An admin approves it.'}
             </span>
           </span>
+          <ChevronIcon />
         </Link>
         <div className={s.row}>
           <span className={s.rowText}>
             <span className={s.rowTitle}>Support plan</span>
-            <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : g ? 'None needed right now' : '…'}</span>
+            <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : g ? 'If you need more help, an admin can set one up with you.' : '…'}</span>
           </span>
         </div>
         </div>
 
-        <h2 className={s.h2}>Recent</h2>
+        <h2 className={s.h2}>Your recent days</h2>
         {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
         {(g?.recent ?? []).length > 0 && <div className={s.lookGroup}>{(g?.recent ?? []).map((r) => {
           const note = (g?.buddyNotes ?? []).find((n) => n.day === r.day);
@@ -216,7 +266,7 @@ export function Component() {
             <div key={r.day} className={s.row}>
               <span className={s.rowText}>
                 <span className={s.rowTitle}>
-                  {shortDay(r.day)} · {r.status}
+                  {shortDay(r.day)}
                 </span>
                 {note && <Link to={`/today/item/${note.id}?from=grace`} className={s.link}>Hear your buddy&apos;s note</Link>}
                 {used?.open && <Link to={`/today/slept-off/${r.day}`} className={s.link}>Tick this day</Link>}
@@ -228,13 +278,35 @@ export function Component() {
             </div>
           );
         })}</div>}
-        <div style={{ marginTop: 18 }}>
-          <Link to="/terms" className={s.link}>
-            Read the covenant: the rules for a bad day
+        <div className={`${s.lookGroup} ${s.booked}`}>
+          <Link to="/terms" className={s.row}>
+            <span className={s.rowText}><span className={s.rowTitle}>The covenant: rules for a missed day</span></span>
+            <ChevronIcon />
           </Link>
         </div>
       </div>
     </>
+  );
+}
+
+/** What a missed day asks for, as this group has it set (private.sync_miss_items). */
+function missSummary(r: SpaceRules): string {
+  const parts = [
+    r.reflectionMinutes > 0 && `send a voice note by ${clockLabel(r.notesDue)} the next morning`,
+    r.pledgeKobo > 0 && `give ${naira(r.pledgeKobo)} to charity within ${r.pledgeHours} hours`,
+  ].filter(Boolean).join(', and ');
+  return parts ? `${parts.charAt(0).toUpperCase()}${parts.slice(1)}.` : 'Nothing is owed.';
+}
+
+function MissRules({ r }: { r: SpaceRules }) {
+  const by = `by ${clockLabel(r.notesDue)} the next morning`;
+  return (
+    <ul className={s.owed}>
+      {r.reflectionMinutes > 0 && <li>Your own voice note, at least {r.reflectionMinutes} minutes, {by}.</li>}
+      {r.buddyMinutes > 0 && <li>Your buddy sends you one too, at least {r.buddyMinutes} minutes, {by}.</li>}
+      {r.pledgeKobo > 0 && <li>A {naira(r.pledgeKobo)} donation to a charity you choose, with proof, within {r.pledgeHours} hours of the day closing.</li>}
+      <li>Whoever is late can&apos;t tick until it&apos;s done.</li>
+    </ul>
   );
 }
 
@@ -247,9 +319,7 @@ function RuleRow({ title, summary, children }: { title: string; summary: string;
           <span className={s.rowTitle}>{title}</span>
           <span className={s.rowSub}>{summary}</span>
         </span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
+        <ChevronIcon />
       </button>
       {open && <Sheet title={title} onClose={() => setOpen(false)}>{children}</Sheet>}
     </>

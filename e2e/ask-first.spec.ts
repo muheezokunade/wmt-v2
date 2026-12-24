@@ -39,7 +39,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `ask-gender-${look}`, 'Members');
     await noViolations(page);
 
-    await page.goto('/dev/looks/missed/note');
+    await page.goto('/dev/looks/missed/note?coins');
     await page.getByRole('button', { name: 'Use 100 coins instead' }).click();
     await expect(page.getByRole('dialog', { name: 'Use 100 coins instead?' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `ask-coins-${look}`, 'Voice note');

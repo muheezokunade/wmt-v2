@@ -43,3 +43,19 @@ it('a member signed in on this device sees Open Today instead of Join and Sign i
     localStorage.removeItem('wmt-auth');
   }
 });
+
+// N-25 (UX Auditor): signed in, no scene asks to join and the price line is gone.
+it('a member signed in on this device is never asked to join, and sees no price', () => {
+  localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r' }));
+  try {
+    render(<Landing />);
+    const main = screen.getByRole('main');
+    expect(main.querySelector('a[href="/join/2027"]')).toBeNull();
+    expect(screen.queryByText(/₦5,000 a month/)).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Open Today' }).some((a) => main.contains(a))).toBe(true);
+    expect(screen.getByRole('link', { name: 'See your family' }).getAttribute('href')).toBe('/community/family');
+    expect(screen.getByRole('link', { name: 'See your belt' }).getAttribute('href')).toBe('/you');
+  } finally {
+    localStorage.removeItem('wmt-auth');
+  }
+});

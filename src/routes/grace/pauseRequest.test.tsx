@@ -234,7 +234,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {
     renderApp('/admin/pause-requests');
-    expect(await screen.findByText('Only the Space owner and admins can see requests.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can see requests.')).toBeTruthy();
   });
 });
 
@@ -244,5 +244,14 @@ describe('Family rings on a pause (PAUSE-REQUEST)', () => {
     expect(storyStatus({ pct: 0, target: 80, paused: false })).toBe('behind');
     render(<StoryCircle name="Aisha" face="A" status="paused" />);
     expect(screen.getByRole('img', { name: 'Aisha, on pause' })).toBeTruthy();
+  });
+
+  it('WHATS-THIS (Dec-35): a short explainer on the request and on what to pause', async () => {
+    const user = userEvent.setup();
+    openPause();
+    await user.click(await screen.findByRole('button', { name: 'About New request' }));
+    expect(screen.getByRole('dialog', { name: 'New request' }).textContent).toMatch(/1 to 30\. An admin approves it or doesn't\. Until it's approved, your actions count as normal\./);
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByRole('button', { name: 'About What to pause' })).toBeTruthy();
   });
 });

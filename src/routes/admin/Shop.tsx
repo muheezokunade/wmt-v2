@@ -2,16 +2,21 @@ import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { LoadError, Button, ScreenSkeleton, SubHeader, Toggle } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle, EmptyState } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { useAuth } from '../../lib/auth';
 import { BELTS } from '../../lib/beltDefinitions';
 import { initials } from '../../lib/families';
 import {
   adminShopKey, beltName, coinsText, count, decideRedemption, saveReward, shopMessage, useAdminShop, useShopFlag, type AdminRedemption, type AdminReward,
 } from '../../lib/shop';
+import { useFormInView } from './useFormInView';
 import s from './Admin.module.css';
+import m from './Selling.module.css';
 
 const when = (at: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(new Date(at));
+/** Five or fewer is worth restocking. */
+const LOW = 5;
 const OVER = { handed_over: 'HANDED OVER', declined: 'DECLINED', cancelled: 'CANCELLED' } as const;
 
 /** /admin/shop (G-05): answer members' requests, and manage the rewards and their stock. */
@@ -23,20 +28,32 @@ export function Component() {
   const shop = useAdminShop(space.id, allowed);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<AdminReward | 'new' | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [showError, setShowError] = useState<{ id: string; text: string } | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: adminShopKey(space.id) });
 
   if (!allowed) {
     return (
       <>
         <SubHeader title="Coin shop" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can manage the coin shop.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can manage the coin shop.</p>
       </>
     );
   }
   const requests = shop.data?.requests ?? [];
   const live = requests.filter((r) => r.status === 'requested' || r.status === 'approved');
   const over = requests.filter((r) => r.status !== 'requested' && r.status !== 'approved');
-  const rewards = shop.data?.rewards ?? [];
+  // What a member can see but can't have comes first.
+  const rewards = [...(shop.data?.rewards ?? [])].sort((a, b) => Number(b.shown && !b.stock) - Number(a.shown && !a.stock));
+
+  async function show(r: AdminReward, shown: boolean) {
+    setSaving(r.id); setShowError(null);
+    try {
+      await saveReward(space.id, r, { ...r, shown });
+      await refresh();
+    } catch (err) { setShowError({ id: r.id, text: shopMessage(err) }); }
+    setSaving(null);
+  }
   return (
     <>
       <SubHeader title="Coin shop" subline="Requests, rewards and stock" backTo="/you" />
@@ -47,27 +64,38 @@ export function Component() {
         {shop.data && (
           <>
             <div className={s.sectionHead}><h2>Requests</h2><span className={s.badge}>{live.length}</span></div>
-            {live.length === 0 && <p className={s.empty}>No requests waiting.</p>}
+            {live.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
             {live.map((r) => <Request key={r.id} r={r} own={r.user_id === userId} onDone={refresh} />)}
 
-            <div className={s.sectionHead}><h2>Rewards</h2><span className={s.badge}>{rewards.length}</span></div>
+            <div className={m.headRow}>
+              <h2>Rewards <span className={m.count}>{rewards.length}</span></h2>
+              <Button variant="secondary" onClick={() => setEditing('new')}>Add a reward</Button>
+            </div>
             {rewards.length === 0 && editing === null && <p className={s.empty}>No rewards yet. Add one, and show it when it’s ready.</p>}
             <div className={s.lookGroup}>
               {rewards.map((r) => (
-                <button key={r.id} type="button" className={`${s.item} ${editing !== 'new' && editing?.id === r.id ? s.itemOn : ''}`} onClick={() => setEditing(r)}>
-                  <span className={s.itemBody}>
-                    <span className={s.itemName} style={{ display: 'block' }}>{r.name}</span>
-                    <span className={s.itemLine} style={{ display: 'block' }}>
-                      {coinsText(r.coins)}{r.min_rank ? ` · ${beltName(r.min_rank)} belt` : ''} · {r.stock ? `${count(r.stock)} left` : 'none left'}
+                <div key={r.id}>
+                  <div className={`${m.row} ${editing !== 'new' && editing?.id === r.id ? s.itemOn : ''}`}>
+                    <button type="button" className={m.edit} onClick={() => setEditing(r)}>
+                      <span>
+                        <span className={m.name}>{r.name}</span>
+                        <span className={m.line}>
+                          {coinsText(r.coins)}{r.min_rank ? ` · ${beltName(r.min_rank)} belt` : ''} · <span className={r.stock <= LOW ? m.warn : undefined}>{r.stock ? `${count(r.stock)} left` : 'Sold out'}</span>
+                        </span>
+                      </span>
+                      <ChevronIcon />
+                    </button>
+                    <span className={m.shown}>
+                      <span aria-hidden="true">{r.shown ? 'Shown' : 'Hidden'}</span>
+                      <Toggle compact title={`Shown in the shop: ${r.name}`} checked={r.shown} disabled={flag.data === false || saving !== null} onChange={(shown) => void show(r, shown)} />
                     </span>
-                  </span>
-                  <span className={`${s.badge} ${r.shown ? s.badgeOk : ''}`}>{r.shown ? 'SHOWN' : 'HIDDEN'}</span>
-                </button>
+                  </div>
+                  {showError?.id === r.id && <p className={s.errors} role="alert">{showError.text}</p>}
+                </div>
               ))}
             </div>
             {editing !== null
-              ? <RewardForm key={editing === 'new' ? 'new' : editing.id} reward={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />
-              : <div className={s.stack} style={{ marginTop: 16 }}><Button variant="secondary" onClick={() => setEditing('new')}>Add a reward</Button></div>}
+              && <RewardForm key={editing === 'new' ? 'new' : editing.id} reward={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />}
 
             {over.length > 0 && (
               <>
@@ -80,7 +108,7 @@ export function Component() {
                         <div className={s.itemName}>{r.first_name ?? 'A member'} · {r.reward_name}</div>
                         <div className={s.itemLine}>{coinsText(r.coins)} · {when(r.requested_at)}{r.note ? ` · “${r.note}”` : ''}</div>
                       </div>
-                      <span className={`${s.badge} ${r.status === 'handed_over' ? s.badgeOk : ''}`}>{OVER[r.status as keyof typeof OVER]}</span>
+                      <span className={`${s.badge} ${r.status === 'handed_over' ? s.badgeOk : r.status === 'declined' ? s.badgeBad : ''}`}>{OVER[r.status as keyof typeof OVER]}</span>
                     </div>
                   ))}
                 </div>
@@ -95,16 +123,19 @@ export function Component() {
 
 function Request({ r, own, onDone }: { r: AdminRedemption; own: boolean; onDone: () => Promise<void> }) {
   const id = useId();
+  /** What the admin is writing: a reason to decline, or a word to go with a yes. */
+  const [asking, setAsking] = useState<'decline' | 'note' | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = r.first_name ?? 'A member';
 
   async function act(action: 'approve' | 'decline' | 'handed_over') {
+    if (action === 'decline' && !note.trim()) { setError(`Say why, so ${r.first_name ?? 'they'} know${r.first_name ? 's' : ''}.`); return; }
     setBusy(true); setError(null);
     try {
-      await decideRedemption(r.id, action, note);
-      setNote('');
+      await decideRedemption(r.id, action, action === 'handed_over' ? '' : note);
+      setNote(''); setAsking(null);
       await onDone();
     } catch (err) { setError(shopMessage(err)); }
     setBusy(false);
@@ -113,21 +144,34 @@ function Request({ r, own, onDone }: { r: AdminRedemption; own: boolean; onDone:
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: ${r.reward_name}`}>
       <div className={s.detailLabel}>{r.status === 'requested' ? 'NEW REQUEST' : 'APPROVED, TO HAND OVER'}</div>
       <p className={s.detailTitle}>{r.reward_name}{r.option ? `, ${r.option}` : ''}</p>
-      <p className={s.detailLine}>{name} · {coinsText(r.coins)}, already taken · asked {when(r.requested_at)}</p>
-      {r.delivery && <p className={s.detailLine} style={{ overflowWrap: 'anywhere' }}>Getting it to them: {r.delivery}</p>}
+      <p className={s.detailLine}>{name} · {coinsText(r.coins)} (already taken) · asked {when(r.requested_at)}</p>
+      {r.delivery && <p className={s.detailLine} style={{ overflowWrap: 'anywhere' }}>How to get it to them: {r.delivery}</p>}
       {own ? <p className={s.detailLine}>This is your own request. Another admin has to answer it.</p> : (
         <>
-          <label className={s.label} htmlFor={`${id}-note`}>Note to {name} {r.status === 'requested' ? '(needed to decline; the coins go back)' : '(to decline after all)'}</label>
-          <textarea id={`${id}-note`} className={s.textarea} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          {r.status === 'requested' && (asking === 'note' ? (
+            <>
+              <label className={s.label} htmlFor={`${id}-note`}>Note to {name} (optional)</label>
+              <textarea id={`${id}-note`} className={s.textarea} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            </>
+          ) : <TextButton onClick={() => { setNote(''); setError(null); setAsking('note'); }}>Add a note</TextButton>)}
           <div className={s.row2}>
             {r.status === 'requested'
               ? <Button disabled={busy} onClick={() => void act('approve')}>Approve</Button>
               : <Button disabled={busy} onClick={() => void act('handed_over')}>Handed over</Button>}
-            <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void act('decline')}>Decline</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => { setNote(''); setError(null); setAsking('decline'); }}>Decline</Button>
           </div>
         </>
       )}
-      {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {asking === 'decline' && (
+        <Sheet title={`Decline ${r.first_name ? `${r.first_name}’s` : 'this'} request?`} closeLabel="Cancel" onClose={() => { if (!busy) { setAsking(null); setError(null); } }}>
+          <p style={{ margin: 0 }}>{name} gets {coinsText(r.coins)} back.</p>
+          <label className={s.label} htmlFor={`${id}-why`}>Why? {name} sees this.</label>
+          <textarea id={`${id}-why`} className={s.textarea} maxLength={300} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
+          {error && <p id={`${id}-error`} className={s.errors} role="alert">{error}</p>}
+          <div className={s.stack}><Button block disabled={busy} onClick={() => void act('decline')}>Decline and give back {coinsText(r.coins)}</Button></div>
+        </Sheet>
+      )}
+      {error && asking !== 'decline' && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
   );
 }
@@ -138,6 +182,7 @@ const PHYSICAL_FROM = 1000;
 function RewardForm({ reward, onClose, onSaved }: { reward: AdminReward | null; onClose: () => void; onSaved: () => Promise<void> }) {
   const space = useSpace();
   const id = useId();
+  const heading = useFormInView();
   const [name, setName] = useState(reward?.name ?? '');
   const [description, setDescription] = useState(reward?.description ?? '');
   const [coins, setCoins] = useState(String(reward?.coins ?? PHYSICAL_FROM));
@@ -168,7 +213,7 @@ function RewardForm({ reward, onClose, onSaved }: { reward: AdminReward | null; 
   }
   return (
     <form className={s.detail} style={{ marginTop: 16 }} aria-label={reward ? `Change ${reward.name}` : 'Add a reward'} noValidate onSubmit={(e) => void save(e)}>
-      <p className={s.detailTitle} style={{ marginTop: 0 }}>{reward ? 'Change this reward' : 'Add a reward'}</p>
+      <h3 ref={heading} tabIndex={-1} className={s.detailTitle} style={{ marginTop: 0, scrollMarginTop: 16, outline: 'none' }}>{reward ? 'Change this reward' : 'Add a reward'}</h3>
       <label className={s.label} htmlFor={`${id}-name`}>Name</label>
       <input id={`${id}-name`} className={s.input} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       <label className={s.label} htmlFor={`${id}-about`}>About it (optional)</label>

@@ -53,8 +53,13 @@ export function MushafLines({ data, renderLine, text = false, fitKey = '' }: {
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit());
     observer?.observe(el);
     let live = true;
-    void document.fonts?.ready.then(() => { if (live) { width = -1; fit(); } });
-    return () => { live = false; observer?.disconnect(); };
+    // N-09: the page's own letters are a different height from the stand-in's. Show the page once they're
+    // in and it has its final size; a slow font never holds it more than a second and a half.
+    const show = () => el.removeAttribute('data-settling');
+    if (document.fonts?.status === 'loading') el.setAttribute('data-settling', '');
+    const limit = setTimeout(show, 1500);
+    void document.fonts?.ready.then(() => { if (live) { width = -1; fit(); show(); } });
+    return () => { live = false; clearTimeout(limit); observer?.disconnect(); };
   }, [data, text, fitKey]);
 
   return <div ref={page} className={s.printed} data-text={text || undefined}>

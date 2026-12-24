@@ -17,6 +17,7 @@ import {
   useGoals,
   windowSentence,
   type PlanDecision,
+  goalPercent,
   monthPercent,
   useGoalProgress,
 } from '../../lib/goals';
@@ -90,8 +91,10 @@ export function Component() {
       />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
+          <Hero sky label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
+
+        {!win.open && <p className={s.planNote}>Planning opens at noon on {shortDay(win.opens)}. You can add a new goal now.</p>}
 
         <div className={s.sectionHead}>
           <h2>Your {monthName(thisMonth)} goals</h2>
@@ -104,8 +107,9 @@ export function Component() {
             <div className={s.planTitle}>
               <span className={`${s.dot} ${s[g.pillar]}`} aria-hidden="true" />
               <span>{g.title}</span>
+              {progress.data && <span className={s.planPct}>{goalPercent(progress.data.get(g.id) ?? 0, g.target_value)}%</span>}
             </div>
-            <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
+            {win.open && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
                 // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
                 <label key={c.id} className={s.choiceBox}>
@@ -120,7 +124,7 @@ export function Component() {
                   <span className={s.choice}>{c.label}</span>
                 </label>
               ))}
-            </div>
+            </div>}
           </div>
         ))}
 
@@ -131,7 +135,7 @@ export function Component() {
           <span className={s.goalText}>
             <span className={s.goalTitle}>Add a new goal</span>
             <span className={s.goalSub}>
-              {nextGoals.data?.length ? `${nextGoals.data.length} already set for ${monthName(next)}` : 'Pick a pillar and start from a template'}
+              {nextGoals.data?.length ? `${nextGoals.data.length} already set for ${monthName(next)}` : 'Start from an example, or write your own'}
             </span>
           </span>
         </button>
@@ -156,22 +160,23 @@ export function Component() {
           </div>
         )}
 
-        {list.length > 0 && (
+        {win.open && list.length > 0 && (
           <p className={s.summary}>
             {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
           </p>
         )}
-        {!win.open && <p className={s.note}>{windowSentence(win)}</p>}
         {error && (
           <p className={s.errors} role="alert">
             {error}
           </p>
         )}
-        <div className={s.save}>
-          <Button block onClick={() => void onConfirm()} disabled={busy || !goals.data || !win.open}>
-            {busy ? 'Saving…' : `Confirm ${monthName(next)} plan`}
-          </Button>
-        </div>
+        {win.open && (
+          <div className={s.save}>
+            <Button block onClick={() => void onConfirm()} disabled={busy || !goals.data}>
+              {busy ? 'Saving…' : `Confirm ${monthName(next)} plan`}
+            </Button>
+          </div>
+        )}
       </div>
     </>
   );

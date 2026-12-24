@@ -97,7 +97,7 @@ export function Component() {
       <SubHeader title={st.season.title} subline={subline} backTo="/community?tab=seasons" />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label={phase === 'ended' ? 'YOUR FINAL POINTS' : 'YOUR POINTS'} value={String(me?.points ?? 0)} line={heroLine} />
+          <Hero sky label={phase === 'ended' ? 'YOUR FINAL POINTS' : 'YOUR POINTS'} value={String(me?.points ?? 0)} line={heroLine} />
         </div>
         {st.season.rule && <p className={s.muted}>{st.season.rule}</p>}
         <p className={s.muted}>

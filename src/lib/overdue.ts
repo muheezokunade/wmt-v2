@@ -85,7 +85,7 @@ export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: 
   if (item.kind === 'membership_fee') {
     const ended = `Membership fee: your grace ended on ${dateIn(new Date(item.due_at), timeZone)}.`;
     if (!paymentsOn) {
-      return { text: `${ended} Ticking is paused, and payments aren't switched on in the app yet, so it can't be paid here. Ask your Space's admin.${more}`, action: null };
+      return { text: `${ended} Ticking is paused, and payments aren't switched on in the app yet, so it can't be paid here. Ask your group's admin.${more}`, action: null };
     }
     return {
       text: `${ended} Ticking is paused until it's ${item.after_trial ? 'paid' : 'renewed'}.${more}`,

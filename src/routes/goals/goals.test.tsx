@@ -78,8 +78,10 @@ describe('the month-end window (DEC-29)', () => {
 
   it('says adding is always allowed, and when changing opens', () => {
     expect(goals.windowSentence(goals.goalWindow(MID_MONTH))).toBe(
-      'You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb.',
+      'You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.',
     );
+    // On the month's last day there is no day left for a new action.
+    expect(goals.windowSentence(goals.goalWindow(new Date(2027, 0, 31, 9)), false)).toContain('You can add a goal any time.');
   });
 });
 
@@ -102,9 +104,19 @@ describe('Goals tab (D-01)', () => {
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
-    expect(screen.getByText(/You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy(); // finding 37
+    expect(screen.getByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
-    expect(screen.getByText('MUST')).toBeTruthy();
+    expect(screen.getByText('Must do')).toBeTruthy();
+    // N-38: 16 days out there is nothing to look back on, so one quiet line. N-41: how much of the month has gone.
+    expect(screen.getByText('Your January review opens Fri 29 Jan.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Review January' })).toBeNull();
+    expect(screen.getByText(/of the way to this month.s targets/).textContent).toContain('48% of the month gone');
+  });
+
+  it('M-35: says what a goal is waiting for, whichever month it is for', () => {
+    expect(goals.lockedLine(MID_MONTH, '2027-02-01')).toBe('You can change this goal from noon Sun 31 Jan.');
+    expect(goals.lockedLine(LAST_DAY, JAN)).toBe('This goal is set for January. Plan February to change it.');
+    expect(goals.isoDate(goals.reviewOpens(new Date(2027, 1, 10)))).toBe('2027-02-26');
   });
 
   it('offers Plan February from noon on the last day', async () => {
@@ -133,37 +145,42 @@ describe('Add or edit a goal (D-01)', () => {
     await user.click(await screen.findByRole('radio', { name: 'Health' }));
     await user.type(screen.getByLabelText('Your goal'), 'Walk every day');
     await user.type(screen.getByLabelText('Target number'), '30');
-    await user.type(screen.getByLabelText('Target unit'), 'walks');
+    await user.type(screen.getByLabelText('What are you counting?'), 'walks');
     await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
-    expect(screen.getByText('Changes start tomorrow, Sat 16 Jan.')).toBeTruthy();
+    expect(screen.getByText('This goal starts tomorrow, Sat 16 Jan.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
   });
 
-  it('explains each field in plain words under "What\'s this?" (Dec-35)', async () => {
+  it('explains the three terms a member may not know, and nothing else (Dec-35, N-07)', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
     // UI audit finding 13: each explanation is an info button ("About <field>") that opens a sheet.
-    const buttons = await screen.findAllByRole('button', { name: /^About / });
-    expect(buttons).toHaveLength(7); // Pillar, Goal, Why, Target, Daily actions, Each tick adds, Non-negotiable (the new action is open)
+    expect(await screen.findAllByRole('button', { name: /^About / })).toHaveLength(1); // Target
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    const buttons = screen.getAllByRole('button', { name: /^About / });
+    expect(buttons).toHaveLength(3); // and Each tick counts as, This is a MUST
     expect(screen.queryByText(/your days are judged on your daily actions/)).toBeNull();
-    await user.click(buttons[3]!);
+    await user.click(buttons[0]!);
     expect(within(screen.getByRole('dialog')).getByText(/your days are judged on your daily actions/)).toBeTruthy();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    // MUST is explained on the Non-negotiable switch itself, not as a second row.
+    // MUST is explained on its switch itself, not as a second row.
     expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
-    await user.click(buttons[6]!);
-    expect(screen.getByText(/Non-negotiable \(shown as MUST on Today\)/).hidden).toBe(false);
-    expect(screen.getByRole('switch', { name: /^Non-negotiable/ })).toBeTruthy();
+    await user.click(buttons[2]!);
+    expect(screen.getByText(/An action you can't skip\. It shows MUST beside it on Today\./).hidden).toBe(false);
+    expect(screen.getByRole('switch', { name: /^This is a MUST/ })).toBeTruthy();
   });
 
-  it('an existing goal is locked mid-month: Save and Delete are off and the window is explained', async () => {
+  it('M-35: mid-month a goal reads as set, not as a form, and the first line says why and what still works', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
-    // ADD-ACTION: adding is open any day, so the card says that first.
-    expect(await screen.findByText(/^You can add an action any day\..* Changing or deleting opens from noon on Sun 31 Jan to noon on Mon 1 Feb\.$/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(true);
+    // The window opens February's copy, so January's goal is never promised a change it won't get.
+    expect(await screen.findByText('This goal is set for January. You can change it for February from noon Sun 31 Jan. You can still add an action.')).toBeTruthy();
+    for (const role of ['radio', 'textbox']) expect(screen.queryAllByRole(role)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(screen.getByText('150 prayers on time')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add an action' }).hasAttribute('disabled')).toBe(false);
     // GOAL-LOOK: Delete is in the ⋯ menu now.
     fireEvent.click(screen.getByRole('button', { name: 'Goal options' }));
     expect(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }).hasAttribute('disabled')).toBe(true);
@@ -189,7 +206,7 @@ describe('Add or edit a goal (D-01)', () => {
     vi.mocked(goals.saveGoal).mockResolvedValue('goal-1');
     const feb = { ...GOAL, month: '2027-02-01' };
     withGoals('/goals/goal-1/edit', { '2027-02-01': [feb] });
-    expect(await screen.findByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
+    expect(await screen.findByText('Your changes start today, Mon 1 Feb.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].actions.map((a) => a.id)).toEqual(['t1', 't2']);
@@ -228,20 +245,22 @@ describe('Plan the month (D-01, 07 C7)', () => {
     expect(screen.getByRole('link', { name: 'Write my own' })).toBeTruthy();
     await user.click(walk);
     expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Walk every day');
-    expect(screen.getByText('Changes start tomorrow, Mon 1 Feb.')).toBeTruthy();
+    expect(screen.getByText('This goal starts tomorrow, Mon 1 Feb.')).toBeTruthy();
   });
 
   it('mid-month: Keep / Change / Drop wait for the window, but Add a new goal works', async () => {
     const user = userEvent.setup();
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
-    expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan/)).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Drop' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Confirm February plan' }).hasAttribute('disabled')).toBe(true);
+    expect(await screen.findByText('Planning opens at noon on Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
+    // N-37: nothing grey to tap; the goals are listed with how far each one got.
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirm February plan' })).toBeNull();
+    expect(screen.getByText('Pray all five on time').parentElement!.textContent).toBe('Pray all five on time0%');
     await user.click(screen.getByRole('button', { name: /Add a new goal/ }));
     await user.click(screen.getByRole('link', { name: /Sleep earlier/ }));
     expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Sleep earlier');
     expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(false);
-    expect(screen.getByText('Changes start on Mon 1 Feb.')).toBeTruthy();
+    expect(screen.getByText('This goal starts on Mon 1 Feb.')).toBeTruthy();
   });
 });
 
@@ -288,10 +307,21 @@ describe('action amounts (Dec-41)', () => {
     spy.mockRestore();
   });
 
-  it('the goal form has "Each tick adds" with a plain-words "What\'s this?"', async () => {
+  it('M-32, M-33: a new action asks its name and how often; the rest is under More options, and a tick says what it counts', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [] });
-    await user.click(await screen.findByRole('button', { name: /Add an action|Add another action/ }));
-    expect(screen.getByLabelText('Each tick adds')).toBeTruthy();
+    const name = await screen.findByLabelText('Action');
+    expect(document.activeElement).not.toBe(name); // N-13: the screen doesn't open with the keyboard over its fifth section
+    expect(screen.queryByLabelText('When')).toBeNull();
+    await user.type(screen.getByLabelText('What are you counting?'), 'pages');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    expect(screen.getByLabelText('Each tick counts as').parentElement!.textContent).toBe('pages');
+    await user.selectOptions(screen.getByLabelText('When'), 'after_fajr');
+    await user.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    // Closed again, it still says what was chosen.
+    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · must do');
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Action'));
   });
 });

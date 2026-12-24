@@ -29,6 +29,11 @@
   font-size: var(--fs-body);
   line-height: 1.5rem;
 }
+/* P-49: about 70 characters a line on the pages with a line under the title: Terms, Privacy and a checked certificate. */
+.meta ~ .body p,
+.meta ~ .body li {
+  max-width: 31.5rem;
+}
 .body p {
   margin: 8px 0 0;
 }
@@ -62,47 +67,9 @@
   gap: 10px;
 }
 
-/* The error screen's one line of detail, to quote in a report. */
-.detail {
-  margin-top: 20px;
-  font-size: 0.8125rem;
-  color: #e2e8f0;
-  overflow-wrap: anywhere;
-}
-
-.channels {
-  display: grid;
-  gap: 12px;
-  margin-top: 24px;
-}
-.channels a {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  min-height: 48px;
-  padding: 12px 16px;
-  border: 1px solid #ffffff50;
-  border-radius: var(--radius-button);
-  overflow-wrap: anywhere;
-}
-.channels a[href]:hover { background: #ffffff12; }
-.channels span { color: #c1ccdc; }
-
-/* Only the app's route boundaries opt in. Actual public pages keep the site styling. */
-.appError { display: contents; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError > div {
-  background: var(--look-page);
-  color: var(--ink);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError :is(.lead, .detail, footer p, footer a) { color: var(--ink-soft); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .eyebrow { color: var(--look-label); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appPrimary {
-  background: var(--look-primary);
-  color: var(--look-primary-ink);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appSecondary {
-  background: var(--look-secondary);
-  color: var(--look-secondary-ink);
-  border-color: var(--look-secondary-border);
-}
+/* The error screen: what to quote in a report, one tap away. */
+.leadLink { color: white; font-weight: 600; }
+.actions button { cursor: pointer; }
+.detail { margin-top: 20px; color: #e2e8f0; }
+.detail summary { color: white; display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+.detail p { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }

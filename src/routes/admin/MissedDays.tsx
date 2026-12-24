@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Button, LoadError, Row, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Button, LoadError, Row, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
+import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { groupQueue, isOwnItem, itemState, namesOnce, queueKey, reviewErrorMessage, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { clearable, groupQueue, itemState, namesOnce, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
-import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
+import { formatDateTimeIn } from '../../lib/time';
+import { ClearOwedSheet } from './ClearOwedSheet';
+import { MissItemDetail } from './MissItemDetail';
+import { KIND, scored, shortDay } from './missedWords';
 import s from './Admin.module.css';
-import { formatTimeIn } from '../../lib/time';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -23,47 +26,49 @@ type Filter = 'to_confirm' | 'all' | 'reflection_note' | 'buddy_note' | 'donatio
 // #27, 12 Dec (Reviewer): grouped by member and missed day, most urgent first, 20 groups a page.
 const PAGE = 20;
 
-const KIND: Record<QueueItem['kind'], string> = { reflection_note: 'Reflection voice note', buddy_note: 'Buddy voice note', donation: 'Donation' };
-const shortDay = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-const clock = (at: string, tz: string) => formatTimeIn(new Date(at), tz);
+const clock = (at: string, tz: string) => formatDateTimeIn(new Date(at), tz);
 const mmss = (sec: number | null) => (sec === null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
 
-function badge(item: QueueItem, now: number): { text: string; tone: 'bad' | 'ok' | '' } {
+/** N-123: late is amber and on time is green, so neither needs reading twice. */
+function badge(item: QueueItem, now: number): { text: string; tone: string | undefined } {
   const st = itemState(item, now);
-  if (st === 'overdue') return { text: 'OVERDUE', tone: 'bad' };
-  if (st === 'bailed') return { text: 'BAILED OUT', tone: '' };
-  if (st === 'confirmed') return { text: 'CONFIRMED', tone: 'ok' };
-  if (st === 'to_confirm') return { text: item.submitted_at && Date.parse(item.submitted_at) > Date.parse(item.due_at) ? 'LATE' : 'ON TIME', tone: 'ok' };
-  const hours = Math.max(1, Math.round((Date.parse(item.due_at) - now) / 3_600_000));
-  return { text: `DUE IN ${hours}H`, tone: '' };
+  if (st === 'overdue') return { text: 'Overdue', tone: s.chipBad };
+  if (st === 'bailed') return { text: 'Paid with coins', tone: s.chipQuiet };
+  if (st === 'confirmed') return { text: 'Confirmed', tone: s.chipGood };
+  if (st === 'to_confirm') {
+    return item.submitted_at && Date.parse(item.submitted_at) > Date.parse(item.due_at) ? { text: 'Late', tone: s.chipWarn } : { text: 'On time', tone: s.chipGood };
+  }
+  return { text: `Due in ${Math.max(1, Math.round((Date.parse(item.due_at) - now) / 3_600_000))}h`, tone: s.chipQuiet };
 }
 
-function line(item: QueueItem): string {
-  const tz = item.owner.time_zone;
-  if (item.status === 'bailed_out') return `Cleared with ${item.kind === 'donation' ? 50 : 100} coins · nothing to confirm`;
-  if (item.status === 'confirmed') return 'Confirmed';
-  if (item.status === 'open') return item.note ? `Asked again: ${item.note}` : item.kind === 'donation' ? 'No proof yet' : 'Not recorded yet';
-  if (item.kind === 'donation') return `Proof uploaded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
-  if (item.submitted_via === 'whatsapp') return `Sent on WhatsApp: check the group · ${clock(item.submitted_at ?? item.due_at, tz)}`;
+/** The facts under an item. Each stays whole when the line wraps. */
+function facts(item: QueueItem): string[] {
+  const sent = `sent ${clock(item.submitted_at ?? item.due_at, item.owner.time_zone)}`;
+  if (item.status === 'bailed_out') return [`Cleared with ${item.kind === 'donation' ? 50 : 100} coins`, 'nothing to confirm'];
+  if (item.status === 'confirmed') return ['Confirmed'];
+  if (item.status === 'open') return [item.note ? `Asked again: ${item.note}` : item.kind === 'donation' ? 'No proof yet' : 'Not recorded yet'];
+  if (item.kind === 'donation') return ['Proof uploaded', sent];
+  if (item.submitted_via === 'whatsapp') return ['Sent on WhatsApp: check the group', sent];
   // The member can delete her note, and an admin can remove it, from Community → Voice notes.
-  if (!item.file_id) return `Voice note deleted · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
-  return `${mmss(item.file?.duration_seconds ?? null)} recorded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
+  if (!item.file_id) return ['Voice note deleted', sent];
+  return [`${mmss(item.file?.duration_seconds ?? null)} recorded`, sent];
 }
 
 export function Component() {
   const space = useSpace();
   const userId = useAuth().user?.id ?? null;
-  const queryClient = useQueryClient();
   const queue = useMissedQueue(space.id);
   const [chosen, setChosen] = useState<Filter | null>(null);
   const [pages, setPages] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<{ name: string; items: QueueItem[] } | null>(null);
+  // M-64: on a phone or tablet the item opens as a page of its own, so Back leads to the list and the same place in
+  // it. Beside the list on a laptop, where the first one waiting is already open. The item isn't in the address.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const selected = (location.state as { item?: string } | null)?.item;
+  const place = useRef(0);
+  const detail = useRef<HTMLElement>(null);
   const now = Date.now();
 
   const items = useMemo(() => queue.data?.items ?? [], [queue.data]);
@@ -73,22 +78,35 @@ export function Component() {
   );
   const groups = groupQueue(shown, now);
   const visible = groups.slice(0, pages * PAGE);
-  const current = items.find((i) => i.id === selected) ?? visible.flatMap((g) => g.items).find((i) => i.status === 'submitted') ?? null;
+  const waiting = (i: QueueItem) => i.status === 'submitted';
+  const chosenItem = items.find((i) => i.id === selected && waiting(i));
+  const current = chosenItem ?? visible.flatMap((g) => g.items).find(waiting) ?? null;
+  const openId = chosenItem?.id;
 
+  function open(id: string) {
+    setNotice(null);
+    if (!openId) place.current = window.scrollY;
+    void navigate({ pathname: location.pathname, search: location.search }, { state: { item: id }, replace: Boolean(selected), preventScrollReset: true });
+  }
+  function done(text: string) {
+    setNotice(text);
+    if (selected) void navigate(-1);
+  }
+  // N-124: a page of its own when the page's column is narrow (the CSS splits at 900px of column, not window).
+  const column = useRef<HTMLDivElement>(null);
+  const narrow = () => (column.current?.clientWidth ?? window.innerWidth) < 900;
   useEffect(() => {
-    setLink(null);
-    setNote('');
-    if (current?.file_id && current.status === 'submitted') {
-      fileLink(current.file_id).then(setLink).catch(() => setLink(null));
-    }
-  }, [current?.id, current?.file_id, current?.status]);
+    if (!narrow()) return;
+    if (openId) detail.current?.scrollIntoView?.({ block: 'start' });
+    else if (place.current) window.scrollTo(0, place.current);
+  }, [openId]);
 
   if (space.role !== 'owner' && space.role !== 'admin') {
     return (
       <>
         <SubHeader title="Missed days" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can confirm missed-day items.
+          Only the group owner and admins can confirm missed-day items.
         </p>
       </>
     );
@@ -109,22 +127,7 @@ export function Component() {
   const bailed = items.filter((i) => i.status === 'bailed_out');
   const count = (k: QueueItem['kind']) => toConfirm.filter((i) => i.kind === k).length;
 
-  async function review(accept: boolean) {
-    if (!current) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await reviewItem(current.id, accept, accept ? undefined : note);
-      await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
-      setNotice(accept ? `Confirmed ${current.owner.first_name ?? 'the member'}'s ${KIND[current.kind].toLowerCase()}.` : 'Asked again.');
-      setSelected(null);
-    } catch (err) {
-      setError(reviewErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const coins = [plural(bailed.filter((i) => i.kind !== 'donation').length, 'voice note'), plural(bailed.filter((i) => i.kind === 'donation').length, 'donation')];
 
   const FILTERS: Array<[Filter, string]> = [
     ['to_confirm', `To confirm ${toConfirm.length}`],
@@ -137,8 +140,9 @@ export function Component() {
 
   return (
     <>
-      <SubHeader title="Missed days" subline="Every item a missed day opened, with its deadline in the member's own time" backTo="/you" />
-      <div className={`${s.body} ${s.wide}`}>
+      <SubHeader title="Missed days" subline="What members owe for missed days. Deadlines are in each member's own time."
+        onBack={() => void (openId && narrow() ? navigate(-1) : navigate('/you'))} />
+      <div ref={column} className={`${s.body} ${s.wide} ${s.pages}`} data-open={openId ? '' : undefined}>
         <div className={s.tiles}>
           <div className={s.tile}>
             <div className={s.tileLabel}>TO CONFIRM</div>
@@ -161,14 +165,14 @@ export function Component() {
             </div>
           </div>
           <div className={s.tile}>
-            <div className={s.tileLabel}>BAILED OUT THIS WEEK</div>
+            <div className={s.tileLabel}>PAID WITH COINS THIS WEEK</div>
             <div className={s.tileNum}>{bailed.length}</div>
-            <div className={s.tileLine}>100 coins for a voice note, 50 for a donation</div>
+            <div className={s.tileLine}>{bailed.length ? coins.filter((c) => !c.startsWith('0 ')).join(' · ') : 'Nobody'}</div>
           </div>
         </div>
 
         {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
-        <div style={{ marginTop: 16 }}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
+        <div className={s.undoRow}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (
@@ -188,8 +192,10 @@ export function Component() {
           <div className={s.lookList}>
             {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
             {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
-            {visible.map((g) => (
-              <section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
+            {visible.map((g) => {
+              // CLEAR-OWED: all of that day's, whichever filter is on.
+              const owed = clearable(items, g.items[0]!.member_id, g.day, userId);
+              return (<section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
                 <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
                     {initials(g.name)}
@@ -197,29 +203,39 @@ export function Component() {
                   <span className={s.itemBody}>
                     <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      Missed {shortDay(g.day)}
-                      {g.pct !== null ? ` · ${g.pct}%` : ''} · {plural(g.items.length, 'item')}
+                      Missed {shortDay(g.day)}{scored(g.pct)} · {plural(g.items.length, 'item')}
                     </span>
                   </span>
                 </h2>
+                {owed.length > 0 && (
+                  <button type="button" className={s.clearDay} aria-label={`Clear ${shortDay(g.day)} for ${g.name}`} onClick={() => { setNotice(null); setClearing({ name: g.name, items: owed }); }}>
+                    Clear
+                  </button>
+                )}
                 {g.items.map((i) => {
                   const b = badge(i, now);
-                  return (
-                    <button key={i.id} type="button" className={`${s.item} ${s.groupItem} ${current?.id === i.id ? s.itemOn : ''}`} onClick={() => setSelected(i.id)}>
+                  const body = (
+                    <>
                       <span className={s.itemBody}>
                         <span className={s.itemName}>
                           {i.kind === 'buddy_note' ? `Buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind]}
                         </span>
-                        <span className={s.itemLine} style={{ display: 'block' }}>
-                          {line(i)}
+                        <span className={`${s.itemLine} ${s.dotted}`}>
+                          {facts(i).map((f) => <Fragment key={f}><span>{f}</span>{' '}</Fragment>)}
                         </span>
                       </span>
-                      <span className={`${s.badge} ${b.tone === 'bad' ? s.badgeBad : b.tone === 'ok' ? s.badgeOk : ''}`}>{b.text}</span>
-                    </button>
+                      <span className={`${s.status} ${b.tone}`}>{b.text}</span>
+                    </>
+                  );
+                  // Only what was sent opens: the rest has nothing to play, see or confirm.
+                  return waiting(i) ? (
+                    <button key={i.id} type="button" className={`${s.item} ${s.groupItem} ${current?.id === i.id ? s.itemOn : ''}`} onClick={() => open(i.id)}>{body}</button>
+                  ) : (
+                    <div key={i.id} className={`${s.item} ${s.groupItem} ${s.itemStill}`}>{body}</div>
                   );
                 })}
-              </section>
-            ))}
+              </section>);
+            })}
             {groups.length > visible.length && (
               <Button variant="secondary" block onClick={() => setPages((n) => n + 1)}>
                 Show {Math.min(PAGE, groups.length - visible.length)} more of {groups.length - visible.length}
@@ -227,77 +243,18 @@ export function Component() {
             )}
           </div>
 
-          {current && current.status === 'submitted' && (
-            <section className={s.detail} aria-label="Item to confirm">
-              <div className={s.detailLabel}>
-                {KIND[current.kind].toUpperCase()} · {(current.owner.first_name ?? 'A MEMBER').toUpperCase()}
-              </div>
-              <h2 className={s.detailTitle}>
-                Missed {shortDay(current.day)}
-                {current.pct !== null ? ` · ${current.pct}%` : ''}
-              </h2>
-              <p className={s.detailLine}>
-                Due {clock(current.due_at, current.owner.time_zone)} {shortDay(current.due_at.slice(0, 10))}, their time ({current.owner.time_zone}) · sent{' '}
-                {clock(current.submitted_at ?? current.due_at, current.owner.time_zone)}
-                {current.min_seconds ? ` · needs at least ${Math.round(current.min_seconds / 60)} minutes` : ''}
-              </p>
-              {current.submitted_via === 'whatsapp' ? (
-                <p className={s.detailLine}>
-                  <strong>Sent on WhatsApp: check the group.</strong> {current.owner.first_name ?? 'The member'} can&apos;t tick past the deadline until you confirm it. Confirm
-                  before 11pm: a confirmation after a day has locked doesn&apos;t change that day.
-                </p>
-              ) : current.kind !== 'donation' ? (
-                link ? (
-                  <VoiceNotePlayer src={link} label="the voice note" />
-                ) : (
-                  <Skeleton width={220} height={56} />
-                )
-              ) : link ? (
-                current.file?.mime === 'application/pdf' ? (
-                  <p className={s.detailLine}>
-                    <a className={s.link} href={link} target="_blank" rel="noreferrer">
-                      Open the proof (PDF)
-                    </a>
-                  </p>
-                ) : (
-                  <img className={s.proofImg} src={link} alt="The donation proof" />
-                )
-              ) : (
-                <Skeleton width="100%" height={240} />
-              )}
-              {current.kind === 'donation' && (
-                <p className={s.detailLine}>{naira(current.amount_kobo ?? 0)} to a charity of their choice · the proof is deleted 90 days after you confirm.</p>
-              )}
-              {isOwnItem(current, userId) ? (
-                // QA-1i: nobody confirms their own item (review_miss_item refuses it), so no buttons that can't work.
-                <p className={s.detailLine} role="note">
-                  <strong>This one is yours.</strong> Another admin confirms your own {current.kind === 'donation' ? 'donations' : current.kind === 'buddy_note' ? 'buddy notes' : 'voice notes'}.
-                </p>
-              ) : (
-                <>
-                  <label className={s.label} htmlFor="ask-note">
-                    Note to {current.owner.first_name ?? 'the member'} (shown if you ask again)
-                  </label>
-                  <textarea id="ask-note" className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-                  <div className={s.row2}>
-                    <Button disabled={busy} onClick={() => void review(true)}>
-                      Confirm {current.kind === 'donation' ? 'donation' : 'voice note'}
-                    </Button>
-                    <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void review(false)}>
-                      Ask again
-                    </Button>
-                  </div>
-                </>
-              )}
-              {error && (
-                <p className={s.errors} role="alert">
-                  {error}
-                </p>
-              )}
+          {current && (
+            <section ref={detail} className={s.detail} aria-label="Item to confirm">
+              <div className={s.toList}><TextButton onClick={() => void navigate(-1)}><BackIcon size={18} />Back to the list</TextButton></div>
+              <MissItemDetail key={current.id} item={current} userId={userId} onDone={done} />
             </section>
           )}
         </div>
       </div>
+      {clearing && (
+        <ClearOwedSheet name={clearing.name} items={clearing.items} onClose={() => setClearing(null)}
+          onDone={(words) => { setClearing(null); setNotice(words); window.scrollTo?.({ top: 0 }); }} />
+      )}
     </>
   );
 }

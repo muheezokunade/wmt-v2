@@ -52,7 +52,7 @@ describe('CHANGE-REQUEST: the fields side by side', () => {
     const after = { ...before, schedule: 'days' as const, days: [1, 3, 5], must: false };
     expect(requests.changes(before, after)).toEqual([
       { label: 'How often', before: 'Every day', after: 'Mon, Wed, Fri' },
-      { label: 'Non-negotiable', before: 'Yes (MUST)', after: 'No' },
+      { label: 'MUST', before: 'Yes', after: 'No' },
     ]);
     expect(requests.changes(before, before)).toEqual([]);
   });
@@ -77,9 +77,9 @@ describe('CHANGE-REQUEST: asking', () => {
     open('/goals/g1/change/t1?month=2027-03-01');
     await user.clear(await screen.findByLabelText('Action', { selector: 'input' }));
     await user.type(screen.getByLabelText('Action', { selector: 'input' }), 'Read 3 pages');
-    await user.click(screen.getByRole('switch', { name: /^Non-negotiable/ }));
+    await user.click(screen.getByRole('switch', { name: 'This is a MUST' }));
     const table = screen.getByRole('table', { name: 'What changes' });
-    expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['ActionRead 2 pagesRead 3 pages', 'Non-negotiableYes (MUST)No']);
+    expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['ActionRead 2 pagesRead 3 pages', 'MUSTYesNo']);
     expect(screen.getByText(requests.CHANGE_PENDING_LINE)).toBeTruthy();
     const send = screen.getByRole('button', { name: 'Send request' });
     expect(send.hasAttribute('disabled')).toBe(true); // no reason yet
@@ -146,7 +146,7 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     }] satisfies requests.AdminActionRequest[]);
     expect(await screen.findByRole('heading', { name: 'Requests' })).toBeTruthy();
     const card = screen.getByRole('region', { name: 'Maryam: change request' });
-    expect(within(card).getByRole('table', { name: 'Before and after' }).textContent).toContain('Yes (MUST)');
+    expect(within(card).getByRole('table', { name: 'Before and after' }).textContent).toContain('Yes');
     expect(within(card).getByText(/1 pause request/)).toBeTruthy();
     expect(within(card).getByRole('button', { name: "Don't approve" }).hasAttribute('disabled')).toBe(true);
     await user.click(within(card).getByRole('button', { name: 'Approve' }));

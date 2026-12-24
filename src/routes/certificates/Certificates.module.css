@@ -19,23 +19,27 @@
 .paperDate { margin: 10px 0 0; font-size: var(--fs-meta); }
 .paperCode { margin: 14px 0 0; font-size: 0.75rem; line-height: 1.0625rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .withdrawn { margin: 10px 0 0; font-size: var(--fs-meta); font-weight: 700; color: var(--danger); }
-.actions { margin-top: 20px; }
+.actions { margin-top: 20px; display: grid; gap: 12px; }
+/* N-102: the picture she shares, as it is. */
+.picture { display: block; width: 100%; max-width: 720px; height: auto; margin: 16px auto 0; border-radius: 4px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18); }
+.print { justify-content: center; /* its 44px target is wider than the word */ justify-self: center; }
 @media print {
   .noPrint { display: none !important; }
   .body { padding: 0; }
   .paper { margin: 0 auto; max-width: none; width: 100%; border: none; }
+  .picture { max-width: none; box-shadow: none; }
 }
 
 /* Finding 34: the first certificate, locked, with the way there. */
 .locked { margin-top: 16px; }
 .lockedPaper {
-  display: grid; justify-items: center; gap: 6px; padding: 32px 16px; border: 1px solid var(--line); border-radius: 4px;
+  display: grid; justify-items: center; gap: 6px; padding: 24px 16px; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 4px;
   background: var(--tint-today); color: var(--ink); text-align: center;
 }
-.lockedKicker { font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }
-.lockedTitle { font-size: var(--fs-title); font-weight: 700; }
+.lockedKicker { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }
+.lockedTitle { font-size: var(--fs-title); font-weight: 700; color: var(--ink-muted); }
 .lockedLine { font-size: var(--fs-meta); color: var(--ink-muted); }
-.lockedTrack { margin-top: 16px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.lockedTrack { justify-self: stretch; margin-top: 10px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .lockedTrack > span { display: block; height: 4px; background: var(--accent); }
 
 /* Keep the original Plain fixture as-is. In the new looks the lock hint is readable,
@@ -82,3 +86,9 @@
 .aheadRow { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .aheadMedal { flex: 0 0 52px; width: 52px; }
 .aheadText { min-width: 0; }
+
+/* N-104: earned rows carry their medal and a way in. */
+.earnedRow { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.chevron { flex: none; margin-left: auto; color: var(--ink-muted); }
+.aheadMedal :global([data-testid='medal-art']) { display: block; width: 52px; height: 52px; }
+.aheadMedal :global([data-testid='medal-art']) img { width: 100%; height: 100%; }

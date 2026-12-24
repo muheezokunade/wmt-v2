@@ -1,13 +1,17 @@
 /* First 10 days (canvas "First 10 days" 1 to 6) */
 .page { min-height: 100vh; min-height: 100dvh; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; background: var(--surface); }
-.head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 4px; }
+/* N-17: Back and "Save and finish later" on one row, the dots centred on the page under them. */
+.head { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'back later' 'dots dots'; align-items: center; row-gap: 2px; padding: 18px 16px 4px; }
+.head > .back { grid-area: back; justify-self: start; }
+.head > .later { grid-area: later; justify-self: end; white-space: nowrap; }
+.head > .dots { grid-area: dots; }
 .back { width: 44px; height: 44px; margin-left: -10px; border: none; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
 .back:disabled { visibility: hidden; }
-.dots { display: flex; gap: 6px; }
-.dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--line); }
+.dots { display: flex; gap: 6px; justify-self: center; }
+.dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--line); }
 .dotDone { background: var(--ink); }
-.dotNow { width: 22px; background: var(--ink); }
-.later { min-height: var(--tap); padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); text-decoration: none; background: none; border: none; cursor: pointer; font-family: inherit; }
+.dotNow { width: 24px; background: var(--ink); }
+.later { min-height: var(--tap); padding: 0 4px; margin-right: -4px; font-size: 0.875rem; font-weight: 600; color: var(--ink-muted); text-decoration: none; background: none; border: none; cursor: pointer; font-family: inherit; }
 .main { flex: 1; padding: 24px 20px 20px; display: flex; flex-direction: column; }
 .title { margin: 0; font-size: 1.875rem; line-height: 2.3125rem; font-weight: 700; letter-spacing: -0.015em; }
 .lead { margin: 12px 0 0; font-size: 1rem; line-height: 1.5rem; color: var(--ink-muted); }
@@ -16,14 +20,24 @@
 .choices { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .chips { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
 .choice {
-  text-align: left; min-height: 52px; padding: 0 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface);
+  display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; padding: 8px 14px 8px 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface);
   color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
 }
 .on { border: 2px solid var(--ink); }
 .choice:disabled { cursor: default; }
 .note { margin: 14px 0 0; font-size: 0.875rem; line-height: 1.3125rem; color: var(--ink-muted); }
-.check { margin-top: 8px; min-height: var(--tap); padding: 8px 0; display: flex; align-items: center; gap: 12px; font-size: 0.9375rem; line-height: 1.375rem; cursor: pointer; }
-.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); flex: none; }
+.check { margin-top: 5px; padding: 11px 0; min-height: var(--tap); box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; font-size: 0.9375rem; line-height: 1.375rem; cursor: pointer; }
+/* N-16: drawn here, because Dusk's own checkbox is a filled grey square that reads as ticked. */
+.check input {
+  appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; flex: none; box-sizing: border-box;
+  display: grid; place-items: center; border: 1.5px solid var(--ink-muted); border-radius: 4px; background: transparent; cursor: pointer;
+}
+.check input:checked { background: var(--ink); border-color: var(--ink); }
+.check input:checked::after {
+  content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--look-primary-ink, var(--surface)); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+}
+@media (forced-colors: active) { .check input { appearance: auto; -webkit-appearance: auto; } .check input:checked::after { content: none; } }
+.checkHelp { display: block; font-size: 0.875rem; color: var(--ink-muted); }
 .plan { margin-top: 20px; border-top: 1px solid var(--line); }
 .planRow { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border: none; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .planText { flex: 1; }
@@ -35,16 +49,35 @@
 .rule { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .ruleTitle { font-size: 1.1875rem; line-height: 1.5625rem; font-weight: 700; }
 .ruleText { margin-top: 4px; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+.ruleText b { font-weight: 600; color: var(--ink); }
 .spacer { flex: 1; min-height: 16px; }
+/* M-23: with room to spare, the button follows the step instead of sitting at the bottom of the window. */
+@media (min-width: 768px) { .spacer { flex: none; min-height: 20px; } .main { padding-bottom: 48px; } }
+.missing { min-height: 1.25rem; margin: 0 0 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
+/* Off, in every look: a quiet tint with readable words, never brighter than the button that works (N-16). */
+.go .off:disabled { opacity: 1; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink-muted); }
+.joining { margin: 20px 0 0; font-size: 1rem; line-height: 1.5rem; }
+.zone { width: 100%; box-sizing: border-box; height: 52px; }
+.rulebook { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--tap); margin: 4px 0 0 34px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.share { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+.shareRow { display: flex; align-items: flex-start; gap: 14px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
+.shareRow svg { flex: none; color: var(--look-accent-text, var(--ink)); }
+.shareRow b { font-weight: 600; color: var(--ink); }
+.ask { align-self: center; margin-top: 4px; padding: 0 12px; }
+.last { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
 /* Canvas pills: grey, filled dark when chosen (onboarding steps 1 and 2) */
 .pills { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; }
-.pill { min-height: 44px; padding: 0 16px; border: none; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.pill { min-height: var(--tap); padding: 0 16px; border: none; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
 .pillOn { background: var(--ink); color: var(--surface); }
 .pill:disabled { cursor: default; }
 .pill:disabled:not(.pillOn) { opacity: 0.5; }
 .pillar { font-weight: 700; color: var(--look-pillar, var(--pillar)); }
-.planFoot { margin-top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.875rem; font-weight: 700; }
-.link { display: inline-flex; align-items: center; min-height: var(--tap); margin-bottom: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.planFoot { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.875rem; font-weight: 700; }
+.planFoot .link { margin: 0; display: inline-flex; align-items: center; min-height: var(--tap); }
+/* No single word left on a line of its own. */
+.title { text-wrap: balance; }
+:is(.lead, .note, .ruleText, .joining, .shareRow) { text-wrap: pretty; }
+.link { margin-bottom: 12px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 .family { margin: 24px -20px 0; padding: 28px 20px; background: var(--tint-today); text-align: center; }
 .familyLabel { font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 700; color: var(--label-today); }
 .familyName { margin-top: 6px; font-size: 3.25rem; line-height: 3.5rem; font-weight: 300; letter-spacing: -0.03em; }
@@ -75,7 +108,6 @@
   border-color: var(--look-primary);
   color: var(--look-primary-ink);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .check input { accent-color: var(--accent); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.plan, .rules) {
   padding: .125rem .875rem;
   border: 0;
@@ -85,8 +117,9 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .plan > :last-child,
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .rules > :last-child { border-bottom: 0; }
-/* A pillar's own colour, moved toward the ink so its name reads at 13px on the page. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .pillar { --look-pillar: color-mix(in srgb, var(--pillar) 45%, var(--ink)); }
+/* P-03: the pillars keep their own colours in every look; Dusk lightens them so 13px reads on the dark page. */
+:global(html[data-look="dawn"]) .pillar { --look-pillar: color-mix(in srgb, var(--pillar) 88%, #000); }
+:global(html[data-look="dusk"]) .pillar { --look-pillar: color-mix(in srgb, var(--pillar) 45%, #fff); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .familyLabel { color: var(--look-label); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .family {
   margin-inline: 0;

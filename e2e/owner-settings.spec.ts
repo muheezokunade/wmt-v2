@@ -21,7 +21,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
     const check = async (name: string) => {
-      await checkScreen(page, testInfo, seen, `space-settings-${name}-${look}`, 'Space settings');
+      await checkScreen(page, testInfo, seen, `space-settings-${name}-${look}`, 'Group settings');
       await noAxeFailures(page, name);
     };
     await page.goto('/dev/you/space');

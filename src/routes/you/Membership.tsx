@@ -52,9 +52,9 @@ type Phase = 'idle' | 'starting' | 'paying' | 'confirming' | 'done' | 'closed' |
 const FAILURE: Record<string, string> = {
   unavailable: "Payments aren't switched on in this version of the app yet.",
   not_signed_in: 'Your sign-in has expired. Sign in again, then pay.',
-  not_allowed: "You're not an active member of this Space, so there's nothing to pay here.",
+  not_allowed: "You're not an active member of this group, so there's nothing to pay here.",
   already_paid: "You're already paid up for more than a week. Nothing to pay now.",
-  exempt: "Owners and admins of a Space don't pay a membership fee.",
+  exempt: "Owners and admins of a group don't pay a membership fee.",
   paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
   checkout_open: 'Your payment is already opening. Finish it in the Paystack window, or try again in two minutes. Nothing extra was charged.',
   renewal_pending: "Your card renewal is being charged right now, so there's nothing to pay here. Check back in a few minutes.",
@@ -265,7 +265,7 @@ export function Component() {
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={`${s.body} ${own.page}`}>
-        <div className={`${s.heroBleed} ${look.hero} ${own.hero}`}>
+        <div className={s.heroBleed}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
@@ -273,9 +273,10 @@ export function Component() {
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
             unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
-            line={exempt ? 'Owners and admins of a Space have no membership fee.'
+            line={exempt ? 'Owners and admins of a group have no membership fee.'
               : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
+            sky
           >
             {!choosing && canPay && m?.plan && owed && (
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
@@ -386,7 +387,7 @@ export function Component() {
               ))}
             </ul>
           ) : (
-            <p className={s.help}>{m ? 'No payments yet.' : '…'}</p>
+            <p className={s.help}>{m ? 'No payments yet. Each one you make shows here, with what it paid for.' : '…'}</p>
           )}
         </section>
 

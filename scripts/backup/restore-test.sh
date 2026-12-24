@@ -73,8 +73,8 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
     exit 1
   }
 
+source "$repo/scripts/backup/restore-policy.sh"
 if [ -n "${ARCHIVE_TARGET:-}" ]; then
-  source "$repo/scripts/backup/restore-policy.sh"
   present=$(psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "select to_regclass('public.spaces') is not null")
   mode=$(restore_mode "$ARCHIVE_TARGET" "$present") || { echo 'Missing application schema'; exit 1; }
   if [ "$mode" = empty ]; then
@@ -155,12 +155,15 @@ if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
   echo "Backporting fixture-only cancellation assertions for legacy test 44"
   patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
 fi
+# A staging backup carries staging's lighter job schedules (scripts/staging/light-cron.sql), which
+# fail 10_day_engine test 48 (#619, 20 Dec: the Sunday test missed this step). The restored copy is
+# complete and checked by now, so only the test phase uses the migrations' schedules. A production
+# backup is always tested exactly as it is.
+if tests_need_migration_schedules "${ARCHIVE_TARGET:-}"; then
+  psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
+  echo 'Applied migration schedules to the local pgTAP copy.'
+fi
 if [ "${FULL_DRILL:-}" = 1 ]; then
-  # Compare the untouched copy first. Only the test phase uses migration schedules.
-  if [ -f "$repo/scripts/staging/light-cron-undo.sql" ]; then
-    psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
-    echo 'Applied migration schedules to the local pgTAP copy.'
-  fi
   # TAP diagnostics can include fixture data. Keep only counts, SQL basenames and failed test numbers.
   status=0
   supabase test db >"$scratch/tap.log" 2>&1 || status=$?

@@ -59,7 +59,7 @@ describe('Close your day (D-04)', () => {
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 4, offline: false, refused: 0 });
     const view = open();
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
-    expect(await screen.findByText('1 of 2 done · locks at 11:00pm')).toBeTruthy();
+    expect(await screen.findByText('1 of 2 done · ticking closes at 11:00pm')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'Good' }));
     await user.type(screen.getByLabelText('One thing you are grateful for'), 'Praying Fajr with my father');
     await user.type(screen.getByLabelText('Your reflection'), 'A steady day.');
@@ -67,7 +67,7 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByText('Walk 6,000 steps')).toBeTruthy();
     await user.click(screen.getByRole('switch', { name: /My buddy \(Halimah\)/ }));
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
-    expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
+    expect(await screen.findByText('Jazaakumullahu khayran for showing up today.')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toMatch(/^Saved\..* 4 days of gratitude\.$/);
     expect(journal.pendingEntries(TEST_USER.id)[0]?.share_with).toEqual(['buddy']);
     // D-18: the past entries are on the thanks screen too.
@@ -159,15 +159,15 @@ describe('Close your day (D-04)', () => {
 
 // QA-1c (#27, 19 Dec): "Tomorrow starts with" said "Fajr / Fajr / Fajr / Read 2 pages of Qur'an / Dhuhr / Dhuhr".
 describe('QA-1c: Tomorrow starts with', () => {
-  it('shows each time once, then its actions; the prayer itself is "Salah"', () => {
+  it('shows each time once, then its actions; the prayer itself is "Fajr prayer"', () => {
     expect(journal.tomorrowGroups([
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: true },
       { title: "Read 2 pages of Qur'an", anchor: 'after_fajr', at_time: null, must: false },
       { title: 'Dhuhr', anchor: 'after_zuhr', at_time: null, must: true },
       { title: 'Walk', anchor: 'after_asr', at_time: null, must: false },
     ])).toEqual([
-      { when: 'Fajr', actions: [{ title: 'Salah', must: true }, { title: "Read 2 pages of Qur'an", must: false }] },
-      { when: 'Dhuhr', actions: [{ title: 'Salah', must: true }] },
+      { when: 'Fajr', actions: [{ title: 'Fajr prayer', must: true }, { title: "Read 2 pages of Qur'an", must: false }] },
+      { when: 'Dhuhr', actions: [{ title: 'Dhuhr prayer', must: true }] },
     ]);
   });
 
@@ -184,6 +184,6 @@ describe('QA-1c: Tomorrow starts with', () => {
     view.queryClient.setQueryData(journal.pastEntriesKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), PAST);
     const heading = await screen.findByRole('heading', { name: 'Tomorrow starts with' });
     const rows = [...heading.nextElementSibling!.children].map((r) => r.textContent);
-    expect(rows).toEqual(["FajrSalahMUST · Read 2 pages of Qur'an", 'DhuhrSalahMUST']);
+    expect(rows).toEqual(["FajrFajr prayerMust do · Read 2 pages of Qur'an", 'DhuhrDhuhr prayerMust do']);
   });
 });

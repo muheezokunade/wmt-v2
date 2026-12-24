@@ -138,10 +138,9 @@ test('public audit: named belts, accessible terms, contact options and Join pric
   await page.getByRole('link', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Contact WMT' })).toBeVisible();
   await expect(page.getByText('Message us on WhatsApp', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Email us/i)).toBeVisible();
   await expect(page.getByRole('link', { name: /Message us on WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/2348060811164');
-  await expect(page.getByRole('link', { name: /Email us/ })).toHaveAttribute('href', 'mailto:info@wemovetomorrow.com');
+  await expect(page.getByRole('link', { name: 'Email info@wemovetomorrow.com' })).toHaveAttribute('href', 'mailto:info@wemovetomorrow.com');
   await page.goto('/join/2027');
   await expect(page.getByText(/10 days free, then ₦5,000 a month/)).toBeVisible();
-  await expect(page.getByText(/After you tap Continue/)).toBeVisible();
+  await expect(page.getByText(/Next you’ll choose what to work on/)).toBeVisible();
 });

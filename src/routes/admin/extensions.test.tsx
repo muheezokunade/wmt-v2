@@ -32,6 +32,10 @@ describe('Ask for more time (D-20)', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask for more time' }));
     const send = screen.getByRole('button', { name: 'Send request' });
     expect((send as HTMLButtonElement).disabled).toBe(true);
+    // WHATS-THIS (Dec-35): who decides, from today's rule (Dec-52).
+    await user.click(screen.getByRole('button', { name: 'About Why do you need more time?' }));
+    expect(screen.getByRole('dialog', { name: 'Why do you need more time?' }).textContent).toMatch(/Only the owner decides, and if they agree, they pick the new date/);
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
     await user.type(screen.getByLabelText('Why do you need more time?'), 'My card was replaced');
     vi.mocked(extensions.requestExtension).mockImplementation(async () => {
       view.queryClient.setQueryData(extensions.myExtensionKey('s1'), request({ kind: 'renewal', deadline: inDays(3) }));
@@ -114,23 +118,43 @@ describe('Extensions for the owner (D-20)', () => {
     view.queryClient.setQueryData(extensions.spaceExtensionsKey(TEST_SPACE.id), [request(), request({ id: 'r2', kind: 'renewal', member: { first_name: 'Tunde', time_zone: 'Africa/Lagos' } })]);
     const halimah = within(await screen.findByRole('region', { name: 'Halimah: Missed-day donation' }));
     expect(halimah.getByText('“Salary comes on Friday”')).toBeTruthy();
-    const date = halimah.getByLabelText('New date') as HTMLInputElement;
+    const date = halimah.getByLabelText('New due date') as HTMLInputElement;
     expect(date.min).toBe(date.value);
     await user.clear(date);
     await user.type(date, '2027-01-15');
+    expect(halimah.getByText('Fri 15 Jan')).toBeTruthy(); // N-113: the field shows no weekday
     await user.type(halimah.getByLabelText('Note to Halimah (optional)'), 'Thank you');
     await user.click(halimah.getByRole('button', { name: 'Approve' }));
     expect(extensions.decideExtension).toHaveBeenCalledWith('r1', true, '2027-01-15', 'Thank you');
     const tunde = within(screen.getByRole('region', { name: 'Tunde: Membership renewal' }));
     await user.click(tunde.getByRole('button', { name: 'Decline' }));
-    expect(extensions.decideExtension).toHaveBeenLastCalledWith('r2', false, expect.any(String), '');
+    expect(document.activeElement).toBe(tunde.getByLabelText(/^Tell .* why$/)); // the cursor is where the reason goes
+    // N-113: nothing is sent on that tap; a "no" needs a reason first.
+    expect(extensions.decideExtension).toHaveBeenCalledTimes(1);
+    const send = tunde.getByRole('button', { name: 'Decline the request' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    await user.click(tunde.getByRole('button', { name: 'Go back' }));
+    expect(tunde.getByRole('button', { name: 'Approve' })).toBeTruthy();
+    await user.click(tunde.getByRole('button', { name: 'Decline' }));
+    await user.type(tunde.getByLabelText('Tell Tunde why'), 'Please pay this week');
+    await user.click(send.isConnected ? send : tunde.getByRole('button', { name: 'Decline the request' }));
+    expect(extensions.decideExtension).toHaveBeenLastCalledWith('r2', false, expect.any(String), 'Please pay this week');
+  });
+
+  it('P-43: the owner’s note is on its own line in the history', async () => {
+    const view = renderApp('/admin/extensions', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(extensions.spaceExtensionsKey(TEST_SPACE.id), [request({ status: 'declined', note: 'Please pay this week' })]);
+    const note = await screen.findByText('“Please pay this week”');
+    expect(note.className).toContain('said');
+    expect(note.parentElement?.textContent).not.toContain('·');
+    expect(screen.getByText('Declined').className).toContain('chipBad');
   });
 
   it('an admin sees the requests but cannot decide', async () => {
     const view = renderApp('/admin/extensions', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(extensions.spaceExtensionsKey(TEST_SPACE.id), [request()]);
     expect(await screen.findByText('Halimah asks for more time')).toBeTruthy();
-    expect(screen.getByText('Only the Space owner can decide.')).toBeTruthy();
+    expect(screen.getByText('Only the group owner can decide.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 });

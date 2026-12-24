@@ -1,0 +1,93 @@
+name: Local Supabase, browsers and test members
+description: >
+  URGENT-CI (#27, 22 Dec): what every part of "End-to-end (local Supabase)" needs before its tests. Node and npm ci, a
+  Supabase started inside this runner (every migration on the branch, then supabase/seed.sql), the Playwright browsers,
+  the files Worker, and the made-up test members. Each part has a Supabase of its own, so the parts never share a row.
+  No secret, no staging key, no environment.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - shell: bash
+      run: npm ci --no-audit --no-fund
+    - uses: supabase/setup-cli@v1
+      with:
+        version: 2.122.1
+    - name: Start local Supabase and install Playwright browsers
+      shell: bash
+      run: |
+        # The browsers need npm ci but no database or test credentials.
+        npx playwright install --with-deps chromium webkit &
+        browsers=$!
+        trap 'kill "$browsers" 2>/dev/null || true' EXIT
+
+        # A pull of Supabase's images can hit the registry's rate limit ("Rate exceeded", 15 Dec on
+        # #341). Stop what came up and try once more after a minute.
+        up() { timeout 8m supabase start -x studio,imgproxy,vector,logflare,supavisor; }
+        if ! up; then
+          echo "::warning::supabase start failed; stopping and trying once more in 60s."
+          supabase stop --no-backup || true
+          sleep 60
+          up
+        fi
+        # A failed install must fail this step even if Supabase is healthy.
+        wait "$browsers"
+        trap - EXIT
+        status=$(supabase status -o json)
+        pick() { echo "$status" | jq -r "$1 // empty"; }
+        url=$(pick '.API_URL'); anon=$(pick '.ANON_KEY'); service=$(pick '.SERVICE_ROLE_KEY'); db=$(pick '.DB_URL')
+        if [ -z "$url" ] || [ -z "$anon" ] || [ -z "$service" ] || [ -z "$db" ]; then
+          echo "::error::supabase status gave no API URL, keys or database URL"; exit 1
+        fi
+        {
+          echo "SUPABASE_URL=$url"
+          echo "SUPABASE_ANON_KEY=$anon"
+          echo "SUPABASE_SERVICE_KEY=$service"
+          echo "DB_URL=$db"
+          echo "VITE_SUPABASE_URL=$url"
+          echo "VITE_SUPABASE_ANON_KEY=$anon"
+          echo "VITE_WMT_BUILD=staging"
+          echo "VITE_FILES_URL=http://127.0.0.1:8789"
+          echo "VITE_QURAN_READER_URL=/__reader"
+        } >> "$GITHUB_ENV"
+        echo "Local Supabase at $url"
+    - name: Files Worker (the real handler, files kept in memory)
+      shell: bash
+      run: |
+        # e2e/local/files-worker.ts: sign-in, RLS and file checks as in workers/files; no R2, no account.
+        nohup npx --yes wrangler@4 dev --config e2e/local/files-worker.toml --ip 127.0.0.1 --port 8789 \
+          --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_ANON_KEY:$SUPABASE_ANON_KEY" \
+          --var "SUPABASE_SERVICE_KEY:$SUPABASE_SERVICE_KEY" \
+          --var "ALLOWED_ORIGINS:$PREVIEW_URL" > files-worker.log 2>&1 &
+        for i in $(seq 1 60); do
+          if curl -fsS http://127.0.0.1:8789/v1/health; then echo; echo "Files Worker on :8789"; exit 0; fi
+          sleep 2
+        done
+        cat files-worker.log; echo "::error::The files Worker didn't come up on :8789"; exit 1
+    - name: Test members (the same setup as the staging run)
+      shell: bash
+      run: |
+        node e2e/setup-member.mjs
+        psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+        psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql
+        psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-slept-off.sql
+        psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-week.sql   # QA-1e: for e2e/weekly-story-member.spec.ts
+        node e2e/setup-signup.mjs
+        psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
+        marked=$(psql "$DB_URL" -qAt -v moved="$(jq -r .moved.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-moved.sql | tail -1)
+        if [ "$marked" = "1" ]; then jq '.moved.ready = true' e2e/.auth/signup.json > e2e/.auth/s.json && mv e2e/.auth/s.json e2e/.auth/signup.json; fi
+        psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
+          -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
+        node e2e/setup-belt.mjs   # G-04: a member at 3,995 XP, for e2e/belt.spec.ts
+        psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/belt.json)" -f e2e/setup-belt.sql
+        node e2e/setup-belt.mjs time && node e2e/setup-belt.mjs timeowner   # D-20: for e2e/extensions.spec.ts
+        psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/time.json)" -v owner="$(jq -r .email e2e/.auth/timeowner.json)" -f e2e/setup-more-time.sql
+        psql "$DB_URL" -q -f e2e/setup-share-cards.sql   # CARD-02: for e2e/new-share-cards.spec.ts
+        echo "SHARE_CARDS=1" >> "$GITHUB_ENV"
+        node e2e/setup-belt.mjs space   # MT-01: someone with no Space, for e2e/new-space.spec.ts
+        psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/space.json)" -f e2e/setup-new-space.sql
+        psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-shop.sql   # G-05: for e2e/coin-shop.spec.ts
+        echo "COIN_SHOP=1" >> "$GITHUB_ENV"

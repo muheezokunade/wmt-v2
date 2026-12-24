@@ -1,0 +1,11 @@
+.strip { padding: 14px var(--page-x) 16px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.head h2 { flex: 1 1 10rem; margin: 0; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--look-label, var(--label-today)) 78%, var(--ink)); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.head a { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -8px; color: var(--ink); font-size: var(--fs-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.faces { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px 4px; min-height: 92px; margin-top: 8px; }
+/* Five faces fit a 320px phone: the ring is 52px, and each gives up its spare room. With large text each is wider and they take a
+   second row, so no name or status is cut or printed over the next. */
+.faces > :is(a, span) { --story-text: max(60px, 4rem - 4px); flex: 0 1 clamp(52px, (100% - 16.1px) / 5, 60px); min-width: max(52px, 4rem - 12px); }
+.skeleton { width: 60px; flex: none; display: grid; justify-items: center; align-content: start; gap: 8px; }
+.skeletonFace { width: 52px; height: 52px; border-radius: var(--radius-pill); }
+.skeletonLine { width: 40px; height: 12px; }

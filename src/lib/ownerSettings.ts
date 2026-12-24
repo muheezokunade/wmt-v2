@@ -65,7 +65,7 @@ const MESSAGES: Record<string, string> = {
   feature_paused: 'Settings are closed at the moment. Nothing was saved.',
   not_allowed: 'Only the owner can change these, after their second sign-in step. Nothing was saved.',
   closing_now: 'Someone’s day would close at once, or a day that just closed would open again. Change the closing time a few hours from now. Nothing was saved.',
-  donations_off: 'A free Space can’t ask for donations. Nothing was saved.',
+  donations_off: 'A free group can’t ask for donations. Nothing was saved.',
   bad_name: 'The name has to be 3 to 60 letters. Nothing was saved.',
   name_taken: 'That name is too close to We Move Tomorrow’s. Nothing was saved.',
   bad_price: 'The price has to be ₦100 or more. Nothing was saved.',

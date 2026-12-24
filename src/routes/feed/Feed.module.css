@@ -1,6 +1,7 @@
 .body {
   padding: 0 var(--page-x) 24px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* A long line inside can't push the page wider than a phone when the text is large. */
   gap: 16px;
   overflow-wrap: anywhere;
 }
@@ -10,6 +11,10 @@
   gap: 10px;
   min-width: 0;
 }
+article.block { gap: 16px; }
+article.block p { margin: 0; }
+.reported { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--tint-today); font-size: .875rem; line-height: 1.25rem; }
+.reported ul { margin: 0; padding: 0; list-style: none; }
 .form fieldset {
   min-width: 0;
   border: 0;
@@ -32,28 +37,11 @@
 .form textarea {
   min-height: 90px;
 }
-.actions,
-.families {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  min-height: 104px;
-  overflow: hidden;
-}
-.storySkeleton { width: 60px; flex: none; display: grid; justify-items: center; gap: 8px; }
-.storySkeletonFace { width: 52px; height: 52px; border-radius: 999px; }
-.storySkeletonLine { width: 40px; height: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .prompt {
   padding: 14px;
   background: var(--tint-today);
   margin: 0;
-}
-.reply {
-  border-bottom: 1px solid var(--line);
-  padding: 8px 0;
-}
-.nested {
-  padding-inline-start: 14px;
 }
 
 .media {
@@ -136,7 +124,7 @@
 }
 .dots { display: flex; justify-content: center; gap: 4px; }
 .dots > span { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--ink-faint); opacity: .6; }
-.dots > [data-current] { background: var(--look-orange, #ff742c); opacity: 1; }
+.dots > [data-current] { background: var(--look-accent-text, var(--accent)); opacity: 1; }
 .said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .caption { --caption-line: 1.375rem; position: relative; margin: 0; line-height: var(--caption-line); max-height: calc(2 * var(--caption-line)); overflow: hidden; }
@@ -202,15 +190,6 @@
   border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .reply {
-  padding: .75rem .875rem;
-  margin-bottom: .5rem;
-  border-bottom: 0;
-  background: var(--surface);
-  border-radius: var(--look-card-radius, var(--radius-button));
-  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .nested { margin-inline-start: 1rem; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(article.block, .body > .form) {
   padding: .875rem;
   background: var(--surface);
@@ -221,7 +200,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }
 
 /* Dawn's soft buttons are white, like the cards they sit on here. */
-:global(html[data-look="dawn"]) :is(.reply, .form, .block) { --chip: var(--line); }
+:global(html[data-look="dawn"]) :is(.form, .block, .comments, .write) { --chip: var(--line); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .form input[type='checkbox'] { accent-color: var(--accent); }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .body > .form { grid-template-columns: minmax(0, 1fr); }
@@ -253,37 +232,79 @@
 .file:focus-visible + .fileButton { outline: 2px solid var(--ink); outline-offset: 2px; }
 .file:disabled + .fileButton { opacity: .45; cursor: not-allowed; }
 
-/* The sky ends right above the Community tabs, and the first field has room under them. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .families { margin-bottom: -18px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :global([role="tablist"]) + .body { padding-top: 14px; }
-/* Room above the minaret where the circles would be. */
-.noFamily { padding-top: 1.5rem; }
-
 /* RANT-LINKEDIN (#27, 20 Dec): posts 10px apart, and the start-a-post card above them. */
-.feed { gap: 10px; }
-.start {
-  margin: 0 calc(-1 * var(--page-x));
-  padding: 12px var(--page-x) 4px;
-  background: var(--look-post, var(--surface));
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.startTop { display: flex; align-items: center; gap: 10px; }
+/* COMMUNITY-MOCKUP-ZOOM: one column that can shrink below its content. At 200% text the start box's one-line prompt
+   otherwise sets the column's minimum, and the posts run past the screen. */
+.feed { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.start { padding: 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
+.tabbed { padding-top: 18px; }
+/* The newest announcement. */
+.pinned { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 8px 12px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); color: var(--ink); text-decoration: none; }
+.pinned > svg { flex: none; color: var(--ink-muted); }
+.pinned:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pinnedIcon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--look-tag-wins-bg, var(--tint-rewards)); color: var(--look-tag-wins-fg, var(--label-rewards)); }
+.pinnedText { flex: 1; min-width: 0; display: grid; container-type: inline-size; }
+.pinnedText b { font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-rewards)); }
+.pinnedText span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.375rem; font-weight: 600; }
+@container (max-width: 10rem) { .pinnedText span { -webkit-line-clamp: 4; line-clamp: 4; } } /* large text on a phone */
+/* Which posts show: filters, each on or off. */
+.walls { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.wall { min-width: var(--tap); min-height: var(--tap); padding: 0 13px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.wall[aria-pressed='true'] { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
+.wall:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (forced-colors: active) { .wall[aria-pressed='true'] { outline: 3px solid Highlight; } }
+.wallTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; }
+.pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; }
+.pages button { min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: .875rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.startTop { display: flex; align-items: center; gap: 10px; container-type: inline-size; }
 .startAvatar {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
   background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700;
 }
 .startBox {
-  flex: 1; min-width: 0; min-height: var(--tap); padding: 0 16px; text-align: left;
+  flex: 1; min-width: 0; min-height: var(--tap); padding: 6px 16px; text-align: left;
   border: 1px solid var(--field-border); border-radius: var(--radius-pill, 999px);
   background: var(--look-secondary, var(--surface)); color: var(--ink-muted); font: inherit; font-size: .9375rem; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* COMMUNITY-MOCKUP-ZOOM: at 200% text the prompt wraps onto a second line rather than being cut off. */
+  white-space: normal; overflow-wrap: anywhere;
 }
-.startMore { width: var(--tap); height: var(--tap); flex: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
+.startBox:focus-visible, .startMore:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.startMore { padding: 0; border: 0; background: none; cursor: pointer; width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; margin-right: -10px; border-radius: var(--radius-pill, 999px); color: var(--ink); }
+/* COMMUNITY-MOCKUP: the four kinds as tinted pills, in the same colours as their tags on the posts. */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .quickButton {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 4px;
-  border: 0; border-radius: var(--radius-button); background: transparent; color: var(--ink-soft); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer;
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 8px;
+  border: 0; border-radius: var(--radius-pill, 999px); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
 }
-.quickButton svg { color: var(--look-label, var(--ink-muted)); }
-.sheetLink { display: flex; align-items: center; min-height: var(--tap); color: var(--ink); font-weight: 700; text-decoration: none; }
+.quickButton svg { width: 18px; height: 18px; }
+.quickButton:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.quick_rant { background: var(--look-tag-rant-bg, var(--tint-money)); color: var(--look-tag-rant-fg, var(--label-money)); }
+.quick_dua { background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
+.quick_wins { background: var(--look-tag-wins-bg, var(--tint-rewards)); color: var(--look-tag-wins-fg, var(--label-rewards)); }
+.quick_deeds { background: var(--look-tag-deeds-bg, var(--tint-learn)); color: var(--look-tag-deeds-fg, var(--label-learn)); }
+
+/* M-39: comments like the feed's, on the same white as the post, and one row to write in above the tab bar. */
+.comments { display: grid; gap: 10px; margin: 0 calc(-1 * var(--page-x)); padding: 8px 0 14px; }
+.comments h2 { margin: 0; padding: 0 var(--page-x); font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-quran)); }
+.comments > p { margin: 0; padding: 0 var(--page-x); color: var(--ink-muted); }
+.comments { --bubble: var(--look-post, var(--surface)); --bubble-line: var(--look-card-border, var(--line)); --face: 40px; }
+.write {
+  position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); /* measured in DetailView: the bar grows with the text size */
+  margin: 0 calc(-1 * var(--page-x)); padding: 8px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line);
+}
+.write p { margin: 0 0 6px; }
+.writeRow { display: flex; align-items: flex-end; gap: 8px; }
+.writeRow textarea {
+  flex: 1; min-width: 0; height: var(--tap); min-height: var(--tap); max-height: min(8.5rem, 30dvh); padding: 9px 16px; resize: none; border: 1px solid var(--field-border);
+  border-radius: 22px; background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.5rem;
+}
+.writeRow textarea::placeholder { color: var(--ink-muted); opacity: 1; }
+.writeRow textarea:focus-visible, .send:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.send { width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); cursor: pointer; }
+.send:disabled { background: var(--chip); color: var(--ink-muted); cursor: not-allowed; }
+.replyingTo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); font-size: var(--fs-meta); color: var(--ink-muted); }
+.replyingTo button { flex: none; min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+/* Under the tabs' line: the same space the family strip would give. */
+.noFamily { height: 14px; }
+.familyFailed { padding: 0 var(--page-x); }
+.voices { padding-top: 14px; }

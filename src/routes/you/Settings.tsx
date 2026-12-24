@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
@@ -12,7 +12,7 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { UseMyLocation } from '../../components/UseMyLocation';
@@ -23,8 +23,12 @@ import { SignOutEverywhere } from './SignOutEverywhere';
 import { WhatsappReminders } from './WhatsappReminders';
 import s from './You.module.css';
 
+/** What a setting has to say, shown beside it: saved, or why not and a way to try again. */
+type Note = { text: string; bad?: boolean; retry?: () => void };
+
 /**
- * Settings and covenant (/you/settings; 07 C18): profile, Space switcher, what the Buddy Family
+ * Settings and covenant (/you/settings; 07 C18): four cards (UX audit M-19), each setting saved as it changes, with a
+ * button only where a change has a rule (the time zone). Profile, Space switcher, what the Buddy Family
  * sees, download my data, delete account. Brother/Sister is read-only (DEC-33) and family
  * visibility is what the member agreed when they joined (DEC-34); both change through an admin.
  * Reminders, prayer city, leaderboard opt-out and the covenant come with their own tasks (D-08,
@@ -46,8 +50,9 @@ export function Component() {
   const runsSpace = space.role === 'owner' || space.role === 'admin';
 
   const [firstName, setFirstName] = useState('');
-  const [saved, setSaved] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // One for each setting, so saving the calculation method doesn't wipe "Not saved" off her name.
+  const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
+  const setNote = (at: string, note?: Note) => setNotes((all) => ({ ...all, [at]: note }));
   const [busy, setBusy] = useState<string | null>(null);
   const [dataDone, setDataDone] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -67,11 +72,11 @@ export function Component() {
 
   async function togglePush(on: boolean) {
     setBusy('push');
-    setError(null);
+    setNote('push');
     try {
       setPush(on ? await turnOnPush() : await turnOffPush());
     } catch {
-      setError("We couldn't change notifications on this device. Please try again.");
+      setNote('push', { text: "We couldn't change notifications on this device. Please try again.", bad: true });
     } finally {
       setBusy(null);
     }
@@ -80,38 +85,100 @@ export function Component() {
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [method, setMethod] = useState(3);
+  /** For a save tried again later: the method she has now, not the one she had then. */
+  const methodNow = useRef(3);
   const prayerLocation = usePrayerLocation(userId);
 
-  useEffect(() => {
-    if (profile.data) {
-      setCity(profile.data.prayer_city ?? '');
-      setCountry(profile.data.prayer_country ?? '');
-      setMethod(profile.data.prayer_method ?? 3);
-      setFirstName(profile.data.first_name ?? '');
-    }
-  }, [profile.data]);
+  // Each field follows its own saved value, so a refresh after one is saved never wipes what she's typing in another.
+  const mine = profile.data;
+  const loaded = Boolean(mine);
+  const savedName = mine?.first_name ?? '';
+  const savedCity = mine?.prayer_city ?? '';
+  const savedCountry = mine?.prayer_country ?? '';
+  const savedMethod = mine?.prayer_method ?? 3;
+  useEffect(() => { if (loaded) setFirstName(savedName); }, [loaded, savedName]);
+  useEffect(() => { if (loaded) setCity(savedCity); }, [loaded, savedCity]);
+  useEffect(() => { if (loaded) setCountry(savedCountry); }, [loaded, savedCountry]);
+  useEffect(() => { if (loaded) { setMethod(savedMethod); methodNow.current = savedMethod; } }, [loaded, savedMethod]);
 
   async function run(name: string, action: () => Promise<void>, done?: string) {
     if (!userId) return;
     setBusy(name);
-    setError(null);
-    setSaved(null);
+    setNote(name);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
-      if (done) setSaved(done);
+      if (done) setNote(name, { text: done });
     } catch {
-      setError('Something went wrong on our side. Please try again.');
+      setNote(name, { text: 'Something went wrong on our side. Please try again.', bad: true });
     } finally {
       setBusy(null);
     }
   }
 
+  /** Saves a field she has just left. Nothing is switched off meanwhile: that would swallow the tap that left it. */
+  async function autosave(at: string, action: () => Promise<void>) {
+    if (!userId) return;
+    setNote(at);
+    try {
+      await action();
+      await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
+      setNote(at, { text: 'Saved' });
+    } catch {
+      setNote(at, { text: 'Not saved. Check your connection and try again.', bad: true, retry: () => void autosave(at, action) });
+    }
+  }
+  function leaveName() {
+    const name = firstName.trim();
+    if (!loaded || name === savedName) return;
+    if (!name) { setFirstName(savedName); return; }
+    void autosave('name', () => updateProfile(userId as string, { first_name: name }));
+  }
+  /** City and country are one answer: saved once she leaves the pair, not between the two. */
+  function leavePlace(e: FocusEvent<HTMLElement>) {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    const [c, k] = [city.trim(), country.trim()];
+    if (!loaded || (c === savedCity && k === savedCountry)) return;
+    if (Boolean(c) !== Boolean(k)) {
+      setNote('place', { text: c ? 'Add the country too.' : 'Add the city too.', bad: true });
+      return;
+    }
+    void autosave('place', async () => {
+      await savePrayerPlace(userId as string, c, k, methodNow.current);
+      await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
+    });
+  }
+  function pickMethod(next: number) {
+    setMethod(next);
+    methodNow.current = next;
+    void autosave('method', async () => {
+      await savePrayerMethod(userId as string, next);
+      await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
+    });
+  }
+
+  const say = (at: string) => { const note = notes[at]; return note && (
+    <p className={note.bad ? s.error : s.notice} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
+  ); };
+  /** Beside a field's label, so nothing moves when it appears. */
+  const tick = (at: string) => { const note = notes[at]; return note && !note.bad && (
+    <span className={s.saved} role="status">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      {note.text}
+    </span>
+  ); };
+  /** Under the box: beside the label it doesn't fit on a phone. */
+  const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
+    <p className={s.error} role="alert">
+      {note.text}
+      {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
+    </p>
+  ); };
+
   async function download() {
     setBusy('download');
     setDataDone(null);
-    setError(null);
-    setSaved(null);
+    setNote('download');
     // D-15 follow-up: say what's happening next to the button, then that it's done.
     setProgress('Preparing your data…');
     try {
@@ -130,11 +197,11 @@ export function Component() {
     } catch (err) {
       // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
       const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
-      setError(
-        limited
+      setNote('download', { bad: true,
+        text: limited
           ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
           : "We couldn't build your download. Check your connection and try again.",
-      );
+      });
     } finally {
       setBusy(null);
       setProgress(null);
@@ -158,21 +225,20 @@ export function Component() {
   async function changeZone() {
     if (!userId) return;
     setBusy('zone');
-    setError(null);
-    setSaved(null);
+    setNote('zone');
     try {
       const from = await setMyTimeZone(zoneShown);
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       await queryClient.invalidateQueries({ queryKey: ['my-day'] });
       setZone('');
-      setSaved(from ? `Your time zone changes on ${shortDate(from)}.` : 'Saved.');
+      setNote('zone', { text: from ? `Your time zone changes on ${shortDate(from)}.` : 'Saved.' });
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
-      setError(
-        message.includes('too_soon') && nextChange
+      setNote('zone', { bad: true,
+        text: message.includes('too_soon') && nextChange
           ? `You changed your time zone less than 30 days ago. You can change it again from ${shortDate(nextChange)}.`
           : 'Something went wrong on our side. Please try again.',
-      );
+      });
     } finally {
       setBusy(null);
     }
@@ -183,294 +249,288 @@ export function Component() {
     <>
       <SubHeader title="Settings" subline="Profile, privacy and your data" backTo="/you" />
       <div className={s.body}>
-        <section className={s.section} aria-labelledby="profile-h">
-          <h2 id="profile-h">Profile</h2>
-          {/* Not an empty name and "Not set yet" when her profile couldn't be read. */}
-          {notLoaded(profile) ? <LoadError what="your profile" reads={[profile]} /> : (
-          <>
-          <label className={s.label} htmlFor="first-name">
-            First name
-          </label>
-          <input id="first-name" className={s.input} maxLength={40} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-          <div className={s.actions}>
-            <Button
-              disabled={busy !== null || firstName.trim().length < 1}
-              onClick={() => void run('profile', () => updateProfile(userId as string, { first_name: firstName.trim() }), 'Saved.')}
-            >
-              Save
-            </Button>
-          </div>
-          <span className={s.label}>Brother or sister</span>
-          <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
-          <p className={s.help}>Ask an admin to change it.</p>
-          </>
-          )}
-        </section>
-
-        {(spaces.data?.length ?? 0) > 1 && (
-          <section className={s.section} aria-labelledby="spaces-h">
-            <h2 id="spaces-h">Your Spaces</h2>
-            {spaces.data?.map((sp) => (
-              <div key={sp.id} className={s.spaceRow}>
-                <span>{sp.name}</span>
-                {sp.id === space.id ? (
-                  <span className={s.help}>Open now</span>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      rememberSpace(sp.id);
-                      window.location.assign('/today');
-                    }}
-                  >
-                    Switch
-                  </Button>
-                )}
+        <section className={s.card} aria-labelledby="card-you">
+          <h2 id="card-you" className={s.cardTitle}>You</h2>
+          <section className={s.section} aria-label="Profile">
+            {/* Not an empty name and "Not set yet" when the profile couldn't be read. */}
+            {notLoaded(profile) ? <LoadError what="your profile" reads={[profile]} /> : (
+            <>
+            <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+              <div className={s.labelRow}>
+                <label className={s.label} htmlFor="first-name">
+                  First name
+                </label>
+                {tick('name')}
               </div>
-            ))}
+              <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName} />
+              {unsaved('name')}
+            </form>
+            <span className={s.label}>Brother or sister</span>
+            <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
+            <p className={s.help}>Ask an admin to change it.</p>
+            </>
+            )}
           </section>
-        )}
-
-        <LookPicker />
-
-        <section className={s.section} aria-labelledby="prayer-h">
-          <h2 id="prayer-h">Prayer times</h2>
-          {/* SALAH-LOC: from the phone's location, rounded; a typed city replaces it. */}
-          {prayerLocation.data ? (
-            <div className={s.locationNow}>
-              <p className={s.help} role="status">Using your location: {locationLabel(prayerLocation.data)}. Typing a city below replaces it.</p>
-              <TextButton disabled={busy !== null} onClick={() => void run('prayer-location', async () => {
-                await clearPrayerLocation();
-                await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
-              }, 'Your location is no longer used. Your city is used instead.')}>
-                Stop using my location
-              </TextButton>
+          <LookPicker />
+          <section className={s.section} aria-labelledby="zone-h">
+            <h3 id="zone-h">Time zone</h3>
+            <label className={s.label} htmlFor="time-zone">
+              Your time zone
+            </label>
+            <select id="time-zone" className={s.input} value={zoneShown} onChange={(e) => setZone(e.target.value)}>
+              {timeZones().map((z) => (
+                <option key={z} value={z}>
+                  {zoneCity(z)}
+                </option>
+              ))}
+            </select>
+            {zonePending && profile.data?.time_zone_from && (
+              <p className={s.readOnly}>
+                Changes from {zoneCity(zoneNow)} to {zoneCity(zonePending)} on {shortDate(profile.data.time_zone_from)}.
+              </p>
+            )}
+            <p className={s.help}>A change starts the next day, once every 30 days.</p>
+            <div className={s.actions}>
+              <Button variant="secondary" disabled={busy !== null || !profile.data || zoneShown === (zonePending ?? zoneNow)} onClick={() => void changeZone()}>
+                Change time zone
+              </Button>
             </div>
-          ) : userId && (
-            <UseMyLocation userId={userId} method={method} day={todayIn(profile.data?.time_zone)} onDone={() => setSaved('Prayer times now come from your location.')} />
+            {say('zone')}
+          </section>
+          {(spaces.data?.length ?? 0) > 1 && (
+            <section className={s.section} aria-labelledby="spaces-h">
+              <h3 id="spaces-h">Your groups</h3>
+              {spaces.data?.map((sp) => (
+                <div key={sp.id} className={s.spaceRow}>
+                  <span>{sp.name}</span>
+                  {sp.id === space.id ? (
+                    <span className={s.help}>Open now</span>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        rememberSpace(sp.id);
+                        window.location.assign('/today');
+                      }}
+                    >
+                      Switch
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
           )}
-          <label className={s.label} htmlFor="prayer-city">
-            {prayerLocation.data ? 'Or a city' : 'Or type your city'}
-          </label>
-          <input id="prayer-city" className={s.input} maxLength={80} placeholder="Lagos" value={city} onChange={(e) => setCity(e.target.value)} />
-          <label className={s.label} htmlFor="prayer-country">
-            Country
-          </label>
-          <input id="prayer-country" className={s.input} maxLength={80} placeholder="Nigeria" value={country} onChange={(e) => setCountry(e.target.value)} />
-          <label className={s.label} htmlFor="prayer-method">
-            Calculation method
-          </label>
-          <select id="prayer-method" className={s.input} value={method} onChange={(e) => setMethod(Number(e.target.value))}>
-            {METHODS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          <div className={s.actions}>
-            <Button
-              variant="secondary"
-              disabled={busy !== null || (city.trim().length > 0) !== (country.trim().length > 0)}
-              onClick={() => void run('prayer', async () => {
-                await savePrayerPlace(userId as string, city, country, method);
-                await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
-              }, 'Prayer times saved.')}
-            >
-              Save prayer times
-            </Button>
-          </div>
         </section>
 
-        {salahMust.data && Object.keys(salahMust.data).length > 0 && (
-          <section className={s.section} aria-labelledby="salah-h">
-            <h2 id="salah-h">Salah</h2>
+        <section className={s.card} aria-labelledby="card-prayer">
+          <h2 id="card-prayer" className={s.cardTitle}>Prayer and Qur’an</h2>
+          <section className={s.section} aria-labelledby="prayer-h">
+            <h3 id="prayer-h">Prayer times</h3>
+            {/* SALAH-LOC: from the phone's location, rounded; a typed city replaces it. */}
+            {prayerLocation.data ? (
+              <div className={s.locationNow}>
+                <p className={s.help} role="status">Using your location: {locationLabel(prayerLocation.data)}. Typing a city below replaces it.</p>
+                <TextButton disabled={busy !== null} onClick={() => void run('prayer-location', async () => {
+                  await clearPrayerLocation();
+                  await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
+                }, 'Your location is no longer used. Your city is used instead.')}>
+                  Stop using my location
+                </TextButton>
+              </div>
+            ) : userId && (
+              <UseMyLocation userId={userId} method={method} day={todayIn(profile.data?.time_zone)} onDone={() => setNote('place')} />
+            )}
+            {say('prayer-location')}
+            <form onBlur={leavePlace} onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+              <div className={s.labelRow}>
+                <label className={s.label} htmlFor="prayer-city">
+                  {prayerLocation.data ? 'Or a city' : 'Or type your city'}
+                </label>
+                {tick('place')}
+              </div>
+              <input id="prayer-city" className={s.input} maxLength={80} placeholder="Lagos" value={city} onChange={(e) => setCity(e.target.value)} />
+              <label className={s.label} htmlFor="prayer-country">
+                Country
+              </label>
+              <input id="prayer-country" className={s.input} maxLength={80} placeholder="Nigeria" enterKeyHint="done" value={country} onChange={(e) => setCountry(e.target.value)} />
+              {unsaved('place')}
+            </form>
+            <div className={s.labelRow}>
+              <label className={s.label} htmlFor="prayer-method">
+                Calculation method
+              </label>
+              {tick('method')}
+            </div>
+            <select id="prayer-method" className={s.input} value={method} onChange={(e) => pickMethod(Number(e.target.value))}>
+              {METHODS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            {unsaved('method')}
+          </section>
+          {salahMust.data && Object.keys(salahMust.data).length > 0 && (
+            <section className={s.section} aria-labelledby="salah-h">
+              <h3 id="salah-h">Prayers you must not miss</h3>
+              <p className={s.help}>
+                Switch on the prayers you must not miss. If you miss one, the day counts as missed. Changes start tomorrow.
+              </p>
+              {PRAYERS.filter((p) => p.key in (salahMust.data ?? {})).map((p) => (
+                <Toggle
+                  key={p.key}
+                  title={p.label}
+                  checked={Boolean(salahMust.data?.[p.key])}
+                  disabled={busy !== null}
+                  onChange={(on) =>
+                    void run('salah', async () => {
+                      await setSalahMust(space.id, p.key, on);
+                      await queryClient.invalidateQueries({ queryKey: salahMustKey(space.id, userId) });
+                    }, on ? `${p.label} is a must from tomorrow.` : `${p.label} is no longer a must from tomorrow.`)
+                  }
+                />
+              ))}
+              {say('salah')}
+            </section>
+          )}
+          {quranLanguage.data && <section className={s.section} aria-labelledby="quran-language-h">
+            <h3 id="quran-language-h">Qur’an reader</h3>
+            <FieldHelp label={<label htmlFor="quran-language">Translation language</label>}
+              help="Choose the translation you want to read in the Mushaf. Arabic only hides the translation." />
+            <select id="quran-language" className={s.input} value={quranLanguage.data} disabled={busy !== null}
+              onChange={(event) => {
+                const language = event.target.value as QuranLanguage;
+                void run('quran-language', async () => {
+                  await writeQuran('set_quran_translation_language', { p_space: space.id, p_language: language });
+                  queryClient.setQueryData(quranLanguageKey(space.id, userId ?? undefined), language);
+                }, 'Translation language saved.');
+              }}>
+              {quranLanguages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+            </select>
+            {say('quran-language')}
+            {/* Muheez (6 Dec): the Qur'an's sources are credited here, once, not on every page and card. */}
             <p className={s.help}>
-              The five prayers are on Today for you to tick. Make a prayer MUST and missing it makes the day a missed day. Changes start
-              tomorrow.
+              {/* QF Connected Apps guide: this exact sentence, once, somewhere members can find it. */}
+              Quran data provided by <a href="https://quran.foundation/">Quran Foundation</a>: the Arabic text, recitations,
+              English translation and tafsir. The Yoruba (Abu Rahima Mikail) and Hausa (Abubakar Gumi) translations are from{' '}
+              <a href="https://quranenc.com/">QuranEnc.com</a>. All unchanged.
             </p>
-            {PRAYERS.filter((p) => p.key in (salahMust.data ?? {})).map((p) => (
+          </section>}
+        </section>
+
+        <section className={s.card} aria-labelledby="card-reminders">
+          <h2 id="card-reminders" className={s.cardTitle}>Reminders and sharing</h2>
+          <section className={s.section} aria-labelledby="push-h">
+            <h3 id="push-h">Notifications</h3>
+            {push === 'on' || push === 'off' ? (
               <Toggle
-                key={p.key}
-                title={`${p.label} is MUST`}
-                checked={Boolean(salahMust.data?.[p.key])}
+                title="Notifications on this device"
+                subline="Your morning plan, an 8pm nudge, the last call before the day closes and deadline reminders."
+                checked={push === 'on'}
                 disabled={busy !== null}
-                onChange={(on) =>
-                  void run('salah', async () => {
-                    await setSalahMust(space.id, p.key, on);
-                    await queryClient.invalidateQueries({ queryKey: salahMustKey(space.id, userId) });
-                  }, on ? `${p.label} is MUST from tomorrow.` : `${p.label} is no longer MUST from tomorrow.`)
-                }
+                onChange={(on) => void togglePush(on)}
+              />
+            ) : (
+              <p className={s.help}>
+                {push === 'needs-install'
+                  ? 'On iPhone, add WMT to your Home Screen first: tap Share, then Add to Home Screen. Then turn notifications on here.'
+                  : push === 'blocked'
+                    ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
+                    : push === 'not-configured'
+                      ? 'Reminders are coming soon.'
+                      : push === 'unsupported'
+                        ? "This browser can't show notifications."
+                        : 'Checking this device…'}
+              </p>
+            )}
+            {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
+            {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
+            {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+              <Toggle
+                key={t.topic}
+                title={t.title}
+                subline={t.subline}
+                checked={!topicsOff.data?.has(t.topic)}
+                disabled={!topicsOff.data || setTopic.isPending}
+                onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setNote('push', { text: "We couldn't save that. Please try again.", bad: true }) })}
               />
             ))}
+            {say('push')}
+            {push === 'on' && testPushAvailable() && (
+              <>
+                <p className={s.help}>Check it works: we'll send the last-call reminder to every device you've turned on.</p>
+                <Button variant="secondary" disabled={busy !== null} onClick={() => void sendTest()}>
+                  Send a test
+                </Button>
+                {testNote && <p className={s.help} role="status">{testNote}</p>}
+              </>
+            )}
           </section>
-        )}
-
-        {quranLanguage.data && <section className={s.section} aria-labelledby="quran-language-h">
-          <h2 id="quran-language-h">Qur’an reader</h2>
-          <FieldHelp label={<label htmlFor="quran-language">Translation language</label>}
-            help="Choose the translation you want to read in the Mushaf. Arabic only hides the translation." />
-          <select id="quran-language" className={s.input} value={quranLanguage.data} disabled={busy !== null}
-            onChange={(event) => {
-              const language = event.target.value as QuranLanguage;
-              void run('quran-language', async () => {
-                await writeQuran('set_quran_translation_language', { p_space: space.id, p_language: language });
-                queryClient.setQueryData(quranLanguageKey(space.id, userId ?? undefined), language);
-              }, 'Translation language saved.');
-            }}>
-            {quranLanguages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-          </select>
-          {/* Muheez (6 Dec): the Qur'an's sources are credited here, once, not on every page and card. */}
-          <p className={s.help}>
-            {/* QF Connected Apps guide: this exact sentence, once, somewhere members can find it. */}
-            Quran data provided by <a href="https://quran.foundation/">Quran Foundation</a>: the Arabic text, recitations,
-            English translation and tafsir. The Yoruba (Abu Rahima Mikail) and Hausa (Abubakar Gumi) translations are from{' '}
-            <a href="https://quranenc.com/">QuranEnc.com</a>. All unchanged.
-          </p>
-        </section>}
-
-        <section className={s.section} aria-labelledby="push-h">
-          <h2 id="push-h">Notifications</h2>
-          {push === 'on' || push === 'off' ? (
-            <Toggle
-              title="Notifications on this device"
-              subline="Your morning plan, an 8pm nudge, the last call before the lock and deadline reminders."
-              checked={push === 'on'}
-              disabled={busy !== null}
-              onChange={(on) => void togglePush(on)}
-            />
-          ) : (
+          {userId && <WhatsappReminders userId={userId} />}
+          <section className={s.section} aria-labelledby="privacy-h">
+            <h3 id="privacy-h">Your family</h3>
             <p className={s.help}>
-              {push === 'needs-install'
-                ? 'On iPhone, add WMT to your Home Screen first: tap Share, then Add to Home Screen. Then turn notifications on here.'
-                : push === 'blocked'
-                  ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
-                  : push === 'not-configured'
-                    ? 'Reminders are coming soon.'
-                    : push === 'unsupported'
-                      ? "This browser can't show notifications."
-                      : 'Checking this device…'}
+              {sharing
+                ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
+                : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
+              To leave your family, ask an admin.
             </p>
-          )}
-          {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
-          {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
-          {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
-            <Toggle
-              key={t.topic}
-              title={t.title}
-              subline={t.subline}
-              checked={!topicsOff.data?.has(t.topic)}
-              disabled={!topicsOff.data || setTopic.isPending}
-              onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setError("We couldn't save that. Please try again.") })}
-            />
-          ))}
-          {push === 'on' && testPushAvailable() && (
-            <>
-              <p className={s.help}>Check it works: we'll send the last-call reminder to every device you've turned on.</p>
-              <Button variant="secondary" disabled={busy !== null} onClick={() => void sendTest()}>
-                Send a test
-              </Button>
-              {testNote && <p className={s.help} role="status">{testNote}</p>}
-            </>
-          )}
-        </section>
-        {userId && <WhatsappReminders userId={userId} />}
-
-        <section className={s.section} aria-labelledby="zone-h">
-          <h2 id="zone-h">Time zone</h2>
-          <label className={s.label} htmlFor="time-zone">
-            Your time zone
-          </label>
-          <select id="time-zone" className={s.input} value={zoneShown} onChange={(e) => setZone(e.target.value)}>
-            {timeZones().map((z) => (
-              <option key={z} value={z}>
-                {z.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </select>
-          {zonePending && profile.data?.time_zone_from && (
-            <p className={s.readOnly}>
-              Changes from {zoneNow.replace(/_/g, ' ')} to {zonePending.replace(/_/g, ' ')} on {shortDate(profile.data.time_zone_from)}.
-            </p>
-          )}
-          <p className={s.help}>A change starts the next day, once every 30 days.</p>
-          <div className={s.actions}>
-            <Button variant="secondary" disabled={busy !== null || !profile.data || zoneShown === (zonePending ?? zoneNow)} onClick={() => void changeZone()}>
-              Change time zone
-            </Button>
-          </div>
-        </section>
-
-        <section className={s.section} aria-labelledby="privacy-h">
-          <h2 id="privacy-h">Your Buddy Family</h2>
-          <p className={s.help}>
-            {sharing
-              ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
-              : "Your Buddy Family sees your daily %, but not your goals, daily actions or day results."}{' '}
-            To leave your family, ask an admin.
-          </p>
-        </section>
-
-        {cards.on && (
-          <section className={s.section} aria-labelledby="cards-h">
-            <h2 id="cards-h">Share cards</h2>
-            <Toggle
-              title="Don’t offer me worship share cards"
-              subline="Hides Share for khatm, Faith goals and ayat. Nothing is ever shared unless you tap Share."
-              checked={cards.worship_hidden}
-              disabled={busy !== null}
-              onChange={(hidden) =>
-                void run('cards', async () => {
-                  await setWorshipCardsHidden(userId as string, hidden);
-                  await queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, userId) });
-                }, hidden ? 'You won’t be offered worship share cards.' : 'You’ll be offered worship share cards again.')
-              }
-            />
           </section>
-        )}
-
-        <section className={s.section} aria-labelledby="data-h">
-          <h2 id="data-h">Your data</h2>
-          <div className={s.actions}>
-            <Button variant="secondary" disabled={busy !== null} onClick={() => void download()}>
-              {busy === 'download' ? 'Preparing…' : 'Download my data'}
-            </Button>
-          </div>
-          {(progress || dataDone) && (
-            <p className={s.notice} role="status">
-              {progress ?? dataDone}
-            </p>
+          {cards.on && (
+            <section className={s.section} aria-labelledby="cards-h">
+              <h3 id="cards-h">Share cards</h3>
+              <Toggle
+                title="Don’t offer me worship share cards"
+                subline="Hides Share for khatm, Faith goals and ayat. Nothing is ever shared unless you tap Share."
+                checked={cards.worship_hidden}
+                disabled={busy !== null}
+                onChange={(hidden) =>
+                  void run('cards', async () => {
+                    await setWorshipCardsHidden(userId as string, hidden);
+                    await queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, userId) });
+                  }, hidden ? 'You won’t be offered worship share cards.' : 'You’ll be offered worship share cards again.')
+                }
+              />
+              {say('cards')}
+            </section>
           )}
         </section>
 
-        {space.slug === 'wmt' && userId && <MoveMe spaceId={space.id} userId={userId} />}
+        <section className={s.card} aria-labelledby="card-account">
+          <h2 id="card-account" className={s.cardTitle}>Account and data</h2>
+          <section className={s.section} aria-labelledby="data-h">
+            <h3 id="data-h">Your data</h3>
+            <div className={s.actions}>
+              <Button variant="secondary" disabled={busy !== null} onClick={() => void download()}>
+                {busy === 'download' ? 'Preparing…' : 'Download my data'}
+              </Button>
+            </div>
+            {(progress || dataDone) && (
+              <p className={s.notice} role="status">
+                {progress ?? dataDone}
+              </p>
+            )}
+            {say('download')}
+          </section>
+          {space.slug === 'wmt' && userId && <MoveMe spaceId={space.id} userId={userId} />}
 
-        <ReportProblem spaceId={space.id} />
+          <ReportProblem spaceId={space.id} />
 
-        <section className={s.section} aria-labelledby="about-h">
-          <h2 id="about-h">About</h2>
-          <Link to="/you/manifesto" className={s.aboutLink}>
-            Our manifesto
-          </Link>
+          <section className={s.section} aria-labelledby="about-h">
+            <h3 id="about-h">About</h3>
+            <Link to="/you/manifesto" className={s.aboutLink}>
+              Our manifesto
+            </Link>
+          </section>
+
+          <section className={s.section} aria-labelledby="account-h">
+            <h3 id="account-h">Account</h3>
+            <SignOutEverywhere />
+            <Link to="/you/delete" className={`${s.help} ${s.dangerLink}`}>
+              Delete my account
+            </Link>
+          </section>
         </section>
-
-        <section className={s.section} aria-labelledby="account-h">
-          <h2 id="account-h">Account</h2>
-          <SignOutEverywhere />
-          <Link to="/you/delete" className={`${s.help} ${s.dangerLink}`}>
-            Delete my account
-          </Link>
-        </section>
-
-        {saved && (
-          <p className={s.notice} role="status">
-            {saved}
-          </p>
-        )}
-        {error && (
-          <p className={s.error} role="alert">
-            {error}
-          </p>
-        )}
       </div>
     </>
   );

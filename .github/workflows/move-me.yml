@@ -69,9 +69,9 @@ jobs:
           cp scripts/migration/*.sql "$work"/
           cd "$work"
           echo "::group::1. Export the old app (read-only) and load it"
-          psql "$OLD_APP_DB_URL" -q -f export-old.sql
-          psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
           echo "::endgroup::"
           echo "::group::2. Move ${MEMBERS} waiting member(s), each alone, with MG-02's check"
-          psql "$DB_URL" -v limit="$MEMBERS" -f move-me.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v limit="$MEMBERS" -f move-me.sql
           echo "::endgroup::"

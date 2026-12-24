@@ -4,8 +4,10 @@
 .heroLabel { font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 700; color: var(--label-today); }
 .heroNum { margin-top: 8px; font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
 .heroUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
+.heroDates { margin-top: 8px; font-size: 1.75rem; line-height: 2.125rem; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
 .heroLine { margin-top: 4px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
 .pair { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.single { margin-top: 18px; display: grid; }
 .picker { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background-color: var(--surface); color: var(--ink); }
 /* PAUSE-REQUEST: fixed heights, so the request form is the same height in every browser engine. */
@@ -16,7 +18,11 @@
 .fileButton { position: relative; display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
 .fileButton:has(.file:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.h2 { margin: 24px 0 6px; font-size: 1rem; font-weight: 700; }
+.h2 { margin: 28px 0 6px; font-size: var(--fs-subtitle); line-height: 1.625rem; font-weight: 700; }
+.label { display: block; margin: 20px 0 6px; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+.booked { margin-top: 16px; }
+.owed { margin: 0; padding-left: 1.125rem; }
+.owed li + li { margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .rowText { flex: 1; min-width: 0; }
 .rowTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
@@ -26,7 +32,11 @@
 .tagBad { color: var(--danger); }
 .card { margin-top: 12px; padding: 14px 16px; background: var(--chip); border-radius: 4px; }
 .cardText { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; }
-.votes { font-size: 0.8125rem; color: var(--ink-muted); }
+.votes { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
+.voted { margin: 0 0 2px; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 700; }
+.count { margin: 16px 0 0; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
+/* Until something is picked: an outline, not the heaviest thing on the screen. */
+.body .start:disabled { opacity: 1; background: transparent; border-color: var(--field-border); color: color-mix(in srgb, var(--ink) 55%, transparent); }
 .link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.875rem; font-weight: 600; color: var(--ink); background: none; border: none; padding: 0; cursor: pointer; text-decoration: none; font-family: inherit; }
 .notice { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
@@ -48,15 +58,10 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookGroup > :last-child { border-bottom: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-  text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: var(--look-band-at);
-  background-size: cover;
-  padding-bottom: var(--look-skyline);
-}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero { text-align: center; background: none; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .heroLabel { color: var(--look-label); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .picker .input { background: linear-gradient(var(--surface), var(--surface)), var(--look-base); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .picker .input { background-color: color-mix(in srgb, var(--look-base) 85%, var(--ink)); }
+:global(html[data-look="dawn"]) .picker .input { background-color: var(--surface); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card {
   background: var(--surface);
   border-radius: var(--look-card-radius, var(--radius-button));
@@ -68,11 +73,16 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:disabled { color: var(--ink-muted); }
 
-/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
-@media (min-width: 700px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
-  }
-}
+.choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* M-28: a closed "I slept off" day, as a deliberate state. */
+.closedDay { display: grid; justify-items: center; gap: 4px; margin-top: 12vh; text-align: center; }
+.closedIcon { color: var(--ink-muted); margin-bottom: 8px; }
+.closedTitle { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.closedDay .help { max-width: 34rem; }
+.closedActions { display: grid; justify-items: center; gap: 8px; margin-top: 20px; }
+.closedLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Dec-35: a heading with its "What's this?" keeps the heading's space above and below. */
+.helpRow { margin: 24px 0 6px; }
+.h2.inHelp { margin: 0; }

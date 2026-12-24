@@ -3,33 +3,38 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminPaymentsCsv, filterPayments, openDuplicate, type AdminPayment } from '../../lib/adminPayments';
 import { previewPayments as data, samplePayments } from '../dev/paymentsFixture';
+import { MemoryRouter } from 'react-router-dom';
 import { PaymentsScreen } from './Payments';
 
 afterEach(cleanup);
 const actions = () => ({ mark: vi.fn(), refund: vi.fn(async () => 'processing'), settle: vi.fn() });
-const show = (props = {}) => render(<PaymentsScreen data={data} owner={false} actions={actions()} onExport={vi.fn()} {...props} />);
+const show = (props = {}) => render(<MemoryRouter><PaymentsScreen data={data} owner={false} actions={actions()} onExport={vi.fn()} {...props} /></MemoryRouter>);
+const lists = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('radio', { name: 'Payments' }));
 const rows = () => within(screen.getByRole('region', { name: 'Payments' })).queryAllByRole('button').map((row) => row.textContent ?? '');
 
 describe('A-03: payments across every member', () => {
   it('opens on the members, and lists and counts the payments behind each filter', async () => {
     const user = userEvent.setup();
     show();
-    expect(screen.getByRole('button', { name: 'Members 4' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Members' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('button', { name: /^All payments/ })).toBeNull();
+    await lists(user);
     for (const [filter, references] of [
-      ['All payments 6', 6], ['Possible duplicates 1', 1], ['Refunds 1', 1], ['Disputes 1', 1], ['Pending or failed 1', 1],
+      ['All payments 7', 7], ['Possible duplicates 1', 1], ['Refunds 1', 1], ['Disputes 1', 1], ['Pending or failed 2', 2],
     ] as const) {
       await user.click(screen.getByRole('button', { name: filter }));
       expect(rows()).toHaveLength(references);
     }
-    expect(rows()[0]).toContain('Yusuf');
-    expect(rows()[0]).toContain('Failed');
+    expect(rows()[0]).toContain('Safiyyah');
+    expect(rows()[1]).toContain('Failed');
   });
 
   it('finds a payment by its reference, and opens the member it belongs to with the refund form', async () => {
     const user = userEvent.setup();
     const act = actions();
     show({ actions: act, testMode: true });
-    await user.click(screen.getByRole('button', { name: 'All payments 6' }));
+    await lists(user);
+    await user.click(screen.getByRole('button', { name: 'All payments 7' }));
     await user.type(screen.getByLabelText('Find a member'), 'fixture-SECOND');
     expect(rows()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: /Halimah.*Possible duplicate/ }));
@@ -42,11 +47,19 @@ describe('A-03: payments across every member', () => {
     expect(await within(member).findByText('Refund requested. The status will update when Paystack responds.')).toBeTruthy();
   });
 
+  it('an opened member shows the same status as the list', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getAllByRole('button', { name: /Safiyyah.*Blocked/ })[0]!);
+    expect(within(screen.getByRole('region', { name: 'Safiyyah payments' })).getByText('Blocked')).toBeTruthy();
+  });
+
   // REFUND-UI (second audit): the payments Worker refunds test payments only, so with live money the button always failed.
   it('REFUND-UI: with live payments there is no refund button, only the steps in Paystack', async () => {
     const user = userEvent.setup();
     show();
-    await user.click(screen.getByRole('button', { name: 'All payments 6' }));
+    await lists(user);
+    await user.click(screen.getByRole('button', { name: 'All payments 7' }));
     await user.type(screen.getByLabelText('Find a member'), 'fixture-SECOND');
     await user.click(screen.getByRole('button', { name: /Halimah.*Possible duplicate/ }));
     const member = screen.getByRole('region', { name: 'Halimah payments' });
@@ -63,6 +76,7 @@ describe('A-03: payments across every member', () => {
   it('says so when nothing matches', async () => {
     const user = userEvent.setup();
     show({ data: samplePayments });
+    await lists(user);
     await user.click(screen.getByRole('button', { name: 'Disputes 0' }));
     expect(screen.getByText('Nothing here.')).toBeTruthy();
     await user.type(screen.getByLabelText('Find a member'), 'nobody');
@@ -73,6 +87,7 @@ describe('A-03: payments across every member', () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 45 }, (_, n) => ({ ...samplePayments.payments[0]!, id: 'p' + n, reference: 'many-' + n }));
     show({ data: { ...samplePayments, payments: many } });
+    await lists(user);
     await user.click(screen.getByRole('button', { name: 'All payments 45' }));
     expect(rows()).toHaveLength(21);
     await user.click(screen.getByRole('button', { name: 'Show 20 more of 25' }));

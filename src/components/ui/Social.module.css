@@ -7,14 +7,15 @@
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.head { display: flex; align-items: flex-start; gap: 10px; padding: 0 var(--page-x); }
-.avatar { width: 44px; height: 44px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700; }
+.head { display: flex; align-items: flex-start; gap: 12px; padding: 0 var(--page-x); }
+.avatar { width: 48px; height: 48px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700; }
 .anon { background: var(--chip); color: var(--ink-muted); }
-.who { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 2px; }
-.name { font-size: .9375rem; line-height: 1.25rem; font-weight: 700; color: var(--ink); }
-.meta { font-size: var(--fs-small); line-height: 1rem; color: var(--ink-muted); }
+.who { flex: 1; min-width: 0; display: grid; justify-items: start; }
+/* COMMUNITY-MOCKUP: the tag sits beside the name, in its own colour for each kind. */
+.nameRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.name { font-size: 1rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.meta { font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .label {
-  margin-top: 2px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--look-badge-bg, var(--chip));
@@ -25,51 +26,111 @@
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.textWrap { padding: 10px var(--page-x) 0; }
-.text { margin: 0; font-size: .9375rem; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.text[data-clamped] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
-.seeMore { min-height: var(--tap); margin: -6px 0 -10px; padding: 0; border: none; background: none; color: var(--ink-muted); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.rant .label { background: var(--look-tag-rant-bg, var(--tint-money)); color: var(--look-tag-rant-fg, var(--label-money)); }
+.dua .label { background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
+.wins .label { background: var(--look-tag-wins-bg, var(--tint-rewards)); color: var(--look-tag-wins-fg, var(--label-rewards)); }
+.deeds .label { background: var(--look-tag-deeds-bg, var(--tint-learn)); color: var(--look-tag-deeds-fg, var(--label-learn)); }
+.textWrap { padding: 12px var(--page-x) 0; }
+.text { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.text[data-clamped] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+/* N-46: "… see more" ends the last line, over the words it hides, so there's one … and no extra line. */
+.textWrap:has(.seeMore) { position: relative; }
+.textWrap:has(.seeMore) .text { display: block; max-height: 9em; }
+.seeMore {
+  position: absolute; right: var(--page-x); bottom: 0; height: 1.5rem; padding: 0 0 0 2rem; border: none;
+  background: linear-gradient(to right, transparent, var(--look-post, var(--surface)) 1.5rem);
+  color: var(--look-accent-text, var(--accent)); font: inherit; font-size: 1rem; line-height: 1.5rem; font-weight: 600; cursor: pointer;
+}
+.textWrap:has(.caption) .seeMore { height: 1.3125rem; font-size: .875rem; line-height: 1.3125rem; }
+/* The tap area is 44px tall; the words stay on their line. */
+.seeMore::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); transform: translateY(-50%); }
+.seeMore:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .attachment { margin-top: 10px; }
+.inset { padding: 0 var(--page-x); }
 .counts {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap; /* On a narrow phone the comments go under a long line, instead of squeezing it. */
+  gap: 4px 12px;
   margin: 10px var(--page-x) 0;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-  font-size: var(--fs-small);
-  line-height: 1.125rem;
+  font-size: .8125rem;
+  line-height: 1.25rem;
   color: var(--ink-muted);
 }
 .countLeft { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .kindDot { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--look-accent-text, var(--accent)); color: var(--look-primary-ink, var(--surface)); }
 .kindDot svg { width: 12px; height: 12px; }
-.commentsCount { min-height: var(--tap); margin: -12px 0; padding: 0; border: none; background: none; color: var(--ink-muted); font: inherit; cursor: pointer; white-space: nowrap; }
-.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); padding: 2px 4px 0; }
+.commentsCount { min-height: var(--tap); margin: -12px 0; padding: 0; border: none; background: none; color: var(--ink-muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.commentsCount:first-child { margin-inline-start: auto; }
+/* With 200% text the four actions don't fit one line at 390: they wrap instead of pushing the post off the side. */
+/* The first icon and the last word line up with the text: a button's own padding is 4px. */
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0 calc(var(--page-x) - 4px); }
+/* COMMUNITY-MOCKUP: icon and word side by side, LinkedIn's way. */
 .action {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-height: 52px;
-  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px;
   border: none;
   border-radius: var(--radius-button);
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--ink);
   font: inherit;
-  font-size: .75rem;
-  line-height: 1rem;
-  font-weight: 600;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
+.saveAction { width: 48px; margin-right: -10px; }
+@media (max-width: 389px) {
+  .action { gap: 4px; padding-inline: 2px; }
+  .saveAction { width: 44px; }
+}
+.action svg { width: 20px; height: 20px; flex: none; }
 .action[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
+@media (forced-colors: active) { .action[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 .action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .iconBtn { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: none; background: transparent; color: var(--ink); cursor: pointer; margin: -8px -8px 0 0; }
-.reply { display: flex; align-items: flex-start; gap: 8px; padding: 6px var(--page-x) 8px; }
-.replyAvatar { width: 28px; height: 28px; font-size: .75rem; }
-.replyBubble { margin: 0; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--chip); color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.125rem; min-width: 0; }
+.reply { display: flex; align-items: flex-start; gap: 10px; padding: 0 var(--page-x); }
+.post > .reply { padding-block: 4px 10px; }
+.replyAvatar { width: var(--face, 32px); height: var(--face, 32px); font-size: min(.75rem, 14px); }
+.nestedReply { --face: 32px; padding-inline-start: calc(var(--page-x) + 42px); }
+.replyMain { flex: 1; min-width: 0; }
+.replyLink { display: block; min-width: var(--tap); min-height: var(--tap); margin-bottom: -10px; padding: 0 12px; border: none; background: none; color: var(--ink-muted); font: inherit; font-size: var(--fs-small); font-weight: 700; text-align: left; cursor: pointer; }
+.replyLink:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.replyBubble { padding: 10px 14px; border: 1px solid var(--bubble-line, transparent); border-radius: 4px 14px 14px 14px; background: var(--bubble, var(--look-bubble, var(--chip))); color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; }
+.replyBubble p { margin: 2px 0 0; font-size: .9375rem; line-height: 1.375rem; }
+.replyBubble b { font-size: .875rem; line-height: 1.25rem; }
+:global(html[data-look="dawn"]) .post { --look-bubble: #f6f1e8; }
 .replyBubble b { color: var(--ink); }
+
+
+/* COMMUNITY-MOCKUP (Muheez's canvas, 20 Dec): a post with photos, Instagram's way. */
+.photoCard { padding-bottom: 10px; }
+.photoCard .avatar { width: 40px; height: 40px; font-size: .8125rem; }
+.photoCard .head { align-items: center; }
+.ring { box-shadow: 0 0 0 2px var(--look-post, var(--surface)), 0 0 0 4px var(--look-accent-text, var(--accent)); margin: 4px; }
+.photoCard .attachment { margin-top: 12px; }
+.iconRow { display: flex; align-items: center; padding: 2px 6px 0; }
+.iconAction { width: var(--tap); height: var(--tap); flex: none; display: grid; place-items: center; padding: 0; border: none; border-radius: var(--radius-pill); background: transparent; color: var(--ink); cursor: pointer; }
+.iconAction svg { width: 24px; height: 24px; }
+.iconAction[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
+.iconAction:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.saveEnd { margin-left: auto; }
+.photoCount { padding: 0 var(--page-x); font-size: .875rem; line-height: 1.25rem; font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.photoCard .textWrap { padding-top: 4px; }
+.caption { font-size: .875rem; line-height: 1.3125rem; }
+.caption b { font-weight: 700; }
+.viewAll { text-decoration: underline; text-underline-offset: 3px; display: block; min-height: var(--tap); margin: -6px 0 -8px; padding: 0 var(--page-x); border: none; background: none; color: var(--ink-muted); font: inherit; font-size: .875rem; text-align: left; cursor: pointer; }
+.replyLine { margin: 0; padding: 0 var(--page-x) 2px; font-size: .875rem; line-height: 1.3125rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.replyLine b { color: var(--ink); }
 
 .voice { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border: none; border-radius: var(--radius-pill); background: var(--tint-quran); color: var(--label-quran); cursor: pointer; font: inherit; }
 .play { width: 28px; height: 28px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--accent); color: #ffffff; }
@@ -84,3 +145,12 @@
 .player .wave > span { opacity: 0.45; }
 .player .wave > .barOn { opacity: 1; }
 
+/* Community → Voice notes (approved board, 22 Dec): across the page, with the speed beside it. */
+.widePlayer { display: flex; padding: 0; border-radius: 0; background: none; color: var(--ink-muted); }
+.widePlayer .playBig { width: 48px; height: 48px; border: 1px solid var(--field-border); background: var(--look-post, var(--surface)); color: var(--ink); }
+.widePlayer[data-playing] .playBig { border-color: transparent; background: var(--accent); color: var(--look-post, #fff); }
+.widePlayer .wave { flex: 1; min-width: 0; justify-content: space-between; gap: 2px; overflow: hidden; }
+.widePlayer .wave > .barOn { color: var(--look-accent-text, var(--accent)); }
+.widePlayer .time { color: var(--ink-soft); font-size: .8125rem; }
+.speed { min-width: var(--tap); min-height: var(--tap); margin-right: -8px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer; }
+.speed:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }

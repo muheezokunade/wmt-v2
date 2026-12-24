@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
 import { iosBrowser, isIosBrowser } from './installPrompt';
@@ -51,8 +51,8 @@ describe('install prompt', () => {
 
 describe('public pages', () => {
   it.each([
-    ['/privacy', 'Privacy at We Move Tomorrow'],
-    ['/privacy/', 'Privacy at We Move Tomorrow'],
+    ['/privacy', 'Privacy'],
+    ['/privacy/', 'Privacy'],
     ['/terms', 'Terms of Service'],
     ['/terms/', 'Terms of Service'],
     ['/contact', 'Contact WMT'],
@@ -70,16 +70,16 @@ describe('public pages', () => {
 
   it('privacy says the family of ten sees your day and that you must be 18', async () => {
     open('/privacy');
-    expect(await screen.findByText(/Your Buddy Family sees your day\./)).toBeTruthy();
+    expect(await screen.findByText(/Your family sees your day\./)).toBeTruthy();
     expect(document.body.textContent).toMatch(/18 or over/);
   });
 
-  it('the 404 page links to the app and contact', async () => {
+  it('the 404 page leads a visitor home or to joining (UX audit N-15)', async () => {
     open('/no-such-page');
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeTruthy();
-    const appLinks = screen.getAllByRole('link', { name: 'Open the app' });
-    expect(appLinks.every((a) => a.getAttribute('href') === '/today')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
+    expect(main.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
   });
 });
 
@@ -88,10 +88,12 @@ describe('screen titles and focus (UI audit finding 6)', () => {
     const user = (await import('@testing-library/user-event')).default.setup();
     open('/today');
     await screen.findByRole('heading', { level: 1, name: 'Today' });
-    expect(document.title).toBe('Today · WMT');
+    // The title is set in RouteFocus's effect, which can run a moment after the screen's heading is drawn (the router
+    // moves inside a transition). Under CI's load reading it at once failed (Reviewer, #27, 23 Dec), so wait for it.
+    await waitFor(() => expect(document.title).toBe('Today · WMT'));
     await user.click(screen.getByRole('link', { name: /^Goals/ }));
     const heading = await screen.findByRole('heading', { level: 1, name: 'Goals' });
-    expect(document.title).toBe('Goals · WMT');
+    await waitFor(() => expect(document.title).toBe('Goals · WMT'));
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });

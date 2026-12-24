@@ -1,4 +1,5 @@
 // HOWTO-VIDEOS (#27, Reviewer 19 Dec): the player, the "Watch how" links and You › How-to videos.
+import { readFileSync } from 'node:fs';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -47,18 +48,24 @@ describe('HOWTO-VIDEOS', () => {
 
   it('opens straight from a link with ?video=, as the back gesture leaves it', async () => {
     renderApp('/you/how-to?video=06-buddy-family');
-    expect(await screen.findByRole('dialog', { name: 'Buddy Family and Community' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Family and Community' })).toBeTruthy();
   });
 
   it('hides the admin videos from a member, and shows them to an admin', async () => {
     const member = renderApp('/you/how-to');
     await screen.findByRole('button', { name: /Signing in/ });
-    expect(screen.queryByRole('button', { name: /Admin:/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /daily round/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'For admins' })).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    // N-81: each row says how long, in words, and has a play mark and "Watch".
+    expect(screen.getByRole('button', { name: /^Signing in ?52 sec/ })).toBeTruthy();
     member.unmount();
     renderApp('/you/how-to', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
-    expect(await screen.findByRole('button', { name: /Admin: the daily round/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Admin: managing members/ })).toBeTruthy();
+    // P-42: the admin videos under their own heading, last, without "Admin:" in front.
+    const admins = await screen.findByRole('list', { name: 'How-to videos for admins' });
+    expect(within(admins).getAllByRole('button').map((b) => b.textContent)).toEqual(['The daily round47 secWatch', 'Managing members37 secWatch']);
+    expect(screen.getByRole('heading', { name: 'For admins' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'How-to videos' })).queryByRole('button', { name: /daily round/ })).toBeNull();
   });
 
   it("an admin video opened by link stays closed for a member", async () => {
@@ -108,5 +115,10 @@ describe('HOWTO-VIDEOS', () => {
     // The card text and its link come from Today; here only the link's wiring to the video.
     renderApp('/you/how-to?video=04-missed-a-day');
     expect((await screen.findByRole('dialog', { name: 'Missed a day' })).querySelector('track')!.getAttribute('src')).toBe('/howto/04-missed-a-day.vtt');
+  });
+
+  it('the link uses the darker teal made for small text, so it reads on Dawn’s sky and cards', () => {
+    const rule = readFileSync('src/components/HowTo.module.css', 'utf8').split('\n.watch {')[1]?.split('}')[0] ?? '';
+    expect(rule).toMatch(/[^-]color: var\(--look-accent-text, var\(--accent\)\);/);
   });
 });

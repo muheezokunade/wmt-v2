@@ -1,3 +1,4 @@
+import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -20,6 +21,8 @@ import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
 import { seedUndoMissed } from './undoMissedSample';
+import { DevAdminFrame } from './DevAdminFrame';
+import { adminCountsKey } from '../../lib/adminPages';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -38,6 +41,7 @@ import { seedUndoMissed } from './undoMissedSample';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -63,8 +67,9 @@ export function YouPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
+    qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
-    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
+    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: (params.get('whatsapp') || 'off') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') || 'off' });
     const cert = (id: string, kind: Certificate['kind'], title: string, issued_at: string): Certificate =>
       ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });
     qc.setQueryData(certificatesKey(USER.id), params.has('zero') ? []
@@ -76,15 +81,17 @@ export function YouPreview() {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 }, family: null, has_goals: true, plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
+      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
-      // Nothing earned yet: the day has loaded, and it's all zeros.
-      const day = '2026-12-17';
+      // Nothing earned yet: the day has loaded, and it's all zeros. M-46: on /dev/you/history, today is four days
+      // after the sample's last closed day, so the calendar shows days not counted, and today.
+      const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
+      // B-01: ?weekfail leaves the week unread, so This week shows "We couldn't load your week" and no count.
+      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
     }
     // MY-BUDDY: Abdullah is the buddy; ?nobuddy has none; ?support has only a support pair, which isn't a buddy.
     qc.setQueryData(['my-family', SPACE.id, USER.id], {
@@ -143,6 +150,11 @@ export function YouPreview() {
       ],
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
     });
+    // M-64: a made-up receipt, so the open donation shows a proof. ?noproof leaves it out, as when it can't be read.
+    if (!params.has('noproof')) {
+      qc.setQueryData(['file-link', 'f2'], `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480"><rect width="360" height="480" fill="#f4f1ea"/><text x="32" y="64" font-family="sans-serif" font-size="22" fill="#222">Sample receipt</text><text x="32" y="120" font-family="sans-serif" font-size="32" fill="#222">₦5,000</text><text x="32" y="160" font-family="sans-serif" font-size="16" fill="#555">A charity (made up)</text></svg>')}`);
+      qc.setQueryData(['file-link', 'f1'], 'data:audio/webm;base64,');
+    }
     const member = (user_id: string, first_name: string, gender: 'brother' | 'sister', extra: Record<string, unknown>) => ({
       user_id, first_name, gender, email: `${first_name.toLowerCase()}@example.test`, role: 'member', membership_status: 'active',
       joined_at: '2026-05-04T09:00:00Z', time_zone: 'Africa/Lagos', family_id: 'fam-1', family_name: 'Ihsan', buddy_id: null, buddy_name: null,
@@ -159,7 +171,10 @@ export function YouPreview() {
       member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
       member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88 }),
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
+      // DEACTIVATE: someone on a break; her old family has room.
+      member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]);
+    qc.setQueryData(['deactivation', SPACE.id, 'ru'], { reason: 'Asked for a break until Ramadan.', deactivated_at: ahead(-12) + 'T09:00:00Z', family_id: 'fam-1', by: { first_name: 'Muheez' } });
     const fm = (userId: string, firstName: string, gender: 'brother' | 'sister') => ({ userId, firstName, gender });
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [
@@ -185,8 +200,9 @@ export function YouPreview() {
     ]);
     // D-21: who used "I slept off" (/dev/you/slept-off).
     qc.setQueryData(['admin-slept-off', SPACE.id], [
-      { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah' },
-      { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
+      { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah', time_zone: 'Africa/Lagos', status: 'met' },
+      { id: 's3', user_id: 'u3', day: inDays(-1).slice(0, 10), used_at: inDays(-0.05), open_until: inDays(0.4), first_name: 'Zainab', time_zone: 'Africa/Lagos', status: 'missed' },
+      { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde', time_zone: 'Africa/Lagos', status: 'missed' },
     ]);
     if (window.location.pathname.endsWith('/space')) seedOwnerSettings(qc, SPACE.id, params);
     if (window.location.pathname.endsWith('/platform')) seedPlatform(qc, params);
@@ -195,6 +211,15 @@ export function YouPreview() {
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
+    // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
+    const calm = params.has('calm');
+    // ?unread: no count could be read (a weak connection).
+    const none = { missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
+    for (const owner of [true, false]) {
+      qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
+        ? { missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
+        : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
+    }
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
@@ -203,9 +228,9 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+          <DevAdminFrame maxWidth={window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600}>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
-          </div>
+          </DevAdminFrame>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

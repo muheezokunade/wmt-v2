@@ -18,9 +18,9 @@ export const BUDGET = 200 * KB;
 export const OPENINGS = [
   { name: 'Website, first visit', screens: ['src/routes/website/Landing.tsx'], limit: BUDGET },
   { name: 'Sign in', screens: ['src/App.tsx', 'src/routes/auth/SignIn.tsx'], limit: BUDGET },
-  // Over the budget when this was first measured (243 KB). The limit only stops it growing: lower it as Today gets
+  // Over the budget when this was first measured (243 KB; 208 KB on 22 Dec 2026). The limit only stops it growing: lower it as Today gets
   // lighter, until it is BUDGET.
-  { name: 'Today, signed in', screens: ['src/App.tsx', 'src/app/AppGate.tsx', 'src/routes/tabs/Today.tsx'], limit: 230 * KB },
+  { name: 'Today, signed in', screens: ['src/App.tsx', 'src/app/AppGate.tsx', 'src/routes/tabs/Today.tsx'], limit: 212 * KB },
 ];
 
 /** Every file reached from these: what they import, and with `lazy` also what they may load later. */

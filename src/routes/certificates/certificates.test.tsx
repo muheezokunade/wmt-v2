@@ -42,7 +42,9 @@ describe('certificates (G-06)', () => {
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' });
     const link = await screen.findByRole('link', { name: /Yellow belt/ });
     expect(link.getAttribute('href')).toBe('/you/certificates/c1');
-    expect(screen.getByText('10 March 2027 · WMT-7KQ4-X9')).toBeTruthy();
+    // N-104: the row says how to open it, without the raw code.
+    expect(link.textContent).toContain('10 March 2027 · View certificate');
+    expect(link.textContent).not.toContain('WMT-7KQ4-X9');
     view.unmount();
     const one = renderApp('/you/certificates/c1');
     one.queryClient.setQueryData(certificatesKey(TEST_USER.id), [CERT]);
@@ -50,6 +52,9 @@ describe('certificates (G-06)', () => {
     expect(await screen.findByRole('article', { name: 'Certificate: Yellow belt' })).toBeTruthy();
     expect(screen.getByText('Maryam')).toBeTruthy();
     expect(screen.getByText(/\/verify\/WMT-7KQ4-X9/)).toBeTruthy();
+    // N-103: the code once (in the check address), and the header says when it was earned.
+    expect(screen.getAllByText(/WMT-7KQ4-X9/)).toHaveLength(1);
+    expect(screen.getByText('Earned 10 March 2027')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save as picture' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print' })).toBeTruthy();
   });
@@ -76,7 +81,10 @@ describe('certificates (G-06)', () => {
   it('shows an empty list kindly', async () => {
     const view = renderApp('/you/certificates');
     view.queryClient.setQueryData(certificatesKey(TEST_USER.id), []);
-    expect(await screen.findByText(/XP to your first certificate \(the Yellow belt\)/)).toBeTruthy();
+    // N-86: clearly the next one, not one she has.
+    const next = await screen.findByLabelText('Next certificate: Yellow belt, not earned yet');
+    expect(next.textContent).toContain('NEXT CERTIFICATE');
+    expect(next.textContent).toContain('1,000 XP to go, or 30 days in a row');
     expect(screen.getByRole('progressbar', { name: 'XP toward the Yellow belt' })).toBeTruthy();
   });
 });

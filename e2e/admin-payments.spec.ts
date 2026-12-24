@@ -22,12 +22,13 @@ test('A-03: payment lists, filters and reference search fit, and a row opens the
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('/dev/admin-payments');
-  for (const name of ['All payments 6', 'Possible duplicates 1', 'Refunds 1', 'Disputes 1', 'Pending or failed 1']) {
+  await page.getByRole('radio', { name: 'Payments' }).click();
+  for (const [name, count] of [['All payments 7', 7], ['Possible duplicates 1', 1], ['Refunds 1', 1], ['Disputes 1', 1], ['Pending or failed 2', 2]] as const) {
     await page.getByRole('button', { name }).click();
-    await expect(page.getByRole('region', { name: 'Payments', exact: true }).getByRole('button')).toHaveCount(name.startsWith('All') ? 6 : 1);
+    await expect(page.getByRole('region', { name: 'Payments', exact: true }).getByRole('button')).toHaveCount(count);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.getByRole('button', { name: 'All payments 6' }).click();
+  await page.getByRole('button', { name: 'All payments 7' }).click();
   await page.getByLabel('Find a member', { exact: true }).fill('fixture-second');
   await page.getByRole('button', { name: /Halimah.*Possible duplicate/ }).click();
   await expect(page.getByRole('heading', { name: 'Halimah', exact: true })).toBeInViewport();
@@ -45,7 +46,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await page.getByLabel('Find a member', { exact: true }).fill('Hal');
-    await page.getByRole('button', { name: /Halimah/ }).click();
+    await page.getByRole('button', { name: /^Halimah/ }).click();
     await expect(page.getByText('Refund payment')).toHaveCount(0);
     await page.getByText('How to refund this in Paystack').first().click();
     const steps = page.getByRole('list', { name: 'Refund steps' }).first();
@@ -53,5 +54,37 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(steps.getByRole('link', { name: 'Paystack' })).toHaveAttribute('href', 'https://dashboard.paystack.com/#/transactions');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await checkScreen(page, testInfo, seen, `refund-steps-${look}`, 'Payments');
+  });
+}
+
+// UX-ADMIN (M-61, M-62, N-116): what's waiting comes first; on a phone or tablet the member is a page of their own.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`UX-ADMIN: what needs sorting out leads to the member and back, in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.goto('/dev/admin-payments');
+    const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await expect(page.getByRole('region', { name: 'To sort out' }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByText('2 need attention')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Members' }).getByRole('button').first()).toContainText('Safiyyah');
+    await checkScreen(page, testInfo, seen, `payments-${look}`, 'Payments');
+
+    const row = page.getByRole('button', { name: /^Abdullah/ });
+    await row.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    await row.click();
+    await expect(page.getByRole('heading', { name: 'Abdullah', exact: true })).toBeInViewport();
+    expect(page.url()).not.toContain('abdullah');
+    const small = (page.viewportSize()?.width ?? 0) < 1024;
+    await expect(page.getByRole('region', { name: 'Members' })).toBeVisible({ visible: !small });
+    if (small) {
+      await page.getByRole('button', { name: 'Back to the list' }).click();
+      await expect(row).toBeInViewport();
+      expect(Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThan(5);
+    }
+    await page.getByRole('button', { name: 'Open Halimah' }).click();
+    await expect(page.getByText('Possible duplicate payment.')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `payments-member-${look}`, 'Payments');
   });
 }
