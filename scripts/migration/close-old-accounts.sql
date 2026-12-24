@@ -10,8 +10,8 @@ with closed as (
   update public.users
      set is_active = false
    where id = any ('PASTE_OLD_IDS_HERE'::uuid[])
-     and is_active
-     and not is_admin
+     and coalesce(is_active, true)       -- the same two rules as part 1, so `closed` equals `members`
+     and not coalesce(is_admin, false)
   returning id
 )
 select count(*) as closed from closed;

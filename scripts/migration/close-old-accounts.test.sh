@@ -33,16 +33,18 @@ SQL
 
 # Made-up accounts. a, b, c: moved on the night, active members. d: an admin moved on the night. e: a beta member moved on
 # 20 December, still active in the old app. f: never moved. g: moved on the night, already closed in the old app.
-# h: moved the next morning, after the window.
+# h: moved the next morning, after the window. i: moved on the night, with is_active and is_admin empty (the old app's
+# columns don't allow it today): both parts count it as an open member's account.
+q old -c "alter table public.users alter is_active drop not null, alter is_admin drop not null"
 declare -A id moved active admin
-for k in a b c d e f g h; do id[$k]=$(q postgres -c "select gen_random_uuid()"); done
+for k in a b c d e f g h i; do id[$k]=$(q postgres -c "select gen_random_uuid()"); done
 moved=([a]='2026-12-29 22:20+00' [b]='2026-12-29 22:21+00' [c]='2026-12-29 23:59+00' [d]='2026-12-29 22:20+00'
-       [e]='2026-12-20 09:00+00' [g]='2026-12-29 22:22+00' [h]='2026-12-30 08:00+00')
-active=([a]=t [b]=t [c]=t [d]=t [e]=t [f]=t [g]=f [h]=t)
-admin=([a]=f [b]=f [c]=f [d]=t [e]=f [f]=f [g]=f [h]=f)
-for k in a b c d e f g h; do
-  q old -c "insert into public.users (id, username, email, is_admin, is_active, updated_at) values ('${id[$k]}', 'member_$k', '$k@example.test', '${admin[$k]}', '${active[$k]}', '2026-12-01')"
-  q v2 -c "insert into migration.old_users values ('${id[$k]}', '$k@example.test', '${active[$k]}', '${admin[$k]}', '2026-03-01')"
+       [e]='2026-12-20 09:00+00' [g]='2026-12-29 22:22+00' [h]='2026-12-30 08:00+00' [i]='2026-12-29 22:23+00')
+active=([a]=t [b]=t [c]=t [d]=t [e]=t [f]=t [g]=f [h]=t [i]=)
+admin=([a]=f [b]=f [c]=f [d]=t [e]=f [f]=f [g]=f [h]=f [i]=)
+for k in a b c d e f g h i; do
+  q old -c "insert into public.users (id, username, email, is_admin, is_active, updated_at) values ('${id[$k]}', 'member_$k', '$k@example.test', nullif('${admin[$k]}', '')::boolean, nullif('${active[$k]}', '')::boolean, '2026-12-01')"
+  q v2 -c "insert into migration.old_users values ('${id[$k]}', '$k@example.test', nullif('${active[$k]}', '')::boolean, nullif('${admin[$k]}', '')::boolean, '2026-03-01')"
   if [ -n "${moved[$k]:-}" ]; then
     new=$(q postgres -c "select gen_random_uuid()")
     q v2 -c "insert into auth.users values ('$new', '$k@example.test')" \
@@ -56,13 +58,13 @@ q v2 -c "insert into migration.id_map (old_table, old_id, new_id) values ('users
 # Part 1 on "v2", part 2 on "the old app", as Muheez would: copy the cell across.
 listed=$(q v2 -F '|' -f scripts/migration/close-old-list.sql)
 members=${listed%%|*}; ids=${listed#*|}
-want=$(printf '%s\n' "${id[a]}" "${id[b]}" "${id[c]}" | sort | paste -sd, -)
-ok "part 1 lists only the night's active members: a, b and c" "$members $ids" "3 {$want}"
+want=$(printf '%s\n' "${id[a]}" "${id[b]}" "${id[c]}" "${id[i]}" | sort | paste -sd, -)
+ok "part 1 lists only the night's active members: a, b, c and i" "$members $ids" "4 {$want}"
 close() { sed "s/PASTE_OLD_IDS_HERE/$1/" scripts/migration/close-old-accounts.sql | q old; }
-ok "part 2 closes as many as part 1 listed" "$(close "$ids")" "3"
+ok "part 2 closes as many as part 1 listed" "$(close "$ids")" "4"
 state=$(q old -c "select string_agg(right(username, 1) || '=' || is_active, ' ' order by username) from public.users")
-ok "only a, b and c are closed; the admin, the beta member, the unmoved, the late and the already-closed are as they were" \
-  "$state" "a=false b=false c=false d=true e=true f=true g=false h=true"
+ok "only a, b, c and i are closed; the admin, the beta member, the unmoved, the late and the already-closed are as they were" \
+  "$state" "a=false b=false c=false d=true e=true f=true g=false h=true i=false"
 ok "a closed account's updated_at is set by the old app's own trigger" \
   "$(q old -c "select bool_and(updated_at > '2026-12-02') from public.users where not is_active and username <> 'member_g'")" "t"
 ok "running part 2 again closes nothing more" "$(close "$ids")" "0"
@@ -75,5 +77,5 @@ ok "reopening one member is one line" \
   "$(q old -c "update public.users set is_active = true where id = '$undo_id' returning is_active")" "t"
 ok "and touches nobody else" \
   "$(q old -c "select string_agg(right(username, 1) || '=' || is_active, ' ' order by username) from public.users")" \
-  "a=false b=true c=false d=true e=true f=true g=false h=true"
+  "a=false b=true c=false d=true e=true f=true g=false h=true i=false"
 exit $fail
