@@ -205,6 +205,7 @@ export function Component() {
   const [wholePlan, setWholePlan] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean; day: string } | null>(null);
@@ -401,7 +402,12 @@ export function Component() {
   function tick(taskId: string, isDone: boolean, asked: string) {
     if (!userId || !data) return;
     // The question can stay open while the day closes, or the next one begins: say so, and never tick the new day.
-    if (locked || asked !== data.day) return setNotice("A tick wasn't saved: that day had already locked.");
+    if (locked || asked !== data.day) {
+      setNotice("A tick wasn't saved: that day had already locked.");
+      // From a row far down, the words are above the screen.
+      window.requestAnimationFrame(() => noticeRef.current?.scrollIntoView?.({ block: 'center' }));
+      return;
+    }
     if (blocked) return;
     setNotice(null);
     queueTick({ userId, taskId, day: data.day, done: !isDone, spaceId: space.id });
@@ -735,7 +741,7 @@ export function Component() {
 
         {/* On a tablet or a laptop this is the second column. */}
         <div className={s.side}>
-        {notice && <p className={s.notice} role="alert">{notice}</p>}
+        {notice && <p ref={noticeRef} className={s.notice} role="alert">{notice}</p>}
 
         {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
         {(missedUnread || notLoaded(membershipRead)) && (
