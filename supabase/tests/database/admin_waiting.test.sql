@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(18);
+select plan(19);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('7a000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -90,7 +90,7 @@ select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0',
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 1,
   'at 9pm it goes');
 select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01') and dedupe_key like 'wa-waiting:%'),
-  '8 things are waiting for you | 2 reported posts · 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
+  '8 things are waiting for you | 2 reported posts and messages · 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
   'what it says: everything, with Admin home''s numbers');
 delete from public.miss_items where space_id = '7a000000-0000-4000-8000-0000000000a0';
 delete from public.pause_requests where space_id = '7a000000-0000-4000-8000-0000000000a0';
@@ -101,6 +101,14 @@ update public.memberships set role = 'admin' where user_id = pg_temp.u('31');
 update public.memberships set status = 'left' where user_id = pg_temp.u('23');
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('02'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 0,
   'nothing waiting: nothing is said');
+
+-- One report, the next evening: "1 reported post or message" (Muheez, #830 24 Dec).
+update public.family_reports set reviewed_at = null where message_id = '7a000000-0000-4000-8000-0000000000c2';
+select private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + 1 + time '21:05') at time zone 'Africa/Lagos');
+select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01')
+             and dedupe_key = 'wa-waiting:' || (current_date + 1)::text),
+  '1 thing is waiting for you | 1 reported post or message.',
+  'one report: "1 reported post or message"');
 
 select * from finish();
 rollback;

@@ -152,7 +152,7 @@ begin
   if v_counts is null then return 0; end if;
   for v_part in
     select n, label from (values
-      (1, 'reports', 'reported post', 'reported posts'),
+      (1, 'reports', 'reported post or message', 'reported posts and messages'),
       (2, 'missed', 'voice note or proof to confirm', 'voice notes and proofs to confirm'),
       (3, 'extensions', 'request for more time', 'requests for more time'),
       (4, 'requests', 'pause or action change', 'pauses and action changes'),
