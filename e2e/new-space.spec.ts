@@ -53,6 +53,8 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== '390', 'runs once: after it, they have a Space');
   const seen = watch(page);
   await signIn(page, fixtureSession('space'));
+  await page.addInitScript(() => addEventListener('pointerdown', (e) => console.log('TAP', Math.round(e.timeStamp), Math.round(e.clientX), Math.round(e.clientY), (e.target as Element).textContent?.slice(0, 20)), true));
+  page.on('console', (m) => { if (m.text().startsWith('TAP')) console.log(m.text()); });
   await page.goto('/today');
   await page.getByRole('button', { name: 'Start your own group' }).click();
   await page.getByRole('textbox', { name: 'Group name' }).fill('We Move Tomorrow 2');
