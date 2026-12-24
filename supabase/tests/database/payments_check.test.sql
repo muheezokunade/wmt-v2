@@ -63,7 +63,7 @@ update public.memberships set status = 'left' where space_id = pg_temp.sp() and 
 -- The day before, and the day.
 select pg_temp.at('2027-01-31 08:30+00');
 select private.renewal_reminders();
-select is((select string_agg(right(user_id::text, 1), ' ' order by user_id) from public.notifications where space_id = pg_temp.sp() and title = 'Your membership renews tomorrow'),
+select is((select string_agg(right(user_id::text, 1), ' ' order by user_id) from public.notifications where space_id = pg_temp.sp() and title = 'Your membership renews on Monday 1 February'),
   '1 7 8', 'the day before, only the three who''ll be charged are told');
 select pg_temp.at('2027-02-01 07:59+00');
 select is(pg_temp.run('early'), 'nobody', 'a minute before, nobody is charged');
