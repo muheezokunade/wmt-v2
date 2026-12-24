@@ -146,11 +146,13 @@ export function Component() {
           Goals change in the month-end window. Outside it, ask here: an admin approves or doesn&apos;t, and an approved change starts the next day.
         </p>
         <h2 className={`${s.h2} ${c.name}`}>{action.title}</h2>
+        <div className={c.summaryBox}>
         <dl className={c.summary}>
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
           ))}
         </dl>
+        </div>
 
         {mine.length > 0 && (
           <>

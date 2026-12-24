@@ -490,8 +490,7 @@ textarea.input,
 
 .pillarTrack {
   display: grid;
-  /* BIG-TEXT: four in a row while each label fits whole; with large text, two rows of two (5rem grows with the text). */
-  grid-template-columns: repeat(auto-fit, minmax(max(5rem, 22%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
   padding: 3px;
   border-radius: var(--radius-pill, 999px);
@@ -526,6 +525,18 @@ textarea.input,
 @media (forced-colors: active) {
   .pillarOption { border: 1px solid ButtonText; }
   .pillarOption[aria-checked='true'] { border: 3px solid Highlight; }
+}
+/* BIG-TEXT: always four in a row or two rows of two, never three and one. Two rows once the longest name ("Learning") no
+   longer fits a quarter of the width. Measured in em, so it follows the text size, not the phone. */
+.pillarBox { container-type: inline-size; }
+@container (max-width: 16.5em) {
+  .pillarTrack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 440px) {
+  /* Here the icon sits beside the name, so each quarter needs more room. */
+  @container (max-width: 22em) {
+    .pillarTrack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 }
 /* Every label shows in full, never cut (Reviewer, #615 fix 2). Icon beside the label needs about
    92px per option ("Learning"), so below 440px the icon sits above the label instead. */

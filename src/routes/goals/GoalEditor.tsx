@@ -389,6 +389,7 @@ export function Component() {
         )}
         {!locked && <>
         <span className={s.capsLabel} id="pillar-label">Pillar</span>
+        <div className={s.pillarBox}>
         <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
             <button
@@ -403,6 +404,7 @@ export function Component() {
               <span>{p.label}</span>
             </button>
           ))}
+        </div>
         </div>
 
         <label className={s.capsLabel} htmlFor="goal-title">Your goal</label>

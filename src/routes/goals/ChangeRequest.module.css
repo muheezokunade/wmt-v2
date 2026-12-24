@@ -1,10 +1,16 @@
 /* CHANGE-REQUEST: the action as it is, and old vs new side by side. */
 .name { overflow-wrap: anywhere; }
+.summaryBox { container-type: inline-size; }
 .summary { margin: 0; display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.375rem; }
-.summary > div { display: flex; flex-wrap: wrap; column-gap: 8px; }
-/* BIG-TEXT: side by side while both fit; with large text the value goes under its name, whole, instead of a word a line. */
-.summary dt { color: var(--ink-soft); flex: 0 0 7.5rem; }
-.summary dd { margin: 0; flex: 1 1 8rem; min-width: 0; overflow-wrap: break-word; color: var(--ink); }
+.summary > div { display: flex; gap: 8px; }
+.summary dt { color: var(--ink-soft); min-width: 7.5rem; }
+.summary dd { margin: 0; min-width: 0; overflow-wrap: break-word; color: var(--ink); }
+/* BIG-TEXT: side by side while a name (7.5rem) and its value (8rem) fit; with large text the value goes under its name,
+   whole, and the pairs get more room between them than inside them, so each value reads with its own name. */
+@container (max-width: 16.5em) {
+  .summary { gap: 10px; }
+  .summary > div { flex-direction: column; gap: 0; }
+}
 .compare { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.375rem; table-layout: fixed; }
 .caption { text-align: left; font-weight: 700; padding-bottom: 6px; color: var(--ink); }
 .compare th, .compare td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }

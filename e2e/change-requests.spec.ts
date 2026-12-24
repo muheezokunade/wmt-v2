@@ -105,11 +105,36 @@ test.describe('BIG-TEXT at 390', () => {
       const [now, after] = [page.getByRole('cell', { name: 'Every day' }), page.getByRole('cell', { name: 'Mon, Wed, Fri' })];
       const [a, b] = [(await now.boundingBox())!, (await after.boundingBox())!];
       expect(size === 200 ? b.y > a.y : Math.abs(b.y - a.y) < 2).toBe(true);
-      await page.goto('/dev/goals/new');
-      const pillars = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
-      await expect(pillars).toHaveCount(4);
-      expect(await pillars.evaluateAll((all) => all.filter((p) => [...p.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1)
-        || p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent))).toEqual([]);
     });
   }
 });
+
+// BIG-TEXT (Reviewer, c338): the pillars are four in a row or two rows of two, never three and one, and no name is cut; at 100%
+// always four. The summary, once stacked, has more room between pairs than inside one.
+for (const width of [320, 360, 390, 412]) {
+  for (const size of [100, 130, 200]) {
+    test(`BIG-TEXT: pillars and summary at ${width} wide, ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((s) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${s}%`; }), size);
+      await page.goto('/dev/goals/new');
+      const pillars = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+      await expect(pillars).toHaveCount(4);
+      const shape = await pillars.evaluateAll((all) => {
+        const tops = all.map((p) => Math.round(p.getBoundingClientRect().top));
+        const cut = all.filter((p) => { const b = p.getBoundingClientRect(); const q = p.querySelector('span')!.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5; });
+        return { rows: new Set(tops).size, first: tops.filter((t) => t === tops[0]).length, cut: cut.map((p) => p.textContent) };
+      });
+      expect(shape.cut).toEqual([]);
+      expect([[1, 4], [2, 2]]).toContainEqual([shape.rows, shape.first]);
+      if (size === 100) expect([shape.rows, shape.first]).toEqual([1, 4]);
+      await page.goto('/dev/goals/g1/change/a1');
+      const pairs = await page.locator('dl').first().evaluate((dl) => {
+        const rows = [...dl.children].map((d) => [d.querySelector('dt')!.getBoundingClientRect(), d.querySelector('dd')!.getBoundingClientRect()]);
+        const stacked = rows[0]![1].top > rows[0]![0].top + 2;
+        return { stacked, inside: Math.round(rows[0]![1].top - rows[0]![0].bottom), between: Math.round(rows[1]![0].top - rows[0]![1].bottom) };
+      });
+      if (pairs.stacked) expect(pairs.between).toBeGreaterThan(pairs.inside + 4);
+      if (size === 100) expect(pairs.stacked).toBe(false);
+    });
+  }
+}
