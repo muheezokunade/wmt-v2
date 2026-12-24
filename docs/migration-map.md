@@ -118,6 +118,8 @@ on their own request; the beta and the switch still use `move.sql`.
    on the old app (`kept_on_old_app`, with the names of the checks, and she sees "We couldn't move you
    yet"). If all match, she's moved and `public.old_app_accounts` marks her old account read-only on
    the v2 side. A member moved before the cutover day is never run again (the `moved_before` rule).
+   **Someone who already plans in v2** keeps that plan (MOVE-ME-OWN-PLAN): the old goals stop where their own start and
+   aren't carried into the next month. If they paid for this month in the old app, it counts, and their free days end.
 4. **Afterwards.** The run checks MG-02's totals again for everyone moved this way, and fails if any
    differs. Each outcome is audited (`migration.move_requested`, `migration.moved`,
    `migration.kept_on_old_app`, `migration.no_old_account`).
