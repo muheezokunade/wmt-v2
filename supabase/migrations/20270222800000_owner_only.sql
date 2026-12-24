@@ -60,25 +60,6 @@ begin
   execute replace(def, p_old, p_new);
 end $$;
 
--- Changing a policy needs its table to itself for a moment. Like 780000, it waits up to 2 seconds at a time, lets go, and tries
--- again for up to 60 seconds, so nobody using the app waits behind it; then it stops, nothing done, and the release tries again.
-create or replace function pg_temp.when_free(p_sql text) returns void language plpgsql as $$
-declare
-  v_until timestamptz := clock_timestamp() + interval '60 seconds';
-begin
-  loop
-    begin
-      perform set_config('lock_timeout', '2s', true);
-      execute p_sql;
-      perform set_config('lock_timeout', '0', true);
-      return;
-    exception when lock_not_available then
-      if clock_timestamp() > v_until then raise exception 'OWNER-ONLY: a table stayed in use too long; run this update again' using errcode = 'P0001'; end if;
-      perform pg_sleep(0.1);
-    end;
-  end loop;
-end $$;
-
 -- 1. Row policies: what an owner or admin could read is now the owner's. Each policy must still say owner-or-admin exactly once.
 create or replace function pg_temp.owner_policy(p_table text, p_policy text) returns void language plpgsql as $$
 declare
@@ -96,7 +77,7 @@ begin
   v_sql := format('alter policy %I on public.%I', p_policy, p_table);
   if v_qual is not null then v_sql := v_sql || format(' using (%s)', replace(v_qual, v_old, v_new)); end if;
   if v_check is not null then v_sql := v_sql || format(' with check (%s)', replace(v_check, v_old, v_new)); end if;
-  perform pg_temp.when_free(v_sql);
+  execute v_sql;
 end $$;
 
 -- The photo with a pause request: its member, and whoever sees_request_photo() lets in. The files Worker gives a link only
@@ -110,26 +91,44 @@ begin
   if v_qual is null or (length(v_qual) - length(replace(v_qual, v_old, ''))) / length(v_old) <> 1 then
     raise exception 'OWNER-ONLY: policy files_select has changed; update this migration';
   end if;
-  perform pg_temp.when_free(format('alter policy files_select on public.files using (%s)', replace(v_qual, v_old, v_new)));
+  execute format('alter policy files_select on public.files using (%s)', replace(v_qual, v_old, v_new));
 end $$;
 
--- Every policy change in one statement, before anything else changes: if a table stays busy past 60 seconds, the statement
--- stops with P0001 and none of them stays changed, with or without a transaction around the file. Running it again is safe.
+-- Every policy change in one statement, before anything else changes, and all or nothing. Changing a policy needs its table
+-- to itself for a moment, so each try waits at most 400ms for a table. If any table is busy, the whole try is undone and
+-- nothing stays held (a table already changed isn't kept waiting while the next is waited for); then it tries again. After
+-- 60 seconds in all it stops with P0001, nothing changed, with or without a transaction around the file. Running it again is
+-- safe.
 do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';
 begin
-  perform pg_temp.owner_policy(t, p) from (values
-    -- Money: payments, refunds, disputes, receipts, memberships' amounts and dates, the group's plan.
-    ('payments', 'payments_select'), ('refunds', 'refunds_select'), ('payment_reconciliations', 'payment_reconciliations_select'),
-    -- Not payment_methods: since 555006 (Thursday) only the card's own member reads it, admins never did after that.
-    ('billing_customers', 'billing_customers_select'), ('invoices', 'invoices_select'),
-    ('subscriptions', 'subscriptions_select'), ('membership_exits', 'membership_exits_select'),
-    ('space_platform_plans', 'space_platform_plans_select'), ('friend_invites', 'friend_invites_select'),
-    -- Setup: invites, deactivating, and the log of admin actions.
-    ('invites', 'invites_select'), ('invites', 'invites_insert'), ('invites', 'invites_update'),
-    ('member_deactivations', 'member_deactivations_select'), ('memberships', 'memberships_update'),
-    ('audit_log', 'audit_log_select')
-  ) as x(t, p);
-  perform pg_temp.files_policy();
+  loop
+    begin
+      perform set_config('lock_timeout', '400ms', true);
+      perform pg_temp.owner_policy(t, p) from (values
+        -- Money: payments, refunds, disputes, receipts, memberships' amounts and dates, the group's plan.
+        ('payments', 'payments_select'), ('refunds', 'refunds_select'), ('payment_reconciliations', 'payment_reconciliations_select'),
+        -- Not payment_methods: since 555006 (Thursday) only the card's own member reads it, admins never did after that.
+        ('billing_customers', 'billing_customers_select'), ('invoices', 'invoices_select'),
+        ('subscriptions', 'subscriptions_select'), ('membership_exits', 'membership_exits_select'),
+        ('space_platform_plans', 'space_platform_plans_select'), ('friend_invites', 'friend_invites_select'),
+        -- Setup: invites, deactivating, and the log of admin actions.
+        ('invites', 'invites_select'), ('invites', 'invites_insert'), ('invites', 'invites_update'),
+        ('member_deactivations', 'member_deactivations_select'), ('memberships', 'memberships_update'),
+        ('audit_log', 'audit_log_select')
+      ) as x(t, p);
+      perform pg_temp.files_policy();
+      exit;
+    exception when lock_not_available then
+      if clock_timestamp() > v_until then
+        raise exception 'OWNER-ONLY: a table stayed in use too long; run this update again' using errcode = 'P0001';
+      end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
 end $$;
 
 -- 2. The owner's alone: the payments page and a member's amounts, refunds, settling an exit, plans, free days, deactivating
@@ -230,6 +229,5 @@ grant execute on function public.member_whatsapp(uuid, uuid) to authenticated;
 
 -- The helpers leave with this update: a release applies every pending update in one session.
 drop function pg_temp.patch(regprocedure, text, text);
-drop function pg_temp.when_free(text);
 drop function pg_temp.owner_policy(text, text);
 drop function pg_temp.files_policy();
