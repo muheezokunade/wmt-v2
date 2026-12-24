@@ -108,7 +108,7 @@ export function Component() {
       <ul>
         <li>Supabase: database and sign-in (data stored in London, UK).</li>
         <li>Cloudflare: hosting the app, storing files such as voice notes and proofs (Western Europe), and running background jobs.</li>
-        <li>Resend: sending sign-in codes and service emails.</li>
+        <li>Brevo: sending sign-in codes and service emails.</li>
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>
