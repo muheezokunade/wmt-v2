@@ -317,6 +317,14 @@
     padding-top: 2.5rem;
   }
 }
+/* A 360 phone: room for "Opens 30 Dec" from the start. When it took the place of "Join WMT", Menu went to a second row and
+   everything moved, so a tap on Menu landed on Sign in. */
+@media (min-width: 351px) and (max-width: 374px) {
+  .nav { gap: 0.25rem; }
+  .nav > a:first-child { padding-right: 4px; }
+  .nav > .signIn { padding: 0 4px; }
+  .nav > .joinNav[href='/join/2027'] { justify-content: center; min-width: 112px; padding: 0 6px; }
+}
 /* JOIN-SWITCH: the narrowest phones have no room for it beside Sign in; it's in the menu. */
 @media (max-width: 350px) {
   .nav .joinNav { display: none; }
