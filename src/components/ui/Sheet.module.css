@@ -12,6 +12,8 @@
 .title { margin: 0; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 700; }
 .title:focus { outline: none; }
 .body { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
+.instead { margin-top: 10px; }
+
 @media (min-width: 768px) {
   .backdrop { align-items: center; }
   .sheet { border-radius: 12px; }
@@ -24,3 +26,10 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .backdrop {
   background: color-mix(in srgb, var(--look-on-bright) 55%, transparent);
 }
+
+/* PLACE-TOGETHER: a sheet with a long list. What's marked data-foot, and the closing button under it, stay in view at any screen size; the rest scrolls between them and the title. */
+.sheet:has(> .body > [data-foot]) { display: flex; flex-direction: column; overflow: hidden; }
+.sheet:has(> .body > [data-foot]) > :not(.body) { flex: none; }
+.sheet > .handle { align-self: center; }
+.body:has(> [data-foot]) { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 180px; margin-inline: -20px; padding-inline: 20px; }
+.body > [data-foot] { position: sticky; bottom: 0; margin-inline: -20px; padding: 12px 20px 0; border-top: 1px solid var(--line); background: linear-gradient(var(--surface), var(--surface)), var(--look-base, var(--surface)); }

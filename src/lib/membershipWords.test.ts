@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Membership, Subscription } from './membership';
-import { firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from './membershipWords';
+import { accessTo, cardExpiry, firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
 
 const NOW = Date.parse('2026-12-22T10:00:00Z');
 const MONTHLY = { months: 1, amount_kobo: 500000 };
@@ -10,13 +10,13 @@ const said = (m: Membership, price: { months: number; amount_kobo: number } = MO
 
 describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   it('before the trial starts, after a membership has ended, and with no trial', () => {
-    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month, from the day you pay.');
+    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month.');
     expect(said({ ...none, ended: true })).toBe('NOT ACTIVE | Pay to start your membership again.');
     expect(said({ ...none, plan: { ...none.plan!, trial_days: 0 } })).toBe('NOT STARTED YET | Your membership starts the day you pay.');
   });
   it('in the trial: the days left, the date the first payment is due, and what follows', () => {
     expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
-      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month, from the day you pay.');
+      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
     expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
       .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
@@ -30,6 +30,17 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z' })))
       .toBe('OVERDUE | Your ₦5,000 was due on 10 December 2026. You can’t tick until you pay. Your history stays safe either way.');
   });
+  it('PAY-WRONG: a refused card is named, with whether it has expired or when it is tried again', () => {
+    const card = { card_brand: 'visa', last4: '4081', channel: 'card', exp_month: 11, exp_year: 2026 };
+    const late = has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z', next_charge_at: '2026-12-24T10:00:00Z' });
+    expect(said({ ...late, card, refused: true }))
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081, which has expired. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+    expect(said({ ...late, card: { ...card, exp_month: 12 }, refused: true }))
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081. Pay by 26 December 2026 to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
+    // A new card since: it wasn't the one refused.
+    expect(said({ ...late, card, refused: false })).toContain('Your ₦5,000 was due on 21 December 2026.');
+    expect([cardExpiry(card, NOW), cardExpiry(card, Date.parse('2026-11-30T20:00:00Z')), cardExpiry({ ...card, exp_month: null }, NOW)]).toEqual(['November 2026', null, null]);
+  });
   it('paid up: the last paid day, the day before the next payment; more time says until when', () => {
     expect(said(has({ current_period_end: '2027-01-21T10:00:00Z', next_charge_at: '2027-01-21T10:00:00Z' }))).toBe('ACTIVE | Paid up to 20 January 2027.');
     expect(said(has({ current_period_end: '2026-12-20T10:00:00Z', next_charge_at: '2026-12-28T10:00:00Z' })))
@@ -38,13 +49,24 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   });
 });
 
+it('PAY-WRONG: a payment that has not arrived says when it was started, in their own time, and not to pay twice', () => {
+  const tail = 'and it hasn’t arrived. If you’ve already sent the money, don’t pay again: this page shows it when it arrives. If you didn’t send it, you can pay now.';
+  expect(waitingLine('2026-12-22T08:05:00Z', 'Africa/Lagos', NOW)).toBe(`You started a payment today at 9:05am, ${tail}`);
+  expect(waitingLine('2026-12-21T22:30:00Z', 'Africa/Lagos', NOW)).toBe(`You started a payment yesterday at 11:30pm, ${tail}`);
+  expect(waitingLine('2026-12-21T23:30:00Z', 'Africa/Lagos', NOW)).toContain('today at 12:30am');
+});
+
 describe('M-52: the terms of a first payment', () => {
   it('says the amount, the dates it covers and that it isn’t refunded; and in the trial, that there’s no rush', () => {
     const trial = has({ status: 'trialing', trial_ends_at: '2026-12-25T10:00:00Z' }).subscription;
     expect(firstPaymentTerms({ months: 3, amount_kobo: 1350000 }, trial, new Date(NOW))).toEqual([
-      'Pay ₦13,500 today and your 3 months start today and run to 21 March 2027. This payment can’t be refunded if you leave early.',
-      'You don’t have to pay yet: it’s free until 25 December 2026.',
+      'You don’t have to pay yet: it’s free until 25 December 2026. If you pay now, you keep those free days.',
+      'Pay ₦13,500 today and your 3 months start on 25 December 2026 and run to 24 March 2027. This payment can’t be refunded if you leave early.',
     ]);
+    // Before the first check-in (Claude 6, 23 Dec).
+    expect(firstPaymentTerms(MONTHLY, null, new Date(NOW), '2027-01-01T10:00:00Z')).toEqual([
+      'You don’t have to pay yet: your free days start at your first check-in. If you pay now, you keep them.',
+      'Pay ₦5,000 today and your month starts on 1 January 2027 and runs to 31 January 2027. If your first check-in is after today, both dates move on. This payment can’t be refunded if you leave early.']);
     expect(firstPaymentTerms(MONTHLY, null, new Date(NOW))).toEqual([
       'Pay ₦5,000 today and your month starts today and runs to 21 January 2027. This payment can’t be refunded if you leave early.']);
   });
@@ -59,4 +81,22 @@ it('N-99: a receipt says what it was for and how it was paid', () => {
   expect([paidFor({ ...row, kind: 'membership' }), paidFor({ ...row, kind: 'early_exit' }), paidFor({ ...row, kind: 'other', amount_kobo: 5000 }), paidFor({ ...row, kind: 'other' })])
     .toEqual(['Membership', 'Early-exit charge', 'Card check', 'Other payment']);
   expect([paidHow(row), paidHow({ ...row, channel: null })]).toEqual(['Bank transfer', null]);
+});
+
+describe('M-51: the day access ends is the same day everywhere', () => {
+  const noon = Date.parse('2027-01-02T12:00:00Z');
+  const sub = (over: object) => ({ subscription: { id: 's', status: 'active', trial_ends_at: null, current_period_end: '2027-01-21T12:00:00Z', next_charge_at: null, ...over }, plan: null, card: null, payments: [] }) as unknown as Parameters<typeof membershipStatus>[0];
+  it('a paid period: the last paid day, before and after cancelling', () => {
+    expect(membershipStatus(sub({}), null, noon).line).toBe('Paid up to 20 January 2027.');
+    expect(accessTo('2027-01-21T12:00:00Z', true, noon)).toBe('20 January 2027');
+    expect(membershipStatus(sub({ status: 'cancelled' }), null, noon).line).toBe('Your access runs to 20 January 2027. No more payments.');
+  });
+  it('a free trial: the day it ends', () => {
+    expect(accessTo('2027-01-21T12:00:00Z', false, noon)).toBe('21 January 2027');
+    expect(membershipStatus(sub({ status: 'cancelled', current_period_end: null, trial_ends_at: '2027-01-21T12:00:00Z' }), null, noon).line).toBe('Your access runs to 21 January 2027. No more payments.');
+  });
+  it('never a day that has passed, when the period ends today or was given more time', () => {
+    expect(accessTo('2027-01-02T15:00:00Z', true, noon)).toBe('2 January 2027');
+    expect(accessTo('2027-01-02T12:00:00Z', true, noon)).toBe('2 January 2027');
+  });
 });

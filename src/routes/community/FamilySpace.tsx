@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -18,6 +18,7 @@ import {
   nudgeFamilyMember,
   postFamilyMessage,
   postFamilyVoice,
+  reportFamilyMessage,
   threadKey,
   useFamilySpace,
   useFamilyThread,
@@ -28,11 +29,13 @@ import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
-import { formatTimeIn } from '../../lib/time';
+import { TOO_MANY, tooMany, useCommunityWrite } from '../../lib/community';
+import { FamilyMessages } from './FamilyMessages';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { useUnreadCount } from '../../lib/inbox';
 import { CommunityHead } from './CommunityHead';
 import { onTrackCount, statusOf } from './FamilyStrip';
+import { mustLeftWords } from '../../lib/today';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
@@ -69,6 +72,7 @@ export function FamilyPanel() {
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
   const queryClient = useQueryClient();
+  const moderate = useCommunityWrite();
   const [draft, setDraft] = useState('');
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -87,6 +91,7 @@ export function FamilyPanel() {
   const { share, sheet } = useShareCard();
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
 
   if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
   if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
@@ -107,7 +112,9 @@ export function FamilyPanel() {
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
   const note = owedNote(owed.data ?? [], buddy?.userId);
-  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
+  // FAMILY-MUST: someone at 80% or more with a MUST action still open comes next, while there's time to reach them.
+  const left = (id: string) => (id === me || stats.get(id)?.paused ? null : mustLeftWords(stats.get(id)?.must_left));
+  const rank = (id: string) => (id === note?.member_id ? -Infinity : left(id) ? -1000 : statusOf(stats.get(id), id === me, standard) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
   const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? null;
@@ -129,12 +136,13 @@ export function FamilyPanel() {
   async function sendVoice(note: Recording) {
     setVoiceError(null);
     try {
-      const file = await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds });
-      await postFamilyVoice(space.id, file.id);
+      // NOT-TWICE: sending the same recording again uses the file that already went up.
+      if (uploaded.current?.blob !== note.blob) uploaded.current = { blob: note.blob, id: (await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds })).id };
+      await postFamilyVoice(space.id, uploaded.current.id);
       setRecording(false);
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {
-      setVoiceError("Couldn't send your voice note. Check your connection and try again.");
+      setVoiceError(tooMany(err) ? TOO_MANY : "Couldn't send your voice note. Check your connection and try again.");
       throw err;
     }
   }
@@ -153,18 +161,21 @@ export function FamilyPanel() {
     setBusy(true);
     setChatError(null);
     try {
-      await postFamilyMessage(space.id, draft);
+      // Sent before the messages have loaded: only one from the last few minutes can be this one.
+      const newest = thread.data ? (thread.data.at(-1)?.created_at ?? null) : new Date(Date.now() - 5 * 60_000).toISOString();
+      await postFamilyMessage(space.id, draft, { familyId: family.data!.id, me, newest });
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
-    } catch {
-      setChatError("Couldn't send that. Check your connection and try again.");
+    } catch (err) {
+      setChatError(tooMany(err) ? TOO_MANY : "Couldn't send that. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className={s.body}>
+    <div className={`${s.body} ${s.two}`}>
+      <div className={s.col}>
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
@@ -178,6 +189,7 @@ export function FamilyPanel() {
             const st = stats.get(m.userId);
             const missed = note?.member_id === m.userId ? note : null;
             const status = missed ? 'missed' : statusOf(st, isMe, standard);
+            const mustLeft = missed ? null : left(m.userId);
             return (
               <li key={m.userId} className={s.person}>
                 <span aria-hidden="true"><StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" showName={false} /></span>
@@ -188,10 +200,13 @@ export function FamilyPanel() {
                     {buddy?.userId === m.userId && <span className={`${s.tag} ${s.buddy}`}>Your buddy</span>}
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
-                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : wordFor(status)}</span>}
+                    : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>
+                ) : mustLeft ? (
+                  <Button disabled={busy} aria-label={`Nudge ${name}`} onClick={() => void nudge(m.userId)}>Nudge</Button>
                 ) : status === 'quiet' ? (
                   <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
                 ) : typeof st?.pct === 'number' && status !== 'paused' && (
@@ -210,35 +225,18 @@ export function FamilyPanel() {
           onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
       )}
 
+      </div>
+      <div className={s.col}>
       <section aria-labelledby="chat-h">
         <h2 id="chat-h" className={s.label}>Family chat</h2>
         {notLoaded(thread) && <LoadError what="the family chat" reads={[thread]} />}
         {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
-        <ol className={s.posts}>
-          {(thread.data ?? []).map((p, i, all) => {
-            const at = new Date(p.created_at);
-            const day = dayIn(at, zone);
-            const before = all[i - 1];
-            const mine = p.author_id === me;
-            const from = names.get(p.author_id ?? '') ?? 'Former member';
-            return (
-              <li key={p.id} className={p.kind === 'prompt' ? s.promptRow : mine ? `${s.post} ${s.mine}` : s.post}>
-                {(!before || dayIn(new Date(before.created_at), zone) !== day) && <h3 className={s.day}>{day}</h3>}
-                {p.kind !== 'prompt' && !mine && <span className={s.face} aria-hidden="true">{initials(p.author_id ? (from === 'Former member' ? null : from) : null)}</span>}
-                <div className={p.kind === 'prompt' ? s.prompt : s.bubble}>
-                  <span className={s.postHead}>
-                    <strong>{p.kind === 'prompt' ? 'WMT check-in' : from}</strong>
-                    <time dateTime={p.created_at}>{formatTimeIn(at, zone)}</time>
-                  </span>
-                  {p.body && <span className={s.postBody}>{p.body}</span>}
-                  {p.voice_file_id && (
-                    <VoiceNote from={mine ? 'you' : from === 'Former member' ? 'your family' : from} seconds={p.voice?.duration_seconds ?? 30} onPlay={() => void play(p.voice_file_id as string)} />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <FamilyMessages posts={thread.data ?? []} me={me} names={names} dayOf={(at) => dayIn(at, zone)} zone={zone}
+          canHide={space.role === 'owner' || space.role === 'admin'} onPlay={(id) => void play(id)} onReport={reportFamilyMessage}
+          onModerate={async (id, act) => {
+            await moderate('moderate_message', { p_what: 'family', p_id: id, p_do: act });
+            await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
+          }} />
       </section>
 
       <div ref={bar} className={s.write}>
@@ -257,6 +255,7 @@ export function FamilyPanel() {
             <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}><ShareIcon size={20} /></button>
           </form>
         )}
+      </div>
       </div>
       {sheet}
     </div>

@@ -20,6 +20,8 @@ vi.mock('../../lib/deactivate', async (importOriginal) => {
   return { ...real, deactivateMember: vi.fn(), reactivateMember: vi.fn(), useDeactivation: vi.fn(), useInactiveSpaces: vi.fn(() => ({ isLoading: false, data: [] })) };
 });
 
+vi.mock('../../lib/recentPosts', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/recentPosts')>(), useRecentPosts: vi.fn(() => ({ isError: false, data: { total: 0, sets: [] } })) }));
+
 const base: adminMembers.AdminMember = {
   user_id: 'h', first_name: 'Halimah', gender: 'sister', email: 'h@example.test', role: 'member', membership_status: 'active',
   joined_at: '2026-05-04T09:00:00Z', time_zone: 'Africa/Lagos', family_id: 'f1', family_name: 'Ihsan', buddy_id: 'z', buddy_name: 'Zainab',
@@ -67,7 +69,7 @@ describe('DEACTIVATE: Admin › Members', () => {
     await user.click(screen.getByRole('button', { name: 'Deactivate Halimah' }));
     await user.type(screen.getByLabelText('Why?'), 'Asked for a break');
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('A payment is going through for this member. Try again tomorrow.');
+    expect((await screen.findByRole('alert')).textContent).toBe('A payment they started hasn’t arrived yet. Try again in an hour. If it’s a renewal by card, it can take until tomorrow.');
   });
 
   it('isn\'t offered for yourself, the owner, or (to an admin) another admin', async () => {
@@ -153,6 +155,8 @@ describe('DEACTIVATE: what the member sees', () => {
     vi.mocked(deactivate.useInactiveSpaces).mockReturnValue({ isLoading: false, data: [{ id: 's', slug: 'wmt', name: 'We Move Tomorrow' }], refetch: vi.fn() } as never);
     renderApp('/you/delete', { spaces: [] });
     expect(await screen.findByLabelText('Type DELETE to confirm')).toBeTruthy();
+    // They have no group open, so nothing is counted; the page still says all that goes.
+    expect(screen.getByText('Every tick, review and plan')).toBeTruthy();
   });
 
   it('someone who was never in a group still gets the usual screen', async () => {

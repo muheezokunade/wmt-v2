@@ -72,6 +72,8 @@
 .error { margin: 0; color: var(--danger); }
 
 .publishBar { position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); display: grid; gap: 8px; margin: 8px calc(-1 * var(--page-x)) 0; padding: 12px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); }
+/* From 1024px the tabs are a menu on the left, so nothing is under this bar. */
+@media (min-width: 1024px) { .publishBar { --tab-bar: 0px; } }
 /* N-01: the app's one main button. */
 .publish {
   width: 100%;
@@ -88,4 +90,8 @@
 }
 .publish:disabled { opacity: .45; cursor: not-allowed; }
 .publish:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .publishBar { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
+}
 .ask { margin: 0 0 16px; }

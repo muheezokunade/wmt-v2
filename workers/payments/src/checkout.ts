@@ -112,7 +112,7 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
     // A-05: checkout_open (one is still opening) and renewal_pending (a card renewal is being charged).
     // PLANS-01: plans_off, bad_plan and plan_change_at_renewal (a plan chosen after her first payment).
     const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused', 'checkout_open', 'renewal_pending',
-      'plans_off', 'bad_plan', 'plan_change_at_renewal'].find((k) => message.includes(k));
+      'plans_off', 'bad_plan', 'plan_change_at_renewal', 'already_leaving'].find((k) => message.includes(k));
     // F-13: feature_paused means a switch in public.feature_flags has paused checkouts.
     return reply(known === 'not_allowed' ? 403 : known === 'feature_paused' ? 503 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }

@@ -23,11 +23,15 @@ const showClosed = () => import.meta.env.VITE_WMT_BUILD !== 'production' && new 
 
 export async function fetchJoinOpen(season = '2027'): Promise<boolean> {
   const { url, key } = settings();
+  // A line that hangs counts as no answer, so the Join page never stays on "Loading…".
+  const late = new AbortController();
+  const timer = window.setTimeout(() => late.abort(), 10_000);
   const response = await fetch(`${url}/rest/v1/rpc/season_open`, {
     method: 'POST',
+    signal: late.signal,
     headers: { apikey: key!, ...(key!.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}), 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_season: season }),
-  });
+  }).finally(() => window.clearTimeout(timer));
   const data: unknown = response.ok ? await response.json() : null;
   if (typeof data !== 'boolean') throw new Error('season_unknown');
   return data;
@@ -47,15 +51,17 @@ function guess(): boolean {
 }
 
 /**
- * Whether sign-ups are open. `known` is false until the answer is in (or can't be had, and the guess stands). `watch`
+ * Whether sign-ups are open. `known` is false until the answer is in (or can't be had, and the guess stands). `closed` is
+ * true only once the database has said so: nothing says when they open before that (#27, 23 Dec: on a slow line on
+ * launch night every page said "Opens 30 December" for a second, with sign-ups open). `watch`
  * asks again every 20 seconds while they're closed, and on coming back to the tab, so a page someone is waiting on opens.
  */
-export function useJoinOpen(watch = false): { open: boolean; known: boolean } {
+export function useJoinOpen(watch = false): { open: boolean; known: boolean; closed: boolean } {
   const [state, setState] = useState(() => {
-    if (showClosed()) return { open: false, known: true, fixed: true };
+    if (showClosed()) return { open: false, known: true, closed: true, fixed: true };
     // No database in this build (local, tests): open.
-    if (!settings().url || !settings().key) return { open: true, known: true, fixed: true };
-    return { open: guess(), known: false, fixed: false };
+    if (!settings().url || !settings().key) return { open: true, known: true, closed: false, fixed: true };
+    return { open: guess(), known: false, closed: false, fixed: false };
   });
   const { open, fixed } = state;
   useEffect(() => {
@@ -64,7 +70,7 @@ export function useJoinOpen(watch = false): { open: boolean; known: boolean } {
     const ask = () => shared().then((now) => {
       if (!live) return;
       try { window.localStorage.setItem(KEY, now ? 'open' : 'closed'); } catch { /* private mode */ }
-      setState({ open: now, known: true, fixed: false });
+      setState({ open: now, known: true, closed: !now, fixed: false });
     }, () => { if (live) setState((was) => ({ ...was, known: true })); });
     void ask();
     if (!watch || open) return () => { live = false; };
@@ -73,5 +79,5 @@ export function useJoinOpen(watch = false): { open: boolean; known: boolean } {
     document.addEventListener('visibilitychange', again);
     return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
   }, [fixed, watch, open]);
-  return { open, known: state.known };
+  return { open, known: state.known, closed: state.closed };
 }

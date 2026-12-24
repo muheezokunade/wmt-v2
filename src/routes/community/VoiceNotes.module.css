@@ -22,3 +22,9 @@
 .error { margin: 8px 0; font-size: var(--fs-meta); color: var(--danger); }
 .sheetText { margin: 0 0 16px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Laptop: two cards across. */
+@media (min-width: 82em) {
+  .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .note { padding: 14px 16px; background: var(--look-post, var(--surface)); border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
+}

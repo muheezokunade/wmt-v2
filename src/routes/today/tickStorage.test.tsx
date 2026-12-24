@@ -45,7 +45,7 @@ describe('TICK-STORAGE: Today says when a tap is not saved', () => {
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), today);
     await user.click(await screen.findByRole('checkbox', { name: /Call Mum/ }));
-    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     expect(screen.getByRole('checkbox', { name: /Call Mum/ }).getAttribute('aria-checked')).toBe('true');
     expect(await screen.findByText('Not saved')).toBeTruthy();
     const retry = screen.getByRole('button', { name: 'Retry saving Call Mum' });

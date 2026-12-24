@@ -48,3 +48,28 @@
 .error { margin: 0 0 6px; color: var(--danger); font-size: var(--fs-meta); }
 
 .noFamily { padding: 24px var(--page-x); }
+
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .write { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
+}
+
+/* From 1024px the tabs are a menu on the left, so nothing is under the box to write in. (A sample page with the bar still says so inline.) */
+@media (min-width: 1024px) { .write { --tab-bar: 0px; } }
+/* Laptop: who and how today on the left, the chat on the right, the box to write in under its last message. */
+.col { display: contents; }
+@media (min-width: 82em) {
+  .two { grid-template-columns: minmax(0, 488fr) minmax(0, 520fr); gap: 32px; align-items: start; padding-bottom: 32px; }
+  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  /* The chat starts up on the sky here, so its heading and first day are a shade stronger too. */
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .col:last-child .label { color: color-mix(in srgb, var(--look-label, var(--label-today)) 60%, var(--ink)); }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .col:last-child .day { color: var(--ink-soft); }
+  .write { bottom: calc(var(--tab-bar, 0px) + 16px); margin: 0; padding: 8px; border: 1px solid var(--look-card-border, var(--line)); border-radius: 32px; box-shadow: var(--look-card-shadow, none); }
+}
+
+/* HIDE: ··· beside someone else's message. */
+.bubble:has(+ .more) { max-width: calc(100% - 92px); }
+.more { min-width: var(--tap); min-height: var(--tap); flex: none; align-self: center; margin-inline-start: -8px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-weight: 700; cursor: pointer; }
+.more:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.report { display: grid; gap: 10px; }
+.report p { margin: 0; }
+.report textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; }

@@ -7,12 +7,14 @@ import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
 import { todayIn } from '../../lib/prayerLocation';
 import { shareCardsKey } from '../../lib/shareCards';
+import { DevAdminFrame } from './DevAdminFrame';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
  * /dev/family (Family space) and /dev/family/admin (building families). Nothing talks to Supabase.
  * /dev/family?dayfailed: the family's day couldn't be loaded.
+ * N-110: /dev/family/admin?shell is the laptop admin frame; ?three has a third family.
  * QA-1g: /dev/family?none, the owner with no family of her own.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -41,6 +43,8 @@ export function FamilyPreview() {
       members: FAMILY.members.map((m, i) => ({
         user_id: m.userId, first_name: m.firstName, me: m.userId === USER.id, buddy: false,
         pct: i === 3 ? null : [100, 80, 67, 0, 50, 100, 33, 90, 75, 60][i] ?? null, quiet_days: i === 4 ? 2 : 0,
+        // FAMILY-MUST: ?must, the member at 90% still has a MUST action open.
+        must_left: new URLSearchParams(window.location.search).has('must') && i === 7 ? 1 : null,
       })),
     });
     // My buddy missed yesterday, and I owe them a voice note.
@@ -53,10 +57,12 @@ export function FamilyPreview() {
     qc.setQueryData(['family-thread', FAMILY.id], [
       { id: 'p1', author_id: null, kind: 'prompt', body: "Monday check-in: what's the one thing you're focusing on this week?", created_at: hoursAgo(30) },
       { id: 'p2', author_id: FAMILY.members[1]?.userId ?? null, kind: 'text', body: 'Fajr on time every day this week, in shaa Allaah.', created_at: hoursAgo(28) },
+      ...(new URLSearchParams(window.location.search).has('hidden') ? [{ id: 'p4', author_id: USER.id, kind: 'text', body: 'A made-up message that was hidden.', created_at: hoursAgo(5), hidden_at: hoursAgo(4) }] : []),
       { id: 'p3', author_id: USER.id, kind: 'text', body: 'Same here. Who is up for a walk after Asr?', created_at: hoursAgo(3) },
     ]);
     qc.setQueryData(['families-admin', SPACE.id], {
-      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
+      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] },
+        ...(new URLSearchParams(window.location.search).has('three') ? [{ id: 'fam-3', name: 'Falah', members: [{ userId: 'v1', firstName: 'Khadijah', gender: 'sister' as const }, { userId: 'v2', firstName: 'Umar', gender: 'brother' as const }], pairs: [] }] : [])],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' }],
     });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
@@ -66,10 +72,12 @@ export function FamilyPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-            {!window.location.pathname.endsWith('/admin') && <BottomNav />}
-          </div>
+          {window.location.pathname.endsWith('/admin') ? <DevAdminFrame><Outlet /></DevAdminFrame> : (
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+              <BottomNav />
+            </div>
+          )}
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

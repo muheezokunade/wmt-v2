@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
-import { adminName as nameOf, buddyOf, familyTitle, type Family, type FamilyMember } from '../../lib/families';
+import { adminName as nameOf, buddyOf, familyTitle, pairsEnded, type Family, type FamilyMember } from '../../lib/families';
 import s from './Admin.module.css';
 
 type Kind = 'buddy' | 'support';
@@ -55,7 +55,7 @@ export function AddMemberSheet({ family, unassigned, busy, onAdd, onClose }: {
  * any two and never owes a voice note (DEC-16). A new buddy ends the one before (set_buddy_pair), so it says so first.
  */
 export function PairSheet({ family, busy, onPair, onClose }: {
-  family: Family; busy: boolean; onPair: (one: string, two: string, kind: Kind) => Promise<string | null>; onClose: () => void;
+  family: Family; busy: boolean; onPair: (one: string, two: string, kind: Kind, ends: string[]) => Promise<string | null>; onClose: () => void;
 }) {
   const [kind, setKind] = useState<Kind>('buddy');
   const [one, setOne] = useState('');
@@ -72,7 +72,8 @@ export function PairSheet({ family, busy, onPair, onClose }: {
     : [];
 
   async function pair() {
-    const failed = await onPair(one, two, kind);
+    // The pairs it says will end: set_buddy_pair refuses to end any other (another admin's, made since).
+    const failed = await onPair(one, two, kind, kind === 'buddy' ? pairsEnded(family, one, two) : []);
     setProblem(failed);
     if (!failed) onClose();
   }

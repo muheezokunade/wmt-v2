@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** Leave and grace (D-06, 07 C6): leave days, pardons, comeback mode, pause, support plan. */
 
@@ -10,7 +11,9 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown>): Pr
   return data as T;
 }
 
-export const graceKey = (spaceId: string) => ['grace', spaceId] as const;
+import { graceKey } from './graceKey';
+
+export { graceKey };
 
 export type Grace = {
   leave: { this_month: number; next_month: number };
@@ -63,6 +66,15 @@ export function useGrace(spaceId: string, userId: string | null) {
   });
 }
 
+/** Only the leave days left this month, for the row on You. Under graceKey, so booking or cancelling refreshes it. */
+export function useLeaveLeft(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: [...graceKey(spaceId), 'left', userId ?? 'none'],
+    enabled: Boolean(userId),
+    queryFn: async () => (await rpc<Grace['leave'] | null>('my_leave', { p_space: spaceId }))?.this_month ?? 0,
+  });
+}
+
 export const bookLeave = (spaceId: string, day: string) => rpc<number>('book_leave', { p_space: spaceId, p_day: day });
 export const cancelLeave = (spaceId: string, day: string) => rpc('cancel_leave', { p_space: spaceId, p_day: day });
 export const requestPardon = (spaceId: string, memberId: string, day: string) =>
@@ -94,5 +106,5 @@ const FAILURES: Record<string, string> = {
 export function graceMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }

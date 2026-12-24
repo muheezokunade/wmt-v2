@@ -24,7 +24,7 @@ Root cause of R2 and R3: when a membership becomes `left` or `removed`, nothing 
 
 ## 1. Member-callable functions in Tier 1 and Tier 2
 
-All 30 run with `search_path = ''`. Members can execute them and `anon` can't (checked live with `has_function_privilege`). None writes before its checks.
+All of them run with `search_path = ''`. Members can execute them and `anon` can't (checked live with `has_function_privilege`). None writes before its checks.
 
 When a function takes a row id, it reads the Space from the row. When it takes both a Space and a row id, it filters the row on `space_id = p_space`. So a mismatched pair can't steer any of them into another Space.
 
@@ -32,6 +32,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 |---|---|---|---|
 | `admin_mark_membership_paid` | p_space; the target is active there, row locked | owner | OK |
 | `cancel_membership` | `is_member` | own subscription | OK |
+| `my_double_payments` | own rows only | read only: ids of the caller's own payments flagged as paid twice | OK |
+| `my_free_days` | own rows only; null for anyone not an active member | read only: the caller's own free days before their first check-in | OK |
 | `decide_extension` | from the row | owner | OK (an owner can decide their own request) |
 | `nudge_family_member` | `shares_family` only | none | R3 |
 | `save_money_entry`, `save_money_goal`, `save_money_month`, `set_money_budget_item` | `can_use_money`; own rows only | none | OK |
@@ -50,6 +52,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `clear_missed_items` (CLEAR-OWED) | `p_space`, `p_member`, `p_day`: only items of that Space, member and day | owner or admin (`require_admin`); never an item the admin owes themself; only items still owed; rows locked first; each audited with who | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
+| `moderate_message` | from the row | owner or admin; moderator for posts and comments, and for what only a family sees once it is reported | OK (details in [part 2](f19-review-dec22.md)) |
+| `recent_posts`, `hide_recent_posts`, `show_recent_posts` | `p_space`, `p_user`, `p_set`: only that person's posts in that Space | owner or admin; never one's own | OK (details in [part 2](f19-review-dec22.md)) |
 | `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |
 | `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
@@ -58,7 +62,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
 | `my_share_cards` (CARD-02) | `is_member`; every read filters on p_space | self; the family's figures only from members who share their days, giving as one total from at least three givers | OK |
-| `save_year_goals` (CARD-02) | `is_member`, and the `more_share_cards` flag | self; own list only | OK |
+| `save_year_goals` (CARD-02) | `is_member` (the `more_share_cards` flag now holds back only the card) | self; own list only | OK |
 | `why_paused` (MT-05) | why WMT paused a Space | that Space's active owner only; null for anyone else | OK |
 | `platform_spaces`, `platform_pause_space`, `platform_open_space`, `platform_charging` (MT-05) | every Space's owner, counts, price and status; pauses or opens one; allows or refuses its price | `private.is_platform_operator()`: WMT's owner at aal2, while the `platform_console` flag is on; never WMT itself | OK |
 | `owner_settings`, `save_owner_settings`, `make_space_invite`, `stop_space_invite` (MT-02) | one Space's settings, name, asked price and invite links | `private.assert_owner_settings`: that Space's owner at aal2, while the `owner_settings` flag is on | OK |
@@ -76,6 +80,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `choose_next_plan` (PLANS-01) | p_space; the caller's own subscription, and a plan of that Space | the member herself; the flag must be on; longer only | OK |
 | `membership_plans`, `member_plan_history` (PLANS-01) | p_space | a member reads the Space's plans and her own; the history needs an owner or admin | OK |
 | `admin_membership_due` (PLANS-01) | p_space; the member's subscription there | an owner or admin; read only (what Mark paid would record) | OK |
+| `admin_sign_in_codes` (EMAIL-LIMIT) | p_space for who may ask; the answer is one count for the whole app | owner or admin; read only, a number and never who | OK |
 | `platform_set_space_plan`, `platform_save_plan` (MT-04) | p_space must exist; plans belong to no Space | platform operator | OK |
 | `save_store_product`, `save_store_delivery` (G-05b) | p_space, and the product must be in it | `private.store_admin_only`: owner or admin of the WMT Space at aal2 | OK |
 | `move_store_order` (G-05b) | from the order | the same; one step forward at a time, never to paid or refunded | OK |
@@ -83,6 +88,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |
+| `leave_space` | `is_member`; the row is locked, and it's refused if the date shown has changed | self; never the owner, or their only group | OK (SPACES-EXIT) |
+| `close_space`, `reopen_space` | p_space, row locked; WMT is refused | owner; closing needs the second sign-in step (F17), opening again doesn't; one WMT paused stays WMT's to open | OK (SPACES-EXIT) |
 
 Helpers:
 

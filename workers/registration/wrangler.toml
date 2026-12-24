@@ -26,4 +26,6 @@ ALLOWED_ORIGINS = "https://wemovetomorrow.com,https://www.wemovetomorrow.com,htt
 [[env.production.ratelimits]]
 name = "REGISTRATION_LIMIT"
 namespace_id = "20270212"
-simple = { limit = 8, period = 60 }
+# 30, not 8 (#27, Reviewer 23 Dec): mobile networks put many people behind one address, and the launch message reaches
+# them at once. The Join page has no Turnstile, so this is still the only guard against a script.
+simple = { limit = 30, period = 60 }

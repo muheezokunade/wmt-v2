@@ -1,4 +1,4 @@
-import { naira, type Membership, type PaymentRow, type Subscription } from './membership';
+import { naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
 const DAY = 86_400_000;
@@ -8,6 +8,10 @@ export const longDate = (at: string | number | Date) =>
 
 /** The last paid day: the next payment is taken the day after it. */
 export const paidUpTo = (periodEnd: string) => longDate(Date.parse(periodEnd) - DAY);
+
+/** The day their access ends: the last paid day, as in "Paid up to", or the day a free trial ends. Never a day that has
+ *  passed: a period that ends later today, or one given more time (D-20), still runs today. */
+export const accessTo = (until: string, paid: boolean, now = Date.now()) => longDate(paid ? Math.max(Date.parse(until) - DAY, now) : until);
 
 /** The last day of `months` paid from `from`. As in the database, 31 January and a month is the end of February. */
 export function lastPaidDay(from: Date, months: number): Date {
@@ -32,7 +36,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
     if (m.ended || m.payments.length) return { word: 'NOT ACTIVE', line: 'Pay to start your membership again.' };
     // "New members", because someone who moved here from before doesn't get the free days.
     return { word: 'NOT STARTED YET', line: !m.plan ? '' : m.plan.trial_days > 0 && price
-      ? `New members get ${m.plan.trial_days} free days, from their first check-in. After that it’s ${each(price)}, from the day you pay.`
+      ? `New members get ${m.plan.trial_days} free days, from their first check-in. After that it’s ${each(price)}.`
       : 'Your membership starts the day you pay.' };
   }
   const due = price ? naira(price.amount_kobo) : 'payment';
@@ -53,34 +57,55 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
       return {
         word: left > 1 ? `FREE TRIAL · ${left} DAYS LEFT` : 'FREE TRIAL · LAST DAY',
-        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}, from the day you pay.` : ''}`,
+        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}.` : ''}`,
       };
     }
     case 'past_due':
     case 'blocked': {
-      const was = sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
+      // PAY-WRONG: a card that was tried and refused is named, so it's clear what to change.
+      const old = m.card && cardExpiry(m.card, now);
+      const was = m.refused && m.card?.last4 ? `We couldn’t take your ${due} from your ${cardName(m.card)}${old ? ', which has expired' : ''}.`
+        : sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
         : sub.trial_ends_at ? `Your free trial ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
+      const again = m.refused && !old && sub.next_charge_at && Date.parse(sub.next_charge_at) > now ? ` We’ll try the card again on ${longDate(sub.next_charge_at)}.` : '';
       if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} You can’t tick until you pay. Your history stays safe either way.` };
-      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking. Your history stays safe either way.` };
+      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
     }
     case 'paused':
       return { word: 'PAUSED', line: 'Your membership is paused.' };
     case 'cancelled': {
       const until = sub.current_period_end ?? sub.trial_ends_at;
-      return { word: 'CANCELLED', line: until ? `Your access runs to ${longDate(until)}. No more payments.` : 'No more payments.' };
+      return { word: 'CANCELLED', line: until ? `Your access runs to ${accessTo(until, Boolean(sub.current_period_end), now)}. No more payments.` : 'No more payments.' };
     }
     default:
       return { word: 'NOT ACTIVE', line: '' };
   }
 }
 
-/** M-52: what a first payment buys and when, said above Pay. The paid months start the day they pay, even in the trial. */
-export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date()): string[] {
+/** PAY-WRONG: "November 2026" when the card has expired by `by`, else null. A card works to the end of its month. */
+export function cardExpiry(card: Card, by: number): string | null {
+  if (!card.exp_month || !card.exp_year || Date.UTC(card.exp_year, card.exp_month, 1) > by) return null;
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(card.exp_year, card.exp_month - 1, 1)));
+}
+
+/** PAY-WRONG: a payment started and not arrived. We can't tell a transfer on its way from a closed window, so it says both. */
+export function waitingLine(createdAt: string, timeZone: string, now = Date.now()): string {
+  const show = (options: Intl.DateTimeFormatOptions, at: number) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(new Date(at));
+  const at = Date.parse(createdAt);
+  const day = { day: 'numeric', month: 'long' } as const;
+  return `You started a payment ${show(day, at) === show(day, now) ? 'today' : 'yesterday'} at ${show({ hour: 'numeric', minute: '2-digit', hour12: true }, at).replace(/\s/g, '')}, and it hasn’t arrived. ${SENT_ALREADY} If you didn’t send it, you can pay now.`;
+}
+export const SENT_ALREADY = 'If you’ve already sent the money, don’t pay again: this page shows it when it arrives.';
+
+/** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
+export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null): string[] {
   const one = price.months === 1;
-  const free = sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
+  // `waiting`: before the first check-in, when their free days would end if they started today.
+  const free = !sub && waiting ? waiting : sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
+  const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;
   return [
-    `Pay ${naira(price.amount_kobo)} today and your ${one ? 'month starts' : `${price.months} months start`} today and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(now, price.months))}. This payment can’t be refunded if you leave early.`,
-    ...(free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}.`] : []),
+    ...(free && !sub ? ['You don’t have to pay yet: your free days start at your first check-in. If you pay now, you keep them.'] : free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}. If you pay now, you keep those free days.`] : []),
+    `Pay ${naira(price.amount_kobo)} today and your ${bought}.${free && !sub ? ' If your first check-in is after today, both dates move on.' : ''} This payment can’t be refunded if you leave early.`,
   ];
 }
 

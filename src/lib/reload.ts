@@ -1,15 +1,9 @@
 /**
- * BOOT-RECOVERY (#27, 22 Dec): whether the app may reload itself after something failed to load. A new version is never
- * a reason (NO-SELF-RELOAD, app/appUpdate.ts: it waits for a tap, or for the app to be out of sight). It may when:
- *   - she's online (offline, a reload only shows the browser's own error page: SESS-01),
- *   - nothing would be lost (not typing, recording, or holding a voice note she hasn't sent), and
- *   - it hasn't done so in the last two minutes, whatever the reason was.
- * Her own tap on "Try again" or "Refresh" always reloads.
- * index.html keeps the same rule for the time before this file has loaded, with the same note of the last reload
- * (reload.test.ts checks that they agree).
+ * NO-SELF-RELOAD (Muheez): with a screen up, the app never reloads itself because something didn't load. It says what
+ * happened and waits for a tap. Even then it first asks whether WMT answers: a phone can say it's online with no line at
+ * all, and a reload would swap the app for the browser's own error page (#27, 23 Dec).
+ * Before any screen is up, index.html has the same check, and may reload once in two minutes.
  */
-export const RELOADED = 'wmt.reloadedForNewVersion';
-export const RELOAD_EVERY_MS = 120_000;
 
 let holds = 0;
 
@@ -37,16 +31,32 @@ export function isBusy(doc: Document = document): boolean {
   return el ? isTextField(el) : false;
 }
 
-/** Reloads if that's allowed now, and says whether it did. */
-export function reloadIfAllowed(reload: () => void = () => window.location.reload(), busy: () => boolean = () => isBusy()): boolean {
-  if (navigator.onLine === false || busy()) return false;
+/** What our server says now: 'none' (no answer: her line, or ours), 'same' (the version she has) or 'new'. */
+export type Answer = 'none' | 'same' | 'new';
+const ASK_FOR_MS = 8000;
+
+/** Asks past the browser's cache, and past the offline copy (an address with a query isn't in it). index.html asks the same way. */
+export async function askServer(ms = ASK_FOR_MS): Promise<Answer> {
+  if (navigator.onLine === false) return 'none';
+  const late = new AbortController();
+  const timer = window.setTimeout(() => late.abort(), ms);
   try {
-    if (Date.now() - Number(window.sessionStorage.getItem(RELOADED) ?? 0) < RELOAD_EVERY_MS) return false;
-    window.sessionStorage.setItem(RELOADED, String(Date.now()));
+    const answer = await fetch(`/?asked=${Date.now()}`, { cache: 'no-store', signal: late.signal });
+    if (!answer.ok) return 'none';
+    const page = await answer.text();
+    const mine = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+    return !mine || page.includes(mine) ? 'same' : 'new';
   } catch {
-    // Storage blocked: with no note of the last reload it could go on for ever, so it's hers to do.
-    return false;
+    return 'none';
+  } finally {
+    window.clearTimeout(timer);
   }
-  reload();
+}
+
+/** Opens a page of the app afresh (this one, unless another is given), if there is something to open it from. Says whether it did. */
+export async function openAfresh(path?: string, open: (path?: string) => void = (to) => (to ? window.location.assign(to) : window.location.reload())): Promise<boolean> {
+  // The installed app opens from the phone itself, line or no line.
+  if (!navigator.serviceWorker?.controller && (await askServer()) === 'none') return false;
+  open(path);
   return true;
 }

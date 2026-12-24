@@ -6,6 +6,7 @@ import * as onb from '../../lib/onboarding';
 import * as starter from '../../lib/starterPlan';
 import { myDayKey, type MyDay } from '../../lib/today';
 import * as you from '../../lib/you';
+import { mySpacesKey } from '../../lib/spaces';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
@@ -13,7 +14,7 @@ vi.mock('../../lib/onboarding', async (importOriginal) => {
   return {
     ...real,
     saveOnboarding: vi.fn().mockResolvedValue(undefined),
-    saveAboutMe: vi.fn().mockResolvedValue(undefined),
+    saveAboutMe: vi.fn().mockResolvedValue(undefined), freeName: vi.fn().mockResolvedValue(null),
     acceptCovenant: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
     giveFamilyConsent: vi.fn().mockResolvedValue(undefined),
     completeOnboarding: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
@@ -27,9 +28,14 @@ vi.mock('../../lib/you', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/you')>()),
   setMyTimeZone: vi.fn().mockResolvedValue('2027-03-11'),
 }));
+const db = vi.hoisted(() => ({ rpc: null as unknown }));
+vi.mock('../../lib/supabase', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/supabase')>();
+  return { ...real, supabase: () => (db.rpc ? { rpc: db.rpc } : real.supabase()) };
+});
 const device = vi.hoisted(() => ({ zone: 'Africa/Lagos' as string | null }));
 vi.mock('../../lib/deviceZone', () => ({ deviceTimeZone: () => device.zone }));
-beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; });
+beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; });
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -54,6 +60,14 @@ function open(path: string, progress: onb.Onboarding | null, profile: you.Profil
 }
 
 describe('First 10 days (D-11)', () => {
+  it('says which group it is for to someone in more than one, and nothing to anyone else', async () => {
+    const view = open('/welcome/1', null);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/^Setting up /)).toBeNull();
+    act(() => { view.queryClient.setQueryData(mySpacesKey(TEST_USER.id), [TEST_SPACE, { ...TEST_SPACE, id: 's2', slug: 'sample-circle', name: 'Sample Circle' }]); });
+    expect(await screen.findByText(`Setting up ${TEST_SPACE.name}`)).toBeTruthy();
+  });
+
   it('takes a member who hasn’t finished to their step, until they finish later', async () => {
     const view = open('/today', { step: 3, focus: [], blockers: [], completed_at: null });
     const now = new Date();
@@ -116,6 +130,51 @@ describe('First 10 days (D-11)', () => {
     await user.click(next);
     await waitFor(() => expect(onb.saveAboutMe).toHaveBeenCalledWith(TEST_USER.id, 'Amina', 'sister', true));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('UNIQUE-NAMES: step 1 says a taken name under the box, stays on the step, and goes on with another', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken'));
+    const name = (await screen.findByLabelText('What should we call you?')) as HTMLInputElement;
+    await user.type(name, 'Amina');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('That name is taken. Please choose another, for example by adding your surname.');
+    expect(name.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(name.value).toBe('Amina');
+    expect(view.router.state.location.pathname).toBe('/welcome/1');
+    expect(onb.saveOnboarding).not.toHaveBeenCalled();
+    await user.type(name, ' Bello');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Amina Bello', null, false));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('FREE-NAME: a taken name comes with one that is free, and one tap saves it and goes on', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Fatima 2', null, false));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
+    const user = userEvent.setup();
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
+    open('/welcome/1', null);
+    const box = (await screen.findByLabelText('What should we call you?')) as HTMLInputElement;
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    expect(box.value).toBe('Fatima 2');
+    expect(document.activeElement).toBe(box);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onb.saveAboutMe).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose Brother or Sister to continue.')).toBeTruthy();
   });
 
   it('step 1 offers this phone\'s time zone and saves it (WELCOME)', async () => {
@@ -211,6 +270,63 @@ describe('First 10 days (D-11)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).not.toContain('Walk every day');
   });
 
+  // FIRST-MINUTES (#27, 23 Dec): on a 3G line every Continue took 2.5 to 3 s, most of it waiting to read back what it had just saved.
+  it('goes on as soon as a step is saved, without waiting to read it back', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/2', { step: 2, focus: [], blockers: [], completed_at: null });
+    await screen.findByRole('heading', { name: /really like to make progress/ });
+    const read = vi.fn(() => new Promise<never>(() => {}));
+    for (const key of [onb.onboardingKey(TEST_SPACE.id, TEST_USER.id), you.profileKey(TEST_USER.id)]) {
+      view.queryClient.getQueryCache().find({ queryKey: key })!.options.queryFn = read;
+    }
+    await user.click(screen.getByRole('button', { name: "Qur'an" }));
+    await user.click(screen.getByRole('button', { name: 'That’s me' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+    // What was saved is known here already, and is still read afresh behind her.
+    expect(view.queryClient.getQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))).toMatchObject({ step: 3, focus: ['quran'] });
+    expect(view.queryClient.getQueryState(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.isInvalidated).toBe(true);
+  });
+
+  it('says it is still saving after 3 seconds of a grey button, and says whose side it was if it fails', async () => {
+    const user = userEvent.setup();
+    let fail: (why: Error) => void = () => {};
+    vi.mocked(onb.saveOnboarding).mockReturnValueOnce(new Promise((_, no) => { fail = no; }));
+    open('/welcome/2', { step: 2, focus: [], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: "Qur'an" }));
+    await user.click(screen.getByRole('button', { name: 'That’s me' }));
+    expect(screen.queryByText('Still saving…')).toBeNull();
+    expect(await screen.findByText('Still saving…', undefined, { timeout: 4_000 })).toBeTruthy();
+    await act(async () => fail(new TypeError('Failed to fetch')));
+    expect(screen.getByRole('alert').textContent).toBe('No connection. Check your internet and try again.');
+    expect(screen.queryByText('Still saving…')).toBeNull();
+    expect(screen.getByRole('button', { name: 'That’s me' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('going back and on again never takes her step back', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/2', { step: 5, focus: ['quran'], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: 'That’s me' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+    expect(view.queryClient.getQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))).toMatchObject({ step: 5 });
+  });
+
+  it('step 4 looks for goals she already has before the tap, and again after a save that failed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(goals.saveGoal).mockResolvedValueOnce('g1').mockRejectedValueOnce(new Error('Failed to fetch'));
+    open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    const next = await screen.findByRole('button', { name: 'Looks good' });
+    await waitFor(() => expect(goals.myGoalTitles).toHaveBeenCalledTimes(1));
+    await user.click(next);
+    await screen.findByRole('alert');
+    expect(goals.myGoalTitles).toHaveBeenCalledTimes(1);
+    // The second may have been saved with its answer lost: ask, don't guess.
+    vi.mocked(goals.myGoalTitles).mockResolvedValueOnce(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title));
+    await user.click(next);
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
+    expect(goals.myGoalTitles).toHaveBeenCalledTimes(2);
+    expect(new Set(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).size).toBe(3);
+  });
+
   it('step 5: the covenant needs the box ticked', async () => {
     const user = userEvent.setup();
     open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
@@ -289,6 +405,22 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(view.queryClient.getQueryState(plan)?.isInvalidated).toBe(true);
     expect(view.queryClient.getQueryState(['goals', TEST_SPACE.id])?.isInvalidated).toBe(true);
+  });
+
+  it('asks for Today while she reads the manifesto, and a late answer never undoes finishing', async () => {
+    const user = userEvent.setup();
+    let answer: (value: unknown) => void = () => {};
+    const rpc = vi.fn((name: string) => (name === 'today_start' ? new Promise((done) => { answer = done; }) : Promise.resolve({ data: null, error: new Error('off') })));
+    db.rpc = rpc;
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    const done = await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 });
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('today_start', { p_space: TEST_SPACE.id, p_slug: null }));
+    await user.click(done);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    await act(async () => answer({ data: { spaces: [], space_id: TEST_SPACE.id, profile: null, location: null, unread: 0, onboarding: { step: 6, completed_at: null } }, error: null }));
+    expect(view.router.state.location.pathname).toBe('/today');
+    expect(view.queryClient.getQueryData<onb.Onboarding>(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.completed_at).toBeTruthy();
   });
 
   it('MAN-01: a member who has finished joining is never shown the manifesto step again', async () => {

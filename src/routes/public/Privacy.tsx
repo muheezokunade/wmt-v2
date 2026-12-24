@@ -13,13 +13,14 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 22 December 2026."
+      meta="Last updated 23 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
       <p>
         Your name, email address and WhatsApp number; whether you are a brother or a sister (so your buddy is always the same
-        gender); your confirmation that you are 18 or over; your time zone and the city you choose for prayer times; sign-in
+        gender); your confirmation that you are 18 or over; your time zone; where your prayer times are worked out (the city you
+        type, or, if you tap Use my location, your position rounded on your phone to about 1 km, never your exact position); sign-in
         records; your answers in the first 10 days; membership status; and notification preferences. WMT does not use
         passwords: you sign in with a one-time code sent to your email, or with Google.
       </p>
@@ -56,13 +57,25 @@ export function Component() {
       <div className={s.callout}>
         <p>
           <strong>Your family sees your day.</strong> The members of your family of ten can see your goals, your daily
-          tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
-          this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
+          tasks and whether each is done, your MUST actions, your day percentage, your streak and your status. You agree to
+          this on its own screen in your first 10 days, and there is no setting to turn it off. When you leave a family, that family
+          loses access from the next day.
           Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
         </p>
       </div>
       <ul>
         <li>Your buddy checks on you daily and sees what your family sees.</li>
+        <li>
+          Voice notes for a missed day (your reflection, or a buddy note you record for your buddy) can be played by every member
+          of your group on Community › Voice notes, with your name, the date and, for a buddy note, whose day it was for. So other
+          members can tell from them that a day was missed. The screen says so before you record. You can delete your own at any
+          time, and a note leaves the page when its author leaves the group. Notes recorded on an older version of the app stay
+          with you and the group&apos;s owner and admins.
+        </li>
+        <li>
+          Where your group takes missed-day voice notes on WhatsApp, you send them in its WhatsApp group instead: everyone in that
+          WhatsApp group can hear them, and leaving WMT or deleting your account doesn&apos;t remove them from WhatsApp.
+        </li>
         <li>
           Community posts are visible to all of WMT or to your family only, as you choose when posting. Anonymous Rant and Du'a
           posts hide your name from members, but not from WMT's moderators.
@@ -88,7 +101,10 @@ export function Component() {
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>
-        <li>Aladhan: prayer times for the city you choose (only the city and calculation method are sent).</li>
+        <li>
+          Aladhan: prayer times. We send the city you type and your calculation method or, if you tap Use my location, your
+          position rounded on your phone to about 1 km (two decimal places), never your exact position.
+        </li>
       </ul>
 
       <h2>Retention, download and deletion</h2>
@@ -99,7 +115,16 @@ export function Component() {
           Payment records (payments, receipts, memberships and refunds) are kept for 6 years from the payment date, then
           deleted. If you delete your account before then, we keep them without your name, email or card details.
         </li>
+        <li>
+          Sign-ups for WMT 2027 or an event are kept until you delete your account, which also deletes the ones made with its
+          email address. If you don&apos;t have an account, or used another address, contact us and we&apos;ll delete them.
+        </li>
+        <li>
+          If you cancel your membership or leave a group, we keep what you did there, so it&apos;s here if you come back. The
+          voice note and donation proof limits above still apply. Deleting your account deletes it.
+        </li>
         <li>Certificates are kept for as long as WMT exists.</li>
+        <li>A rounded position for prayer times is kept until you type a city instead or delete your account.</li>
         <li>Encrypted backups are kept for 30 days.</li>
         <li>Other information is kept while your account is active, and for limited operational, safety, dispute, backup or legal periods afterwards.</li>
       </ul>

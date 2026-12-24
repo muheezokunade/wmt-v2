@@ -98,6 +98,30 @@ async function ask(env: WatchdogEnv, at: number): Promise<Array<{ job: string; s
     .filter(({ job, state }) => !(since !== null && state === 'missing' && at < missingFrom(job, since)));
 }
 
+/**
+ * EMAIL-LIMIT: sign-in codes come out of 100 emails a day (Resend Free). From this many people sent one in 24 hours, it's
+ * a problem to hear about: about 1.2 emails each, so near 85. Fixed words, so it's one email a day, not one each time.
+ */
+export const CODES_WARN = 70;
+export const CODES_PROBLEM = `sign-in emails are nearly used up (${CODES_WARN} or more people sent a code in 24 hours, of about 100 emails a day)`;
+
+/** Quiet when it can't be read (an older database without the count): the job check already says if the database is down. */
+async function codesProblem(env: WatchdogEnv): Promise<string[]> {
+  try {
+    const key = env.SUPABASE_SERVICE_KEY;
+    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/sign_in_codes_sent`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json', ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }) },
+      body: '{}',
+      signal: AbortSignal.timeout(20_000),
+    });
+    const sent: unknown = response.ok ? await response.json() : null;
+    return typeof sent === 'number' && sent >= CODES_WARN ? [CODES_PROBLEM] : [];
+  } catch {
+    return [];
+  }
+}
+
 /** What is wrong now, in a fixed order; empty when everything is on time. One retry, so a blip isn't an email. */
 export async function problems(env: WatchdogEnv, retryAfter = RETRY_MS, at = Date.now()): Promise<string[]> {
   for (let attempt = 1; ; attempt += 1) {
@@ -114,7 +138,7 @@ export async function problems(env: WatchdogEnv, retryAfter = RETRY_MS, at = Dat
 export async function check(env: WatchdogEnv, at: number, retryAfter = RETRY_MS): Promise<void> {
   // Its own receipt first: the GitHub check (job-health.yml) then notices when the watchdog itself has stopped.
   await recordRun(env, 'watchdog', at, true);
-  const found = await problems(env, retryAfter, at);
+  const found = [...await problems(env, retryAfter, at), ...await codesProblem(env)];
   if (found.length) throw new WatchdogError(found, at);
   console.log(JSON.stringify({ event: 'watchdog', ok: true }));
 }

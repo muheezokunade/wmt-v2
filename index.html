@@ -43,16 +43,17 @@
     </script>
     <!-- BOOT-RECOVERY: opening the app never ends on a blank page or a splash. It's here because the app's own script may be
          what didn't load. Until a screen is up (#root has something in it): a word by 5 s, a button by 10 s, both at once
-         when something failed. The app may reload itself once in two minutes; keep that rule in sync with lib/reload.ts. -->
+         when something failed. The app may reload itself once in two minutes, and only when WMT answers: with no line,
+         a reload would end on the browser's own error page. lib/reload.ts asks the same way once the app is up. -->
     <script>
       (() => {
         const $ = (id) => document.getElementById(id);
         const KEY = 'wmt.reloadedForNewVersion', EVERY = 120000;
         const FILES = 'script[type="module"][src], link[rel="stylesheet"]';
-        let up = false, failed = '', again, page, unstyled = 0;
+        let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0;
         // One of the files the page itself names, not one the app asked for later.
         const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
-        // The app's "Skip to content" link comes before any page and isn't one. lib/newVersion.ts asks the same.
+        // The app's "Skip to content" link comes before any page and isn't one.
         const began = () => Boolean(document.querySelector('#root > :not(a[href="#root"])'));
         const clearSplash = () => {
           const splash = $('wmt-splash');
@@ -94,15 +95,29 @@
           try { last = Number(sessionStorage.getItem(KEY) || 0); } catch { return Infinity; }
           return Math.max(0, last + EVERY - Date.now());
         };
-        const reload = () => {
+        // 'none': no answer. 'same': the version she has. 'new': another one. Past the browser's cache and the offline copy.
+        const ask = () => {
+          const mine = document.querySelector('script[type="module"][src]')?.getAttribute('src');
+          return Promise.race([
+            navigator.onLine === false ? 'none' : fetch(`/?asked=${Date.now()}`, { cache: 'no-store' })
+              .then((r) => (r.ok ? r.text() : null)).then((text) => (text === null ? 'none' : !mine || text.includes(mine) ? 'same' : 'new')).catch(() => 'none'),
+            new Promise((done) => setTimeout(done, 8000, 'none')),
+          ]).then((is) => { answer = is; });
+        };
+        // The installed app opens from the phone itself, line or no line.
+        const answered = () => answer !== 'none' || Boolean(navigator.serviceWorker?.controller);
+        const reload = async () => {
           if (up || navigator.onLine === false || wait() > 0) return false;
+          await ask();
+          if (up || !answered() || wait() > 0) return false;
           try { sessionStorage.setItem(KEY, String(Date.now())); } catch { return false; }
           location.reload();
           return true;
         };
         const explain = () => {
+          said = true;
           if (navigator.onLine === false) show("You're offline", 'WMT will open when your connection is back.', true);
-          else if (failed === 'update') show('WMT is updating', 'A new version is on its way. Try again in a moment.', true);
+          else if (failed === 'update' && answer === 'new') show('WMT is updating', 'A new version is on its way. Try again in a moment.', true);
           else show("WMT couldn't open", 'Check your connection, then try again.', true);
         };
         const fail = async (kind) => {
@@ -112,14 +127,31 @@
             // A worker from an older version would answer with the same old page: let it look for the new one first.
             const workers = navigator.serviceWorker?.getRegistrations().then((all) => Promise.all(all.map((r) => r.update()))).catch(() => {});
             await Promise.race([workers, new Promise((done) => setTimeout(done, 3000))]);
-            if (reload()) return;
-          }
+            if (await reload()) return;
+          } else await ask();
+          if (up) return;
           explain();
-          // Still here when it may reload again: once more, by itself.
-          if (kind === 'update' && wait() < Infinity) again = setTimeout(() => { if (!reload()) explain(); }, wait() + 1000);
+          // Still here when it may reload again, or when WMT may answer again: once more, by itself.
+          const later = async () => {
+            if (await reload() || up) return;
+            again = setTimeout(later, Math.max(wait() + 1000, 10000));
+          };
+          if (kind === 'update' && wait() < Infinity) again = setTimeout(later, Math.max(wait() + 1000, 10000));
+        };
+        // Her own tap: a reload whenever the last one was, as long as WMT answers. Otherwise this stays, and says so.
+        const tryAgain = async (button) => {
+          button.disabled = true;
+          button.textContent = 'Trying…';
+          await ask();
+          if (up) return;
+          if (answered()) { location.reload(); return; }
+          button.textContent = 'Try again';
+          button.disabled = false;
+          said = true;
+          show("WMT couldn't open", 'No connection. Check your internet and try again.', true);
         };
         const slow = (button) => {
-          if (!up && !failed) show('Still opening…', button ? 'Check your connection, or try again.' : "This is taking longer than usual. It opens by itself when it's ready.", button);
+          if (!up && !said) show('Still opening…', button ? 'Check your connection, or try again.' : "This is taking longer than usual. It opens by itself when it's ready.", button);
         };
         setTimeout(slow, 5000, false);
         setTimeout(slow, 10000, true);
@@ -130,9 +162,9 @@
           else if (up && target === window) setTimeout(() => { if (!began()) { up = false; failed = 'crash'; explain(); } });
         }, true);
         addEventListener('wmt:boot-failed', ({ detail }) => fail(detail.update ? 'update' : 'crash'));
-        addEventListener('online', () => { if (failed && !reload()) explain(); });
+        addEventListener('online', async () => { if (failed && !(await reload()) && !up) explain(); });
         addEventListener('offline', () => { if (failed) explain(); });
-        document.addEventListener('click', ({ target }) => { if (target === $('wmt-boot-again')) location.reload(); });
+        document.addEventListener('click', ({ target }) => { if (target === $('wmt-boot-again')) tryAgain(target); });
         // The page is read, and its scripts haven't run yet.
         document.addEventListener('readystatechange', () => {
           page = [...document.querySelectorAll(FILES)];

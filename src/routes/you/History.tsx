@@ -29,6 +29,8 @@ export function Component() {
   const today = useMyDay(space.id, userId).data?.day;
   const [allMonths, setAllMonths] = useState(false);
   const data = history.data;
+  // DAY-ONE: the days before her first close too, with nothing to do.
+  const started = Boolean(data?.days.some((d) => d.status !== 'no_tasks'));
 
   return (
     <>
@@ -40,12 +42,12 @@ export function Component() {
           <Button variant="secondary" disabled={history.isFetching} onClick={() => void history.refetch()}>Try again</Button>
         </div>
       )}
-      {data && data.days.length === 0 && (
+      {data && !started && (
         <div className={s.body}>
-          <p data-sky-end="" ref={skyEnd} className={s.empty}>Your history starts once your first day closes, after midnight.</p>
+          <p data-sky-end="" ref={skyEnd} className={s.empty}>Your history starts once your first day closes.</p>
         </div>
       )}
-      {data && data.days.length > 0 && (() => {
+      {data && started && (() => {
         const insight = insightsOf(data.days);
         const months = calendarOf(data.days, data.sleptOff, today);
         const totals = totalsByMonth(data.xp, data.coins);

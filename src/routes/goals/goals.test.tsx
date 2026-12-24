@@ -78,7 +78,7 @@ describe('the month-end window (DEC-29)', () => {
 
   it('says adding is always allowed, and when changing opens', () => {
     expect(goals.windowSentence(goals.goalWindow(MID_MONTH))).toBe(
-      'You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.',
+      'You can change or drop goals between noon on Sun 31 Jan and noon on Mon 1 Feb. You can add a goal or an action any time.',
     );
     // On the month's last day there is no day left for a new action.
     expect(goals.windowSentence(goals.goalWindow(new Date(2027, 0, 31, 9)), false)).toContain('You can add a goal any time.');
@@ -103,10 +103,10 @@ describe('Goals tab (D-01)', () => {
     const user = userEvent.setup();
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
+    expect(await screen.findByText('You can change or drop goals between noon on Sun 31 Jan and noon on Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
-    expect(screen.getByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
-    expect(screen.getByText('Must do')).toBeTruthy();
+    expect(screen.getByText('MUST')).toBeTruthy();
     // N-38: 16 days out there is nothing to look back on, so one quiet line. N-41: how much of the month has gone.
     expect(screen.getByText('Your January review opens Fri 29 Jan.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Review January' })).toBeNull();
@@ -114,9 +114,15 @@ describe('Goals tab (D-01)', () => {
   });
 
   it('M-35: says what a goal is waiting for, whichever month it is for', () => {
-    expect(goals.lockedLine(MID_MONTH, '2027-02-01')).toBe('You can change this goal from noon Sun 31 Jan.');
+    expect(goals.lockedLine(MID_MONTH, '2027-02-01')).toBe('You can change this goal from noon on Sun 31 Jan.');
     expect(goals.lockedLine(LAST_DAY, JAN)).toBe('This goal is set for January. Plan February to change it.');
     expect(goals.isoDate(goals.reviewOpens(new Date(2027, 1, 10)))).toBe('2027-02-26');
+  });
+
+  it('on the morning of the 1st, goals that carried on are there to see, not to plan', async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect((await screen.findByRole('link', { name: 'See my January plan' })).getAttribute('href')).toBe('/goals/plan');
   });
 
   it('offers Plan February from noon on the last day', async () => {
@@ -153,6 +159,27 @@ describe('Add or edit a goal (D-01)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
   });
 
+  it('on the last day of the month a new goal is for next month, wherever it was opened from: its actions start tomorrow', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(LAST_DAY);
+    vi.mocked(goals.saveGoal).mockResolvedValue('new-goal');
+    withGoals('/goals/new', { [JAN]: [GOAL] });
+    expect(await screen.findByText('For February')).toBeTruthy();
+    await user.type(screen.getByLabelText('Your goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Target number'), '28');
+    await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+    await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ month: '2027-02-01', title: 'Walk every day' });
+  });
+
+  it('the last day is the member’s own, not the phone’s', () => {
+    vi.setSystemTime(new Date('2027-01-31T02:00:00Z')); // 3am on the 31st in Lagos, 9pm on the 30th in Toronto
+    expect(goals.newGoalMonth('Africa/Lagos')).toBe('2027-02-01');
+    expect(goals.newGoalMonth('America/Toronto')).toBe(JAN);
+  });
+
   it('explains the three terms a member may not know, and nothing else (Dec-35, N-07)', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
@@ -176,7 +203,7 @@ describe('Add or edit a goal (D-01)', () => {
   it('M-35: mid-month a goal reads as set, not as a form, and the first line says why and what still works', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
     // The window opens February's copy, so January's goal is never promised a change it won't get.
-    expect(await screen.findByText('This goal is set for January. You can change it for February from noon Sun 31 Jan. You can still add an action.')).toBeTruthy();
+    expect(await screen.findByText('This goal is set for January. You can change it for February from noon on Sun 31 Jan. You can still add an action.')).toBeTruthy();
     for (const role of ['radio', 'textbox']) expect(screen.queryAllByRole(role)).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.getByText('150 prayers on time')).toBeTruthy();
@@ -251,7 +278,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
   it('mid-month: Keep / Change / Drop wait for the window, but Add a new goal works', async () => {
     const user = userEvent.setup();
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
-    expect(await screen.findByText('Planning opens at noon on Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
+    expect(await screen.findByText('You can change your goals for February from noon on Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
     // N-37: nothing grey to tap; the goals are listed with how far each one got.
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm February plan' })).toBeNull();
@@ -320,7 +347,7 @@ describe('action amounts (Dec-41)', () => {
     await user.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
     await user.click(screen.getByRole('button', { name: /^More options/ }));
     // Closed again, it still says what was chosen.
-    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · must do');
+    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · MUST');
     await user.click(screen.getByRole('button', { name: 'Add an action' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Action'));
   });

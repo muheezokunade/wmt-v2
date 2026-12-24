@@ -1,16 +1,55 @@
-/* MT-02: the owner's settings page. */
+/* MT-02: the owner's settings page. UX-ADMIN (N-128, M-65): cards, two columns on a laptop, one save bar. */
 .section { margin-top: 40px; }
-.section h2 { margin: 0 0 4px; font-size: var(--fs-subtitle); font-weight: 700; }
-.section fieldset { margin-bottom: 14px; }
-.save { margin-top: 36px; display: grid; gap: 10px; }
+.section h2, .card h2 { margin: 0 0 4px; font-size: var(--fs-subtitle); font-weight: 700; }
+.section fieldset, .card fieldset { margin-bottom: 14px; }
+.columns { display: grid; gap: 16px; margin-top: 16px; }
+.column { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-button); background: var(--surface); }
+.card > :last-child { margin-bottom: 0; }
+/* Two columns only when the page itself is wide enough (N-124: the content's width, not the window's). */
+.layout { container-type: inline-size; }
+@container (min-width: 840px) {
+  .columns { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+}
+/* The save bar: grey and quiet with nothing to save; once something changes it stays at the bottom of the screen. */
+.save { margin-top: 24px; display: grid; gap: 10px; padding: 12px 0; }
 .save p { margin: 0; min-height: 1.125rem; }
+.saveOn {
+  /* On top of the tab bar, which would otherwise take the tap; measured in Space.tsx, as it grows with the text size. */
+  position: sticky; bottom: var(--tab-bar, 49px); z-index: 5; margin-inline: calc(-1 * var(--page-x)); padding: 12px var(--page-x);
+  background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgb(0 0 0 / 0.08);
+}
+/* The tabs are a menu at the side from here on. */
+@media (min-width: 1024px) { .saveOn { bottom: 0; } }
+.saveActs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.saveActs > button:first-child { min-width: 200px; }
+.check { display: grid; gap: 6px; }
+.checkHead { font-weight: 700; }
+.checkList { margin: 0; padding-left: 18px; font-size: var(--fs-meta); line-height: 1.375rem; }
+.divider { margin-top: 32px; padding-top: 8px; border-top: 2px solid var(--line); }
 .list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .list:empty { display: none; }
 .list li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .list p { margin: 0; overflow-wrap: anywhere; }
-.link { font-size: 0.9375rem; font-weight: 600; }
-.acts { display: flex; align-items: center; gap: 20px; min-height: 44px; }
+.link { margin: 8px 0 0; font-size: 0.9375rem; overflow-wrap: anywhere; user-select: all; }
+.linkName { font-size: 0.9375rem; font-weight: 600; }
+.code { font-weight: 400; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.stop {
+  margin-left: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-meta);
+  font-weight: 600; color: var(--danger); cursor: pointer;
+}
+.stopWarn { flex-basis: 100%; font-size: var(--fs-meta); color: var(--ink-soft); }
+/* M-65: the admin links stand apart: their own heading, a warning edge, and the access they give in words. */
+.adminHead { margin: 24px 0 4px; font-size: var(--fs-row); font-weight: 700; }
+.adminList { border-top: 0; }
+.list li.adminLink { padding: 12px 14px; border: 1px solid var(--danger); border-left-width: 4px; border-radius: var(--radius-button); }
+.list li.adminLink + li.adminLink { margin-top: 8px; }
 .make { margin-top: 18px; }
+.what { display: grid; gap: 10px; margin: 0 0 20px; padding-left: 1.125rem; }
 
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { padding: .125rem .875rem; border-top: 0; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list:not(.adminList) { padding: .125rem .875rem; border-top: 0; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list li:last-child { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card { border-color: transparent; border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
+/* The save bar over the page in Dawn and Dusk: their surface is see-through, so it sits on the look's base colour. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .saveOn { background: linear-gradient(var(--surface), var(--surface)), var(--look-base); }

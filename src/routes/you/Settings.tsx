@@ -10,17 +10,20 @@ import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
-import { rememberSpace, useMySpaces } from '../../lib/spaces';
+import { useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
+import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
+import { isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
+import { wentWrong } from '../../lib/wentWrong';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
 import { SignOutEverywhere } from './SignOutEverywhere';
 import { WhatsappReminders } from './WhatsappReminders';
+import { YourGroups } from './YourGroups';
 import s from './You.module.css';
 
 /** What a setting has to say, shown beside it: saved, or why not and a way to try again. */
@@ -109,30 +112,32 @@ export function Component() {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       if (done) setNote(name, { text: done });
-    } catch {
-      setNote(name, { text: 'Something went wrong on our side. Please try again.', bad: true });
+    } catch (err) {
+      setNote(name, { text: wentWrong(err), bad: true });
     } finally {
       setBusy(null);
     }
   }
 
   /** Saves a field she has just left. Nothing is switched off meanwhile: that would swallow the tap that left it. */
-  async function autosave(at: string, action: () => Promise<void>) {
+  async function autosave(at: string, action: () => Promise<void>, refused?: (error: unknown) => Note | undefined) {
     if (!userId) return;
     setNote(at);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       setNote(at, { text: 'Saved' });
-    } catch {
-      setNote(at, { text: 'Not saved. Check your connection and try again.', bad: true, retry: () => void autosave(at, action) });
+    } catch (error) {
+      setNote(at, refused?.(error) ?? { text: 'Not saved. Check your connection and try again.', bad: true, retry: () => void autosave(at, action, refused) });
     }
   }
   function leaveName() {
     const name = firstName.trim();
-    if (!loaded || name === savedName) return;
-    if (!name) { setFirstName(savedName); return; }
-    void autosave('name', () => updateProfile(userId as string, { first_name: name }));
+    // Back to the saved name: nothing to save, and a "taken" from before no longer applies.
+    if (!loaded || name === savedName) { if (loaded && notes.name?.bad) setNote('name'); return; }
+    if (!name) { setFirstName(savedName); setNote('name'); return; }
+    // UNIQUE-NAMES: a taken name keeps what she typed, says so under the box, and she can change it and leave again.
+    void autosave('name', () => updateProfile(userId as string, { first_name: name }), (error) => (isNameTaken(error) ? { text: NAME_TAKEN, bad: true } : undefined));
   }
   /** City and country are one answer: saved once she leaves the pair, not between the two. */
   function leavePlace(e: FocusEvent<HTMLElement>) {
@@ -169,7 +174,7 @@ export function Component() {
   ); };
   /** Under the box: beside the label it doesn't fit on a phone. */
   const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
-    <p className={s.error} role="alert">
+    <p id={'unsaved-' + at} className={s.error} role="alert">
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
     </p>
@@ -182,26 +187,9 @@ export function Component() {
     // D-15 follow-up: say what's happening next to the button, then that it's done.
     setProgress('Preparing your data…');
     try {
-      const { blob, missing } = await buildMyDataZip((done, total) =>
-        setProgress(total ? `Preparing your data… adding your files: ${done} of ${total}` : 'Preparing your data…'),
-      );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `wmt-my-data-${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setDataDone(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded. Check your downloads folder.');
+      setDataDone(await downloadMyData(setProgress));
     } catch (err) {
-      // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
-      const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
-      setNote('download', { bad: true,
-        text: limited
-          ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
-          : "We couldn't build your download. Check your connection and try again.",
-      });
+      setNote('download', { bad: true, text: downloadFailure(err) });
     } finally {
       setBusy(null);
       setProgress(null);
@@ -237,7 +225,7 @@ export function Component() {
       setNote('zone', { bad: true,
         text: message.includes('too_soon') && nextChange
           ? `You changed your time zone less than 30 days ago. You can change it again from ${shortDate(nextChange)}.`
-          : 'Something went wrong on our side. Please try again.',
+          : wentWrong(err),
       });
     } finally {
       setBusy(null);
@@ -262,7 +250,8 @@ export function Component() {
                 </label>
                 {tick('name')}
               </div>
-              <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName} />
+              <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName}
+                aria-invalid={notes.name?.bad ? true : undefined} aria-describedby={notes.name?.bad ? 'unsaved-name' : undefined} />
               {unsaved('name')}
             </form>
             <span className={s.label}>Brother or sister</span>
@@ -297,29 +286,7 @@ export function Component() {
             </div>
             {say('zone')}
           </section>
-          {(spaces.data?.length ?? 0) > 1 && (
-            <section className={s.section} aria-labelledby="spaces-h">
-              <h3 id="spaces-h">Your groups</h3>
-              {spaces.data?.map((sp) => (
-                <div key={sp.id} className={s.spaceRow}>
-                  <span>{sp.name}</span>
-                  {sp.id === space.id ? (
-                    <span className={s.help}>Open now</span>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        rememberSpace(sp.id);
-                        window.location.assign('/today');
-                      }}
-                    >
-                      Switch
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </section>
-          )}
+          {userId && spaces.data && <YourGroups userId={userId} groups={spaces.data} />}
         </section>
 
         <section className={s.card} aria-labelledby="card-prayer">
@@ -473,6 +440,8 @@ export function Component() {
               {sharing
                 ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
                 : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
+              {/* FAMILY-MUST: they see the number left beside the %, never which one. */}
+              When you’re at 80% or more with a MUST action still open, they also see how many are left, never which.{' '}
               To leave your family, ask an admin.
             </p>
           </section>

@@ -74,7 +74,7 @@ await mkdir(output, { recursive: true });
 /** Text a box cuts off: wider than its box with the overflow hidden, or ending in an ellipsis. */
 const cutOff = (page) => page.evaluate(() => {
   const out = [];
-  for (const el of document.querySelectorAll('#root *')) {
+  for (const el of document.querySelectorAll('body *')) {
     if (el.closest('svg, [aria-hidden="true"], [hidden]') || !el.checkVisibility()) continue;
     const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
     if (!own) continue;

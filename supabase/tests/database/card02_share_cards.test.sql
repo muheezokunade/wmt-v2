@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(50);
+select plan(52);
 
 -- A: Aisha Bello (me), Bilqis, Cada (in my family, no consent), Dina (other family). O owns Space 1. Z is only in Space 2.
 insert into auth.users (id, email) select ('ca020000-0000-4000-8000-0000000000' || n)::uuid, 'card02-' || n || '@example.test'
@@ -33,7 +33,10 @@ select pg_temp.at('2026-12-17T12:00:00Z'); -- a Thursday
 select pg_temp.act_as('0a');
 set local role authenticated;
 select is(pg_temp.cards(), '{"on": false, "worship_hidden": false}'::jsonb, 'Off: the read gives nothing but the switch');
-select throws_ok($$ select public.save_year_goals(pg_temp.s(1), 2027, '[]') $$, '42501', 'year_goals_off', 'Off: no year goals can be saved');
+-- Design 2 (Muheez, 22 Dec): year goals don't wait for the switch; only their card does.
+select lives_ok($$ select public.save_year_goals(pg_temp.s(1), 2027, '[{"title": "Finish the Quran twice", "pillar": "faith"}]') $$, 'Off: year goals can still be saved');
+select is((select count(*)::int from public.year_goals where year = 2027), 1, 'Off: and she reads them back');
+select lives_ok($$ select public.save_year_goals(pg_temp.s(1), 2027, '[]') $$, 'Off: and clears them');
 reset role;
 update public.platform_flags set enabled = true where key = 'more_share_cards';
 

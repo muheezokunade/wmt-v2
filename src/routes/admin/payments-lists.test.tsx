@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adminPaymentsCsv, filterPayments, openDuplicate, type AdminPayment } from '../../lib/adminPayments';
+import { adminPaymentsCsv, filterPayments, openDuplicate, toSortOut, type AdminPayment } from '../../lib/adminPayments';
 import { previewPayments as data, samplePayments } from '../dev/paymentsFixture';
 import { MemoryRouter } from 'react-router-dom';
 import { PaymentsScreen } from './Payments';
@@ -133,4 +133,53 @@ it('A-03: the CSV says who recorded a payment, and marks disputes, duplicates an
   expect(row('fixture-first')).toMatch(/"paystack","","",""$/);
   expect(row('fixture-disputed')).toMatch(/"paystack","awaiting-merchant-feedback","",""$/);
   expect(row('fixture-payment')).toMatch(/"owner","","","yes"$/);
+});
+
+describe('LAUNCH-EVENING: a transfer the owner marked paid by hand, that then arrives', () => {
+  const base = samplePayments.payments[0]!;
+  const hand = { ...base, id: 'hand', reference: 'HAND-0001', manual: true, refundable: false, recorded_at: '2026-12-30T20:00:00Z' };
+  const late = { ...base, id: 'late', reference: 'wmt_late', duplicate: true, possible_duplicate: true, recorded_at: '2026-12-30T21:00:00Z' };
+  const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
+  const open = async (payments: AdminPayment[], members = samplePayments.members) => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><PaymentsScreen data={{ ...samplePayments, members, payments }} owner actions={actions} onExport={vi.fn()} /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: /^Mariam/ }));
+    return user;
+  };
+
+  it('says it is most likely the same money, never that they paid twice', async () => {
+    await open([late, hand]);
+    expect(screen.getAllByText(/^The owner marked HAND-0001 paid by hand, then this came from Paystack\. If it’s the same money, they’ve paid once: don’t refund it\./).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Paid twice/)).toBeNull();
+    expect(toSortOut([late, hand], null)[0]!.what).toBe('Marked paid by hand, then arrived');
+    // Two that both came through Paystack are still paid twice.
+    expect(toSortOut([late, { ...hand, manual: false }], null)[0]!.what).toBe('Paid twice');
+  });
+
+  it('warns before marking paid while a Paystack payment is on its way, and not for an old one', async () => {
+    const pending = { ...base, id: 'p', reference: 'wmt_p', status: 'pending', refundable: false, recorded_at: new Date(Date.now() - 3_600_000).toISOString() };
+    const user = await open([pending]);
+    await user.click(screen.getByText('Mark membership paid'));
+    expect(screen.getByText(/^They started paying ₦5,000\.00 with Paystack on .*, and it hasn’t arrived\. If that’s the money you mean, wait/)).toBeTruthy();
+    cleanup();
+    await open([{ ...pending, recorded_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }]);
+    expect(screen.queryByText(/^They started paying/)).toBeNull();
+  });
+
+  it('typing that payment’s reference says nothing was marked paid', async () => {
+    actions.mark.mockRejectedValueOnce({ message: 'payment_reference_in_use' });
+    const user = await open([base]);
+    await user.click(screen.getByText('Mark membership paid'));
+    await user.type(screen.getByLabelText('Payment reference'), 'wmt_late');
+    await user.click(screen.getByRole('button', { name: 'Mark paid' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^That reference is already in WMT, so this didn’t mark anything paid\./);
+  });
+
+  it('someone inactive has no next payment', async () => {
+    const until = new Date(Date.now() + 20 * 86_400_000).toISOString();
+    await open([base], [{ ...samplePayments.members[0]!, membership: 'deactivated', subscription: 'paused', paid_until: until, next_payment: until }]);
+    expect(screen.getByText('Nothing is charged while they’re inactive. The paid time they had left is kept for when they come back.')).toBeTruthy();
+    expect(screen.queryByText(/^Next payment \d/)).toBeNull();
+    expect(screen.queryByText(/^Paid until/)).toBeNull();
+  });
 });

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { Bell, BottomNav, GoalRing, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+import { Bell, BottomNav, GoalRing, Row, StoryCircle, TabHeader, Tabs, Toggle, formatDuration } from '.';
 import { PostCard } from './PostCard';
 
 const wrap = (ui: React.ReactNode, path = '/') => render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
@@ -27,6 +27,17 @@ describe('Bell', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Notifications' }).textContent).toBe('');
+  });
+});
+
+describe('TabHeader', () => {
+  it('P-26: with no avatar the bell is the last thing in the header, with no empty place after it', () => {
+    wrap(<TabHeader title="Seasons" unread={0} />);
+    expect(screen.getByRole('link', { name: 'Notifications' }).parentElement!.lastElementChild).toBe(screen.getByRole('link', { name: 'Notifications' }));
+  });
+  it('and with one, the avatar comes after it', () => {
+    wrap(<TabHeader title="Today" unread={0} initials="AM" />);
+    expect(screen.getByRole('link', { name: 'Notifications' }).nextElementSibling).toBe(screen.getByRole('link', { name: 'AM · Your profile' }));
   });
 });
 
@@ -172,6 +183,7 @@ describe('storyStatus (UI audit finding 17)', () => {
     const { storyStatus } = await import('./storyStatus');
     expect(storyStatus({ pct: 80, target: 80 })).toBe('onTrack');
     expect(storyStatus({ pct: 40, target: 80 })).toBe('behind');
+    expect(storyStatus({ pct: 90, target: 80, mustLeft: 1 })).toBe('behind'); // FAMILY-MUST: one open misses the day
     expect(storyStatus({ pct: 90, target: 80, quietDays: 2 })).toBe('quiet');
     expect(storyStatus({ pct: null, target: 80 })).toBe('none');
     expect(storyStatus({ pct: 90, target: 80, missed: true })).toBe('missed');

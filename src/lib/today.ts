@@ -23,7 +23,15 @@ export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
 export type MissedReason = 'overdue' | 'must' | 'under';
-export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
+export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null;
+  /** FAMILY-MUST: MUST actions still open, only when they're at 80% or more with one open (else null or absent). */
+  must_left?: number | null };
+
+/** FAMILY-MUST: "1 MUST left", or nothing. The database sends a number only when the family should see it. */
+export function mustLeftWords(n: number | null | undefined): string | null {
+  if (!n || n < 1) return null;
+  return `${n} MUST${n === 1 ? '' : 's'} left`;
+}
 
 export type MyDay = {
   day: string;
@@ -39,6 +47,8 @@ export type MyDay = {
   family: { id: string; name: string; members: FamilyMember[] } | null;
   has_goals: boolean;
   plan_month: string | null;
+  /** GOALS-CARRY: last month's goals are already in it, as they were. Undefined before that migration. */
+  plan_carried?: boolean;
   /** D-06: a day that doesn't count, and comeback mode's focus actions. */
   day_off?: 'free' | 'leave' | 'paused' | null;
   focus?: string[] | null;
@@ -71,17 +81,17 @@ export function useMyDay(spaceId: string, userId: string | null) {
 /** D-16: the day after the open day, for an empty day's preview; first_day until a day with actions. */
 export type MyTomorrow = { day: string; tasks: DayTask[]; first_day: boolean };
 
+export const myTomorrowRead = (spaceId: string, userId: string | null) => ({
+  queryKey: ['my-tomorrow', spaceId, userId ?? 'none'],
+  staleTime: 5 * 60_000,
+  queryFn: async () => {
+    const { data, error } = await supabase().rpc('my_tomorrow', { p_space: spaceId });
+    if (error) throw error;
+    return data as MyTomorrow;
+  },
+});
 export function useMyTomorrow(spaceId: string, userId: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: ['my-tomorrow', spaceId, userId ?? 'none'],
-    enabled: Boolean(userId) && enabled,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase().rpc('my_tomorrow', { p_space: spaceId });
-      if (error) throw error;
-      return data as MyTomorrow;
-    },
-  });
+  return useQuery({ ...myTomorrowRead(spaceId, userId), enabled: Boolean(userId) && enabled });
 }
 
 /** Rough hours for actions tied to a prayer or part of the day, until prayer times come (G-17). */
@@ -227,22 +237,18 @@ export function clockIn(timeZone: string, at: Date): string {
 }
 
 /** Each closed day this week (Monday to yesterday), for You's seven boxes in Dawn and Dusk. Their own rows only (RLS). */
-export function useMyWeekDays(spaceId: string, userId: string | null, day: string | undefined) {
+export function useMyLastDays(spaceId: string, userId: string | null, day: string | undefined) {
   return useQuery({
-    queryKey: ['my-week-days', spaceId, userId ?? 'none', day ?? 'none'],
+    queryKey: ['my-last-days', spaceId, userId ?? 'none', day ?? 'none'],
     enabled: Boolean(userId && day),
     queryFn: async () => {
       const { data, error } = await supabase().from('day_results').select('day, status')
-        .eq('space_id', spaceId).eq('user_id', userId as string).gte('day', mondayOf(day as string)).lt('day', day as string);
+        .eq('space_id', spaceId).eq('user_id', userId as string).gte('day', sixDaysBefore(day as string)).lt('day', day as string);
       if (error) throw error;
       return data as Array<{ day: string; status: DayStatus }>;
     },
   });
 }
 
-/** The Monday of a day's week. Both are plain dates, so no time zone comes into it. */
-export function mondayOf(day: string): string {
-  const at = new Date(day + 'T00:00:00Z');
-  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
-  return at.toISOString().slice(0, 10);
-}
+/** Both are plain dates, so no time zone comes into it. */
+const sixDaysBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
