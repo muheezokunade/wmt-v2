@@ -30,18 +30,39 @@ It's the same night as Thursday's ([night-order.md](night-order.md)), with these
 
 ### The join
 
-Thursday's PR is squashed, so Git no longer sees that `main` and `c4-friday` share Thursday's version. **An ordinary merge gives 37 conflicts** (tried on 24 December with `d6af0edc` and `f7dbc565`), and settling them by hand could lose work. Tell Git what they share, and there are none:
+Thursday's PR is squashed, so Git no longer sees that `main` and `c4-friday` share Thursday's version. **An ordinary merge of `main` gives 37 conflicts** (tried on 24 December with `d6af0edc` and `f7dbc565`), and settling them by hand could lose work. Two steps instead.
+
+**1. First, `c4-launch` into Friday's line, the ordinary way, if it isn't there yet.** `c4-launch`'s last commit (`d35168ff`, "Reads through functions", eight updates) went out on Thursday but isn't in `c4-friday-2`: the two last share `d6af0edc`. Joined without it, step 2 would read those eight updates as something Friday took out, and leave them out (Claude 5, 24 Dec: 0 of 8 left). Check, and merge if needed:
 
 ```
 git fetch origin main c4-launch c4-friday
-tree=$(git merge-tree --write-tree --merge-base=origin/c4-launch origin/main origin/c4-friday)
-join=$(git commit-tree "$tree" -p origin/c4-friday -p origin/main -m "c4-friday: bring in main (Thursday's release)")
-git diff --stat origin/c4-friday "$join"
+git merge-base --is-ancestor origin/c4-launch origin/c4-friday && echo "c4-launch is in" || git merge --no-ff origin/c4-launch
 ```
 
-- **The second line must end without an error.** It prints a conflict if there is one.
+- One conflict is expected, `src/routes/dev/undoMissedSample.ts` (a sample page): keep Friday's sample rows and take out `done` and `total`. Any other conflict: stop and ask.
+- `tsc` must pass before the commit.
+
+**2. Then `main`, telling Git what they share:**
+
+```
+tree=$(git merge-tree --write-tree --merge-base=origin/c4-launch origin/main HEAD)
+join=$(git commit-tree "$tree" -p HEAD -p origin/main -m "c4-friday: bring in main (Thursday's release)")
+git diff --stat HEAD "$join"
+```
+
+- **The `merge-tree` line must end without an error.** It prints a conflict if there is one.
 - **The last line lists only what `main` gained outside `c4-launch`:** runbooks, scripts and workflows. Anything under `src/` or `supabase/` that isn't known: stop and ask.
 - `origin/c4-launch` must be the commit that was merged on Thursday.
+
+**3. After every join, check `main`'s update files,** and post the two numbers on #830: every file in `main`'s `supabase/migrations` must be in the result, each with the same contents.
+
+```
+total=0; same=0
+while read -r mode type blob path; do total=$((total+1)); [ "$(git rev-parse -q --verify "$join:$path")" = "$blob" ] && same=$((same+1)) || echo "not the same: $path"; done < <(git ls-tree -r origin/main -- supabase/migrations)
+echo "main's update files: $total; the same in the join: $same"
+```
+
+- **The two numbers must be equal** (259 and 259 on Thursday night). A file that's missing or different: stop and ask.
 - Then push `$join` to `c4-friday`. The PR shows Friday's changes only.
 
 ### If the head is `c4-friday-2`
@@ -107,7 +128,8 @@ The scheduled runs then find production already on this commit and release nothi
 | Step | What members see | What to do | Who |
 | --- | --- | --- | --- |
 | Thursday's version isn't live | Wednesday's version | Don't follow this order as it is. Either Thursday's version goes out alone tonight with night-order.md and this one moves a night, or both go out together: then the practice run is on `c4-friday` with both sets of updates, and Thursday's steps 3 and 4 are done as well. Moving a night is the safer one | Reviewer, with Muheez |
-| The join has a conflict | Nothing | `main` gained something `c4-friday` also changes. Settle that one file, and have it read. Don't fall back to an ordinary merge | Claude 4; Reviewer reads |
+| The join has a conflict | Nothing | In step 1, only the sample page is expected. In step 2, `main` gained something `c4-friday` also changes. Settle that one file, and have it read. Don't fall back to an ordinary merge of `main` | Claude 4; Reviewer reads |
+| The update files aren't all the same | Nothing | Step 3 found one of `main`'s update files missing or different in the join. Don't push it: post which file on #830 | Claude 4; Reviewer decides |
 | No go, before the merge | Nothing | Nothing is on `main`, so there's nothing to undo. Say on #830 what stopped it and the new night. **Privacy and Terms say "Last updated 25 December 2026":** change both to the new date | Reviewer, with Muheez |
 | No go, after the merge | Nothing | **Revert the merge on `main`** and wait for green. Until then no urgent fix can go out. Only before step 1: once updates are on production, `main` must keep them. The dates in Privacy and Terms, as above | Reviewer |
 | Backup or `check` | Nothing | Stop before step 1. Read the error and run it again once. Don't start the updates without a green backup | Reviewer |
