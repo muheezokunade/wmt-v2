@@ -9,6 +9,9 @@ declare
   v_before text := current_setting('lock_timeout');
   v_until timestamptz := clock_timestamp() + interval '60 seconds';  -- then it stops, nothing done, and the release tries again later
 begin
+  if (select s.setting::integer from pg_catalog.pg_settings s where s.name = 'deadlock_timeout') <= 900 then    -- in milliseconds
+    raise exception 'ADMIN-WRITES: deadlock_timeout is %, too short for the two waits below', current_setting('deadlock_timeout');
+  end if;
   loop
     begin
       perform set_config('lock_timeout', '400ms', true);  -- for each table; everyone who asks after this waits behind it
