@@ -490,7 +490,8 @@ textarea.input,
 
 .pillarTrack {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* BIG-TEXT: four in a row while each label fits whole; with large text, two rows of two (5rem grows with the text). */
+  grid-template-columns: repeat(auto-fit, minmax(max(5rem, 22%), 1fr));
   gap: 3px;
   padding: 3px;
   border-radius: var(--radius-pill, 999px);

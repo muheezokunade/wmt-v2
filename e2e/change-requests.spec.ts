@@ -78,3 +78,38 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(seen.pageErrors).toEqual([]);
   });
 }
+
+// BIG-TEXT (Reviewer, #830, 24 Dec): at 200% text on a phone, no word or number on "Request a change" is split across lines,
+// and every pillar name on New goal shows whole. At 100% the table stays a table.
+test.describe('BIG-TEXT at 390', () => {
+  /** How many lines each piece of text takes: one word or number must never take two. */
+  const lines = (page: Page, selector: string) => page.locator(selector).evaluateAll((all) => all.map((el) => {
+    const words = (el.textContent ?? '').trim().split(/\s+/);
+    const range = document.createRange();
+    const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!text) return { text: el.textContent, split: false };
+    range.selectNodeContents(text);
+    const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+    return { text: el.textContent, split: words.length === 1 && tops.size > 1 };
+  }));
+
+  for (const size of [200, 100]) {
+    test(`at ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript((s) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${s}%`; }), size);
+      await page.goto('/dev/goals/g1/change/a2?requests');
+      await expect(page.getByRole('table', { name: 'Your change' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      expect((await lines(page, 'td, tbody th, dd')).filter((l) => l.split)).toEqual([]);
+      // Side by side while it fits; under one another with large text.
+      const [now, after] = [page.getByRole('cell', { name: 'Every day' }), page.getByRole('cell', { name: 'Mon, Wed, Fri' })];
+      const [a, b] = [(await now.boundingBox())!, (await after.boundingBox())!];
+      expect(size === 200 ? b.y > a.y : Math.abs(b.y - a.y) < 2).toBe(true);
+      await page.goto('/dev/goals/new');
+      const pillars = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+      await expect(pillars).toHaveCount(4);
+      expect(await pillars.evaluateAll((all) => all.filter((p) => [...p.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1)
+        || p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent))).toEqual([]);
+    });
+  }
+});

@@ -17,6 +17,7 @@ import c from './ChangeRequest.module.css';
 /** Old and new side by side: only the fields that change. */
 export function BeforeAfter({ rows, caption }: { rows: Array<{ label: string; before: string; after: string }>; caption: string }) {
   return (
+    <div className={c.compareBox}>
     <table className={c.compare}>
       <caption className={c.caption}>{caption}</caption>
       <thead>
@@ -24,10 +25,11 @@ export function BeforeAfter({ rows, caption }: { rows: Array<{ label: string; be
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.label}><th scope="row">{r.label}</th><td>{r.before}</td><td className={c.after}>{r.after}</td></tr>
+          <tr key={r.label}><th scope="row">{r.label}</th><td data-label="Now">{r.before}</td><td data-label="After" className={c.after}>{r.after}</td></tr>
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
