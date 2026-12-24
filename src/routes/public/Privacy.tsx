@@ -68,7 +68,7 @@ export function Component() {
         </p>
         <p>
           <strong>The leaderboard.</strong> Every member of your group can see, on Community › Leaderboard, your result for a day
-          once it has closed, to the nearest 10% (for a week or a month, the average of its closed days), your streak, how many
+          once it has closed, in steps of 10% (for a week or a month, the average of its closed days), your streak, how many
           days you missed, and that something you owe is overdue (never what or how much). While a day is open, nobody is named:
           members see only how many have started and finished, and where they are themselves. You can be shown as “A member”
           instead of your name, in Settings; you still take part.

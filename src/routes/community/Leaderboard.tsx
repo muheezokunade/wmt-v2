@@ -14,7 +14,8 @@ import { useProfile } from '../../lib/you';
 import { TabletColumn } from './TabletColumn';
 import s from './Leaderboard.module.css';
 
-const VIEWS = [{ id: 'today', label: 'Today' }, { id: 'streak', label: 'Streak' }, { id: 'misses', label: 'Misses' }, { id: 'defaulters', label: 'Defaulters' }];
+// The first tab shows a day, a week or a month, so it isn't called Today; the day chip is.
+const VIEWS = [{ id: 'today', label: 'Results' }, { id: 'streak', label: 'Streak' }, { id: 'misses', label: 'Misses' }, { id: 'defaulters', label: 'Defaulters' }];
 const SCOPES = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Month' }] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -75,6 +76,10 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
   const { view } = ask;
   const day = ask.day ?? today;
   const yesterday = addDays(today, -1);
+  // Streak and Defaulters are by day; Results and Misses can be a week (the 7 days to a date) or a month.
+  const scope = view === 'today' || view === 'misses' ? ask.scope : 'day';
+  const lastWeek = addDays(today, -7);
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
   const mine = useRef<HTMLLIElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(true);
@@ -95,20 +100,34 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
       <SubHeader title="Leaderboard" subline={boardDates(ask, day, today)} backTo={backTo} />
       <div className={s.tabs}><Tabs label="Leaderboard" tabs={VIEWS} value={view} onChange={(id) => onAsk({ view: id as BoardView })} /></div>
       <div ref={page} className={s.body}>
-        {(view === 'today' || view === 'misses') && <SegmentedControl label="Period" options={SCOPES} value={ask.scope} onChange={(scope) => onAsk({ scope })} />}
+        {(view === 'today' || view === 'misses') && <SegmentedControl label="Period" options={SCOPES} value={ask.scope} onChange={(scope) => onAsk({ scope, day: undefined })} />}
         {view !== 'defaulters' && (
           <div className={s.dates} role="group" aria-label="Date">
-            <Chip selected={day === today} onClick={() => onAsk({ day: undefined })}>Today</Chip>
-            <Chip selected={day === yesterday} onClick={() => onAsk({ day: yesterday })}>Yesterday</Chip>
-            <label className={s.pick} data-on={day < yesterday || undefined}>
-              <span className={s.srOnly}>Pick a date</span>
-              <input type="date" max={today} value={day} onChange={(e) => { if (DATE.test(e.target.value)) onAsk({ day: e.target.value }); }} />
-            </label>
+            {scope === 'day' ? (
+              <>
+                <Chip selected={day === today} onClick={() => onAsk({ day: undefined })}>Today</Chip>
+                <Chip selected={day === yesterday} onClick={() => onAsk({ day: yesterday })}>Yesterday</Chip>
+                <label className={s.pick} data-on={day < yesterday || undefined}>
+                  <span className={s.srOnly}>Pick a date</span>
+                  <input type="date" max={today} value={day} onChange={(e) => { if (DATE.test(e.target.value)) onAsk({ day: e.target.value }); }} />
+                </label>
+              </>
+            ) : scope === 'week' ? (
+              <>
+                <Chip selected={day === today} onClick={() => onAsk({ day: undefined })}>This week</Chip>
+                <Chip selected={day === lastWeek} onClick={() => onAsk({ day: lastWeek })}>Last week</Chip>
+              </>
+            ) : (
+              <>
+                <Chip selected={day.slice(0, 7) === today.slice(0, 7)} onClick={() => onAsk({ day: undefined })}>This month</Chip>
+                <Chip selected={day.slice(0, 7) === lastMonth.slice(0, 7)} onClick={() => onAsk({ day: lastMonth })}>Last month</Chip>
+              </>
+            )}
           </div>
         )}
         {!board ? waiting : nobody ? <p className={s.empty} role="status">{emptyWords(ask, day === today)}</p> : board.open ? <TodaySoFar board={board} /> : (
           <>
-            {view === 'today' && ask.scope !== 'day' && <p className={s.note}>The average of the days that have closed, to the nearest 10%.</p>}
+            {view === 'today' && ask.scope !== 'day' && <p className={s.note}>The average of the days that have closed, in steps of 10%.</p>}
             {view === 'today' ? <Bands board={board} mine={mine} hidden={hidden} /> : (
               <ol className={s.list} aria-label={VIEWS.find((v) => v.id === view)?.label}>
                 {board.rows.map((r, i) => <li key={i} ref={r.me ? mine : undefined} className={r.me ? `${s.row} ${s.mine}` : s.row}><Line row={r} view={view} hidden={hidden} /></li>)}

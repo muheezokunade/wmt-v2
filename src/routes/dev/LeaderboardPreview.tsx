@@ -13,7 +13,7 @@ function people(n: number): Array<{ name: string; hidden: boolean; me: boolean; 
     const roll = (i * 37 + 11) % 100;
     const pct = n > 5 && i % 31 === 17 ? undefined : roll < 30 ? 100 : roll < 92 ? 40 + ((i * 13) % 56) : 0;
     return { name: NAMES[i % 30]! + (i >= 30 ? ' ' + 'ABCDEFGHJKLMNOPQRS'[(i * 7) % 18] : ''), hidden: i % 19 === 9, me: i === (n > 40 ? 63 : Math.min(n - 1, 6)), pct,
-      streak: (i * 5) % 24, missed: i % 4 === 1 ? 1 + (i % 3) : 0, late: i % 9 === 4 };
+      streak: (i * 5) % 24, missed: i % 4 === 1 ? 1 + (i % 3) : 0, late: pct !== undefined && pct < 80 && i % 2 === 1 }; // everyone owing something is also under 80%
   });
 }
 /** As the function answers (710000): today while open names nobody; a closed day is in bands of 10%, hidden names last. */
@@ -30,7 +30,7 @@ function sample(n: number, { view, scope, day }: BoardAsk, limit: number): Board
       rows: [], total: 0 };
   }
   const list = people(n).filter((p) => (view === 'misses' ? p.missed : view === 'defaulters' ? p.late : view === 'streak' ? p.streak > 0 : p.pct !== undefined));
-  const value = (p: (typeof list)[number]) => (view === 'today' ? Math.round((scope === 'day' ? p.pct! : 50 + ((p.name.length * 17 + p.streak * 7 + p.pct!) % 51)) / 10) * 10
+  const value = (p: (typeof list)[number]) => (view === 'today' ? Math.floor((scope === 'day' ? p.pct! : 50 + ((p.name.length * 17 + p.streak * 7 + p.pct!) % 51)) / 10) * 10
     : view === 'streak' ? p.streak : view === 'misses' ? (scope === 'day' ? 1 : p.missed) : undefined);
   const named = (p: (typeof list)[number]) => !p.hidden || p.me;
   list.sort((a, b) => (value(b) ?? 0) - (value(a) ?? 0) || Number(named(b)) - Number(named(a)) || a.name.localeCompare(b.name));

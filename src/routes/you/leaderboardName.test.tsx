@@ -19,7 +19,7 @@ it('says who sees what, and turning the name off shows them as “A member”', 
   view.queryClient.setQueryData(you.profileKey(TEST_USER.id), PROFILE);
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
   view.queryClient.setQueryData(seasons.leaderboardKey(TEST_USER.id), false);
-  expect(await screen.findByText(/Everyone in your group sees your result once a day has closed, to the nearest 10%/)).toBeTruthy();
+  expect(await screen.findByText(/Everyone in your group sees your result once a day has closed, in steps of 10%/)).toBeTruthy();
   expect(screen.getByText(/While a day is open, nobody is named\./)).toBeTruthy();
   const name = screen.getByRole('switch', { name: /Show my name on leaderboards/ });
   await userEvent.click(name);

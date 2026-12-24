@@ -1,11 +1,17 @@
 -- LEADERBOARD (Muheez, 23 Dec 2026; the changed design, 24 Dec): a leaderboard in Community.
 --   * Today names nobody. It says how many have finished and started, the reader's own place, how many people one more tick
 --     would pass, and, in a group of 20 or more, everyone's percentage as a dot with no name.
---   * Names only for days that have closed (an earlier day, a week, a month), each rounded to the nearest 10%, in bands sorted
---     by name. No finish times and no "First in".
+--   * Names only for days that have closed (an earlier day, a week, a month), each in steps of 10% (rounded down), in bands
+--     sorted by name. No finish times and no "First in".
 --   * Someone with no result isn't returned at all, on any list, and neither is someone on a full pause today.
 -- One read, and it returns only what the page shows: no member ids, no count of actions, nothing about what is overdue or
 -- why, and never a late membership fee. "Show my name on leaderboards" off: "A member", here as in Seasons.
+
+-- A closed day's number, in steps of 10%, rounded down (Reviewer, 24 Dec): 100 is everything done, and 80 is 80 to 89, so
+-- nobody under the 80% line stands with those over it.
+create function private.board_step(p_pct numeric)
+returns integer language sql immutable set search_path = '' as $$ select (floor(p_pct / 10) * 10)::integer $$;
+revoke all on function private.board_step(numeric) from public, anon, authenticated;
 
 -- The day as it stands for everyone in the group, in one go. private.tasks_on says which actions count for one member; this
 -- is the same rule for all of them, and leaderboard.test.sql holds the two together.
@@ -136,8 +142,8 @@ begin
          and not exists (select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = m.user_id and pz.cancelled_at is null
                            and private.member_date(p_space, m.user_id) between pz.start_day and pz.end_day)
     ), numbers as (
-      -- A closed day, a week or a month: as it closed, the nearest 10%.
-      select r.user_id, (round(avg(r.pct) / 10.0) * 10)::integer as value
+      -- A closed day, a week or a month: as it closed, in steps of 10%.
+      select r.user_id, private.board_step(avg(r.pct)) as value
         from public.day_results r
        where p_view = 'today' and r.space_id = p_space and r.day between v_from and least(v_to, v_today - 1)
          and r.status in ('perfect', 'met', 'missed')

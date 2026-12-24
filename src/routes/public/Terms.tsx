@@ -62,7 +62,7 @@ export function Component() {
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.
       </p>
       <p>
-        Your group's leaderboard shows each member's result once a day has closed, to the nearest 10%, with their streak and missed
+        Your group's leaderboard shows each member's result once a day has closed, in steps of 10%, with their streak and missed
         days. You can be shown as "A member" instead of your name.
       </p>
 

@@ -74,24 +74,24 @@ it('a closed day names people in bands of 10%, with no place, no medal and no fi
   expect(document.body.textContent).not.toMatch(/Finished at|1st|First in/);
 });
 
-it('the week is the average of the days that have closed, to the nearest 10%', async () => {
+it('the week is the average of the days that have closed, in steps of 10%', async () => {
   open('/community/leaderboard?by=week', [[{ view: 'today', scope: 'week' }, closed([{ name: 'Aisha', value: 80, me: true }])]]);
-  expect(await screen.findByText('The average of the days that have closed, to the nearest 10%.')).toBeTruthy();
+  expect(await screen.findByText('The average of the days that have closed, in steps of 10%.')).toBeTruthy();
   expect(within(band('80%')).getByText('You')).toBeTruthy();
 });
 
 it('the tab, the period and the date stay in the address; Defaulters has neither, and says only who', async () => {
   const late = closed([{ name: 'Yusuf' }]);
-  const { router } = open('/community/leaderboard', [[{ view: 'today', scope: 'day' }, now()], [{ view: 'misses', scope: 'week', day: '2026-12-22' }, closed([{ place: 1, name: 'Umar', value: 3 }, { place: 2, name: 'Bilal', value: 1 }])],
-    [{ view: 'defaulters', scope: 'week', day: '2026-12-22' }, late]]);
+  const { router } = open('/community/leaderboard', [[{ view: 'today', scope: 'day' }, now()], [{ view: 'misses', scope: 'week', day: '2026-12-16' }, closed([{ place: 1, name: 'Umar', value: 3 }, { place: 2, name: 'Bilal', value: 1 }])],
+    [{ view: 'defaulters', scope: 'week', day: '2026-12-16' }, late]]);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('tab', { name: 'Misses' }));
   await user.click(screen.getByRole('radio', { name: 'Week' }));
-  await user.click(screen.getByRole('button', { name: 'Yesterday' }));
-  expect(router.state.location.search).toBe('?tab=misses&by=week&day=2026-12-22');
+  await user.click(screen.getByRole('button', { name: 'Last week' }));
+  expect(router.state.location.search).toBe('?tab=misses&by=week&day=2026-12-16');
   await waitFor(() => expect(row('Umar').textContent).toContain('3 days'));
   expect(row('Bilal').textContent).toContain('1 day');
-  expect(screen.getByText('The 7 days to yesterday')).toBeTruthy();
+  expect(screen.getByText('The 7 days to Wed 16 Dec')).toBeTruthy();
   await user.click(screen.getByRole('tab', { name: 'Defaulters' }));
   await waitFor(() => expect(row('Yusuf').textContent).toBe('YUYusuf'));
   expect(screen.queryByRole('radiogroup', { name: 'Period' })).toBeNull();
@@ -142,4 +142,22 @@ it('says which dates it shows', () => {
 it('Community opens it', async () => {
   open('/community', []);
   expect((await screen.findByRole('link', { name: /Leaderboard/ })).getAttribute('href')).toBe('/community/leaderboard');
+});
+
+it('the first tab is Results; a week or a month has its own chips and no day picker', async () => {
+  const { router } = open('/community/leaderboard?by=month', [[{ view: 'today', scope: 'month' }, closed([{ name: 'Aisha', value: 80, me: true }])],
+    [{ view: 'today', scope: 'month', day: '2026-11-30' }, closed([{ name: 'Aisha', value: 70, me: true }])]]);
+  const user = userEvent.setup();
+  expect(await screen.findByRole('tab', { name: 'Results' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'Today' })).toBeNull();
+  const dates = screen.getByRole('group', { name: 'Date' });
+  expect(within(dates).getAllByRole('button').map((b) => b.textContent)).toEqual(['This month', 'Last month']);
+  expect(screen.queryByLabelText('Pick a date')).toBeNull();
+  await user.click(within(dates).getByRole('button', { name: 'Last month' }));
+  expect(router.state.location.search).toBe('?by=month&day=2026-11-30');
+  expect(await screen.findByText('November 2026')).toBeTruthy();
+  await waitFor(() => expect(within(band('70%')).getByText('You')).toBeTruthy());
+  await user.click(screen.getByRole('radio', { name: 'Week' }));
+  expect(within(screen.getByRole('group', { name: 'Date' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['This week', 'Last week']);
+  expect(router.state.location.search).toBe('?by=week');
 });

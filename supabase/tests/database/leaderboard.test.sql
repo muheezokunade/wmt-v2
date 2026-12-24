@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(29);
+select plan(30);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('71000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 set local session_replication_role = replica; -- the rows as they'd stand; their own rules are tested elsewhere
@@ -124,18 +124,20 @@ select is((select board -> 'dots' from got where what = 'day'), 'null'::jsonb, '
 select is((select board -> 'me' from got where what = 'two'), (select board -> 'me' from got where what = 'day'), 'BOARD-5: a short list asks nothing different today');
 select is((select board ->> 'day' from got where what = 'future'), '2026-12-23', 'BOARD-6: a day that hasn''t come is today');
 
--- 2. Closed days: names, the nearest 10%, in bands by name; no finish times, no places.
+-- 2. Closed days: names, in steps of 10% rounded down, in bands by name; no finish times, no places.
 select is((select board -> 'rows' from got where what = 'yesterday'),
   '[{"name": "Aisha", "value": 100, "me": true}, {"value": 30}, {"name": "Bilal", "value": 0}]'::jsonb,
   'BOARD-7: yesterday as it closed: a hidden name has no name, a pardoned or free day isn''t on it, and nobody has a place or a time');
 select is((select board -> 'rows' from got where what = 'week'),
-  '[{"name": "Cala", "value": 90}, {"name": "Aisha", "value": 80, "me": true}, {"value": 30}, {"name": "Bilal", "value": 20}]'::jsonb,
-  'BOARD-8: the week, closed days only, each to the nearest 10% (Aisha''s 79 is 80)');
+  '[{"name": "Cala", "value": 90}, {"name": "Aisha", "value": 70, "me": true}, {"value": 30}, {"name": "Bilal", "value": 20}]'::jsonb,
+  'BOARD-8: the week, closed days only, in steps of 10% rounded down (Aisha''s 78.75 is 70)');
 select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'week'), '2026-12-17 2026-12-22', 'BOARD-9: a week is the 7 days up to the date, and today isn''t closed');
 select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'month'), '2026-12-01 2026-12-22', 'BOARD-10: a month is the date''s own, up to yesterday');
 select is((select board -> 'rows' from got where what = 'month'), (select board -> 'rows' from got where what = 'week'), 'BOARD-11: November isn''t in December');
 select ok((select bool_and(r ->> 'value' in ('0','10','20','30','40','50','60','70','80','90','100')) from got, jsonb_array_elements(board -> 'rows') r where what in ('yesterday', 'week', 'month')),
   'BOARD-12: every closed-day number is a 10');
+select is(array[private.board_step(79), private.board_step(80), private.board_step(89.9), private.board_step(95), private.board_step(100), private.board_step(0)],
+  array[70, 80, 80, 90, 100, 0], 'BOARD-30: steps of 10% round down: 79 is 70, 80 is 80, 95 is 90, and only 100 is 100');
 -- Bands sorted by name: two people level in one band.
 select is((select board -> 'rows' -> 0 from got where what = 'yesterday'), '{"name": "Aisha", "value": 100, "me": true}', 'BOARD-13: my own line is mine');
 

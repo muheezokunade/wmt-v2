@@ -10,7 +10,7 @@ export type BoardRow = {
   place?: number;
   /** Not there: they've hidden their name. */
   name?: string;
-  /** A percentage (closed days, to the nearest 10%), days in a row, or missed days. Not there: Defaulters. */
+  /** A percentage (closed days, in steps of 10%), days in a row, or missed days. Not there: Defaulters. */
   value?: number;
   me?: boolean;
 };

@@ -451,7 +451,7 @@ export function Component() {
           <section className={s.section} aria-labelledby="board-h">
             <h3 id="board-h">The leaderboard</h3>
             <p className={s.help}>
-              Everyone in your group sees your result once a day has closed, to the nearest 10%, and your streak and missed days.
+              Everyone in your group sees your result once a day has closed, in steps of 10%, and your streak and missed days.
               While a day is open, nobody is named.
             </p>
             <Toggle
