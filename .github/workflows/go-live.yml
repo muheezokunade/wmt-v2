@@ -63,7 +63,7 @@ on:
         required: false
         default: ""
       moved_before:
-        description: "move only, needed when families is empty: leave out members moved before this date (YYYY-MM-DD), i.e. the beta families"
+        description: "move only, needed when families is empty: leave out members moved before this date (YYYY-MM-DD). With families named: leaves out anyone of theirs who came over before it"
         required: false
         default: ""
       running_on:
@@ -344,7 +344,7 @@ jobs:
           echo "::endgroup::"
           # A family that has already moved is refused before anything of theirs changes (24 Dec).
           if [[ "$FAMILIES" =~ [A-Za-z] ]]; then
-            already=$(bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -X -qAt -v families="$FAMILIES" -f moved-already.sql)
+            already=$(bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -X -qAt -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -f moved-already.sql)
             bash "$GITHUB_WORKSPACE/scripts/migration/check-moved.sh" "$already" "$AGAIN"
           fi
           echo "::group::2. Accounts for these members (no email sent; counts only)"
