@@ -458,6 +458,54 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(30);
   });
 
+  // TEN-MINUTES (Claude 5, #830, 24 Dec): an iPhone that records with the browser's own recorder writes MP4 in 1-second parts.
+  // A note brought back after a closed tab is those parts end to end, never finished: its moov says 0 (fragmented MP4), or the
+  // moov that a finished file writes last is missing, and the last part may stop in the middle of a box. The Worker can't read a
+  // length from either, so it takes the app's clock when the size fits, as for the 0 above. A note of 10:00 goes through too.
+  describe('an iPhone MP4 cut off part way', () => {
+    const boxOf = (type: string, body: Uint8Array) => {
+      const out = new Uint8Array(8 + body.length);
+      new DataView(out.buffer).setUint32(0, out.length);
+      out.set([...type].map((c) => c.charCodeAt(0)), 4);
+      out.set(body, 8);
+      return out;
+    };
+    const join = (parts: Uint8Array[]) => {
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) { out.set(p, at); at += p.length; }
+      return out;
+    };
+    const ftyp = boxOf('ftyp', new Uint8Array([0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]));
+    const mvhd = (() => { const body = new Uint8Array(100); new DataView(body.buffer).setUint32(12, 1000); return boxOf('mvhd', body); })(); // duration 0
+    // One second at 64 kbit/s, as a moof and an mdat.
+    const second = () => join([boxOf('moof', new Uint8Array(40)), boxOf('mdat', new Uint8Array(8_000))]);
+    const cut = (seconds: number, withMoov: boolean) => {
+      const parts = [ftyp, ...(withMoov ? [boxOf('moov', join([mvhd, boxOf('mvex', new Uint8Array(32))]))] : [])];
+      for (let i = 0; i < seconds; i++) parts.push(second());
+      const whole = join(parts);
+      return whole.slice(0, whole.length - 3_000); // the last part stops inside its mdat
+    };
+
+    it.each([
+      ['fragmented, its moov saying 0', true, 45],
+      ['with no moov at all', false, 45],
+      ['fragmented, the full 10:00', true, 600],
+    ])('%s: taken at the app\'s clock', async (_, withMoov, seconds) => {
+      const body = cut(seconds, withMoov);
+      const response = await handle(uploadRequest('member', { body, seconds: String(seconds), type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(201);
+      expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(seconds);
+    });
+
+    it('but a cut-off file too small for the length the app says is still refused, and the note stays on the phone', async () => {
+      const body = cut(10, true);
+      const response = await handle(uploadRequest('member', { body, seconds: '600', type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'too_small_for_length' });
+    });
+  });
+
   // TEN-MINUTES (Reviewer, #830, 24 Dec): an iPhone records MP4 and may not keep to the bitrate asked for. A full 10:00 at 64 kbit/s
   // (about 4.8 MB) goes through every limit, and so does one at the 128 kbit/s an iPhone may choose (9.6 MB). Its file can run a
   // fraction past the app's 10:00 (the last buffer, the container): up to a second over is 10 minutes, not refused.
