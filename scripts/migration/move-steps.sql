@@ -10,6 +10,26 @@ select format('select migration.run(%L)', email) from scope_old order by email \
 select format('select migration.run_history(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 select format('select migration.run_records(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 \o
+-- NEWCOMER-OLD-EMAIL: joining as a newcomer started free days, so the move didn't count the month they had paid for in the old
+-- app, and they'd be asked to pay again. That month counts, as it does for everyone else who moves.
+with paid as (
+  select o.uid, max(m.month_start) as latest from own_v2 o
+    join migration.old_membership_payments m on m.user_id = o.old_id and m.confirmed and m.confirmed_at is not null
+   group by o.uid),
+counted as (
+  update public.subscriptions s
+     set status = 'active', trial_ends_at = null, current_period_start = p.latest, current_period_end = p.latest + interval '1 month',
+         next_charge_at = p.latest + interval '1 month'
+    from paid p
+   where s.user_id = p.uid and s.space_id = (select id from public.spaces where slug = 'wmt') and s.status = 'trialing'
+     and p.latest + interval '1 month' > greatest(private.rules_now(), (:'cutover')::date)
+  returning s.space_id, s.id, s.current_period_end),
+logged as (
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  select space_id, null, 'subscription.paid_in_old_app', 'subscriptions', id, jsonb_build_object('paid_until', current_period_end, 'was', 'free days')
+    from counted returning 1)
+select count(*) as paid_months_counted from logged \gset
+\echo 'Free days replaced by the month they paid for in the old app (count):' :paid_months_counted
 -- DAY-30 (a) (Muheez's yes, 22 Dec): in the run that moves everyone on the night of 29 Dec (moved_before given, cutover
 -- 30 Dec), 30 Dec is a leave day WMT gives, since they first hear about v2 that morning. It uses none of their own
 -- leave. Only that run: never the beta families (not in scope_old) and not the 1 Jan run (another cutover).
