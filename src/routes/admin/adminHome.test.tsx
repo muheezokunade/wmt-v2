@@ -72,6 +72,29 @@ describe('UX-ADMIN: the admin home', () => {
     expect(within(screen.getByRole('region', { name: 'Community' })).getByRole('link', { name: /Events/ }).getAttribute('href')).toBe('/admin/events');
   });
 
+  // ADMIN-WAITING (Muheez, 24 Dec): the same count as the 9pm notice. Who can be paired now is the number; a pause and nobody to pair
+  // with are said apart, and the row opens Members on "No buddy".
+  it('ADMIN-WAITING: members with no buddy, with who isn\'t counted said apart', async () => {
+    open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null, noFamily: 1, noBuddy: 2, noBuddyPaused: 1, noBuddyAlone: 1 });
+    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    const row = within(needs).getByRole('link', { name: /Members with no buddy/ });
+    expect(row.textContent).toContain('2');
+    expect(row.textContent).toContain('Not counted: 1 on a pause and 1 with nobody to pair with');
+    expect(row.getAttribute('href')).toBe('/admin/members?show=unpaired');
+    expect(within(needs).getByRole('link', { name: /Members with no family/ }).textContent).toContain('1');
+  });
+
+  it('ADMIN-WAITING: not there at zero, and a count that couldn\'t be read isn\'t "nothing waiting"', async () => {
+    const calm = { reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null, noFamily: 0, noBuddy: 0, noBuddyPaused: 3, noBuddyAlone: 0 };
+    expect(needsYou(calm, ADMIN).complete).toBe(true);
+    expect(needsYou(calm, ADMIN).rows.find((r) => r.label === 'Members with no buddy')).toEqual({
+      to: '/admin/members?show=unpaired', label: 'Members with no buddy', count: 0, subline: 'Not counted: 3 on a pause' });
+    expect(needsYou({ ...calm, noBuddy: null }, ADMIN).complete).toBe(false);
+    open(calm);
+    expect(await screen.findByText(/Nothing is waiting for you here/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Members with no buddy/ })).toBeNull();
+  });
+
   it('LAUNCH-EVENING: a reported post comes first, and people with no family are counted', async () => {
     const m = (id: string, more = {}) => ({ user_id: id, membership_status: 'active', status: 'on_track', role: 'member', family_id: null, buddy_id: null, ...more });
     const counts = { reports: 1, missed: 2, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
