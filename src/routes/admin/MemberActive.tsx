@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ScreenSkeleton, Sheet } from '../../components/ui';
 import type { AdminMember } from '../../lib/adminMembers';
+import { familyName } from '../../lib/families';
 import { MIN_DEACTIVATE_REASON, deactivateMember, deactivateMessage, deactivationKey, reactivateMember, useDeactivation } from '../../lib/deactivate';
 import s from './Admin.module.css';
 
@@ -48,7 +49,7 @@ export function DeactivateMember({ member: m, spaceId, onChanged }: { member: Ad
           <ul className={s.effects}>
             <li>Days stop counting now. Nothing is missed, nothing new is owed and the streak is kept.</li>
             {fee && <li>Nothing is charged while {name} is away. Paid or trial days left are kept for the return.</li>}
-            {m.family_name && <li>{name} leaves {m.family_name}{m.buddy_name ? `, and ${m.buddy_name} is told only that their pair has ended` : ''}.</li>}
+            {m.family_name && <li>{name} leaves {familyName(m.family_name)}{m.buddy_name ? `, and ${m.buddy_name} is told only that their pair has ended` : ''}.</li>}
             <li>Anything already owed stays as it is, and isn&apos;t chased.</li>
             <li>In the app, {name} sees only that the membership is inactive and how to contact WMT. No messages are sent.</li>
           </ul>
@@ -113,10 +114,10 @@ export function ReactivateMember({ member: m, spaceId, families, allowed, onChan
           {old && room && (
             <label className={s.check}>
               <input type="checkbox" checked={toFamily} onChange={(e) => setToFamily(e.target.checked)} />
-              <span>Back into {old.name} ({old.members.length} of 10)</span>
+              <span>Back into {familyName(old.name)} ({old.members.length} of 10)</span>
             </label>
           )}
-          {old && !room && <p className={s.itemLine}>{old.name}, the old family, is full now.</p>}
+          {old && !room && <p className={s.itemLine}>{familyName(old.name)}, the old family, is full now.</p>}
           {!(old && room && toFamily) && <p className={s.itemLine}>{name} comes back with no family. Add them to one from Move family.</p>}
           {old && room && toFamily && <p className={s.itemLine}>The old buddy pair doesn&apos;t come back by itself. Pair {name} again here once the family has started.</p>}
           <div className={s.sheetFoot} data-foot>

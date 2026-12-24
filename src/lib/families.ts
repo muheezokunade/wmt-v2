@@ -13,13 +13,17 @@ export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support'
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
 /** "Amina" -> "AM"; no name yet -> "?" */
-/** "Ihsan family", but "Test family" stays as it is (no "Test family family"). */
+/** The old app says "Family Falah" (families move with that name): "Falah". Every other name is as it was. "Family 1", "Family A" and "Family of Ihsan" have nothing to turn round. */
+export const familyName = (name: string): string => name.trim().replace(/^family\s+(?!of\b)(?=[^\s\d]{2})/i, '');
+
+/** "Ihsan family", but "Test family" stays as it is (no "Test family family"), and "Family Falah" is "Falah family". */
 export function familyTitle(name: string): string {
-  return /\bfamily$/i.test(name.trim()) ? name.trim() : `${name.trim()} family`;
+  const it = familyName(name);
+  return /\bfamily$|^family\s/i.test(it) ? it : `${it} family`;
 }
 
-/** "Ihsan", from "Ihsan" or "Ihsan family": where the word "family" is already beside it. */
-export const familyShortName = (name: string): string => name.trim().replace(/\s+family$/i, '') || name.trim();
+/** "Ihsan", from "Ihsan", "Ihsan family" or "Family Ihsan": where the word "family" is already beside it. */
+export const familyShortName = (name: string): string => familyName(name).replace(/\s+family$/i, '') || name.trim();
 
 export function initials(name: string | null): string {
   const clean = (name ?? '').trim();
@@ -57,7 +61,8 @@ async function loadFamilies(spaceId: string, onlyIds?: string[]): Promise<Family
   if (mErr) throw mErr;
   if (pErr) throw pErr;
   const byId = await loadPeople((members ?? []).map((m) => m.user_id as string));
-  return fams.map((f) => ({
+  // In the order they read: "Family Falah" is under F for Falah.
+  return fams.sort((a, b) => familyShortName(a.name as string).localeCompare(familyShortName(b.name as string))).map((f) => ({
     id: f.id as string,
     name: f.name as string,
     members: (members ?? [])
