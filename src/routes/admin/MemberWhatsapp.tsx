@@ -23,12 +23,14 @@ export function MemberWhatsapp({ spaceId, userId, name, owner }: { spaceId: stri
 
   if (shown) {
     return (
-      <div className={s.detailLine} role="status">
-        {shown.whatsapp
-          ? <>WhatsApp: <a className={s.link} href={`https://wa.me/${shown.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{shown.whatsapp}</a></>
-          : `${name} hasn’t added a WhatsApp number.`}
+      <div role="status">
+        <p className={s.detailLine}>
+          {shown.whatsapp
+            ? <>WhatsApp: <a className={s.link} href={`https://wa.me/${shown.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{shown.whatsapp}</a></>
+            : `${name} hasn’t added a WhatsApp number.`}
+        </p>
         {!owner && shown.leftToday !== null && (
-          <span className={s.itemLine}> The owner can see that you looked. {shown.leftToday === 1 ? '1 more number' : `${shown.leftToday} more numbers`} today.</span>
+          <p className={s.detailLine} style={{ marginTop: 4, fontSize: '0.8125rem' }}>The owner can see that you looked. {shown.leftToday === 1 ? '1 more number' : `${shown.leftToday} more numbers`} today.</p>
         )}
       </div>
     );

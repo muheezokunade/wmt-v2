@@ -47,7 +47,8 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   const admin: AdminPauseRequest[] = none ? [] : [
     {
       id: 'p1', status: 'waiting', start_day: tomorrow, end_day: addDays(today, 7), effective_from: null, all_actions: true,
-      reason: 'My mother is in hospital in Ibadan and I am with her this week.', note: null, photo_file_id: null,
+      // OWNER-ONLY: a photo came with it, which an admin can't open.
+      reason: 'My mother is in hospital in Ibadan and I am with her this week.', note: null, photo_file_id: null, has_photo: true,
       created_at: new Date().toISOString(), decided_at: null, by_admin: false,
       member: { id: 'u1', first_name: 'Halimah', time_zone: 'Africa/Lagos' }, family: 'Al-Noor', actions: [],
       history: { pauses: [], partial_pauses: 0, leave_days: 1, pardons: 0, missed_days: 1 },

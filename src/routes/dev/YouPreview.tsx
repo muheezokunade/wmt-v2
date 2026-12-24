@@ -25,6 +25,7 @@ import { seedMemberDays } from './missedDaySample';
 import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
+import { setSampleNumber } from '../../lib/memberWhatsapp';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -176,7 +177,10 @@ export function YouPreview() {
       subscription_status: 'active', trial_ends_at: null, current_period_end: ahead(11) + 'T09:00:00Z', grace_ends_at: null,
       pardon_reviewer: false, status: 'on_track', ...extra,
     });
-    qc.setQueryData(['admin-members', SPACE.id], [
+    // OWNER-ONLY (800000): as the database gives an admin, no emails and no membership dates (?admin).
+    const asAdmin = (rows: Array<Record<string, unknown>>) => params.has('admin')
+      ? rows.map((r) => ({ ...r, email: null, trial_ends_at: null, current_period_end: null, grace_ends_at: null })) : rows;
+    qc.setQueryData(['admin-members', SPACE.id], asAdmin([
       member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
       member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
       member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
@@ -187,7 +191,9 @@ export function YouPreview() {
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
-    ]);
+    ]));
+    // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
+    setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
     for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {

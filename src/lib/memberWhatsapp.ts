@@ -8,7 +8,12 @@ import { supabase } from './supabase';
 export type ShownNumber = { whatsapp: string | null; leftToday: number | null };
 export const WHATSAPP_LOOKS_A_DAY = 20;
 
+/** The samples (/dev) have no database: they set a made-up number here. */
+let sample: ShownNumber | null = null;
+export const setSampleNumber = (n: ShownNumber | null) => { sample = n; };
+
 export async function showMemberWhatsapp(spaceId: string, userId: string): Promise<ShownNumber> {
+  if (sample) return sample;
   const { data, error } = await supabase().rpc('member_whatsapp', { p_space: spaceId, p_user: userId });
   if (error) throw new Error(error.message);
   const row = (data ?? {}) as { whatsapp?: string | null; left_today?: number | null };
