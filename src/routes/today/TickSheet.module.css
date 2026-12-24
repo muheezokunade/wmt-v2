@@ -4,9 +4,14 @@
   background: rgb(23 26 32 / 0.4);
 }
 .sheet {
-  width: min(560px, 100%); box-sizing: border-box; padding: 10px var(--page-x) calc(20px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, 100%); box-sizing: border-box;
+  padding: 10px max(var(--page-x), env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(var(--page-x), env(safe-area-inset-left, 0px));
   background: var(--surface); color: var(--ink); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgb(23 26 32 / 0.12);
+  /* SIDEWAYS: never taller than the screen; the words scroll if they must, and the two buttons stay in reach. */
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top, 0px))); display: flex; flex-direction: column;
 }
+.sheet > .text { min-height: 0; overflow-y: auto; }
+.sheet > .actions { flex: none; }
 .handle { display: block; width: 36px; height: 4px; margin: 0 auto 14px; border-radius: var(--radius-pill); background: var(--line); }
 .title { margin: 0; font-size: var(--fs-subtitle); line-height: 1.625rem; font-weight: 700; }
 .text { margin: 8px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
@@ -23,3 +28,9 @@
 }
 /* In Dusk the page behind is as dark as the sheet, so the sheet draws its own edge. */
 :global(html[data-look="dusk"]) .sheet { box-shadow: 0 0 0 1px var(--look-glass-line); }
+
+/* SIDEWAYS: a phone on its side has little height, so the two buttons sit side by side. */
+@media (orientation: landscape) and (max-height: 30em) {
+  .handle { margin-bottom: 8px; }
+  .actions { margin-top: 12px; grid-template-columns: 1fr 1fr; }
+}

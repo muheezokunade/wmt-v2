@@ -310,7 +310,8 @@ export function TodayPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+          {/* SIDEWAYS: the app's column keeps clear of a notch on a phone on its side, as AppShell's does. */}
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto', paddingInline: 'env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px)' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

@@ -6,6 +6,9 @@
   max-width: 600px;
   margin: 0 auto;
   background: var(--surface);
+  /* SIDEWAYS (Reviewer, 24 Dec): on a phone on its side, nothing goes under the notch or the rounded corners. 0 upright
+     and on a computer, so nothing changes there. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 @media (min-width: 640px) {
   .shell {
