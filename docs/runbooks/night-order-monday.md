@@ -49,6 +49,8 @@ As Friday's table, with `c5-monday` in place of `c4-friday`:
 
 **23:15:** the first night's jobs run, as Friday's step 4. Nothing in them changes with OWNER-ONLY.
 
+**After the checks:** Actions → **Address check** → `before` (#853). It notes the email and signing records as they are tonight, after Saturday's Brevo records, for the `after` run at 07:00. It must be green.
+
 ## If a step fails
 
 - **Step 1 fails with anything but `P0001`:** `800000` goes in whole or not at all, so nothing of it was applied. Stop, and post the error on #830 without any member's name.
