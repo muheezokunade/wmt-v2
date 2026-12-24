@@ -32,6 +32,7 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 - Name: `supabase/migrations/YYYYMMDDHHMMSS_<name>.sql`. Staging refuses any migration **older than the newest one already on main**.
 - **Before labelling ready**: run `git fetch origin && git ls-tree --name-only origin/main supabase/migrations/ | tail -1`, and rename yours so it's **later**. Update from `main` and re-run the tests.
 - Never edit a migration that's already on main; add a new one.
+- **It runs while members use the app.** `npm run check:busy` fails when one changes a column's type, or several busy tables, in a way that breaks their requests: [the lines to copy](docs/engineering/busy-tables.md).
 - **What a function does now:** read it on the [`db-functions`](https://github.com/muheezokunade/wmt-v2/tree/db-functions) branch, one file per function. Migrations often patch a function in place, so the newest migration that names it may not hold all of it. On a PR, the **Database functions** check's summary shows each function before and after.
 - Functions: `security definer`, `set search_path = ''`, check the caller (`private.current_user_id()`, `private.require_admin`), and `revoke ... from public, anon`.
 

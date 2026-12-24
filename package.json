@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "brand": "node scripts/build-brand.mjs",
-    "check:auth": "node scripts/check-auth-boundary.mjs"
+    "check:auth": "node scripts/check-auth-boundary.mjs",
+    "check:busy": "node scripts/check-busy-tables.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
