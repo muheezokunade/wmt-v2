@@ -56,14 +56,14 @@ export function useMissedQueue(spaceId: string) {
       const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
       const files = [...new Set(rows.map((r) => r.file_id).filter((f): f is string => Boolean(f)))];
       const members = [...new Set(rows.map((r) => r.member_id))];
-      const firstDay = rows.reduce((first, r) => (r.day < first ? r.day : first), rows[0]?.day ?? '');
+      const days = [...new Set(rows.map((r) => r.day))];
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
       const [byId, fileRows, results, blocked] = await Promise.all([
         peopleOrNone(people),
         inParts(files, (ids) => db.from('files').select('id, duration_seconds, mime').in('id', ids)),
-        // Only the days on the list: a member who moved from the old app brings months of days.
+        // Only the days on the list: one item left open for weeks mustn't bring every day since, and a member who moved has months of them.
         inParts(members, (ids) => everyRow((from, to) => db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId)
-          .in('user_id', ids).gte('day', firstDay).order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
+          .in('user_id', ids).in('day', days).order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
         everyRow<{ user_id: string }>((from, to) => db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since)
           .order('user_id').order('day').range(from, to)).catch(() => []),
       ]);
