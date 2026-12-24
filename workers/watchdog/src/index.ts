@@ -104,7 +104,7 @@ async function ask(env: WatchdogEnv, at: number): Promise<Array<{ job: string; s
  */
 export const DAILY_EMAILS = 300;
 export const CODES_WARN = 210;
-export const CODES_PROBLEM = `sign-in emails are nearly used up (${CODES_WARN} or more people sent a code in 24 hours, of about ${DAILY_EMAILS} emails a day)`;
+export const CODES_PROBLEM = `sign-in emails are nearly used up (${CODES_WARN} or more people sent a code in 24 hours, of about ${DAILY_EMAILS} emails a day); ask newcomers to tap Continue with Google, which needs no email`;
 
 /** Quiet when it can't be read (an older database without the count): the job check already says if the database is down. */
 async function codesProblem(env: WatchdogEnv): Promise<string[]> {

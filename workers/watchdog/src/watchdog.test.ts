@@ -50,6 +50,9 @@ describe('EMAIL-LIMIT: the sign-in emails', () => {
     codes = () => Response.json(CODES_WARN + 9);
     await expect(run()).rejects.toThrow(`wmt-close-due-days is late; ${CODES_PROBLEM}`);
   });
+  it('EMAIL-LIMIT: the alert says what to do: newcomers use Continue with Google, which needs no email', () => {
+    expect(CODES_PROBLEM).toContain('ask newcomers to tap Continue with Google, which needs no email');
+  });
 });
 
 describe('AUD-05: the watchdog', () => {
