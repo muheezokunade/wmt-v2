@@ -5,7 +5,8 @@ run-name: Address check (${{ inputs.mode }})
 # outside, started by hand: Actions > Address check > Run workflow. It only reads: it never signs in, sends a form or saves
 # anything, and it prints "same" or "changed" for DNS records, never a value.
 #   before: the main address still opens the old app; app.wemovetomorrow.com and wmt-v2.pages.dev open as now. It notes the
-#           email and verification records' fingerprints (no values) for the after run.
+#           email and verification records' fingerprints (no values) for the after run. With new_nameservers (part C0), it
+#           also opens the old site at the addresses the new zone gives, before the nameservers change.
 #   after:  wemovetomorrow.com and www open our pages, every other address goes across to app., Join lands on app.'s Join
 #           page, the certificate is valid, and the email records are the same as in the last before run.
 
@@ -17,6 +18,11 @@ on:
         type: choice
         options: [before, after]
         default: before
+      new_nameservers:
+        description: "before only, until the nameservers change (C7): the new zone's two Cloudflare nameservers, with a space between"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -53,6 +59,8 @@ jobs:
       - name: Check (${{ inputs.mode }})
         # shell: bash adds pipefail, so a wrong line fails the run through tee (a06-usage.yml does the same).
         shell: bash
+        env:
+          ADDRESS_CHECK_NEW_NS: ${{ inputs.new_nameservers }}
         run: node scripts/go-live/address-check.mjs "${{ inputs.mode }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the fingerprints (no values)
         if: inputs.mode == 'before' && success()

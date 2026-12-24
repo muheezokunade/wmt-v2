@@ -1,11 +1,15 @@
 // ADDRESS-CHECK (Reviewer, #830, 24 Dec): the morning of 29 December's test list (docs/runbooks/main-address.md, part F), from
 // outside, in a browser that keeps nothing. It only reads: it never signs in, sends a form or saves anything anywhere.
 //   node scripts/go-live/address-check.mjs before   the main address still opens the old app; app. and wmt-v2.pages.dev as now
+//     With ADDRESS_CHECK_NEW_NS="a.ns.cloudflare.com b.ns.cloudflare.com" (the new zone's two nameservers, part C0), it also
+//     checks the old site opens, with a valid certificate, at the addresses those nameservers give for @ and www, before the
+//     nameservers change (C7). It prints pass or fail, never an address.
 //   node scripts/go-live/address-check.mjs after    wemovetomorrow.com and www open our pages; everything else goes across to app.
 // Email and DNS records are compared as fingerprints only: it prints "same" or "changed", never a value. `before` writes them to
 // address-check-dns.json; `after` compares with that file when it's there (the workflow brings the last `before` run's).
 // Exit 1 when anything is wrong. Each line says what was opened, where it ended, and what was expected.
 import { createHash } from 'node:crypto';
+import { promises as dnsp } from 'node:dns';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import tls from 'node:tls';
 import { chromium } from '@playwright/test';
@@ -74,25 +78,62 @@ async function dns() {
 }
 
 // --- The certificate on the main address and www --------------------------------------------------------------------------
-function certificate(host) {
+/** Internet addresses never reach the output, not even in an error message. */
+const noAddress = (text) => String(text).replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '(an address)').replace(/\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\b/gi, '(an address)');
+/** The certificate `host` gets, asking `at` (an address) when given, else wherever `host` leads. */
+function certificate(host, at = host) {
   return new Promise((resolve) => {
-    const socket = tls.connect({ host, port: 443, servername: host, timeout: 15000 }, () => {
+    const socket = tls.connect({ host: at, port: 443, servername: host, timeout: 15000 }, () => {
       const cert = socket.getPeerCertificate();
       const ok = socket.authorized && new Date(cert.valid_to) > new Date(Date.now() + 7 * 86400000);
       resolve([ok, socket.authorized ? `valid until ${new Date(cert.valid_to).toISOString().slice(0, 10)}` : String(socket.authorizationError)]);
       socket.end();
     });
-    socket.on('error', (error) => resolve([false, error.message]));
+    socket.on('error', (error) => resolve([false, noAddress(error.message)]));
     socket.on('timeout', () => { socket.destroy(); resolve([false, 'no answer']); });
   });
+}
+
+// --- Before the nameservers change (C7): the old site, at the addresses the new zone gives ----------------------------------
+const NEW_NS = (process.env.ADDRESS_CHECK_NEW_NS ?? '').split(/[\s,]+/).filter(Boolean);
+async function throughNewNameservers() {
+  const what = 'the old site through the new nameservers';
+  if (LOCAL) return;
+  if (!NEW_NS.length) { console.log(`note   ${what}: not asked (give the new zone's two nameservers to check it)`); return; }
+  if (!NEW_NS.every((ns) => /^[a-z0-9-]+\.ns\.cloudflare\.com$/i.test(ns))) { say(false, what, 'each nameserver must be a name ending in .ns.cloudflare.com'); return; }
+  const where = {};
+  try {
+    const servers = (await Promise.all(NEW_NS.map((ns) => dnsp.resolve4(ns)))).flat();
+    const asked = new dnsp.Resolver({ timeout: 5000, tries: 2 });
+    asked.setServers(servers);
+    // @ is an A record in the new zone; www a CNAME to the old site's Netlify name, which leads on to its addresses.
+    where['wemovetomorrow.com'] = (await asked.resolve4('wemovetomorrow.com'))[0];
+    const www = await asked.resolveCname('www.wemovetomorrow.com').catch(() => []);
+    where['www.wemovetomorrow.com'] = www.length ? (await dnsp.resolve4(www[0]))[0] : (await asked.resolve4('www.wemovetomorrow.com'))[0];
+  } catch (error) {
+    say(false, what, `the new nameservers didn't answer for @ and www (${noAddress(error.code ?? error.message)})`);
+    return;
+  }
+  const mapped = await chromium.launch({ args: [`--host-resolver-rules=${Object.entries(where).map(([host, ip]) => `MAP ${host} ${ip}`).join(', ')}`] });
+  try {
+    for (const [host, ip] of Object.entries(where)) {
+      const [ok, detail] = await certificate(host, ip);
+      say(ok, `certificate for ${host}, at the address the new nameservers give`, detail);
+      const r = await open(`https://${host}/`, mapped);
+      say(!r.error && r.status < 400 && !r.ours, `https://${host}/ opens the old app at the address the new nameservers give`,
+        r.error ? noAddress(r.error) : r.ours ? 'it opens ours' : `status ${r.status}`);
+    }
+  } finally {
+    await mapped.close();
+  }
 }
 
 // --- Pages, in a browser that keeps nothing --------------------------------------------------------------------------------
 const browser = await chromium.launch(LOCAL ? { args: [`--host-resolver-rules=${['wemovetomorrow.com', 'www.wemovetomorrow.com', 'app.wemovetomorrow.com']
   .map((host) => `MAP ${host} ${LOCAL}`).join(', ')}`, '--no-proxy-server'] } : {});
 /** Opens `url` in a fresh private context, follows every redirect and our own sending across, and says where it ended. */
-async function open(url) {
-  const context = await browser.newContext({ serviceWorkers: 'block', ignoreHTTPSErrors: Boolean(LOCAL) });
+async function open(url, using = browser) {
+  const context = await using.newContext({ serviceWorkers: 'block', ignoreHTTPSErrors: Boolean(LOCAL) });
   const page = await context.newPage();
   const visited = [];
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) visited.push(frame.url()); });
@@ -123,6 +164,7 @@ if (mode === 'before') {
   await opensOurs(APP + '/');
   await opensOurs(APP + '/signin');
   await opensOurs(PAGES + '/');
+  await throughNewNameservers();
 } else {
   for (const host of LOCAL ? [] : ['wemovetomorrow.com', 'www.wemovetomorrow.com']) {
     const [ok, detail] = await certificate(host);
