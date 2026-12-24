@@ -17,7 +17,7 @@ This order was tried on 24 December on a throwaway database with 72 made-up memb
 | 28 Dec | Muheez agrees the message below, word for word | Muheez |
 | Before midday on the 30th | The "Your membership is due tomorrow" notice names the right day (`720000`). It goes to everyone due on 1 January, from about 12:45 on the 30th | Claude 1, Reviewer |
 | 29 Dec, all day | Nothing new is merged to `main`. `main` and production are the same version, with 0 updates to apply | Everyone |
-| 29 Dec, afternoon | **The rehearsal.** Actions → **Migration dry run**, families `Falah, Himmah, Sabr, Azm`, **then_rest** and **running_only** ticked, running_date `2026-12-29`. Green, and the last table, "MG-02 checks", says ok on every row. **Write down the number after "then everyone else (29 Dec)":** that's how many move tonight | Reviewer |
+| 29 Dec, afternoon | **The rehearsal.** Actions → **Migration dry run**, families `Falah, Himmah, Sabr, Azm, Barakah, Ihsan` (the last two only once they've moved, planned for the night of the 24th), **then_rest** and **running_only** ticked, running_date `2026-12-29`. Green, and the last table, "MG-02 checks", says ok on every row. **Write down the number after "then everyone else (29 Dec)":** that's how many move tonight | Reviewer |
 | The same | If `payment_not_confirmed` isn't 0, an admin confirms those payments in the old app before 22:30, then the rehearsal is run again. Muheez looks at who is left out but ticked in the last 14 days | Muheez, an admin |
 | By 21:30 | **Muheez's yes on the board:** the move, the buddies, and closing the old accounts | Muheez |
 

@@ -16,6 +16,7 @@ Every step can be run twice safely, but run step 1 again only as "If a step fail
 | In the day | **Production readiness (read-only)** once, and keep its list, so a ❌ tonight can be told from an old one | Reviewer |
 | 21:30 | **Go or no go** | Reviewer, with Muheez's yes |
 | After the go | `c4-launch` merged into `main` (one squashed PR, no URGENT in its title). It's built but held for the night (RELEASE-SAFETY), so members see nothing yet. Post the merge commit on #830. **From here until step 1 has run, no urgent fix can go out:** `main` has updates production lacks, so every release stops at the database-first check | Reviewer |
+| Before 22:30 | **Only if Muheez says yes to the day off:** Go live → `oneoff`, script `2026-12-24-day-off-moved-23-dec.sql`. It gives the 24th off to those moved last night who haven't ticked anything today. Its numbers are how many moved (at most 10) and how many got the day. **After 23:00 it does nothing** | Reviewer |
 | By 22:30 | **`main` is green:** "Type check, lint, test, build" passed on the merge commit (about 4 minutes). The app isn't released without it | Reviewer |
 | 22:30 | **Backup:** Backups → `backup`, `production`. Green, and its summary shows tonight's time | Reviewer |
 | 22:45 | **Go live → `check`.** Expect: the number of updates still to apply is the number in the practice run, and the first one is the same (it prints the first five only); sign-in health OK; `wmt-payments-production`, `wmt-watchdog-production` and `wmt-registration-production` in the list of Workers | Reviewer |
@@ -82,6 +83,21 @@ The scheduled runs (23:10, 23:40 and 00:10, though GitHub has started them as la
   - "Watchdog status page" ✅ means every scheduled job is on time, the first night's included.
   - Any ❌ that wasn't in the day's list: see "If a step fails".
 - The Reviewer posts **"live"** on #830, with the commit and the time. Builders can push again.
+
+### 7. Barakah and Ihsan move, after "live" (Muheez, 24 Dec)
+
+Only when step 6 is done and nothing in it is a new ❌. If tonight's version isn't live, this doesn't run.
+
+1. **A fresh backup:** Backups → `backup`, `production`. Wait for green: the 22:30 one is from before the updates.
+2. **Go live → `move`:** families `Barakah, Ihsan`, cutover `2026-12-25`, and every other box empty. No email goes to anyone. Last night's ten took just over a minute.
+   - **Not across 04:30.** The account deletion job runs then (migration-switch.md).
+3. **Check:** green, and the last table, "MG-02 checks", says ok on every row. The numbers match the day's practice (20 members). If they don't, nobody is told and we fix forward.
+4. **Only if Muheez says yes to the day off:** Go live → `oneoff`, script `2026-12-24-day-off-moved-24-dec.sql`. It prints three numbers: the days given for the 24th that now use none of their own leave, how many moved tonight, and how many of them got the 25th off.
+   - **Without it, Friday counts.** Anyone who hasn't opened the app by 11pm that day loses the streak they brought over, and owes a voice note, a note to their buddy and a donation. It can still run on Friday until 23:00. It skips anyone who has ticked by then.
+5. **Buddies:** Admin → Members → **No buddy**, for these two families.
+6. **In the morning, Muheez tells them,** with the link. From the day after their day off, their day counts whether or not they've opened the app.
+
+Their old accounts stay open until somebody closes them (migration-switch.md, step 6, with that night's times in `close-old-list.sql`). Until then, what they tick there isn't brought over, and **neither family is named in a move again**: go-live refuses it, because it would copy the old app's streaks over theirs.
 
 ## If a step fails
 
