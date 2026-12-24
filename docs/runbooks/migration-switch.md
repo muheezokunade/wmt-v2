@@ -95,7 +95,7 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
    - No email is sent. Accounts that already exist are kept and linked.
 5. **Compare** with that afternoon's rehearsal. Read `migration.issues` by kind. If the totals don't match, **nobody is told and we fix forward**. There is no overnight restore: a backup restores by hand into a new Supabase project (`backups.md`), and would lose what the beta families did since 22:40. The old app isn't frozen, so members carry on there meanwhile. v2 counts the moved members' days from the cutover, so if the message slips past 30 December, those days must be made not to count before anyone signs in.
    - **How to read it:** the run compares by itself, and its last table, "MG-02 checks", decides: every row MUST say ok. The tables above it include the families who moved earlier, so some of their totals differ.
-6. **Close the moved members' old accounts** (Muheez, 22 Dec), only if step 5 matched.
+6. **Close the moved members' old accounts** (Muheez, 22 Dec), only if step 5 matched, and **in the morning, just before the message** (Reviewer, 24 Dec).
 7. **Buddies** (Go live → `buddies`), then pair by hand whoever is left. **Media** (step 7 above) has no script yet, so it comes later.
 8. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
 

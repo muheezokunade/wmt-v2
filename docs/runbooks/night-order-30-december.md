@@ -53,13 +53,10 @@ No email goes to anyone. Azm's ten took just over a minute, so expect two to fiv
 2. If they're right: the same with `apply` ticked. This one MUST be green.
 3. **Admin → Members → No buddy:** an admin pairs whoever is left by hand, Brother with Brother and Sister with Sister. Members who had no family in the old app have neither a family nor a buddy, so give them a family first. This can wait until the morning.
 
-### 4. Close their old accounts, only after step 2's check passes
-So nobody ticks in two places. The steps, and how to undo one member, are in [migration-switch.md](migration-switch.md#closing-their-old-accounts-muheez-said-yes-on-22-dec): one query on v2, one on the old app.
+### 4. Say so on the board
+"Moved: N. Checks ok. Buddies: N pairs, N left by hand." Numbers only.
 
-**Check:** `closed` equals `members`.
-
-### 5. Say so on the board
-"Moved: N. Checks ok. Buddies: N pairs, N left by hand. Old accounts closed: N." Numbers only.
+**The old accounts stay open tonight.** Closed now, anyone opening the old app for Fajr would see "Cohort Access Paused" before they've heard why. The 30th is a day off for them, so nothing they tick there overnight matters.
 
 **No move starts between 04:15 and 04:45,** when the account deletions run. The move works the same after midnight, with the same dates.
 
@@ -70,7 +67,8 @@ So nobody ticks in two places. The steps, and how to undo one member, are in [mi
 | When | What | Who |
 | --- | --- | --- |
 | 07:30 | Someone who moved signs in with their old email, with Muheez's say, and sees their goals, streak and coins. **Go or no go for the message** | Reviewer, Muheez |
-| By 08:00 | **The message goes out.** Early matters: sign-in codes share one daily allowance with the evening's newcomers | Muheez |
+| 07:45 | **Close their old accounts,** so nobody ticks in two places. Only after the go. One query on v2, one on the old app: the steps, and how to undo one member, are in [migration-switch.md](migration-switch.md#closing-their-old-accounts-muheez-said-yes-on-22-dec). **Check:** `closed` equals `members` | Reviewer |
+| By 08:00, straight after | **The message goes out.** Early matters: sign-in codes share one daily allowance with the evening's newcomers | Muheez |
 | Through the day | **Admin → Needs you** and the sign-in code count. An email warns Muheez at 70 codes (210 with Brevo) | Admins |
 | 19:30 | Muheez signs in and passes the second sign-in step. The Reviewer opens the Join page in a private window: it says sign-ups open on 30 December | Muheez, Reviewer |
 | **20:00** | **Admin → Open or close sign-ups → Open sign-ups**, and confirm. A Join page someone is waiting on opens by itself within 20 seconds | Muheez |
@@ -100,11 +98,11 @@ So nobody ticks in two places. The steps, and how to undo one member, are in [mi
 | The backup, or `check` | Nothing | Run it again once. **No green backup, no move** | Reviewer |
 | The move refuses to start | Nothing | It names the box that's wrong. "Have moved already" means a family is in the box: empty it | Reviewer |
 | The move stops halfway | Nothing. Members don't know yet, and the old app still works | Run it again with the same values. It carries on from where it stopped, and nothing is doubled | Reviewer |
-| It stops twice at the same place | Nothing | Stop. The full error is encrypted for the Reviewer. **Don't close any old account, and don't send the message** | Reviewer, with Claude 9 |
+| It stops twice at the same place | Nothing | Stop. The full error is encrypted for the Reviewer. **Don't send the message or close any old account** | Reviewer, with Claude 9 |
 | A row in "MG-02 checks" says NOT OK | Nothing | The same: no closing, no message. Fix forward and run the move again. There's no restore: it would lose what everyone in v2 has done since 22:40 | Reviewer, with Claude 9 |
 | Buddies | Nothing | Leave it. An admin pairs by hand in the morning. It doesn't hold the message | Admins |
-| `closed` isn't `members` | Someone may still be able to tick in the old app | Run both parts again: the list shows only accounts still open in the last export, and closing twice does no harm | Reviewer |
-| **Not right by 08:00 on the 30th** | Nothing new. If their old accounts were closed, "Cohort Access Paused" | **The message waits.** Muheez says whether it goes in the evening or the next day. Reopen the old accounts if they were closed. The 30th is already a day off, but **the 31st counts**, so if the message slips past the 30th, the Reviewer decides about that day before anyone signs in | Muheez, Reviewer |
+| `closed` isn't `members` | Someone may still be able to tick in the old app | Send the message anyway. Run both parts again: the list shows only accounts still open in the last export, and closing twice does no harm | Reviewer |
+| **Not right by 08:00 on the 30th** | Nothing. The old app still works for them | **The message waits, and so does closing the old accounts.** Muheez says whether it goes in the evening or the next day. The 30th is already a day off, but **the 31st counts**, so if the message slips past the 30th, the Reviewer decides about that day before anyone signs in | Muheez, Reviewer |
 | Sign-in codes run out | "Use Google" on the sign-in page. With Brevo, codes come late instead | Tell people to use Continue with Google. The allowance starts again at 01:00 | Admins |
 | Opening sign-ups: the page won't work for Muheez | "Sign-ups open on 30 December" | **Go live → `oneoff`**, script `sign-ups-open.sql`. About 2 minutes | Reviewer, on Muheez's word |
 | The Join page is open but sign-ups fail | An error on the form | Close sign-ups the same way, say at the event that they open later tonight, and post the message's words on #830. Places already saved are kept | Muheez closes; Claude 5 looks |
