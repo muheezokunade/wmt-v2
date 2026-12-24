@@ -29,6 +29,10 @@ on:
         description: "With running_only: the night of the move (YYYY-MM-DD), so members whose month ends before it are left out. Empty: today."
         required: false
         default: ''
+      refs:
+        description: "Returning members only: a count, a colon, then md5(old user id) of each. With families: those move first, as production did."
+        required: false
+        default: ''
   schedule:
     - cron: '0 2 * * 1'   # Mondays 03:00 Lagos
 
@@ -81,9 +85,25 @@ jobs:
           cd "$work"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -f load-export.sql
-          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql
           rm -f ./*.csv
-          if [ "$AS_PRODUCTION" = "true" ] && [ -n "$FAMILIES" ]; then
+          accounts() { bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql; }
+          returning=$(jq -r '.inputs.refs // ""' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
+          [ -n "$returning" ] && [ -z "$FAMILIES" ] || accounts   # a returning practice run alone needs none
+          refs=$returning
+          if [ -n "$refs" ]; then
+            if ! [[ "$refs" =~ ^([0-9]{1,3}):([0-9a-f]{32}(,[0-9a-f]{32})*)$ ]]; then echo "::error::refs must be a count, a colon, then md5 values with commas."; exit 1; fi
+            today=$(TZ=Africa/Lagos date +%F)
+            args=(-v "expect=${BASH_REMATCH[1]}" -v "ids=${BASH_REMATCH[2]}" -v "cutover=$today")
+            if [ -n "$FAMILIES" ]; then bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -v step=move -v cutover="$today" -v families="$FAMILIES" -f move.sql; fi
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
+            echo "Email list rows (header included): $(wc -l < users_to_move.csv)"; rm -f users_to_move.csv
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q "${args[@]}" -v step=move -f returning.sql
+            [ -n "$FAMILIES" ] || accounts
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
+            if bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql; then echo "::error::A second run wasn't refused."; exit 1; fi
+            echo "A second run is refused, as it should be."
+            if [ -n "$FAMILIES" ]; then bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v compare_only=true -f run-and-compare.sql; fi
+          elif [ "$AS_PRODUCTION" = "true" ] && [ -n "$FAMILIES" ]; then
             today=$(TZ=Africa/Lagos date +%F)
             bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$SCRATCH_DB_URL" -q -v step=emails -v families="$FAMILIES" -f move.sql
             echo "Email list rows (header included): $(wc -l < users_to_move.csv)"; rm -f users_to_move.csv

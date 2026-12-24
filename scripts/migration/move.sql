@@ -45,7 +45,8 @@ select :'step' = 'emails' as step_emails, :'step' = 'move' as step_move \gset
   \ir move-steps.sql
   -- Dec-58: on 1 Jan (moved_before given), the beta members' old-app payments since their move,
   -- and their paid-until moved on to match. Nothing else of theirs runs again.
-  select :'moved_before' <> '' as beta_payments \gset
+  -- Only in a run of everyone: with families named, nobody outside them is touched.
+  select :'moved_before' <> '' and :'families' = '' as beta_payments \gset
   \if :beta_payments
     \echo 'The beta members: old-app payments since their move (counts only):'
     select migration.rerun_beta_payments(:'moved_before') as beta_payments;
