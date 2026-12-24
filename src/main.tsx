@@ -6,6 +6,7 @@ import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
 import { ignoreSecondTaps } from './lib/secondTap';
+import { keepFieldsInView } from './lib/fieldInView';
 import { askTodayStart } from './lib/startRead';
 import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
 import './styles/base.css';
@@ -18,6 +19,8 @@ markMotion();
 keepFriendCode();
 // A double tap answered the sheet its first tap opened.
 ignoreSecondTaps();
+// FIELD-IN-VIEW: a field reached with the keyboard, or a line being typed, is never under the header or a pinned bar.
+keepFieldsInView();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
