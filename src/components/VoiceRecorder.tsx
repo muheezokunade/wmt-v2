@@ -460,12 +460,12 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
       </div>
       {/* N-30: say whether the length is the least or the most. */}
       <div className={s.of}>{minSeconds >= targetSeconds ? `At least ${formatDuration(targetSeconds)}` : `Up to ${formatDuration(maxSeconds)}`}</div>
-      {/* N-23, N-30: no empty waveform (it read as a stray dash) until there's something recorded to draw. */}
-      {!(phase === 'idle' || phase === 'starting' || phase === 'blocked') && (
-        <div className={s.wave} aria-hidden="true">
-          {bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)}
-        </div>
-      )}
+      {/* N-23, N-30: no empty waveform (it read as a stray dash) until there's something recorded to draw. Its room is kept
+          from the start, so tapping Record doesn't push Stop down, off a phone held sideways (Reviewer, #830, 24 Dec). */}
+      <div className={s.wave} aria-hidden="true">
+        {!(phase === 'idle' || phase === 'starting' || phase === 'blocked') &&
+          bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)}
+      </div>
       {/* N-23: who will hear it, in a strip right above the record button. */}
       {audience && (
         <p className={s.audience}>

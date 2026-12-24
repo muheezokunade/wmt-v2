@@ -133,3 +133,12 @@
 
 .flat { display: block; width: 100%; max-width: 240px; height: 2px; border-radius: 1px; background: var(--field-border); }
 .audience + .controls { margin-top: 20px; }
+
+/* A phone held sideways (Reviewer, #830, 24 Dec): the timer, the waveform and Stop fit on one screen. */
+@media (max-height: 480px) {
+  .time { margin-top: 4px; font-size: 3rem; line-height: 3.25rem; }
+  .wave { margin-top: 12px; height: 40px; }
+  .wave span { max-height: 100%; }
+  .audience { margin-top: 12px; }
+  .controls { margin-top: 16px; }
+}
