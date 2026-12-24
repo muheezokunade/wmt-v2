@@ -6,43 +6,68 @@
  */
 const MARGIN = 8;
 
-/** The pinned things that could cover this field, found once while it has the focus (each key typed only measures them). */
-let pinned: { field: Element; bars: HTMLElement[] } | null = null;
-function pinnedOver(field: Element): HTMLElement[] {
-  if (pinned?.field === field) return pinned.bars;
-  const bars = [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => {
-    if (el.contains(field)) return false;
-    const position = getComputedStyle(el).position;
-    return position === 'sticky' || position === 'fixed';
-  });
-  pinned = { field, bars };
-  return bars;
+const isPinned = (el: Element) => {
+  const { position } = getComputedStyle(el);
+  return position === 'sticky' || position === 'fixed';
+};
+
+/** The fixed or stuck thing the field is, or is in (a sheet, the header, a Save bar), if any. */
+function pinnedHome(field: Element): HTMLElement | null {
+  for (let p: HTMLElement | null = field as HTMLElement; p && p !== document.body; p = p.parentElement) if (isPinned(p)) return p;
+  return null;
 }
 
-/** What is pinned over the page right now, as the space it leaves: from `top` to `bottom`. */
-function clearSpace(field: Element): { top: number; bottom: number } {
-  let top = 0;
-  let bottom = window.innerHeight;
-  for (const el of pinnedOver(field)) {
+/**
+ * The pinned things that could cover this field, found once while it has the focus (each key typed only measures them).
+ * In a sheet or a bar, only what is pinned inside that same thing: the page's tab bar under a sheet covers nothing in it.
+ */
+let pinned: { field: Element; home: HTMLElement | null; bars: HTMLElement[] } | null = null;
+function pinnedOver(field: Element): { home: HTMLElement | null; bars: HTMLElement[] } {
+  if (pinned?.field === field) return pinned;
+  const home = pinnedHome(field);
+  const bars = [...(home ?? document.body).querySelectorAll<HTMLElement>('*')].filter((el) => !el.contains(field) && isPinned(el));
+  pinned = { field, home, bars };
+  return pinned;
+}
+
+/**
+ * The box that scrolls the field: the nearest one that can scroll, or the page. In a sheet or a bar, only one inside it;
+ * with none there, nothing scrolls, so the page behind a sheet never moves.
+ */
+function scroller(field: Element, home: HTMLElement | null): Element | null {
+  for (let p = field.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    if (p === home) return null;
+  }
+  return home ? null : document.scrollingElement ?? document.documentElement;
+}
+
+/** The space the scroller shows, less what is pinned at its top and its foot: from `top` to `bottom`. */
+function clearSpace(box: Element, bars: HTMLElement[]): { top: number; bottom: number } {
+  const page = box === document.scrollingElement || box === document.documentElement;
+  const b = page ? null : box.getBoundingClientRect();
+  const lo = Math.max(0, b?.top ?? 0);
+  const hi = Math.min(window.innerHeight, b?.bottom ?? window.innerHeight);
+  const mid = (lo + hi) / 2;
+  const wide = Math.min(window.innerWidth, b?.width ?? window.innerWidth) / 3; // narrower: a side menu or a badge, not a bar
+  let top = lo;
+  let bottom = hi;
+  for (const el of bars) {
     if (el.offsetHeight === 0) continue;
     const r = el.getBoundingClientRect();
-    if (r.width < window.innerWidth / 3) continue; // a side menu or a small badge, not a bar across the page
-    if (r.top <= 1 && r.bottom > top && r.bottom < window.innerHeight / 2) top = r.bottom;
-    else if (r.bottom >= window.innerHeight - 1 && r.top < bottom && r.top > window.innerHeight / 2) bottom = r.top;
+    if (r.width < wide) continue;
+    if (r.top <= lo + 1 && r.bottom > top && r.bottom < mid) top = r.bottom;
+    else if (r.bottom >= hi - 1 && r.top < bottom && r.top > mid) bottom = r.top;
   }
   return { top, bottom };
 }
 
-function scroller(el: Element): Element {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
 function bringClear(field: HTMLElement, atEnd: boolean): void {
-  const { top, bottom } = clearSpace(field);
+  const { home, bars } = pinnedOver(field);
+  const box = scroller(field, home);
+  if (!box) return;
+  const { top, bottom } = clearSpace(box, bars);
   const r = field.getBoundingClientRect();
   const room = bottom - top - 2 * MARGIN;
   let by = 0;
@@ -55,7 +80,7 @@ function bringClear(field: HTMLElement, atEnd: boolean): void {
     by = r.top - (top + MARGIN);
   } else if (r.top < top + MARGIN) by = r.top - (top + MARGIN);
   else if (r.bottom > bottom - MARGIN) by = r.bottom - (bottom - MARGIN);
-  if (Math.abs(by) >= 1) scroller(field).scrollBy({ top: by });
+  if (Math.abs(by) >= 1) box.scrollBy({ top: by });
 }
 
 const isField = (el: EventTarget | null): el is HTMLElement =>
