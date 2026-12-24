@@ -276,6 +276,14 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // OWNER-ONLY (Muheez, 24 Dec; pictures on #830): an admin's Payments page says only the owner sees payments; the owner's open
+    // member shows "Show WhatsApp number" (c5-friday, Friday 25 Dec).
+    pr: 859, states: [], pages: [],
+    admin: ['Payments, as an admin', 'Members, one open', 'Members, long name open'], // states/admin.mjs
+  },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
