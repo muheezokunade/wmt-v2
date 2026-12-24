@@ -1,8 +1,8 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -70,8 +70,9 @@ const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.Bel
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
 /** "Tue 22 Dec": the one way Today writes a date. */
-const dayTitle = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
+// TODAY-BACK: the old way of writing a day ("Wednesday 13 January"; "Wed 13 January" beside the logo).
+const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
+  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** The time column: "5:00pm", "After Fajr", "Any time". A built-in prayer has none until prayer times are set. */
 const whenOf = (t: DayTask, prayers: PrayerHours | null) => {
   const when = taskWhen(t, prayers);
@@ -132,6 +133,7 @@ type Card = { id: string; text: string; action?: { label: string; to?: string; o
 export function Component() {
   const unread = useUnreadCount();
   const auth = useAuth();
+  const themed = useThemed();
   const space = useSpace();
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
@@ -404,7 +406,6 @@ export function Component() {
   }
 
   const missedUnread = notLoaded(missItems); // the server's overdue list has this to fall back on
-  const isWas = `${done} of ${total} done`;
   let subline: string;
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
   // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes". DAY-ONE: the same once
@@ -415,17 +416,23 @@ export function Component() {
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
   else if (locked && !nothingToCount) {
-    subline = closedAs ? `${isWas} · ${closedAs.status === 'missed' ? 'missed' : closedAs.status === 'perfect' ? 'perfect day' : 'on track'}` : `${isWas} · your result comes in a few minutes`;
+    // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
+    const r = closedAs?.status;
+    subline = r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
+      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
+        : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct)
+          : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (noFirstDay) subline = 'Nothing counts yet.';
   else if (total === 0) {
     subline = preview
-      ? tmrTimes ? 'Fajr tomorrow' : `action${preview.length === 1 ? '' : 's'} tomorrow`
+      ? `action${preview.length === 1 ? '' : 's'} tomorrow`
       : data.has_goals
         ? 'Your actions start tomorrow.'
         : 'No actions today yet.';
-  } else if (sc.perfect || sc.met) subline = `${isWas} · ${sc.perfect ? 'perfect day' : 'on track'}`;
-  else if (mustOnly) subline = `${isWas} · ${mustLeft} ${mustLeft === 1 ? 'MUST' : 'MUSTs'} left`;
-  else subline = `${isWas} · ${sc.need} more for ${data.standard_pct}%`;
+  } else if (sc.perfect) subline = 'Perfect day · +20 XP';
+  else if (sc.met) subline = 'The day counts · +10 XP';
+  else if (mustOnly) subline = `of today · tick your MUST ${mustWords} for the day to count`;
+  else subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
@@ -577,7 +584,7 @@ export function Component() {
       <p className={s.cardText}>{card.text}</p>
       <div className={s.cardActions}>
         {card.action?.to ? (
-          <ButtonLink variant={isMiss ? 'primary' : 'secondary'} to={card.action.to}>{card.action.label}</ButtonLink>
+          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
@@ -636,7 +643,7 @@ export function Component() {
         return (
           <li key={t.id} className={s.task}>
             <span className={s.taskWhen}>{whenOf(t, tmrPrayers)}</span>
-            <span className={s.taskTitle}>{title}{t.must && <> <Tag kind="must" /></>}{note && <span className={s.taskTime}>{note}</span>}</span>
+            <span className={s.taskTitle}>{title}{t.must && <span className={s.must}>MUST</span>}{note && <span className={s.taskTime}>{note}</span>}</span>
           </li>
         );
       })}
@@ -664,10 +671,16 @@ export function Component() {
   const allPaused = data.set_aside?.every((t) => t.why === 'paused');
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   const groups = groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
-  // The dial says how many are done; the list's heading says when ticking closes (the words since #789).
-  const listSub = locked ? `Ticking closed at ${lockLabel}`
-    : blocked ? `Ticking is paused until your ${(owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'membership is renewed' : 'overdue item is done'}`
-      : minsLeft <= 60 ? `Ticking closes in ${minsLeft} min` : `Ticking closes at ${lockLabel}`;
+  // TODAY-BACK: the old list heading.
+  const headStatus = locked && !nothingToCount ? 'Locked'
+    : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
+      : total === 0 || noFirstDay ? null
+        : sc.met ? 'On track'
+          : mustOnly ? 'MUST open'
+            : `${sc.need} to go`;
+  const listSub = `${done} of ${total} done · ${locked ? `locked at ${lockLabel}`
+    : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
+      : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
   const chevron = (turned: boolean) => (
     <svg className={`${s.chev} ${turned ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
       <path d="M9 6l6 6-6 6" />
@@ -676,17 +689,26 @@ export function Component() {
 
   return (
     <>
+      {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
+          switch shows only for someone in two groups; the day's kind only on a leave day, Jumu'ah or an excused day. */}
       <TabHeader
+        logo
         title="Today"
         groups={<GroupSwitch />}
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
-        subline={[
-          dayTitle(data.day),
-          locked && !nothingToCount ? `closed at ${lockLabel}`
-            : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
-              : remember ? 'Excused day' : isFriday(data.day) ? "Jumu'ah" : null,
-        ].filter(Boolean).join(' · ')}
+        subline={
+          <>
+            {dayTitle(data.day, themed ? 'short' : 'long')}
+            {!data.day_off && (remember ? ' · Excused day' : isFriday(data.day) ? " · Jumu'ah" : '')}
+            {headStatus && (
+              <>
+                {' · '}
+                <span className={sc.met && !locked ? s.statusOk : s.status}>{headStatus}</span>
+              </>
+            )}
+          </>
+        }
       />
       <div className={s.body} data-tablet="" data-laptop="">
         {/* TODAY-BACK (Muheez, 24 Dec): Today as it was before #789, with everything fixed since. */}
@@ -697,8 +719,8 @@ export function Component() {
             nowHour={preview ? null : nowHour}
             prayers={preview ? (tmrTimes ? arcPrayers(tmr?.day, tmrTimes) : previewSalah ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' })) : []) : arcPrayers(data.day, pt)}
             tasks={preview ? preview.map((t) => ({ hour: taskHour(t, tmrPrayers), done: false })) : [...tasks, ...bonus].map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
-            figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
-            unit={preview ? fajr?.slice(-2) : '%'}
+            figure={preview ? preview.length : (closedAs?.pct ?? sc.pct)}
+            unit={preview ? undefined : '%'}
             subline={subline}
             closes={total === 0 ? undefined : lockLabel}
           />
@@ -789,9 +811,8 @@ export function Component() {
         {closedAs && total > 0 && (
           <section className={s.closed} aria-label="How today closed">
             <h2 className={s.closedLabel}>{closedAs.status === 'missed' ? 'Today didn’t count' : closedAs.status === 'perfect' ? 'Perfect day' : 'Today counted'}</h2>
-            <p className={s.closedTitle}>
-              {closedAs.status === 'missed' ? missedLine(closedAs, data.standard_pct) : `Day ${data.stats.streak} in a row, alhamdulillah`}
-            </p>
+            {/* A missed day's reason is on the dial. */}
+            {closedAs.status !== 'missed' && <p className={s.closedTitle}>Day {data.stats.streak} in a row, alhamdulillah</p>}
             {closedAs.status !== 'missed' && (
               <p className={s.closedText}>
                 {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}.
@@ -939,8 +960,8 @@ export function Component() {
                     mustLeft: m.me ? myMustLeft : m.must_left,
                   });
                   return (
-                    <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
-                      status={status} word={status === 'quiet' ? undefined : pct === null ? 'No ticks' : `${pct}%`} />
+                    // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
+                    <StoryCircle key={m.user_id} size="sm" me={m.me && status !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)} status={status} />
                   );
                 })}
               </span>
@@ -1076,7 +1097,8 @@ function TaskRow({ title, note, target, when, time, done, tags, describedBy, pau
     >
       <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
         <span className={s.taskName}>{title}</span>
-        {tags.map((tag) => <Fragment key={tag}> {tag === 'MUST' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
+        {/* TODAY-BACK: MUST as the old small grey word (Reviewer, 24 Dec). */}
+        {tags.map((tag) => <span key={tag} className={tag === 'MUST' ? s.must : s.tag}>{tag}</span>)}
         {[note, time, target].filter(Boolean).map((line) => <span key={line} className={s.taskTime}>{line}</span>)}
       </span>
       <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : paused ? <Lock /> : null}</span>

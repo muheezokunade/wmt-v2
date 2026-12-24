@@ -20,7 +20,7 @@ for (const t of TIMES) {
     await page.goto(`/dev/today?new&nocity&date=${t.day}&at=${t.at}${t.closed ? '&closed' : ''}`);
     await expect(page.getByRole('heading', { name: 'Welcome, Muheez. You start tomorrow.' })).toBeVisible();
     await expect(page.getByText(/your result comes in a few minutes/i)).toHaveCount(0);
-    await expect(page.getByText(/Ticking closed|closed at|^Closes/)).toHaveCount(0);
+    await expect(page.getByText(/Ticking closed|closed at|^Closes|^Lock$|locked at|^Locked/)).toHaveCount(0);
     await expect(page.getByText('actions tomorrow')).toBeVisible();
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

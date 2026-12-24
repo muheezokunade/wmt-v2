@@ -21,23 +21,26 @@ export function BuddyCard({ buddy, action, standard, today, asked }: {
       <h2 id="buddy-card-title" className={s.label}>Your buddy</h2>
       {buddy ? (
         <>
-          <Link to="/community/family" className={s.who} data-good={good || undefined} data-missed={missed || mustLeft || undefined}>
+          {/* TODAY-BACK (Reviewer, 24 Dec): the old row in full: the family name under the name, no ring, the % on the right
+              coloured by today's % alone. Kept since: "Missed Wed 23 Dec" and the MUST words in red where the family name sits. */}
+          <Link to="/community/family" className={s.who}>
             <span className={s.face} aria-hidden="true">{initials(buddy.firstName)}</span>
             <span className={s.text}>
               <span className={s.name}>{buddy.firstName}</span>
-              {/* TODAY-BACK: the old row (family name under, % on the right), with the words since: missed, MUST left, on track. */}
-              <span className={s.status}>{missed ? `Missed ${missed === addDays(today, -1) ? 'yesterday' : shortDay(missed).replace(',', '')}` : mustLeft ?? (good ? 'On track' : buddy.familyName)}</span>
+              {missed || mustLeft
+                ? <span className={`${s.sub} ${s.subMissed}`}>{missed ? `Missed ${missed === addDays(today, -1) ? 'yesterday' : shortDay(missed).replace(',', '')}` : mustLeft}</span>
+                : <span className={s.sub}>{buddy.familyName}</span>}
             </span>
-            <span className={s.score} data-tone={missed || mustLeft ? 'low' : good ? 'good' : buddy.pct === null ? 'none' : buddy.pct < 50 ? 'low' : undefined}>
+            <span className={s.score} data-tone={buddy.pct === null ? 'none' : buddy.pct >= standard ? 'good' : buddy.pct < 50 ? 'low' : undefined}>
               <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
               <span className={s.today} aria-hidden="true">today</span>
-              <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today`}</span>
+              <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today${good ? ', on track' : ''}`}</span>
             </span>
           </Link>
           {!asked && action && (
             <div className={s.action}>
-              {action.text && <p className={s.actionText}>{action.text}</p>}
-              <ButtonLink variant={missed ? 'primary' : 'secondary'} to={action.to}>{action.label}</ButtonLink>
+              <p className={s.actionText}>{action.text || 'See how their day is going.'}</p>
+              <ButtonLink variant="secondary" to={action.to}>{action.label === 'Check in' ? 'Check on them' : action.label}</ButtonLink>
             </div>
           )}
         </>

@@ -7,7 +7,7 @@ import s from './Today.module.css';
  * The day as an arc (canvas Today): from 5am to when ticking closes, the sun at the member's time now,
  * a dot per action at its hour (actions within an hour share one dot), and the day's
  * percentage in the middle. Prayer times on the arc come with G-17.
- * TODAY-BACK (Muheez, 24 Dec): the dial as it was before #789, with the words and rules since: "Closes", no closing
+ * TODAY-BACK (Muheez, 24 Dec): the dial as it was before #789, with its words ("Lock") and the rules since: no lock
  * time before someone's first day, and no "now" on tomorrow's preview.
  */
 type Props = {
@@ -47,7 +47,7 @@ function placeLabels(
   prayers: Array<{ label: string; hour: number; time: string }>, endHour: number, at: (h: number) => { x: number; y: number; u: number },
   closes: { x: number; y: number; time: string } | null, first: (x: number, y: number) => Spot, usual: (x: number, y: number, u: number) => Spot,
 ) {
-  const taken: Box[] = closes ? [boxOf({ lx: closes.x, ly: closes.y, anchor: 'middle' }, 'Closes', closes.time)] : [];
+  const taken: Box[] = closes ? [boxOf({ lx: closes.x, ly: closes.y, anchor: 'middle' }, 'Lock', closes.time)] : [];
   const place = (spots: Spot[], name: string, time: string) => {
     const fits = (air: number) => spots.find((p) => {
       const box = boxOf(p, name, time);
@@ -139,13 +139,13 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
             </g>
           );
         })}
-        {/* Fajr sits under the start of the arc like "Closes" at its end, low enough to clear the sun and an action marker
+        {/* Fajr sits under the start of the arc like "Lock" at its end, low enough to clear the sun and an action marker
             there (D-16 review); the rest outside the arc. */}
         {placeLabels(prayers, endHour, (h) => ({ ...pos(h), u: (h - startHour) / span }), closes ? { x: end.x, y: end.y + 22, time: closes } : null,
           (x, y) => ({ lx: x, ly: y + 32, anchor: 'middle' }),
           (x, y) => { const dx = x - 179; const dy = y - 172; const len = Math.sqrt(dx * dx + dy * dy) || 1; return { lx: x + (dx / len) * 30, ly: y + (dy / len) * 30 - 6, anchor: 'middle' }; },
         ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} />)}
-        {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Closes" time={closes} />}
+        {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Lock" time={closes} />}
       </svg>}
       <div className={s.arcCenter}>
         <div className={s.pct}>
@@ -191,7 +191,7 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: P
         (x, y) => ({ lx: x, ly: y + 24, anchor: 'middle' }),
         (x, y, u) => (u < 0.25 ? { lx: x + 12, ly: y - 9, anchor: 'start' } : u < 0.7 ? { lx: x, ly: y - 28, anchor: 'middle' } : { lx: x + 11, ly: y - 10, anchor: 'start' }),
       ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={s.arcName} timeClass={s.arcTime} />)}
-      {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Closes" time={closes} className={s.arcName} timeClass={s.arcTime} />}
+      {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Lock" time={closes} className={s.arcName} timeClass={s.arcTime} />}
       {now && <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />}
     </svg>
   );

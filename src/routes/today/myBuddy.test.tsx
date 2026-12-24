@@ -51,8 +51,10 @@ describe('MY-BUDDY: Today', () => {
     const at = family(true)!;
     today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90 } : m)) });
     const card = within(await screen.findByRole('region', { name: 'Your buddy' }));
-    expect(card.getByText('On track')).toBeTruthy();
-    expect(card.getByText('90% today')).toBeTruthy();
+    // TODAY-BACK: the old row: the family name under the name, the % green on the right.
+    expect(card.getByText('Falah family')).toBeTruthy();
+    expect(card.getByText('90% today, on track')).toBeTruthy();
+    expect(card.getByText('90%').closest('[data-tone]')!.getAttribute('data-tone')).toBe('good');
   });
 
   it('MY-BUDDY-1: a "Your buddy" card names the buddy, and their progress, and opens the family', async () => {
@@ -61,7 +63,8 @@ describe('MY-BUDDY: Today', () => {
     const who = within(card).getByRole('link', { name: /Aisha/ });
     expect(who.getAttribute('href')).toBe('/community/family');
     expect(who.textContent).toBe('AIAishaFalah family75%today75% today'); // TODAY-BACK: the old row: family under the name, % on the right
-    expect(within(card).getByRole('link', { name: 'Check in' }).getAttribute('href')).toBe('/community/family');
+    expect(within(card).getByText('See how their day is going.')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Check on them' }).getAttribute('href')).toBe('/community/family');
   });
 
   it('MY-BUDDY-2: a voice note owed to the buddy is the action due now', async () => {
@@ -70,7 +73,7 @@ describe('MY-BUDDY: Today', () => {
     expect(within(card).getByText(/^Send Aisha a voice note by \d+:\d\d[ap]m (today|tomorrow|\w+ \d+ \w+)\.$/)).toBeTruthy();
     // M-14: red words where a good day's % sits, and asked for once.
     expect(within(card).getByRole('link', { name: /Aisha/ }).textContent).toMatch(/^AIAishaMissed yesterday/);
-    expect(within(card).getByText('Missed yesterday').closest('a')!.hasAttribute('data-missed')).toBe(true);
+    expect(within(card).getByText('Missed yesterday').className).toMatch(/subMissed/);
     expect(screen.getAllByRole('link', { name: 'Record voice note' })).toHaveLength(1);
     expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
   });
@@ -84,7 +87,7 @@ describe('MY-BUDDY: Today', () => {
     expect(within(next).getByText(/^You missed yesterday\. Record your voice note by/)).toBeTruthy();
     const record = within(next).getByRole('link', { name: 'Record voice note' });
     expect(record.getAttribute('href')).toBe('/today/item/own');
-    expect(record.className).toMatch(/primary/);
+    expect(record.className).toMatch(/secondary/); // TODAY-BACK: the old outlined button
   });
 
   it('an overdue note says which day they missed, and is asked for once, at the top', async () => {

@@ -36,6 +36,8 @@
 .listTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 500; }
 .listSub { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .chev { transition: transform 0.15s; }
+.must { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .must { display: inline-block; }
 .chevOpen { transform: rotate(90deg); }
 .task {
   width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 0 8px 4px;
@@ -266,13 +268,13 @@
 .familyHead { flex-wrap: wrap; gap: 0 12px; }
 .familyMust { display: block; margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--danger); overflow-wrap: anywhere; }
 .family { container-type: inline-size; }
-.circles { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px 12px; overflow: hidden; }
+.circles { margin-top: 14px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.circles::-webkit-scrollbar { display: none; }
 /* As in Community's strip: with large text each face is wider and they take a second row, so no name or status is cut. */
-.circles > * { --story-text: max(60px, 4rem - 12px); flex: 0 0 auto; min-width: max(52px, 4rem - 12px); }
-@container (max-width: 16rem) { .circles { display: grid; grid-template-columns: repeat(auto-fit, calc(4rem - 12px)); } }
+.circles > * { --story-text: max(60px, 4rem - 12px); flex: none; min-width: max(52px, 4rem - 12px); }
 
 /* The one card (C2), and the cards it opens. */
-.card { margin-top: 16px; display: grid; gap: 12px; padding: 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
+.card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
 .cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cardActions > * { padding-inline: 8px; text-align: center; }

@@ -76,7 +76,7 @@ describe('NEW-TODAY: the day as an arc', () => {
   it('names each prayer with its time, marks every action, and says when ticking closes (TODAY-BACK: the old dial)', () => {
     const { container } = render(<DayArc startHour={5.5} endHour={23} nowHour={14.5} figure={53} unit="%" subline="7 of 13 done" closes="11:00pm" prayers={PRAYERS}
       tasks={[{ hour: 5.6, done: true }, { hour: 6, done: true }, { hour: 13, done: false }, { hour: 21, done: false }]} />);
-    for (const words of ['Fajr5:34am', 'Dhuhr12:42pm', 'Asr4:03pm', 'Maghrib6:34pm', 'Isha7:46pm', 'Closes11:00pm']) expect(container.textContent).toContain(words);
+    for (const words of ['Fajr5:34am', 'Dhuhr12:42pm', 'Asr4:03pm', 'Maghrib6:34pm', 'Isha7:46pm', 'Lock11:00pm']) expect(container.textContent).toContain(words);
     // Actions within an hour share one dot: three dots, the first done.
     expect([...container.querySelectorAll('circle[stroke-width="1.5"]')].map((c) => c.hasAttribute('data-done'))).toEqual([true, false, false]);
   });
