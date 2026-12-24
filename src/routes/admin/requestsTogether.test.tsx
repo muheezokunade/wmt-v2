@@ -1,0 +1,34 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { adminActionRequestsKey } from '../../lib/actionRequests';
+import { adminPauseRequestsKey } from '../../lib/pauseRequests';
+import { TEST_SPACE, renderApp } from '../../test/renderApp';
+
+// A slow line (#830, 24 Dec): every read is still on its way.
+vi.mock('../../lib/supabase', async (importOriginal) => {
+  const never: unknown = new Proxy(() => never, { get: (_, key) => (key === 'then' ? () => undefined : never) });
+  return { ...(await importOriginal<typeof import('../../lib/supabase')>()), supabase: () => never };
+});
+
+describe('Requests on a slow line', () => {
+  const ADMIN = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
+
+  it('Requests shows nobody to approve until both lists are here, so an older one cannot come in above', async () => {
+    const view = renderApp('/admin/requests', ADMIN);
+    const history = { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 };
+    const asks = (id: string, first_name: string, created_at: string) => ({
+      id, status: 'waiting', start_day: '2027-03-11', end_day: '2027-03-12', effective_from: null, all_actions: true, reason: 'Travelling',
+      note: null, photo_file_id: null, created_at, decided_at: null, by_admin: false, member: { id, first_name, time_zone: null },
+      family: null, actions: [], overdue: [], history,
+    });
+    expect(await screen.findByText('Loading requests')).toBeTruthy();
+    view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), [asks('p1', 'Amina', '2027-03-10T09:00:00Z')]);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Pause a member' })).toBeNull();
+    expect(screen.queryByLabelText('Member')).toBeNull();
+    view.queryClient.setQueryData(adminActionRequestsKey(TEST_SPACE.id), []);
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(screen.getByLabelText('Member')).toBeTruthy();
+  });
+});
