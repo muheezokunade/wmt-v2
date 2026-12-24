@@ -48,6 +48,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { path: ':goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') }, // CHANGE-REQUEST
       { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
+      { path: 'review/:month', lazy: () => import('../routes/goals/MonthReview') }, // FIRST-MONTH
     ],
   },
   {
