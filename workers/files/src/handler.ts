@@ -53,7 +53,7 @@ export interface Storage {
 }
 
 export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
-export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
+export const MAX_VOICE_SECONDS = 600; // 10 minutes (Muheez, 24 Dec); the database checks the same (780000)
 export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 
 // PAUSE-REQUEST: 'pause_photo' is the letter or ticket with a pause request (an image or a PDF), private to her and admins.
@@ -212,6 +212,9 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
     seconds = measured === null || (claimed !== null && claimed >= measured && claimed - measured <= CLOCK_SLACK_SECONDS)
       ? claimed
       : Math.round(measured);
+    // TEN-MINUTES: a file can run a fraction past the app's 10:00 (its last buffer, an iPhone's MP4 container). Up to a second
+    // over is the limit itself, so a full note isn't refused for it.
+    if (seconds !== null && seconds > MAX_VOICE_SECONDS && measured !== null && measured <= MAX_VOICE_SECONDS + 1) seconds = MAX_VOICE_SECONDS;
     if (seconds === null || seconds < 1 || seconds > MAX_VOICE_SECONDS) return fail(400, 'bad_duration', origin);
     if (body.byteLength < seconds * MIN_VOICE_BYTES_PER_SECOND) return fail(400, 'too_small_for_length', origin);
   }

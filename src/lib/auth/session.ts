@@ -147,6 +147,10 @@ export const LEAVE_MS = 5000;
  */
 let chosen = false;
 export const leftByChoice = () => chosen;
+/** TEN-MINUTES: a voice note kept on this phone (lib/keptNote) goes with whoever recorded it. */
+function forgetVoiceNotes(): void {
+  try { indexedDB.deleteDatabase('wmt-voice'); } catch { /* nothing is kept here */ }
+}
 export const leavingDone = () => { chosen = false; };
 
 /**
@@ -178,6 +182,7 @@ export async function signOut(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  forgetVoiceNotes();
   setStaySignedIn(true);
 }
 
@@ -206,6 +211,7 @@ export async function signOutEverywhere(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  forgetVoiceNotes();
   setStaySignedIn(true);
 }
 

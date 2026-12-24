@@ -23,7 +23,8 @@ function Evidence({ item }: { item: QueueItem }) {
   });
   // The member can delete the note, and an admin can remove it, from Community → Voice notes.
   if (!item.file_id) return <p className={s.evidence}>The {what} was deleted, so there’s nothing to open.</p>;
-  if (link.isFetching) return <p className={s.evidence} role="status">Loading the {what}…</p>;
+  // A note already playing stays there while its link is renewed.
+  if (link.isFetching && !(link.data && !broken && item.kind !== 'donation')) return <p className={s.evidence} role="status">Loading the {what}…</p>;
   if (!link.data || broken) {
     return (
       <p className={s.evidence} role="alert">
@@ -31,7 +32,7 @@ function Evidence({ item }: { item: QueueItem }) {
       </p>
     );
   }
-  if (item.kind !== 'donation') return <VoiceNotePlayer src={link.data} label="the voice note" />;
+  if (item.kind !== 'donation') return <VoiceNotePlayer src={link.data} label="the voice note" onExpired={() => void link.refetch()} />;
   if (item.file?.mime === 'application/pdf') {
     return <p className={s.detailLine}><a className={s.link} href={link.data} target="_blank" rel="noreferrer">Open the proof (PDF)</a></p>;
   }

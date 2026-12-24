@@ -16,14 +16,28 @@ export function canEncodeOpus(): boolean {
   return typeof WebAssembly === 'object' && typeof Worker !== 'undefined' && typeof AudioContext !== 'undefined';
 }
 
+/** The playable file from the encoder's pages, finished or not. */
+export function noteFrom(pages: Uint8Array[]): { blob: Blob; seconds: number } {
+  const ogg = new Uint8Array(pages.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const page of pages) {
+    ogg.set(page, at);
+    at += page.length;
+  }
+  const { webm, seconds } = oggOpusToWebm(ogg);
+  return { blob: new Blob([webm], { type: 'audio/webm' }), seconds };
+}
+
 export class OpusEncoder {
   private readonly worker: Worker;
-  private readonly pages: Uint8Array[] = [];
+  private readonly pages: Uint8Array[];
   private readonly ready: Promise<void>;
   private finished: (() => void) | null = null;
   private failed: ((error: Error) => void) | null = null;
 
-  constructor(inputSampleRate: number, bitrate = OPUS_BITRATE) {
+  /** `before`: a note this one carries on from. `onPage`: each new piece as it's ready, about one a second. */
+  constructor(inputSampleRate: number, before: Uint8Array[] = [], onPage?: (page: Uint8Array) => void, bitrate = OPUS_BITRATE) {
+    this.pages = [...before];
     this.worker = new Worker(encoderUrl);
     let markReady: () => void = () => undefined;
     let markFailed: (error: Error) => void = () => undefined;
@@ -38,7 +52,7 @@ export class OpusEncoder {
     };
     this.worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
       if (data.message === 'ready') markReady();
-      else if (data.message === 'page') this.pages.push(data.page);
+      else if (data.message === 'page') { this.pages.push(data.page); onPage?.(data.page); }
       else if (data.message === 'done') this.finished?.();
     };
     this.worker.postMessage({
@@ -75,15 +89,7 @@ export class OpusEncoder {
       this.worker.postMessage({ command: 'done' });
     });
     this.worker.terminate();
-    const total = this.pages.reduce((n, p) => n + p.length, 0);
-    const ogg = new Uint8Array(total);
-    let at = 0;
-    for (const page of this.pages) {
-      ogg.set(page, at);
-      at += page.length;
-    }
-    const { webm, seconds } = oggOpusToWebm(ogg);
-    return { blob: new Blob([webm], { type: 'audio/webm' }), seconds };
+    return noteFrom(this.pages);
   }
 
   cancel(): void {

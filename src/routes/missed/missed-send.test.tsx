@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { bailOutMissItem, missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
+import { forgetNote } from '../../lib/keptNote';
 
 // D-05: handing an item in from the screen, and what it says when that fails. The recorder itself
 // needs a microphone, so here it is a button that sends a finished note, as the real one does.
@@ -27,6 +28,7 @@ vi.mock('../../lib/files', async (original) => {
   const real = await original<typeof import('../../lib/files')>();
   return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
 });
+vi.mock('../../lib/keptNote', () => ({ forgetNote: vi.fn(async () => undefined), forgetOldNotes: vi.fn(async () => undefined) }));
 vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn(), bailOutMissItem: vi.fn() }));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
@@ -263,5 +265,25 @@ describe('D-05: an item that can’t be loaded', () => {
     renderApp('/today/item/i1');
     expect(await screen.findByText(/It may have been dealt with already/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('TEN-MINUTES: a missed day settled another way', () => {
+  it.each([
+    ['confirmed (WhatsApp checked, or a note an admin heard)', { status: 'confirmed', submitted_via: 'whatsapp' }],
+    ['paid with coins', { status: 'bailed_out' }],
+    ['cleared by an admin', { status: 'void' }],
+  ] as const)('%s: the note kept on this phone for it goes', async (_, settled) => {
+    open(item(settled as Partial<MissItem>));
+    await waitFor(() => expect(forgetNote).toHaveBeenCalledWith(`${TEST_USER.id} i1`));
+  });
+
+  it.each([
+    ['still open', {}],
+    ['waiting for an admin to check WhatsApp', { status: 'submitted', submitted_via: 'whatsapp', submitted_at: '2027-03-11T06:00:00Z' }],
+  ] as const)('%s: the kept note stays', async (_, still) => {
+    open(item(still as Partial<MissItem>));
+    expect(await screen.findByText('Everyone in WMT can hear this.')).toBeTruthy();
+    expect(forgetNote).not.toHaveBeenCalled();
   });
 });

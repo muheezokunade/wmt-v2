@@ -16,7 +16,7 @@ let nowPlaying: HTMLAudioElement | null = null;
  * UI audit 6 Dec, finding 25: a voice note plays in the app's own bubble (Qur'an tint, a 44px play
  * button, a waveform that fills as it plays, the time left), not the browser's audio player.
  */
-export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = false, busy = false, onNeed }: {
+export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = false, busy = false, onNeed, onExpired }: {
   /** Null until it's asked for, with `onNeed`. */
   src: string | null;
   label: string;
@@ -26,6 +26,8 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
   wide?: boolean;
   busy?: boolean;
   onNeed?: () => void;
+  /** The link ran out (it lasts 10 minutes, and so can a note): ask for a new one, and it goes on from the same second. */
+  onExpired?: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -33,15 +35,34 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
   const [duration, setDuration] = useState<number | null>(seconds ?? null);
   const [at, setAt] = useState(0);
   const [speed, setSpeed] = useState(1);
+  /** Where it was when its link ran out. */
+  const place = useRef<{ at: number; playing: boolean; speed: number } | null>(null);
+  const expired = useRef(onExpired);
+  expired.current = onExpired;
+  const wanted = useRef(false);
 
   useEffect(() => {
     const el = audio.current;
     if (!el) return;
-    const meta = () => { if (Number.isFinite(el.duration)) setDuration(el.duration); };
+    const meta = () => {
+      if (Number.isFinite(el.duration)) setDuration(el.duration);
+      const back = place.current;
+      if (!back) return;
+      place.current = null;
+      el.currentTime = back.at;
+      el.playbackRate = back.speed;
+      if (back.playing) void el.play()?.then(() => setPlaying(true)).catch(() => setPlaying(false));
+    };
+    const failed = () => {
+      if (!expired.current || place.current) return; // the new link didn't work either
+      place.current = { at: el.currentTime, playing: wanted.current, speed: el.playbackRate };
+      expired.current();
+    };
     const time = () => setAt(el.currentTime);
-    const stop = () => { setPlaying(false); setAt(0); };
-    const pause = () => setPlaying(false);
+    const stop = () => { wanted.current = false; setPlaying(false); setAt(0); };
+    const pause = () => { if (!el.error) wanted.current = false; setPlaying(false); };
     const start = () => {
+      wanted.current = true;
       if (nowPlaying !== el) nowPlaying?.pause();
       nowPlaying = el;
     };
@@ -50,6 +71,7 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
     el.addEventListener('timeupdate', time);
     el.addEventListener('ended', stop);
     el.addEventListener('pause', pause);
+    el.addEventListener('error', failed);
     return () => {
       if (nowPlaying === el) nowPlaying = null;
       el.removeEventListener('play', start);
@@ -57,6 +79,7 @@ export function VoiceNotePlayer({ src, label, seconds, autoPlay = false, wide = 
       el.removeEventListener('timeupdate', time);
       el.removeEventListener('ended', stop);
       el.removeEventListener('pause', pause);
+      el.removeEventListener('error', failed);
     };
   }, [src]);
 

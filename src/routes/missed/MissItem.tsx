@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
@@ -6,6 +6,7 @@ import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
+import { forgetNote } from '../../lib/keptNote';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
 import { useMyDay } from '../../lib/today';
@@ -62,7 +63,7 @@ const PROOF_UPLOAD_FAILED: Record<string, string> = {
 /** The note that was sent. Recorded before 16 Dec's change, it opens only for who could hear it then. */
 function SentNote({ fileId }: { fileId: string }) {
   const link = useFileLink(fileId);
-  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" />;
+  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" onExpired={() => void link.refetch()} />;
   if (link.isPending) return <Skeleton width={220} height={56} />; // as tall as the player (N-09)
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
@@ -83,6 +84,10 @@ export function Component() {
   const auth = useAuth();
   const profile = useProfile(auth.user?.id ?? null);
   const item = useMissItem(id);
+  // TEN-MINUTES: settled another way (WhatsApp checked, coins, an admin): a note kept on this phone for it goes too.
+  const settledId = item.data && item.data.status !== 'open' && !awaitsCheck(item.data) ? item.data.id : null;
+  const userId = auth.user?.id;
+  useEffect(() => { if (settledId && userId) void forgetNote(`${userId} ${settledId}`); }, [settledId, userId]);
   const [error, setError] = useState<string | null>(null);
   // The error under "Or pay with coins" is only ever the coins' own: a voice note that failed says so at the recorder.
   const [coinsFailed, setCoinsFailed] = useState(false);
@@ -276,7 +281,8 @@ export function Component() {
             )}
             {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
             <div className={s.recorder}>
-              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking || coinsFailed ? null : error} />
+              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
+                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking || coinsFailed ? null : error} />
             </div>
             {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>
