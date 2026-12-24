@@ -12,8 +12,10 @@
   font-weight: 600;
 }
 .audience svg { flex: none; }
-.bigWrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
-.bigLabel { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-soft); }
+/* The label is wider than the button ("Tap to carry on"): it stays on one line and reaches into the gaps beside it, so the row is
+   as wide as before and Redo and Send keep their places on a 320 phone. */
+.bigWrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; }
+.bigLabel { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 .time {
   margin-top: 24px;
   font-size: 5rem;
