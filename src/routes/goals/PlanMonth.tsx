@@ -165,7 +165,8 @@ export function Component() {
           </div>
         ))}
 
-        <button type="button" className={`${s.addGoal} ${s.addGoalButton}`} aria-expanded={showTemplates} onClick={() => setShowTemplates((v) => !v)}>
+        {/* Once the goals above it are here (or couldn't be read), so it doesn't move from under a finger. */}
+        {!goals.isLoading && <button type="button" className={`${s.addGoal} ${s.addGoalButton}`} aria-expanded={showTemplates} onClick={() => setShowTemplates((v) => !v)}>
           <span className={s.plus} aria-hidden="true">
             +
           </span>
@@ -175,7 +176,7 @@ export function Component() {
               {nextGoals.data?.length ? `${nextGoals.data.length} already set for ${monthName(next)}` : 'Start from an example, or write your own'}
             </span>
           </span>
-        </button>
+        </button>}
         {showTemplates && (
           <div className={s.templates}>
             {GOAL_TEMPLATES.map((tpl) => (

@@ -45,7 +45,9 @@ import { useUnreadCount } from '../../lib/inbox';
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
 // below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
-const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
+/** The space "I slept off" takes, while we ask whether it's there: "Watch how" and the list below don't move from under a finger. */
+const SleptOffSpace = ({ variant }: { variant?: 'secondary' | 'soft' }) => <Button variant={variant ?? 'soft'} disabled style={{ visibility: 'hidden' }}>I slept off</Button>;
+const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton), SleptOffSpace);
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
@@ -457,6 +459,8 @@ export function Component() {
   const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
   const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
   const sleptOffDay = ownDay && canSleptOff(sleptOff.data, ownDay) ? ownDay : null;
+  const sleptOffButton = (variant: 'secondary' | 'soft') => (ownDay && sleptOff.isLoading ? <SleptOffSpace variant={variant} />
+    : sleptOffDay && userId && <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant={variant} />);
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
@@ -582,9 +586,7 @@ export function Component() {
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
-        {sleptOffDay && isMiss && userId && (
-          <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense>
-        )}
+        {isMiss && sleptOffButton('soft')}
         <Button
           variant="soft"
           onClick={() => {
@@ -745,9 +747,7 @@ export function Component() {
             <p className={s.alertText}>{card.text}</p>
             {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
             {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
-            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
-            )}
+            {(card.id.startsWith('miss:') || card.id === 'overdue') && sleptOffButton('secondary')}
             {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}

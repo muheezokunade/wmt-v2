@@ -1,0 +1,58 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { missItemsKey, type MissItem } from '../lib/missed';
+import { myDayKey, type MyDay } from '../lib/today';
+import { TEST_SPACE, TEST_USER, renderApp } from '../test/renderApp';
+
+// A slow line (#830, 24 Dec): every read is still on its way. What can be tapped waits for what will sit above it, or keeps
+// the space for it, so nothing moves from under a finger.
+vi.mock('../lib/supabase', async (importOriginal) => {
+  const never: unknown = new Proxy(() => never, { get: (_, key) => (key === 'then' ? () => undefined : never) });
+  return { ...(await importOriginal<typeof import('../lib/supabase')>()), supabase: () => never };
+});
+
+const DAY: MyDay = {
+  day: '2027-03-10', now: '2027-03-10T12:00:00Z', lock_at: '2027-03-10T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80,
+  tasks: [{ id: 't1', title: 'Walk', anchor: 'evening', at_time: null, must: false, goal_id: 'g1', pillar: 'health', done: false }],
+  result: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 },
+  family: null, has_goals: true, plan_month: null,
+};
+
+describe('while the reads are on their way', () => {
+  it('Comeback mode shows Start with its list, not before', async () => {
+    const view = renderApp('/you/grace/comeback');
+    expect(await screen.findByRole('heading', { name: 'Focus on' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start comeback mode' })).toBeNull();
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), DAY);
+    expect(await screen.findByRole('button', { name: 'Walk' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start comeback mode' })).toBeTruthy();
+  });
+
+  it('Plan the month shows "Add a new goal" under the goals, not before them', async () => {
+    renderApp('/goals/plan');
+    expect(await screen.findByRole('heading', { name: /^Your .* goals$/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add a new goal/ })).toBeNull();
+  });
+
+  it('Membership shows Card and Payments with the price, not before', async () => {
+    renderApp('/you/membership');
+    expect(await screen.findByText(/^MEMBERSHIP/)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Card' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
+  });
+
+  it('Today keeps the space for "I slept off" on a missed day', async () => {
+    const view = renderApp('/today');
+    const owed: MissItem = {
+      id: 'i1', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: '2027-03-09', kind: 'reflection_note',
+      due_at: '2027-03-10T08:00:00Z', min_seconds: 300, amount_kobo: null, status: 'open', note: null, submitted_at: null,
+      member: { first_name: 'Amina', gender: 'sister' },
+    };
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), DAY);
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [owed]);
+    const space = await screen.findByText('I slept off');
+    expect((space.closest('button') as HTMLButtonElement).disabled).toBe(true);
+    // Not there for a screen reader, or to tap, until we know.
+    expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
+  });
+});
