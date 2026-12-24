@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { LoadError, Button, ScreenSkeleton, Sheet, SubHeader, TextButton, Toggle, EmptyState } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
@@ -65,7 +66,10 @@ export function Component() {
           <>
             <div className={s.sectionHead}><h2>Requests</h2><span className={s.badge}>{live.length}</span></div>
             {live.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
-            {live.map((r) => <Request key={r.id} r={r} own={r.user_id === userId} onDone={refresh} />)}
+            {/* With where each stands: "Approve" turns into "Handed over" in the same place. */}
+            <StillTaps of={live.map((r) => r.id + r.status).join()}>
+              {live.map((r) => <Request key={r.id} r={r} own={r.user_id === userId} onDone={refresh} />)}
+            </StillTaps>
 
             <div className={m.headRow}>
               <h2>Rewards <span className={m.count}>{rewards.length}</span></h2>
