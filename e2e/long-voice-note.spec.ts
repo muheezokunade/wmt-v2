@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // Chrome only: it can stand in for a microphone. The sound is a beep.
 test.use({
   permissions: ['microphone'], serviceWorkers: 'block',
-  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+  // These replace the config's launch options, so a machine with its own browser names it in PW_CHROMIUM (GitHub doesn't need it).
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], executablePath: process.env.PW_CHROMIUM || undefined },
 });
 test.skip(({ browserName }) => browserName !== 'chromium', 'No stand-in microphone');
 test.beforeEach(() => { test.skip(test.info().project.name !== '390', 'the same at every width'); });
