@@ -177,3 +177,63 @@ for (const [width, text] of [[360, 100], [360, 200], [390, 100]] as const) {
     expect(said.x + said.width).toBeLessThanOrEqual(width);
   });
 }
+
+// TICK-FIELD (#830, 24 Dec, found by the UX Auditor): a wrong number in an action that was closed.
+test('TICK-FIELD: putting a wrong number right leaves its field open, with the cursor in it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/dev/goals/new');
+  await page.locator('#action-title').fill('Save a little');
+  await page.getByRole('button', { name: /^More options/ }).click();
+  const tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+  await tick.fill('10000000');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(tick).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save goal' }).click();
+  await tick.click();
+  await tick.press('End');
+  await tick.press('Backspace'); // 1,000,000: allowed, and on the way to 10,000
+  await expect(tick).toBeFocused();
+  await tick.press('Backspace');
+  await tick.press('Backspace');
+  await expect(tick).toHaveValue('10,000');
+  await page.getByRole('button', { name: /^More options/ }).click(); // and it can still be closed
+  await expect(tick).toHaveCount(0);
+});
+
+// A refused Save takes them to the first wrong field, clear of the Save bar, also in an action that's already open.
+for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640, 200]] as const) {
+  test(`REFUSED-SAVE: the wrong field is on screen with the cursor in it, ${width} by ${height} at ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((size) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${size}%`; }), text);
+    await page.goto('/dev/goals/new');
+    const save = page.getByRole('button', { name: 'Save goal' });
+    const here = async (field: ReturnType<typeof page.locator>) => {
+      await save.click();
+      await expect(field).toBeFocused();
+      await expect.poll(async () => {
+        const [box, bar] = [await field.boundingBox(), await page.locator('[data-save-bar]').boundingBox()];
+        return box!.y >= 0 && box!.y + box!.height <= bar!.y;
+      }).toBe(true);
+    };
+    const target = page.getByRole('textbox', { name: 'Target number' }), tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+    await here(page.locator('#goal-title'));
+    await page.locator('#goal-title').fill('Save for Hajj');
+    await target.fill('100000001');
+    await page.locator('#target-unit').fill('naira');
+    await page.locator('#action-title').fill('Save a little');
+    await page.getByRole('button', { name: /^More options/ }).click();
+    await tick.fill('1000001');
+    await here(target);
+    await target.fill('100000000');
+    await page.locator('#goal-title').scrollIntoViewIfNeeded();
+    await here(tick); // its action was open all along
+    await tick.fill('');
+    await page.getByRole('combobox', { name: 'When' }).selectOption('at_time');
+    await page.getByLabel('Time', { exact: true }).fill('');
+    await here(page.getByLabel('Time', { exact: true }));
+    await page.getByRole('radio', { name: 'Choose days' }).click();
+    await here(page.getByRole('group', { name: 'Days' }).getByRole('button').first());
+    await page.locator('#action-title').fill('');
+    await here(page.locator('#action-title'));
+  });
+}

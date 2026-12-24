@@ -122,6 +122,8 @@ export function Component() {
   const [problems, setProblems] = useState<string[]>([]);
   // The action a problem is about, opened and marked.
   const [badAction, setBadAction] = useState<number | null>(null);
+  // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
+  const [wrong, setWrong] = useState<{ field: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
   const [timeFor, setTimeFor] = useState<number | null>(null);
@@ -174,6 +176,16 @@ export function Component() {
 
   const form = useRef<HTMLDivElement>(null);
   const bar = useAboveSaveBar(form);
+  useEffect(() => {
+    // Once its action is open and the message has made the Save bar taller, so it stops clear of the bar.
+    const at = document.activeElement;
+    if (wrong) return afterPaint(() => {
+      if (document.activeElement !== at) return; // they've already gone to another field themselves
+      const field = form.current?.querySelector<HTMLElement>(wrong.field);
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView?.({ block: 'center' });
+    });
+  }, [wrong]);
 
   if (id && !written) {
     return (
@@ -238,6 +250,7 @@ export function Component() {
     setBadAction(index);
     setTapped(true);
     setOpenAction(index);
+    setWrong({ field: '#action-title' });
   };
 
   async function onSave() {
@@ -247,10 +260,13 @@ export function Component() {
     setBadAction(null);
     if (found.length) {
       // A name that's missing is marked. A number that can't be used says so itself, so its action only needs to be open.
-      const theirs = (wrong: (a: Action) => boolean) => draft.actions.findIndex((a) => (!adding || !a.id) && wrong(a));
-      const nameless = theirs((a) => !named(a.title)), number = theirs((a) => !amountOk(a));
-      if (nameless >= 0) mark(nameless);
-      else if (number >= 0) setOpenAction(number);
+      const index = draft.actions.findIndex((a) => (!adding || !a.id) && wrongIn(a));
+      if (index >= 0) {
+        if (!named(draft.actions[index]!.title)) mark(index);
+        else setOpenAction(index);
+      }
+      const field = (!adding && wrongGoal(draft)) || (index >= 0 && wrongIn(draft.actions[index]!));
+      if (field) setWrong({ field });
       return;
     }
     setBusy(true);
@@ -611,6 +627,17 @@ function GrowingText(props: ComponentProps<'textarea'>) {
 }
 
 const named = (title: string) => title.trim().length >= 2; // as actionProblems asks
+const noTime = (a: Action) => a.anchor === 'at_time' && !a.at_time;
+/** The first wrong field of a goal, and of an action, in the order they're on the page (the same rules as draftProblems). */
+const wrongGoal = (d: GoalDraft) => d.title.trim().length < 3 ? '#goal-title'
+  : !(d.target_value > 0) || d.target_value > TARGET_TOP ? '#target-number' : !d.target_unit.trim() ? '#target-unit' : null;
+const wrongIn = (a: Action) => !named(a.title) ? '#action-title'
+  : a.schedule === 'days' && !(a.days ?? []).length ? '[data-days] button' : noTime(a) ? '#action-time' : !amountOk(a) ? '#action-amount' : null;
+/** After the screen has been drawn and measured. */
+function afterPaint(run: () => void) {
+  let next = requestAnimationFrame(() => { next = requestAnimationFrame(run); });
+  return () => cancelAnimationFrame(next);
+}
 
 /**
  * BIG-NUMBERS: a number of what they count. What's typed stays as it was typed, with its thousands marked, and a line under
@@ -761,8 +788,9 @@ export function ActionEditor({
   );
   // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
   // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
-  const [opened, setMore] = useState(!onDone);
-  const more = opened || !amountOk(action); // a number that can't be used is never out of sight
+  const [more, setMore] = useState(!onDone);
+  // A number or time that can't be used is never out of sight. Put right, it stays: closing would take the field they're in.
+  if (!more && (!amountOk(action) || noTime(action))) setMore(true);
   const set = [
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
@@ -815,7 +843,7 @@ export function ActionEditor({
         ))}
       </ChipGroup>
       {action.schedule === 'days' && (
-        <div className={s.days} role="group" aria-label="Days">
+        <div className={s.days} role="group" aria-label="Days" data-days="">
           {WEEKDAYS.map((day, d) => {
             const on = (action.days ?? []).includes(d);
             return (
@@ -861,6 +889,7 @@ export function ActionEditor({
       </select>
       {action.anchor === 'at_time' && (
         <input
+          id="action-time"
           aria-label="Time"
           type="time"
           className={s.input}
