@@ -431,7 +431,11 @@ export type GoalFailure =
   | 'no_days_left'
   | 'invalid'
   | 'space_paused'
-  | 'network';
+  | 'network'
+  /** Our side failed (or answered with something we don't know): nothing was wrong with the goal. */
+  | 'server'
+  /** The sign-in has run out. */
+  | 'not_signed_in';
 
 export class GoalError extends Error {
   readonly reason: GoalFailure;
@@ -448,7 +452,10 @@ function toGoalError(error: { message: string; code?: string }, status: number):
   );
   if (known) return new GoalError(known);
   if (status === 0) return new GoalError('network');
-  return new GoalError('invalid');
+  if (status === 401 || /jwt/i.test(error.message)) return new GoalError('not_signed_in');
+  // Only the database turning down what was typed is "invalid": a check or a value it can't take (22xxx, 23xxx).
+  if (status >= 400 && status < 500 && /^2[23]/.test(error.code ?? '')) return new GoalError('invalid');
+  return new GoalError('server');
 }
 
 /**
