@@ -1,0 +1,43 @@
+name: Old app look-up (read-only, encrypted)
+
+# For the owner, when a member's details are only in the old app: runs one reviewed file from scripts/old-app/ with the old
+# app's read-only role, the same one the migration dry run uses. These logs are public, so everything it finds is encrypted
+# to the Reviewer's certificate (ops/oneoff-recipient.pem). It writes nothing, anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "A file name in scripts/old-app/, reviewed and merged first"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: old-app-lookup
+  cancel-in-progress: false
+
+jobs:
+  look-up:
+    name: One read-only look-up
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run it, and show only ciphertext
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          if ! [[ "$SCRIPT" =~ ^[A-Za-z0-9._-]+\.sql$ ]] || [ ! -f "scripts/old-app/$SCRIPT" ]; then
+            echo "::error::script must be a file name in scripts/old-app/"; exit 1
+          fi
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL is missing from the staging environment."; exit 1; fi
+          set -o pipefail
+          echo "Encrypted result (only the Reviewer can read it):"
+          psql "$OLD_APP_DB_URL" -X -v ON_ERROR_STOP=1 -f "scripts/old-app/$SCRIPT" 2>&1 \
+            | openssl cms -encrypt -binary -aes256 -outform PEM ops/oneoff-recipient.pem

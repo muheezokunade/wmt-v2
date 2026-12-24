@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, Sheet } from '../../components/ui';
-import { adminName, createFamily, familyMessage, familyTitle, type Family, type FamilyMember } from '../../lib/families';
+import { adminName, createFamily, familyMessage, familyName, familyTitle, type Family, type FamilyMember } from '../../lib/families';
 import { FAMILY_SIZE, mixed, nextOnes, pairTogether, placeTogether, roomIn, suggestPairs, unpairedAfter, waiting, type Who } from '../../lib/placeTogether';
 import s from './Admin.module.css';
 
@@ -126,7 +126,7 @@ function PlaceSheet({ spaceId, members, families, onClose }: { spaceId: string; 
             <label htmlFor="place-into">Put them in</label>
             <select id="place-into" className={s.select} value={into} disabled={busy} onChange={(e) => setInto(e.target.value)}>
               <option value={NEW}>A new family</option>
-              {withRoom.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.members.length} of {FAMILY_SIZE})</option>)}
+              {withRoom.map((f) => <option key={f.id} value={f.id}>{familyName(f.name)} ({f.members.length} of {FAMILY_SIZE})</option>)}
             </select>
             {into === NEW && (
               <>

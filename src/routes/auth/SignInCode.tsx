@@ -10,6 +10,8 @@ import {
   OLD_CODE_LENGTH,
   CODE_MINUTES,
   EMAIL_REFUSED,
+  NEWEST_CODE_ONLY,
+  NEW_CODE_SENT,
   clearPendingEmail,
   emailResting,
   holdResendUntil,
@@ -77,8 +79,9 @@ export function Component() {
       clearPendingEmail();
       navigate(peekNext(), { replace: true });
     } catch (err) {
-      setError(signInMessage(err));
-      setAgain(!(err instanceof SignInError && err.kind === 'bad-code'));
+      const badCode = err instanceof SignInError && err.kind === 'bad-code';
+      setError(badCode && (pending.current?.sends ?? 1) > 1 ? NEWEST_CODE_ONLY : signInMessage(err));
+      setAgain(!badCode);
       setBusy(false);
     }
   }
@@ -90,12 +93,13 @@ export function Component() {
     try {
       await sendCode(email);
       const at = Date.now();
-      setResendAt(savePendingEmail(email, at).resendAt);
+      pending.current = savePendingEmail(email, at);
+      setResendAt(pending.current.resendAt);
       setNow(at);
       setCode('');
       setAgain(false);
       submitted.current = '';
-      setNotice('A new code is on its way.');
+      setNotice(NEW_CODE_SENT);
     } catch (err) {
       setError(sendCodeMessage(err));
       if (needsGoogle(err)) setGoogle(true);

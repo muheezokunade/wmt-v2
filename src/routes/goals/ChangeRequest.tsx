@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthStart, useGoals, type Action } from '../../lib/goals';
+import { amountOk, monthStart, useGoals, type Action } from '../../lib/goals';
 import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
@@ -97,7 +97,7 @@ export function Component() {
   const after = shapeOf(edited);
   const diff = changes(before, after);
   const reasonOk = reason.trim().length >= MIN_REASON;
-  const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2;
+  const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: myActionRequestsKey(space.id) });

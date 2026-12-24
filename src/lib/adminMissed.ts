@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { everyRow } from './everyRow';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { naira, type MissKind, type MissStatus } from './missed';
@@ -31,6 +32,12 @@ export type Queue = { items: QueueItem[]; blocked3: Array<{ user_id: string; fir
 
 export const queueKey = (spaceId: string) => ['admin-missed', spaceId] as const;
 
+/** The ids go in the web address, which can only be so long, so 100 at a time. A part that can't be read is left out, as before. */
+async function inParts(ids: string[], read: (ids: string[]) => PromiseLike<{ data: unknown[] | null }>): Promise<unknown[]> {
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  return (await Promise.all(parts.map(read))).flatMap((a) => a.data ?? []);
+}
+
 /** Open and submitted items, and those bailed out or confirmed in the last 7 days. */
 export function useMissedQueue(spaceId: string) {
   return useQuery({
@@ -39,27 +46,31 @@ export function useMissedQueue(spaceId: string) {
     queryFn: async (): Promise<Queue> => {
       const db = supabase();
       const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
-      const { data, error } = await db
+      // A week with many missed days is over 1,000 rows, so everything here is read in full (FULL-QUEUE).
+      const rows = await everyRow<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>((from, to) => db
         .from('miss_items')
         .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, bailed_at, confirmed_at, file_id')
         .eq('space_id', spaceId)
         .or(`status.in.(open,submitted),bailed_at.gte.${week},confirmed_at.gte.${week}`)
-        .order('due_at');
-      if (error) throw error;
-      const rows = (data ?? []) as Array<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>;
+        .order('due_at').order('id').range(from, to));
       const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
-      const files = rows.map((r) => r.file_id).filter((f): f is string => Boolean(f));
+      const files = [...new Set(rows.map((r) => r.file_id).filter((f): f is string => Boolean(f)))];
+      const members = [...new Set(rows.map((r) => r.member_id))];
+      const days = [...new Set(rows.map((r) => r.day))];
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
       const [byId, fileRows, results, blocked] = await Promise.all([
         peopleOrNone(people),
-        files.length ? db.from('files').select('id, duration_seconds, mime').in('id', files) : Promise.resolve({ data: [] }),
-        rows.length ? db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId).in('user_id', [...new Set(rows.map((r) => r.member_id))]) : Promise.resolve({ data: [] }),
-        db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since),
+        inParts(files, (ids) => db.from('files').select('id, duration_seconds, mime').in('id', ids)),
+        // Only the days on the list: one item left open for weeks mustn't bring every day since, and a member who moved has months of them.
+        inParts(members, (ids) => everyRow((from, to) => db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId)
+          .in('user_id', ids).in('day', days).order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
+        everyRow<{ user_id: string }>((from, to) => db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since)
+          .order('user_id').order('day').range(from, to)).catch(() => []),
       ]);
-      const fileById = new Map(((fileRows.data ?? []) as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
-      const pctOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
+      const fileById = new Map((fileRows as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
+      const pctOf = new Map((results as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
       const blockedDays = new Map<string, number>();
-      for (const b of (blocked.data ?? []) as Array<{ user_id: string }>) blockedDays.set(b.user_id, (blockedDays.get(b.user_id) ?? 0) + 1);
+      for (const b of blocked) blockedDays.set(b.user_id, (blockedDays.get(b.user_id) ?? 0) + 1);
       return {
         items: rows.map((r) => ({
           ...r,

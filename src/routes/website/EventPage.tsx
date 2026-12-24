@@ -62,7 +62,8 @@ function Going({ going }: { going?: EventGoing | null }) {
   if (!going || going.going < GOING_SHOWN_FROM) return null;
   return (
     <p className={e.going}>
-      {going.going} people are going
+      <span className={e.faces} aria-hidden="true">{going.initials.map((letter, i) => <span key={i} className={e.face}>{letter}</span>)}</span>
+      <span>{going.going} people are going</span>
     </p>
   );
 }
@@ -97,8 +98,8 @@ function RegisterForm({ event, register, going, onDone }: {
     const { label, type, auto } = LABELS[key];
     return (
       <div className={e.field} key={key}>
-        <label htmlFor={'event-' + key} className={e.label}>{label}</label>
-        <input id={'event-' + key} className={e.input} type={type} autoComplete={auto} value={form[key]}
+        <label htmlFor={'event-' + key} className={e.hidden}>{label}</label>
+        <input id={'event-' + key} className={e.input} type={type} autoComplete={auto} placeholder={label} value={form[key]}
           maxLength={key === 'email' ? 254 : 80} aria-invalid={problems[key] ? true : undefined}
           aria-describedby={problems[key] ? 'event-' + key + '-error' : undefined}
           onChange={(ev) => {
@@ -118,7 +119,7 @@ function RegisterForm({ event, register, going, onDone }: {
       {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
       <div className={e.robot} data-turnstile-anchor="" />
       <button type="submit" className={s.button} disabled={busy}>{busy ? 'Registering…' : 'Register free'}</button>
-      <p className={e.small}>No account or payment needed. You get the Meet link as soon as you register.</p>
+      <p className={e.small}>No sign-up or payment. You get the Meet link as soon as you register.</p>
     </form>
   );
 }
@@ -193,11 +194,6 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
               <div className={s.intro}>
                 <Heading id={'event-scene-' + i}>{scene.title}</Heading>
                 {scene.text && <p className={i === 0 ? e.when : e.line}>{scene.text}</p>}
-                {i === 0 && !event.ended && (
-                  <ul className={e.elsewhere} aria-label="Start time elsewhere">
-                    {timesElsewhere(event.starts_at).map((time) => <li key={time}>{time}</li>)}
-                  </ul>
-                )}
                 {i === 0 && !event.ended && event.subline && <p className={e.subline}>{event.subline}</p>}
                 {scene.chips && scene.chips.length > 0 && (
                   <ul className={e.chips} aria-label="Areas of life">
@@ -221,6 +217,7 @@ export function EventView({ event, register, going }: { event: PublicEvent; regi
                 </div>
               ) : (
                 <div className={s.actions}>
+                  {last && !event.ended && <p className={e.elsewhere}>{timesElsewhere(event.starts_at).join(' · ')}</p>}
                   <div className={s.buttons}>
                     {event.ended
                       ? <><Link className={s.button} to="/how-it-works">How it works</Link><Link className={s.ghost} to="/rules">Read the rules</Link></>

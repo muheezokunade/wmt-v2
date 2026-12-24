@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
+import { timeLimit } from './timeLimit';
 
 /**
  * Files in the private R2 bucket, through the files Worker (F-07, 01 Engineering Design 9).
@@ -41,7 +42,7 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   const send = (bearer: string) => fetch(`${filesUrl}${path}`, {
     ...init,
     headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${bearer}` },
-    signal: AbortSignal.timeout(60_000),
+    signal: timeLimit(60_000),
   });
   let response: Response;
   try {

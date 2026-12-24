@@ -182,6 +182,8 @@
   color: white;
   border: 1px solid #ffffff70;
 }
+/* HOME-STEADY: the event button's place, empty until the answer is in. */
+.place { visibility: hidden; }
 .footer {
   padding: 2rem clamp(1rem, 4vw, 3rem);
   text-align: center;
@@ -314,6 +316,14 @@
   .intro {
     padding-top: 2.5rem;
   }
+}
+/* A 360 phone: room for "Opens 29 Dec" from the start. When it took the place of "Join WMT", Menu went to a second row and
+   everything moved, so a tap on Menu landed on Sign in. */
+@media (min-width: 351px) and (max-width: 374px) {
+  .nav { gap: 0.25rem; }
+  .nav > a:first-child { padding-right: 4px; }
+  .nav > .signIn { padding: 0 4px; }
+  .nav > .joinNav[href='/join/2027'] { justify-content: center; min-width: 112px; padding: 0 6px; }
 }
 /* JOIN-SWITCH: the narrowest phones have no room for it beside Sign in; it's in the menu. */
 @media (max-width: 350px) {
@@ -461,11 +471,6 @@
 .dayScene .intro p { max-width: 38ch; }
 /* P-05: on a phone the moon is out of the picture, rather than cut by the edge and by the card. */
 @media (max-width: 719px) { .dayScene .art img { transform: scale(1.16); } }
-/* P-05: on a wide screen the buttons follow the words, so nothing covers the setting sun. */
-@media (min-width: 760px) and (orientation: landscape) {
-  .opening { grid-template-rows: auto auto 1fr; }
-  .opening .actions { padding-top: 1.75rem; align-content: start; }
-}
 .day {
   align-self: center; justify-self: center; display: flex; align-items: center; gap: 1.25rem; box-sizing: border-box;
   width: min(100% - 2rem, 27rem); margin: 1.5rem 0; padding: 1.25rem; border: 1px solid #ffffff30; border-radius: 14px;

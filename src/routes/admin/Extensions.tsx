@@ -2,6 +2,7 @@ import { notLoaded } from '../../lib/loaded';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, EmptyState } from '../../components/ui';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
@@ -115,7 +116,7 @@ export function Component() {
         <div className={s.sectionHead}><h2>Waiting for an answer</h2>{requests.data && <span className={s.badge}>{open.length}</span>}</div>
         {notLoaded(requests) ? <LoadError what="the requests" reads={[requests]} />
           : !requests.data ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
-          : open.length ? open.map((r) => <Request key={r.id} r={r} owner={space.role === 'owner'} />)
+          : open.length ? <StillTaps of={open.map((r) => r.id).join()}>{open.map((r) => <Request key={r.id} r={r} owner={space.role === 'owner'} />)}</StillTaps>
           : <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
         {decided.length > 0 && (

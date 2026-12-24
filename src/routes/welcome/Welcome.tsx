@@ -3,13 +3,14 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
 import { howTo, lengthLabel } from '../../lib/howto';
-import { Button, TextButton, skyEnd } from '../../components/ui';
+import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { myGoalTitles, newGoalMonth, saveGoal } from '../../lib/goals';
+import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
+import { notLoaded } from '../../lib/loaded';
 import {
-  acceptCovenant, completeOnboarding, finishLater, freeName, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishLater, freeName, type FreeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
@@ -91,6 +92,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
 /** How long a save may take before the button says it's still going. */
 const STILL_MS = 3000;
 
+/** Each step's has a `key` of its own, so a quick second tap on it can't answer the next step (lib/secondTap.ts). */
 function Go({ missing, error, busy, onClick, children }: { missing?: string | false; error?: ReactNode; busy?: boolean; onClick: () => void; children: ReactNode }) {
   const id = useId();
   // #27, 23 Dec: on a slow line a grey button alone looks like a tap that went nowhere. Only after her own tap: a button
@@ -173,6 +175,8 @@ export function Component() {
   const [nameTaken, setNameTaken] = useState(false);
   // FREE-NAME: one like it that nobody has, a tap away.
   const [free, setFree] = useState<string | null>(null);
+  // What was typed, and the name offered for it. If somebody takes that one first, the next offer is made from what was typed: "Amina 3", not "Amina 2 2".
+  const offer = useRef<FreeName | null>(null);
   const nameBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -189,6 +193,7 @@ export function Component() {
     void freeName().then((found) => {
       if (!here || !found || nameBox.current?.value) return;
       setName(found.name);
+      offer.current = found;
       if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
     });
     return () => { here = false; };
@@ -209,12 +214,28 @@ export function Component() {
   // Step 4 needs the goals she already has (going back and on again saves none twice). Asked for while she chooses, so the
   // tap doesn't wait for it. Saving a goal, here or in "Write my own", marks every ['goals'] read as old.
   const goalMonth = newGoalMonth(profile.data?.time_zone);
+  const goalMonths = startingGoalMonths(profile.data?.time_zone).join();
   const haveGoals = useMemo(() => ({
-    queryKey: ['goals', 'titles', space.id, userId ?? 'none', goalMonth],
-    queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonth),
+    queryKey: ['goals', 'titles', space.id, userId ?? 'none', goalMonths],
+    queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonths.split(',')),
     staleTime: 5 * 60_000,
-  }), [space.id, userId, goalMonth]);
-  const ownGoals = useQuery({ ...haveGoals, enabled: step === 4 && Boolean(userId) && Boolean(profile.data), retry: false }).data;
+  }), [space.id, userId, goalMonths]);
+  const goalsRead = useQuery({ ...haveGoals, enabled: step === 4 && Boolean(userId) && Boolean(profile.data), retry: false });
+  const ownGoals = goalsRead.data;
+
+  // Step 1's box can be under the button on a small phone. When it's all that's missing, bring it into view, but never
+  // while they type their name: that moves the page under them.
+  const adultBox = useRef<HTMLInputElement>(null);
+  const [naming, setNaming] = useState(false);
+  const needsBox = step === 1 && Boolean(profile.data) && !profile.data?.adult_confirmed_at && !adult && Boolean(name.trim()) && Boolean(gender) && !nameTaken && !naming;
+  useEffect(() => {
+    if (!needsBox) return undefined;
+    // A moment later, so a tap that left the name box lands where it was aimed.
+    const timer = window.setTimeout(() => {
+      if (document.activeElement?.tagName !== 'SELECT') adultBox.current?.closest('label')?.scrollIntoView?.({ block: 'nearest' }); // the box and what it says
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [needsBox]);
 
   // Today is next: its code and its day come while she reads the manifesto.
   useEffect(() => {
@@ -276,7 +297,8 @@ export function Component() {
     } catch (err) {
       if (isNameTaken(err)) {
         // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
-        const found = await freeName(named);
+        const found = await freeName(offer.current?.free === named ? offer.current.name : named);
+        offer.current = found;
         setNameTaken(true);
         setFree(found && found.free !== found.name ? found.free : null);
         nameBox.current?.scrollIntoView?.({ block: 'center' });
@@ -350,7 +372,7 @@ export function Component() {
           What should we call you?
         </label>
         <input id="onb-name" ref={nameBox} className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); keep({ name: e.target.value }); setNameTaken(false); setFree(null); }}
-          aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
+          onFocus={() => setNaming(true)} onBlur={() => setNaming(false)} aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
         {nameTaken && (
           <p id="onb-name-taken" className={s.error} role="alert">
             {NAME_TAKEN}
@@ -394,7 +416,7 @@ export function Component() {
         </p>
         {!adultDone && (
           <label className={s.check}>
-            <input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); keep({ adult: e.target.checked }); }} />
+            <input ref={adultBox} type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); keep({ adult: e.target.checked }); }} />
             <span>
               I’m 18 or over.
               <span className={s.checkHelp}>WMT is for members aged 18 and over.</span>
@@ -402,7 +424,7 @@ export function Component() {
           </label>
         )}
         <div className={s.spacer} />
-        <Go
+        <Go key="1"
           error={errorLine}
           busy={busy || !me}
           missing={missing}
@@ -428,7 +450,7 @@ export function Component() {
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(save, 3)}>
+        <Go key="2" error={errorLine} busy={busy} missing={focus.length === 0 && 'Pick at least one to continue.'} onClick={() => void run(save, 3)}>
           That’s me
         </Go>
       </Frame>
@@ -451,7 +473,7 @@ export function Component() {
           ))}
         </div>
         <div className={s.spacer} />
-        <Go error={errorLine} busy={busy} onClick={() => void run(save, 4)}>
+        <Go key="3" error={errorLine} busy={busy} onClick={() => void run(save, 4)}>
           {blockers.length ? 'Continue' : 'None of these'}
         </Go>
       </Frame>
@@ -459,7 +481,15 @@ export function Component() {
   }
 
   if (step === 4) {
-    const chosen = plan ?? suggestPlan(focus);
+    // WELCOME-CHOICE: once they've been past here, or have saved one of these, what's ticked is what they chose: here, or in
+    // the goals they saved, on any phone. Never our suggestion, which "Looks good" would then save.
+    const mine = STARTER_PLAN.filter((a) => ownGoals?.includes(a.goal.title.trim())).map((a) => a.key);
+    const past = (onboarding.data?.step ?? 1) > 4;
+    if (!plan && (onboarding.isPending || (past && !ownGoals))) {
+      const reads = [onboarding, profile, goalsRead];
+      return <Frame step={4} onBack={back}>{reads.some(notLoaded) ? <LoadError what="your goals" reads={reads} /> : null}</Frame>;
+    }
+    const chosen = plan ?? (past || mine.length ? mine : suggestPlan(focus));
     // Goals they already have that aren't ticked above: their own, so they can go on with only those.
     const ticked = STARTER_PLAN.filter((a) => chosen.includes(a.key)).map((a) => a.goal.title.trim());
     const own = (ownGoals ?? []).filter((title) => !ticked.includes(title)).length;
@@ -499,18 +529,24 @@ export function Component() {
           </Link>
         </div>
         <div className={s.spacer} />
-        <Go
+        <Go key="4"
           error={errorLine}
           busy={busy}
           missing={all === 0 && 'Choose at least one to continue.'}
-          onClick={() =>
+          onClick={() => {
+            // Tapped, so it's their choice now, ticked by them or not: if only some of it saves, the rest stays ticked.
+            setPlan(chosen);
+            keep({ plan: chosen });
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
               const have = new Set(await queryClient.fetchQuery(haveGoals));
               try {
                 for (const key of chosen) {
                   const a = STARTER_PLAN.find((p) => p.key === key);
-                  if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month: goalMonth });
+                  if (!a || have.has(a.goal.title.trim())) continue;
+                  await saveGoal(space.id, { ...a.goal, month: goalMonth });
+                  // Known here at once, for whoever comes straight back.
+                  queryClient.setQueryData(haveGoals.queryKey, (titles: string[] | undefined) => [...(titles ?? []), a.goal.title.trim()]);
                 }
               } finally {
                 // Pressed again after one failed: ask what was saved. Its answer may have been lost, not the goal.
@@ -523,8 +559,8 @@ export function Component() {
               // QA-1a: Tomorrow's plan too (it keeps for 5 minutes), so Today shows the new actions at once.
               await queryClient.invalidateQueries({ queryKey: ['my-tomorrow'] });
               await queryClient.invalidateQueries({ queryKey: ['tomorrow-actions'] });
-            }, 5)
-          }
+            }, 5);
+          }}
         >
           Looks good
         </Go>
@@ -541,7 +577,7 @@ export function Component() {
           <h1 className={s.title}>We couldn’t load the rules.</h1>
           <p className={s.lead}>{rulesMessage(rules.error)}</p>
           <div className={s.spacer} />
-          <Go busy={rules.isFetching} onClick={() => void rules.refetch()}>
+          <Go key="5a" busy={rules.isFetching} onClick={() => void rules.refetch()}>
             Try again
           </Go>
         </Frame>
@@ -585,7 +621,7 @@ export function Component() {
           Read the full rulebook
         </Link>
         <div className={s.spacer} />
-        <Go
+        <Go key="5"
           error={errorLine}
           busy={busy}
           missing={!accepted && 'Tick the box to continue.'}
@@ -651,7 +687,7 @@ export function Component() {
   const familyCard = family.data ? (
     <section className={s.family} aria-label={familyTitle(family.data.name)}>
       <div className={s.familyLabel}>YOUR FAMILY</div>
-      <div className={s.familyName}>{family.data.name}</div>
+      <div className={s.familyName}>{familyName(family.data.name)}</div>
       <div className={s.grid}>
         {members.map((m) => (
           <div key={m.userId} className={s.person}>
@@ -675,7 +711,7 @@ export function Component() {
         </ul>
         {familyCard}
         <div className={s.spacer} />
-        <Go
+        <Go key="6a"
           error={errorLine}
           busy={busy}
           onClick={() =>
@@ -720,7 +756,7 @@ export function Component() {
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
       </section>
       <div className={s.spacer} />
-      <Go error={errorLine} onClick={() => navigate('/welcome/manifesto')}>
+      <Go key="6b" error={errorLine} onClick={() => navigate('/welcome/manifesto')}>
         Continue to the manifesto
       </Go>
     </Frame>

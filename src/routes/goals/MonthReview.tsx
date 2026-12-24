@@ -7,7 +7,7 @@ import { LoadError, Button, FieldHelp, GoalRing, Hero, ScreenSkeleton, SubHeader
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthName } from '../../lib/goals';
+import { monthName, withCommas } from '../../lib/goals';
 import { useMustRule } from '../../lib/today';
 import { tooFewDays, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { useShareCard } from '../../components/useShareCard';
@@ -132,7 +132,7 @@ export function Component() {
                       {g.title}{(g.hit || !early) && <> <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span></>}
                     </span>
                     <span className={s.goalSub}>
-                      {g.progress} of {g.target} {g.unit}
+                      {withCommas(g.progress)} of {withCommas(g.target)} {g.unit}
                     </span>
                   </span>
                 </div>

@@ -32,10 +32,10 @@ describe('EVENTS: the event page', () => {
     expect(document.querySelector('a[href*="meet."], a[href*="chat.whatsapp.com"]')).toBeNull();
   });
 
-  it('EVENTS-DESIGN: shows how many are going from ten, in words only', () => {
+  it('EVENTS-DESIGN: shows how many are going from ten, with the latest four initials', () => {
     show();
     expect(screen.getByText('48 people are going')).toBeTruthy();
-    expect(screen.queryByText('A')).toBeNull();
+    expect(screen.getByText('A').closest('[aria-hidden="true"]')).toBeTruthy();
   });
 
   it('EVENTS-DESIGN: hides the count below ten, and when it hasn’t loaded', () => {
@@ -50,8 +50,7 @@ describe('EVENTS: the event page', () => {
     expect(within(pillars).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Faith', 'Health', 'Learning', 'Work']);
     expect(screen.getByRole('link', { name: 'Read our manifesto' }).getAttribute('href')).toBe('/manifesto');
     expect(screen.getByRole('link', { name: 'Add to calendar' }).getAttribute('href')).toMatch(/^https:\/\/calendar\.google\.com\/calendar\/render\?/);
-    expect(within(screen.getByRole('list', { name: 'Start time elsewhere' })).getAllByRole('listitem').map((li) => li.textContent))
-      .toEqual(['7:30pm London', '10:30pm Riyadh', '11:30pm Dubai', '2:30pm New York']);
+    expect(screen.getByText('7:30pm London · 10:30pm Riyadh · 11:30pm Dubai · 2:30pm New York')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Register free' })).toHaveLength(4);
   });
 

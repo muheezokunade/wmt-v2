@@ -4,7 +4,8 @@
 .owed { margin-top: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 4px; background: var(--tint-money, var(--chip)); }
 .owedText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; overflow-wrap: anywhere; }
 .owedActions { display: flex; flex-wrap: wrap; gap: 10px; }
-.owedActions > * { flex: 1 1 0; white-space: nowrap; }
+/* The buttons only: "I slept off" opens its sheet in here too, and the sheet's words ran off the side on one line. */
+.owedActions > :is(a, button) { flex: 1 1 0; white-space: nowrap; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .owed { background: var(--look-alert); box-shadow: inset 0 0 0 1px var(--look-alert-border); border-radius: var(--look-card-radius); }
 .failed { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--danger); }
 .list { margin: 0; padding: 0; list-style: none; }

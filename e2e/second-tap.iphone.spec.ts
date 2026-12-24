@@ -1,0 +1,134 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+/**
+ * lib/secondTap.ts covers the whole app, so the Reviewer (#830, 24 Dec) asked for the iPhone's own engine: a double tap does
+ * one thing, and no honest tap is lost, however fast. Real taps on the screen, sample data only.
+ */
+const PERSON = 450; // someone very quick, tapping the same spot on purpose
+
+const middle = async (on: Locator) => {
+  const box = (await on.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+const tap = async (page: Page, on: Locator) => {
+  await on.scrollIntoViewIfNeeded();
+  // Where it comes to rest: a card can still be moving down for the one just ticked above it.
+  let at = await middle(on);
+  for (let before = { x: -1, y: -1 }; before.x !== at.x || before.y !== at.y;) {
+    before = at;
+    await page.waitForTimeout(60);
+    at = await middle(on);
+  }
+  await page.touchscreen.tap(at.x, at.y);
+  return at;
+};
+
+test.skip(({ hasTouch }) => !hasTouch, 'taps on the screen: the laptop width has none');
+
+test('a double tap on "Use 100 coins instead" only asks', async ({ page }) => {
+  await page.goto('/dev/looks/missed/note?coins');
+  const ask = page.getByRole('button', { name: 'Use 100 coins instead' });
+  const spend = page.getByRole('dialog').getByRole('button', { name: 'Use 100 coins' });
+  await ask.click();
+  const at = await middle(spend);
+  await page.keyboard.press('Escape');
+  await expect(spend).toHaveCount(0);
+  // Its own button exactly where the sheet's comes up.
+  await ask.evaluate((button, top) => {
+    document.body.style.paddingBottom = '100vh';
+    const box = button.getBoundingClientRect();
+    window.scrollBy({ top: box.y + box.height / 2 - top, behavior: 'instant' });
+  }, at.y);
+  await page.waitForTimeout(700);
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(spend).toBeVisible();
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(400);
+  await expect(page.getByRole('dialog', { name: 'Use 100 coins instead?' })).toBeVisible();
+  await expect(spend).toBeEnabled();
+});
+
+test('sheets open and close, again and again, without losing a tap', async ({ page }) => {
+  await page.goto('/dev/looks/missed/note?coins');
+  for (let i = 0; i < 4; i += 1) {
+    await tap(page, page.getByRole('button', { name: 'Use 100 coins instead' }));
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.waitForTimeout(PERSON);
+    await tap(page, page.getByRole('button', { name: 'Keep my coins' }));
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.waitForTimeout(PERSON);
+  }
+});
+
+test('thirteen actions ticked one after another, fast: every tap counts', async ({ page }) => {
+  await page.goto('/dev/today?moved');
+  const undone = page.getByRole('checkbox', { checked: false });
+  const done = page.getByRole('checkbox', { checked: true });
+  await page.getByRole('button', { name: /^2 done/ }).click();
+  await expect(done).toHaveCount(2);
+  for (let i = 0; i < 2; i += 1) {
+    await done.first().click();
+    await page.getByRole('button', { name: 'Yes, uncheck it' }).click();
+    await expect(undone).toHaveCount(12 + i);
+  }
+  await expect(undone).toHaveCount(13);
+  await page.waitForTimeout(PERSON);
+  // More than two taps a second. The whole row can be tapped, and some rows sit just where "Yes" was.
+  for (let i = 0; i < 13; i += 1) {
+    await tap(page, undone.first());
+    const yes = page.getByRole('button', { name: 'Yes, Alhamdulillah' });
+    await expect(yes, `the sheet for action ${i + 1}`).toBeVisible();
+    await page.waitForTimeout(PERSON - 130); // the tap itself takes the rest
+    await tap(page, yes);
+    await expect(yes, `the answer for action ${i + 1}`).toHaveCount(0);
+    await page.waitForTimeout(PERSON - 130);
+  }
+  await expect(page.getByText(/^13 of 13 done/)).toBeVisible();
+});
+
+test('the voice recorder: Record, then Stop on the same spot', async ({ page }) => {
+  // No microphone here: silence from the page's own audio.
+  await page.addInitScript(() => {
+    const quiet = async () => {
+      const audio = new AudioContext();
+      const out = audio.createMediaStreamDestination();
+      audio.createOscillator().connect(out);
+      return out.stream;
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: quiet } });
+  });
+  await page.goto('/dev/looks/missed/note');
+  await tap(page, page.getByRole('button', { name: 'Start recording' }));
+  const stop = page.getByRole('button', { name: 'Stop recording' });
+  await expect(stop).toBeVisible();
+  await page.waitForTimeout(PERSON);
+  await tap(page, stop);
+  await expect(stop).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play your note' })).toBeVisible();
+});
+
+test("the Qur'an's pages turn as fast as anyone taps", async ({ page }) => {
+  await page.goto('/dev/quran/read');
+  const next = page.getByRole('button', { name: 'Next page' });
+  await expect(page.getByText('Page 604 of 604')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined)); // the Arabic letters make the page taller, and the button moves down
+  for (const now of [1, 2, 3]) {
+    await tap(page, next);
+    await expect(page.getByText(`Page ${now} of 604`)).toBeVisible();
+  }
+});
+
+test('typing the sign-in code', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sessionStorage.setItem('wmt.signin.email', 'member@example.test');
+    window.sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
+  });
+  await page.goto('/signin/code');
+  const field = page.getByLabel('8-digit code', { exact: true });
+  await tap(page, field);
+  await expect(field).toBeFocused();
+  await tap(page, field); // again, to bring up Paste
+  await expect(field).toBeFocused();
+  await page.keyboard.type('1234567', { delay: 20 });
+  await expect(field).toHaveValue('1234567');
+});

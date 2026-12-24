@@ -5,10 +5,16 @@ Short answers for admins when a member asks why a day counts as missed. The rule
 
 ## D-05c: a note sent on WhatsApp
 
-A member can mark a missed-day voice note as "Sent on WhatsApp", and an admin confirms it on Admin → Missed days.
+A member can mark a missed-day voice note as "Sent on WhatsApp". An admin finds it in the group, then confirms it or asks
+for it again on Admin → Missed days.
 
-- **If no admin confirms it before the day locks, the day stays missed** (Muheez's decision, 17 Dec: answer A).
-  This holds even when the member couldn't tick because the note was waiting. Nothing is reopened afterwards.
+- **It counts from the moment they tap it** (Muheez, 23 Dec; update `600000`). Ticking goes on while it waits, and no day is
+  lost because nobody has checked yet. Until that update, the day stayed missed if no admin confirmed it before the day locked.
+  Days that closed under the old rule stay as they were.
+- If an admin asks for it again after its deadline, ticking pauses from that moment, never for the days before. Asked late at
+  night, the member has until 9am in their own time zone.
+- Notes that wait are easy to forget, because nothing stops for the member. Each evening the admins are told how many
+  WhatsApp notes are waiting.
 - A confirmed WhatsApp note hands in the note the same way a recording does. The Voice notes page lists only
   notes recorded in the app.
 - AUD-02 (17 Dec): a recording only counts once the files Worker has stored it. A file record with no upload
@@ -29,4 +35,3 @@ missed, the buddy asks for a pardon instead.
   nor the buddy sees it, in the app or in a data download.
 - An admin can't undo their own missed day; another admin does it. That holds for one that follows from a buddy's, too:
   it stays missed, and the screen says so. While the pardon panel is voting, wait for it.
-- D-05c is unchanged: a late WhatsApp confirmation reopens nothing by itself.
