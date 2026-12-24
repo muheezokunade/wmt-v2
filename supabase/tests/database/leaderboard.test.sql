@@ -1,9 +1,10 @@
--- 20270222710000 LEADERBOARD: everyone in the group, and only what the page shows. Made-up people.
+-- 20270222710000 LEADERBOARD (the changed design, 24 Dec): today names nobody; closed days in bands by name; nobody with no result
+-- and nobody on a full pause is returned. Made-up people.
 -- Now is Wed 23 Dec 2026, 5pm UTC: 6pm in Lagos, noon in Toronto.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(39);
+select plan(29);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('71000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 set local session_replication_role = replica; -- the rows as they'd stand; their own rules are tested elsewhere
@@ -65,10 +66,12 @@ insert into public.day_results (space_id, user_id, day, status, tasks_total, tas
     (2, '2026-12-20', 'missed', 40), (2, '2026-12-21', 'missed', 20), (2, '2026-12-22', 'missed', 0),
     (3, '2026-12-20', 'met', 90), (3, '2026-12-21', 'met', 90), (3, '2026-12-22', 'pardoned', 10),
     (4, '2026-12-21', 'leave', 0), (4, '2026-12-22', 'free', 0), (5, '2026-12-22', 'paused', 0),
-    (7, '2026-12-22', 'missed', 30), (13, '2026-11-30', 'missed', 30)) v(o, day, status, pct);
+    (7, '2026-12-22', 'missed', 30), (13, '2026-11-30', 'missed', 30),
+    (5, '2026-12-19', 'met', 90)) v(o, day, status, pct);   -- Esther, before her pause
 insert into public.member_stats (space_id, user_id, streak, best_streak, carried_streak, carried_at) values
   (pg_temp.u(101), pg_temp.u(1), 2, 9, null, null), (pg_temp.u(101), pg_temp.u(2), 0, 4, null, null),
-  (pg_temp.u(101), pg_temp.u(3), 32, 32, 30, '2026-12-19'), (pg_temp.u(101), pg_temp.u(7), 0, 1, null, null)
+  (pg_temp.u(101), pg_temp.u(3), 32, 32, 30, '2026-12-19'), (pg_temp.u(101), pg_temp.u(7), 0, 1, null, null),
+  (pg_temp.u(101), pg_temp.u(5), 3, 3, null, null)
   on conflict (space_id, user_id) do update set streak = excluded.streak, carried_streak = excluded.carried_streak, carried_at = excluded.carried_at;
 -- Bilal owes a note that's overdue. Aisha's is due tomorrow. Dawud sent theirs. Nana's was for a day that was undone. Omar is late with the fee only.
 insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, status, submitted_at, min_seconds, amount_kobo) values
@@ -111,54 +114,73 @@ select results_eq(
        from public.memberships m where m.space_id = pg_temp.u(101) and m.status = 'active' and m.user_id not in (pg_temp.u(4), pg_temp.u(5), pg_temp.u(11), pg_temp.u(12)) order by 1 $$,
   'BOARD-1: today''s percentages are the ones private.tasks_on gives, member by member');
 
-select is(pg_temp.of('day', 'Aisha'), '{"place":6,"name":"Aisha","value":50,"me":true}', 'BOARD-2: half done is 50% (a longer streak comes first), and an ended action, a dropped goal, last month and a weekend action don''t count');
-select is(pg_temp.of('day', 'Cala'), '{"place":1,"name":"Cala","value":100,"finished":"09:30"}', 'BOARD-3: finishing at 9:30am in Toronto comes before 10am in Lagos, each on their own clock');
-select is(pg_temp.of('day', 'Bilal'), '{"place":2,"name":"Bilal","value":100,"finished":"10:00"}', 'BOARD-4: and Bilal is second');
-select is(pg_temp.of('day', 'Farida'), '{"place":3,"name":"Farida","value":100,"finished":"12:00"}', 'BOARD-5: on excused days, the marked action doesn''t count, and the line reads like any other');
-select is(pg_temp.of('day', 'Jamal'), '{"place":4,"name":"Jamal","value":100,"finished":"13:15"}', 'BOARD-6: nor does one action on a pause');
-select is(pg_temp.of('day', 'Musa') -> 'value', '66', 'BOARD-7: a built-in prayer counts');
-select is(pg_temp.of('day', 'Dawud'), '{"name":"Dawud"}', 'BOARD-8: on leave: named, with no number and no reason');
-select is(pg_temp.of('day', 'Esther'), '{"name":"Esther"}', 'BOARD-9: on a pause: the same');
-select is(pg_temp.of('day', 'Kabir'), '{"name":"Kabir"}', 'BOARD-10: before their first day counts: the same');
-select is(pg_temp.of('day', 'Latif'), '{"name":"Latif"}', 'BOARD-11: with no actions: the same');
-select is(pg_temp.of('day', 'A member'), '{"value":50,"place":7}', 'BOARD-12: a hidden name isn''t sent, and nothing says whose line it is');
-select is((select board ->> 'total' from got where what = 'day'), '13', 'BOARD-13: everyone active in this group, nobody who left, nobody from another group');
-select ok((select board::text !~ '71000000|@|Gone|Other' from got where what = 'day'), 'BOARD-14: no ids, no emails');
-select is((select board -> 'me' from got where what = 'two'), pg_temp.of('day', 'Aisha'), 'BOARD-15: my own line comes with a short list too');
-select is((select jsonb_array_length(board -> 'rows') from got where what = 'two'), 2, 'BOARD-16: and the list is as short as asked');
-select is((select board ->> 'day' from got where what = 'future'), '2026-12-23', 'BOARD-17: a day that hasn''t come is today');
+-- 1. Today names nobody.
+select is((select board - 'today' - 'day' - 'from' - 'to' from got where what = 'day'),
+  '{"open": true, "standard": 80, "counted": 9, "finished": 4, "started": 7, "dots": null, "total": 0, "rows": [],
+    "me": {"value": 50, "place": 6, "next": 100, "passes": 2}}'::jsonb,
+  'BOARD-2: today, the whole answer: how many are counted, finished and started, my 50% in 6th place, and one more tick passes two. No names, no list');
+select ok((select board::text !~ 'name|71000000|@|Aisha|Cala|Bilal|finished_at|First' from got where what = 'day'), 'BOARD-3: today has no name, id or email in it at all');
+select is((select board -> 'dots' from got where what = 'day'), 'null'::jsonb, 'BOARD-4: under 20 people, no dots');
+select is((select board -> 'me' from got where what = 'two'), (select board -> 'me' from got where what = 'day'), 'BOARD-5: a short list asks nothing different today');
+select is((select board ->> 'day' from got where what = 'future'), '2026-12-23', 'BOARD-6: a day that hasn''t come is today');
 
-select is(pg_temp.of('yesterday', 'Aisha'), '{"place":1,"name":"Aisha","value":100,"me":true}', 'BOARD-18: a closed day reads as it closed');
-select is(pg_temp.of('yesterday', 'Cala'), '{"name":"Cala"}', 'BOARD-19: a pardoned or undone day has no number');
-select is(pg_temp.of('yesterday', 'Bilal') -> 'place', null, 'BOARD-20: 0% has no place, so no medal');
-select is(pg_temp.of('week', 'Aisha') -> 'value', '78', 'BOARD-21: the week is the average of its closed days');
-select is(pg_temp.of('week', 'Cala') -> 'value', '90', 'BOARD-22: without the ones that don''t count');
-select is(pg_temp.of('week', 'Dawud'), '{"name":"Dawud"}', 'BOARD-23: leave and free days give no average');
-select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'week'), '2026-12-17 2026-12-23', 'BOARD-24: a week is the 7 days up to the date');
-select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'month'), '2026-12-01 2026-12-31', 'BOARD-25: a month is the date''s own');
-select is(pg_temp.of('month', 'Musa'), '{"name":"Musa"}', 'BOARD-26: November isn''t in December');
+-- 2. Closed days: names, the nearest 10%, in bands by name; no finish times, no places.
+select is((select board -> 'rows' from got where what = 'yesterday'),
+  '[{"name": "Aisha", "value": 100, "me": true}, {"value": 30}, {"name": "Bilal", "value": 0}]'::jsonb,
+  'BOARD-7: yesterday as it closed: a hidden name has no name, a pardoned or free day isn''t on it, and nobody has a place or a time');
+select is((select board -> 'rows' from got where what = 'week'),
+  '[{"name": "Cala", "value": 90}, {"name": "Aisha", "value": 80, "me": true}, {"value": 30}, {"name": "Bilal", "value": 20}]'::jsonb,
+  'BOARD-8: the week, closed days only, each to the nearest 10% (Aisha''s 79 is 80)');
+select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'week'), '2026-12-17 2026-12-22', 'BOARD-9: a week is the 7 days up to the date, and today isn''t closed');
+select is((select (board ->> 'from') || ' ' || (board ->> 'to') from got where what = 'month'), '2026-12-01 2026-12-22', 'BOARD-10: a month is the date''s own, up to yesterday');
+select is((select board -> 'rows' from got where what = 'month'), (select board -> 'rows' from got where what = 'week'), 'BOARD-11: November isn''t in December');
+select ok((select bool_and(r ->> 'value' in ('0','10','20','30','40','50','60','70','80','90','100')) from got, jsonb_array_elements(board -> 'rows') r where what in ('yesterday', 'week', 'month')),
+  'BOARD-12: every closed-day number is a 10');
+-- Bands sorted by name: two people level in one band.
+select is((select board -> 'rows' -> 0 from got where what = 'yesterday'), '{"name": "Aisha", "value": 100, "me": true}', 'BOARD-13: my own line is mine');
 
-select is(pg_temp.of('streak', 'Cala'), '{"place":1,"name":"Cala","value":32}', 'BOARD-27: streaks as members see their own');
-select is(pg_temp.of('streak', 'Aisha') -> 'value', '2', 'BOARD-28: and mine');
-select is(pg_temp.of('streak then', 'Aisha') -> 'value', '1', 'BOARD-29: on an earlier date, the streak of that evening');
-select is(pg_temp.of('streak then', 'Cala') -> 'value', '32', 'BOARD-30: with what was carried from the old app');
-select is(pg_temp.of('streak before', 'Cala'), '{"name":"Cala"}', 'BOARD-31: and nothing made up from before it was carried');
-
-select is((select jsonb_agg(coalesce(r ->> 'name', 'A member') order by r ->> 'name') from got, jsonb_array_elements(board -> 'rows') r where what = 'missed'), '["Bilal", "A member"]', 'BOARD-32: only who missed that day');
-select is(pg_temp.of('missed week', 'Bilal') -> 'value', '3', 'BOARD-33: and how many days in the period');
-select is(pg_temp.of('late', 'Bilal'), '{"name":"Bilal"}', 'BOARD-34: something overdue: the name and nothing else');
-select is((select board ->> 'total' from got where what = 'late'), '2', 'BOARD-35: not what is due later, sent, or for an undone day, and never a late fee');
+-- 3. Nobody with no result, and nobody on a full pause, on any list.
+select ok((select bool_and(board::text !~ 'Dawud|Kabir|Latif|Musa|Esther') from got where what in ('yesterday', 'week', 'month')),
+  'BOARD-14: leave, before the first day, no actions, no result in the period: not returned; Esther is on a pause today and her day before it isn''t shown');
+select is((select board -> 'rows' from got where what = 'streak'),
+  '[{"place": 1, "name": "Cala", "value": 32}, {"place": 2, "name": "Aisha", "value": 2, "me": true}]'::jsonb,
+  'BOARD-15: streaks: only who has one, and not Esther''s 3 on her pause');
+select is((select board -> 'rows' -> 1 ->> 'value' from got where what = 'streak then'), '1', 'BOARD-16: on an earlier date, the streak of that evening');
+select is((select board -> 'rows' -> 0 from got where what = 'streak then'), '{"place": 1, "name": "Cala", "value": 32}', 'BOARD-17: with what was carried from the old app');
+select is((select board -> 'rows' from got where what = 'streak before'), '[]'::jsonb, 'BOARD-18: and nothing made up from before it was carried');
+select is((select board -> 'rows' from got where what = 'missed'), '[{"place": 1, "name": "Bilal", "value": 1}, {"place": 1, "value": 1}]'::jsonb, 'BOARD-19: only who missed that day');
+select is((select board -> 'rows' -> 0 from got where what = 'missed week'), '{"place": 1, "name": "Bilal", "value": 3}', 'BOARD-20: and how many days in the period');
+select is((select board -> 'rows' from got where what = 'late'), '[{"name": "Bilal"}, {}]'::jsonb, 'BOARD-21: something overdue: the name and nothing else');
+select is((select board ->> 'total' from got where what = 'late'), '2', 'BOARD-22: not what is due later, sent, or for an undone day, and never a late fee');
+select ok((select bool_and(board::text !~ '71000000|@|Gone|Other|finished') from got), 'BOARD-23: no ids, no emails, nobody who left or from another group, and no finish time anywhere');
 
 select pg_temp.act(pg_temp.u(8));
-select throws_ok($$ select public.leaderboard(pg_temp.u(101)) $$, '42501', 'not_allowed', 'BOARD-36: another group''s member can''t read it');
+select throws_ok($$ select public.leaderboard(pg_temp.u(101)) $$, '42501', 'not_allowed', 'BOARD-24: another group''s member can''t read it');
 reset role;
 select pg_temp.act(pg_temp.u(9));
-select throws_ok($$ select public.leaderboard(pg_temp.u(101)) $$, '42501', 'not_allowed', 'BOARD-37: nor someone who left');
+select throws_ok($$ select public.leaderboard(pg_temp.u(101)) $$, '42501', 'not_allowed', 'BOARD-25: nor someone who left');
 reset role;
 select ok(not has_function_privilege('anon', 'public.leaderboard(uuid,text,text,date,integer)', 'execute')
-      and not has_function_privilege('authenticated', 'private.group_day(uuid,date)', 'execute'), 'BOARD-38: nobody signed out, and nobody the inner function');
+      and not has_function_privilege('authenticated', 'private.group_day(uuid,date)', 'execute'), 'BOARD-26: nobody signed out, and nobody the inner function');
 select pg_temp.act(pg_temp.u(1));
-select throws_ok($$ select public.leaderboard(pg_temp.u(101), 'excused') $$, '22023', 'invalid_view', 'BOARD-39: only the four lists');
+select throws_ok($$ select public.leaderboard(pg_temp.u(101), 'excused') $$, '22023', 'invalid_view', 'BOARD-27: only the four lists');
 reset role;
+
+-- From 20 people, today has dots: numbers only, as many as are counted, and still no names.
+set local session_replication_role = replica;
+insert into auth.users (id, email) select pg_temp.u(n), 'board-' || n || '@example.test' from generate_series(20, 31) n;
+insert into public.profiles (id, first_name, gender, time_zone) select pg_temp.u(n), 'Extra ' || n, 'brother', 'Africa/Lagos' from generate_series(20, 31) n
+  on conflict (id) do update set first_name = excluded.first_name, time_zone = excluded.time_zone;
+insert into public.memberships (space_id, user_id, status, created_at) select pg_temp.u(101), pg_temp.u(n), 'active', '2026-11-01' from generate_series(20, 31) n on conflict do nothing;
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+  select pg_temp.u(200 + n), pg_temp.u(101), pg_temp.u(n), '2026-12-01', 'health', 'Goal ' || n, 30, 'days' from generate_series(20, 31) n;
+insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, schedule, anchor, amount, effective_from)
+  select pg_temp.u(300 + n), pg_temp.u(101), pg_temp.u(n), pg_temp.u(200 + n), pg_temp.u(300 + n), 'Action', 'daily', 'any_time', 1, '2026-12-01' from generate_series(20, 31) n;
+set local session_replication_role = origin;
+select pg_temp.act(pg_temp.u(1));
+insert into got values ('twenty', public.leaderboard(pg_temp.u(101)));
+reset role;
+select is((select jsonb_array_length(board -> 'dots') from got where what = 'twenty'), 21, 'BOARD-28: from 20 counted, a dot for each, and the 12 new ones at 0%');
+select ok((select board::text !~ 'name|Extra|71000000' from got where what = 'twenty'), 'BOARD-29: the dots are numbers only');
 select * from finish();
 rollback;

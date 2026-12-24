@@ -1,15 +1,16 @@
--- LEADERBOARD (Muheez, 23 Dec 2026): the old app's leaderboard, in Community. Everyone in the group by name, for a day,
--- the 7 days up to it, or its month; streaks; missed days; and who has something overdue now.
---
--- One read, and it returns only what the page shows: a place, a first name, one number and a finish time. No member ids,
--- no count of actions, nothing about what is overdue or why, and never a late membership fee. Someone with no number that
--- day (on leave, paused, a free day, an undone day, not started, no actions) reads the same whatever the reason: a null.
--- "Show my name on leaderboards" off: "A member", here as in Seasons.
+-- LEADERBOARD (Muheez, 23 Dec 2026; the changed design, 24 Dec): a leaderboard in Community.
+--   * Today names nobody. It says how many have finished and started, the reader's own place, how many people one more tick
+--     would pass, and, in a group of 20 or more, everyone's percentage as a dot with no name.
+--   * Names only for days that have closed (an earlier day, a week, a month), each rounded to the nearest 10%, in bands sorted
+--     by name. No finish times and no "First in".
+--   * Someone with no result isn't returned at all, on any list, and neither is someone on a full pause today.
+-- One read, and it returns only what the page shows: no member ids, no count of actions, nothing about what is overdue or
+-- why, and never a late membership fee. "Show my name on leaderboards" off: "A member", here as in Seasons.
 
 -- The day as it stands for everyone in the group, in one go. private.tasks_on says which actions count for one member; this
 -- is the same rule for all of them, and leaderboard.test.sql holds the two together.
 create function private.group_day(p_space uuid, p_day date)
-returns table (user_id uuid, pct integer, finished timestamp)
+returns table (user_id uuid, pct integer, done integer, total integer)
 language sql stable security definer set search_path = ''
 as $$
   with everyone as (
@@ -50,7 +51,7 @@ as $$
                           and q.status = 'approved' and not q.all_actions
                           and p_day between q.effective_from and q.end_day and t.series_id = any (q.series_ids))
   ), live as (
-    select a.owner_id, count(*) as total, count(*) filter (where d.done) as done, max(d.ticked_at) filter (where d.done) as at
+    select a.owner_id, count(*) as total, count(*) filter (where d.done) as done
       from actions a
       left join public.task_days d on d.task_id = a.id and d.day = p_day
      group by a.owner_id
@@ -58,10 +59,9 @@ as $$
   select w.user_id,
          case when w.status in ('perfect', 'met', 'missed') then w.pct::integer
               when w.status is null then floor(l.done * 100.0 / l.total)::integer end,
-         case when w.status = 'perfect' then (
-                select max(d.ticked_at) from public.task_days d
-                 where d.owner_id = w.user_id and d.space_id = p_space and d.day = p_day and d.done)
-              when w.status is null and l.done = l.total then l.at end at time zone w.tz
+         -- Today's own count, for "one more tick takes you to …": only while the day is open.
+         case when w.status is null then l.done::integer end,
+         case when w.status is null then l.total::integer end
     from who w
     left join live l on l.owner_id = w.user_id
 $$;
@@ -80,6 +80,7 @@ declare
   v_day date;
   v_from date;
   v_to date;
+  v_standard integer;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
@@ -91,6 +92,39 @@ begin
   v_day := least(coalesce(p_day, v_today), v_today);
   v_from := case p_scope when 'day' then v_day when 'week' then v_day - 6 else date_trunc('month', v_day)::date end;
   v_to := case p_scope when 'month' then (v_from + interval '1 month')::date - 1 else v_day end;
+  v_standard := coalesce((select s.daily_standard_pct from public.space_settings s where s.space_id = p_space), 80);
+
+  -- Today, still open: nobody is named. Counts, the reader's own place, and dots with no names from 20 people up.
+  if p_view = 'today' and p_scope = 'day' and v_day = v_today then
+    return (
+      with counted as (
+        select g.user_id, g.pct, g.done, g.total
+          from private.group_day(p_space, v_day) g
+         where g.pct is not null
+           and not exists (select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = g.user_id and pz.cancelled_at is null
+                             and private.member_date(p_space, g.user_id) between pz.start_day and pz.end_day)
+      ), mine as (
+        select c.*, case when c.pct < 100 and c.total > 0 then floor((c.done + 1) * 100.0 / c.total)::integer end as next
+          from counted c where c.user_id = v_user
+      )
+      select jsonb_build_object(
+        'open', true, 'today', v_today, 'day', v_day, 'from', v_day, 'to', v_day, 'standard', v_standard,
+        'counted', (select count(*) from counted),
+        'finished', (select count(*) from counted where pct = 100),
+        'started', (select count(*) from counted where pct > 0),
+        'dots', case when (select count(*) from counted) >= 20 then (select jsonb_agg(pct order by pct) from counted) end,
+        'me', (select jsonb_strip_nulls(jsonb_build_object(
+                 'value', m.pct,
+                 -- 0% has no place yet.
+                 'place', case when m.pct > 0 then 1 + (select count(*) from counted c where c.pct > m.pct) end,
+                 'next', m.next,
+                 -- Level with them or ahead now, and behind after one more tick.
+                 'passes', case when m.next is not null then
+                             (select count(*) from counted c where c.user_id <> m.user_id and c.pct >= m.pct and c.pct < m.next) end))
+                from mine m),
+        'rows', '[]'::jsonb, 'total', 0)
+    );
+  end if;
 
   return (
     with everyone as (
@@ -98,18 +132,18 @@ begin
         from public.memberships m
         join public.profiles p on p.id = m.user_id
        where m.space_id = p_space and m.status = 'active'
+         -- On a full pause today: not on any list.
+         and not exists (select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = m.user_id and pz.cancelled_at is null
+                           and private.member_date(p_space, m.user_id) between pz.start_day and pz.end_day)
     ), numbers as (
-      select g.user_id, g.pct as value, g.finished
-        from private.group_day(p_space, v_day) g
-       where p_view = 'today' and p_scope = 'day'
-      union all
-      select r.user_id, floor(avg(r.pct))::integer, null
+      -- A closed day, a week or a month: as it closed, the nearest 10%.
+      select r.user_id, (round(avg(r.pct) / 10.0) * 10)::integer as value
         from public.day_results r
-       where p_view = 'today' and p_scope <> 'day' and r.space_id = p_space and r.day between v_from and v_to
+       where p_view = 'today' and r.space_id = p_space and r.day between v_from and least(v_to, v_today - 1)
          and r.status in ('perfect', 'met', 'missed')
        group by r.user_id
       union all
-      select s.user_id, s.streak, null
+      select s.user_id, s.streak
         from public.member_stats s
        where p_view = 'streak' and v_day = v_today and s.space_id = p_space
       union all
@@ -120,21 +154,20 @@ begin
                     then s.carried_streak + (select count(*) from public.day_results r where r.space_id = p_space and r.user_id = e.user_id
                                                 and r.day > s.carried_at and r.day <= v_day and r.status in ('met', 'perfect'))
                   else (select count(*) from public.day_results r where r.space_id = p_space and r.user_id = e.user_id
-                           and r.day > coalesce(x.missed, '-infinity') and r.day <= v_day and r.status in ('met', 'perfect')) end::integer,
-             null
+                           and r.day > coalesce(x.missed, '-infinity') and r.day <= v_day and r.status in ('met', 'perfect')) end::integer
         from everyone e
         left join public.member_stats s on s.space_id = p_space and s.user_id = e.user_id
        cross join lateral (select max(r.day) as missed from public.day_results r
                             where r.space_id = p_space and r.user_id = e.user_id and r.day <= v_day and r.status = 'missed') x
        where p_view = 'streak' and v_day < v_today
       union all
-      select r.user_id, count(*)::integer, null
+      select r.user_id, count(*)::integer
         from public.day_results r
        where p_view = 'misses' and r.space_id = p_space and r.day between v_from and v_to and r.status = 'missed'
        group by r.user_id
       union all
       -- Something overdue now, as ticking sees it. A late membership fee is also there, and is nobody else's business.
-      select e.user_id, null, null
+      select e.user_id, 0
         from everyone e
        where p_view = 'defaulters'
          and exists (select 1 from public.miss_items i
@@ -143,34 +176,30 @@ begin
          and exists (select 1 from private.overdue_items(p_space, e.user_id, v_now) o
                        join public.miss_items i on i.id = o.id)
     ), ranked as (
-      select e.me, e.hidden, e.first_name, e.user_id, n.value, n.finished,
-             case when n.value > 0 then rank() over (order by n.value desc nulls last, n.finished nulls last,
-                                                         case when p_view = 'today' then coalesce(s.streak, 0) end desc) end as place
+      -- Someone with no result isn't on the list at all.
+      select e.me, e.hidden, e.first_name, e.user_id, n.value,
+             case when p_view in ('streak', 'misses') and n.value > 0 then rank() over (order by n.value desc) end as place
         from everyone e
-        left join numbers n on n.user_id = e.user_id
-        -- The same percentage: whoever has the longer streak comes first, as in the old app.
-        left join public.member_stats s on s.space_id = p_space and s.user_id = e.user_id
-        -- Misses and Defaulters list only who has one.
-       where p_view in ('today', 'streak') or n.user_id is not null
+        join numbers n on n.user_id = e.user_id and n.value is not null
+       -- Streak lists who has one.
+       where not (p_view = 'streak' and n.value = 0)
     ), listed as (
-      -- A hidden name is never placed by its alphabet.
-      select r.*, row_number() over (order by r.place nulls last, r.value desc nulls last, r.hidden and not r.me,
+      -- In a band (or a place), by name. A hidden name is never placed by its alphabet.
+      select r.*, row_number() over (order by r.value desc, r.hidden and not r.me,
                                               case when r.hidden and not r.me then md5(r.user_id::text) else r.first_name end) as n
         from ranked r
     ), shown as (
       select l.n, l.me, jsonb_strip_nulls(jsonb_build_object(
                'place', l.place,
                'name', case when l.hidden and not l.me then null else l.first_name end,
-               'value', l.value,
-               'finished', to_char(l.finished, 'HH24:MI'),
+               'value', case when p_view <> 'defaulters' then l.value end,
                'me', case when l.me then true end)) as line
         from listed l
     )
     select jsonb_build_object(
-      'today', v_today, 'day', v_day, 'from', v_from, 'to', v_to,
-      'standard', coalesce((select s.daily_standard_pct from public.space_settings s where s.space_id = p_space), 80),
+      'open', false, 'today', v_today, 'day', v_day, 'from', v_from, 'to', least(v_to, case when p_view = 'today' then v_today - 1 else v_to end),
+      'standard', v_standard,
       'total', (select count(*) from shown),
-      'any', exists (select 1 from listed where value > 0),
       'rows', coalesce((select jsonb_agg(line order by n) from shown where n <= least(greatest(coalesce(p_limit, 50), 1), 1000)), '[]'::jsonb),
       'me', (select line from shown where me))
   );
