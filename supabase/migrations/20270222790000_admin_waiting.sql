@@ -66,11 +66,15 @@ as $$
       from private.no_buddy(p_space)
   )
   select jsonb_build_object(
-    -- Reported posts and family messages nobody has looked at (community_review_queue lists the same).
-    'reports', (select count(distinct r.post_id) from public.community_reports r join public.community_posts p on p.id = r.post_id
+    -- Reported posts and family messages nobody has looked at, exactly as community_review_queue (Moderation) lists them since
+    -- 470000, up to its 50: a row that says 1 opens on 1.
+    'reports', least(50,
+               (select count(distinct p.id) from public.community_posts p join public.community_reports r on r.post_id = p.id
+                  join public.profiles a on a.id = p.author_id
                  where p.space_id = p_space and p.hidden_at is null and r.reviewed_at is null)
-             + (select count(distinct r.message_id) from public.family_reports r join public.family_posts m on m.id = r.message_id
-                 where m.space_id = p_space and m.hidden_at is null and r.reviewed_at is null),
+             + (select count(distinct m.id) from public.family_posts m join public.family_reports r on r.message_id = m.id
+                  join public.profiles a on a.id = m.author_id join public.buddy_families f on f.id = m.family_id
+                 where m.space_id = p_space and m.hidden_at is null and r.reviewed_at is null)),
     -- An admin can't confirm their own (review_miss_item), so theirs isn't counted for them.
     'missed', (select count(*) from public.miss_items i where i.space_id = p_space and i.status = 'submitted' and i.owner_id <> p_user),
     'extensions', case when (select owner from who) then
@@ -169,7 +173,7 @@ begin
   perform private.queue_notification(p_space, p_user, 'system',
     left(format('%s thing%s waiting for you', v_total, case when v_total = 1 then ' is' else 's are' end), 80),
     left(array_to_string(v_lines, ' · ') || '.', 200),
-    '/admin', 'admin-waiting:' || v_local::date, false, 'voice_notes_waiting');
+    '/admin', 'wa-waiting:' || v_local::date, false, 'voice_notes_waiting');
   return 1;
 end;
 $$;

@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(17);
+select plan(18);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('7a000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -45,6 +45,13 @@ insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at,
 insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason) values
   ('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('12'), current_date + 2, current_date + 9, true, 'A made-up reason that is long enough.');
 insert into public.problem_reports (space_id, user_id, message) values ('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('13'), 'Made up.');
+-- A reported Community post and a reported family message: Moderation lists both (470000).
+insert into public.community_posts (id, space_id, author_id, kind, body, anonymous)
+values ('7a000000-0000-4000-8000-0000000000c1', '7a000000-0000-4000-8000-0000000000a0', pg_temp.u('11'), 'rant', 'Made up.', false);
+insert into public.community_reports (post_id, reporter_id, reason) values ('7a000000-0000-4000-8000-0000000000c1', pg_temp.u('12'), 'Made up');
+insert into public.family_posts (id, space_id, family_id, author_id, kind, body)
+values ('7a000000-0000-4000-8000-0000000000c2', '7a000000-0000-4000-8000-0000000000a0', '7a000000-0000-4000-8000-0000000000f1', pg_temp.u('11'), 'text', 'Made up.');
+insert into public.family_reports (message_id, reporter_id, reason) values ('7a000000-0000-4000-8000-0000000000c2', pg_temp.u('12'), 'Made up');
 
 -- What no_buddy says about each of them.
 select set_eq($$ select user_id::text || ' ' || why from private.no_buddy('7a000000-0000-4000-8000-0000000000a0') $$,
@@ -60,6 +67,9 @@ select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'no_
 select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'missed')::int, 2, 'the owner confirms both voice notes');
 select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'requests')::int, 1, 'one pause request');
 select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'problems')::int, 1, 'one problem');
+select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'reports')::int,
+  jsonb_array_length(public.community_review_queue('7a000000-0000-4000-8000-0000000000a0')),
+  'reported: the post and the family message, as many as Moderation lists');
 select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'extensions')::int, 0, 'the owner counts requests for more time');
 select pg_temp.as_user(pg_temp.u('02'));
 select is((public.admin_waiting('7a000000-0000-4000-8000-0000000000a0') ->> 'missed')::int, 1, 'an admin isn''t asked to confirm their own');
@@ -79,12 +89,14 @@ select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0',
   'not before 9pm');
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 1,
   'at 9pm it goes');
-select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01') and dedupe_key like 'admin-waiting:%'),
-  '6 things are waiting for you | 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
+select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01') and dedupe_key like 'wa-waiting:%'),
+  '8 things are waiting for you | 2 reported posts · 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
   'what it says: everything, with Admin home''s numbers');
 delete from public.miss_items where space_id = '7a000000-0000-4000-8000-0000000000a0';
 delete from public.pause_requests where space_id = '7a000000-0000-4000-8000-0000000000a0';
 delete from public.problem_reports where space_id = '7a000000-0000-4000-8000-0000000000a0';
+update public.community_reports set reviewed_at = now() where post_id = '7a000000-0000-4000-8000-0000000000c1';
+update public.family_reports set reviewed_at = now() where message_id = '7a000000-0000-4000-8000-0000000000c2';
 update public.memberships set role = 'admin' where user_id = pg_temp.u('31');
 update public.memberships set status = 'left' where user_id = pg_temp.u('23');
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('02'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 0,
