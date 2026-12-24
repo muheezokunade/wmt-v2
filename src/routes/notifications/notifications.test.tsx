@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as inbox from '../../lib/inbox';
 import { missItemsKey, type MissItem } from '../../lib/missed';
+import { SlowRead } from '../../lib/slowReads';
 import { sleptOffKey } from '../../lib/sleptOff';
 import { renderApp, TEST_SPACE, TEST_USER } from '../../test/renderApp';
 
@@ -76,6 +77,31 @@ describe('Notifications screen (G-20)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
+  it('Mark all read shows at once on a slow line, is sent once, and leaves the focus on the page', async () => {
+    const user = userEvent.setup();
+    open();
+    vi.mocked(inbox.markRead).mockImplementationOnce(() => new Promise(() => undefined)); // no answer yet
+    (await screen.findByRole('button', { name: 'Mark all read' })).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByLabelText('Unread')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(inbox.markRead).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Notifications' }));
+  });
+
+  it('says it is loading, and keeps the note at the foot back until the list is there', async () => {
+    const { queryClient } = renderApp('/notifications');
+    queryClient.setQueryData(inbox.inboxKey(TEST_USER.id), ITEMS); // the list is in; what a missed day needs isn't yet
+    expect(await screen.findByText('Loading your notifications')).toBeTruthy();
+    expect(screen.queryByText(/^At night, most/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull(); // nothing to read yet
+    act(() => { queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), []); });
+    expect(await screen.findByRole('button', { name: 'Mark all read' })).toBeTruthy();
+    expect(await screen.findByText(/^At night, most/)).toBeTruthy();
+    expect(screen.queryByText('Loading your notifications')).toBeNull();
+  });
+
   it('N-22, N-11, P-10: a row says more on a second line, the missed-day reminder is a voice note, unread is semibold', async () => {
     const user = userEvent.setup();
     const view = open();
@@ -147,6 +173,23 @@ describe('what a missed day still asks for (B-02)', () => {
     act(() => { view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), []); });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To do' })).toBeNull());
     expect(screen.getByText(/Nothing yet/)).toBeTruthy();
+  });
+
+  it('"Try again" lets go of a check that hangs, and asks afresh', async () => {
+    const view = open('/notifications', []);
+    await screen.findByText(/Nothing yet/);
+    const key = missItemsKey(TEST_SPACE.id, TEST_USER.id);
+    const read = view.queryClient.getQueryCache().find({ queryKey: key })!;
+    const cancel = vi.spyOn(read, 'cancel');
+    act(() => { view.queryClient.setQueryData(inbox.inboxKey(TEST_USER.id), ITEMS); });
+    act(() => { read.setState({ data: undefined, status: 'error', error: new SlowRead(), fetchStatus: 'fetching' }); });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    // What was on the screen stays while it asks: the list, the card and the button under the finger.
+    act(() => { read.setState({ data: undefined, status: 'pending', error: null, fetchStatus: 'fetching', fetchFailureCount: 0 }); });
+    expect(screen.queryByText('Loading your notifications')).toBeNull();
+    expect(screen.getByText('Welcome to WMT.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('the bell counts it even when every notification is read, and never twice', async () => {

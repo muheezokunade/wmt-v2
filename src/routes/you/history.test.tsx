@@ -108,6 +108,8 @@ describe('FINISH-YOU: History and insights', () => {
     expect(screen.queryByRole('list', { name: 'September 2026' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show 2 earlier months' }));
     expect(screen.getByRole('list', { name: 'August 2026' })).toBeTruthy();
+    // The button has gone: the focus goes on to the first month it brought, not back to the top of the page.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'September 2026' }));
   });
 
   it('FINISH-YOU: before her first day closes, it says when history starts', async () => {

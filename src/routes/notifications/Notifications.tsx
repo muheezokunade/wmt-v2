@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, SubHeader, LoadError } from '../../components/ui';
-import { notLoaded } from '../../lib/loaded';
+import { EmptyState, ScreenSkeleton, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded, useOnceReady } from '../../lib/loaded';
 import { useAuth } from '../../lib/auth';
-import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
+import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxItem, type InboxRow } from '../../lib/inbox';
 import { useMyMissItems } from '../../lib/missed';
+import { retrySlowReads } from '../../lib/slowReads';
 import { useSpace } from '../../app/space';
 import { useProfile } from '../../lib/you';
 import { OwedNow } from './OwedNow';
@@ -61,7 +62,9 @@ export function Component() {
   const spaceId = useSpace().id;
   const owed = useMyMissItems(spaceId, userId);
   // B-02: the list waits for the first answer, so a card doesn't push a row down under her thumb. One failed try ends the wait.
-  const checking = owed.isLoading && owed.failureCount === 0;
+  // Trying again later doesn't start it over: the list, and the card with its button, stay while it asks.
+  const checking = !useOnceReady(!(owed.isLoading && owed.failureCount === 0));
+  const uncheckable = useOnceReady(owed.isError) && owed.data === undefined;
   const [digestOpen, setDigestOpen] = useState(false);
   const [notMarked, setNotMarked] = useState(false);
   // G-20 (audit, 6 Dec): Today and Yesterday in the member's own time zone, not the device's.
@@ -83,9 +86,22 @@ export function Component() {
 
   async function markAll() {
     setNotMarked(false);
+    // Read at once, so a slow line doesn't leave the tap unanswered; put back if it can't be saved.
+    await Promise.all([inboxKey(userId), unreadKey(userId)].map((queryKey) => queryClient.cancelQueries({ queryKey })));
+    const before = queryClient.getQueryData<InboxItem[]>(inboxKey(userId));
+    const unread = queryClient.getQueryData<number>(unreadKey(userId));
+    const now = new Date().toISOString();
+    queryClient.setQueryData<InboxItem[]>(inboxKey(userId), (all) => all?.map((i) => ({ ...i, read_at: i.read_at ?? now })));
+    queryClient.setQueryData(unreadKey(userId), 0);
+    // The button goes with the last unread row: the focus moves to the heading, as it does on a new screen (RouteFocus).
+    const heading = document.querySelector<HTMLElement>('main h1, h1');
+    if (heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
     try {
       await markRead();
     } catch {
+      queryClient.setQueryData(inboxKey(userId), before);
+      queryClient.setQueryData(unreadKey(userId), unread);
       setNotMarked(true);
     } finally {
       await refresh();
@@ -114,18 +130,21 @@ export function Component() {
       </li>
     ));
 
-  const empty = !checking && !owed.isError && !owed.data?.length && inbox.data?.length === 0;
+  // Nothing to show yet: say so, and keep the note at the foot from being pushed down when the list comes.
+  const loading = !notLoaded(inbox) && (checking || !inbox.data);
+  const empty = !checking && !uncheckable && !owed.data?.length && inbox.data?.length === 0;
 
   return (
     <>
-      <SubHeader title="Notifications" backTo="/today" action={anyUnread ? { label: 'Mark all read', onClick: () => void markAll() } : undefined} />
+      <SubHeader title="Notifications" backTo="/today" action={anyUnread && !loading ? { label: 'Mark all read', onClick: () => void markAll() } : undefined} />
       <div className={s.body}>
         {notLoaded(inbox) && <LoadError what="your notifications" reads={[inbox]} />}
         {notMarked && <p className={s.failed} role="alert">Couldn&apos;t mark them read. Check your connection and try again.</p>}
+        {loading && <ScreenSkeleton label="Loading your notifications" hero={false} />}
         {empty && <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>}
 
         {userId && (
-          <OwedNow spaceId={spaceId} userId={userId} timeZone={timeZone ?? 'Africa/Lagos'} items={owed.data ?? []} failed={owed.isError} onRetry={() => void owed.refetch()} />
+          <OwedNow spaceId={spaceId} userId={userId} timeZone={timeZone ?? 'Africa/Lagos'} items={owed.data ?? []} failed={uncheckable} onRetry={() => void retrySlowReads(queryClient).then(() => owed.refetch())} />
         )}
 
         {groups.today.length > 0 && (
@@ -169,9 +188,9 @@ export function Component() {
         )}
 
         {/* N-11: a member can't change the hours, and a group's owner can, so no times here; N-22: say why a deadline can show at night. */}
-        <p className={s.note}>
+        {!loading && <p className={s.note}>
           At night, most notifications wait until morning. Urgent ones, like deadlines, still come.
-        </p>
+        </p>}
       </div>
     </>
   );

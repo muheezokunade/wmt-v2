@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useSpace } from '../../app/space';
 import { Button, Hero, ScreenSkeleton, SubHeader, skyEnd } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -28,6 +28,9 @@ export function Component() {
   // M-46: the calendar runs to today, which is ringed: her day, in her group's time zone, from the day engine.
   const today = useMyDay(space.id, userId).data?.day;
   const [allMonths, setAllMonths] = useState(false);
+  // The button goes once it's pressed: the focus goes on to the first month it brought.
+  const firstNew = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (allMonths) firstNew.current?.focus({ preventScroll: true }); }, [allMonths]);
   const data = history.data;
   // DAY-ONE: the days before her first close too, with nothing to do.
   const started = Boolean(data?.days.some((d) => d.status !== 'no_tasks'));
@@ -98,7 +101,7 @@ export function Component() {
                   <li><span className={`${s.dot} ${s.uncounted}`} aria-hidden="true" />{NOT_COUNTED}</li>
                   <li><span className={`${s.dot} ${s.today}`} aria-hidden="true" />Today</li>
                 </ul>
-                {shown.map((m) => <Month key={m.month} month={m} />)}
+                {shown.map((m, i) => <Month key={m.month} month={m} heading={i === SHOWN_MONTHS ? firstNew : undefined} />)}
                 {!allMonths && months.length > SHOWN_MONTHS && (
                   <Button variant="secondary" block className={s.more} onClick={() => setAllMonths(true)}>
                     Show {months.length - SHOWN_MONTHS} earlier {months.length - SHOWN_MONTHS === 1 ? 'month' : 'months'}
@@ -113,11 +116,11 @@ export function Component() {
   );
 }
 
-function Month({ month }: { month: CalendarMonth }) {
+function Month({ month, heading }: { month: CalendarMonth; heading?: RefObject<HTMLHeadingElement> }) {
   const title = monthName(month.month);
   return (
     <div className={s.month}>
-      <h3 className={s.monthName}>{title}</h3>
+      <h3 ref={heading} tabIndex={heading ? -1 : undefined} className={s.monthName}>{title}</h3>
       <div className={s.grid} role="list" aria-label={title}>
         {WEEK_LETTERS.map((l, i) => <span key={i} className={s.weekday} aria-hidden="true">{l}</span>)}
         {Array.from({ length: month.lead }, (_, i) => <span key={`lead-${i}`} aria-hidden="true" />)}
