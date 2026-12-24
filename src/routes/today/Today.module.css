@@ -268,8 +268,8 @@
 .familyHead { flex-wrap: wrap; gap: 0 12px; }
 .familyMust { display: block; margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--danger); overflow-wrap: anywhere; }
 .family { container-type: inline-size; }
-.circles { margin-top: 14px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
-.circles::-webkit-scrollbar { display: none; }
+/* One line, as before: faces past the edge run off it (the family page has everyone). */
+.circles { margin-top: 14px; display: flex; gap: 12px; overflow: hidden; }
 /* As in Community's strip: with large text each face is wider and they take a second row, so no name or status is cut. */
 .circles > * { --story-text: max(60px, 4rem - 12px); flex: none; min-width: max(52px, 4rem - 12px); }
 

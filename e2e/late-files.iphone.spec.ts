@@ -130,6 +130,8 @@ test('Today: the tick sheet comes after "Try again", and a tick that was waiting
   const sure = (on: Page) => on.getByRole('button', { name: /^Yes, Alhamdulillah$/ });
   await before.getByRole('checkbox', { name: /Read a page/ }).click();
   await expect(sure(before)).toBeVisible();
+  // TODAY-BACK: the action sits where "Yes" comes up, and a quicker second tap on the same spot is ignored (lib/secondTap.ts).
+  await before.waitForTimeout(600);
   down = true;
   await sure(before).click();
   await expect(sure(before)).toHaveCount(0);

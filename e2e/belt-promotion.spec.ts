@@ -33,8 +33,9 @@ test('an earned Green belt is shown on Today without reloading', async ({ page }
   });
   await page.goto('/today');
   await expect(page.getByText('3,990', { exact: true })).toBeVisible();
-  await expect(page.getByText('Yellow belt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Yellow', { exact: true })).toBeVisible(); // TODAY-BACK: the belt's name over "belt"
   await page.getByRole('checkbox', { name: /Read a page/ }).click();
+  await page.waitForTimeout(600); // as a person would: the row sits where "Yes" comes up, and a quicker second tap there is ignored (lib/secondTap.ts)
   await page.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click();
   const celebration = page.getByRole('dialog', { name: 'Green belt' });
   await expect(celebration).toBeVisible({ timeout: 5000 });
