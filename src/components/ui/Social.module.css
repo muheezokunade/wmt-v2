@@ -103,6 +103,11 @@
   .action { justify-self: start; }
   .action:nth-child(even) { justify-self: end; }
 }
+/* Text at 200%: "Maa shaa Allaah" and "Comment" don't fit side by side, so the first has its own row. */
+@container (max-width: 13rem) {
+  .actions { display: flex; }
+  .action:first-child { flex-basis: 100%; justify-content: flex-start; }
+}
 .action svg { width: 20px; height: 20px; flex: none; }
 .action[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
 @media (forced-colors: active) { .action[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }

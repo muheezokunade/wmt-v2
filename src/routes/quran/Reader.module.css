@@ -505,7 +505,7 @@
 .nowWhat { font-size: var(--fs-meta); color: var(--ink-muted); }
 
 .tools {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 1rem 0 .5rem;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); margin: 1rem 0 .5rem; /* 3.5rem: "Translation" whole, two and two at 200% text */
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
 .tool {
