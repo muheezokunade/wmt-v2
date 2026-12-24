@@ -2,7 +2,9 @@
 # OWNER-ONLY (800000): if a table stays busy past the 60-second wait part of the way through, the update stops with P0001
 # and none of the policies it already changed stays changed; run again once the table is free, it goes in whole.
 # LOCAL DATABASE ONLY, with every update before 800000 applied and 800000 not yet (it refuses any other address).
-# Takes about 70 seconds.   bash supabase/tests/owner_only_wait_local.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+# Not a *_local.sh on purpose: the race tests run on a database with every update applied, and this one needs 800000 not yet
+# applied, so scripts/races/run.sh would only ever see it refuse. Run it by hand before the release (Claude 5, #830 25 Dec).
+# Takes about 70 seconds.   bash supabase/tests/owner_only_wait_before_800000.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 set -uo pipefail
 DB="${1:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 case "$DB" in postgresql://*@127.0.0.1:*) ;; *) echo "refusing a non-local database" >&2; exit 2 ;; esac

@@ -50,7 +50,15 @@ select pg_temp.at('2027-01-01 00:20+01');
 select public.claim_notification_batch(50);
 select is((select count(*)::int from public.claim_emails(20) where email in ('wait-m1@example.test', 'wait-m2@example.test')), 0, 'before 5:00 nothing is sent');
 select pg_temp.at('2027-01-01 05:05+01');
-select public.claim_notification_batch(50);
+-- The sender takes the oldest first, 100 at a time. On a copy of staging (the dry run) every notice still waiting there is older
+-- than these, so it claims until these two have been looked at, as the job would over its next minutes.
+do $$
+begin
+  for i in 1..50 loop
+    exit when not exists (select from public.notifications where space_id = pg_temp.u('a1') and push_status = 'queued' and send_after <= private.rules_now());
+    perform public.claim_notification_batch(50);
+  end loop;
+end $$;
 select is((select count(*)::int from public.claim_emails(20) where email in ('wait-m1@example.test', 'wait-m2@example.test')), 2, 'after 5:00 both are emailed');
 
 select pg_temp.at('2027-01-01 10:01+01');
