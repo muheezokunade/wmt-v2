@@ -4,12 +4,14 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VoiceRecorder } from './VoiceRecorder';
+import { keptNote } from '../lib/keptNote';
 
 const store = vi.hoisted(() => ({ notes: new Map<string, { parts: Uint8Array[]; type: string; seconds: number }>(), forgot: [] as string[] }));
 vi.mock('../lib/keptNote', () => ({
   keptNote: vi.fn(async (name: string) => store.notes.get(name) ?? null),
   forgetNote: vi.fn(async (name: string) => { store.forgot.push(name); store.notes.delete(name); }),
   keepPart: vi.fn(),
+  STORAGE_WAIT_MS: 2000,
 }));
 vi.mock('../lib/opus/encoder', async (original) => ({ ...await original<object>(), canEncodeOpus: () => true }));
 
@@ -50,5 +52,17 @@ describe('TEN-MINUTES: a kept note', () => {
       view.unmount();
     }
     expect(store.notes.has('amina item-1')).toBe(true);
+  });
+
+  it('storage that never answers holds Record off for 2 seconds at most, and a late answer is ignored', async () => {
+    let answer: (note: unknown) => void = () => undefined;
+    vi.mocked(keptNote).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve as typeof answer; }));
+    recorder('amina item-1', vi.fn());
+    const record = await screen.findByRole('button', { name: 'Start recording' });
+    expect((record as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect((record as HTMLButtonElement).disabled).toBe(false), { timeout: 3000 });
+    await act(async () => { answer(store.notes.get('amina item-1')); await Promise.resolve(); });
+    expect(screen.queryByText(/note from before/)).toBeNull();
+    expect(screen.getByRole('timer').textContent).toBe('0:00');
   });
 });

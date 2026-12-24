@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from './ui';
 import { holdUpdates } from '../app/appUpdate';
-import { forgetNote, keepPart, keptNote } from '../lib/keptNote';
+import { forgetNote, keepPart, keptNote, STORAGE_WAIT_MS } from '../lib/keptNote';
 import { OpusEncoder, canEncodeOpus, noteFrom } from '../lib/opus/encoder';
 import { MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
 import { useWakeLock } from '../lib/wakeLock';
@@ -168,8 +168,11 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   useEffect(() => {
     if (!keepAs) return undefined;
     let here = true;
+    // Some phones' storage never answers: after STORAGE_WAIT_MS Record is free, and a late answer is ignored.
+    const giveUp = setTimeout(() => { here = false; setLooking(false); }, STORAGE_WAIT_MS);
     void keptNote(keepAs).then((kept) => {
       if (!here) return;
+      clearTimeout(giveUp);
       setLooking(false);
       if (!kept) return;
       try {
@@ -192,7 +195,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         // Not readable: nothing to bring back.
       }
     });
-    return () => { here = false; };
+    return () => { here = false; clearTimeout(giveUp); };
     // Once, when the screen opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keepAs]);
