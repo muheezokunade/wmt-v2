@@ -127,7 +127,7 @@ Proved on throwaway databases with made-up accounts: `scripts/migration/close-ol
 
 **The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
 
-**On 1 January, between 00:05 and 01:00** (payments have been live since 19 December)**:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
+**Not needed any more (Reviewer, 24 Dec):** the last run is at about 07:40 on 29 December, after the old app's address has changed ([main-address.md](main-address.md), part E). The old app has no payment provider, so nothing can arrive there after that. What follows is kept as a record. **On 1 January, between 00:05 and 01:00** (payments have been live since 19 December)**:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
 
 From a terminal, `move.sql` takes the same values:
 ```bash

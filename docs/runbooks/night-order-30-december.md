@@ -1,5 +1,7 @@
 # 29 to 30 December: the order
 
+> **Replaced (Reviewer, 24 Dec).** The last families moved on the 24th or soon after, so nobody moves on the night of the 29th. The 29th is now an address change and opening sign-ups, at 07:00 and about 07:30, with one last run at about 07:40 for late payments: [main-address.md](main-address.md). The old app has no payment provider, so nothing new can arrive there once its address has changed. **The run on 1 January below isn't needed.** The rest of this page stays as a record.
+
 Everyone still on the old app with a running membership moves to v2 on the night of the 29th. On the 30th Muheez tells them, sign-ups open at 20:00, and Goal-Setting Night is at 20:30. Times are Lagos.
 
 **The Reviewer presses every button, with Muheez's yes on the board that day.** GitHub doesn't stop to ask him. The reasons behind each value are in [migration-switch.md](migration-switch.md), and helping members is in [launch-night.md](launch-night.md).
