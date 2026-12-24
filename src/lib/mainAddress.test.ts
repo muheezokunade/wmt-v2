@@ -61,6 +61,13 @@ describe('wemovetomorrow.com holds the pages people read, and sends the rest to 
     expect(at('https://www.wemovetomorrow.com/invite/K7MQ2RXA?x=1#top')).toBe('https://app.wemovetomorrow.com/invite/K7MQ2RXA?x=1#top');
   });
 
+  it('the old app\'s sign-up and sign-in pages open Join and sign-in, never "not found"', () => {
+    expect(at(MAIN_ORIGIN + '/signup')).toBe('https://app.wemovetomorrow.com/join/2027');
+    expect(at(MAIN_ORIGIN + '/signup', 'K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
+    expect(at(MAIN_ORIGIN + '/login?onboarding=continue')).toBe('https://app.wemovetomorrow.com/signin');
+    expect(at('https://www.wemovetomorrow.com/forgot-password')).toBe('https://app.wemovetomorrow.com/signin');
+  });
+
   it('the old app\'s addresses open what took their place', () => {
     expect(at(MAIN_ORIGIN + '/2027')).toBe('https://app.wemovetomorrow.com/join/2027');
     for (const old of ['/home', '/checklist', '/dashboard', '/leaderboard/', '/journal', '/family', '/notifications']) {

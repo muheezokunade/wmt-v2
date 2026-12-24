@@ -33,6 +33,9 @@ export function whereItOpens(url: URL, friend: string | null = null): string | n
     if (friend && !join.searchParams.has('friend')) join.searchParams.set('friend', friend);
     return join.href;
   }
+  // The old app's own sign-up and sign-in pages: joining is Join, signing in is sign-in (never a "not found").
+  if (path === '/signup') return whereItOpens(new URL(MAIN_ORIGIN + '/join/2027' + rest), friend);
+  if (path === '/login' || path === '/forgot-password') return APP_ORIGIN + '/signin';
   if (OLD_SCREENS.has(path)) return APP_ORIGIN + '/today';
   if (path === '/rant') return APP_ORIGIN + '/community';
   // Joined to the origin as text, so "//somewhere.else" stays a path of ours.
