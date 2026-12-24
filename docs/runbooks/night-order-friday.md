@@ -25,7 +25,7 @@ It's the same night as Thursday's ([night-order.md](night-order.md)), with these
 | By 22:30 | **`main` is green:** "Type check, lint, test, build" passed on the merge commit (about 4 minutes). The app isn't released without it | Reviewer |
 | 22:30 | **Backup:** Backups → `backup`, `production`. Green, and its summary shows tonight's time | Reviewer |
 | 22:45 | **Go live → `check`.** Expect: the number of updates still to apply is the number in the practice run, and the first one is the same (it prints the first five only); sign-in health OK; `wmt-registration-production` in the list of Workers | Reviewer |
-| Just before 23:00 | Nothing is running or waiting in Actions for **Backups** or **Update rehearsal** on production. A backup holds every table until it ends | Reviewer |
+| Just before 23:00 | **Can't be skipped.** Nothing is running or waiting in Actions for **Backups** or **Update rehearsal** on production. A backup holds every table until it ends. The updates wait behind it without stopping, and members' taps wait behind the updates and are refused after 8 seconds (tried by Claude 8, 24 Dec) | Reviewer |
 
 ### The join
 
@@ -50,7 +50,8 @@ git diff --stat origin/c4-friday "$join"
 **After 23:00**, when the 11pm lock has run: **Database migrations → `production`**, from `main`.
 - It runs the whole database test suite first, about 4 minutes. Production isn't touched until about 23:04.
 - Then it applies every update in one session, as the practice run did.
-- **`630000` (families) and `690000` (big numbers) need their tables to themselves.** They wait up to 2 seconds at a time, let go, and try again for up to 60 seconds. So this step can take a minute or two longer than Thursday's, and nobody using the app is refused.
+- **Watch it while it applies.** Look at Backups once more when the tests end, about 23:04: a late scheduled backup can start in those 4 minutes. **If one update sits for more than 10 seconds, look for a running backup and cancel the backup, not the updates.** They then go in by themselves.
+- **`630000` (families), `640000` (refunds) and `690000` (big numbers) need their tables to themselves.** They wait up to 2 seconds at a time, let go, and try again for up to 60 seconds. So this step can take a minute or two longer than Thursday's, and nobody using the app is refused.
 - Then it starts **Deploy to Cloudflare Pages** by itself (step 2).
 
 **Check:** the run is green, then **Go live → `check`** says 0 updates to apply.
@@ -117,6 +118,8 @@ The log shows only the code and the update's name (LOG-PRIVACY). The full messag
 | `P0001` | `630000` or `690000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
 | `P0001` | Any other update | The same: the database isn't as it expects | Stop |
 | Anything else, or the same again | | | Stop. The builder whose update it is fixes it forward in a new PR. Nothing more that night unless Muheez says so |
+
+`640000` gives `55P03`, not `P0001`, when its tables stayed in use for 60 seconds.
 
 Running it again applies only what's missing, then starts the app. If a `P0001` was read wrongly, running it again does no harm: it stops in the same place.
 
