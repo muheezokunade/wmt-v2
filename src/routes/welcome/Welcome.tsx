@@ -195,7 +195,7 @@ export function Component() {
     void freeName().then((found) => {
       if (!here || !found || nameBox.current?.value) return;
       setName(found.name);
-      remember(found);
+      offer.current = found; // asked again on every opening while there's no name, so nothing to keep
       if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
     });
     return () => { here = false; };
@@ -299,7 +299,10 @@ export function Component() {
     } catch (err) {
       if (isNameTaken(err)) {
         // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
-        const found = await freeName(offer.current?.free === named ? offer.current.name : named);
+        // One of the names offered for what they typed ("Amina 3", or a later "Amina 4"): offer again from what they typed.
+        const from = offer.current;
+        const offered = Boolean(from) && (named === from!.free || named.startsWith(from!.name + ' ') && /^\d+$/.test(named.slice(from!.name.length + 1)));
+        const found = await freeName(offered ? from!.name : named);
         remember(found);
         setNameTaken(true);
         setFree(found && found.free !== found.name ? found.free : null);

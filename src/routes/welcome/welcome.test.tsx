@@ -219,6 +219,27 @@ describe('First 10 days (D-11)', () => {
     expect(onb.freeName).toHaveBeenLastCalledWith('Fatima');
   });
 
+  it('FREE-NAME: an earlier offer still in the box after a later one was made is still offered from the name typed', async () => {
+    const user = userEvent.setup();
+    const sister = { ...PROFILE, gender: 'sister' as const, adult_confirmed_at: '2027-03-10T09:00:00Z' };
+    const first = open('/welcome/1', null, sister);
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    // Taken; "Fatima 2" is taken too by the time they tap it, so "Fatima 3" is offered, and the box still says "Fatima 2".
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' }).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 3' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 2”' }));
+    await screen.findByRole('button', { name: 'Use “Fatima 3”' });
+    first.unmount();
+    open('/welcome/1', null, sister);
+    expect(((await screen.findByLabelText('What should we call you?')) as HTMLInputElement).value).toBe('Fatima 2');
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 4' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('button', { name: 'Use “Fatima 4”' })).toBeTruthy();
+    expect(onb.freeName).toHaveBeenLastCalledWith('Fatima');
+  });
+
   it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
     const user = userEvent.setup();
     vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
