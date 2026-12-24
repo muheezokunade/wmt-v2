@@ -50,7 +50,7 @@ function inTurn<T>(work: () => Promise<T>, otherwise: T): Promise<T> {
 /** Adds to a note, from part `n`. `name` says whose it is and what it's for. */
 export function keepPart(name: string, n: number, bytes: Uint8Array, type: string, seconds: number): void {
   const part: Part = { bytes: bytes.slice().buffer as ArrayBuffer, type, seconds, at: Date.now() };
-  void inTurn(() => use<unknown>('readwrite', (parts) => parts.put(part, [name, n])), undefined);
+  void inTurn(() => use<IDBValidKey>('readwrite', (parts) => parts.put(part, [name, n])), undefined);
 }
 
 export function keptNote(name: string): Promise<KeptNote | null> {
