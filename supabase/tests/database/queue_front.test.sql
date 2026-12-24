@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(9);
+select plan(10);
 
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('fd770000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.note(p_n int, p_kind text, p_key text, p_at timestamptz, p_status text default 'off') returns void language sql as $$
@@ -37,6 +37,13 @@ select is((select count(*)::int from public.notifications where dedupe_key = 'q:
 select pg_temp.note(15, 'system', 'q:three' || k, '2027-03-10 08:07+01') from generate_series(1, 3) k;
 select is(pg_temp.claimed(), '15 15', 'two a day each, as before');
 select is(pg_temp.claimed(), 'nobody', 'and not the third in the next run');
+
+-- 2b. The same for people whose address can't be written to (Claude 9).
+insert into auth.users (id, email) select pg_temp.u(n), case when n % 2 = 0 then 'no-address-' || n end from generate_series(31, 42) n;
+insert into public.memberships (space_id, user_id) select s.id, pg_temp.u(n) from public.spaces s, generate_series(31, 42) n where s.slug = 'wmt';
+select pg_temp.note(n, 'system', 'q:nowhere', '2027-03-10 08:01+01') from generate_series(31, 42) n;
+select pg_temp.note(14, 'system', 'q:behind', '2027-03-10 08:08+01');
+select is(pg_temp.claimed(), '14', 'nor do people without a usable address');
 
 -- 3. A voice note due at 9:00: worth sending before, not after, and not once it's in.
 insert into public.miss_items (id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, status, submitted_at)

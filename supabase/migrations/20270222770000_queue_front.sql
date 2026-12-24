@@ -2,7 +2,7 @@
 -- no mail provider is connected (workers/notify/src/email.ts). This is so it's right before one is.
 --
 -- * It took the oldest ten, then passed over anyone who'd had their two for the day. They stayed at the front for three hours, so ten
---   of them held up everyone behind. Now they aren't taken in the first place.
+--   of them held up everyone behind. Now they aren't taken in the first place. The same for anyone without a usable address.
 -- * It could send "send it by 9am" after nine, or for a voice note already sent, and "one hour to the lock" after the lock.
 --
 -- Who gets which reminder, the two a day, and the words are the same. It replaces one function and holds no table.
@@ -32,6 +32,7 @@ begin
        and (select count(*) from public.notifications s
              where s.user_id = x.user_id and s.id <> x.id and s.email_status in (''queued'', ''sent'')
                and coalesce(s.email_claimed_at, s.created_at) > v_now - interval ''24 hours'') < 2
+       and exists (select 1 from auth.users u where u.id = x.user_id and u.email ~ ''^[^@[:space:]]+@[^@[:space:]]+$'')
        and private.email_in_time(x, v_now)
      order by x.send_after');
 end $$;
