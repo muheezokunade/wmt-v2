@@ -764,13 +764,14 @@ export function Component() {
         </section>
 
         {/* OLD-WELCOME (Muheez's choice): a new member's welcome is the old card right under the dial. */}
-        {welcoming && preview && !data.rules_first && (
+        {welcoming && preview && !data.rules_first && !hidden.includes('first-day') && (
           <section className={s.card} aria-label="Next step">
             <p className={s.cardText}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. Your first day starts tomorrow{preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.</p>
             <div className={s.cardActions}>
               {/* They put the last steps off after accepting the rules (kept since). */}
               {onboarding.data && !onboarding.data.completed_at && <ButtonLink variant="secondary" to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
               <Button variant="secondary" onClick={showPlan}>See tomorrow&apos;s plan</Button>
+              <Button variant="soft" onClick={() => { hideForToday(data.day, 'first-day'); setHidden((h) => [...h, 'first-day']); }}>Later</Button>
             </div>
             <WatchHow id="02-today" />
           </section>
