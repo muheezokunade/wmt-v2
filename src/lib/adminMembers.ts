@@ -98,6 +98,8 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
     case 'cancelled': {
       // Cancelled keeps their access: to the last paid day, or the day a free trial ends, as their own page says.
       const until = m.current_period_end ?? m.trial_ends_at;
+      // OWNER-ONLY: an admin isn't given the dates, only that it's cancelled.
+      if (!until) return { short: 'CANCELLED', long: 'Cancelled' };
       if (until && Date.parse(until) > now) {
         return { short: 'CANCELLED', long: `Cancelled · access until ${day(m.current_period_end ? paidTo(until, now) : until)}` };
       }

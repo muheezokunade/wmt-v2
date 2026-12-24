@@ -50,7 +50,9 @@ export type AdminActionRequest = {
   after: ActionShape | null;
   reason: string;
   note: string | null;
+  /** OWNER-ONLY (800000): the photo is the owner's; an admin is told there is one. */
   photo_file_id: string | null;
+  has_photo?: boolean;
   effective_from: string | null;
   created_at: string;
   decided_at: string | null;

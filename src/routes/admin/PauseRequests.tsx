@@ -80,7 +80,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
-      {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      {r.photo_file_id ? <Photo id={r.photo_file_id} /> : r.has_photo && <p className={s.detailLine}>A photo came with it. Only the owner can open it.</p>}
       <Overdue kinds={r.overdue ?? []} />
       <History h={r.history} />
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
@@ -147,7 +147,7 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
         <p className={s.detailLine}>The action stops from the day after you approve. {capital(their)} past days stay.</p>
       )}
       <p className={s.detailLine}>“{r.reason}”</p>
-      {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      {r.photo_file_id ? <Photo id={r.photo_file_id} /> : r.has_photo && <p className={s.detailLine}>A photo came with it. Only the owner can open it.</p>}
       <ChangeHistory h={r.history} />
       {r.kind === 'edit' && <p className={s.detailLine}>If you approve, it starts on {their} next day.</p>}
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>

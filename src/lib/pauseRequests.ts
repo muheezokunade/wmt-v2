@@ -36,7 +36,9 @@ export type AdminPauseRequest = {
   all_actions: boolean;
   reason: string;
   note: string | null;
+  /** OWNER-ONLY (800000): the photo is the owner's; an admin is told there is one. */
   photo_file_id: string | null;
+  has_photo?: boolean;
   created_at: string;
   decided_at: string | null;
   by_admin: boolean;

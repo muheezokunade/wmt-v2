@@ -38,6 +38,7 @@ import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import { ROLE_WORD } from "../../lib/memberRole";
 import { MemberRole } from "./MemberRole";
 import { MemberPosts } from "./MemberPosts";
+import { MemberWhatsapp } from "./MemberWhatsapp";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -169,7 +170,7 @@ export function Component() {
           className={s.input}
           type="search"
           aria-label="Search members"
-          placeholder="Name, email or family"
+          placeholder={space.role === "owner" ? "Name, email or family" : "Name or family"}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -252,7 +253,8 @@ export function Component() {
                 everyone={all}
                 spaceId={space.id}
                 me={current.user_id === me}
-                mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
+                mayDeactivate={space.role === "owner" && current.user_id !== me && current.role !== "owner"}
+                owner={space.role === "owner"}
                 canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
@@ -345,6 +347,7 @@ function MemberDetail({
   spaceId,
   me,
   mayDeactivate,
+  owner,
   canSetRole,
   families,
   onChanged,
@@ -354,8 +357,10 @@ function MemberDetail({
   spaceId: string;
   /** HIDE-ALL: nobody hides everything of their own. */
   me: boolean;
-  /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
+  /** DEACTIVATE, OWNER-ONLY: the owner's to do, never to themselves. */
   mayDeactivate: boolean;
+  /** OWNER-ONLY: the owner sees every email and number; an admin shows one number at a time. */
+  owner: boolean;
   canSetRole: boolean;
   families: Families;
   onChanged: () => Promise<void>;
@@ -455,6 +460,7 @@ function MemberDetail({
         <dt>Membership</dt>
         <dd>{membershipLabel(m).long}</dd>
       </dl>
+      {!me && <MemberWhatsapp spaceId={spaceId} userId={m.user_id} name={m.first_name ?? "This member"} owner={owner} />}
 
       {active && (
         <>

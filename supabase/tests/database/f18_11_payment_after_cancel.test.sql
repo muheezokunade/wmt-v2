@@ -17,7 +17,7 @@ insert into public.spaces (id, slug, name) values ('f1811000-0000-4000-8000-0000
 insert into public.memberships (space_id, user_id, role) values
   ('f1811000-0000-4000-8000-000000000001', 'f1811000-0000-4000-8000-0000000000a1', 'member'),
   ('f1811000-0000-4000-8000-000000000001', 'f1811000-0000-4000-8000-0000000000b1', 'member'),
-  ('f1811000-0000-4000-8000-000000000001', 'f1811000-0000-4000-8000-0000000000d1', 'admin');
+  ('f1811000-0000-4000-8000-000000000001', 'f1811000-0000-4000-8000-0000000000d1', 'owner');  -- OWNER-ONLY (800000): payments are the owner's
 insert into public.member_plans (id, space_id, name, amount_kobo) values ('f1811000-0000-4000-8000-000000000002', 'f1811000-0000-4000-8000-000000000001', 'Monthly', 500000);
 -- Both are paid to four days from now.
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)

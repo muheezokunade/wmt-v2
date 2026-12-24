@@ -47,7 +47,7 @@ const as = (role: 'owner' | 'admin') => ({ spaces: [{ ...TEST_SPACE, role }] });
 describe('DEACTIVATE: Admin › Members', () => {
   it('says what happens and asks why, then deactivates', async () => {
     const user = userEvent.setup();
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     await user.click(screen.getByRole('button', { name: 'Deactivate Halimah' }));
     const sheet = screen.getByRole('dialog', { name: 'Deactivate Halimah?' });
@@ -64,7 +64,7 @@ describe('DEACTIVATE: Admin › Members', () => {
   it('explains a refusal and keeps the sheet open', async () => {
     const user = userEvent.setup();
     vi.mocked(deactivate.deactivateMember).mockRejectedValue(new Error('payment_in_progress'));
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     await user.click(screen.getByRole('button', { name: 'Deactivate Halimah' }));
     await user.type(screen.getByLabelText('Why?'), 'Asked for a break');
@@ -72,7 +72,7 @@ describe('DEACTIVATE: Admin › Members', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('A payment they started hasn’t arrived yet. Try again in an hour. If it’s a renewal by card, it can take until tomorrow.');
   });
 
-  it('isn\'t offered for yourself, the owner, or (to an admin) another admin', async () => {
+  it('isn\'t offered to an admin at all (OWNER-ONLY), nor for yourself or the owner', async () => {
     const user = userEvent.setup();
     list([{ ...base, user_id: TEST_USER.id, first_name: 'Amina', role: 'admin' }, { ...base, user_id: 'o', first_name: 'Olu', role: 'owner' }, { ...base, user_id: 'k', first_name: 'Kareemah', role: 'admin' }]);
     const view = renderApp('/admin/members', as('admin'));
@@ -88,7 +88,7 @@ describe('DEACTIVATE: Admin › Members', () => {
 
   it('finds them under Inactive, says why, and brings them back into the old family', async () => {
     const user = userEvent.setup();
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
     await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
     expect(screen.getByText('Away since 11 March 2027, by Muheez: “Asked for a break.”')).toBeTruthy();
@@ -102,7 +102,7 @@ describe('DEACTIVATE: Admin › Members', () => {
 
   it('without the old family, says they come back with none and where to add them', async () => {
     const user = userEvent.setup();
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
     await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
     await user.click(screen.getByRole('button', { name: 'Reactivate Ruqayyah' }));
@@ -117,7 +117,7 @@ describe('DEACTIVATE: Admin › Members', () => {
 
   it('shows no 7-day average for someone who is away', async () => {
     const user = userEvent.setup();
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: /Halimah/ }));
     expect(screen.getByText('7-DAY AVERAGE')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Inactive 1' }));
@@ -130,7 +130,7 @@ describe('DEACTIVATE: Admin › Members', () => {
   it('doesn\'t offer the old family when it is full', async () => {
     const user = userEvent.setup();
     list([away], 10);
-    renderApp('/admin/members', as('admin'));
+    renderApp('/admin/members', as('owner'));
     await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
     await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
     await user.click(screen.getByRole('button', { name: 'Reactivate Ruqayyah' }));

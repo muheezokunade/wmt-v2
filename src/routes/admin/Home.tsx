@@ -45,7 +45,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
             )}
             {/* #759 review: "nothing is waiting" only when every count was read. */}
             {/* Payments lists its own, too much to read here each minute. */}
-            {counts.data && complete && !members.isPending && waiting === 0 && <p className={s.calm}>Nothing is waiting for you here. Payments has its own list of things to sort out.</p>}
+            {counts.data && complete && !members.isPending && waiting === 0 && <p className={s.calm}>Nothing is waiting for you here.{who.owner ? ' Payments has its own list of things to sort out.' : ''}</p>}
             {counts.data && waiting > 0 && rows.filter((r) => r.count > 0).map((r) => (
               <Row key={r.to} title={r.label} to={href(r.to)}
                 value={<span className={`${s.count} ${s.waiting}`} aria-label={`${r.count} waiting`}>{r.count}</span>} />
