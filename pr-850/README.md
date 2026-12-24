@@ -1,6 +1,6 @@
 # Pull request #850
 
-Commit `ab22ca61cbe8d6efdb92f27e1033744e69ad96a1`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51681668055
+Commit `2e81d1ce193a3b0e6e146cb4124bf7277def6a19`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51686072940
 
 ## 390 px
 
@@ -64,6 +64,7 @@ Commit `ab22ca61cbe8d6efdb92f27e1033744e69ad96a1`, run https://github.com/muheez
 - [ask-remove-dusk](390/ask-remove-dusk.png)
 - [ask-remove-plain](390/ask-remove-plain.png)
 - [ayah-sources](390/ayah-sources.png)
+- [belt-green-celebration](390/belt-green-celebration.png)
 - [boot-recovery-dawn](390/boot-recovery-dawn.png)
 - [boot-recovery-dusk](390/boot-recovery-dusk.png)
 - [boot-recovery-plain](390/boot-recovery-plain.png)
