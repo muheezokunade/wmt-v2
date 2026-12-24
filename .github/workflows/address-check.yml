@@ -1,0 +1,61 @@
+name: Address check
+run-name: Address check (${{ inputs.mode }})
+
+# ADDRESS-CHECK (Reviewer, #830, 24 Dec): the morning of 29 December's test list (docs/runbooks/main-address.md, part F), from
+# outside, started by hand: Actions > Address check > Run workflow. It only reads: it never signs in, sends a form or saves
+# anything, and it prints "same" or "changed" for DNS records, never a value.
+#   before: the main address still opens the old app; app.wemovetomorrow.com and wmt-v2.pages.dev open as now. It notes the
+#           email and verification records' fingerprints (no values) for the after run.
+#   after:  wemovetomorrow.com and www open our pages, every other address goes across to app., Join lands on app.'s Join
+#           page, the certificate is valid, and the email records are the same as in the last before run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "before (the old app still on the main address) or after (ours on it)"
+        type: choice
+        options: [before, after]
+        default: before
+
+permissions:
+  contents: read
+  actions: read # to bring the last before run's fingerprints to an after run
+
+concurrency:
+  group: address-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: The main address (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The last before run's DNS fingerprints
+        if: inputs.mode == 'after'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow address-check.yml --status success --limit 30 --json databaseId,displayTitle \
+            --jq '[.[] | select(.displayTitle | test("before"))][0].databaseId // empty')
+          if [ -n "$run" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name address-check-dns --dir . || true; fi
+          [ -f address-check-dns.json ] && echo "Comparing with before run $run." || echo "::warning::No before run to compare the DNS records with."
+      - name: Check (${{ inputs.mode }})
+        run: node scripts/go-live/address-check.mjs "${{ inputs.mode }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the fingerprints (no values)
+        if: inputs.mode == 'before' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: address-check-dns
+          path: address-check-dns.json
+          retention-days: 30
