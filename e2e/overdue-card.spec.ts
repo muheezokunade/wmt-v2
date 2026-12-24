@@ -33,7 +33,7 @@ for (const look of LOOKS) {
     await expect(alert).toContainText(/^Your voice note for \w{3} \d{1,2} \w{3}, due \d{1,2}:\d{2}(am|pm) \w{3} \d{1,2} \w{3}\. Ticking is paused until it's done\./);
     await expect(alert.getByRole('link')).toHaveText(['Record voice note', 'See what happened']);
     await expect(alert.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
-    await expect(page.getByText('Ticking is paused until your overdue item is done')).toBeVisible();
+    await expect(page.getByText(/^\d+ of \d+ done · paused until your overdue item is done$/)).toBeVisible(); // TODAY-BACK: the list's heading
     // The card fits the 390 screen: nothing sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await checkScreen(page, testInfo, seen, `overdue-card-${look}`, 'Today');

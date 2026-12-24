@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { canTick, hasMember, showDone, signIn } from './support';
+import { answerSheet, canTick, hasMember, showDone, signIn } from './support';
 
 // G-03 strict standard (#27, 12 Dec): "rapid tapping in the app (20 ticks/unticks in 2 s) holding the daily
 // cap with no award twice", and "a member with real activity rebuilt from the ledgers". On real Today,
@@ -89,7 +89,7 @@ test.describe('Rewards under rapid tapping', () => {
     for (let i = 0; i < 20; i += 1) {
       const on = (await action.getAttribute('aria-checked')) === 'true';
       await action.click();
-      await page.getByRole('dialog').getByRole('button', { name: on ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
+      await answerSheet(page, on ? 'Yes, uncheck it' : 'Yes, Alhamdulillah');
       if (!on) await showDone(page);
       await expect(action).toHaveAttribute('aria-checked', on ? 'false' : 'true');
     }
