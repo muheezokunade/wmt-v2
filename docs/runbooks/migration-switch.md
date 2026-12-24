@@ -72,28 +72,30 @@ Muheez runs it from GitHub; no terminal is needed.
 
 This replaces "On 1 Jan". Everyone still on the old app **with a running membership** moves after its day locks at 11pm on 29 December, so they plan January in the new app at the Goal-Setting Night (30 Dec, 8:30pm). **The old app isn't frozen:** its sign-up stays open, so step 1 of "On the day" doesn't apply.
 
+**The order for the night, the checks and what to do if a step fails are in [night-order-30-december.md](night-order-30-december.md).** This section keeps the reasons. Where the two differ, follow that page.
+
 **Before the night**
-- [ ] By 23 Dec: the rehearsal is green (Actions → Migration dry run, families `Falah, Himmah, Sabr`, **then_rest** ticked). It uses a throwaway database in the runner.
+- [x] 22 Dec: the first rehearsal was green (30 members then, before the Azm family moved on the 23rd). From now on its families are `Falah, Himmah, Sabr, Azm`.
 - [ ] By 28 Dec: goals no longer say "(moved from old app)", and the sign-up switch is live and rehearsed.
 - [ ] 28 Dec: Muheez agrees the message to members, and who has a buddy and who doesn't.
 - [ ] 28 Dec: Muheez decides whether 30 December counts for the members who just moved. They hear about v2 that morning, so if it counts, anyone who doesn't tick in v2 by 11pm has a missed day.
 - [x] 22 Dec: Muheez said yes to closing the moved members' old accounts that night, **only after the compare matches (step 5)**, so nobody ticks in two places. Never before the move: an account that's already deactivated comes into v2 as `left`.
-- [ ] 28 Dec: how the old accounts are closed is written here and tried. The migration's access to the old app is read-only, so it can't do it.
+- [x] How the old accounts are closed is written below, and tried on made-up accounts.
 - [ ] 29 Dec, afternoon: the rehearsal again, on that day's data, with `running_date` `2026-12-29`. If `payment_not_confirmed` isn't 0, an admin confirms those payments in the old app before the night, so the night's export has them. Then the Reviewer asks Muheez for the final yes. **Without it, nothing runs.**
 
 **On the night (Lagos time)**
 1. **22:40** Back up production, and check that the backup finished.
 2. **23:00** The old app's day locks.
-3. **23:10** The nightly release. Wait for it to finish and pass its smoke check, or skip it that night.
+3. **Don't wait for the nightly release.** GitHub starts it hours late, between about 03:00 and 04:30. Nothing new is merged that day, so it has nothing to release.
 4. **After that** Go live → **`move`**: families empty, **cutover `2026-12-30`**, **moved_before `2026-12-29`**, **running_on `2026-12-29`**.
    - `running_on` keeps only members whose latest confirmed paid month runs past that date (Muheez, 22 Dec: "only those with a running membership"). The log counts who is left out, how many of them ticked in the last 14 days and how many have a payment nobody confirmed. **Look at those with him first.**
    - `moved_before` leaves out everyone moved on 20 Dec, whose days in v2 must not be run again. It isn't `2026-12-30` or later: a re-run that night has to finish anyone the first run left half done.
    - Go live refuses to start if one of the three dates is empty, isn't a real day, or doesn't fit the others and today (`scripts/migration/check-dates.sh`).
    - Because `moved_before` is given, it also brings over the beta members' old-app payments since their move (`migration.rerun_beta_payments`, Dec-58).
    - No email is sent. Accounts that already exist are kept and linked.
-5. **Compare** with that afternoon's rehearsal. Read `migration.issues` by kind. If the totals don't match, **nobody is told and we fix forward**. There is no overnight restore: a backup restores by hand into a new Supabase project (`backups.md`), and would lose what the beta families did since 22:40. The old app isn't frozen, so members carry on there meanwhile. v2 counts the moved members' days from the cutover, so if the message slips past 30 December, those days must be made not to count before anyone signs in.
+5. **Compare.** The run does it by itself, and its last table, "MG-02 checks", decides: every row MUST say ok. The tables above it include the families who moved earlier, so some of their totals differ. Read `migration.issues` by kind. If a row isn't ok, **nobody is told and we fix forward**. There is no overnight restore: a backup restores by hand into a new Supabase project (`backups.md`), and would lose what the beta families did since 22:40. The old app isn't frozen, so members carry on there meanwhile. v2 counts the moved members' days from the cutover, so if the message slips past 30 December, those days must be made not to count before anyone signs in.
 6. **Close the moved members' old accounts** (Muheez, 22 Dec), only if step 5 matched.
-7. **Media** (step 7 above), then pair anyone without a buddy.
+7. **Buddies** (Go live → `buddies`), then pair by hand whoever is left. **Media** (step 7 above) has no script yet, so it comes later.
 8. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
 
 **Needs its own yes from Muheez, because it touches the old app or members**
@@ -124,7 +126,7 @@ Proved on throwaway databases with made-up accounts: `scripts/migration/close-ol
 
 **The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
 
-**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
+**On 1 January, between 00:05 and 01:00** (payments have been live since 19 December)**:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
 
 From a terminal, `move.sql` takes the same values:
 ```bash
