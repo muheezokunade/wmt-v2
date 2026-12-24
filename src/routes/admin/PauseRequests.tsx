@@ -261,6 +261,7 @@ export function Component() {
   const allowed = space.role === 'owner' || space.role === 'admin';
   const requests = useAdminPauseRequests(space.id, allowed);
   const changeRequests = useAdminActionRequests(space.id, allowed);
+  const [ready, setReady] = useState(false);
 
   if (!allowed) {
     return (
@@ -285,7 +286,9 @@ export function Component() {
   const loading = !requests.data || !changeRequests.data;
   // Nothing to tap until both lists have answered: an older request from the second one would come in above the first, and
   // a tap on Approve could land on someone else's.
-  const ready = [requests, changeRequests].every((read) => read.data || notLoaded(read));
+  const answered = [requests, changeRequests].every((read) => read.data || notLoaded(read));
+  // Once shown, it stays: "Try again" on one list took the other away, and what was typed in the form (Claude 9, 24 Dec).
+  if (answered && !ready) setReady(true);
 
   return (
     <>

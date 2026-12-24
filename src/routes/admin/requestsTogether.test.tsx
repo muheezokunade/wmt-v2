@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { adminActionRequestsKey } from '../../lib/actionRequests';
 import { adminPauseRequestsKey } from '../../lib/pauseRequests';
@@ -30,5 +30,20 @@ describe('Requests on a slow line', () => {
     view.queryClient.setQueryData(adminActionRequestsKey(TEST_SPACE.id), []);
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
     expect(screen.getByLabelText('Member')).toBeTruthy();
+  });
+
+  it('"Try again" on one list keeps the other, and what was typed', async () => {
+    const view = renderApp('/admin/requests', ADMIN);
+    const lists = view.queryClient.getQueryCache();
+    await screen.findByText('Loading requests');
+    act(() => {
+      view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), []);
+      lists.find({ queryKey: adminActionRequestsKey(TEST_SPACE.id) })!.setState({ status: 'error', error: new Error('no answer'), fetchStatus: 'idle' });
+    });
+    const why = await screen.findByLabelText<HTMLTextAreaElement>(/^Reason/);
+    fireEvent.change(why, { target: { value: 'In hospital' } });
+    act(() => { lists.find({ queryKey: adminActionRequestsKey(TEST_SPACE.id) })!.setState({ status: 'pending', error: null, fetchStatus: 'fetching' }); });
+    await act(async () => { await new Promise((drawn) => setTimeout(drawn, 50)); });
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe('In hospital');
   });
 });
