@@ -13,7 +13,7 @@
 -- or for moderators. No row is changed here.
 -- Functions are changed in place, and each change stops this update if the function no longer reads as expected.
 
-create function private.is_owner(p_space uuid)
+create or replace function private.is_owner(p_space uuid)
 returns boolean
 language sql
 stable
@@ -22,7 +22,7 @@ as $$ select private.has_role(p_space, '{owner}') $$;
 revoke execute on function private.is_owner(uuid) from public, anon;
 grant execute on function private.is_owner(uuid) to authenticated, service_role;
 
-create function private.require_owner(p_space uuid)
+create or replace function private.require_owner(p_space uuid)
 returns void
 language plpgsql
 stable
@@ -40,7 +40,7 @@ grant execute on function private.require_owner(uuid) to authenticated, service_
 -- Who sees the photo with a request (to pause, or to change an action): the one place this is decided, for both requests,
 -- their lists and the files Worker. Today the owner (Reviewer, 24 Dec 11:11). If admins are to see them too, change '{owner}'
 -- to '{owner,admin}' here and nowhere else.
-create function private.sees_request_photo(p_space uuid)
+create or replace function private.sees_request_photo(p_space uuid)
 returns boolean
 language sql
 stable
@@ -50,7 +50,7 @@ revoke execute on function private.sees_request_photo(uuid) from public, anon;
 grant execute on function private.sees_request_photo(uuid) to authenticated, service_role;
 
 -- Replaces p_old, which must be there exactly once, with p_new in a function's definition.
-create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare
   def text := pg_get_functiondef(p_fn);
 begin
@@ -62,7 +62,7 @@ end $$;
 
 -- Changing a policy needs its table to itself for a moment. Like 780000, it waits up to 2 seconds at a time, lets go, and tries
 -- again for up to 60 seconds, so nobody using the app waits behind it; then it stops, nothing done, and the release tries again.
-create function pg_temp.when_free(p_sql text) returns void language plpgsql as $$
+create or replace function pg_temp.when_free(p_sql text) returns void language plpgsql as $$
 declare
   v_until timestamptz := clock_timestamp() + interval '60 seconds';
 begin
@@ -80,7 +80,7 @@ begin
 end $$;
 
 -- 1. Row policies: what an owner or admin could read is now the owner's. Each policy must still say owner-or-admin exactly once.
-create function pg_temp.owner_policy(p_table text, p_policy text) returns void language plpgsql as $$
+create or replace function pg_temp.owner_policy(p_table text, p_policy text) returns void language plpgsql as $$
 declare
   v_old constant text := 'private.has_role(space_id, ''{owner,admin}''::space_role[])';
   v_new constant text := 'private.has_role(space_id, ''{owner}''::space_role[])';
@@ -99,21 +99,9 @@ begin
   perform pg_temp.when_free(v_sql);
 end $$;
 
-select pg_temp.owner_policy(t, p) from (values
-  -- Money: payments, refunds, disputes, cards, receipts, memberships' amounts and dates, the group's plan.
-  ('payments', 'payments_select'), ('refunds', 'refunds_select'), ('payment_reconciliations', 'payment_reconciliations_select'),
-  ('billing_customers', 'billing_customers_select'), ('payment_methods', 'payment_methods_select'), ('invoices', 'invoices_select'),
-  ('subscriptions', 'subscriptions_select'), ('membership_exits', 'membership_exits_select'),
-  ('space_platform_plans', 'space_platform_plans_select'), ('friend_invites', 'friend_invites_select'),
-  -- Setup: invites, deactivating, and the log of admin actions.
-  ('invites', 'invites_select'), ('invites', 'invites_insert'), ('invites', 'invites_update'),
-  ('member_deactivations', 'member_deactivations_select'), ('memberships', 'memberships_update'),
-  ('audit_log', 'audit_log_select')
-) as x(t, p);
-
 -- The photo with a pause request: its member and the owner. The files Worker gives a link only where this policy lets the
 -- person read the file, so it refuses an admin too.
-do $$
+create or replace function pg_temp.files_policy() returns void language plpgsql as $$
 declare
   v_old constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[]))';
   v_new constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text, ''pause_photo''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[])) OR ((kind = ''pause_photo''::text) AND private.sees_request_photo(space_id))';
@@ -123,6 +111,24 @@ begin
     raise exception 'OWNER-ONLY: policy files_select has changed; update this migration';
   end if;
   perform pg_temp.when_free(format('alter policy files_select on public.files using (%s)', replace(v_qual, v_old, v_new)));
+end $$;
+
+-- Every policy change in one statement, before anything else changes: if a table stays busy past 60 seconds, the statement
+-- stops with P0001 and none of them stays changed, with or without a transaction around the file. Running it again is safe.
+do $$
+begin
+  perform pg_temp.owner_policy(t, p) from (values
+    -- Money: payments, refunds, disputes, cards, receipts, memberships' amounts and dates, the group's plan.
+    ('payments', 'payments_select'), ('refunds', 'refunds_select'), ('payment_reconciliations', 'payment_reconciliations_select'),
+    ('billing_customers', 'billing_customers_select'), ('payment_methods', 'payment_methods_select'), ('invoices', 'invoices_select'),
+    ('subscriptions', 'subscriptions_select'), ('membership_exits', 'membership_exits_select'),
+    ('space_platform_plans', 'space_platform_plans_select'), ('friend_invites', 'friend_invites_select'),
+    -- Setup: invites, deactivating, and the log of admin actions.
+    ('invites', 'invites_select'), ('invites', 'invites_insert'), ('invites', 'invites_update'),
+    ('member_deactivations', 'member_deactivations_select'), ('memberships', 'memberships_update'),
+    ('audit_log', 'audit_log_select')
+  ) as x(t, p);
+  perform pg_temp.files_policy();
 end $$;
 
 -- 2. The owner's alone: the payments page and a member's amounts, refunds, settling an exit, plans, free days, deactivating
@@ -220,3 +226,9 @@ end;
 $$;
 revoke execute on function public.member_whatsapp(uuid, uuid) from public, anon;
 grant execute on function public.member_whatsapp(uuid, uuid) to authenticated;
+
+-- The helpers leave with this update: a release applies every pending update in one session.
+drop function pg_temp.patch(regprocedure, text, text);
+drop function pg_temp.when_free(text);
+drop function pg_temp.owner_policy(text, text);
+drop function pg_temp.files_policy();
