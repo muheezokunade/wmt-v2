@@ -159,6 +159,14 @@ describe('what a missed day still asks for (B-02)', () => {
     expect(screen.queryByText(/Nothing yet/)).toBeNull();
   });
 
+  it('stays where it is while the list below it is still loading', async () => {
+    const { queryClient } = renderApp('/notifications');
+    queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [owed]);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const loading = screen.getByText('Loading your notifications');
+    expect(todo.compareDocumentPosition(loading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('leaves "I slept off" out for a day it can’t reopen', async () => {
     const view = open('/notifications', [owed]);
     view.queryClient.setQueryData(sleptOffKey(TEST_SPACE.id), { enabled: true, month: '2027-03-01', available: true, used: null, refused: [owed.day] });

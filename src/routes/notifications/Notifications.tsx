@@ -140,12 +140,13 @@ export function Component() {
       <div className={s.body}>
         {notLoaded(inbox) && <LoadError what="your notifications" reads={[inbox]} />}
         {notMarked && <p className={s.failed} role="alert">Couldn&apos;t mark them read. Check your connection and try again.</p>}
-        {loading && <ScreenSkeleton label="Loading your notifications" hero={false} />}
         {empty && <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>}
 
         {userId && (
           <OwedNow spaceId={spaceId} userId={userId} timeZone={timeZone ?? 'Africa/Lagos'} items={owed.data ?? []} failed={uncheckable} onRetry={() => void retrySlowReads(queryClient).then(() => owed.refetch())} />
         )}
+
+        {loading && <ScreenSkeleton label="Loading your notifications" hero={false} />}
 
         {groups.today.length > 0 && (
           <section aria-label="Today">
