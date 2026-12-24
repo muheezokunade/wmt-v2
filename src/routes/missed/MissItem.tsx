@@ -51,7 +51,7 @@ const PROOF_UPLOAD_FAILED: Record<string, string> = {
 /** The note that was sent. Recorded before 16 Dec's change, it opens only for who could hear it then. */
 function SentNote({ fileId }: { fileId: string }) {
   const link = useFileLink(fileId);
-  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" />;
+  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" onExpired={() => void link.refetch()} />;
   if (link.isPending) return <Skeleton width={220} height={56} />; // as tall as the player (N-09)
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
@@ -258,7 +258,8 @@ export function Component() {
             )}
             {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
             <div className={s.recorder}>
-              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
+              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
+                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking ? null : error} />
             </div>
             {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>

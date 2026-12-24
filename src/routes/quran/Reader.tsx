@@ -1,4 +1,5 @@
 import { notLoaded } from '../../lib/loaded';
+import { useWakeLock } from '../../lib/wakeLock';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -61,30 +62,6 @@ function savedTheme(): ReaderTheme {
     // 'light' was written for everyone who opened the reader before M-44, chosen or not, so it isn't a choice.
     return value === 'sepia' || value === 'dark' ? value : value === 'paper' ? 'light' : 'auto';
   } catch { return 'auto'; }
-}
-
-/** G-15c: keep the screen awake while the reader is open and visible (where the browser allows it). */
-function useWakeLock() {
-  useEffect(() => {
-    type Sentinel = { release: () => Promise<void> };
-    const wake = (navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<Sentinel> } }).wakeLock;
-    if (!wake) return;
-    let lock: Sentinel | null = null;
-    let live = true;
-    const request = () => {
-      if (document.visibilityState !== 'visible') return;
-      void wake.request('screen').then((sentinel) => {
-        if (live) lock = sentinel; else void sentinel.release().catch(() => undefined);
-      }, () => undefined);
-    };
-    request();
-    document.addEventListener('visibilitychange', request);
-    return () => {
-      live = false;
-      document.removeEventListener('visibilitychange', request);
-      void lock?.release().catch(() => undefined);
-    };
-  }, []);
 }
 
 type ReaderProps = {

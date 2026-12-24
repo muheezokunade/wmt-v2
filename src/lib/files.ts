@@ -33,6 +33,12 @@ export class FileError extends Error {
 const filesUrl = import.meta.env.VITE_FILES_URL;
 export const isFilesConfigured = Boolean(filesUrl);
 
+/**
+ * How long to wait. A minute, or as long as the file needs on a slow line (8 KB a second): a 10-minute note is about
+ * 1.8 MB, and at a flat minute it could never be sent on less than 240 kbps, however often they tried.
+ */
+export const waitFor = (bytes = 0): number => Math.max(60_000, Math.ceil(bytes / 8_192) * 1000);
+
 async function call(path: string, init: RequestInit): Promise<Response> {
   if (!filesUrl) throw new FileError('unavailable');
   const token = await accessToken();
@@ -41,7 +47,7 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   const send = (bearer: string) => fetch(`${filesUrl}${path}`, {
     ...init,
     headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${bearer}` },
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(waitFor(init.body instanceof Blob ? init.body.size : 0)),
   });
   let response: Response;
   try {
