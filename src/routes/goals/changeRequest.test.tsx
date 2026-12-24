@@ -209,6 +209,19 @@ describe('REQUEST-KEPT: what she typed stays on the phone until it\'s sent', () 
     expect((screen.getByLabelText('Why?') as HTMLTextAreaElement).value).toBe(reason);
   });
 
+  it('after a delete is sent, coming back starts with "Change it" and nothing kept', async () => {
+    const user = userEvent.setup({ advanceTimers: () => undefined });
+    const first = open('/goals/g1/change/t2?month=2027-03-01');
+    await user.click(await screen.findByRole('radio', { name: 'Delete it' }));
+    await user.type(screen.getByLabelText('Why?'), reason);
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByText(/Sent\. An admin will look at it/)).toBeTruthy();
+    expect(window.localStorage.getItem('wmt.goal-drafts.v1')).toBeNull();
+    first.unmount();
+    open('/goals/g1/change/t2?month=2027-03-01');
+    expect((await screen.findByRole('radio', { name: 'Change it' })).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('lets it go when the action has changed since, and never shows another member\'s', async () => {
     const user = userEvent.setup({ advanceTimers: () => undefined });
     const first = open('/goals/g1/change/t1?month=2027-03-01');

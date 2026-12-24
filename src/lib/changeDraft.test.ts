@@ -19,6 +19,7 @@ it('REQUEST-KEPT: signing out lets a kept request go, and only that member\'s', 
 it('REQUEST-KEPT: nothing typed is nothing kept, and storage that refuses changes nothing', () => {
   const key = changeDraftKey('u1', 'sp', 't1');
   keepChange(key, action, { kind: 'edit', draft: null, reason: '  ' });
+  keepChange(key, action, { kind: 'delete', draft: null, reason: '' });
   expect(window.localStorage.getItem('wmt.goal-drafts.v1')).toBeNull();
   window.localStorage.setItem('wmt.goal-drafts.v1', '{not json');
   expect(keptChange(key, action)).toBeNull();

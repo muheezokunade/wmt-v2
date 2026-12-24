@@ -130,6 +130,7 @@ export function Component() {
       await refresh();
       setNotice('Sent. An admin will look at it, and you’ll see the answer here.');
       setReason('');
+      setKind('edit'); // a new request starts as a change, as the page does
       setPhoto(null);
       setPhotoBox((n) => n + 1);
       setDraft(null);

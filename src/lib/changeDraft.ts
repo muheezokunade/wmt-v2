@@ -27,8 +27,8 @@ export function keptChange(key: string, action: Action): ChangeDraft | null {
 
 export function keepChange(key: string, action: Action, change: ChangeDraft): void {
   const all = readKept();
-  // Nothing typed yet is nothing to keep.
-  if (!change.draft && !change.reason.trim() && change.kind === 'edit') {
+  // Nothing typed yet is nothing to keep, whichever of the two is chosen.
+  if (!change.draft && !change.reason.trim()) {
     if (key in all) dropChange(key);
     return;
   }
