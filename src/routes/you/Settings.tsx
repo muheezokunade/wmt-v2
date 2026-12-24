@@ -24,6 +24,7 @@ import { ReportProblem } from './ReportProblem';
 import { SignOutEverywhere } from './SignOutEverywhere';
 import { WhatsappReminders } from './WhatsappReminders';
 import { YourGroups } from './YourGroups';
+import { leaderboardKey, setLeaderboardHidden, useLeaderboardHidden } from '../../lib/seasons';
 import s from './You.module.css';
 
 /** What a setting has to say, shown beside it: saved, or why not and a way to try again. */
@@ -34,7 +35,7 @@ type Note = { text: string; bad?: boolean; retry?: () => void };
  * button only where a change has a rule (the time zone). Profile, Space switcher, what the Buddy Family
  * sees, download my data, delete account. Brother/Sister is read-only (DEC-33) and family
  * visibility is what the member agreed when they joined (DEC-34); both change through an admin.
- * Reminders, prayer city, leaderboard opt-out and the covenant come with their own tasks (D-08,
+ * Reminders, prayer city, the leaderboard name and the covenant come with their own tasks (D-08,
  * G-17, G-02, D-11).
  */
 export function Component() {
@@ -43,6 +44,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const profile = useProfile(userId);
+  const nameHidden = useLeaderboardHidden(userId);
   const familyConsent = useFamilyConsent(space.id, userId);
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
@@ -444,6 +446,27 @@ export function Component() {
               When you’re at 80% or more with a MUST action still open, they also see how many are left, never which.{' '}
               To leave your family, ask an admin.
             </p>
+          </section>
+          {/* LEADERBOARD (24 Dec): what the whole group sees, and the one choice a member has about it. */}
+          <section className={s.section} aria-labelledby="board-h">
+            <h3 id="board-h">The leaderboard</h3>
+            <p className={s.help}>
+              Everyone in your group sees your result once a day has closed, to the nearest 10%, and your streak and missed days.
+              While a day is open, nobody is named.
+            </p>
+            <Toggle
+              title="Show my name on leaderboards"
+              subline="Off: you still take part, shown as “A member”."
+              checked={nameHidden.data === false}
+              disabled={nameHidden.data === undefined || busy !== null}
+              onChange={(show) =>
+                void run('board', async () => {
+                  await setLeaderboardHidden(userId as string, !show);
+                  await queryClient.invalidateQueries({ queryKey: leaderboardKey(userId as string) });
+                }, show ? 'Your name shows on leaderboards.' : 'You show as “A member” on leaderboards.')
+              }
+            />
+            {say('board')}
           </section>
           {cards.on && (
             <section className={s.section} aria-labelledby="cards-h">

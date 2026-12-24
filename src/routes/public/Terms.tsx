@@ -61,6 +61,10 @@ export function Component() {
         You'll be part of a family of ten. Your family can see your daily percentage and whether you&apos;re keeping up, but not your goals or actions, as the{' '}
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.
       </p>
+      <p>
+        Your group's leaderboard shows each member's result once a day has closed, to the nearest 10%, with their streak and missed
+        days. You can be shown as "A member" instead of your name.
+      </p>
 
       <h2>Membership and payment</h2>
       <ul>

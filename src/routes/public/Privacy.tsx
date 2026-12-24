@@ -64,7 +64,14 @@ export function Component() {
         </p>
         <p>
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
-          or pause, and your actions on a day you missed. No other member can.
+          or pause, and your actions on a day you missed.
+        </p>
+        <p>
+          <strong>The leaderboard.</strong> Every member of your group can see, on Community › Leaderboard, your result for a day
+          once it has closed, to the nearest 10% (for a week or a month, the average of its closed days), your streak, how many
+          days you missed, and that something you owe is overdue (never what or how much). While a day is open, nobody is named:
+          members see only how many have started and finished, and where they are themselves. You can be shown as “A member”
+          instead of your name, in Settings; you still take part.
         </p>
       </div>
       <ul>
