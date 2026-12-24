@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, LoadError, skyEnd } from '../../components/ui';
+import { Button, FieldHelp, LoadError, skyEnd, Failure } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
@@ -80,7 +80,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
         )}
         <p className={s.empty}>Clear a goal to remove it.</p>
         {tooShort && <p className={s.empty} role="status">A goal needs at least 3 letters.</p>}
-        {error && <p className={s.empty} role="alert">{error}</p>}
+        {error && <Failure className={s.empty}>{error}</Failure>}
         <div className={s.reviewActions}>
           <Button type="submit" block disabled={busy || tooShort}>{busy ? 'Saving…' : 'Save my goals'}</Button>
           <Button variant="secondary" block disabled={busy} onClick={() => { setDraft(null); setError(''); }}>Cancel</Button>

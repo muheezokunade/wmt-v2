@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Sheet, VoiceNote } from '../../components/ui';
+import { Button, Sheet, VoiceNote, Failure } from '../../components/ui';
 import { initials } from '../../lib/families';
 import type { FamilyPost } from '../../lib/familySpace';
 import type { HideDo } from '../../lib/community';
@@ -91,7 +91,7 @@ export function FamilyMessages({ posts, me, names, dayOf, zone, canHide, onPlay,
               <label htmlFor="family-reason">Reason for reporting</label>
               <small id="family-reason-h">The group’s owner, admins and moderators will see your reason and this message. Your family isn’t told.</small>
               <textarea id="family-reason" name="reason" aria-describedby="family-reason-h" minLength={2} maxLength={500} required />
-              {failed && <p role="alert">{failed}</p>}
+              {failed && <Failure>{failed}</Failure>}
               <Button type="submit" block disabled={busy}>Send report</Button>
             </form>
           ) : (

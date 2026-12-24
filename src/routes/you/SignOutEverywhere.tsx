@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, HoldButton, Sheet } from '../../components/ui';
+import { Button, HoldButton, Sheet, Failure } from '../../components/ui';
 import { signOutEverywhere } from '../../lib/auth';
 import s from './You.module.css';
 
@@ -35,9 +35,9 @@ export function SignOutEverywhere() {
         <Sheet title="Sign out everywhere?" closeLabel="Cancel" onClose={() => { if (!busy) setAsking(false); }}>
           <p className={s.readOnly}>This signs you out on every phone and computer, this one too. To come back, you&apos;ll sign in again.</p>
           {failed && (
-            <p className={s.error} role="alert">
+            <Failure className={s.error}>
               We couldn&apos;t do that just now, so your devices may still be signed in. Check your connection and try again.
-            </p>
+            </Failure>
           )}
           <div className={s.actions}>
             <HoldButton block disabled={busy} onConfirm={() => void onConfirm()}>

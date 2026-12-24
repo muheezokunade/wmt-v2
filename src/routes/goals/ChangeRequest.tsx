@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, SubHeader } from '../../components/ui';
+import { Button, SegmentedControl, SubHeader, Failure } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { amountOk, monthStart, useGoals, type Action } from '../../lib/goals';
@@ -206,7 +206,7 @@ export function Component() {
           </>
         )}
         {notice && <p className={s.notice} role="status">{notice}</p>}
-        {error && <p className={s.error} role="alert">{error}</p>}
+        {error && <Failure className={s.error}>{error}</Failure>}
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle, Failure } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
@@ -162,8 +162,9 @@ export function Component() {
     });
   }
 
-  const say = (at: string) => { const note = notes[at]; return note && (
-    <p className={note.bad ? s.error : s.notice} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
+  const say = (at: string) => { const note = notes[at]; return note && (note.bad
+    ? <Failure className={s.error}>{note.text}</Failure>
+    : <p className={s.notice} role="status">{note.text}</p>
   ); };
   /** Beside a field's label, so nothing moves when it appears. */
   const tick = (at: string) => { const note = notes[at]; return note && !note.bad && (
@@ -174,10 +175,10 @@ export function Component() {
   ); };
   /** Under the box: beside the label it doesn't fit on a phone. */
   const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
-    <p id={'unsaved-' + at} className={s.error} role="alert">
+    <Failure id={'unsaved-' + at} className={s.error}>
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
-    </p>
+    </Failure>
   ); };
 
   async function download() {

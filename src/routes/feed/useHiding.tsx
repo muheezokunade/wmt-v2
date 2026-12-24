@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Sheet } from '../../components/ui';
+import { Button, Sheet, Failure } from '../../components/ui';
 import type { HideWhat, HideDo } from '../../lib/community';
 import s from './Feed.module.css';
 
@@ -52,7 +52,7 @@ export function useHiding<T extends { id: string }>(what: HideWhat, list: T[], a
       <div className={s.gone}>
         <p role="status">{NOUN[what][0]!.toUpperCase() + NOUN[what].slice(1)} hidden.</p>
         <Button variant="secondary" disabled={busy} onClick={() => void run(item, 'show')}>Undo</Button>
-        {error?.id === id && <p role="alert">{error.words}</p>}
+        {error?.id === id && <Failure>{error.words}</Failure>}
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function useHiding<T extends { id: string }>(what: HideWhat, list: T[], a
   const sheet = asking && (
     <Sheet title={`Hide this ${NOUN[what]}?`} closeLabel="Keep it" onClose={() => { setAsking(null); setError(null); }}>
       <p className={s.ask}>Nobody else will see it. Whoever wrote it still will, and is told an admin has hidden it. You can undo this.</p>
-      {error?.id === asking.id && <p role="alert">{error.words}</p>}
+      {error?.id === asking.id && <Failure>{error.words}</Failure>}
       <Button block disabled={busy} onClick={() => void run(asking, 'hide')}>{hideWords(what)}</Button>
     </Sheet>
   );

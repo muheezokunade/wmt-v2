@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag, Failure } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -587,13 +587,13 @@ export function Component() {
       {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
       {(!locked || adding || problems.length > 0) && <div ref={bar} className={s.saveBar} data-save-bar="">
         {problems.length > 0 && (
-          <div className={s.errors} role="alert">
+          <Failure as="div" className={s.errors}>
             <ul>
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
-          </div>
+          </Failure>
         )}
         <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !(change.allowed || adding)} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
           {busy ? 'Saving…' : adding ? (added.length === 1 ? 'Add the action' : `Add ${added.length} actions`) : draft.id ? 'Save changes' : 'Save goal'}

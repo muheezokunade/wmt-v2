@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LeftNote } from '../../app/LeftNote';
 import { useSpace } from '../../app/space';
-import { Button, ButtonLink, HoldButton, Sheet, TextButton } from '../../components/ui';
+import { Button, ButtonLink, HoldButton, Sheet, TextButton, Failure } from '../../components/ui';
 import { longDate } from '../../lib/membershipWords';
 import { leaveMessage, leaveSpace, leavingKey, useLeaving } from '../../lib/leaveSpace';
 import { openGroup } from '../../lib/openGroup';
@@ -74,7 +74,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
   return (
     <Sheet title={l?.why === 'already' ? `Leaving ${group.name}` : `Leave ${group.name}?`} closeLabel={cant ? 'Close' : 'Stay'} onClose={() => { if (!busy) onClose(); }}
       instead={l && !cant && !leaving.isError && <HoldButton block variant="secondary" className={s.leaveNow} disabled={busy} onConfirm={() => void go(l.until)}>{busy ? 'Leaving…' : `Leave ${group.name}`}</HoldButton>}>
-      {error && <p className={s.error} role="alert">{error}</p>}
+      {error && <Failure className={s.error}>{error}</Failure>}
       {leaving.isError && !leaving.isFetching ? (
         <>
           <p className={s.error} role="alert">We couldn’t check your membership there. Check your connection.</p>

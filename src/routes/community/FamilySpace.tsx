@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus, Failure } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -243,7 +243,7 @@ export function FamilyPanel() {
       </section>
 
       <div ref={bar} className={s.write}>
-        {chatError && <p role="alert" className={s.error}>{chatError}</p>}
+        {chatError && <Failure className={s.error}>{chatError}</Failure>}
         {recording ? (
           <div className={s.recorder}>
             <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />

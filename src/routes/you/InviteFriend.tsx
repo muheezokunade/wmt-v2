@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, Hero, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
+import { Button, Hero, ScreenSkeleton, SubHeader, TextButton, Failure } from '../../components/ui';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { useAuth } from '../../lib/auth';
 import { FRIEND_STATUS, friendLink, makeFriendCode, myFriendsKey, useMyFriends } from '../../lib/friends';
@@ -80,7 +80,7 @@ export function Component() {
             {open && canShare && link && <TextButton onClick={() => void share()}>Share another way</TextButton>}
             {open && (link ? <p className={s.link} data-testid="friend-link">{link}</p> : !error && <p className={s.muted}>Making your link…</p>)}
             {said && <p className={s.notice} role="status">{said}</p>}
-            {error && <p className={s.error} role="alert">{error}</p>}
+            {error && <Failure className={s.error}>{error}</Failure>}
             <ul className={s.rules}>
               <li>Your friend opens your link and joins.</li>
               <li>You get {data.reward} coins once, after their first payment.</li>

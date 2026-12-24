@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote, Failure } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
@@ -315,7 +315,7 @@ export function NewPostView({
         </div>
         <p id="post-help" className={c.note}>Be mindful of others, and keep their personal details private.</p>
         <div ref={bar} className={c.publishBar}>
-          {error && <p role="alert" className={c.error}>{error}</p>}
+          {error && <Failure className={c.error}>{error}</Failure>}
           <button type="submit" className={c.publish} disabled={busy || preparingPhoto || record || !ready}>
             {busy ? 'Posting…' : posted.current ? 'Attach photos' : words.publish}
           </button>
@@ -425,7 +425,7 @@ export function DetailView({
               <button type="button" onClick={() => answer(null)}>Cancel</button>
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <Failure>{error}</Failure>}
           <div className={s.writeRow}>
             <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
@@ -501,7 +501,7 @@ export function ModerationView({
     <>
       <SubHeader title="Moderation queue" backTo={base} />
       <div className={s.body}>
-        {error && <p role="alert">Couldn’t save the review.</p>}
+        {error && <Failure>Couldn’t save the review.</Failure>}
         {posts.length ? (
           <StillTaps of={posts.map((post) => post.id).join()}>{posts.map((post) => (
             <article className={s.block} key={post.id}>
