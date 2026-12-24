@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { joinGroupLink, normalizeWhatsapp, registerSeason } from '../../lib/seasonJoin';
+import { SAVE_WAIT_MS, joinGroupLink, normalizeWhatsapp, registerSeason } from '../../lib/seasonJoin';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -39,7 +39,24 @@ it('submits to the registration Worker and recognizes a rate-limit response', as
     season: '2027', name: 'Example', email: 'example@example.test', phone: '+2348012345678', focus: ['Study'],
   };
   await expect(registerSeason(details)).rejects.toThrow('registration_rate_limited');
-  expect(send).toHaveBeenCalledWith('https://registration.example.test/v1/register', {
+  expect(send).toHaveBeenCalledWith('https://registration.example.test/v1/register', expect.objectContaining({
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
-  });
+  }));
+});
+
+it('Join never stays on "Saving…": a save with no answer after 20 seconds is a failed save (Reviewer, 24 Dec)', async () => {
+  vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
+  // The 20 seconds, stood in for: the signal the save is given is one this test can end.
+  const clock = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+  vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')));
+  })));
+  const details = { season: '2027', name: 'Example', email: 'example@example.test', phone: '+2348012345678', focus: ['Study'] };
+  const saving = registerSeason(details);
+  await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(SAVE_WAIT_MS));
+  expect(SAVE_WAIT_MS).toBe(20_000);
+  clock.abort();
+  await expect(saving).rejects.toThrow('registration_unavailable');
+  timeout.mockRestore();
 });
