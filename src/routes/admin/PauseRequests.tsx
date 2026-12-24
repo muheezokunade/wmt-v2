@@ -2,6 +2,7 @@ import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
@@ -292,7 +293,9 @@ export function Component() {
       <div className={s.body}>
         <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
         {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
-        {ready && waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        {ready && <StillTaps of={waiting.map((i) => i.r.id).join()}>
+          {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        </StillTaps>}
         {!ready && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
         {!loading && waiting.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
