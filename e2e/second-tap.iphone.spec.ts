@@ -111,6 +111,7 @@ test("the Qur'an's pages turn as fast as anyone taps", async ({ page }) => {
   await page.goto('/dev/quran/read');
   const next = page.getByRole('button', { name: 'Next page' });
   await expect(page.getByText('Page 604 of 604')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined)); // the Arabic letters make the page taller, and the button moves down
   for (const now of [1, 2, 3]) {
     await tap(page, next);
     await expect(page.getByText(`Page ${now} of 604`)).toBeVisible();
