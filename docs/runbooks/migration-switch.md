@@ -75,7 +75,7 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
 **The order for the night, the checks and what to do if a step fails are in [night-order-30-december.md](night-order-30-december.md).** This section keeps the reasons. Where the two differ, follow that page.
 
 **Before the night**
-- [x] 22 Dec: the first rehearsal was green (30 members then, before the Azm family moved on the 23rd). From now on its families are `Falah, Himmah, Sabr, Azm`.
+- [x] 22 Dec: the first rehearsal was green (30 members then, before the Azm family moved on the 23rd). From now on its families are `Falah, Himmah, Sabr, Azm, Barakah, Ihsan`. The last two move on the night of the 24th (night-order.md, step 7), so about 20 fewer move on the 29th. If they don't, leave them out.
 - [ ] By 28 Dec: goals no longer say "(moved from old app)", and the sign-up switch is live and rehearsed.
 - [ ] 28 Dec: Muheez agrees the message to members, and who has a buddy and who doesn't.
 - [ ] 28 Dec: Muheez decides whether 30 December counts for the members who just moved. They hear about v2 that morning, so if it counts, anyone who doesn't tick in v2 by 11pm has a missed day.
@@ -104,9 +104,9 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
 
 #### Closing their old accounts (Muheez said yes on 22 Dec)
 
-So nobody ticks in two places. **Only after step 5's compare matches**, never before the move: an account that's already closed comes into v2 as `left`. About 50 members, five minutes, two SQL editors, nothing to install.
+So nobody ticks in two places. **Only after step 5's compare matches**, never before the move: an account that's already closed comes into v2 as `left`. About 30 members (50, less the 20 who move on the 24th), five minutes, two SQL editors, nothing to install.
 
-1. **v2 production, SQL editor:** paste and run [`scripts/migration/close-old-list.sql`](../../scripts/migration/close-old-list.sql). It only reads. It gives one row: `members` (about 50) and `old_ids`, a list of ids in `{…}` with no names or emails. It lists only accounts this night's move linked between 23:00 and 08:00 Lagos that are still active in the old app, and leaves out admins. The beta families, moved on 20 Dec, are never in it.
+1. **v2 production, SQL editor:** paste and run [`scripts/migration/close-old-list.sql`](../../scripts/migration/close-old-list.sql). It only reads. It gives one row: `members` (about 30) and `old_ids`, a list of ids in `{…}` with no names or emails. It lists only accounts this night's move linked between 23:00 and 08:00 Lagos that are still active in the old app, and leaves out admins. The beta families, moved on 20 Dec, are never in it.
 2. **Copy the `old_ids` cell** as it is, from `{` to `}`. Don't paste it anywhere else.
 3. **Old app, SQL editor:** open [`scripts/migration/close-old-accounts.sql`](../../scripts/migration/close-old-accounts.sql), put the cell in place of `PASTE_OLD_IDS_HERE` (inside the quotes), and run it. It gives `closed`, which should equal step 1's `members`. Running it twice closes nothing more.
 4. **What they see in the old app:** the old app's own "Cohort Access Paused" screen, with Sign out. It's what the old app's Deactivate shows. Unlike that button, this ends no buddy pair and sends no notification.

@@ -83,6 +83,33 @@ The scheduled runs (23:10, 23:40 and 00:10, though GitHub has started them as la
   - Any ❌ that wasn't in the day's list: see "If a step fails".
 - The Reviewer posts **"live"** on #830, with the commit and the time. Builders can push again.
 
+### 7. Barakah and Ihsan move, after "live" (Muheez, 24 Dec)
+
+Only when step 6 is done and nothing in it is a new ❌. If tonight's version isn't live, this doesn't run.
+
+1. **A fresh backup:** Backups → `backup`, `production`. Wait for green: the 22:30 one is from before the updates.
+2. **Go live → `move`:**
+
+   | Box | Value |
+   | --- | --- |
+   | families | `Barakah, Ihsan` |
+   | again | not ticked |
+   | cutover | `2026-12-25` |
+   | moved_before | `2026-12-24` |
+   | running_on | empty |
+
+   - One person of these families came over on their own last night. **`moved_before` leaves them as they are.** With it empty, the whole run is refused because of them.
+   - **If it says some "have moved already", nothing has changed yet. Don't tick "again" to get past it:** that copies the old app's streak over theirs (tried: 21 days became 0). They came over after midnight, so wait until 00:00 and use `2026-12-25`.
+   - "Again" is only for finishing a run that stopped halfway, with `moved_before` still filled in.
+   - No email goes to anyone. Last night's ten took just over a minute. **Not across 04:30:** the account deletion job runs then (migration-switch.md).
+3. **Check:** green, and the last table, "MG-02 checks", says ok on every row. `members_moved` is the day's practice (20 members), less anyone left as they are. If it isn't, nobody is told and we fix forward.
+4. **Only if Muheez says yes to the day off:** Go live → `oneoff`, script `2026-12-24-day-off.sql`. It prints how many moved tonight and how many of them got the 25th off. The two can differ only by people who had stopped or have already ticked.
+   - **Without it, Friday counts.** Anyone who hasn't opened the app by 11pm that day loses the streak they brought over, and owes a voice note, a note to their buddy and a donation. It can still run on Friday until 23:00. It skips anyone who has ticked by then.
+5. **Buddies:** Admin → Members → **No buddy**, for these two families.
+6. **In the morning, Muheez tells them,** with the link. Saturday the 26th counts whether or not they've opened the app. **Without the day off, Friday does too.**
+
+Their old accounts stay open until somebody closes them (migration-switch.md, step 6, with that night's times in `close-old-list.sql`). Until then, what they tick there isn't brought over, and **neither family is named in a move again**: go-live refuses it, because it would copy the old app's streaks over theirs.
+
 ## If a step fails
 
 | Step | What members see | What to do | Who |
