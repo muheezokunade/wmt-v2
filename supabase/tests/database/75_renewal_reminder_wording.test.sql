@@ -38,13 +38,13 @@ select user_id, title, body from public.notifications
 
 select is((select count(*)::int from sent), 3, 'one reminder each, the day before');
 select results_eq($$ select title, body from sent where user_id = 'f7500000-0000-4000-8000-0000000000e1' $$,
-  $$ values ('Your membership renews tomorrow', '₦5,000 from your card ending 4081. To use another card, change it in Membership.') $$,
+  $$ values ('Your membership renews on Wednesday 10 March', '₦5,000 from your card ending 4081. To use another card, change it in Membership.') $$,
   'a card payer: the card that will be charged');
 select results_eq($$ select title, body from sent where user_id = 'f7500000-0000-4000-8000-0000000000e2' $$,
-  $$ values ('Your membership is due tomorrow', 'Pay ₦5,000 from Membership to keep ticking.') $$,
+  $$ values ('Your membership is due on Wednesday 10 March', 'Pay ₦5,000 from Membership to keep ticking.') $$,
   'a transfer payer (or a member moved from the old app): no card is named');
 select results_eq($$ select title from sent where user_id = 'f7500000-0000-4000-8000-0000000000e3' $$,
-  $$ values ('Your membership is due tomorrow') $$,
+  $$ values ('Your membership is due on Wednesday 10 March') $$,
   'a disabled card is not charged, so it is not named');
 
 -- PAY-WRONG: a card that has expired by the renewal isn't promised to be charged; one good to the end of that month is.
