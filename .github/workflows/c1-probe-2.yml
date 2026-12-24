@@ -1,0 +1,45 @@
+name: c1-probe-2 (throwaway, not for merging)
+# Made-up addresses on a local Supabase inside this runner. No staging, no production, no secret, no real email.
+on:
+  push:
+    branches: [c1-probe-2]
+permissions:
+  contents: read
+jobs:
+  codes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+      - name: Ask twice, type the first, then the second
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          cat > "$RUNNER_TEMP/codes.mjs" <<'JS'
+          const { API_URL, ANON_KEY } = process.env, MAIL = 'http://127.0.0.1:54324';
+          const headers = { apikey: ANON_KEY, 'Content-Type': 'application/json' }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const post = async (path, body) => { const r = await fetch(`${API_URL}/auth/v1/${path}`, { method: 'POST', headers, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return { status: r.status, why: j.error_code ?? j.msg ?? '', signedIn: Boolean(j.access_token) }; };
+          const codes = async (email, want) => { for (let i = 0; i < 40; i++) { const list = (await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json()).messages ?? []; if (list.length >= want) { const all = await Promise.all(list.map(async (m) => { const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json(); return { at: Date.parse(m.Created), code: /\b\d{8}\b/.exec(`${full.Text} ${full.HTML}`.replace(/<[^>]*>/g, ' '))?.[0] }; })); return all.sort((a, b) => a.at - b.at).map((m) => m.code); } await sleep(500); } throw new Error('no email'); };
+          const ask = async (email) => post('otp', { email, create_user: true });
+          let bad = 0;
+          for (const who of ['someone new', 'someone who has signed in before']) {
+            const email = `probe-${who.length}-${Date.now()}@example.test`; let sent = 0;
+            if (who !== 'someone new') { await ask(email); const [c] = await codes(email, ++sent); console.log(who, '| signs in once first:', (await post('verify', { email, token: c, type: 'email' })).signedIn); await sleep(62_000); }
+            console.log(who, '| first code asked for:', (await ask(email)).status); const first = (await codes(email, ++sent)).at(-1);
+            console.log(who, '| again at once:', JSON.stringify(await ask(email)));
+            await sleep(62_000);
+            console.log(who, '| second code asked for:', (await ask(email)).status); const second = (await codes(email, ++sent)).at(-1);
+            if (!first || !second || first === second) throw new Error('two different codes were expected');
+            const one = await post('verify', { email, token: first, type: 'email' }), two = await post('verify', { email, token: second, type: 'email' });
+            console.log(who, '| the FIRST code, typed after the second was sent:', JSON.stringify(one)); console.log(who, '| the SECOND code:', JSON.stringify(two));
+            if (one.signedIn || !two.signedIn) bad++;
+          }
+          console.log(bad ? 'NOT AS EXPECTED' : 'AS EXPECTED: a new code stops the one before it, and the newest works'); process.exit(bad ? 1 : 0);
+          JS
+          API_URL="$API_URL" ANON_KEY="$ANON_KEY" node "$RUNNER_TEMP/codes.mjs"
