@@ -114,7 +114,10 @@ it('my line is pinned when I’m not among the names shown, and Show more is the
   vi.stubGlobal('IntersectionObserver', undefined);
   const rows = Array.from({ length: PAGE }, (_, i) => ({ name: `Member ${i + 1}`, value: 100 }));
   open('/community/leaderboard?day=2026-12-22', [[{ view: 'today', scope: 'day', day: '2026-12-22' }, closed(rows, { total: 80, me: { name: 'Aisha', value: 40, me: true } })]]);
-  expect((await screen.findByRole('group', { name: 'Your place' })).textContent).toContain('You');
+  const pinned = await screen.findByRole('group', { name: 'Your place' });
+  expect(pinned.textContent).toContain('You');
+  // Its band isn't on screen, so the pinned line says its own %.
+  expect(within(pinned).getByText('40%')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
 });
 

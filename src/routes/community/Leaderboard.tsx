@@ -141,7 +141,7 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
           {nameFailed && <p className={s.note} role="alert">We couldn&apos;t save that. Check your connection and try again.</p>}
         </div>
         {closed?.me && !nobody && !seen && (
-          <div className={s.pinned} aria-label="Your place" role="group"><Line row={closed.me} view={view} hidden={hidden} /></div>
+          <div className={s.pinned} aria-label="Your place" role="group"><Line row={closed.me} view={view} hidden={hidden} pinned /></div>
         )}
       </div>
     </TabletColumn>
@@ -214,7 +214,8 @@ function Bands({ board, mine, hidden }: { board: ClosedBoard; mine: RefObject<HT
   );
 }
 
-function Line({ row, view, hidden }: { row: BoardRow; view: BoardView; hidden: boolean | undefined }) {
+/** `pinned`: your own line kept in view. On Results its band isn't on screen, so it carries its own % (in steps of 10%). */
+function Line({ row, view, hidden, pinned = false }: { row: BoardRow; view: BoardView; hidden: boolean | undefined; pinned?: boolean }) {
   const name = row.me ? 'You' : (row.name ?? 'A member');
   return (
     <>
@@ -228,6 +229,7 @@ function Line({ row, view, hidden }: { row: BoardRow; view: BoardView; hidden: b
         <strong>{name}</strong>
         {row.me && hidden && <small>Others see “A member”</small>}
       </span>
+      {pinned && view === 'today' && row.value !== undefined && <span className={s.value}>{row.value}%</span>}
       {(view === 'streak' || view === 'misses') && row.value !== undefined && (
         <span className={s.value}>{row.value} <small>{row.value === 1 ? 'day' : 'days'}</small></span>
       )}
