@@ -36,7 +36,7 @@ describe('a quick second tap on the same spot', () => {
     expect(ask.done).toHaveBeenCalledTimes(1);
     for (let i = 0; i < 8; i++) tap(spend.on, 200);
     expect(spend.done).not.toHaveBeenCalled();
-    tap(spend.on, 600);
+    tap(spend.on, 450);
     expect(spend.done).toHaveBeenCalledTimes(1);
   });
 
@@ -45,7 +45,7 @@ describe('a quick second tap on the same spot', () => {
     const none = button('None of these');
     tap(save.on, 0, 200, 700, () => { save.b.remove(); return none.on; });
     expect(none.done).not.toHaveBeenCalled();
-    tap(none.on, 600);
+    tap(none.on, 450);
     expect(none.done).toHaveBeenCalledTimes(1);
   });
 

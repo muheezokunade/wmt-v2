@@ -3,7 +3,8 @@
  * under the finger. So a quick second tap on the same spot does nothing when what's under it is no longer what was tapped:
  * a sheet that has just opened or closed, the next step, the next card. The same button can be tapped as fast as anyone likes.
  */
-const QUICK_MS = 500;
+/** A phone's own double tap is up to about 350. Someone ticking fast, the next row just where "Yes" was, is slower than this. */
+const QUICK_MS = 400;
 const SPOT_PX = 24;
 
 type Tap = { on: Element | null; x: number; y: number; at: number };
