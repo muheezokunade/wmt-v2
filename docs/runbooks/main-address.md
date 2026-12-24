@@ -99,7 +99,8 @@
 | `/join/2027?friend=CODE` (a friend's link on the main address) | → `app.…/join/2027?friend=CODE`. The friend gets the credit |
 | `/?friend=CODE`, then tap **Join WMT** | → `app.…/join/2027?friend=CODE` |
 | `/invite/CODE` (an admin invite) | → `app.…/invite/CODE`, the invite |
-| `/signup`, `/login`, `/forgot-password` (the old app's) | → `app.…` with the same path. The app's own sign-in or "not here" page, never a loop |
+| `/signup` (the old app's) | → `app.…/join/2027`, with a kept friend's code |
+| `/login`, `/login?onboarding=continue`, `/forgot-password` (the old app's) | → `app.…/signin` |
 | `/signin`, `/signin/code` | → `app.…/signin` |
 | `/today`, `/goals`, `/community`, `/you`, `/admin` | → `app.…` with the same path. Signed in: the screen. Signed out: sign-in |
 | Old screens: `/home`, `/checklist`, `/dashboard`, `/family`, `/leaderboard`, `/journal`, `/wallet`, `/duawall`, `/notifications` and the rest of the list | → `app.…/today` |
