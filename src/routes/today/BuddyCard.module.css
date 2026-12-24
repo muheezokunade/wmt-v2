@@ -13,8 +13,8 @@
 .who[data-missed] .face { border-color: var(--danger); }
 .who[data-missed] .status { color: var(--danger); font-weight: 600; }
 .action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.action > a { flex: 1 1 auto; }
-.actionText { margin: 0; flex: 1 1 100%; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
+.action > a { flex: none; }
+.actionText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
 .none { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 
 /* The buddy's % on the right, coloured like the arc: teal on track, ink in between, red below 50% or with a MUST open. */
