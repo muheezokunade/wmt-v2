@@ -207,7 +207,7 @@ export function Component() {
   const [notice, setNotice] = useState<string | null>(null);
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
-  const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<{ id: string; done: boolean; day: string } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
   const [timeFor, setTimeFor] = useState<string | null>(null);
   const [, setPlaceVersion] = useState(0);
@@ -398,8 +398,11 @@ export function Component() {
     listRef.current?.focus({ preventScroll: true });
   };
 
-  function tick(taskId: string, isDone: boolean) {
-    if (!userId || !data || locked || blocked) return;
+  function tick(taskId: string, isDone: boolean, asked: string) {
+    if (!userId || !data) return;
+    // The question can stay open while the day closes, or the next one begins: say so, and never tick the new day.
+    if (locked || asked !== data.day) return setNotice("A tick wasn't saved: that day had already locked.");
+    if (blocked) return;
     setNotice(null);
     queueTick({ userId, taskId, day: data.day, done: !isDone, spaceId: space.id });
     setVersion((v) => v + 1);
@@ -624,7 +627,7 @@ export function Component() {
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
-        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onTick={() => setConfirm({ id: t.id, done: t.done, day: data.day })}
         onRetry={unsaved.has(t.id) ? flush : undefined}
         onMore={t.builtin || t.bonus ? undefined : () => openTime(t.id)}
       />
@@ -964,7 +967,7 @@ export function Component() {
                 onYes={() => {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
-                  tick(t.id, confirm.done);
+                  tick(t.id, confirm.done, confirm.day);
                   // The row has moved, into the done line or out of it, so the keyboard goes there with it.
                   window.requestAnimationFrame(() => {
                     if (document.activeElement === document.body) (doneRef.current ?? listRef.current)?.focus({ preventScroll: true });

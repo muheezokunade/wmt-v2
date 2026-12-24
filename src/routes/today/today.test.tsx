@@ -609,13 +609,44 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     expect(document.activeElement?.textContent).toBe('Not yet');
   });
 
+  // #830 (24 Dec): the clock runs out while the question is open. "Yes" did nothing and said nothing.
+  it('says so when the day closed before "Yes"', async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+    const yes = await screen.findByRole('button', { name: 'Yes, Alhamdulillah' });
+    const before = day();
+    act(() => { view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...before, now: '2027-03-10T22:01:00Z' }); });
+    await user.click(yes);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText("A tick wasn't saved: that day had already locked.")).toBeTruthy();
+    expect(window.localStorage.getItem('wmt.pending-ticks.v1') ?? '[]').toBe('[]');
+  });
+
+  it('left open past midnight, "Yes" doesn\'t tick the new day', async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+    const yes = await screen.findByRole('button', { name: 'Yes, Alhamdulillah' });
+    const next = (iso: string) => new Date(Date.parse(iso) + 86_400_000).toISOString();
+    const old = day();
+    act(() => {
+      view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...old, day: next(`${old.day}T00:00:00Z`).slice(0, 10), now: next(old.now), lock_at: next(old.lock_at) });
+    });
+    await user.click(yes);
+    expect(await screen.findByText("A tick wasn't saved: that day had already locked.")).toBeTruthy();
+    expect(window.localStorage.getItem('wmt.pending-ticks.v1') ?? '[]').toBe('[]');
+  });
+
   // #830 (24 Dec): Enter pressed twice ticked it, with the question unread.
   it('Enter pressed twice only asks', async () => {
     const user = userEvent.setup();
     open(day());
     (await screen.findByRole('checkbox', { name: /Read 2 pages/ })).focus();
-    await user.keyboard('{Enter}{Enter}');
-    expect(screen.getByRole('dialog', { name: 'Are you sure?' })).toBeTruthy();
+    await user.keyboard('{Enter}');
+    const asks = await screen.findByRole('dialog', { name: 'Are you sure?' });
+    await user.keyboard('{Enter}');
+    expect(asks.isConnected).toBe(true);
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('false');
   });
 });
