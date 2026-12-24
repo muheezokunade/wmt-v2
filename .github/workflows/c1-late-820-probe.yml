@@ -4,6 +4,11 @@ on:
     branches: [c1-late-820-probe]
 permissions:
   contents: read
+env:
+  PROJECT_REF: local
+  E2E_EMAIL: qa-e2e@example.test
+  SIGNUP_TAG: local
+  PREVIEW_URL: http://127.0.0.1:8788
 jobs:
   probe:
     runs-on: ubuntu-latest
