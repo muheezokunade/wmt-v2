@@ -68,7 +68,7 @@
 
 ## F. The test list (Claude 5)
 
-**From GitHub first:** Actions → **Address check** → Run workflow. `before` any time before 07:00 (the main address still opens the old app; it also notes the email records' fingerprints). `after` once the address has moved: every page and address in the first two tables below, the certificate, and the email records the same as `before`. It only reads, and prints no record's value. What it can't do is below it: phones, the WhatsApp preview, signing in, a code email. A rehearsal on a builder's machine: `scripts/go-live/address-check-local.mjs`.
+**From GitHub first:** Actions → **Address check** → Run workflow. **`before` on the evening of the 28th**, after the release (the main address still opens the old app; it also notes the email and signing records' fingerprints). Not earlier: Brevo's records go in on Saturday, so a Friday `before` would read "changed" on the 29th for a good reason. `after` prints when the `before` it compares with was made. `after` once the address has moved: every page and address in the first two tables below, the certificate, and the email records the same as `before`. It only reads, and prints no record's value. What it can't do is below it: phones, the WhatsApp preview, signing in, a code email. A rehearsal on a builder's machine: `scripts/go-live/address-check-local.mjs`.
 
 **How:** in a private window unless it says signed in. "→" means where the browser should end up, with everything after the name kept. Each address is tried as written, with `www.` in front, and with `http://`; all three should end up the same.
 

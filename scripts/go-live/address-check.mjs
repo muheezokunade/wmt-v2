@@ -29,27 +29,43 @@ const results = [];
 const say = (ok, what, detail) => { results.push(ok); console.log(`${ok ? 'ok    ' : 'WRONG '} ${what}${detail ? `: ${detail}` : ''}`); };
 
 // --- DNS: fingerprints of the email and verification records, never their values ---------------------------------------------
-const RECORDS = [['wemovetomorrow.com', 'MX'], ['wemovetomorrow.com', 'TXT'], ['send.wemovetomorrow.com', 'MX'],
-  ['send.wemovetomorrow.com', 'TXT'], ['_dmarc.wemovetomorrow.com', 'TXT']];
+// [name, type, must have one]. The signing records (DKIM) decide whether a code lands in the inbox: Resend's must be there;
+// Brevo's (two CNAMEs, from Saturday 26 December) are compared when they are.
+const RECORDS = [['wemovetomorrow.com', 'MX', true], ['wemovetomorrow.com', 'TXT', true], ['send.wemovetomorrow.com', 'MX', true],
+  ['send.wemovetomorrow.com', 'TXT', true], ['_dmarc.wemovetomorrow.com', 'TXT', true], ['resend._domainkey.send.wemovetomorrow.com', 'TXT', true],
+  ['brevo1._domainkey.send.wemovetomorrow.com', 'CNAME', false], ['brevo2._domainkey.send.wemovetomorrow.com', 'CNAME', false]];
+const NONE = 'none';
 async function fingerprint(name, type) {
   const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=${type}`, { headers: { accept: 'application/dns-json' } });
   if (!response.ok) throw new Error(`DNS lookup answered ${response.status}`);
   const body = await response.json();
-  const want = { MX: 15, TXT: 16 }[type];
+  const want = { MX: 15, TXT: 16, CNAME: 5 }[type];
   const values = (body.Answer ?? []).filter((a) => a.type === want).map((a) => String(a.data).toLowerCase()).sort();
-  return createHash('sha256').update(JSON.stringify(values)).digest('hex');
+  // No record is "none", never a fingerprint, so two empty answers are never read as "same".
+  return values.length ? createHash('sha256').update(JSON.stringify(values)).digest('hex') : NONE;
 }
 async function dns() {
   const now = {};
   for (const [name, type] of RECORDS) now[`${type} ${name}`] = await fingerprint(name, type);
   if (mode === 'before') {
-    writeFileSync(DNS_FILE, JSON.stringify(now, null, 2));
-    console.log(`noted ${RECORDS.length} DNS fingerprints (no values) for the after run`);
+    writeFileSync(DNS_FILE, JSON.stringify({ made: new Date().toISOString(), records: now }, null, 2));
+    for (const [name, type, must] of RECORDS) {
+      const found = now[`${type} ${name}`] !== NONE;
+      if (must || found) say(found, `DNS ${type} ${name}`, found ? 'there (noted, no value)' : NONE);
+      else console.log(`note   DNS ${type} ${name}: ${NONE} yet`);
+    }
     return;
   }
   if (!existsSync(DNS_FILE)) { say(false, 'DNS: no fingerprints from a before run to compare with'); return; }
-  const then = JSON.parse(readFileSync(DNS_FILE, 'utf8'));
-  for (const key of Object.keys(now)) say(then[key] === now[key], `DNS ${key}`, then[key] === now[key] ? 'same' : 'changed');
+  const saved = JSON.parse(readFileSync(DNS_FILE, 'utf8'));
+  console.log(`comparing with the before run made ${saved.made ?? 'at an unknown time'}`);
+  const then = saved.records ?? {};
+  for (const [name, type, must] of RECORDS) {
+    const key = `${type} ${name}`;
+    const [was, is] = [then[key] ?? NONE, now[key]];
+    if (was === NONE && is === NONE) { if (must) say(false, `DNS ${key}`, `${NONE}, in both`); else console.log(`note   DNS ${key}: ${NONE}, in both`); continue; }
+    say(was === is, `DNS ${key}`, was === is ? 'same' : is === NONE ? `changed: ${NONE} now` : was === NONE ? `changed: ${NONE} before` : 'changed');
+  }
 }
 
 // --- The certificate on the main address and www --------------------------------------------------------------------------

@@ -46,11 +46,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow address-check.yml --status success --limit 30 --json databaseId,displayTitle \
-            --jq '[.[] | select(.displayTitle | test("before"))][0].databaseId // empty')
-          if [ -n "$run" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name address-check-dns --dir . || true; fi
-          [ -f address-check-dns.json ] && echo "Comparing with before run $run." || echo "::warning::No before run to compare the DNS records with."
+          read -r run made < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow address-check.yml --status success --limit 30 --json databaseId,displayTitle,createdAt \
+            --jq '[.[] | select(.displayTitle | test("before"))][0] | "\(.databaseId) \(.createdAt)"' || true)
+          if [ -n "${run:-}" ] && [ "$run" != "null" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name address-check-dns --dir . || true; fi
+          if [ -f address-check-dns.json ]; then echo "Comparing with before run $run, made $made." | tee -a "$GITHUB_STEP_SUMMARY"; else echo "::warning::No before run to compare the DNS records with."; fi
       - name: Check (${{ inputs.mode }})
+        # shell: bash adds pipefail, so a wrong line fails the run through tee (a06-usage.yml does the same).
+        shell: bash
         run: node scripts/go-live/address-check.mjs "${{ inputs.mode }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the fingerprints (no values)
         if: inputs.mode == 'before' && success()
