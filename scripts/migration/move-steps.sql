@@ -4,6 +4,9 @@
 -- moved), then the next step. Each call is its own statement and transaction; output is hidden.
 \o /dev/null
 select format('select migration.run(%L)', email) from scope_old order by email \gexec
+\o
+\ir own-v2-days.sql
+\o /dev/null
 select format('select migration.run_history(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 select format('select migration.run_records(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 \o
