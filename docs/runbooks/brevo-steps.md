@@ -14,7 +14,7 @@
 | D. Staging | 5 min | None |
 | E. Production | 5 min | None |
 
-Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Cloudflare, Supabase). A phone works too.
+Do it on a laptop if you can: you'll copy values between three tabs (Brevo, the DNS page, Supabase). A phone works too.
 
 ## No secrets anywhere
 
@@ -32,13 +32,17 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 
 5. In Brevo: the account menu (top right) → **Settings** → **Senders, Domains, IPs** → **Domains** → **Add a domain**.
 6. Type **`send.wemovetomorrow.com`**, exactly that, not `wemovetomorrow.com`.
-7. When Brevo asks how to add the records, choose **Manually** (or "Authenticate the domain yourself"). Don't let Brevo sign in to Cloudflare for you, and don't let it replace an existing DMARC record.
+7. When Brevo asks how to add the records, choose **Manually** (or "Authenticate the domain yourself"). Don't let Brevo sign in to Netlify or Cloudflare for you, and don't let it replace an existing DMARC record.
 8. **You should see:** two or three records to add. A **Brevo code** (TXT), a **DKIM** record (one TXT, or two CNAMEs), and maybe a **DMARC** record (TXT). Keep this tab open.
-9. In a new tab: **dash.cloudflare.com** → `wemovetomorrow.com` → **DNS** → **Records**.
-10. For each record Brevo shows: **Add record**, then copy Brevo's **Type**, **Name** and **Value** into Cloudflare's **Type**, **Name** and **Content**. Then **Save**.
-    - **For a CNAME, switch Proxy status to DNS only** (grey cloud). Orange breaks it.
-    - **DMARC: only if Cloudflare has no `_dmarc` record yet.** If one is there, skip Brevo's; one is enough.
-    - **Don't delete or change anything already there, above all Resend's records.** They're how we go back.
+9. In a new tab, open the domain's DNS **wherever it is that day**. On 24 December it was at **Netlify**; if the nameservers have moved to Cloudflare by then (`main-address.md`, part C), it's there instead. Only one of them is live, and records added to the other do nothing.
+    - **Not sure which?** In Netlify: **Domains** → `wemovetomorrow.com`. If it says Netlify DNS is serving the domain, use Netlify. If Cloudflare shows `wemovetomorrow.com` as **Active**, use Cloudflare.
+    - **Netlify:** **app.netlify.com** → **Domains** (in the team's menu) → `wemovetomorrow.com` → under **DNS records**, **Add new record**.
+    - **Cloudflare:** **dash.cloudflare.com** → `wemovetomorrow.com` → **DNS** → **Records** → **Add record**.
+10. For each record Brevo shows, copy Brevo's **Type**, **Name** and **Value** into the new record (Netlify calls them **Record type**, **Name** and **Value**; Cloudflare **Type**, **Name** and **Content**). Then **Save**.
+    - **The Name:** both pages add `.wemovetomorrow.com` themselves. If Brevo shows a name ending in `wemovetomorrow.com`, type only the part before it (for example `brevo1._domainkey.send`), so the domain isn't there twice.
+    - **On Cloudflare, switch a CNAME's Proxy status to DNS only** (grey cloud). Orange breaks it. Netlify has no such switch.
+    - **DMARC: only if there's no `_dmarc.send` record yet.** The main domain's own `_dmarc` stays as it is. If Brevo won't authenticate without its DMARC, add it then.
+    - **Only add. Don't delete or change anything already there, above all on `send` and Resend's records.** They're how we go back.
 11. Back in Brevo: **Authenticate this domain** (or **Verify**).
 12. **You should see:** `send.wemovetomorrow.com` marked **Authenticated**. If it says a record isn't found yet, wait 15 minutes and press it again.
 13. Check **Settings** → **Senders, Domains, IPs** → **Senders**. If `no-reply@send.wemovetomorrow.com` isn't listed, **Add a sender** with name **WMT** and that address.
@@ -81,7 +85,7 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 
 32. Supabase → the project → **Authentication** → **Emails** → **SMTP Settings**. Put back the Host, Port and Username you noted in step 20 (Resend's).
 33. For the Password, paste the spare Resend key from your password manager (made on the 28th, at the start of E). On staging, a new Resend key made the same way will do. If it's missing: **resend.com** → **API Keys** → **Create API key** → **Sending access**. Then **Save changes**, and test as in step 24.
-34. Leave the Brevo records in Cloudflare. They do no harm, and make it quick to switch again.
+34. Leave the Brevo records in the DNS. They do no harm, and make it quick to switch again.
 
 ## Good to know
 
