@@ -99,6 +99,33 @@ describe('Month review (G-13)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
   });
 
+  it('says "+50 XP" for the first save only: it is given once', async () => {
+    const user = userEvent.setup();
+    vi.mocked(review.saveMonthReview).mockResolvedValue(true);
+    const view = renderApp('/goals/review/2027-03-01');
+    const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');
+    view.queryClient.setQueryData(key, RECAP);
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Saved. +50 XP for your month review.')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(review.saveMonthReview).toHaveBeenCalledTimes(2);
+  });
+
+  it('says only "Saved." for a review saved on another day', async () => {
+    const user = userEvent.setup();
+    vi.mocked(review.saveMonthReview).mockResolvedValue(true);
+    const view = renderApp('/goals/review/2027-03-01');
+    view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'),
+      { ...RECAP, review: { worked: 'Mornings', fell_short: null, change: null, saved_at: '2027-03-29T19:00:00Z' } });
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+  });
+
   it('M-36: a month with nothing in it says so and offers no card; one of anything is singular', async () => {
     const view = renderApp('/goals/review/2027-03-01');
     const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');

@@ -78,6 +78,9 @@ export function seasonDates(season: Pick<Season, 'starts_on' | 'ends_on'>): stri
   return `${from} to ${to}`;
 }
 
+/** "12 days left", "1 day left", then "Last day": it still counts, so it never says "0 days left". */
+export const daysLeft = (n: number) => (n < 1 ? 'Last day' : `${n} ${n === 1 ? 'day' : 'days'} left`);
+
 /** "1st", "2nd", "3rd", "11th", "22nd". */
 export function ordinal(n: number): string {
   const tens = n % 100;

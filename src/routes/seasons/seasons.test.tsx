@@ -41,6 +41,10 @@ describe('season helpers (G-02)', () => {
     expect([seasons.seasonPhase(x, '2026-12-31'), seasons.seasonPhase(x, '2027-01-31'), seasons.seasonPhase(x, '2027-02-01')]).toEqual(['coming', 'running', 'ended']);
   });
 
+  it('counts the days left down to "Last day", never "0 days left"', () => {
+    expect([12, 1, 0].map(seasons.daysLeft)).toEqual(['12 days left', '1 day left', 'Last day']);
+  });
+
   it('writes big season points with a thousands separator on the share card, like Wrapped (G-11)', () => {
     const me = { ...standings().me!, points: 1240, finished: true };
     expect(seasons.seasonCard(standings({ season: { ...ENDED, points_on_track: 10, points_finish: 200 }, me })).value).toBe('1,240');
@@ -66,6 +70,18 @@ describe('Community → Seasons (G-02 slice 2)', () => {
     expect(now.getByText(/91 more to pass the next member/)).toBeTruthy(); // that member hid their name
     expect(now.getByRole('link', { name: 'See the whole table' }).getAttribute('href')).toBe('/community/seasons/s-now');
     expect(within(screen.getByRole('region', { name: 'Past seasons' })).getByRole('link').textContent).toContain('Autumn season');
+  });
+
+  it('says "Last day" on the last day, on the tab and on the season page', async () => {
+    const LAST = { ...RUNNING, ends_on: seasons.todayIn() };
+    const last = standings({ season: { ...LAST, points_on_track: 10, points_finish: 200 }, days_left: 0 });
+    const view = renderApp('/community?tab=seasons');
+    view.queryClient.setQueryData(seasons.seasonsKey(TEST_SPACE.id), [LAST]);
+    view.queryClient.setQueryData(seasons.standingsKey(LAST.id), last);
+    expect((await screen.findByRole('heading', { name: /Ramadan push/ })).textContent).toBe('Ramadan push · Last day');
+    await act(() => view.router.navigate('/community/seasons/s-now'));
+    expect(await screen.findByText(/ · Last day$/)).toBeTruthy();
+    expect(screen.queryByText(/0 days left/)).toBeNull();
   });
 
   it('COMMUNITY-LOOK: the table shows the top three, then the member where they stand', async () => {

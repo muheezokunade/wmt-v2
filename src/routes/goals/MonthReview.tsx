@@ -39,6 +39,8 @@ export function Component() {
   const [change, setChange] = useState('');
   const [step, setStep] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  // The month's XP is given once: saving again must not say it was given again.
+  const saved = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { share, sheet } = useShareCard();
@@ -58,7 +60,8 @@ export function Component() {
     setNotice(null);
     try {
       const onTime = await saveMonthReview(space.id, month, { worked, fellShort, change });
-      setNotice(onTime ? 'Saved. +50 XP for your month review.' : 'Saved.');
+      setNotice(onTime && !saved.current && !r?.review ? 'Saved. +50 XP for your month review.' : 'Saved.');
+      saved.current = true;
       tick.flash();
       if (userId) void queryClient.invalidateQueries({ queryKey: monthRecapKey(space.id, userId, month) });
       // G-04: its XP can earn a belt, so Today reads both again.

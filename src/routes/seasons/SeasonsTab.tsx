@@ -2,7 +2,7 @@ import { notLoaded } from '../../lib/loaded';
 import { ButtonLink, EmptyState, LoadError, Row, ScreenSkeleton, skyEnd } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { useProfile } from '../../lib/you';
-import { ordinal, seasonDates, seasonPhase, todayIn, useSeasons, useSeasonStandings, type Season, type SeasonStandings } from '../../lib/seasons';
+import { daysLeft, ordinal, seasonDates, seasonPhase, todayIn, useSeasons, useSeasonStandings, type Season, type SeasonStandings } from '../../lib/seasons';
 import s from './Seasons.module.css';
 
 /**
@@ -63,7 +63,7 @@ function Place({ season, standings, today }: { season: Season; standings: Season
   const points = me?.points ?? 0;
   return (
     <section className={s.place} aria-label={season.title} data-sky-end="" ref={skyEnd}>
-      <h2 className={s.caps}>{season.title}{standings && ` · ${standings.days_left} ${standings.days_left === 1 ? 'day' : 'days'} left`}</h2>
+      <h2 className={s.caps}>{season.title}{standings && ` · ${daysLeft(standings.days_left)}`}</h2>
       {me?.place ? <p className={s.number}><span>{me.place}<small>{ordinal(me.place).slice(String(me.place).length)}</small></span></p>
         : standings && <p className={s.number}><span>{points}</span> points</p>}
       <div className={s.progress} role="img" aria-label={`Day ${gone} of ${days}`}><span style={{ width: `${(gone / days) * 100}%` }} /></div>

@@ -10,6 +10,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { familyShortName, useMyFamily } from '../../lib/families';
 import {
   leaderboardKey,
+  daysLeft,
   ordinal,
   seasonDates,
   seasonPhase,
@@ -82,7 +83,7 @@ export function Component() {
       ? `${seasonDates(st.season)} · Ended`
       : phase === 'coming'
         ? `${seasonDates(st.season)} · Starts soon`
-        : `${seasonDates(st.season)} · ${st.days_left} ${st.days_left === 1 ? 'day' : 'days'} left`;
+        : `${seasonDates(st.season)} · ${daysLeft(st.days_left)}`;
   const heroLine = me?.finished
     ? 'You finished the season on track.'
     : me?.place
