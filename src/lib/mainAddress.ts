@@ -1,5 +1,5 @@
 /**
- * MAIN-ADDRESS (Muheez, 24 Dec): from the morning of 29 December wemovetomorrow.com is WMT's public pages, and the app stays at
+ * MAIN-ADDRESS (Muheez, 24 Dec): from midday on Sunday 27 December wemovetomorrow.com is WMT's public pages, and the app stays at
  * app.wemovetomorrow.com. Both serve this same build, so a page looks at the address it was opened on. docs/runbooks/main-address.md.
  *
  * Only pages people read open on the main address. Joining and signing in keep things in the browser (the wish to join, a friend's code,

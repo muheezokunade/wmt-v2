@@ -10,7 +10,7 @@ const ADDRESS = new URL(APP_ORIGIN).host;
 /** An iPhone's icon hides which browser it came from; both have their Share button. */
 const iphone = () => (navigator as { standalone?: boolean }).standalone === true || isIosBrowser();
 
-/** MAIN-ADDRESS: what the old app's icon on a home screen opens from 29 December. The icon can't be changed from here, only replaced. */
+/** MAIN-ADDRESS: what the old app's icon on a home screen opens from 27 December. The icon can't be changed from here, only replaced. */
 export function Moved() {
   const [copied, setCopied] = useState(false);
   useEffect(() => { document.title = 'WMT has a new app · We Move Tomorrow'; }, []);
