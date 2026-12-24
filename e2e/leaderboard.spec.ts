@@ -11,25 +11,33 @@ async function noAxeFailures(page: Page, name: string) {
   })).violations.map((v) => `${v.id}: ${JSON.stringify(v.nodes.map((n) => n.target))}`)), name).toEqual([]);
 }
 
-// LEADERBOARD: sample people, no sign-in, in each look.
+// LEADERBOARD (changed design, 24 Dec): sample people, no sign-in, in each look. Today names nobody; yesterday is in bands of 10%.
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
-  test(`LEADERBOARD: 80 people, my place in view, in ${look}`, async ({ page }, testInfo) => {
+  test(`LEADERBOARD: 80 people, today without names and yesterday in bands, in ${look}`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
     await page.goto('/dev/community/leaderboard?people=80');
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    await expect(page.getByRole('list', { name: 'Today' }).getByRole('listitem')).toHaveCount(50);
-    const mine = page.getByRole('group', { name: 'Your place' });
-    await expect(mine).toBeInViewport();
+    const today = page.getByRole('region', { name: 'Today so far' });
+    await expect(today).toContainText(/You're \d+(st|nd|rd|th) of \d+/);
+    await expect(page.getByRole('img', { name: /^Everyone so far: / })).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `leaderboard-${look}`, 'Leaderboard');
     await noAxeFailures(page, 'today');
+
+    await page.getByRole('button', { name: 'Yesterday' }).click();
+    const rows = page.locator('section[aria-label$="%"] li');
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByText(/Finished at|First in/)).toHaveCount(0);
+    const mine = page.getByRole('group', { name: 'Your place' });
     // My own line comes into view, and the pinned one goes.
-    await page.getByRole('list', { name: 'Today' }).getByText('You', { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.locator('section[aria-label$="%"]').getByText('You', { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(mine).toHaveCount(0);
     await page.getByRole('button', { name: 'Show more' }).click();
-    await expect(page.getByRole('list', { name: 'Today' }).getByRole('listitem')).toHaveCount(80);
+    await expect.poll(() => rows.count()).toBeGreaterThan(50);
+    await noAxeFailures(page, 'yesterday');
     await page.getByRole('tab', { name: 'Defaulters' }).click();
     await expect(page.getByRole('radiogroup', { name: 'Period' })).toHaveCount(0);
     await noAxeFailures(page, 'defaulters');
@@ -40,11 +48,11 @@ test('LEADERBOARD: nothing runs off a small phone, at large text too', async ({ 
   test.skip(test.info().project.name !== '390', 'sets its own sizes');
   for (const [width, text] of [[320, 100], [360, 200], [390, 150]] as const) {
     await page.setViewportSize({ width, height: 640 });
-    for (const tab of ['today', 'streak', 'misses', 'defaulters']) {
-      await page.goto(`/dev/community/leaderboard?people=80&tab=${tab}`);
-      await expect(page.getByRole('list').first()).toBeVisible();
+    for (const ask of ['tab=today', 'tab=today&day=2026-12-22', 'tab=streak', 'tab=misses', 'tab=defaulters']) {
+      await page.goto(`/dev/community/leaderboard?people=80&${ask}`);
+      await expect(ask === 'tab=today' ? page.getByRole('region', { name: 'Today so far' }) : page.getByRole('list').first()).toBeVisible();
       await page.evaluate((t) => { document.documentElement.style.fontSize = `${t}%`; }, text);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${tab} at ${width}, ${text}%`).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${ask} at ${width}, ${text}%`).toBeLessThanOrEqual(0);
     }
   }
 });

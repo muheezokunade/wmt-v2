@@ -185,7 +185,7 @@ function Bands({ board, mine, hidden }: { board: ClosedBoard; mine: RefObject<HT
     <div className={s.bands}>
       {bands.map((band) => (
         <section key={band.value} className={s.band} aria-label={`${band.value}%`}>
-          <h3 className={s.bandHead}><span>{band.value}%</span><small>{band.rows.length === 1 ? '1 person' : `${band.rows.length} people`}</small></h3>
+          <h2 className={s.bandHead}><span>{band.value}%</span><small>{band.rows.length === 1 ? '1 person' : `${band.rows.length} people`}</small></h2>
           <ul className={s.list}>
             {band.rows.map((r, i) => <li key={i} ref={r.me ? mine : undefined} className={r.me ? `${s.row} ${s.mine}` : s.row}><Line row={r} view="today" hidden={hidden} /></li>)}
           </ul>
