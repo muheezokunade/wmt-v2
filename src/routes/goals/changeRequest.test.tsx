@@ -25,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
+  window.localStorage.clear();
 });
 
 const MARCH = '2027-03-01';
@@ -174,5 +175,53 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     expect(screen.getByRole('region', { name: 'Sam: delete request' }).textContent).toContain('Their past days stay.');
     expect(screen.getByText('He cancelled it')).toBeTruthy();
     expect(screen.getByText('She cancelled it')).toBeTruthy();
+  });
+});
+
+describe('REQUEST-KEPT: what she typed stays on the phone until it\'s sent', () => {
+  it('comes back after Back or a reload, change and reason, and goes once it\'s sent', async () => {
+    const user = userEvent.setup({ advanceTimers: () => undefined });
+    const first = open('/goals/g1/change/t1?month=2027-03-01');
+    await user.clear(await screen.findByLabelText('Action', { selector: 'input' }));
+    await user.type(screen.getByLabelText('Action', { selector: 'input' }), 'Read 3 pages');
+    await user.type(screen.getByLabelText('Why?'), reason);
+    first.unmount();
+    open('/goals/g1/change/t1?month=2027-03-01');
+    expect(((await screen.findByLabelText('Action', { selector: 'input' })) as HTMLInputElement).value).toBe('Read 3 pages');
+    expect((screen.getByLabelText('Why?') as HTMLTextAreaElement).value).toBe(reason);
+    expect(within(screen.getByRole('table', { name: 'What changes' })).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['ActionRead 2 pagesRead 3 pages']);
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByText(/Sent\. An admin will look at it/)).toBeTruthy();
+    expect(window.localStorage.getItem('wmt.goal-drafts.v1')).toBeNull();
+  });
+
+  it('keeps a delete and its reason, and each action its own', async () => {
+    const user = userEvent.setup({ advanceTimers: () => undefined });
+    const first = open('/goals/g1/change/t2?month=2027-03-01');
+    await user.click(await screen.findByRole('radio', { name: 'Delete it' }));
+    await user.type(screen.getByLabelText('Why?'), reason);
+    first.unmount();
+    const other = open('/goals/g1/change/t1?month=2027-03-01');
+    expect((await screen.findByLabelText('Why?') as HTMLTextAreaElement).value).toBe('');
+    other.unmount();
+    open('/goals/g1/change/t2?month=2027-03-01');
+    expect((await screen.findByRole('radio', { name: 'Delete it' })).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByLabelText('Why?') as HTMLTextAreaElement).value).toBe(reason);
+  });
+
+  it('lets it go when the action has changed since, and never shows another member\'s', async () => {
+    const user = userEvent.setup({ advanceTimers: () => undefined });
+    const first = open('/goals/g1/change/t1?month=2027-03-01');
+    await user.type(await screen.findByLabelText('Why?'), reason);
+    first.unmount();
+    const changed = { ...GOAL, actions: [{ ...GOAL.actions[0]!, title: 'Read 4 pages' }, GOAL.actions[1]!] };
+    const view = renderApp('/goals/g1/change/t1?month=2027-03-01');
+    view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [changed]);
+    view.queryClient.setQueryData(requests.myActionRequestsKey(TEST_SPACE.id), []);
+    expect((await screen.findByLabelText('Why?') as HTMLTextAreaElement).value).toBe('');
+    view.unmount();
+    window.localStorage.setItem('wmt.goal-drafts.v1', JSON.stringify({ [`someone-else|${TEST_SPACE.id}|change:t1`]: { change: { kind: 'edit', draft: null, reason, from: JSON.stringify(GOAL.actions[0]) } } }));
+    open('/goals/g1/change/t1?month=2027-03-01');
+    expect((await screen.findByLabelText('Why?') as HTMLTextAreaElement).value).toBe('');
   });
 });

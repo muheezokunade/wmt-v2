@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
@@ -9,6 +9,7 @@ import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
 } from '../../lib/actionRequests';
+import { changeDraftKey, dropChange, keepChange, keptChange } from '../../lib/changeDraft';
 import { ActionEditor } from './GoalEditor';
 import g from './Goals.module.css';
 import s from '../grace/Grace.module.css';
@@ -81,6 +82,22 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // REQUEST-KEPT: what was typed comes back after Back or a reload, and is kept as it changes, until it's sent.
+  const key = userId && taskId ? changeDraftKey(userId, space.id, taskId) : null;
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !key || !action) return;
+    restored.current = true;
+    const kept = keptChange(key, action);
+    if (!kept) return;
+    setKind(kept.kind);
+    setDraft(kept.draft);
+    setReason(kept.reason);
+  }, [key, action]);
+  useEffect(() => {
+    if (restored.current && key && action) keepChange(key, action, { kind, draft, reason });
+  }, [key, action, kind, draft, reason]);
+
   if (!action || !goal) {
     return (
       <>
@@ -109,6 +126,7 @@ export function Component() {
     setNotice(null);
     try {
       await requestActionChange({ spaceId: space.id, taskId: action!.id!, kind, after: kind === 'edit' ? after : null, reason, photo });
+      if (key) dropChange(key);
       await refresh();
       setNotice('Sent. An admin will look at it, and you’ll see the answer here.');
       setReason('');
