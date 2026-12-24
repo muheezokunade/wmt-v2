@@ -118,9 +118,10 @@ end $$;
 do $$
 begin
   perform pg_temp.owner_policy(t, p) from (values
-    -- Money: payments, refunds, disputes, cards, receipts, memberships' amounts and dates, the group's plan.
+    -- Money: payments, refunds, disputes, receipts, memberships' amounts and dates, the group's plan.
     ('payments', 'payments_select'), ('refunds', 'refunds_select'), ('payment_reconciliations', 'payment_reconciliations_select'),
-    ('billing_customers', 'billing_customers_select'), ('payment_methods', 'payment_methods_select'), ('invoices', 'invoices_select'),
+    -- Not payment_methods: since 555006 (Thursday) only the card's own member reads it, admins never did after that.
+    ('billing_customers', 'billing_customers_select'), ('invoices', 'invoices_select'),
     ('subscriptions', 'subscriptions_select'), ('membership_exits', 'membership_exits_select'),
     ('space_platform_plans', 'space_platform_plans_select'), ('friend_invites', 'friend_invites_select'),
     -- Setup: invites, deactivating, and the log of admin actions.
