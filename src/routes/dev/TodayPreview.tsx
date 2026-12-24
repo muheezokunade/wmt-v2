@@ -20,7 +20,8 @@ import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
-import { prayerLocationKey } from '../../lib/prayerLocation';
+import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
+import { addDays } from '../../lib/excused';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -161,8 +162,10 @@ function tomorrowSample() {
 }
 
 function missItems(): MissItem[] {
-  const base = { space_id: SPACE.id, owner_id: USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: 'open' as const, note: null, submitted_at: null };
-  const nineAm = Date.parse(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`);
+  // Yesterday and 9am on Lagos's clock, as the screen reads them: the UTC date is a day behind from midnight to 1am Lagos.
+  const lagosToday = todayIn('Africa/Lagos');
+  const base = { space_id: SPACE.id, owner_id: USER.id, day: addDays(lagosToday, -1), status: 'open' as const, note: null, submitted_at: null };
+  const nineAm = Date.parse(`${lagosToday}T08:00:00Z`);
   return [
     { ...base, id: 'dev-reflection', member_id: USER.id, kind: 'reflection_note', due_at: new Date(nineAm).toISOString(), min_seconds: 300, amount_kobo: null, member: { first_name: 'Muheez', gender: 'brother' } },
     { ...base, id: 'dev-buddy', member_id: 'u1', kind: 'buddy_note', due_at: new Date(nineAm + 86_400_000).toISOString(), min_seconds: 120, amount_kobo: null, member: { first_name: 'Abdullah', gender: 'brother' } },
