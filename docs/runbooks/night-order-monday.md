@@ -7,6 +7,7 @@ One version, `c5-monday`, merged into `main` after the go: one database update, 
 It's Friday's night, with these differences:
 - **One update, `20270222800000` (OWNER-ONLY).** It changes who can read what, and adds one function. No table changes and no row changes.
 - **No Worker.** The files and payments Workers already follow the database: nothing goes out after the app.
+- **Privacy's four new sentences go live with the app, dated 28 December.** Terms doesn't change.
 - **The main address code goes out, and does nothing until the morning.** It acts only on `wemovetomorrow.com`, which still points at the old app until 07:00 on the 29th ([main-address.md](main-address.md), part C).
 - **Muheez is needed from about 23:10 to 23:30**, as the owner, and one admin for a minute (see step 2).
 
@@ -24,7 +25,9 @@ As Friday's table, with `c5-monday` in place of `c4-friday`:
 
 **Database migrations → `production`**, from `main`, after 23:00, as Friday's step 1.
 - **`800000` changes the rules on some busy tables** (members, files, payments and others). Each change needs its table to itself for a moment. Like `780000`, it waits up to 2 seconds at a time, lets go and tries again, for up to 60 seconds, so nobody using the app waits behind it. It went in after 4 seconds here while another session held the members table for 5.
-- **If it stops with `P0001`, "a table stayed in use too long; run this update again":** nothing was changed. Look at Backups (a running backup holds every table), then run it again, once.
+- **If it stops with `P0001`, "a table stayed in use too long; run this update again":** none of its rules changed: they're all changed in one statement, before anything else in it (tried here: `supabase/tests/owner_only_wait_local.sh`). Look at Backups (a running backup holds every table), then run it again, once.
+
+- **Between this update and the app (a few minutes), an admin still on Friday's app sees the new rules on the old screens:** Payments shows its "couldn't load" message, Free days opens but adding or removing one is refused, an event shows its count with an empty list, and Members shows no emails. That isn't a fault; step 2 brings the screens that match.
 
 **Check:** the run is green, then **Go live → `check`** says 0 updates to apply.
 
