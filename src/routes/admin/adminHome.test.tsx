@@ -114,6 +114,13 @@ describe('UX-ADMIN: the admin home', () => {
     expect(screen.getByText('1 in a family with no buddy · everyone’s week and membership')).toBeTruthy();
   });
 
+  it('EMAIL-LIMIT: from 210 people sent a code in 24 hours, it says what to do, with a space before "emails"', async () => {
+    const view = open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
+    view.queryClient.setQueryData(['admin-sign-in-codes', TEST_SPACE.id], 240);
+    expect((await screen.findByText(/Sign-in emails are running low/)).closest('p')?.textContent).toBe(
+      'Sign-in emails are running low. 240 people were sent a code in the last 24 hours, and about 300 emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.');
+  });
+
   it('says so when nothing is waiting', async () => {
     open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
     // OWNER-ONLY (800000): payments are the owner's, so an admin isn't sent there.
