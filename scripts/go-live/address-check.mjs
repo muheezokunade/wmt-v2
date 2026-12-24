@@ -33,7 +33,9 @@ const say = (ok, what, detail) => { results.push(ok); console.log(`${ok ? 'ok   
 // Brevo's (two CNAMEs, from Saturday 26 December) are compared when they are.
 const RECORDS = [['wemovetomorrow.com', 'MX', true], ['wemovetomorrow.com', 'TXT', true], ['send.wemovetomorrow.com', 'MX', true],
   ['send.wemovetomorrow.com', 'TXT', true], ['_dmarc.wemovetomorrow.com', 'TXT', true], ['resend._domainkey.send.wemovetomorrow.com', 'TXT', true],
-  ['brevo1._domainkey.send.wemovetomorrow.com', 'CNAME', false], ['brevo2._domainkey.send.wemovetomorrow.com', 'CNAME', false]];
+  ['brevo1._domainkey.send.wemovetomorrow.com', 'CNAME', false], ['brevo2._domainkey.send.wemovetomorrow.com', 'CNAME', false],
+  // Brevo may give one TXT record instead of the two CNAMEs.
+  ['mail._domainkey.send.wemovetomorrow.com', 'TXT', false]];
 const NONE = 'none';
 async function fingerprint(name, type) {
   const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${name}&type=${type}`, { headers: { accept: 'application/dns-json' } });
