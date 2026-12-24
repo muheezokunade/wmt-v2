@@ -96,3 +96,9 @@ Nothing that lets a member reach another member's data, another Space, money or 
 | `private.refund_told` | A trigger on the audit log, for a processed refund only; nobody can call it. It tells the payment's own member, once. |
 | `private.refund_over` | A trigger on subscriptions; nobody can call it. It only empties `refunded_kobo`. |
 | `claim_renewals` | As before: service role only. It no longer sends "Your membership is due" straight after a full refund. |
+
+## Added for Friday 25 December (REFUND-ALERT `20270222590000`)
+
+| Function | How it checks the caller |
+|---|---|
+| `private.refund_alert` | A trigger on the audit log, for a payment to be refunded by hand only; nobody can call it. It tells the owner and admins of that group, once each, with no name and no amount. |
