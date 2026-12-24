@@ -11,7 +11,7 @@ create function pg_temp.goal(p_new text, p_title text, p_actions text[], p_month
     'title', p_title, 'why', '', 'target_value', 20, 'target_unit', 'walks',
     'actions', (select jsonb_agg(jsonb_build_object('id', '', 'title', a, 'schedule', 'daily', 'anchor', 'any_time', 'must', false)) from unnest(p_actions) a)))) $$;
 create function pg_temp.has(p text) returns text language sql as $$
-  select coalesce(string_agg(g.title || ': ' || (select string_agg(t.title, ', ' order by t.title) from public.tasks t where t.goal_id = g.id), ' + ' order by g.title), '-')
+  select coalesce(string_agg(g.title || ': ' || (select string_agg(t.title, ', ' order by t.title) from public.tasks t where t.goal_id = g.id), ' + ' order by g.title, (select string_agg(t.title, ', ' order by t.title) from public.tasks t where t.goal_id = g.id)), '-')
     from public.goals g where g.owner_id = pg_temp.u(p) $$;
 
 select set_config('wmt.test_now', '2027-01-10 12:00+01', true);
