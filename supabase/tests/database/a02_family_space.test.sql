@@ -70,10 +70,10 @@ end $$;
 
 -- U2: family in A only.
 select pg_temp.act_as('a0200000-0000-4000-8000-000000000002');
-select is((select count(*)::int from public.goals where space_id = 'a0200000-0000-4000-8000-0000000000a1'), 1,
-  'A-02: a family member in Space A sees the member''s Space A goal');
-select is((select count(*)::int from public.day_results where space_id = 'a0200000-0000-4000-8000-0000000000a1'), 1,
-  'A-02: and their Space A day');
+select is((select count(*)::int from public.goals where space_id = 'a0200000-0000-4000-8000-0000000000a1'), 0,
+  'A-02: in Space A the family''s goals come from functions');
+select is((select count(*)::int from public.day_results where space_id = 'a0200000-0000-4000-8000-0000000000a1'), 0,
+  'A-02: and so do their days');
 select is_empty($$ select id from public.goals where space_id = 'a0200000-0000-4000-8000-0000000000b1' $$,
   'A-02: a Space A family member gets no Space B goal of the member');
 select is_empty($$ select id from public.tasks where space_id = 'a0200000-0000-4000-8000-0000000000b1' $$,
@@ -110,8 +110,8 @@ select is((select count(*)::int from public.memberships m
               and to_jsonb(m) ->> 'family_visibility_at' is not null), 2,
   'A-02: the consent is on the Space B membership as well now');
 select pg_temp.act_as('a0200000-0000-4000-8000-000000000003');
-select is((select count(*)::int from public.goals where space_id = 'a0200000-0000-4000-8000-0000000000b1'), 1,
-  'A-02: once the member consents in Space B, their Space B family sees the goal there');
+select is((select count(*)::int from public.goals where space_id = 'a0200000-0000-4000-8000-0000000000b1'), 0,
+  'A-02: and the same in Space B, once the member consents there');
 reset role;
 
 -- No family check without a Space is left for a policy or function to use.
