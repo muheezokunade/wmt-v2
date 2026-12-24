@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, LoadError, ScreenSkeleton, SegmentedControl, SubHeader, Tabs, Toggle } from '../../components/ui';
@@ -6,11 +6,10 @@ import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/families';
-import { PAGE, boardDates, useLeaderboard, type Board, type BoardAsk, type BoardRow, type BoardScope, type BoardView } from '../../lib/leaderboard';
+import { PAGE, boardDates, useLeaderboard, type Board, type BoardAsk, type BoardRow, type BoardScope, type BoardView, type ClosedBoard, type OpenBoard } from '../../lib/leaderboard';
 import { addDays } from '../../lib/leaderboardDates';
 import { notLoaded } from '../../lib/loaded';
 import { leaderboardKey, ordinal, setLeaderboardHidden, todayIn, useLeaderboardHidden } from '../../lib/seasons';
-import { formatHHMM } from '../../lib/time';
 import { useProfile } from '../../lib/you';
 import { TabletColumn } from './TabletColumn';
 import s from './Leaderboard.module.css';
@@ -19,7 +18,11 @@ const VIEWS = [{ id: 'today', label: 'Today' }, { id: 'streak', label: 'Streak' 
 const SCOPES = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Month' }] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** LEADERBOARD (Muheez, 23 Dec): the old app's leaderboard. The tab, the period and the date are in the address, so Back returns to them. */
+/**
+ * LEADERBOARD (Muheez, 23 Dec; changed design agreed 24 Dec): today, while it's open, names nobody: counts, your own place and the
+ * group's dots. Names come once a day has closed, in bands of 10%.
+ * The tab, the period and the date are in the address, so Back returns to them.
+ */
 export function Component() {
   const space = useSpace();
   const user = useAuth().user?.id ?? null;
@@ -79,12 +82,13 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
   // My place stays on the screen: in the list, or pinned under it while my own row is out of view.
   useEffect(() => {
     const row = mine.current;
-    if (!row || typeof IntersectionObserver === 'undefined') { setSeen(!board?.me || Boolean(row)); return; }
+    if (!row || typeof IntersectionObserver === 'undefined') { setSeen(!board?.me || board.open || Boolean(row)); return; }
     const watch = new IntersectionObserver(([e]) => setSeen(Boolean(e?.isIntersecting)), { rootMargin: '0px 0px -110px 0px' });
     watch.observe(row);
     return () => watch.disconnect();
   }, [board]);
-  const nobody = board && (view === 'today' || view === 'streak' ? !board.any : board.rows.length === 0);
+  const nobody = board && (board.open ? board.counted === 0 : board.rows.length === 0);
+  const closed = board && !board.open ? board : null;
 
   return (
     <TabletColumn>
@@ -102,12 +106,14 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
             </label>
           </div>
         )}
-        {!board ? waiting : nobody ? <p className={s.empty} role="status">{emptyWords(ask, day === today)}</p> : (
+        {!board ? waiting : nobody ? <p className={s.empty} role="status">{emptyWords(ask, day === today)}</p> : board.open ? <TodaySoFar board={board} /> : (
           <>
-            {view === 'today' && ask.scope !== 'day' && <p className={s.note}>The average of the days that have closed.</p>}
-            <ol className={s.list} aria-label={VIEWS.find((v) => v.id === view)?.label}>
-              {board.rows.map((r, i) => <li key={i} ref={r.me ? mine : undefined} className={r.me ? `${s.row} ${s.mine}` : s.row}><Line row={r} view={view} standard={board.standard} hidden={hidden} /></li>)}
-            </ol>
+            {view === 'today' && ask.scope !== 'day' && <p className={s.note}>The average of the days that have closed, to the nearest 10%.</p>}
+            {view === 'today' ? <Bands board={board} mine={mine} hidden={hidden} /> : (
+              <ol className={s.list} aria-label={VIEWS.find((v) => v.id === view)?.label}>
+                {board.rows.map((r, i) => <li key={i} ref={r.me ? mine : undefined} className={r.me ? `${s.row} ${s.mine}` : s.row}><Line row={r} view={view} hidden={hidden} /></li>)}
+              </ol>
+            )}
             {board.rows.length < board.total && <Button variant="secondary" block className={s.more} disabled={more} onClick={onMore}>Show more</Button>}
           </>
         )}
@@ -115,34 +121,97 @@ export function LeaderboardView({ ask, today, onAsk, board, waiting, more, onMor
           <Toggle title="Show my name on leaderboards" subline="Off: you still take part, shown as “A member”." checked={hidden === false} disabled={hidden === undefined} onChange={onShowName} />
           {nameFailed && <p className={s.note} role="alert">We couldn&apos;t save that. Check your connection and try again.</p>}
         </div>
-        {board?.me && !nobody && !seen && (
-          <div className={s.pinned} aria-label="Your place" role="group"><Line row={board.me} view={view} standard={board.standard} hidden={hidden} /></div>
+        {closed?.me && !nobody && !seen && (
+          <div className={s.pinned} aria-label="Your place" role="group"><Line row={closed.me} view={view} hidden={hidden} /></div>
         )}
       </div>
     </TabletColumn>
   );
 }
 
-function Line({ row, view, standard, hidden }: { row: BoardRow; view: BoardView; standard: number; hidden: boolean | undefined }) {
+/** Today, while it's open: nobody's name, only how the group is doing and where you are in it. */
+function TodaySoFar({ board }: { board: OpenBoard }) {
+  const { me, counted, finished, started, dots } = board;
+  return (
+    <section className={s.now} aria-label="Today so far">
+      {me && (
+        <div className={s.yours}>
+          <p className={s.big}>{me.place ? <>You&apos;re <strong>{ordinal(me.place)}</strong> of {counted}</> : 'Tick your first action to get a place.'}</p>
+          <p className={s.line}>
+            <span className={s.value}>{me.value}%</span> done today
+            {me.next !== undefined && <>. One more tick takes you to {me.next}%{me.passes ? <>, past {me.passes} {me.passes === 1 ? 'person' : 'people'}</> : ''}.</>}
+          </p>
+        </div>
+      )}
+      <p className={s.counts}>
+        <span><strong>{finished}</strong> of {counted} have finished</span>
+        <span><strong>{started}</strong> have started</span>
+      </p>
+      {dots && <Dots dots={dots} standard={board.standard} />}
+      <p className={s.note}>Names show once the day has closed: see Yesterday.</p>
+    </section>
+  );
+}
+
+/** Everyone's day so far, a dot per person (or per few people), in columns of 10%. No names. */
+function Dots({ dots, standard }: { dots: number[]; standard: number }) {
+  const columns = Array.from({ length: 11 }, (_, i) => dots.filter((pct) => Math.min(10, Math.round(pct / 10)) === i).length);
+  const each = Math.max(1, Math.ceil(Math.max(...columns) / 10));
+  const said = columns.map((n, i) => (n ? `${n} at ${i * 10}%` : '')).filter(Boolean).join(', ');
+  return (
+    <figure className={s.dots}>
+      <div className={s.cols} role="img" aria-label={`Everyone so far: ${said}.`}>
+        {columns.map((n, i) => (
+          <span key={i} className={s.col} data-on={i * 10 >= standard || undefined}>
+            {Array.from({ length: Math.ceil(n / each) }, (_, k) => <i key={k} />)}
+          </span>
+        ))}
+      </div>
+      <div className={s.axis} aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+      {each > 1 && <figcaption className={s.note}>Each dot is up to {each} people.</figcaption>}
+    </figure>
+  );
+}
+
+/** A day or days that have closed: names in bands of 10%, by name inside a band. */
+function Bands({ board, mine, hidden }: { board: ClosedBoard; mine: RefObject<HTMLLIElement>; hidden: boolean | undefined }) {
+  const bands: Array<{ value: number; rows: BoardRow[] }> = [];
+  for (const row of board.rows) {
+    const last = bands.at(-1);
+    if (last && last.value === row.value) last.rows.push(row);
+    else bands.push({ value: row.value ?? 0, rows: [row] });
+  }
+  return (
+    <div className={s.bands}>
+      {bands.map((band) => (
+        <section key={band.value} className={s.band} aria-label={`${band.value}%`}>
+          <h3 className={s.bandHead}><span>{band.value}%</span><small>{band.rows.length === 1 ? '1 person' : `${band.rows.length} people`}</small></h3>
+          <ul className={s.list}>
+            {band.rows.map((r, i) => <li key={i} ref={r.me ? mine : undefined} className={r.me ? `${s.row} ${s.mine}` : s.row}><Line row={r} view="today" hidden={hidden} /></li>)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Line({ row, view, hidden }: { row: BoardRow; view: BoardView; hidden: boolean | undefined }) {
   const name = row.me ? 'You' : (row.name ?? 'A member');
-  const medal = view === 'today' && row.place !== undefined && row.place <= 3;
   return (
     <>
-      {view !== 'defaulters' && (
-        <span className={s.place} data-medal={medal ? row.place : undefined}>
-          {row.place !== undefined && <><span aria-hidden="true">{row.place}</span><span className={s.srOnly}>{ordinal(row.place)}{medal ? ', medal' : ''}</span></>}
+      {(view === 'streak' || view === 'misses') && (
+        <span className={s.place}>
+          {row.place !== undefined && <><span aria-hidden="true">{row.place}</span><span className={s.srOnly}>{ordinal(row.place)}</span></>}
         </span>
       )}
       <span className={s.face} aria-hidden="true">{row.name || row.me ? initials(row.name ?? 'You') : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><circle cx="12" cy="8.500" r="3.500" /><path d="M5 20c.8-3.600 3.500-5.500 7-5.500s6.200 1.900 7 5.500" /></svg>}</span>
       <span className={s.who}>
         <strong>{name}</strong>
         {row.me && hidden && <small>Others see “A member”</small>}
-        {row.finished && <small>Finished at {formatHHMM(row.finished)}</small>}
-        {view === 'today' && row.value !== undefined && <span className={s.bar} aria-hidden="true"><span data-on={row.value >= standard || undefined} style={{ width: `${row.value}%` }} /></span>}
       </span>
-      {view !== 'defaulters' && (row.value === undefined
-        ? <span className={s.none}><span aria-hidden="true">–</span><span className={s.srOnly}>No number</span></span>
-        : <span className={s.value}>{view === 'today' ? `${row.value}%` : <>{row.value} <small>{row.value === 1 ? 'day' : 'days'}</small></>}</span>)}
+      {(view === 'streak' || view === 'misses') && row.value !== undefined && (
+        <span className={s.value}>{row.value} <small>{row.value === 1 ? 'day' : 'days'}</small></span>
+      )}
     </>
   );
 }
@@ -152,5 +221,5 @@ function emptyWords({ view, scope }: BoardAsk, today: boolean): string {
   if (view === 'defaulters') return 'Nobody has anything overdue. Alhamdulillah.';
   if (view === 'misses') return scope === 'day' && today ? 'Today isn’t over yet. Missed days show here once it closes.' : 'No missed days. Alhamdulillah.';
   if (scope !== 'day') return 'No day has closed here yet. Percentages show after the first one.';
-  return today ? 'No ticks yet today. The first one goes to the top.' : 'Nothing was ticked that day.';
+  return today ? 'Nobody is counted today yet.' : 'Nothing was ticked that day.';
 }

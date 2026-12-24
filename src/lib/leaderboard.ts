@@ -6,16 +6,31 @@ import { isSupabaseConfigured, supabase } from './supabase';
 export type BoardView = 'today' | 'streak' | 'misses' | 'defaulters';
 export type BoardScope = 'day' | 'week' | 'month';
 export type BoardRow = {
+  /** Streak and Misses only: a percentage is shown in bands of 10%, with no place. */
   place?: number;
   /** Not there: they've hidden their name. */
   name?: string;
-  /** A percentage, days in a row, or missed days. Not there: no number that day, whatever the reason. */
+  /** A percentage (closed days, to the nearest 10%), days in a row, or missed days. Not there: Defaulters. */
   value?: number;
-  /** HH:MM on their own clock, once every action is done (a single day only). */
-  finished?: string;
   me?: boolean;
 };
-export type Board = { today: string; day: string; from: string; to: string; standard: number; total: number; any: boolean; rows: BoardRow[]; me: BoardRow | null };
+type Dates = { today: string; day: string; from: string; to: string; standard: number };
+/** Today while it's open: nobody is named. Counts, the reader's own place, and dots with no names from 20 people up. */
+export type OpenBoard = Dates & {
+  open: true;
+  counted: number;
+  finished: number;
+  started: number;
+  /** Everyone's percentage so far, lowest first. Null under 20 people. */
+  dots: number[] | null;
+  /** Not there: the reader isn't counted today (a full pause, no actions). `place` isn't there at 0%. */
+  me: { value: number; place?: number; next?: number; passes?: number } | null;
+  rows: never[];
+  total: 0;
+};
+/** A day or days that have closed, or Streak, Misses and Defaulters: names, in the function's order. */
+export type ClosedBoard = Dates & { open: false; total: number; rows: BoardRow[]; me: BoardRow | null };
+export type Board = OpenBoard | ClosedBoard;
 export type BoardAsk = { view: BoardView; scope: BoardScope; /** Not there: today. */ day?: string | undefined };
 
 export const PAGE = 50;
