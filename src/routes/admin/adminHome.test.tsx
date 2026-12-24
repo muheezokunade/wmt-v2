@@ -59,6 +59,7 @@ describe('UX-ADMIN: the admin home', () => {
     const view = renderApp('/admin', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), members);
     view.queryClient.setQueryData([...adminCountsKey(TEST_SPACE.id), false, false], counts);
+    view.queryClient.setQueryData(['admin-sign-in-codes', TEST_SPACE.id], 0);
     return view;
   }
 

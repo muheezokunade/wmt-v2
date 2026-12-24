@@ -282,6 +282,9 @@ export function Component() {
   // Two lists. If one can't be read, the other still shows, but not a count or "none": there may be more.
   const unread = notLoaded(requests) || notLoaded(changeRequests);
   const loading = !requests.data || !changeRequests.data;
+  // Nothing to tap until both lists have answered: an older request from the second one would come in above the first, and
+  // a tap on Approve could land on someone else's.
+  const ready = [requests, changeRequests].every((read) => read.data || notLoaded(read));
 
   return (
     <>
@@ -289,13 +292,13 @@ export function Component() {
       <div className={s.body}>
         <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
         {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
-        {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
-        {!unread && loading && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
+        {ready && waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        {!ready && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
         {!loading && waiting.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
-        <PauseAMember />
+        {ready && <PauseAMember />}
 
-        {decided.length > 0 && (
+        {ready && decided.length > 0 && (
           <>
             <div className={s.sectionHead}><h2>Last 30 days</h2></div>
             <div className={s.lookGroup}>

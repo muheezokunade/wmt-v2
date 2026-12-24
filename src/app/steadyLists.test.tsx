@@ -1,6 +1,8 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { adminActionRequestsKey } from '../lib/actionRequests';
 import { missItemsKey, type MissItem } from '../lib/missed';
+import { adminPauseRequestsKey } from '../lib/pauseRequests';
 import { myDayKey, type MyDay } from '../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../test/renderApp';
 
@@ -63,5 +65,40 @@ describe('while the reads are on their way', () => {
     const news = view.queryClient.getQueryCache().getAll().find((q) => q.queryKey[0] === 'community' && q.queryKey[3] === 'announcement');
     view.queryClient.setQueryData(news!.queryKey, { posts: [], pages: 1 });
     expect(await screen.findByRole('button', { name: 'Wins' })).toBeTruthy();
+  });
+
+  const ADMIN = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
+
+  it('Requests shows nobody to approve until both lists are here, so an older one cannot come in above', async () => {
+    const view = renderApp('/admin/requests', ADMIN);
+    const history = { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 };
+    const asks = (id: string, first_name: string, created_at: string) => ({
+      id, status: 'waiting', start_day: '2027-03-11', end_day: '2027-03-12', effective_from: null, all_actions: true, reason: 'Travelling',
+      note: null, photo_file_id: null, created_at, decided_at: null, by_admin: false, member: { id, first_name, time_zone: null },
+      family: null, actions: [], overdue: [], history,
+    });
+    expect(await screen.findByText('Loading requests')).toBeTruthy();
+    view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), [asks('p1', 'Amina', '2027-03-10T09:00:00Z')]);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Pause a member' })).toBeNull();
+    expect(screen.queryByLabelText('Member')).toBeNull();
+    view.queryClient.setQueryData(adminActionRequestsKey(TEST_SPACE.id), []);
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(screen.getByLabelText('Member')).toBeTruthy();
+  });
+
+  it('Families shows "New family" with the members above it, not before', async () => {
+    const view = renderApp('/admin/families', ADMIN);
+    expect(await screen.findByRole('heading', { name: 'Families' })).toBeTruthy();
+    expect(screen.queryByLabelText('New family')).toBeNull();
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [], unassigned: [] });
+    expect(await screen.findByLabelText('New family')).toBeTruthy();
+  });
+
+  it('Admin shows its pages once what waits above them is counted', async () => {
+    renderApp('/admin', ADMIN);
+    expect(await screen.findByText("Counting what's waiting")).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'People' })).toBeNull();
   });
 });
