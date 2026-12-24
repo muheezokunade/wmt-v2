@@ -36,7 +36,8 @@ logged as (
     from counted returning 1)
 select count(*) as paid_months_counted from logged \gset
 \echo 'Free days replaced by the month they paid for in the old app (count):' :paid_months_counted
--- DAY-30 (a) and DAY-1-JAN (Muheez's yes, 22 and 24 Dec): in a run of everyone who's left (moved_before given, no family named),
+-- DAY-30 (a) (Muheez's yes, 22 Dec, for 30 Dec only; any other date, 1 Jan included, still needs their yes): in a run of
+-- everyone who's left (moved_before given, no family named),
 -- the cutover day is a leave day WMT gives, since they first hear about v2 that morning. It uses none of their own leave.
 -- Not someone who already had goals of their own in v2: they know the app, and their day counts.
 select :'moved_before' <> '' and :'families' = '' as give_move_leave \gset
