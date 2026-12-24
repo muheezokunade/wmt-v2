@@ -36,7 +36,7 @@ grant execute on function pg_temp.role_of(text) to authenticated;
 -- Making invites ------------------------------------------------------------------------------------
 select pg_temp.act_as('a1');
 select throws_ok($$ insert into public.invites (space_id, role) values ('f19a1000-0000-4000-8000-0000000000aa', 'member') $$,
-  '42501', null, 'F19-R1: an admin cannot make an invite directly (the owner''s page uses make_space_invite)');
+  '42501', null, 'F19-R1: an admin can''t make invites now, even for members (OWNER-ONLY, 800000)');
 select throws_ok($$ insert into public.invites (space_id, role) values ('f19a1000-0000-4000-8000-0000000000aa', 'admin') $$,
   '42501', null, 'F19-R1: an admin cannot make an admin invite');
 select pg_temp.act_as('a0');

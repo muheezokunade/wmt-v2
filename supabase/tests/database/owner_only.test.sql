@@ -67,7 +67,7 @@ select is(pg_temp.seen('select 1 from public.member_deactivations where space_id
 select is(pg_temp.seen('select 1 from public.files where id = ''80000000-0000-4000-8000-0000000000c1'''), 1, 'admin: the photo on a pause request, as before');
 select throws_ok($$ insert into public.invites (space_id, created_by) values ('80000000-0000-4000-8000-0000000000a0', '80000000-0000-4000-8000-000000000002') $$,
   '42501', null, 'admin: can''t make an invite');
-select lives_ok($$ update public.memberships set status = 'inactive' where user_id = '80000000-0000-4000-8000-000000000011' $$, 'admin: the update runs');
+select throws_ok($$ update public.memberships set status = 'inactive' where user_id = '80000000-0000-4000-8000-000000000011' $$, '42501', null, 'admin: can''t deactivate a member by hand');
 reset role;
 select is((select status::text from public.memberships where user_id = pg_temp.u('11')), 'active', 'admin: but no member is deactivated by it');
 select pg_temp.as_user(pg_temp.u('02'));
