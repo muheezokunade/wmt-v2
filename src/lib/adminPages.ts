@@ -53,7 +53,9 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   {
     title: 'Community',
     pages: [
-      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: admin },
+      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: owner },
+      // OWNER-ONLY: an admin sees how many registered, not who.
+      { to: '/admin/events', label: 'Events', subline: 'Set up events and see how many registered', show: (w) => w.admin && !w.owner },
       { to: '/community/moderation', label: 'Moderation queue', subline: 'Reported Community posts to review', show: (w) => w.admin || w.moderator },
     ],
   },
