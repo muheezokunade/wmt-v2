@@ -1,10 +1,10 @@
 # Sign-in emails through Brevo: the steps for Muheez
 
-**Why:** on 30 December about 230 people sign in on one day. About half of the 31 on production used an email code (Reviewer's count, 23 Dec), so that day needs about 125 to 140 code emails. Resend's free plan sends 100 a day. **Brevo's free plan sends 300**, enough even if all 230 use a code (276). It costs nothing.
+**Why:** on 29 December, the morning WMT moves to v2, about 230 people sign in on one day. About half of the 31 on production used an email code (Reviewer's count, 23 Dec), so that day needs about 125 to 140 code emails. Resend's free plan sends 100 a day. **Brevo's free plan sends 300**, enough even if all 230 use a code (276). It costs nothing.
 
 **What changes:** only the four email server fields in Supabase (Host, Port, Username, Password). The code email, its words, its sender (`no-reply@send.wemovetomorrow.com`) and every other setting stay the same. Nothing in the app changes.
 
-**Latest safe day: Monday 28 December**, with staging done first. Start on **Saturday 26 December**, because two steps wait on others.
+**Latest safe day: Monday 28 December, by noon**, with staging done first. Sign-ups open at about 07:30 on the 29th. Start on **Saturday 26 December**, because two steps wait on others.
 
 | Part | Your hands | Waiting |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 
 ## No secrets anywhere
 
-- The **SMTP key** goes from Brevo straight into Supabase's Password field. Don't put it in a chat, a note, an email, GitHub or #27.
+- The **SMTP key** goes from Brevo straight into Supabase's Password field. Don't put it in a chat, a note, an email, GitHub or the board (#830).
 - If you lose it, make a new one (C) and delete the old one in Brevo.
 
 ## A. The Brevo account (Saturday)
@@ -47,7 +47,7 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 
 14. In Brevo: the account menu → **Settings** → **SMTP & API** → the **SMTP** tab.
 15. **Write down two things that aren't secret:** the **SMTP server** (`smtp-relay.brevo.com`) and the **Login**. The Login looks like an email address, often `…@smtp-brevo.com`. The Login is *not* the server name.
-16. **Generate a new SMTP key** → enter the code Brevo sends you → name it **`supabase-staging`** → **Standard** → **Generate**.
+16. **Generate a new SMTP key** → enter the code Brevo sends you → name it **`supabase-staging`** → if Brevo asks for a type, choose **Standard** → **Generate**.
 17. **You should see:** the key, once only. Leave it on screen and go straight to D.
 
 ## D. Staging first (Sunday 27 December)
@@ -62,9 +62,10 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
     - **Password:** paste the key from step 17
 22. **Leave everything else as it is:** Sender email, Sender name, Minimum interval between emails, and everything else on the page. Then **Save changes**.
 23. **You should see:** "Successfully updated" or similar, with no error. An error about the login means the Username holds the server name or the key is wrong: check step 15, or make a new key.
-24. **Test:** on the **staging** app, sign in with an email code to a Gmail you own, then once to an Outlook or Yahoo address if you have one.
+24. **Test:** open the staging app, **`staging-test.wmt-v2.pages.dev`**, in a private window. Type a Gmail you own and press **Send me a code**. Then do it once more with an Outlook or Yahoo address, if you have one. (Not `app.wemovetomorrow.com`: that's production.)
 25. **You should see:** the 8-digit code within a minute, in the inbox, not spam, from `no-reply@send.wemovetomorrow.com`. It will likely have a small **"Sent with Brevo"** mark at the bottom (see below). In Brevo, **Transactional** → **Logs** shows it as delivered.
-26. On #27, say **"Staging is on Brevo"**. Don't paste any value. The Reviewer then runs **Auth email settings → staging**, which checks that nothing else on that page moved.
+26. On the board (#830), say **"Staging is on Brevo"**. Don't paste any value. The Reviewer then runs **Actions → Auth email settings → staging**, which checks that nothing else on that page moved.
+    - **If the code doesn't come within 5 minutes:** look in spam, then in Brevo → **Transactional** → **Logs**. If Brevo shows nothing, the account review (A) may not be finished: go back to Resend (steps 32 to 34) on staging, and say so on the board.
 
 ## E. Production (Monday 28 December, by noon)
 
@@ -73,18 +74,18 @@ Do it on a laptop if you can: you'll copy values between three tabs (Brevo, Clou
 27. In Brevo: **Generate a new SMTP key** again, named **`supabase-production`**. Use a separate key, so either one can be cut off alone.
 28. Supabase → the **production** project (`hnrqxljywcecfucvtyrh`) → **Authentication** → **Emails** → **SMTP Settings**.
 29. Note Host, Port and Username as in step 20, then make the same four changes as in step 21, with the production key. **Save changes**.
-30. **Test:** sign out of the WMT app on one device, then sign in with an email code.
-31. **You should see:** the code arrives as in step 25. Say **"Production is on Brevo"** on #27, and the Reviewer runs **Auth email settings → production** as the check.
+30. **Test:** on **`app.wemovetomorrow.com`**, sign out on one device, then sign in with an email code to your own address.
+31. **You should see:** the code arrives as in step 25. Say **"Production is on Brevo"** on the board (#830), and the Reviewer runs **Actions → Auth email settings → production** as the check. If the code doesn't come, go back to Resend now (steps 32 to 34): there's still time before the 29th.
 
 ## Going back to Resend (any time, 2 minutes)
 
 32. Supabase → the project → **Authentication** → **Emails** → **SMTP Settings**. Put back the Host, Port and Username you noted in step 20 (Resend's).
-33. For the Password, paste the spare Resend key from your password manager (made on the 28th, at the start of E). If it's missing: **resend.com** → **API Keys** → **Create API key** → **Sending access**. Then **Save changes**, and test as in step 24.
+33. For the Password, paste the spare Resend key from your password manager (made on the 28th, at the start of E). On staging, a new Resend key made the same way will do. If it's missing: **resend.com** → **API Keys** → **Create API key** → **Sending access**. Then **Save changes**, and test as in step 24.
 34. Leave the Brevo records in Cloudflare. They do no harm, and make it quick to switch again.
 
 ## Good to know
 
 - **The "Sent with Brevo" mark.** Brevo's help page says emails sent from the free plan *always* include it, and makes no exception for SMTP. So expect a small Brevo mark at the bottom of the code email. Only a paid plan removes it. Check how it looks in step 25.
 - **Past 300 in a day, codes come late, not refused.** Brevo holds extra transactional emails in a queue for the next day. So the app wouldn't say "use Google": the person waits, and the code may have expired by the time it comes. The admin home and the watchdog warn from 70 people a day today, and from 210 once draft #820 goes in with this change.
-- **Brevo's day and Resend's day may start at different hours.** Plan as if the whole of 30 December is one allowance.
-- **Supabase's own limit** on sign-in emails is 100 an hour (`supabase/auth.json`). Draft #820 raises it to 250 for the 30th, and the Reviewer applies it after your yes.
+- **Brevo's day and Resend's day may start at different hours.** Plan as if the whole of 29 December is one allowance.
+- **Supabase's own limit** on sign-in emails is 100 an hour (`supabase/auth.json`). Draft #820 raises it to 250 for the 29th, and the Reviewer applies it after your yes.
