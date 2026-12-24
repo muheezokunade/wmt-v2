@@ -38,8 +38,7 @@ import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 import { useWeeklyReview, type WeeklyReview } from '../../lib/weeklyReview';
-import { lateFirstMonth } from '../../lib/monthReview';
-import { useMyFirstDay } from '../../lib/weeklyStory';
+import { lateFirstMonth, useMyFirstDay } from '../../lib/monthReview';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
