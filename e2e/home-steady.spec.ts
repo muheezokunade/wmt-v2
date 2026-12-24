@@ -50,7 +50,7 @@ for (const [when, now, open] of [
       const join = first(page).locator('a[href="/join/2027"]').last();
       await expect(join).toBeVisible();
       await expect(event).toBeVisible();
-      await expect(join).toHaveText(open ? 'Join WMT 2027' : 'Opens 30 December');
+      await expect(join).toHaveText(open ? 'Join WMT 2027' : 'Opens 29 December');
       await page.waitForTimeout(900);
       expect(await places(page, 'join')).toHaveLength(1);
       expect(await places(page, 'event')).toHaveLength(1);
