@@ -51,9 +51,13 @@ on:
         type: boolean
         default: false
       families:
-        description: "move only: old families, comma-separated (empty: everyone)"
+        description: "move only: old families, comma-separated. Empty: everyone who hasn't moved, with the three dates"
         required: false
-        default: "Falah, Himmah, Sabr"
+        default: ""
+      again:
+        description: "move only: run families that have already moved again (it copies the old app's streaks over theirs)"
+        type: boolean
+        default: false
       cutover:
         description: "move only: the cutover date, YYYY-MM-DD (the day these members stop using the old app)"
         required: false
@@ -315,6 +319,7 @@ jobs:
           CUTOVER: ${{ inputs.cutover }}
           MOVED_BEFORE: ${{ inputs.moved_before }}
           RUNNING_ON: ${{ inputs.running_on }}
+          AGAIN: ${{ inputs.again }}
         run: |
           if [ -z "$OLD_APP_DB_URL" ]; then
             echo "::error::OLD_APP_DB_URL (the old app's read-only role, as in the staging environment) is missing from the production environment."; exit 1
@@ -337,6 +342,11 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
           echo "::endgroup::"
+          # A family that has already moved is refused before anything of theirs changes (24 Dec).
+          if [[ "$FAMILIES" =~ [A-Za-z] ]]; then
+            already=$(bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -X -qAt -v families="$FAMILIES" -f moved-already.sql)
+            bash "$GITHUB_WORKSPACE/scripts/migration/check-moved.sh" "$already" "$AGAIN"
+          fi
           echo "::group::2. Accounts for these members (no email sent; counts only)"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
@@ -346,8 +356,10 @@ jobs:
           echo "::group::3. The move, one member at a time"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           echo "::endgroup::"
+          # moved_before here too: only this run's members are compared. The families who moved before have lived in v2
+          # since, and what they earned before their first prayer tick there would count as a mistake (24 Dec).
           echo "::group::4. Compare with the old app (counts only)"
-          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
           echo "::endgroup::"
           echo "::notice::Moved ${FAMILIES:-everyone}. Next: the media copy, then admins pair the unpaired (Admin → Members → No buddy)."
 
