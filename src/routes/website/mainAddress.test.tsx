@@ -45,9 +45,10 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
     expect(register).not.toHaveBeenCalled(); // Or the worker that ends itself would load the page again, for ever.
   });
 
-  it('the old app\'s sign-up is offered until the night of the 28th, then never: its address is these pages', () => {
-    expect(oldSignUpOpen(Date.parse('2026-12-28T22:59:59Z'))).toBe(true);
-    expect(oldSignUpOpen(Date.parse('2026-12-28T23:00:00Z'))).toBe(false);
+  // Reviewer, 24 Dec: the old app takes sign-ups until its address changes, at 07:00 Lagos on the 29th.
+  it('the old app\'s sign-up is offered until its address changes at 07:00 on the 29th, then never: its address is these pages', () => {
+    expect(oldSignUpOpen(Date.parse('2026-12-29T05:59:59Z'))).toBe(true);
+    expect(oldSignUpOpen(Date.parse('2026-12-29T06:00:00Z'))).toBe(false);
   });
 
   it('the old app\'s icon opens a page that says what to do', async () => {

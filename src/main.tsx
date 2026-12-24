@@ -26,10 +26,11 @@ const appRoot = createRoot(root);
 // A first-time visitor needs only the public website. The member app, auth,
 // query cache and offline update machinery load on the next document navigation.
 // Installed or already-controlled clients keep the normal app router.
-const landing = window.location.pathname === '/' && !navigator.serviceWorker?.controller
-  && !window.matchMedia('(display-mode: standalone)').matches;
 // MAIN-ADDRESS: wemovetomorrow.com holds only the pages people read (lib/mainAddress.ts). In its own file: the app never needs it.
 const mainAddress = /^(?:www\.)?wemovetomorrow\.com$/i.test(window.location.hostname);
+// On the main address / is always the light home page: on the first visits there the old app's worker is still in control (Claude 4, 24 Dec).
+const landing = window.location.pathname === '/' && (mainAddress || (!navigator.serviceWorker?.controller
+  && !window.matchMedia('(display-mode: standalone)').matches));
 startMonitoring();
 watchPolicy();
 

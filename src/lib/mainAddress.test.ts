@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_HOST, SPACE_DOMAIN } from '../../workers/shared/spaceHost';
 import { APP_ORIGIN, MAIN_ORIGIN, endOldApp, onMainAddress, whereItOpens } from './mainAddress';
+import { keepFriendCode, readFriendCode } from './friendCode';
 
 const at = (address: string, friend: string | null = null) => whereItOpens(new URL(address), friend);
 
@@ -41,6 +42,23 @@ describe('wemovetomorrow.com holds the pages people read, and sends the rest to 
     expect(at(MAIN_ORIGIN + '/join/2027', 'K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
     expect(at(MAIN_ORIGIN + '/join/2027?friend=ABCDEFGH', 'K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/join/2027?friend=ABCDEFGH');
     expect(at(MAIN_ORIGIN + '/signin', 'K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/signin');
+  });
+
+  // Reviewer, 24 Dec: a friend's link and an invite link opened on the main address arrive on app. with their code.
+  it('a friend\'s link and an invite link, opened here, arrive on the app\'s address with their code', () => {
+    // The friend's link as shared, but on the main address: straight across, code and all.
+    expect(at(MAIN_ORIGIN + '/join/2027?friend=K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
+    expect(at('https://www.wemovetomorrow.com/join/2027?friend=K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
+    // Landed on the home page with a code: it stays here, is kept (main.tsx's keepFriendCode), and goes along when she taps Join.
+    expect(at(MAIN_ORIGIN + '/?friend=K7MQ2RXA')).toBeNull();
+    window.localStorage.clear();
+    expect(keepFriendCode('?friend=K7MQ2RXA')).toBe('K7MQ2RXA');
+    expect(at(MAIN_ORIGIN + '/join/2027', readFriendCode())).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
+    expect(at(MAIN_ORIGIN + '/2027', readFriendCode())).toBe('https://app.wemovetomorrow.com/join/2027?friend=K7MQ2RXA');
+    window.localStorage.clear();
+    // An invite link keeps its code in the path, and anything after it.
+    expect(at(MAIN_ORIGIN + '/invite/K7MQ2RXA')).toBe('https://app.wemovetomorrow.com/invite/K7MQ2RXA');
+    expect(at('https://www.wemovetomorrow.com/invite/K7MQ2RXA?x=1#top')).toBe('https://app.wemovetomorrow.com/invite/K7MQ2RXA?x=1#top');
   });
 
   it('the old app\'s addresses open what took their place', () => {
