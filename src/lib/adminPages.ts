@@ -15,7 +15,7 @@ export type AdminWho = {
   shop: boolean; // the coin shop is open in this group
   wmt: boolean; // WMT's own group (the Join page sign-ups and the merch store)
 };
-export type AdminPage = { to: string; label: string; subline: string; show: (w: AdminWho) => boolean };
+export type AdminPage = { to: string; label: string; subline: string; show: (w: AdminWho) => boolean; sublineFor?: (w: AdminWho) => string };
 export type AdminGroup = { title: string; pages: AdminPage[] };
 
 const admin = (w: AdminWho) => w.admin;
@@ -53,9 +53,9 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   {
     title: 'Community',
     pages: [
-      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: owner },
       // OWNER-ONLY: an admin sees how many registered, not who.
-      { to: '/admin/events', label: 'Events', subline: 'Set up events and see how many registered', show: (w) => w.admin && !w.owner },
+      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: admin,
+        sublineFor: (w) => (w.owner ? 'Set up events and see who registered' : 'Set up events and see how many registered') },
       { to: '/community/moderation', label: 'Moderation queue', subline: 'Reported Community posts to review', show: (w) => w.admin || w.moderator },
     ],
   },
@@ -71,7 +71,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
 
 /** The groups and pages this person can open; empty groups are left out. */
 export function adminGroupsFor(who: AdminWho): AdminGroup[] {
-  return ADMIN_GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => p.show(who)) })).filter((g) => g.pages.length > 0);
+  return ADMIN_GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => p.show(who)).map((p) => (p.sublineFor ? { ...p, subline: p.sublineFor(who) } : p)) }))
+    .filter((g) => g.pages.length > 0);
 }
 
 /**

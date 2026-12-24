@@ -30,6 +30,9 @@ describe('UX-ADMIN: the admin pages', () => {
     expect(labels(ADMIN)).not.toContain('Payments');
     expect(labels(ADMIN)).not.toContain('Free days');
     expect(labels({ ...ADMIN, owner: true })).toEqual(expect.arrayContaining(['Payments', 'Free days']));
+    const events = (w: AdminWho) => adminGroupsFor(w).flatMap((g) => g.pages).find((p) => p.to === '/admin/events')?.subline;
+    expect(events(ADMIN)).toBe('Set up events and see how many registered');
+    expect(events({ ...ADMIN, owner: true })).toBe('Set up events and see who registered');
   });
 
   it('puts only what can be counted under "Needs you"', () => {
