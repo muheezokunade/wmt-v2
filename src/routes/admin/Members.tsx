@@ -72,10 +72,10 @@ export function Component() {
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
   const me = useAuth().user?.id;
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
-  // N-119: /admin/members?member=… (from Problems) opens that member.
+  // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
   const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : "all"));
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the member opens below the list: bring it into view.

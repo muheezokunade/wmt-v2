@@ -252,7 +252,8 @@ select is(pg_temp.tick(1, '2027-04-12'), 'ok', 'sent again: ticking is back');
 select is((select body from public.notifications where user_id = pg_temp.u(9) and title like '%waiting%'), null, 'setup: the admin has had no reminder yet');
 select pg_temp.at('2027-04-12 21:05+00');
 select private.queue_whatsapp_waiting(pg_temp.s(), pg_temp.u(9), private.rules_now());
-select is((select body from public.notifications where user_id = pg_temp.u(9) and title like '%waiting%'), 'Find them in the group, then confirm each one or ask for it again.', 'the admin''s 9pm reminder');
+-- ADMIN-WAITING (790000): what waits, counted as Admin home counts it, and still no deadline that a day depends on.
+select is((select body from public.notifications where user_id = pg_temp.u(9) and title like '%waiting%'), '1 voice note or proof to confirm.', 'the admin''s 9pm reminder');
 
 -- Asked for again before the deadline: nothing is paused, and the message doesn't say it is.
 select pg_temp.close(3, '2027-04-10');

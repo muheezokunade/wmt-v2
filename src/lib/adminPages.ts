@@ -78,6 +78,10 @@ export type AdminCounts = {
   /** Community posts someone reported and nobody has looked at. */
   reports: number | null;
   missed: number | null; extensions: number | null; pauses: number | null; changes: number | null; problems: number | null; shop: number | null;
+  /** ADMIN-WAITING: from the same count as the 9pm notice. Members with no family, only where the group uses families. */
+  noFamily?: number | null;
+  /** Members with no buddy an admin can pair now. Those on a full pause, or with nobody left to pair with, are counted apart. */
+  noBuddy?: number | null; noBuddyPaused?: number; noBuddyAlone?: number;
 };
 export const adminCountsKey = (spaceId: string) => ['admin-counts', spaceId] as const;
 
@@ -86,37 +90,25 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
     queryKey: [...adminCountsKey(spaceId), shopOpen, owner],
     enabled,
     refetchInterval: 60_000,
+    // ADMIN-WAITING (790000): one count, the same one the 9pm notice uses, so both say the same thing at the same minute.
     queryFn: async (): Promise<AdminCounts> => {
-      const db = supabase();
-      const count = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
-        try {
-          const { count: n, error } = await query;
-          return error ? null : (n ?? 0);
-        } catch {
-          return null; // no connection: not read
-        }
-      };
-      const waiting = (table: string, status: string) =>
-        count(db.from(table).select('id', { count: 'exact', head: true }).eq('space_id', spaceId).eq('status', status));
-      const reported = async () => {
-        try {
-          const { data, error } = await db.rpc('community_review_queue', { p_space: spaceId });
-          return error || !Array.isArray(data) ? null : data.length;
-        } catch {
-          return null;
-        }
-      };
-      const [reports, missed, extensions, pauses, changes, problems, shop] = await Promise.all([
-        reported(),
-        waiting('miss_items', 'submitted'),
-        // Only the owner decides requests for more time, so only she is counted for them.
-        owner ? waiting('extension_requests', 'pending') : Promise.resolve(null),
-        waiting('pause_requests', 'waiting'),
-        waiting('action_requests', 'waiting'),
-        count(db.from('problem_reports').select('id', { count: 'exact', head: true }).eq('space_id', spaceId).is('handled_at', null)),
-        shopOpen ? waiting('shop_redemptions', 'requested') : Promise.resolve(null),
-      ]);
-      return { reports, missed, extensions, pauses, changes, problems, shop };
+      const none: AdminCounts = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null, noFamily: null, noBuddy: null };
+      try {
+        const { data, error } = await supabase().rpc('admin_waiting', { p_space: spaceId });
+        if (error || !data || typeof data !== 'object') return none;
+        const n = (key: string): number | null => (typeof (data as Record<string, unknown>)[key] === 'number' ? (data as Record<string, number>)[key]! : null);
+        return {
+          reports: n('reports'), missed: n('missed'),
+          // Only the owner decides requests for more time, and the shop counts only while it's open.
+          extensions: owner ? n('extensions') : null,
+          // Pauses and action changes are one row and one count.
+          pauses: n('requests'), changes: n('requests') === null ? null : 0,
+          problems: n('problems'), shop: shopOpen ? n('shop') : null,
+          noFamily: n('no_family'), noBuddy: n('no_buddy'), noBuddyPaused: n('no_buddy_paused') ?? 0, noBuddyAlone: n('no_buddy_alone') ?? 0,
+        };
+      } catch {
+        return none; // no connection: not read
+      }
     },
   });
 }
@@ -138,7 +130,7 @@ export function useSignInCodes(spaceId: string, enabled: boolean) {
   });
 }
 
-export type NeedsYouRow = { to: string; label: string; count: number };
+export type NeedsYouRow = { to: string; label: string; count: number; subline?: string };
 /**
  * The "Needs you" rows this person decides, most urgent first, each with what was read, and whether every count was
  * read (`complete`). Requests for more time are the owner's; the coin shop's only while it's open. Requests are pauses
@@ -146,21 +138,30 @@ export type NeedsYouRow = { to: string; label: string; count: number };
  * LAUNCH-EVENING: a reported post first, since everyone can see it; `noFamily` is how many members have no family
  * (null when it couldn't be read).
  */
+/** ADMIN-WAITING: who has no buddy but isn't in the number, because an admin can't pair them now. */
+function apart(paused: number, alone: number): string | undefined {
+  const parts = [paused ? `${paused} on a pause` : '', alone ? `${alone} with nobody to pair with` : ''].filter(Boolean);
+  return parts.length ? `Not counted: ${parts.join(' and ')}` : undefined;
+}
+
 export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamily: number | null = 0): { rows: NeedsYouRow[]; complete: boolean } {
   if (!counts || !who.admin) return { rows: [], complete: Boolean(counts) };
   const halves = [counts.pauses, counts.changes];
   const read = halves.filter((n): n is number => n !== null);
-  const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean }> = [
+  const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean; subline?: string }> = [
     { to: '/community/moderation', label: 'Reported posts and messages', count: counts.reports, whole: counts.reports !== null },
     { to: '/admin/missed-days', label: 'Voice notes and proofs to confirm', count: counts.missed, whole: counts.missed !== null },
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),
     { to: '/admin/requests', label: 'Pauses and action changes', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },
-    { to: '/admin/families', label: 'Members with no family', count: noFamily, whole: noFamily !== null },
+    { to: '/admin/families', label: 'Members with no family', count: counts.noFamily !== undefined ? counts.noFamily : noFamily, whole: (counts.noFamily !== undefined ? counts.noFamily : noFamily) !== null },
+    // ADMIN-WAITING: who can be paired now. Not there before the count has it (an older database).
+    ...(counts.noBuddy !== undefined ? [{ to: '/admin/members?show=unpaired', label: 'Members with no buddy', count: counts.noBuddy, whole: counts.noBuddy !== null,
+      subline: apart(counts.noBuddyPaused ?? 0, counts.noBuddyAlone ?? 0) }] : []),
     { to: '/admin/problems', label: 'Problems reported', count: counts.problems, whole: counts.problems !== null },
     ...(who.shop ? [{ to: '/admin/shop', label: 'Shop requests', count: counts.shop, whole: counts.shop !== null }] : []),
   ];
   return {
-    rows: wanted.flatMap((r) => (r.count === null ? [] : [{ to: r.to, label: r.label, count: r.count }])),
+    rows: wanted.flatMap((r) => (r.count === null ? [] : [{ to: r.to, label: r.label, count: r.count, ...(r.subline ? { subline: r.subline } : {}) }])),
     complete: wanted.every((r) => r.whole),
   };
 }

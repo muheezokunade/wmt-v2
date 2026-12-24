@@ -9,5 +9,8 @@ const DEV_PAGES: Record<string, string> = {
 
 /** The preview's own address for an admin page, keeping ?shell and the rest of the query. */
 export function devAdminHref(to: string) {
-  return `${DEV_PAGES[to] ?? to}${window.location.search}`;
+  // ADMIN-WAITING: a link may carry its own query (/admin/members?show=unpaired); it goes after the preview's.
+  const [path, own] = to.split('?') as [string, string | undefined];
+  const query = [window.location.search.replace(/^\?/, ''), own].filter(Boolean).join('&');
+  return `${DEV_PAGES[path] ?? path}${query ? `?${query}` : ''}`;
 }
