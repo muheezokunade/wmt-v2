@@ -83,30 +83,41 @@ The scheduled runs (23:10, 23:40 and 00:10, though GitHub has started them as la
   - Any ❌ that wasn't in the day's list: see "If a step fails".
 - The Reviewer posts **"live"** on #830, with the commit and the time. Builders can push again.
 
-### 7. Barakah and Ihsan move, after "live" (Muheez, 24 Dec)
+### 7. The longer plans go on, after "live" (Muheez, 24 Dec)
+
+**Go live → `oneoff`, script `long-plans-on.sql`.** It turns on the 3, 6 and 12-month plans and charges nobody.
+- It stops, and changes nothing, unless tonight's version is live and the prices are ₦5,000, ₦13,500, ₦26,000 and ₦50,000.
+- Someone paid up to 31 December chooses tonight and pays from Friday. Someone with no membership yet, or on their free days, can choose and pay at once. Someone blocked for a late fee pays ₦5,000 first.
+
+**Check:** it prints `longer_plans_on` as `t` and 3 plans offered beyond the monthly one. To turn them off: `long-plans-off.sql`. Whatever anyone has paid for stays paid.
+
+### 8. Barakah and Ihsan move, after midnight (Muheez, 24 Dec)
 
 Only when step 6 is done and nothing in it is a new ❌. If tonight's version isn't live, this doesn't run.
 
 1. **A fresh backup:** Backups → `backup`, `production`. Wait for green: the 22:30 one is from before the updates.
-2. **Go live → `move`:**
+2. **Wait until it's past 00:00.** One person of these families came over at 00:23 on the 24th, and only `moved_before` = the 25th leaves them as they are. Started before midnight, the last comparison counts nobody and still says ok.
+3. **Go live → `move`:**
 
    | Box | Value |
    | --- | --- |
    | families | `Barakah, Ihsan` |
    | again | not ticked |
    | cutover | `2026-12-25` |
-   | moved_before | `2026-12-24` |
+   | moved_before | `2026-12-25` |
    | running_on | empty |
 
-   - One person of these families came over on their own last night. **`moved_before` leaves them as they are.** With it empty, the whole run is refused because of them.
-   - **If it says some "have moved already", nothing has changed yet. Don't tick "again" to get past it:** that copies the old app's streak over theirs (tried: 21 days became 0). They came over after midnight, so wait until 00:00 and use `2026-12-25`.
+   - **If it says some "have moved already", nothing has changed yet. Don't tick "again" to get past it:** that copies the old app's streak over theirs (tried: 21 days became 0). Look at moved_before instead.
    - "Again" is only for finishing a run that stopped halfway, with `moved_before` still filled in.
-   - No email goes to anyone. Last night's ten took just over a minute. **Not across 04:30:** the account deletion job runs then (migration-switch.md).
-3. **Check:** green, and the last table, "MG-02 checks", says ok on every row. `members_moved` is the day's practice (20 members), less anyone left as they are. If it isn't, nobody is told and we fix forward.
-4. **Only if Muheez says yes to the day off:** Go live → `oneoff`, script `2026-12-24-day-off.sql`. It prints how many moved tonight and how many of them got the 25th off. The two can differ only by people who had stopped or have already ticked.
-   - **Without it, Friday counts.** Anyone who hasn't opened the app by 11pm that day loses the streak they brought over, and owes a voice note, a note to their buddy and a donation. It can still run on Friday until 23:00. It skips anyone who has ticked by then.
-5. **Buddies:** Admin → Members → **No buddy**, for these two families.
-6. **In the morning, Muheez tells them,** with the link. Saturday the 26th counts whether or not they've opened the app. **Without the day off, Friday does too.**
+   - No email goes to anyone. The ten on 23 December took just over a minute. **Not across 04:30:** the account deletion job runs then (migration-switch.md).
+4. **Check:** green, `members_moved` is **19**, and the last table, "MG-02 checks", says ok on every row, with **19** on its first row. A row of zeros means it compared nobody. If anything differs, nobody is told and we fix forward.
+5. **The few with a membership and no family, only if Muheez says yes to them tonight.** Straight after, before anyone is told: the same step with families **empty**, cutover `2026-12-25`, moved_before `2026-12-25`, running_on `2026-12-24`, again not ticked.
+   - It goes over the two families once more and changes nothing for them, as long as nobody has used the app in between (tried, 24 Dec). So it runs now or not tonight.
+   - It also brings over anything paid in the old app since each member moved: their fee date moves on by the month they paid for.
+   - **Check:** the first row of "MG-02 checks" is 19 plus the new ones, and every row says ok.
+6. **Friday counts for everyone who moved** (Muheez, 24 Dec), so `2026-12-24-day-off.sql` isn't run.
+7. **Buddies:** Admin → Members → **No buddy**, for these two families.
+8. **In the morning, Muheez tells them,** with the link: they tick before 11pm on Friday.
 
 Their old accounts stay open until somebody closes them (migration-switch.md, step 6, with that night's times in `close-old-list.sql`). Until then, what they tick there isn't brought over, and **neither family is named in a move again**: go-live refuses it, because it would copy the old app's streaks over theirs.
 

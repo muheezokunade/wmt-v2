@@ -75,7 +75,7 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
 **The order for the night, the checks and what to do if a step fails are in [night-order-30-december.md](night-order-30-december.md).** This section keeps the reasons. Where the two differ, follow that page.
 
 **Before the night**
-- [x] 22 Dec: the first rehearsal was green (30 members then, before the Azm family moved on the 23rd). From now on its families are `Falah, Himmah, Sabr, Azm, Barakah, Ihsan`. The last two move on the night of the 24th (night-order.md, step 7), so about 20 fewer move on the 29th. If they don't, leave them out.
+- [x] 22 Dec: the first rehearsal was green (30 members then, before the Azm family moved on the 23rd). From now on its families are `Falah, Himmah, Sabr, Azm, Barakah, Ihsan`. The last two move on the night of the 24th (night-order.md, step 8), so about 20 fewer move on the 29th. If they don't, leave them out.
 - [ ] By 28 Dec: goals no longer say "(moved from old app)", and the sign-up switch is live and rehearsed.
 - [ ] 28 Dec: Muheez agrees the message to members, and who has a buddy and who doesn't.
 - [ ] 28 Dec: Muheez decides whether 30 December counts for the members who just moved. They hear about v2 that morning, so if it counts, anyone who doesn't tick in v2 by 11pm has a missed day.
