@@ -1,0 +1,123 @@
+# Release night: the order (Friday 25 December)
+
+One version, `c4-friday` merged into `main` after the go: its database updates, then the app, then one Worker, `registration`. Times are Lagos. **The Reviewer runs every step from GitHub Actions on `main`.** GitHub doesn't stop to ask Muheez before a production run starts, so his yes comes first, for the updates and for every change on a screen. Builders don't push to `main` or open a PR from the merge (about 21:30) until the Reviewer posts "live" on #830.
+
+It's the same night as Thursday's ([night-order.md](night-order.md)), with these differences:
+- **`main` must be joined into `c4-friday` first,** in a particular way ("Before the night").
+- **Two updates (`630000` and `690000`) wait for their tables,** and give up after 60 seconds with a code of their own, `P0001`.
+- **One Worker, not three.** `payments` and `watchdog` don't change.
+- **The robot check on Join and event sign-ups (Turnstile) goes out switched off, and stays off tonight.**
+
+**Muheez is needed from 23:10 to about 23:30,** for the checks that use his own sign-ins. Agree it with him in the day.
+
+## Before the night
+
+| When | What | Who |
+| --- | --- | --- |
+| Friday morning | **Thursday's version is live,** and its "live" is on #830. If it isn't, stop here: `c4-friday` holds Thursday's version too, so this order would release both. See "If a step fails" | Reviewer |
+| Friday morning | **Actions → Deploy to Cloudflare Pages is enabled.** If Thursday's release was held by disabling it, step 1 would apply the updates and then couldn't start the app | Reviewer |
+| Friday morning | **Join `main` into `c4-friday`** ("The join" below). Its head is then the frozen commit: post it on #830. From then only a Blocker or a Major gets in, by the Reviewer's decision, and the rows below are done again on the new head | Claude 4 |
+| In the day | **The practice run on the frozen commit** (Update rehearsal → `production`, updates = the full 40-character commit, night `2026-12-25 23:15+01`): every update applied, no job failing on the first night, no flood of notices. **Write down how many updates it applied, and the first one:** the checks below compare with them. It must be after Thursday's "live", or it counts Thursday's updates too. Only one production dump at a time | Reviewer |
+| In the day | The PR from `c4-friday` to `main`, and its checks. **"Main's app against this PR's schema" is green:** it's what makes a rollback of the app safe. Every red one is explained on #830 | Claude 4, Reviewer |
+| In the day | **Production readiness (read-only)** once, and keep its list | Reviewer |
+| 21:30 | **Go or no go** | Reviewer, with Muheez's yes |
+| After the go | `c4-friday` merged into `main` (one squashed PR, no URGENT in its title). It's built but held for the night. Post the merge commit on #830. **From here until step 1 has run, no urgent fix can go out:** `main` has updates production lacks, so every release stops at the database-first check | Reviewer |
+| By 22:30 | **`main` is green:** "Type check, lint, test, build" passed on the merge commit (about 4 minutes). The app isn't released without it | Reviewer |
+| 22:30 | **Backup:** Backups → `backup`, `production`. Green, and its summary shows tonight's time | Reviewer |
+| 22:45 | **Go live → `check`.** Expect: the number of updates still to apply is the number in the practice run, and the first one is the same (it prints the first five only); sign-in health OK; `wmt-registration-production` in the list of Workers | Reviewer |
+| Just before 23:00 | Nothing is running or waiting in Actions for **Backups** or **Update rehearsal** on production. A backup holds every table until it ends | Reviewer |
+
+### The join
+
+Thursday's PR is squashed, so Git no longer sees that `main` and `c4-friday` share Thursday's version. **An ordinary merge gives 37 conflicts** (tried on 24 December with `d6af0edc` and `f7dbc565`), and settling them by hand could lose work. Tell Git what they share, and there are none:
+
+```
+git fetch origin main c4-launch c4-friday
+tree=$(git merge-tree --write-tree --merge-base=origin/c4-launch origin/main origin/c4-friday)
+join=$(git commit-tree "$tree" -p origin/c4-friday -p origin/main -m "c4-friday: bring in main (Thursday's release)")
+git diff --stat origin/c4-friday "$join"
+```
+
+- **The second line must end without an error.** It prints a conflict if there is one.
+- **The last line lists only what `main` gained outside `c4-launch`:** runbooks, scripts and workflows. Anything under `src/` or `supabase/` that isn't known: stop and ask.
+- `origin/c4-launch` must be the commit that was merged on Thursday.
+- Then push `$join` to `c4-friday`. The PR shows Friday's changes only.
+
+## The night
+
+### 1. Database updates, 23:00 to about 23:05
+
+**After 23:00**, when the 11pm lock has run: **Database migrations → `production`**, from `main`.
+- It runs the whole database test suite first, about 4 minutes. Production isn't touched until about 23:04.
+- Then it applies every update in one session, as the practice run did.
+- **`630000` (families) and `690000` (big numbers) need their tables to themselves.** They wait up to 2 seconds at a time, let go, and try again for up to 60 seconds. So this step can take a minute or two longer than Thursday's, and nobody using the app is refused.
+- Then it starts **Deploy to Cloudflare Pages** by itself (step 2).
+
+**Check:** the run is green, then **Go live → `check`** says 0 updates to apply.
+
+### 2. The app, about 23:05 to 23:10
+
+**Deploy to Cloudflare Pages** on `main` was started by step 1. Nothing to start by hand.
+- The release candidate is smoked first. If that fails, production isn't touched.
+- Then production is deployed and smoked. If that fails, it rolls back to Thursday's version by itself.
+
+**Check:**
+- The run is green, and its own page shows the merge commit posted on #830.
+- In the build step's settings, `VITE_JOIN_TURNSTILE` is empty.
+- In a private window, the sign-in page and the Join page open.
+- Muheez, signed in on a phone: Today opens, and so do Settings, Community and the Admin home.
+- The last job, **Production Workers after the release**, names `registration` (step 3). It also names `notify` and `quran`, only because they carry no stamp to compare: nothing to do. **If it names `payments` or `watchdog`, Thursday's step 3 or 4 wasn't done:** do it now, from night-order.md.
+
+The scheduled runs then find production already on this commit and release nothing. **After a rollback they release it again:** see "If a step fails".
+
+**23:15:** the first night's jobs run on the new database. Step 4 checks them.
+
+### 3. Registration Worker, about 23:15
+
+**Go live → `registration`**, after the app. It carries the robot check, **switched off**, so sign-ups work exactly as before.
+
+**Check:**
+- The step is green. Its log shows `REGISTRATION_LIMIT (30 requests/60s)` and `TURNSTILE_JOIN` as "off".
+- An event page in a private window opens (don't register).
+- Muheez: the Workers' `/health` monitors in UptimeRobot stay Up.
+
+**Don't switch the robot check on tonight.** Leave the variable `JOIN_TURNSTILE` unset. It needs Muheez's two Cloudflare steps first (turnstile-join-steps.md), then staging, then its own order: the app first, then the Worker (turnstile-join.md). The Worker first would refuse every sign-up.
+
+### 4. Last look, about 23:20 to 23:30
+
+- **Production readiness (read-only)** on `main`. Compare it with the day's list.
+  - "Watchdog status page" ✅ means every scheduled job is on time, the first night's included.
+  - Any ❌ that wasn't in the day's list: see "If a step fails".
+- Muheez: no new **WMT watchdog** issue in Sentry → `wmt-v2-workers`.
+- The Reviewer posts **"live"** on #830, with the commit and the time. Builders can push again.
+
+## If a step fails
+
+| Step | What members see | What to do | Who |
+| --- | --- | --- | --- |
+| Thursday's version isn't live | Wednesday's version | Don't follow this order as it is. Either Thursday's version goes out alone tonight with night-order.md and this one moves a night, or both go out together: then the practice run is on `c4-friday` with both sets of updates, and Thursday's steps 3 and 4 are done as well. Moving a night is the safer one | Reviewer, with Muheez |
+| The join has a conflict | Nothing | `main` gained something `c4-friday` also changes. Settle that one file, and have it read. Don't fall back to an ordinary merge | Claude 4; Reviewer reads |
+| No go, before the merge | Nothing | Nothing is on `main`, so there's nothing to undo. Say on #830 what stopped it and the new night. **Privacy and Terms say "Last updated 25 December 2026":** change both to the new date | Reviewer, with Muheez |
+| No go, after the merge | Nothing | **Revert the merge on `main`** and wait for green. Until then no urgent fix can go out. Only before step 1: once updates are on production, `main` must keep them. The dates in Privacy and Terms, as above | Reviewer |
+| Backup or `check` | Nothing | Stop before step 1. Read the error and run it again once. Don't start the updates without a green backup | Reviewer |
+| 1. Database updates | Nothing. Thursday's app keeps working: it was checked against this whole database, so it works with part of it too | Updates that applied stay, and the one that failed is rolled back. Read the code and the last "Applying migration" line, then use the table below. Nothing carries on by itself: the scheduled runs release only the app, never updates | Reviewer decides; the update's builder fixes |
+| 2. The app | Thursday's version: the candidate smoke stops it before production, or the production smoke rolls it back by itself | Read which smoke failed. If the summary says the smoke failed after the rollback too, it isn't the build (Pages, DNS or the database): tell Muheez at once. If it looks like a Pages blip, re-run the deploy once. **Otherwise hold it: Actions → Deploy to Cloudflare Pages → Disable workflow, at once.** Without that, the scheduled runs put the same version out again in the night, with nobody watching. Enable it again when the fix is ready to go out: nothing can be released while it's off, urgent fixes included. The database stays as it is | Reviewer; Claude 4 looks into the build |
+| 3. Registration | If the deploy fails: nothing, Thursday's Worker stays | Run it again once. If it still fails, leave it for the next day: the robot check is off anyway, and it must be done before that is switched on | Reviewer; Claude 5 looks into it |
+| 3. Sign-ups are refused after it | "We couldn't check this browser just now" | The check is on by mistake. Remove the variable `JOIN_TURNSTILE`, then run **Go live → `registration`** again | Reviewer; Muheez for the variable |
+| 4. Readiness | Depends on the row | A ❌ that wasn't in the day's list goes on #830 with the row's name, never a value | Reviewer |
+
+### Which code, in step 1
+
+The log shows only the code and the update's name (LOG-PRIVACY). The full message is encrypted for the Reviewer.
+
+| Code | Where | What it means | What to do |
+| --- | --- | --- | --- |
+| `40P01`, `55P03` | Any update | A table was in use | Check that nothing is running or waiting for **Backups**, then run Database migrations → `production` again, once |
+| `P0001` | `630000` or `690000` | Most likely the tables stayed in use for 60 seconds. The message says "stayed in use too long; run this update again", and the step took over a minute | The same: check Backups, then once more |
+| `P0001` | `630000` or `690000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
+| `P0001` | Any other update | The same: the database isn't as it expects | Stop |
+| Anything else, or the same again | | | Stop. The builder whose update it is fixes it forward in a new PR. Nothing more that night unless Muheez says so |
+
+Running it again applies only what's missing, then starts the app. If a `P0001` was read wrongly, running it again does no harm: it stops in the same place.
+
+**Never on the night:** a change by hand in the database, a restore over live data, or an update that already applied run a second time. Updates only go forward: a fix is a new update through a PR, on another night.
