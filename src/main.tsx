@@ -26,23 +26,30 @@ const appRoot = createRoot(root);
 // A first-time visitor needs only the public website. The member app, auth,
 // query cache and offline update machinery load on the next document navigation.
 // Installed or already-controlled clients keep the normal app router.
-const landing = window.location.pathname === '/' && !navigator.serviceWorker?.controller
-  && !window.matchMedia('(display-mode: standalone)').matches;
+// MAIN-ADDRESS: wemovetomorrow.com holds only the pages people read (lib/mainAddress.ts). In its own file: the app never needs it.
+const mainAddress = /^(?:www\.)?wemovetomorrow\.com$/i.test(window.location.hostname);
+// On the main address / is always the light home page: on the first visits there the old app's worker is still in control (Claude 4, 24 Dec).
+const landing = window.location.pathname === '/' && (mainAddress || (!navigator.serviceWorker?.controller
+  && !window.matchMedia('(display-mode: standalone)').matches));
 startMonitoring();
 watchPolicy();
 
 // TODAY-FAST: opened on Today, the day is asked for at once, and its code comes with the app's instead of after it. A failure here is met again, and
 // handled, when the route itself asks for the file.
-if (window.location.pathname === '/today') {
+if (window.location.pathname === '/today' && !mainAddress) {
   askTodayStart();
   void import('./app/AppGate').catch(() => undefined);
   void import('./routes/tabs/Today').catch(() => undefined);
 }
 
 async function boot() {
-  const Screen = landing
-    ? (await import('./routes/website/Landing')).Landing
-    : (await import('./App')).App;
+  const gate = mainAddress ? (await import('./lib/mainGate')).mainGate() : 'here';
+  if (!gate) return; // On its way to the app's address.
+  const Screen = gate === 'moved'
+    ? (await import('./routes/website/Moved')).Moved
+    : landing
+      ? (await import('./routes/website/Landing')).Landing
+      : (await import('./App')).App;
   appRoot.render(<StrictMode><Screen /></StrictMode>);
 }
 // The launch splash and the recovery screen are index.html's: it takes them away once a screen is up.

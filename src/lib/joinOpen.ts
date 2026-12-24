@@ -7,8 +7,11 @@ import { useEffect, useState } from 'react';
  * The home page loads without the app, so this asks with one small request, as publicEvents.ts does.
  */
 const KEY = 'wmt.join';
-/** The old app's sign-up: open until launch, and how to join before then. */
+/** The old app's sign-up, and how to join before launch. MAIN-ADDRESS: until 29 December, when that address becomes these pages. */
 export const JOIN_NOW_URL = 'https://wemovetomorrow.com/2027';
+// Reviewer, 24 Dec: the old app takes sign-ups until its address changes, at 07:00 Lagos on the 29th.
+const OLD_SIGN_UP_ENDS = Date.parse('2026-12-29T06:00:00Z');
+export const oldSignUpOpen = (now = Date.now()) => now < OLD_SIGN_UP_ENDS;
 const EVENT_OVER = Date.parse('2026-12-30T23:00:00Z');
 /** Whether the Goal-Setting Night is still to come (to the end of 30 December in Lagos). After it, no page names it. */
 export const beforeLaunch = (now = Date.now()) => now < EVENT_OVER;
