@@ -5,6 +5,7 @@ import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
+import { ignoreSecondTaps } from './lib/secondTap';
 import { askTodayStart } from './lib/startRead';
 import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
 import './styles/base.css';
@@ -15,6 +16,8 @@ startInstallListener();
 markMotion();
 // INVITE-1: a friend's link (?friend=CODE) is kept for her first join, whichever page it opened.
 keepFriendCode();
+// A double tap answered the sheet its first tap opened.
+ignoreSecondTaps();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

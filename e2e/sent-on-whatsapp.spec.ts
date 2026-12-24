@@ -33,6 +33,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(sheet).toContainText("Confirm you've sent your voice note in the WMT WhatsApp group.");
     await checkScreen(page, testInfo, seen, `whatsapp-question-${look}`, 'Voice note');
     await noViolations(page);
+    await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
     await sheet.getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet).toHaveCount(0);
 
