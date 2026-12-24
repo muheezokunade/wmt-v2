@@ -37,6 +37,18 @@ $$;
 revoke execute on function private.require_owner(uuid) from public, anon;
 grant execute on function private.require_owner(uuid) to authenticated, service_role;
 
+-- Who sees the photo with a request (to pause, or to change an action): the one place this is decided, for both requests,
+-- their lists and the files Worker. Today the owner (Reviewer, 24 Dec 11:11). If admins are to see them too, change '{owner}'
+-- to '{owner,admin}' here and nowhere else.
+create function private.sees_request_photo(p_space uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$ select private.has_role(p_space, '{owner}') $$;
+revoke execute on function private.sees_request_photo(uuid) from public, anon;
+grant execute on function private.sees_request_photo(uuid) to authenticated, service_role;
+
 -- Replaces p_old, which must be there exactly once, with p_new in a function's definition.
 create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare
@@ -85,7 +97,7 @@ select pg_temp.owner_policy(t, p) from (values
 do $$
 declare
   v_old constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[]))';
-  v_new constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text, ''pause_photo''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[])) OR ((kind = ''pause_photo''::text) AND private.has_role(space_id, ''{owner}''::space_role[]))';
+  v_new constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text, ''pause_photo''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[])) OR ((kind = ''pause_photo''::text) AND private.sees_request_photo(space_id))';
   v_qual text := (select qual from pg_policies where schemaname = 'public' and tablename = 'files' and policyname = 'files_select');
 begin
   if v_qual is null or (length(v_qual) - length(replace(v_qual, v_old, ''))) / length(v_old) <> 1 then
@@ -146,12 +158,12 @@ select pg_temp.patch('public.admin_event_registrations(text)'::regprocedure,
 -- A pause request: the reason for everyone who decides it, the photo for the owner. An admin sees that there is one.
 select pg_temp.patch('public.pause_requests_for_admin(uuid)'::regprocedure,
   '''photo_file_id'', r.photo_file_id,',
-  '''photo_file_id'', case when private.is_owner(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
+  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
 
 -- The same for a request to change or delete an action: its photo is the same kind of file.
 select pg_temp.patch('public.action_requests_for_admin(uuid)'::regprocedure,
   '''photo_file_id'', r.photo_file_id,',
-  '''photo_file_id'', case when private.is_owner(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
+  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
 
 -- 4. One WhatsApp number at a time, from a member's page. Each look goes in the log the owner reads, without the number.
 --    The owner sees every number; an admin, 20 in 24 hours.

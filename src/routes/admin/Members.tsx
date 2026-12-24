@@ -139,7 +139,8 @@ export function Component() {
       return false;
     return (
       !q ||
-      [m.first_name, m.email, m.family_name, m.family_name && familyTitle(m.family_name)].some((v) =>
+      // OWNER-ONLY: an admin searches by name or family, never by an email, even typed in full.
+      [m.first_name, space.role === "owner" ? m.email : null, m.family_name, m.family_name && familyTitle(m.family_name)].some((v) =>
         v?.toLowerCase().includes(q),
       )
     );

@@ -45,6 +45,19 @@ afterEach(() => vi.clearAllMocks());
 const as = (role: 'owner' | 'admin') => ({ spaces: [{ ...TEST_SPACE, role }] });
 
 describe('DEACTIVATE: Admin › Members', () => {
+  it('OWNER-ONLY: an admin\'s search never matches an email, even typed in full; the owner\'s does', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/members', as('admin'));
+    const search = await screen.findByRole('searchbox', { name: 'Search members' });
+    expect(search.getAttribute('placeholder')).toBe('Name or family');
+    await user.type(search, 'h@example.test');
+    expect(screen.queryByRole('button', { name: /Halimah/ })).toBeNull();
+    view.unmount();
+    renderApp('/admin/members', as('owner'));
+    await user.type(await screen.findByRole('searchbox', { name: 'Search members' }), 'h@example.test');
+    expect(await screen.findByRole('button', { name: /Halimah/ })).toBeTruthy();
+  });
+
   it('says what happens and asks why, then deactivates', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', as('owner'));
