@@ -27,12 +27,16 @@ import {
   familyMessage,
   familyTitle,
   initials,
+  pairsEnded,
   setBuddyPair,
   useFamiliesAdmin,
 } from "../../lib/families";
 import { MemberGender } from "./MemberGender";
 import { useAuth } from "../../lib/auth";
 import { DeactivateMember, ReactivateMember } from "./MemberActive";
+import { ROLE_WORD } from "../../lib/memberRole";
+import { MemberRole } from "./MemberRole";
+import { MemberPosts } from "./MemberPosts";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -236,7 +240,7 @@ export function Component() {
             ))}
             {!members.isPending && <p className={s.summary}>
               {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
-              At risk = 3 or more missed days in the last 7 (blocked days count).
+              At risk = 3 or more missed days in the last 7 (blocked days count). Quiet = no tick for 3 days or more. The % is the average of the last 7 days that counted.
             </p>}
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>
@@ -246,7 +250,9 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                me={current.user_id === me}
                 mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
+                canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -336,15 +342,20 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  me,
   mayDeactivate,
+  canSetRole,
   families,
   onChanged,
 }: {
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  /** HIDE-ALL: nobody hides everything of their own. */
+  me: boolean;
   /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
   mayDeactivate: boolean;
+  canSetRole: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -378,6 +389,8 @@ function MemberDetail({
       await onChanged();
       setNotice(done);
     } catch (err) {
+      // Another admin was here first: show the buddies as they are now.
+      if (err instanceof Error && err.message.includes("pair_changed")) await onChanged();
       setError(familyMessage(err));
     } finally {
       setBusy(false);
@@ -421,6 +434,8 @@ function MemberDetail({
       )}
 
       <dl className={s.facts}>
+        <dt>Role</dt>
+        <dd>{ROLE_WORD[m.role]}</dd>
         <dt>Buddy</dt>
         <dd>{m.buddy_name ?? "None"}</dd>
         <dt>Belt and XP</dt>
@@ -514,6 +529,11 @@ function MemberDetail({
 
           <MemberGender member={m} spaceId={spaceId} onChanged={onChanged} />
 
+          {/* ADMIN-ROLE: the owner only, and never the owner's own role. */}
+          {canSetRole && m.role !== "owner" && (
+            <MemberRole member={m} spaceId={spaceId} onChanged={onChanged} />
+          )}
+
           {family && (
             <>
               <label className={s.label} htmlFor="buddy">
@@ -528,8 +548,8 @@ function MemberDetail({
                 >
                   <option value="">
                     {buddyOptions.length
-                      ? `Choose a ${m.gender ?? "member"} in ${family.name}`
-                      : `No other ${m.gender ?? "member"} in ${family.name}`}
+                      ? `Choose a ${m.gender ?? "member"}`
+                      : `No other ${m.gender ?? "member"}`}
                   </option>
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
@@ -543,7 +563,7 @@ function MemberDetail({
                   disabled={busy || !buddy}
                   onClick={() =>
                     void run(async () => {
-                      await setBuddyPair(family.id, m.user_id, buddy);
+                      await setBuddyPair(family.id, m.user_id, buddy, 'buddy', pairsEnded(family, m.user_id, buddy));
                       setBuddy("");
                     }, "Buddy changed.")
                   }
@@ -566,6 +586,7 @@ function MemberDetail({
           {notice}
         </p>
       )}
+      {!me && <MemberPosts member={m} spaceId={spaceId} />}
       {active && mayDeactivate && <DeactivateMember member={m} spaceId={spaceId} onChanged={onChanged} />}
       {m.membership_status === "deactivated" && (
         <ReactivateMember member={m} spaceId={spaceId} families={families} allowed={mayDeactivate} onChanged={onChanged} />

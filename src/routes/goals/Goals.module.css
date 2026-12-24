@@ -410,7 +410,7 @@ textarea.input,
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 /* UI-MOTION: the Goals loading outline (the shimmer is the existing Skeleton's, still with reduce-motion). */
-.goalsSkeleton { display: grid; gap: 0; margin-top: 12px; }
+.goalsSkeleton { display: grid; gap: 0; margin-top: 16px; }
 .goalSkeleton { display: flex; align-items: center; gap: 14px; min-height: 72px; border-bottom: 1px solid var(--line); }
 .goalSkeletonRing { width: 48px; height: 48px; border-radius: 50%; flex: none; }
 .goalSkeletonLines { display: grid; gap: 8px; flex: 1; }
@@ -643,7 +643,8 @@ textarea.input,
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
-.deleteButton { color: var(--danger); }
+/* Named twice so it wins over the button's own colours in Dawn and Dusk: "Delete goal" must not look like "Keep it". */
+.deleteButton.deleteButton:not(:disabled) { color: var(--danger); border-color: var(--danger); }
 
 /* UX-GOALS. The line that says why something is closed, or when it opens, at the top of the page. */
 .planNote { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
@@ -651,6 +652,11 @@ textarea.input,
 .inlineLink { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .yearNext { margin-top: 12px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .yearNext { margin-top: 0; }
+/* KEEP-GOAL: the words and the way back to an empty page on one line, 44px to tap. */
+.keptNote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding-block: 2px; }
+.keptNote button { min-height: var(--tap); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.keptNote button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.headTitle:focus { outline: none; }
 /* P-12: the sentence starts just under the skyline's fade. */
 .yearStart { margin-top: 0; }
 /* The + sits inside its dashed box. */

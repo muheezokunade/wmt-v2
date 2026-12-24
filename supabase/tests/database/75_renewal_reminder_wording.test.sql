@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(4);
+select plan(6);
 
 insert into auth.users (id, email) values
   ('f7500000-0000-4000-8000-0000000000e1', 'p75-v1@example.test'),
@@ -46,6 +46,18 @@ select results_eq($$ select title, body from sent where user_id = 'f7500000-0000
 select results_eq($$ select title from sent where user_id = 'f7500000-0000-4000-8000-0000000000e3' $$,
   $$ values ('Your membership is due tomorrow') $$,
   'a disabled card is not charged, so it is not named');
+
+-- PAY-WRONG: a card that has expired by the renewal isn't promised to be charged; one good to the end of that month is.
+create function pg_temp.reminder(p_month int) returns text language plpgsql as $$
+begin
+  delete from public.notifications where space_id = 'f7500000-0000-4000-8000-0000000000a1';
+  update public.payment_methods set exp_month = p_month, exp_year = 2027 where authorization_code = 'AUTH_p75a';
+  delete from private.producer_progress where producer = 'renewal';   -- one pass an hour
+  perform private.renewal_reminders();
+  return (select body from sent where user_id = 'f7500000-0000-4000-8000-0000000000e1');
+end $$;
+select is(pg_temp.reminder(2), '₦5,000 from your card ending 4081, but it has expired. Change it in Membership.', 'expired in February, due on 10 March: it says so');
+select is(pg_temp.reminder(3), '₦5,000 from your card ending 4081. To use another card, change it in Membership.', 'expires at the end of March: still good');
 
 select * from finish();
 rollback;

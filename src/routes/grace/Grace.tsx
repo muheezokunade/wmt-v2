@@ -256,8 +256,9 @@ export function Component() {
         </div>
         </div>
 
-        <h2 className={s.h2}>Your recent days</h2>
-        {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
+        {/* B-01: nothing about the days until we know them; the error above says what didn't load. */}
+        {g && <h2 className={s.h2}>Your recent days</h2>}
+        {g && g.recent.length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
         {(g?.recent ?? []).length > 0 && <div className={s.lookGroup}>{(g?.recent ?? []).map((r) => {
           const note = (g?.buddyNotes ?? []).find((n) => n.day === r.day);
           const used = sleptOff.data?.used?.day === r.day ? sleptOff.data.used : null;

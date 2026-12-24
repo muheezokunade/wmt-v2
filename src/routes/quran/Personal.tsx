@@ -5,7 +5,7 @@ import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, we
 import { memorisePath, practiceRange } from '../../lib/quranMemorise';
 import { searchSurahs } from '../../lib/quranIndex';
 import { surahName } from '../../lib/surahNames';
-import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
+import { bookmarkedAyahs, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard } from '../../components/useShareCard';
 import type { CardPerson } from '../../lib/cardCanvas';
@@ -127,8 +127,6 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   const { share, sheet } = useShareCard(sample);
   const [reading, setReading] = useState(false);
   const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
-  // UX-GROW (Qur'an home): one main button, "Continue from page 134".
-  const readLabel = place?.reader_page ? readerPlaceLabel(place.reader_page) : 'Open the Mushaf';
   const figure = Math.min(100, Math.floor(progress.memorised * 100 / progress.target));
   const [logging, setLogging] = useState(false);
   const [goals, setGoals] = useState(false);
@@ -147,7 +145,9 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           {/* UX-GROW (Qur'an home): one main button, and logging pages read elsewhere as a full-width outlined button
               right under it, in every look. */}
           <div className={s.lead}>
-            <ButtonLink to={readerTo} block className={s.mainButton}><BookIcon />{readLabel}</ButtonLink>
+            <ButtonLink to={readerTo} block className={s.mainButton} aria-describedby={place?.reader_page ? 'quran-last-page' : undefined}><BookIcon />Open the Mushaf</ButtonLink>
+            {/* It opens where they left it, which can be far from the khatm's page above: that one counts pages logged. */}
+            {place?.reader_page ? <p id="quran-last-page" className={s.lastPage}>You were last on page {place.reader_page}</p> : null}
             <Button variant="secondary" block className={s.elsewhere} aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}><PlusIcon />Log pages read elsewhere</Button>
           </div>
         </Hero>

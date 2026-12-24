@@ -48,7 +48,7 @@
   --look-tag-wins-fg: #6b4d00;
   --look-tag-deeds-bg: #e3e9f5;
   --look-tag-deeds-fg: #2c4f86;
-  --look-box-past: rgba(28,36,51,.07);
+  --look-box-past: rgba(28,36,51,.12);
   --look-box-ink: #fff;
   --look-face: #fff;
   --look-face-me: #fff;
@@ -112,8 +112,8 @@
   --look-tag-rant-fg: #ffd497;
   --look-tag-dua-bg: #1d3a36;
   --look-tag-dua-fg: #7fe0cf;
-  --look-tag-wins-bg: #3d3022;
-  --look-tag-wins-fg: #ffc27a;
+  --look-tag-wins-bg: #3b3a18; /* P-20: gold, apart from a rant's orange */
+  --look-tag-wins-fg: #f0e08c;
   --look-tag-deeds-bg: #263049;
   --look-tag-deeds-fg: #b9ccf2;
   --look-box-past: rgba(255,255,255,.14);
@@ -161,7 +161,7 @@ html[data-look-transition]::view-transition-new(root) {
 
 /* Keep structural and decorative tokens separate. Palette rules never alter Plain. */
 html:is([data-look="dawn"], [data-look="dusk"]) {
-  --look-progress: linear-gradient(90deg, var(--accent), var(--look-gold), var(--look-orange));
+  --look-progress: var(--look-accent-text, var(--accent)); /* P-31: more is good here, so one colour, not green to orange */
   --look-sky-height: clamp(19rem, 73vw, 26rem);
 }
 /* Until the screen has drawn its top section (components/ui/sky.ts measures it). */
@@ -178,12 +178,15 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
-/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win. */
-html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: calc(.1956 * min(100vw, 600px) - 8px); --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
-/* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
-html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
-  height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
-  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win.
+   A tablet has it in a panel, below. */
+@media not all and (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: calc(.1956 * min(100vw, 600px) - 8px); --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
+  /* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
+    height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
+    --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+  }
 }
 /* Community (approved boards, 22 Dec): only the top of the sky stands behind the title and tabs, with no skyline. Seasons,
    which opens with a big number, marks its own end (data-sky-end) and keeps the whole photo. */
@@ -193,9 +196,9 @@ html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="community"], 
   --look-sky-at: top center;
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
-/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
+/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today,
    Community and Qur’an keep theirs until their redesign. */
-html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"]) {
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"], [data-look-sky="you"]) {
   --look-skyline: max(7.5rem, calc(.1956 * min(100vw, 600px) + 58px));
 }
 @media (min-width: 480px) {
@@ -231,6 +234,92 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
   -webkit-mask-image: var(--look-melt);
   mask-image: var(--look-melt);
+}
+
+/* TABLET and LEFT-MENU: beside a second column the sky stays phone-wide, inside a rounded panel (data-sky-panel), and
+   leaves the page. The photo is drawn for a phone, so it isn't stretched across the screen. sky.ts measures it from the
+   panel then. On a tablet every panel carries it; on a laptop, only in a page laid out for one (data-laptop). */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: calc(.1956 * 50vw + 58px); /* M-10's room for the minaret, for a panel half the page wide */
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+}
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-laptop='from-1024'] [data-sky-panel] {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: calc(.1956 * (50vw - 152px) + 58px); /* the same, for half the page beside the menu */
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop='from-1024'] [data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+}
+@media (min-width: 82em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] :is([data-laptop] [data-sky-panel], [data-laptop][data-sky-panel]) {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: 138px; /* the same, for the 408px panel of the laptop boards */
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop] [data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+}
+/* LEFT-MENU (M-02): beside the menu the page is wider than its 600px column, and so is its sky. The photo stays in the
+   middle at the column's width, so the city keeps its size and place under the words. On both sides go the photo's own
+   edge colours, at the same heights: the sky, then the dark ground, meeting in a haze about 40px deep at the rooftops. Community's sky has no city,
+   so there the photo itself fills the width. */
+@media (min-width: 1024px) {
+  html[data-look="dawn"] {
+    --look-sky-left: linear-gradient(180deg, #8da8da 0%, #aeb9e3 20%, #bec2e5 30%, #d2cadf 40%, #ebd1d7 50%, #fbd5d3 55%, #fdd6cb 60%, #fed5bb 65%, #fed3ab 70%, #fed9a4 74%, #fee59e 80%, #fee59e 82.8%, #5a4e60 86.8%, #3f364b 90%, #31293a 100%);
+    --look-sky-right: linear-gradient(180deg, #8ca8da 0%, #aeb9e3 20%, #bec4e4 30%, #d6cce2 40%, #f5d7db 50%, #fedfd9 55%, #fee7d2 60%, #ffebc9 65%, #feeebb 70%, #fef5b4 74%, #feffb0 80%, #feffb0 82.8%, #5a4e60 86.8%, #40364b 90%, #31293a 100%);
+  }
+  html[data-look="dusk"] {
+    --look-sky-left: linear-gradient(180deg, #091433 0%, #112149 20%, #1b2d59 30%, #283766 40%, #3b4878 50%, #484e7d 55%, #5a567d 60%, #745f7f 65%, #956a7b 70%, #ae726f 74%, #b3665b 78%, #a05752 82%, #a05752 82.8%, #0b0a10 86.8%, #060710 90%, #030610 100%);
+    --look-sky-right: linear-gradient(180deg, #071637 0%, #13234b 20%, #1c2e5c 30%, #2a3969 40%, #3d4a7a 50%, #49527f 55%, #5d5c85 60%, #7c6987 65%, #9f7884 70%, #be8178 74%, #ce7d63 78%, #af6354 82%, #af6354 82.8%, #110f14 86.8%, #040407 90%, #000001 100%);
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:is(:not([data-look-sky="community"], [data-look-sky="family"]), :has([data-sky-end])) #main[data-beside-menu]::before {
+    --photo: calc(600px * 1672 / 941);
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky), var(--look-sky-left), var(--look-sky-right);
+    background-position: top center, top center, bottom center, bottom left, bottom right;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 600px auto, calc(50% + 1px) var(--photo), calc(50% + 1px) var(--photo);
+  }
+}
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
+  position: relative;
+  isolation: isolate;
+}
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel]::before {
+  display: var(--look-panel-sky, none);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: calc(100% + var(--look-sky-drop));
+  clip-path: inset(0 0 var(--look-sky-drop) 0 round var(--look-card-radius));
+  content: '';
+  pointer-events: none;
+  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: top center, top center, bottom center;
+  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+  background-repeat: no-repeat;
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+  -webkit-mask-image: var(--look-melt);
+  mask-image: var(--look-melt);
+}
+
+/* NEW-TODAY: the same lower skyline in the panel, down to its bottom edge. */
+@media (min-width: 48em) and (max-width: 1023.98px), (min-width: 82em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] [data-laptop] [data-sky-panel] {
+    --panel: 50vw;
+    --look-skyline: calc(.1956 * var(--panel) + 24px);
+    --look-sky-drop: calc(.2667 * var(--panel) - 16px);
+    padding-top: 18px;
+    padding-inline: 14px;
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] [data-sky-panel]::before {
+    --look-melt: linear-gradient(0deg, transparent var(--look-sky-drop), #000 calc(var(--look-sky-drop) + 24px));
+  }
+}
+@media (min-width: 82em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] [data-laptop] [data-sky-panel] { --panel: 408px; padding-top: 22px; padding-inline: 25px; }
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */

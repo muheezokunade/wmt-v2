@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
@@ -7,18 +7,20 @@ import { Button, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { myGoalTitles, saveGoal } from '../../lib/goals';
+import { myGoalTitles, newGoalMonth, saveGoal } from '../../lib/goals';
 import {
-  acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishLater, freeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
+import { useMySpaces } from '../../lib/spaces';
 import { BLOCKERS, FOCUS, STARTER_PLAN, suggestPlan } from '../../lib/starterPlan';
-import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
+import { isNameTaken, NAME_TAKEN, profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
+import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
 
 /**
@@ -39,6 +41,7 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
   const at = Math.max(0, path.indexOf(step)) + 1;
   const total = path.length;
   const space = useSpace();
+  const groups = useMySpaces(auth.user?.id ?? null).data ?? [];
   const navigate = useNavigate();
   return (
     <div className={s.page}>
@@ -64,7 +67,11 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
           Save and finish later
         </button>
       </header>
-      <main className={s.main}>{children}</main>
+      <main className={s.main}>
+        {/* SPACES-EXIT: they tapped a group's name and expected its Today, so say which group this is for. */}
+        {groups.length > 1 && <p className={s.forGroup}>Setting up {space.name}</p>}
+        {children}
+      </main>
     </div>
   );
 }
@@ -73,13 +80,25 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
  * The step's main button, with what's still missing said above it (N-16): the button is off until then. The line keeps
  * its height when there's nothing to say, so the button never moves under a thumb.
  */
+/** How long a save may take before the button says it's still going. */
+const STILL_MS = 3000;
+
 function Go({ missing, error, busy, onClick, children }: { missing?: string | false; error?: ReactNode; busy?: boolean; onClick: () => void; children: ReactNode }) {
   const id = useId();
+  // #27, 23 Dec: on a slow line a grey button alone looks like a tap that went nowhere. Only after her own tap: a button
+  // can also be off while the page is still being read.
+  const [tapped, setTapped] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy || !tapped) return undefined;
+    const timer = window.setTimeout(() => setSlow(true), STILL_MS);
+    return () => { window.clearTimeout(timer); setSlow(false); setTapped(false); };
+  }, [busy, tapped]);
   return (
     <div className={s.go}>
       {error}
-      <p id={id} className={s.missing}>{missing || null}</p>
-      <Button block className={missing ? s.off : ''} disabled={busy || Boolean(missing)} aria-describedby={missing ? id : undefined} onClick={onClick}>
+      <p id={id} className={s.missing} role="status">{missing || (slow && 'Still saving…') || null}</p>
+      <Button block className={missing ? s.off : ''} disabled={busy || Boolean(missing)} aria-describedby={missing ? id : undefined} onClick={() => { setTapped(true); onClick(); }}>
         {children}
       </Button>
     </div>
@@ -139,6 +158,11 @@ export function Component() {
   // MAN-01: set when "I've read it, Bismillah" finishes joining here, so it goes on to the family, not to the read-again page.
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // UNIQUE-NAMES: said under the name box, not by the button, and gone once she changes the name.
+  const [nameTaken, setNameTaken] = useState(false);
+  // FREE-NAME: one like it that nobody has, a tap away.
+  const [free, setFree] = useState<string | null>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (profile.data) {
@@ -146,6 +170,18 @@ export function Component() {
       setGender((g) => g ?? profile.data?.gender ?? null);
     }
   }, [profile.data]);
+  // Joining leaves out a name somebody has. It's what she typed on the Join page, so it's in the box, with one that's free.
+  const nameless = step === 1 && Boolean(profile.data) && !profile.data?.first_name;
+  useEffect(() => {
+    if (!nameless) return undefined;
+    let here = true;
+    void freeName().then((found) => {
+      if (!here || !found || nameBox.current?.value) return;
+      setName(found.name);
+      if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
+    });
+    return () => { here = false; };
+  }, [nameless]);
   useEffect(() => {
     // A-02: the consent belongs to this Space's membership. Once given it stays given here.
     if (consent.data && profile.data) setConsented((c) => c || hasFamilyConsent(consent.data, profile.data?.family_visibility_at));
@@ -157,6 +193,27 @@ export function Component() {
     }
   }, [onboarding.data]);
 
+  // Step 4 needs the goals she already has (going back and on again saves none twice). Asked for while she chooses, so the
+  // tap doesn't wait for it. Saving a goal, here or in "Write my own", marks every ['goals'] read as old.
+  const goalMonth = newGoalMonth(profile.data?.time_zone);
+  const haveGoals = useMemo(() => ({
+    queryKey: ['goals', 'titles', space.id, userId ?? 'none', goalMonth],
+    queryFn: () => myGoalTitles(space.id, userId ?? '', goalMonth),
+    staleTime: 5 * 60_000,
+  }), [space.id, userId, goalMonth]);
+  useEffect(() => {
+    if (step === 4 && userId && profile.data) void queryClient.prefetchQuery({ ...haveGoals, retry: false });
+  }, [step, userId, profile.data, haveGoals, queryClient]);
+
+  // Today is next: its code and its day come while she reads the manifesto.
+  useEffect(() => {
+    if (!reading || !userId) return undefined;
+    let here = true;
+    void import('../tabs/Today').catch(() => undefined);
+    warmToday(queryClient, space.id, userId, () => here).catch(() => undefined);
+    return () => { here = false; };
+  }, [reading, userId, space.id, queryClient]);
+
   const go = (n: number) => navigate(`/welcome/${n}`);
   const path = welcomePath(onboarding.data);
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
@@ -166,18 +223,34 @@ export function Component() {
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
 
-  async function run(action: () => Promise<void>, next?: number) {
+  async function run(action: () => Promise<void>, next?: number, named = name) {
     setBusy(true);
     setError(null);
     try {
       await action();
       if (userId) {
-        await queryClient.invalidateQueries({ queryKey: onboardingKey(space.id, userId) });
-        await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
+        const key = onboardingKey(space.id, userId);
+        // FIRST-MINUTES (#27, 23 Dec): what was just saved is known here, so go on now and read it back behind her. Waiting
+        // for both reads, one after the other, was most of the 3 s each step took on a 3G line.
+        if (next) {
+          await queryClient.cancelQueries({ queryKey: key });
+          queryClient.setQueryData(key, (o: Onboarding | null | undefined) => ({
+            completed_at: null, ...o, step: Math.max(o?.step ?? 1, next), focus, blockers,
+          }));
+        }
+        void queryClient.invalidateQueries({ queryKey: key });
+        void queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       }
       if (next) go(next);
     } catch (err) {
-      setError(onboardingMessage(err));
+      if (isNameTaken(err)) {
+        // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
+        const found = await freeName(named);
+        setNameTaken(true);
+        setFree(found && found.free !== found.name ? found.free : null);
+        nameBox.current?.scrollIntoView?.({ block: 'center' });
+      }
+      else setError(onboardingMessage(err));
     } finally {
       setBusy(false);
     }
@@ -202,6 +275,29 @@ export function Component() {
     const zoneSaved = me?.time_zone_next ?? me?.time_zone ?? 'Africa/Lagos';
     const zoneShown = zone || (me?.time_zone_changed_at ? zoneSaved : (deviceTimeZone() ?? zoneSaved));
     const zones = timeZones();
+    const missing = name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.';
+    const save = (called: string) => run(async () => {
+      await saveAboutMe(userId as string, called, genderLocked ? null : gender, !adultDone && adult);
+      if (zoneShown !== zoneSaved) {
+        try {
+          await setMyTimeZone(zoneShown);
+        } catch (err) {
+          // Changed less than 30 days ago: it stays as it was, and she can go on.
+          setZone(zoneSaved);
+          throw err;
+        }
+        await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+      }
+      await saveOnboarding(space.id, after1);
+    }, after1, called);
+    // The name was all that stopped her: the tap saves and goes on. Otherwise it fills the box.
+    const takeFree = (called: string) => {
+      setName(called);
+      setNameTaken(false);
+      setFree(null);
+      if (missing) nameBox.current?.focus();
+      else void save(called);
+    };
     return (
       <Frame step={1}>
         {fromOldApp ? (
@@ -218,7 +314,18 @@ export function Component() {
         <label className={s.label} htmlFor="onb-name">
           What should we call you?
         </label>
-        <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="onb-name" ref={nameBox} className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => { setName(e.target.value); setNameTaken(false); setFree(null); }}
+          aria-invalid={nameTaken ? true : undefined} aria-describedby={nameTaken ? 'onb-name-taken' : undefined} />
+        {nameTaken && (
+          <p id="onb-name-taken" className={s.error} role="alert">
+            {NAME_TAKEN}
+          </p>
+        )}
+        {nameTaken && free && (
+          <button type="button" className={s.freeName} disabled={busy} onClick={() => takeFree(free)}>
+            Use “{free}”
+          </button>
+        )}
         {genderLocked ? (
           <p className={s.joining}>
             {fromOldApp ? 'We have you as a ' : 'You’re joining as a '}<b>{me?.gender === 'brother' ? 'Brother' : 'Sister'}</b>.
@@ -263,25 +370,8 @@ export function Component() {
         <Go
           error={errorLine}
           busy={busy || !me}
-          missing={
-            name.trim().length < 1 ? 'Add your name to continue.' : !gender ? 'Choose Brother or Sister to continue.' : !adultDone && !adult && 'Tick the box to continue.'
-          }
-          onClick={() =>
-            void run(async () => {
-              await saveAboutMe(userId as string, name, genderLocked ? null : gender, !adultDone && adult);
-              if (zoneShown !== zoneSaved) {
-                try {
-                  await setMyTimeZone(zoneShown);
-                } catch (err) {
-                  // Changed less than 30 days ago: it stays as it was, and she can go on.
-                  setZone(zoneSaved);
-                  throw err;
-                }
-                await queryClient.invalidateQueries({ queryKey: ['my-day'] });
-              }
-              await saveOnboarding(space.id, after1);
-            }, after1)
-          }
+          missing={missing}
+          onClick={() => void save(name)}
         >
           Continue
         </Go>
@@ -332,10 +422,6 @@ export function Component() {
 
   if (step === 4) {
     const chosen = plan ?? suggestPlan(focus);
-    // Actions start tomorrow (DEC-29): the goal belongs to tomorrow's month.
-    // Audit (6 Dec): tomorrow in the member's own time zone, not UTC.
-    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
-    const month = `${tomorrow.slice(0, 7)}-01`;
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
@@ -377,10 +463,15 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
-              const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
-              for (const key of chosen) {
-                const a = STARTER_PLAN.find((p) => p.key === key);
-                if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
+              const have = new Set(await queryClient.fetchQuery(haveGoals));
+              try {
+                for (const key of chosen) {
+                  const a = STARTER_PLAN.find((p) => p.key === key);
+                  if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month: goalMonth });
+                }
+              } finally {
+                // Pressed again after one failed: ask what was saved. Its answer may have been lost, not the goal.
+                queryClient.removeQueries({ queryKey: haveGoals.queryKey });
               }
               await saveOnboarding(space.id, 5);
               await queryClient.invalidateQueries({ queryKey: ['goals'] });
@@ -419,7 +510,7 @@ export function Component() {
       r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
     const list: Array<[string, ReactNode]> = [
-      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a non-negotiable and the day is missed, however much you ticked.'}</>],
+      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
       [`Under ${r.standard}%? That’s a missed day.`,
         owed.length
           ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
@@ -486,6 +577,8 @@ export function Component() {
               onClick={() =>
                 void run(async () => {
                   const doneAt = await completeOnboarding(space.id);
+                  // An early read still on its way would put back the day from before she finished.
+                  await queryClient.cancelQueries({ queryKey: ['my-tomorrow'] });
                   setFinished(true);
                   // Mark it done here first, so the gate doesn't send the member back before the refetch.
                   queryClient.setQueryData(onboardingKey(space.id, userId as string), (o: Onboarding | null | undefined) => ({

@@ -127,6 +127,8 @@ grant select on f18_p2_quote to authenticated;
 select pg_temp.as_user('a1');
 select public.cancel_membership('f1892000-0000-4000-8000-000000000001', (select q from f18_p2_quote));
 reset role;
+-- NO-EXIT-CHARGE: leaving owes nothing now. A charge from before 22 Dec can still be settled, so this exit is given one.
+update public.membership_exits set amount_kobo = 5000000, voice_notes = 10 where user_id = 'f1892000-0000-4000-8000-0000000000a1';
 select pg_temp.as_user('d1');
 select throws_ok(format('select public.admin_settle_membership_exit(%L, %L, %L, %L)', 'f1892000-0000-4000-8000-000000000001',
   (select id from public.membership_exits where user_id = 'f1892000-0000-4000-8000-0000000000a1'), 'waived', 'F18 synthetic'), '42501', 'owner_required',

@@ -82,6 +82,21 @@ export function openDuplicate(payment: AdminPayment, payments: AdminPayment[]): 
     && Date.parse(other.recorded_at) > Date.parse(payment.recorded_at) - DAY_MS);
 }
 
+/**
+ * LAUNCH-EVENING: a second payment that came after one the owner marked paid by hand (a transfer that arrived late): most
+ * likely the same money, counted twice. Its reference, or null when the first came through Paystack too.
+ */
+export function markedByHand(payment: AdminPayment, payments: AdminPayment[]): string | null {
+  const apart = (other: AdminPayment) => Math.abs(Date.parse(other.recorded_at) - Date.parse(payment.recorded_at));
+  const other = payments.filter((p) => p.id !== payment.id && p.user === payment.user && p.kind === 'membership' && p.status === 'success' && !p.duplicate)
+    .sort((one, two) => apart(one) - apart(two))[0];
+  return other?.manual ? other.reference : null;
+}
+export const sameMoney = (reference: string) => `The owner marked ${reference} paid by hand, then this came from Paystack. If it’s the same money, they’ve paid once: don’t refund it. If they really sent it twice, refund this one by hand.`;
+
+/** LAUNCH-EVENING: a payment they started with Paystack in the last 2 days that hasn't arrived: we're still asking about it. */
+export const onItsWay = (payments: AdminPayment[], now = Date.now()) => payments.find((p) => p.kind === 'membership' && p.status === 'pending' && !p.manual && Date.parse(p.recorded_at) > now - 2 * DAY_MS);
+
 export type PaymentFilter = 'all' | 'duplicates' | 'refunds' | 'disputes' | 'unpaid';
 
 /** The payments a filter shows, newest first, as the overview returns them. */
@@ -120,7 +135,7 @@ export function adminPaymentsCsv(data: AdminPayments) {
       payment.after_cancel ? 'yes' : null,
     ]);
   }
-  for (const exit of data.exits) {
+  for (const exit of oldExitCharges(data.exits)) {
     const member = members.get(exit.user);
     rows.push([
       'Early-exit fee', member?.name ?? null, exit.user, member?.membership ?? null, null, null,
@@ -211,7 +226,9 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   for (const payment of payments.filter((p) => p.after_cancel && p.refundable && !p.refund)) add(payment.reference, {
     what: 'Paid after cancelling', why: 'It didn’t restart the membership. Refund it by hand.', urgent: false, action: 'member',
   });
-  for (const payment of payments.filter((p) => openDuplicate(p, payments) && !p.refund)) add(payment.reference, payment.duplicate
+  for (const payment of payments.filter((p) => openDuplicate(p, payments) && !p.refund)) add(payment.reference, payment.duplicate && markedByHand(payment, payments)
+    ? { what: 'Marked paid by hand, then arrived', why: sameMoney(markedByHand(payment, payments)!), urgent: false, action: 'member' }
+    : payment.duplicate
     ? { what: 'Paid twice', why: 'Two checkouts were open, and this one didn’t add a month. Refund it by hand.', urgent: false, action: 'member' }
     : { what: 'May have paid twice', why: 'If so, refund one of the two.', urgent: false, action: 'member' });
   for (const item of report?.possible_duplicate ?? []) {
@@ -247,6 +264,15 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   return [...items.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent));
 }
 
+/** The last paid day, as the member's own page says it ("Paid up to"). Never a day that has passed while they still have access. */
+export function paidTo(until: string, now = Date.now()): string {
+  const end = Date.parse(until);
+  return new Date(end > now ? Math.max(end - 86_400_000, now) : end - 86_400_000).toISOString();
+}
+
+/** NO-EXIT-CHARGE: leaving is free. Only a charge from before that, or notes still owed, is worth showing. */
+export const oldExitCharges = <T extends { amount: number; voice_notes: number }>(exits: T[]) => exits.filter((e) => e.amount > 0 || e.voice_notes > 0);
+
 export type MemberStanding = { word: string; tone: 'bad' | 'warn' | 'ok' | 'quiet'; fact: string; rank: number };
 
 /** A member's line in the list: the status, how it's coloured, the date that matters, and where it sorts. */
@@ -256,10 +282,10 @@ export function memberStanding(member: PaymentMember, date: (iso: string) => str
   switch (member.subscription) {
     case 'blocked': return { word: 'Blocked', tone: 'bad', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 0 };
     case 'past_due': return { word: 'Past due', tone: 'warn', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 1 };
-    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(until)}` : '', rank: 2 };
+    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(paidTo(until, now))}` : '', rank: 2 };
     case 'active': return { word: 'Paid', tone: 'ok', rank: 3,
-      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid until ${date(until)}` : '' };
+      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid up to ${date(paidTo(until, now))}` : '' };
     case null: case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
-    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid until ${date(until)}` : '', rank: 3 };
+    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid up to ${date(paidTo(until, now))}` : '', rank: 3 };
   }
 }

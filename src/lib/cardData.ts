@@ -36,4 +36,4 @@ export function cardPerson(name: string | null | undefined, family: string | nul
   return { name: clean, initials: initials(clean), ...(meta ? { meta } : {}) };
 }
 
-export const STREAK_MILESTONES = [7, 30, 100, 365];
+export { STREAK_MILESTONES } from './streaks';

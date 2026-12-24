@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { freshCode } from './helpers/fresh-code';
 
 // Queue item 7 (#27, 12 Dec): a brand-new member signs up on staging and reaches the welcome screen,
 // the way a new member does: the invite link, the 8-digit code, joining the Space, the first days.
@@ -15,7 +16,8 @@ test('a brand-new email user signs up from an invite and reaches the welcome scr
   // Joining from an invite and loading the first welcome screen waits on staging, which is slow
   // while many previews run: three times the usual test time (#27, 12 Dec).
   test.slow();
-  const { email, code, invite } = signup!;
+  const { email, invite } = signup!;
+  const code = await freshCode(email, 'signup', signup!.code);
 
   // The code screen reads the address from this tab, as "Send me a code" leaves it.
   await page.addInitScript((address) => {

@@ -34,6 +34,7 @@
 - **How many emails:** one when a problem starts, one more each day it lasts, and a new one when the problem changes.
 - **What to do:** the message names the job. Open Supabase → Integrations → Cron for a `wmt-` job, or Cloudflare → Workers → Logs for `notify_sender` and `payments_*`.
 - **Where:** staging from `main` (`watchdog-worker.yml`); production is the Go live step `watchdog`. Jobs whose Worker isn't running there are left out.
+- **Sign-in emails (EMAIL-LIMIT):** it also counts the people sent a sign-in code in 24 hours (`sign_in_codes_sent()`), and says so from 70. Codes come out of 100 emails a day on the free plan, about 1.2 each, and staging sends through the same account. **What to do:** ask newcomers to tap Continue with Google, which needs no email, and don't ask for codes on staging. If the app reports "the mail service refused an email", the day's emails have run out.
 - **If the watchdog itself stops,** it leaves no receipt, and the check below reports `watchdog: late` on its next run.
 - **Crons:** it uses one on staging and one on production, so the account uses 4 of Workers Free's 5.
 

@@ -1,8 +1,8 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { InstallCard } from '../../app/InstallCard';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
+import { GroupSwitch } from '../../app/GroupSwitch';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -12,18 +12,16 @@ import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
-import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
-import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
+import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
-import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
-import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
+import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -31,7 +29,6 @@ import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
@@ -41,7 +38,18 @@ import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPla
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import { Again, quietLazy } from '../../app/quietLazy';
+import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
+
+// Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
+// below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
+// down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
+const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
+const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
+const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
+  failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
@@ -136,6 +144,8 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
+  // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
+  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -183,8 +193,6 @@ export function Component() {
   const tmrTimes = tmrRaw && query.data ? inZone(tmrRaw, query.data.time_zone) : tmrRaw;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
-  const week = useWeeklyStory(space.id, userId ?? undefined, later);
-  const firstDay = useMyFirstDay(space.id, userId ?? undefined, Boolean(week.data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   // Evening close (C4): only from 8pm does Today ask whether she has closed the day.
   const evening = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= 20;
@@ -352,7 +360,7 @@ export function Component() {
     return (
       <>
         <TabHeader title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
-        <div className={s.body}>
+        <div className={s.body} data-tablet="" data-laptop="">
           {notLoaded(query) ? (
             <LoadError what="your day" reads={[query]} />
           ) : (
@@ -400,8 +408,9 @@ export function Component() {
   const isWas = `${done} of ${total} done`;
   let subline: string;
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
-  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes".
-  const nothingToCount = total === 0 && !data.result;
+  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes". DAY-ONE: the same once
+  // the day has closed, moments after the lock: its result is only that there was nothing to do (no_tasks).
+  const nothingToCount = total === 0 && !closedAs;
   const dayOff = locked ? data.result?.status : data.day_off;
   if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
@@ -416,7 +425,7 @@ export function Component() {
         ? 'Your actions start tomorrow.'
         : 'No actions today yet.';
   } else if (sc.perfect || sc.met) subline = `${isWas} · ${sc.perfect ? 'perfect day' : 'on track'}`;
-  else if (mustOnly) subline = `${isWas} · ${mustLeft} must do left`;
+  else if (mustOnly) subline = `${isWas} · ${mustLeft} ${mustLeft === 1 ? 'MUST' : 'MUSTs'} left`;
   else subline = `${isWas} · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
@@ -477,7 +486,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
+        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
@@ -502,10 +511,10 @@ export function Component() {
   }
   if (data.plan_month) {
     const m = monthName(data.plan_month);
-    cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
+    cards.push({ id: 'plan', text: `${data.plan_carried ? `Your goals carry on into ${m}. Change or drop them` : `Plan ${m}: keep, change or drop your goals`} by noon ${data.day >= data.plan_month ? 'today' : 'on the 1st'}.`, action: { label: data.plan_carried ? `See my ${m} plan` : `Plan ${m}`, to: '/goals/plan' } });
   }
   if (!data.has_goals && !data.rules_first) {
-    cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+    cards.push({ id: 'goal', text: `You have no goals for ${monthName(data.day)} yet. Add one: its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
   const quietOne = (familyLive.data?.members ?? []).find((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
@@ -518,7 +527,8 @@ export function Component() {
   }
   // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
   // hour of the last day closing).
-  if (reviewMonth && monthRecap.data && !monthRecap.data.review) {
+  // TEN-DAYS: not in a month someone was here for less than 4 days of: their first day was yesterday.
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !tooFewDays(monthRecap.data)) {
     const name = monthLabel(reviewMonth).split(' ')[0];
     cards.push({
       id: `month-review:${reviewMonth}`,
@@ -538,7 +548,7 @@ export function Component() {
       action: { label: 'Share', onClick: () => share(async () => {
         const { streak, xp, best_streak: best } = data.stats;
         // Twice the streak reaches its first day, with the days off in between.
-        return (await shareCards()).streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+        return (await shareCards()).streakCard(streak, await (await import('../../lib/cardData')).myDays(space.id, userId, addDay(data.day, -2 * streak - 14), data.day), { xp, best });
       }) },
     });
   }
@@ -568,7 +578,7 @@ export function Component() {
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {sleptOffDay && isMiss && userId && (
-          <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
+          <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense>
         )}
         <Button
           variant="soft"
@@ -603,7 +613,7 @@ export function Component() {
         target={t.builtin ? undefined : newTarget(t.title, targets.data?.get(t.id))}
         when={whenOf(t, prayers)}
         done={t.done}
-        tags={[...(t.must ? ['Must do'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
+        tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
@@ -629,7 +639,7 @@ export function Component() {
       })}
     </ul>
   );
-  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDays(data.day, 1))}`;
+  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDay(data.day, 1))}`;
   // 5:35am is a big "5:35" and a small "am".
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
@@ -638,7 +648,13 @@ export function Component() {
   // Me, my buddy, then the rest by name: the same order as Community.
   const rank = (m: { me: boolean; buddy: boolean }) => (m.me ? 0 : m.buddy ? 1 : 2);
   const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
-  const onTrack = (family?.members ?? []).filter((m) => ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
+  // FAMILY-MUST: at 80% or more with a MUST action open isn't on track: that one open makes the day missed.
+  const mustOpen = (family?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left));
+  // Only my buddy has one left, and the buddy card just above already says it. (After a missed day that card says the miss instead.)
+  const buddySaysIt = mustOpen.length === 1 && mustOpen[0]!.buddy && !buddyDue?.missed;
+  // My own circle follows the same rule (Reviewer, 23 Dec): a MUST still open, or my day closed as missed, isn't on track.
+  const myMustLeft = closedAs ? (closedAs.status === 'missed' ? 1 : 0) : (mustRule.data ?? true) ? mustLeft : 0;
+  const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && !(m.me && myMustLeft) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
@@ -649,6 +665,7 @@ export function Component() {
     <>
       <TabHeader
         title="Today"
+        groups={<GroupSwitch />}
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
         subline={[
@@ -658,8 +675,8 @@ export function Component() {
               : remember ? 'Excused day' : isFriday(data.day) ? "Jumu'ah" : null,
         ].filter(Boolean).join(' · ')}
       />
-      <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
+      <div className={s.body} data-tablet="" data-laptop="">
+        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={total === 0 ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -668,7 +685,7 @@ export function Component() {
             figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
             unit={preview ? fajr?.slice(-2) : '%'}
             subline={subline}
-            closes={noFirstDay ? undefined : lockLabel}
+            closes={total === 0 ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -691,7 +708,7 @@ export function Component() {
           ) : welcoming && preview ? (
             <div className={s.welcome}>
               <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
-              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick tonight.</p>
+              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
               <Button block onClick={showPlan}>See tomorrow&apos;s plan</Button>
               <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
             </div>
@@ -704,6 +721,7 @@ export function Component() {
           )}
         </section>
 
+        {/* On a tablet or a laptop this is the second column. */}
         <div className={s.side}>
         {notice && <p className={s.notice} role="alert">{notice}</p>}
 
@@ -720,7 +738,7 @@ export function Component() {
             <p className={s.alertText}>{card.text}</p>
             {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
             {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
+              <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
             )}
             {card.howto && <WatchHow id={card.howto} />}
           </section>
@@ -838,6 +856,8 @@ export function Component() {
                         They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
                         they count toward your day like any action. To make one MUST, use Settings.
                         {sister ? ` ${SISTER_LINE}` : ''}
+                        {/* P-07: the word on the list, explained where the list is. */}
+                        {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}
                       </HelpButton>
                     )}
                   </div>
@@ -894,6 +914,14 @@ export function Component() {
               <span className={s.label}>{familyTitle(family.name)} · {onTrack} of {family.members.length} on track</span>{' '}
               <span className={s.familyOpen}>Open family</span>
             </span>
+            {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
+            {mustOpen.length > 0 && !buddySaysIt && (
+              <span className={s.familyMust}>
+                {mustOpen.length === 1
+                  ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
+                  : `${mustOpen.length} have a MUST left`}
+              </span>
+            )}
             <span className={s.circles}>
               {circles.map((m) => {
                 const pct = m.me ? myPct(m.pct) : m.pct;
@@ -902,6 +930,7 @@ export function Component() {
                   target: data.standard_pct,
                   quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                   quietAfter: QUIET_DAYS,
+                  mustLeft: m.me ? myMustLeft : m.must_left,
                 });
                 return (
                   <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
@@ -912,26 +941,14 @@ export function Component() {
           </Link>
         )}
 
-        <div className={s.more}>
-        {/* QA-1e: not before she's had a full week. */}
-        {week.data && hadFullWeek(week.data, firstDay.data) && (
-          <Link to="/today/week" className={`${s.box} ${s.weekRow}`}>
-            <span className={s.planTitle}>
-              Your week is ready
-              {week.data.average !== null && <span className={s.sub}>{week.data.average}% average</span>}
-            </span>
-            <Chevron />
-          </Link>
-        )}
-
-        <InstallCard />
-        </div>
+        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} /></Suspense>}
 
         {confirm &&
           (() => {
             const t = tasks.find((x) => x.id === confirm.id) ?? bonus.find((x) => x.id === confirm.id);
             if (!t) return null;
             return (
+              <Suspense fallback={null}>
               <TickSheet
                 mode={confirm.done ? 'untick' : 'tick'}
                 title={t.title}
@@ -947,6 +964,7 @@ export function Component() {
                 }}
                 onNo={() => setConfirm(null)}
               />
+              </Suspense>
             );
           })()}
 
@@ -1062,7 +1080,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
       >
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
-          {tags.map((tag) => <Fragment key={tag}> {tag === 'Must do' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
+          {tags.map((tag) => <Fragment key={tag}> {tag === 'MUST' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
           {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>

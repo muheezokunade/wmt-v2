@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
 import { initials } from './families';
-import { fileContent, isFilesConfigured } from './files';
 import type { ZipEntry } from './zip';
 
 /** You (G-10, 07 C18): the member's profile, settings, data download and account deletion. */
@@ -49,6 +48,16 @@ export function useProfile(userId: string | null) {
       return data as Profile;
     },
   });
+}
+
+/**
+ * UNIQUE-NAMES (#27, 23 Dec): no two accounts have the same name. The database refuses a taken one with 'name_taken'
+ * (unique_violation, 23505), and says nothing about who has it; nor does the app.
+ */
+export const NAME_TAKEN = 'That name is taken. Please choose another, for example by adding your surname.';
+export function isNameTaken(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  return Boolean(e && (e.message ?? '').includes('name_taken'));
 }
 
 /** Members change only their first name here. Brother/Sister is set by an admin (DEC-33). */
@@ -133,6 +142,8 @@ export async function buildMyDataZip(onProgress?: (done: number, total: number) 
   if (error) throw error;
   const exported = data as Record<string, unknown> & { files?: Array<{ id: string; kind: string; mime: string; created_at: string }> };
   const files = exported.files ?? [];
+  // The files code comes with the export, not with every opening of Today (Today's size, #27).
+  const { fileContent, isFilesConfigured } = await import('./files');
   const encoder = new TextEncoder();
   const entries: ZipEntry[] = [
     { name: 'README.txt', data: encoder.encode(README) },

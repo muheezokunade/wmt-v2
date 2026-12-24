@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(26);
+select plan(35);
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email)
@@ -59,7 +59,9 @@ select is(pg_temp.flags('f1812-a1-old') || '/' || pg_temp.flags('f1812-a1-new'),
 select is((select details ->> 'other_reference' from public.audit_log where action = 'payment.duplicate'
             and target_id = (select id from public.payments where reference = 'f1812-a1-old')), 'f1812-a1-new', 'F18-12: the flag names the payment that gave the month');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.reference like 'f1812-%'), 0, 'F18-12: nothing is refunded by itself');
-select is((select count(*)::int from public.notifications where user_id = 'f1812000-0000-4000-8000-0000000000a1'), 0, 'F18-12: she gets no message about it');
+-- PAY-LATE: on this test's one clock the first payment also lands days after it was started, so that one is said.
+select is((select string_agg(dedupe_key, ',') from public.notifications where user_id = 'f1812000-0000-4000-8000-0000000000a1'),
+  (select 'payment-late:' || id from public.payments where reference = 'f1812-a1-new'), 'F18-12: she gets no message about it');
 select is(pg_temp.paid('f1812-a1-old', '0'), 'already', 'F18-12: the same webhook again changes nothing');
 select is(pg_temp.flags('f1812-a1-old'), 'payment.duplicate', 'F18-12: and flags it once');
 
@@ -69,6 +71,19 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', 'f1812000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
 end $$;
+-- PAY-WRONG: the member's own receipt says which one came second.
+create function pg_temp.mine(p_user text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', 'f1812000-0000-4000-8000-0000000000' || p_user, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select string_agg(x::text, ',') into v from public.my_double_payments('f1812000-0000-4000-8000-000000000001') x;
+  execute 'reset role';
+  return coalesce((select p.reference from public.payments p where p.id::text = v), v, 'none');
+end $$;
+select is(pg_temp.mine('a1'), 'f1812-a1-old', 'PAY-WRONG: she is told which payment was the second');
+select is(pg_temp.mine('a2') || '/' || pg_temp.mine('d1'), 'none/none', 'PAY-WRONG: nobody else is, admins included');
+select ok(not has_function_privilege('anon', 'public.my_double_payments(uuid)', 'execute'), 'PAY-WRONG: not callable signed out');
 select pg_temp.as_admin();
 select is((select string_agg((x ->> 'reference') || ' ' || (x ->> 'duplicate') || ' ' || (x ->> 'refundable'), ', ' order by x ->> 'reference')
              from jsonb_array_elements(public.admin_payment_overview('f1812000-0000-4000-8000-000000000001') -> 'payments') x where x ->> 'reference' like 'f1812-a1-%'),
@@ -81,12 +96,14 @@ select is((select string_agg((x ->> 'reference') || ' after ' || (x ->> 'other_r
 -- The flagged one is refunded by hand.
 select is(public.apply_payment_reversal('f1812-a1-old', 'refund', 500000, 91290001), 'applied', 'F18-12: the second is refunded');
 select is(pg_temp.ahead('a1'), 'one month, active', 'F18-12: that takes no month from her');
+select is(pg_temp.mine('a1'), 'none', 'PAY-WRONG: once refunded, nothing says paid twice');
 
 -- a2: the first one is refunded instead. She has still paid once.
 select pg_temp.opened('a2', 'f1812-a2-old', '2 hours'), pg_temp.opened('a2', 'f1812-a2-new', '1 hour');
 select pg_temp.paid('f1812-a2-new', '50 minutes'), pg_temp.paid('f1812-a2-old', '10 minutes');
 select is(public.apply_payment_reversal('f1812-a2-new', 'chargeback', 500000, null), 'applied', 'F18-12: the payment that gave the month is charged back');
 select is(pg_temp.ahead('a2') || '/' || pg_temp.flags('f1812-a2-old'), 'one month, active/payment.duplicate,payment.duplicate_kept', 'F18-12: the second payment now pays for that month');
+select is(pg_temp.mine('a2'), 'none', 'PAY-WRONG: so it isn''t called paid twice');
 select is(public.apply_payment_reversal('f1812-a2-old', 'refund', 500000, 91290002), 'applied', 'F18-12: and if that is refunded as well');
 select is(pg_temp.ahead('a2'), 'no month added, active', 'F18-12: the month goes');
 
@@ -95,12 +112,27 @@ select pg_temp.opened('a3', 'f1812-a3-old', '2 hours'), pg_temp.opened('a3', 'f1
 select pg_temp.paid('f1812-a3-old', '50 minutes'), pg_temp.paid('f1812-a3-new', '10 minutes');
 select is(pg_temp.ahead('a3') || '/' || pg_temp.flags('f1812-a3-new'), 'one month, active/payment.duplicate', 'F18-12: whichever is paid second gives no month');
 
+-- LAUNCH-EVENING, a7: the owner marked the transfer paid by hand, then it arrived.
+insert into auth.users (id, email) values ('f1812000-0000-4000-8000-0000000000a7', 'f18-12-a7@example.test');
+insert into public.memberships (space_id, user_id, role) values ('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'member');
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values ('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'f1812000-0000-4000-8000-000000000002', 'active', now() - interval '27 days', now() + interval '4 days', now() + interval '4 days');
+select pg_temp.opened('a7', 'f1812-a7-transfer', '30 minutes');
+update public.memberships set role = 'owner' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
+select set_config('request.jwt.claims', json_build_object('sub', 'f1812000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text, true);
+select public.admin_mark_membership_paid('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'HAND-0001');
+update public.memberships set role = 'admin' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
+select is(pg_temp.paid('f1812-a7-transfer', '0'), 'applied', 'LAUNCH-EVENING: the transfer the owner marked paid by hand arrives');
+select is(pg_temp.ahead('a7') || '/' || pg_temp.flags('f1812-a7-transfer'), 'one month, active/payment.duplicate', 'LAUNCH-EVENING: one month, and the admins are shown it');
+select is(pg_temp.mine('a7'), 'none', 'LAUNCH-EVENING: but the member, who paid once, isn''t told they paid twice');
+
 -- a4: a checkout opened after the first was paid is a second month bought on purpose.
 select pg_temp.opened('a4', 'f1812-a4-one', '3 hours');
 select pg_temp.paid('f1812-a4-one', '2 hours');
 select pg_temp.opened('a4', 'f1812-a4-two', '1 hour');
 select pg_temp.paid('f1812-a4-two', '0');
 select is(pg_temp.ahead('a4') || '/' || pg_temp.flags('f1812-a4-two'), 'two months, active/none', 'F18-12: a month bought on purpose still counts');
+select is(pg_temp.mine('a4'), 'none', 'PAY-WRONG: nor is a month bought on purpose');
 
 -- a5: the old window is paid after the month it was for has run out: it buys the next one.
 select pg_temp.opened('a5', 'f1812-a5-old', '50 days'), pg_temp.opened('a5', 'f1812-a5-new', '49 days');

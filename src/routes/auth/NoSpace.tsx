@@ -5,7 +5,9 @@ import { signOut, useAuth } from '../../lib/auth';
 import { nextInvite } from '../../app/next';
 import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { onboardingRead } from '../../lib/onboarding';
 import { mySpacesKey } from '../../lib/spaces';
+import { profileKey } from '../../lib/you';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import s from './AuthScreen.module.css';
@@ -21,34 +23,47 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   const queryClient = useQueryClient();
   const canCreate = useCanCreateSpace(true).data === true;
   const join = useJoinOpen(true);
-  const [busy, setBusy] = useState(false);
+  // She asked to join from the Join page ("Open the app"): no other step after signing in. Not over an invite link.
+  const [asked] = useState(() => !failed && Boolean(readJoinIntent()) && !nextInvite());
+  // FIRST-MINUTES (#27, 23 Dec): she is being joined from the first moment, so she never sees the choice flash past. The
+  // database says no if sign-ups are closed; this doesn't wait to ask that first.
+  const [busy, setBusy] = useState(asked && (!join.known || join.open));
   const [failure, setFailure] = useState<JoinDirectFailure | null>(failed);
   const tried = useRef(false);
   const userId = auth.user?.id ?? null;
 
-  const joinNow = useCallback(async () => {
+  const joinNow = useCallback(async (byItself = false) => {
     setBusy(true);
     setFailure(null);
     try {
-      await joinOpenSeason();
-      // The app opens in WMT, and the welcome steps start by themselves.
-      if (userId) await queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) });
+      const spaceId = await joinOpenSeason();
+      // The app opens in WMT, and the welcome steps start by themselves. Everything at once, so the gate knows where she
+      // goes and no empty Today shows on the way.
+      // JOIN-ANSWERS: joining may have filled in the name from the saved place, so the profile read before it is out of date.
+      if (userId) await Promise.all([
+        queryClient.prefetchQuery(onboardingRead(spaceId, userId)),
+        queryClient.invalidateQueries({ queryKey: profileKey(userId), refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) }),
+      ]);
       navigate('/today', { replace: true });
     } catch (cause) {
-      setFailure(cause instanceof JoinDirectError ? cause.reason : 'unknown');
+      const reason = cause instanceof JoinDirectError ? cause.reason : 'unknown';
+      // Closed after all, and she tapped nothing here: the screen already says when they open.
+      if (!byItself || reason !== 'season_unavailable') setFailure(reason);
     } finally {
       setBusy(false);
     }
   }, [navigate, queryClient, userId]);
 
-  // She asked to join from the Join page ("Open the app"): no other step after signing in. Not over an invite link.
+  // Closed when she got here: joined when they open, if she is still on this screen.
   useEffect(() => {
-    if (tried.current || !join.known || !join.open || !readJoinIntent() || nextInvite()) return;
+    if (!asked || (join.known && !join.open)) { tried.current = false; return; }
+    if (tried.current) return;
     tried.current = true;
-    void joinNow();
-  }, [join.known, join.open, joinNow]);
+    void joinNow(true);
+  }, [asked, join.known, join.open, joinNow]);
 
-  const open = join.open;
+  const open = !join.closed || busy;
   // #750 UX pass: when her email has no saved place, that is the whole point of the screen, so it opens with it.
   const placeNeeded = failure === 'place_needed';
   return (

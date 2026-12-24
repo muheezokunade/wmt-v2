@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { uploadFile } from './files';
 import { supabase } from './supabase';
 import type { Action, Anchor, Schedule } from './goals';
+import { wentWrong } from './wentWrong';
 
 /**
  * CHANGE-REQUEST (Reviewer, 21 Dec; Muheez's decision): outside the month-end window a member asks to edit or
@@ -214,5 +215,5 @@ const FAILURES: Record<string, string> = {
 export function changeMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }

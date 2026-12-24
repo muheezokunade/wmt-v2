@@ -38,3 +38,17 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(seen.pageErrors).toEqual([]);
   });
 }
+
+// UX Auditor, 23 Dec: beside the admin menu at 1024 the list has 704px, and the four columns needed 750. The sample page
+// has no menu, so its width is given here.
+test('ADMIN-SIGNUPS: the four columns fit beside the menu on a small laptop', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== '1440', 'a laptop');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/dev/signed-up');
+  await expect(page.getByText(/Showing 50 of 60/)).toBeVisible();
+  const wide = await page.getByRole('list').last().evaluate((list) => {
+    list.style.width = '704px';
+    return [list.scrollWidth - list.clientWidth, Math.max(...[...list.children].map((row) => row.scrollWidth - row.clientWidth))];
+  });
+  expect(wide).toEqual([0, 0]);
+});

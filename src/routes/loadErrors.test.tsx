@@ -24,7 +24,7 @@ beforeEach(() => window.localStorage.clear());
 const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: boolean }> = [
   { path: '/today', what: 'your day', never: [/pull to refresh/] },
   { path: '/goals', what: 'your goals', never: [/0 goals/, /Your month starts with one goal/] },
-  { path: '/goals/year', what: 'your year goals', never: [/0 goals/, /Goal-Setting Night/] },
+  { path: '/goals/year', what: 'your \\d{4} goals', never: [/0 goals/, /Goal-Setting Night/] },
   { path: '/goals/archive', what: 'your past months', never: [/0 goals/, /Past months show here/] },
   { path: '/goals/plan', what: 'goals', never: [/No goals this month/] },
   { path: '/goals/g1/edit', what: 'this goal', never: [/no longer there/] },
@@ -34,7 +34,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/community/post/p1', what: 'this post', never: [/unavailable/] },
   { path: '/you', what: 'your streak, XP and belt', never: [/0 of 7 days/, /White belt/, /0 of 1,000 XP/] },
   { path: '/you/membership', what: 'your membership', never: [/NOT STARTED YET/, /No card saved/, /No payments yet/] },
-  { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/] },
+  { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/, /Nothing in the last 30 days/, /Your recent days/] },
   { path: '/you/grace/pause', what: 'your requests', never: [] },
   { path: '/you/grace/comeback', what: "today's actions", never: [/no actions today/] },
   { path: '/you/settings', what: 'your profile', never: [/Not set yet/] },

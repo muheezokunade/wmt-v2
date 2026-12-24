@@ -56,7 +56,7 @@ try {
           await page.evaluate(() => window.scrollTo(0, 0)); // Text positions are read from the top.
           // A full-page still should not sample a viewport-stuck action over lower text.
           await page.evaluate(() => {
-            document.querySelectorAll('#root *').forEach((node) => {
+            document.querySelectorAll('body *').forEach((node) => {
               if (getComputedStyle(node).position === 'sticky') node.style.setProperty('position', 'static', 'important');
             });
           });
@@ -66,7 +66,7 @@ try {
             canvas.width = canvas.height = 1;
             const colour = canvas.getContext('2d', { willReadFrequently: true });
             // An open sheet or dialog covers the page, so only its own text is on show.
-            const open = document.querySelector('#root dialog[open], #root [role="dialog"]');
+            const open = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter((d) => d.checkVisibility()).pop();
             const walker = document.createTreeWalker(open ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
             const reads = [];
             for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -97,9 +97,9 @@ try {
             return reads;
           });
           // Keep style/layout/underlays, remove only the foreground paint to sample the real pixels behind it.
-          const sheet = await page.locator('#root dialog[open], #root [role="dialog"]').count();
+          const sheet = await page.locator('dialog[open], [role="dialog"]').count();
           const image = await page.screenshot({ fullPage: !sheet, animations: 'disabled',
-            style: '#root * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' });
+            style: 'body * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' });
           const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
           const failures = [];
           for (const { value, fg, threshold, rects } of samples) {

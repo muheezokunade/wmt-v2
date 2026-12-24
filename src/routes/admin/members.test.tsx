@@ -135,7 +135,7 @@ describe('Admin members (A-02)', () => {
 
     await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
     await user.click(within(detail).getByRole('button', { name: 'Pair' }));
-    await waitFor(() => expect(families.setBuddyPair).toHaveBeenCalledWith('f1', 'h', 'z'));
+    await waitFor(() => expect(families.setBuddyPair).toHaveBeenCalledWith('f1', 'h', 'z', 'buddy', []));
 
     await user.click(within(detail).getByRole('switch', { name: /pardon panel/ }));
     await waitFor(() => expect(adminMembers.setPardonReviewer).toHaveBeenCalledWith(TEST_SPACE.id, 'h', true));

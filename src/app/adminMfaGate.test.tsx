@@ -36,6 +36,13 @@ describe('Admin pages ask owners and admins for a second step (F-10)', () => {
     expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
   });
 
+  it('LAUNCH-EVENING: the moderation queue asks an owner for it too, not "available to moderators"', async () => {
+    vi.mocked(mfa.assuranceLevel).mockResolvedValue('aal1');
+    vi.mocked(mfa.verifiedTotpFactor).mockResolvedValue('factor-2');
+    renderApp('/community/moderation', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    expect(await screen.findByRole('heading', { name: 'Two-step sign-in' })).toBeTruthy();
+  });
+
   it('an admin who set it up enters a code; a wrong code is refused and the page stays closed', async () => {
     const user = userEvent.setup();
     vi.mocked(mfa.assuranceLevel).mockResolvedValue('aal1');

@@ -21,7 +21,10 @@ export type Subscription = {
   under_notice?: boolean;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
-export type Card = { card_brand: string | null; last4: string | null; channel: string };
+export type Card = {
+  card_brand: string | null; last4: string | null; channel: string;
+  id?: string; exp_month?: number | null; exp_year?: number | null;
+};
 export type PaymentRow = {
   id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null;
   reference?: string; kind?: 'membership' | 'early_exit' | 'other';
@@ -30,12 +33,20 @@ export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
   /** They had a membership here that has ended: there's no second free trial. */
   ended?: boolean;
+  /** FREE-DAYS: before their first check-in, when their free days would end if they started today. */
+  freeUntil?: string | null;
+  /** PAY-WRONG: a payment they started in the last day that hasn't arrived: perhaps a transfer on its way. */
+  waiting?: { reference: string; created_at: string } | null;
+  /** PAY-WRONG: the saved card is the one the last renewal was refused on. */
+  refused?: boolean;
+  /** PAY-WRONG: payments that arrived beside another for the same month, which admins see flagged. */
+  twice?: string[];
 };
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
 /** Where a membership stands: all Today needs. */
-export type MembershipNow = Omit<Membership, 'payments' | 'ended'>;
+export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' | 'waiting' | 'refused' | 'twice'>;
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
@@ -48,8 +59,9 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
       .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
-    db.from('payment_methods').select('card_brand, last4, channel')
-      .eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
+    // By person, like every other read here.
+    db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year, customer:billing_customers!inner(user_id)')
+      .eq('customer.user_id', userId).eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
   ]);
   for (const r of [sub, plan, card]) if (r.error) throw r.error;
   return {
@@ -62,15 +74,32 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
 /** With her last payments, for You › Membership. */
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
-  const [now, payments, ended] = await Promise.all([
+  const [now, payments, ended, open, failed] = await Promise.all([
     fetchMembershipNow(spaceId, userId),
     db.from('payments').select('id, amount_kobo, currency, paid_at, channel, reference, kind')
       .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
       .order('paid_at', { ascending: false }).limit(12),
     db.from('subscriptions').select('id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'ended').limit(1),
+    // Not a card renewal (wmt_r…): nobody has to do anything about those.
+    db.from('payments').select('reference, created_at').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'pending')
+      .eq('kind', 'membership').not('reference', 'like', 'wmt_r%').gt('created_at', new Date(Date.now() - 86_400_000).toISOString())
+      .order('created_at', { ascending: false }).limit(1),
+    db.from('payments').select('payment_method_id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'failed')
+      .eq('kind', 'membership').order('created_at', { ascending: false }).limit(1),
   ]);
-  for (const r of [payments, ended]) if (r.error) throw r.error;
-  return { ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length) };
+  for (const r of [payments, ended, open, failed]) if (r.error) throw r.error;
+  // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
+  const [free, twice] = await Promise.all([
+    now.subscription ? null : db.rpc('my_free_days', { p_space: spaceId }),
+    (payments.data?.length ?? 0) > 1 ? db.rpc('my_double_payments', { p_space: spaceId }) : null,
+  ]);
+  return {
+    ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
+    waiting: (open.data as Membership['waiting'][] | null)?.[0] ?? null,
+    twice: twice && !twice.error ? (twice.data as string[] | null) ?? [] : [],
+    refused: Boolean(now.card?.id && failed.data?.[0]?.payment_method_id === now.card.id),
+    freeUntil: free && !free.error ? (free.data as string | null) : null,
+  };
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
@@ -102,17 +131,19 @@ export function useMembershipNowRead(spaceId: string, userId: string | null, ena
   return { data, read: { data, isError: now.isError, fetchStatus: now.fetchStatus, refetch: now.refetch } };
 }
 
-// Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------
+// Cancelling (PAY-06, NO-EXIT-CHARGE) --------------------------------------------------------------
 
-/** What leaving now costs: the fee for each day left in the period, and a buddy voice note for each. */
+/** Leaving now: when access ends. It costs nothing (Muheez, 22 Dec): fee, amount and voice notes are always 0. */
 export type ExitQuote = {
+  /** FREE-DAYS: active in the free days means they have already paid for the month after them. */
+  status?: string;
   in_trial: boolean;
   access_until: string;
   days_remaining: number;
   fee_kobo: number;
   amount_kobo: number;
   voice_notes: number;
-  /** PLANS-01: the length of her plan; above 1 there is no early-exit charge (option B). */
+  /** PLANS-01: the length of their plan. */
   plan_months?: number;
 };
 
@@ -124,7 +155,7 @@ export async function fetchExitQuote(spaceId: string): Promise<ExitQuote | null>
 
 export type CancelFailure = 'quote_changed' | 'not_cancellable' | 'nothing_to_cancel' | 'payment_in_progress' | 'other';
 
-/** Cancels with the charge the member was shown; refused if it has changed since. */
+/** Cancels, owing `expectedKobo` (0): refused if the database's amount is anything else. */
 export async function cancelMembership(spaceId: string, expectedKobo: number): Promise<ExitQuote> {
   const { data, error } = await supabase().rpc('cancel_membership', { p_space: spaceId, p_expected_kobo: expectedKobo });
   if (error) {
@@ -151,7 +182,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'plan' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'leaving' | 'plan' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -199,6 +230,8 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   // A-05: a checkout is still opening (a double tap or a second tab), or a card renewal is being charged.
   if (body.error === 'checkout_open') throw new CheckoutError('checkout_open');
   if (body.error === 'renewal_pending') throw new CheckoutError('renewal_pending');
+  // MONEY-AFTER-STOPPING: cancelled, with days left (an old tab; the page itself hides Pay).
+  if (body.error === 'already_leaving') throw new CheckoutError('leaving');
   if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
   // F-13: the team has paused checkouts (public.feature_flags).
   if (body.error === 'feature_paused') throw new CheckoutError('paused');

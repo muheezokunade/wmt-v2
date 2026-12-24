@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
-import { Skeleton, StoryCircle, storyStatus } from '../../components/ui';
+import { STORY_WORD, Skeleton, StoryCircle, storyStatus } from '../../components/ui';
 import { buddyOf, familyTitle, initials, type Family } from '../../lib/families';
 import { QUIET_DAYS, type FamilySpaceData } from '../../lib/familySpace';
+import { useWide } from './useWide';
 import s from './FamilyStrip.module.css';
 
 /** Today's status of one member, the same rule on the feed, in the Family tab and on Today: the group's own daily standard. */
 export const statusOf = (stat: FamilySpaceData['members'][number] | undefined, me: boolean, standard = 80) =>
-  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused) });
+  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
+    // FAMILY-MUST: a MUST action still open would miss the day, so it isn't on track.
+    mustLeft: me ? 0 : stat?.must_left });
 
 /** How many of the family are on track today. */
 export const onTrackCount = (family: Family, live: FamilySpaceData | null | undefined, user: string | null, standard?: number) =>
@@ -20,27 +23,45 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard 
   /** My buddy, when they missed a day and I owe them a voice note. */
   missed?: string | null;
 }) {
+  // On a laptop it stands beside the feed, as a list.
+  const wide = useWide();
   const ready = family && !loading;
+  const faceStatus = (id: string) => (id === missed ? 'missed' : statusOf(live?.members.find((x) => x.user_id === id), id === user, standard));
   // Me, my buddy, then the rest by name: the same order as Today.
   const buddy = family && user ? buddyOf(family, user)?.userId : null;
   const rank = (id: string) => (id === user ? 0 : id === missed ? 1 : id === buddy ? 2 : 3);
   const faces = family ? [...family.members].sort((a, b) => rank(a.userId) - rank(b.userId) || (a.firstName ?? '').localeCompare(b.firstName ?? '')).slice(0, 5) : [];
   return (
-    <section className={s.strip} aria-label="Your family today" aria-busy={!ready}>
+    <section className={wide ? `${s.strip} ${s.card}` : s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
         <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? ` · ${onTrackCount(family, live, user, standard)} of ${family.members.length} on track` : ''}</h2>
         <Link to={to}>Open family</Link>
       </div>
-      <div className={s.faces}>
+      {wide && ready ? (
+        <ul className={s.list}>
+          {faces.map((m) => {
+            const status = faceStatus(m.userId);
+            return (
+              <li key={m.userId}>
+                <Link to={to}>
+                  <span aria-hidden="true"><StoryCircle name="" face={initials(m.firstName)} status={status} size="xs" showName={false} me={m.userId === user} /></span>
+                  <strong>{m.userId === user ? 'You' : (m.firstName ?? 'Member')}</strong>{' '}
+                  <span className={status === 'onTrack' ? s.good : status === 'missed' ? s.bad : undefined}>{STORY_WORD[status][0]!.toUpperCase() + STORY_WORD[status].slice(1)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <div className={s.faces}>
         {ready
           ? faces.map((m) => (
               <StoryCircle key={m.userId} size="sm" me={m.userId === user} name={m.userId === user ? 'You' : (m.firstName ?? 'Member')} face={initials(m.firstName)}
-                status={m.userId === missed ? 'missed' : statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user, standard)} to={to} />
+                status={faceStatus(m.userId)} to={to} />
             ))
           : Array.from({ length: 5 }, (_, i) => (
               <span key={i} className={s.skeleton} aria-hidden="true"><Skeleton className={s.skeletonFace} /><Skeleton className={s.skeletonLine} /></span>
             ))}
-      </div>
+      </div>}
     </section>
   );
 }

@@ -4,7 +4,7 @@ Checks for what `check.mjs` and `second-half.mjs` don't reach. Everything runs o
 
 | Script | What it proves |
 | --- | --- |
-| `run.mjs` | The states in `states.mjs` (recordings, photos, recitation, early exit, recap, long text, offline). Plain is identical to main, pixel for pixel. Dawn and Dusk have no axe or painted contrast failure, no page error, and are no wider than main. |
+| `run.mjs` | The states in `states.mjs` (recordings, photos, recitation, cancelling, recap, long text, offline). Plain is identical to main, pixel for pixel. Dawn and Dusk have no axe or painted contrast failure, no page error, and are no wider than main. |
 | `admin.mjs` | Every admin page while signed in, as an owner and as an admin. Needs a local Supabase, so it runs in CI (`th01-states.yml`). |
 | `webkit.mjs` | Every route and state in Safari's engine beside Chromium: photo, frosted glass, bar colour, bottom nav, height, contrast. |
 | `auto.mjs` | Auto on a production build: the switch at Fajr and Maghrib, the 400 ms fade, Reduce motion, and the first frame painted after a reload. |

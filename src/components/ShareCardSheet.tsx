@@ -6,6 +6,8 @@ import { beltByKey, useMyBelt } from '../lib/belts';
 import { dropPhoto, readPhoto, type CardPerson } from '../lib/cardCanvas';
 import { cardPerson } from '../lib/cardData';
 import { familyTitle, useMyFamily } from '../lib/families';
+import { lastStyle, rememberStyle, type CardStyle } from '../lib/cardStyle';
+import { stylesFor } from '../lib/cardStyles';
 import { drawShareCard } from '../lib/drawShareCard';
 import { canShareImages, shareImage, type ShareCard } from '../lib/shareCard';
 import type { CardSource } from './useShareCard';
@@ -28,8 +30,8 @@ export function MyShareCardSheet({ source, onClose }: { source: CardSource; onCl
 }
 
 /** One of the share cards, from its description or from the member's own numbers. */
-export function ShareCardSheet({ source, person, ready = true, onClose }: {
-  source: CardSource; person: CardPerson | null; ready?: boolean; onClose: () => void;
+export function ShareCardSheet({ source, person, ready = true, styles, onClose }: {
+  source: CardSource; person: CardPerson | null; ready?: boolean; styles?: readonly CardStyle[]; onClose: () => void;
 }) {
   const [card, setCard] = useState<ShareCard | null>(typeof source === 'function' ? null : source);
   const [failed, setFailed] = useState(false);
@@ -41,8 +43,8 @@ export function ShareCardSheet({ source, person, ready = true, onClose }: {
   }, [source]);
   const picture = useMemo((): CardPicture | null => card && ready ? {
     words: [card.label, card.title, card.value && `${card.value}${card.unit ?? ''}`, card.line].filter(Boolean).join('. '),
-    fileName: 'wmt-card.png', text: 'We Move Tomorrow', draw: (photo) => drawShareCard(card, { person, photo }),
-  } : null, [card, person, ready]);
+    fileName: 'wmt-card.png', text: 'We Move Tomorrow', styles: styles ?? stylesFor(card), draw: (photo, style) => drawShareCard(card, { person, photo, ...(style ? { style } : {}) }),
+  } : null, [card, person, ready, styles]);
   return <CardSheet picture={picture} failed={failed} onClose={onClose} />;
 }
 
@@ -52,7 +54,9 @@ export type CardPicture = {
   fileName: string;
   /** Sent beside the picture to apps that take words too. */
   text: string;
-  draw: (photo: HTMLCanvasElement | null) => Promise<Blob>;
+  /** CARD-NO-PHOTO: ready-made looks, in a row under the card with "Add your photo" last. None: the sheet has only the photo. */
+  styles?: readonly CardStyle[];
+  draw: (photo: HTMLCanvasElement | null, style?: string | null) => Promise<Blob>;
 };
 
 /**
@@ -68,6 +72,13 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
   instead?: ReactNode;
 }) {
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
+  /** With styles to pick from, the line about her photo waits until she goes to add one. */
+  const [asked, setAsked] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const styles = picture?.styles ?? [];
+  /** Only a photo to add. Not known until there's a picture, so nothing shows and then goes. */
+  const photoOnly = Boolean(picture) && !styles.length;
+  const style = picked ?? lastStyle(styles);
   const [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -84,7 +95,7 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
     let live = true;
     let url = '';
     setMade(null);
-    picture.draw(photo).then((blob) => {
+    picture.draw(photo, photo ? null : style).then((blob) => {
       if (!live) return;
       url = URL.createObjectURL(blob);
       setMade({ blob, url });
@@ -93,7 +104,7 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [picture, photo]);
+  }, [picture, photo, style]);
   useEffect(() => () => dropPhoto(photo), [photo]);
 
   async function choose(file: File | undefined) {
@@ -105,6 +116,12 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
     } catch {
       setError("We couldn't open that photo. Try another one.");
     }
+  }
+
+  function pick(id: string) {
+    setPhoto(null);
+    setPicked(id);
+    rememberStyle(id);
   }
 
   async function send() {
@@ -130,16 +147,32 @@ export function CardSheet({ picture, failed = false, choices, instead, onSaved, 
       <div className={s.card} aria-busy={!made && !problem}>
         {made && picture ? <img src={made.url} alt={`Your card: ${picture.words}`} /> : !problem && <p role="status">Making your card…</p>}
       </div>
+      {styles.length > 0 && (
+        <div className={s.styles} role="group" aria-label="Card style">
+          {styles.map((x) => (
+            <button key={x.id} type="button" className={s.style} aria-pressed={!photo && style === x.id} onClick={() => pick(x.id)}>
+              <span className={s.swatch} style={{ background: x.swatch }} />{x.name}
+            </button>
+          ))}
+          <button type="button" className={s.style} data-on={photo ? '' : undefined} aria-describedby={asked || photo ? hint : undefined} onClick={() => { setAsked(true); picker.current?.click(); }}>
+            <span className={s.swatch}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" /><circle cx="12" cy="13" r="3.2" />
+              </svg>
+            </span>{photo ? 'Change your photo' : 'Add your photo'}
+          </button>
+        </div>
+      )}
       <div className={s.actions}>
         <Button block disabled={!made || busy} onClick={() => void send()}>{canShareImages() ? 'Share' : 'Save the picture'}</Button>
-        <Button variant="secondary" block aria-describedby={hint} onClick={() => picker.current?.click()}>{photo ? 'Change your photo' : 'Add your photo'}</Button>
-        {photo && <Button variant="secondary" block onClick={() => setPhoto(null)}>Remove your photo</Button>}
+        {photoOnly && <Button variant="secondary" block aria-describedby={hint} onClick={() => picker.current?.click()}>{photo ? 'Change your photo' : 'Add your photo'}</Button>}
+        {photoOnly && photo && <Button variant="secondary" block onClick={() => setPhoto(null)}>Remove your photo</Button>}
         <input ref={picker} type="file" accept="image/*" hidden aria-label="Your photo" onChange={(e) => {
           void choose(e.target.files?.[0]);
           e.target.value = '';
         }} />
       </div>
-      <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>
+      {(photoOnly || asked || photo) && <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>}
       </>}
       {note && <p role="status" className={s.hint}>{note}</p>}
       {problem && <p role="alert" className={s.error}>{problem}</p>}

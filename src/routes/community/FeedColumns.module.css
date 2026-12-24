@@ -1,0 +1,6 @@
+/* Only drawn at 82em and up (useWide): 640 + 32 + 368, the boards' columns. */
+.columns { display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 368fr); gap: 32px; align-items: start; padding: 14px var(--page-x) 32px; }
+.main > * { padding: 0; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.side > div { padding: 0; }
+.side > div:empty { display: none; }

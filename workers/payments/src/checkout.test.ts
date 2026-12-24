@@ -122,7 +122,7 @@ describe('A-05: two checkouts never open two Paystack transactions', () => {
   });
 
   it('A-05: one still opening, or a card renewal being charged, is a 409 and no Paystack call', async () => {
-    for (const reason of ['checkout_open', 'renewal_pending']) {
+    for (const reason of ['checkout_open', 'renewal_pending', 'already_leaving']) {
       const calls = fakes({ begin: () => new Response(JSON.stringify({ code: 'P0001', message: reason }), { status: 400 }) });
       const response = await post();
       expect(response.status).toBe(409);

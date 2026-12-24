@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
+import { wentWrong } from './wentWrong';
 
 /** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
 
 export type Gender = 'brother' | 'sister' | null;
 /** `joinedAt` is only read for the admins' lists: it's how they tell apart people with no name yet. */
-export type FamilyMember = { userId: string; firstName: string | null; gender: Gender; joinedAt?: string | null };
+/** `runs`: they own or help run the group. */
+export type FamilyMember = { userId: string; firstName: string | null; gender: Gender; joinedAt?: string | null; runs?: boolean };
 export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support' };
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
@@ -100,11 +102,12 @@ export function useFamiliesAdmin(spaceId: string) {
       const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
       const { data: memberships, error } = await supabase()
         .from('memberships')
-        .select('user_id, created_at')
+        .select('user_id, created_at, role')
         .eq('space_id', spaceId)
         .eq('status', 'active');
       if (error) throw error;
       const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.created_at as string | null]));
+      const running = new Set((memberships ?? []).filter((m) => m.role === 'owner' || m.role === 'admin').map((m) => m.user_id as string));
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
       const people = await loadPeople(free);
       const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
@@ -112,6 +115,7 @@ export function useFamiliesAdmin(spaceId: string) {
         firstName: p.first_name,
         gender: p.gender,
         joinedAt: joined.get(p.id) ?? null,
+        ...(running.has(p.id) ? { runs: true } : {}),
       }));
       return {
         families: families.map((f) => ({ ...f, members: f.members.map((m) => ({ ...m, joinedAt: joined.get(m.userId) ?? null })) })),
@@ -132,6 +136,7 @@ const FAILURES: Record<string, string> = {
   same_person: 'Pick two different members.',
   family_not_found: 'That family is no longer there.',
   reason_needed: 'Say why, in a few words. It goes in the audit log.',
+  pair_changed: 'Someone has changed their buddies since you opened this. Look at what it says now, then pair them if you still want to.',
   already_in_that_family: "They're already in that family.",
 };
 
@@ -140,7 +145,7 @@ export function familyMessage(error: unknown): string {
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
   if (key) return FAILURES[key] ?? '';
   if (/duplicate key.*name/i.test(message)) return 'A family with that name already exists.';
-  return 'Something went wrong on our side. Please try again.';
+  return wentWrong(error);
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {
@@ -155,5 +160,8 @@ export const removeFamilyMember = (familyId: string, userId: string) => rpc('rem
 /** DEC-33: only owners and admins change Brother/Sister; a buddy pair it would make mixed ends. */
 export const setMemberGender = (spaceId: string, userId: string, gender: 'brother' | 'sister') =>
   rpc('set_member_gender', { p_space: spaceId, p_user: userId, p_gender: gender });
-export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support' = 'buddy') =>
-  rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind });
+/** The buddy pairs these two have now, as this page knows them: a new pair ends them. */
+export const pairsEnded = (family: Family, ...ids: string[]) => family.pairs.filter((p) => p.kind === 'buddy' && (ids.includes(p.a) || ids.includes(p.b))).map((p) => p.id);
+/** `ends`: the pairs the admin was told this one ends. Any other pair they have is never ended: it's refused (pair_changed). */
+export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support', ends: string[]) =>
+  rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind, p_ends: ends });

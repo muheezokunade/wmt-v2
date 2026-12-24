@@ -9,7 +9,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthName } from '../../lib/goals';
 import { useMustRule } from '../../lib/today';
-import { count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { tooFewDays, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
@@ -84,6 +84,8 @@ export function Component() {
   }
 
   const noDays = r?.days_counted === 0;
+  // TEN-DAYS: a perfect first day isn't "0 of 3 goals hit" and three goals "Missed".
+  const early = Boolean(r?.ready && r.days_counted > 0 && tooFewDays(r));
   const hit = r?.goals.filter((g) => g.hit).length ?? 0;
   if (asked && asked !== param) return <Navigate to={`/goals/review/${asked}`} replace />;
   if (!asked) {
@@ -114,8 +116,8 @@ export function Component() {
                 value={String(r.days_on_track)}
                 line={<>
                   <span className={s.recapOf}>of {count(r.days_counted, 'day')} on track</span>
-                  {[r.perfect_days ? count(r.perfect_days, 'perfect day') : '', r.goals.length ? `${hit} of ${count(r.goals.length, 'goal')} hit` : ''].filter(Boolean).join(' · ')}
-                  {(r.perfect_days > 0 || r.goals.length > 0) && <br />}
+                  {[r.perfect_days ? count(r.perfect_days, 'perfect day') : '', r.goals.length && !early ? `${hit} of ${count(r.goals.length, 'goal')} hit` : ''].filter(Boolean).join(' · ')}
+                  {(r.perfect_days > 0 || (r.goals.length > 0 && !early)) && <br />}
                   {onTrackMeans(mustRule)}
                 </>}
                 large
@@ -124,10 +126,10 @@ export function Component() {
             <div>
               {r.goals.map((g) => (
                 <div key={g.id} className={s.goalHead} style={{ cursor: 'default' }}>
-                  <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} tone={g.hit ? 'hit' : 'missed'} />
+                  <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} tone={g.hit ? 'hit' : early ? undefined : 'missed'} />
                   <span className={s.goalText}>
                     <span className={s.goalTitle}>
-                      {g.title} <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span>
+                      {g.title}{(g.hit || !early) && <> <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span></>}
                     </span>
                     <span className={s.goalSub}>
                       {g.progress} of {g.target} {g.unit}
@@ -136,7 +138,7 @@ export function Component() {
                 </div>
               ))}
             </div>
-            {r.goals.length > 0 && <p className={s.empty}>A goal counts as hit at 80% of its target.</p>}
+            {r.goals.length > 0 && <p className={s.empty}>{early ? `Too few days counted in ${monthName(month)} to score these goals.` : 'A goal counts as hit at 80% of its target.'}</p>}
             {/* G-WR (Muheez, 3 B): the weekly reviews of the month, and what she wrote in them. */}
             {r.weekly && (
               <section className={s.weekly} aria-label="Weekly reviews">

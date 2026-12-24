@@ -9,11 +9,12 @@ import { TEST_SPACE, renderApp } from '../test/renderApp';
 import { SleptOffSheet } from '../routes/today/SleptOffSheet';
 
 describe('HOWTO-VIDEOS', () => {
-  it('You has a How-to videos row near the top', async () => {
+  it('You has a How-to videos row, first under Help and settings (YOU-LOOK)', async () => {
     renderApp('/you');
-    const rows = await screen.findAllByRole('link', { name: /How-to videos|Leave and grace/ });
-    expect(rows[0]!.textContent).toMatch(/^How-to videos/);
-    expect(rows[0]!.getAttribute('href')).toBe('/you/how-to');
+    const help = await screen.findByRole('region', { name: 'Help and settings' });
+    const first = help.querySelector('a')!;
+    expect(first.textContent).toMatch(/^How-to videos/);
+    expect(first.getAttribute('href')).toBe('/you/how-to');
   });
 
   it('plays a video in a sheet: inline, with controls, nothing loaded until play, poster, subtitles on, no autoplay', async () => {
@@ -74,12 +75,12 @@ describe('HOWTO-VIDEOS', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('the admin tools on You start with the two admin videos, for admins only', async () => {
-    const member = renderApp('/you');
-    await screen.findByRole('link', { name: /How-to videos/ });
+  it('the admin home has the two admin videos, for admins only', async () => {
+    const moderator = renderApp('/admin', { spaces: [{ ...TEST_SPACE, role: 'moderator' }] });
+    await screen.findByRole('region', { name: 'Community' });
     expect(screen.queryByRole('button', { name: /Watch: the daily round/ })).toBeNull();
-    member.unmount();
-    renderApp('/you', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    moderator.unmount();
+    renderApp('/admin', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     await userEvent.click(await screen.findByRole('button', { name: 'Watch: the daily round (47s)' }));
     expect(await screen.findByRole('dialog', { name: 'Admin: the daily round' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Watch: managing members (37s)' })).toBeTruthy();

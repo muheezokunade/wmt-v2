@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
@@ -30,12 +29,12 @@ import {
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
-import { aboutPrayer, planningYear, shareCardsKey, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
-import { YearAhead, YearGoals } from '../goals/YearGoals';
+import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
+import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
-import { useWeeklyReview } from '../../lib/weeklyReview';
+import { useWeeklyReview, type WeeklyReview } from '../../lib/weeklyReview';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -49,7 +48,6 @@ export function Component() {
   const myInitials = useMyInitials();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   // What the last screen saved ("Added. It starts …"), said once: a reload or coming back doesn't repeat it.
   const [said, setSaid] = useState('');
   useEffect(() => {
@@ -68,6 +66,12 @@ export function Component() {
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
   const count = goals.data?.length;
   const cards = useMyShareCards(space.id, auth.user?.id);
+  const weekly = useWeeklyReview(space.id, auth.user?.id ?? null);
+  // N-09: the whole page comes in one go. A share offer or the weekly card coming in later pushed everything under it down.
+  const mainLoading = goals.isLoading || progress.isLoading;
+  const extrasLoading = Boolean(goals.data?.length) && (weekly.isLoading || Boolean(cards.loading));
+  const extrasLate = useLate(!mainLoading && extrasLoading);
+  const loading = mainLoading || (extrasLoading && !extrasLate);
   const { share, sheet } = useShareCard();
   const themed = useThemed();
 
@@ -98,25 +102,32 @@ export function Component() {
       <div className={s.body}>
         {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
         {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
-        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
-        {view === '/goals/year' && (cards.failed ? (
-          <LoadError what="your year goals" reads={[{ refetch: () => queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, auth.user?.id ?? null) }) }]} />
-        ) : cards.on ? (
+        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
+        {/* Design 2 (Muheez, 22 Dec): the year's goals always show; only their share card waits for the cards switch. */}
+        {view === '/goals/year' && (
           <>
-            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
+            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={cards.on ? share : undefined} />
             {wrapped}
           </>
-        ) : (
-          <>
-            <YearAhead year={planningYear(today)} />
-            {wrapped}
-          </>
-        ))}
+        )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
       {sheet}
     </>
   );
+}
+
+/** The goals themselves don't wait longer than this for what is only shown beside them. */
+const EXTRAS_MS = 1000;
+
+function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = window.setTimeout(() => setLate(true), EXTRAS_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  return late;
 }
 
 function ThisMonth({
@@ -125,6 +136,7 @@ function ThisMonth({
   loading,
   today,
   month,
+  weekly,
   cards,
   share,
 }: {
@@ -133,6 +145,7 @@ function ThisMonth({
   loading: boolean;
   today: Date;
   month: string;
+  weekly: WeeklyReview | undefined;
   cards: MyShareCards;
   share: (card: CardSource) => void;
 }) {
@@ -143,22 +156,20 @@ function ThisMonth({
   const name = monthName(month).toUpperCase();
 
   // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
-  if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
+  if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
 
   if (!goals?.length) {
+    const planning = win.open && win.month === month;
     return (
       <div data-sky-end="" ref={skyEnd} >
-        <p className={s.empty}>Your month starts with one goal.</p>
-        <ButtonLink to="/goals/new" block>
-          Add a goal
-        </ButtonLink>
-        {win.open && win.month === month && (
-          <div style={{ marginTop: 10 }}>
-            <ButtonLink to="/goals/plan" block variant="secondary">
-              Plan {monthName(month)}
-            </ButtonLink>
-          </div>
-        )}
+        {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
+        {planning ? <p className={s.empty}>You can still bring last month&apos;s goals into {monthName(month)}. Keep, change or drop them by noon today.</p> : <p className={s.empty}>Your month starts with one goal.</p>}
+        {planning && <ButtonLink to="/goals/plan" block>Plan {monthName(month)}</ButtonLink>}
+        <div style={planning ? { marginTop: 10 } : undefined}>
+          <ButtonLink to="/goals/new" block variant={planning ? 'secondary' : undefined}>
+            Add a goal
+          </ButtonLink>
+        </div>
       </div>
     );
   }
@@ -181,7 +192,8 @@ function ThisMonth({
         >
           {win.open && (
             <ButtonLink to="/goals/plan" block className={s.heroButton}>
-              Plan {monthName(win.month)}
+              {/* On the 1st the goals here have carried on already: there's nothing left to plan, only to change. */}
+              {win.month === month ? `See my ${monthName(month)} plan` : `Plan ${monthName(win.month)}`}
             </ButtonLink>
           )}
         </Hero>
@@ -199,7 +211,7 @@ function ThisMonth({
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
-      <WeeklyCard />
+      <WeeklyCard review={weekly} />
       {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}
       {left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
@@ -225,11 +237,7 @@ function MonthCard({ month }: { month: string }) {
 }
 
 /** G-WR: "Weekly review · Sunday". Open: start it (or see it, once saved). Closed: the week so far. */
-function WeeklyCard() {
-  const space = useSpace();
-  const auth = useAuth();
-  const wr = useWeeklyReview(space.id, auth.user?.id ?? null);
-  const r = wr.data;
+function WeeklyCard({ review: r }: { review: WeeklyReview | undefined }) {
   if (!r?.enabled) return null;
   const planned = r.goals.reduce((n, g) => n + g.planned, 0);
   const done = r.goals.reduce((n, g) => n + g.done, 0);

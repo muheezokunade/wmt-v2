@@ -137,14 +137,22 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     window.sessionStorage.clear();
   });
 
-  it('no connection: what it was last time on this device, and closed before launch on a new one', async () => {
+  // #27, 23 Dec: on a slow line every page said "Opens 30 December" for a second on launch night, with sign-ups open.
+  it('no answer yet, or no connection: nothing about dates, whatever it was last time on this device', async () => {
+    window.localStorage.setItem('wmt.join', 'closed');
+    let reply: (value: Response) => void = () => {};
+    ask.mockImplementationOnce(() => new Promise((done) => { reply = done; }));
+    const home = render(<Landing />);
+    expect(home.container.textContent).not.toMatch(/Opens|open on/);
+    expect(screen.getAllByRole('link', { name: /^Join WMT/ })).not.toHaveLength(0);
+    await act(async () => reply(Response.json(false)));
+    expect(home.container.textContent).toMatch(/Opens 30 Dec/);
+  });
+  it('no connection: the form opens, and the database has the last word', async () => {
     answer = 'offline';
-    const first = join();
-    expect(await screen.findByRole('heading', { level: 1, name: /Sign-ups open/ })).toBeTruthy();
-    first.unmount();
-    window.localStorage.setItem('wmt.join', 'open');
     join();
     expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+    expect(screen.queryByText(/30 December/)).toBeNull();
   });
   it('after the 30th it no longer names the day', () => {
     const after = Date.parse('2026-12-31T08:00:00Z');

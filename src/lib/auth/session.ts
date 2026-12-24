@@ -1,5 +1,6 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
 import { clearDraft, sendBeforeLeaving } from '../journalQueue';
+import { forgetGoalDrafts } from '../goalDrafts';
 import { doneLeaving, stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
@@ -17,11 +18,12 @@ export type AuthUser = { id: string; email: string | null };
 /**
  * - 'wait': this address asked for a code moments ago; `retryAfter` says how many seconds are left.
  * - 'email-capacity': the project's sign-in email allowance is used up for now (F-06: Supabase Auth's
- *   hourly budget, and Resend Free's daily one behind it). Google still works.
+ *   hourly budget). Google still works.
+ * - 'email-refused': the mail service took no more email (Resend Free's 100 a day), so no code was sent. Google works.
  * - 'rate-limited': too many requests from this connection.
  * - 'captcha': the Turnstile check (F-11) failed or couldn't load, so no code was asked for.
  */
-export type AuthFailure = 'wait' | 'email-capacity' | 'rate-limited' | 'bad-code' | 'captcha' | 'network' | 'unknown';
+export type AuthFailure = 'wait' | 'email-capacity' | 'email-refused' | 'rate-limited' | 'bad-code' | 'captcha' | 'network' | 'unknown';
 
 /** A sign-in failure the screens can word for members, without knowing about Supabase. */
 export class SignInError extends Error {
@@ -53,7 +55,12 @@ function toSignInError(error: SupabaseAuthError | Error): SignInError {
   if (code === 'otp_expired' || code === 'otp_disabled' || /token has expired|invalid/i.test(error.message)) {
     return new SignInError('bad-code', error.message);
   }
-  if (error.name === 'AuthRetryableFetchError' || /fetch|network/i.test(error.message)) {
+  // EMAIL-LIMIT: Auth's own words when the mail service refuses ("Error sending confirmation email", or "magic link").
+  // Auth undoes the whole request then, so nothing was sent.
+  if (/^error sending .*email/i.test(error.message)) return new SignInError('email-refused', error.message);
+  // supabase-js calls every 5xx a retryable fetch error too. With a status the server did answer, so it isn't the member's
+  // connection: saying "No connection" there was untrue, and hid that a 504 may still have sent the code (F-06).
+  if (!status && (error.name === 'AuthRetryableFetchError' || /fetch|network/i.test(error.message))) {
     return new SignInError('network', error.message);
   }
   return new SignInError('unknown', error.message);
@@ -141,7 +148,7 @@ export const LEAVE_MS = 5000;
  * when the phone says it's offline, otherwise after a few seconds.
  * SESS-01b: notifications stop on this device too, first, while the sign-in can still say so.
  * JOURNAL-OWNER: what they wrote and couldn't send gets one more try. On a shared phone ("Stay signed in" off) their
- * draft goes too.
+ * draft goes too. KEEP-GOAL: a goal they hadn't saved goes on any phone.
  */
 export async function signOut(): Promise<void> {
   const leaving = savedUserId();
@@ -158,6 +165,7 @@ export async function signOut(): Promise<void> {
     letSignInGo(false);
   }
   if (leaving && shared) clearDraft(leaving);
+  if (leaving) forgetGoalDrafts(leaving);
   setStaySignedIn(true);
 }
 
@@ -183,6 +191,7 @@ export async function signOutEverywhere(): Promise<void> {
     doneLeaving();
   }
   if (leaving && shared) clearDraft(leaving);
+  if (leaving) forgetGoalDrafts(leaving);
   setStaySignedIn(true);
 }
 

@@ -11,3 +11,9 @@ it('A-05: a checkout still opening, or a renewal being charged, is told apart fr
     await expect(startCheckout('space-1', fetcher)).rejects.toEqual(new CheckoutError(reason));
   }
 });
+
+it('MONEY-AFTER-STOPPING: an old tab, after cancelling, says there is nothing to pay rather than that Paystack failed', async () => {
+  const { startCheckout, CheckoutError } = await import('./membership');
+  const fetcher = vi.fn(async () => Response.json({ error: 'already_leaving' }, { status: 409 })) as unknown as typeof fetch;
+  await expect(startCheckout('space-1', fetcher)).rejects.toEqual(new CheckoutError('leaving'));
+});

@@ -33,6 +33,7 @@ async function add(title: string) {
 const isOff = (name: string) => screen.getByRole('button', { name }).hasAttribute('disabled');
 
 beforeEach(() => {
+  window.localStorage.clear(); // KEEP-GOAL: what one test typed isn't the next one's
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2027, 1, 10, 9, 0)); // Wed 10 Feb: the window is shut
   vi.mocked(goals.addGoalActions).mockResolvedValue(undefined);
@@ -158,7 +159,7 @@ describe('ADD-ACTION', () => {
   it('ADD-ACTION-UI-5: on the last day before noon there is no day left, so Add is off', async () => {
     vi.setSystemTime(new Date(2027, 1, 28, 9, 0));
     open();
-    expect(await screen.findByText('This goal is set for February. You can change it for March from noon Sun 28 Feb.')).toBeTruthy();
+    expect(await screen.findByText('This goal is set for February. You can change it for March from noon on Sun 28 Feb.')).toBeTruthy();
     expect(isOff('Add an action')).toBe(true);
   });
 

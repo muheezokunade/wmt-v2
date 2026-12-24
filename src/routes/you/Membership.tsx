@@ -1,8 +1,9 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
-import { useSpace } from '../../app/space';
+import { groupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   cancelMembership,
@@ -29,7 +30,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -41,8 +42,8 @@ import own from './Membership.module.css';
  * Membership (07 C19; PAY-02): what the member pays and until when, and Pay with Paystack Popup.
  * The membership starts only when Paystack's verified webhook reaches us (PAY-03): after Popup
  * says it's done we wait for the database, and closing Popup early changes nothing.
- * PAY-06: the next payment, and Cancel, which shows the early-exit charge (DEC-23) before the
- * member confirms; access runs to the end of the period. Change card is PAY-06 part 2.
+ * PAY-06: the next payment, and Cancel. Leaving is free (NO-EXIT-CHARGE, Muheez, 22 Dec): access runs to
+ * the end of the period, and what's been paid isn't refunded. Change card is PAY-06 part 2.
  */
 
 const MORE_TIME = 'Need a few more days? Ask, and the owner will decide.';
@@ -58,6 +59,7 @@ const FAILURE: Record<string, string> = {
   paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
   checkout_open: 'Your payment is already opening. Finish it in the Paystack window, or try again in two minutes. Nothing extra was charged.',
   renewal_pending: "Your card renewal is being charged right now, so there's nothing to pay here. Check back in a few minutes.",
+  leaving: "You've cancelled, so there's nothing to pay while you still have days left. Nothing was charged.",
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",
@@ -65,6 +67,8 @@ const FAILURE: Record<string, string> = {
 };
 
 /** PLANS-01: "a month", or "for 12 months". */
+/** Nothing paid yet. FREE-DAYS: active in the free days means the month after them is already paid. */
+const onTrial = (quote: ExitQuote) => quote.in_trial && quote.status !== 'active';
 const per = (plan: { months: number }) => (plan.months === 1 ? ' a month' : ` for ${plan.months} months`);
 
 export function Component() {
@@ -81,8 +85,12 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
 
   const m = membership.data;
+  const group = groupWord(space);
+  const refetch = membership.refetch;
   // Dec-46: owners and admins never get a trial or a membership fee.
   const exempt = space.role === 'owner' || space.role === 'admin';
+  // A group that charges nothing has no plan: say so, instead of a price that never comes.
+  const free = !exempt && Boolean(m) && !m!.plan && !m!.subscription;
   // PLANS-01: switched off (long_plans), this page is exactly as it was.
   const choices = usePlanChoices(space.id, userId).data;
   const plansOn = !exempt && Boolean(choices?.on) && (choices?.plans.length ?? 0) > 1;
@@ -99,13 +107,11 @@ export function Component() {
   const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
-  // PAY-06: cancel, with the early-exit charge shown first.
+  // PAY-06: cancel, saying first when access ends.
   const [quote, setQuote] = useState<ExitQuote | null>(null);
   const [cancelPhase, setCancelPhase] = useState<'idle' | 'loading' | 'asking' | 'cancelling' | 'done'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancellable = !exempt && Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
-  // PLANS-01: a 3, 6 or 12-month plan has no early-exit charge (Muheez, option B).
-  const longExit = Boolean(quote && !quote.in_trial && (quote.plan_months ?? 1) > 1);
 
   async function askToCancel() {
     setCancelError(null);
@@ -116,7 +122,7 @@ export function Component() {
       setQuote(q);
       setCancelPhase('asking');
     } catch {
-      setCancelError("We couldn't work out your early-exit charge just now. Check your connection and try again.");
+      setCancelError("We couldn't check when your access would end. Check your connection and try again.");
       setCancelPhase('idle');
     }
   }
@@ -126,7 +132,8 @@ export function Component() {
     setCancelError(null);
     setCancelPhase('cancelling');
     try {
-      const done = await cancelMembership(space.id, quote.amount_kobo);
+      // Always nothing: a database that would still charge refuses this, so nobody owes what they weren't shown.
+      const done = await cancelMembership(space.id, 0);
       setQuote(done);
       setCancelPhase('done');
       // Show it at once (no more payments), then read the database's copy.
@@ -136,12 +143,6 @@ export function Component() {
       void queryClient.invalidateQueries({ queryKey: membershipKey(space.id, userId) });
     } catch (e) {
       const reason = (e as { reason?: CancelFailure }).reason ?? 'other';
-      if (reason === 'quote_changed') {
-        // The day turned over while the screen was open: show the new charge.
-        void askToCancel();
-        setCancelError('Your early-exit charge has changed since this screen opened. Check the new amount before you confirm.');
-        return;
-      }
       setCancelError(
         reason === 'not_cancellable'
           ? 'Your last renewal is unpaid. Pay it, or speak to an admin, before you cancel.'
@@ -187,6 +188,8 @@ export function Component() {
     } catch (e) {
       setError(FAILURE[e instanceof CheckoutError ? e.reason : 'server'] ?? FAILURE.server!);
       setPhase('idle');
+      // Paid in another tab, perhaps: show the page as it now is.
+      void membership.refetch();
       return;
     }
     setPhase('paying');
@@ -194,12 +197,17 @@ export function Component() {
     try {
       outcome = await openPopup(access);
     } catch {
-      setError(FAILURE.popup!);
-      setPhase('idle');
-      return;
+      // Paystack's window also fails when this payment is already paid (another tab, or a transfer that has just landed).
+      if (!['applied', 'already'].includes(await verifyPayment(reference))) {
+        setError(FAILURE.popup!);
+        setPhase('idle');
+        return;
+      }
+      outcome = 'paid';
     }
     if (outcome === 'closed') {
       setPhase('closed');
+      void membership.refetch();
       return;
     }
     setPhase('confirming');
@@ -222,12 +230,29 @@ export function Component() {
     if (phase !== 'slow' || !pending.current) return;
     const { reference } = pending.current;
     const started = Date.now();
+    // Every 30 seconds, since a member can ask 20 times an hour.
     const timer = window.setInterval(() => {
       if (Date.now() - started > 10 * 60_000) { window.clearInterval(timer); return; }
-      void verifyPayment(reference).then(() => membership.refetch());
-    }, 10_000);
+      void verifyPayment(reference).then(() => refetch());
+    }, 30_000);
     return () => window.clearInterval(timer);
-  }, [phase, membership]);
+  }, [phase, refetch]);
+  // PAY-WRONG: a payment from before that hasn't arrived. Ask Paystack as the page opens, then look again every minute
+  // (and ask again every five), so a transfer shows here when it lands.
+  const waiting = canPay && (phase === 'idle' || phase === 'closed') ? m?.waiting ?? null : null;
+  const awaited = waiting?.reference;
+  useEffect(() => {
+    if (!awaited) return;
+    let looks = 0;
+    const look = async () => {
+      if (looks % 5 === 0) await verifyPayment(awaited);
+      looks += 1;
+      void refetch();
+    };
+    void look();
+    const timer = window.setInterval(() => void (looks < 60 ? look() : window.clearInterval(timer)), 60_000);
+    return () => window.clearInterval(timer);
+  }, [awaited, refetch]);
   useEffect(() => {
     const now = membership.data?.subscription;
     if (phase === 'slow' && now?.status === 'active' && now.current_period_end !== (pending.current?.before ?? null)) setPhase('done');
@@ -236,6 +261,9 @@ export function Component() {
   const sub = m?.subscription;
   const underNotice = sub?.status === 'trialing' && Boolean(sub.under_notice);
   const renews = !exempt && !underNotice && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
+  // PAY-WRONG: a card that has expired, or will have by the next payment, is said before it's refused.
+  const expires = m?.card ? cardExpiry(m.card, Math.max(Date.now(), Date.parse(sub?.next_charge_at ?? '') || 0)) : null;
+  const expiry = expires && { month: expires, gone: Boolean(cardExpiry(m!.card!, Date.now())) };
   const notice =
     phase === 'starting'
       ? 'Opening Paystack…'
@@ -246,10 +274,14 @@ export function Component() {
           : phase === 'done'
             ? `Payment received. ${sub?.current_period_end ? `You're paid up to ${paidUpTo(sub.current_period_end)}.` : ''}`
             : phase === 'closed'
-              ? "Payment not finished, so nothing has changed. Pay whenever you're ready."
+              // Not once it has landed: the page then says what they're paid up to.
+              ? canPay ? `Payment not finished. Pay whenever you’re ready. ${SENT_ALREADY}` : null
               : phase === 'slow'
                 ? "Paystack says it's paid. We're still waiting for its confirmation; this page shows it as soon as it arrives."
-                : null;
+                : waiting ? waitingLine(waiting.created_at, timeZone) : null;
+
+  // While a payment may be on its way, that is read before Pay, and Pay is the lighter button (Reviewer, 23 Dec).
+  const unsure = Boolean(notice) && canPay && Boolean(m?.plan && owed) && ['idle', 'closed', 'slow'].includes(phase);
 
   // Never "Not paid yet", "No card" or "No payments" when we couldn't read them.
   if (!exempt && notLoaded(membership)) {
@@ -268,21 +300,24 @@ export function Component() {
         <div className={s.heroBleed}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
-            label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
-            value={exempt ? <span className={s.heroWords}>You don’t pay for WMT.</span>
+            label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
+            value={exempt ? <span className={s.heroWords}>You don’t pay for {group}.</span>
+              : free ? <span className={s.heroWords}>{group} is free.</span>
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
             unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
             line={exempt ? 'Owners and admins of a group have no membership fee.'
+              : free ? 'There’s nothing to pay in this group.'
               : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
             sky
           >
-            {!choosing && canPay && m?.plan && owed && (
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+            {!choosing && canPay && m?.plan && owed && <>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
-            )}
+            </>}
           </Hero>
         </div>
 
@@ -294,21 +329,22 @@ export function Component() {
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
             {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
             <div className={own.terms} aria-live="polite">
-              {firstPaymentTerms(owed, sub ?? null).map((words) => <p key={words}>{words}</p>)}
+              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
-              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+              {unsure && <p className={own.unsure} role="status">{notice}</p>}
+              <Button block variant={unsure ? 'secondary' : 'primary'} disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
               {!isPaymentsConfigured && <p className={s.payOff}>{FAILURE.unavailable}</p>}
             </div>
           </section>
         )}
-        {!choosing && canPay && sub?.status === 'trialing' && owed && (
-          <div className={own.terms}>{firstPaymentTerms(owed, sub).map((words) => <p key={words}>{words}</p>)}</div>
+        {!choosing && canPay && (sub?.status === 'trialing' || m?.freeUntil) && owed && (
+          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
-        {notice && (
+        {notice && !unsure && (
           <p className={s.notice} role="status">
             {notice}
           </p>
@@ -342,14 +378,15 @@ export function Component() {
             onDecided={() => void membership.refetch()} />
         )}
 
-        <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
+        {!(free && !m?.card) && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
           {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
           <p className={s.help}>
             {m?.card?.last4
               ? `${cardName(m.card)}. ${
-                  renews ? sub?.status === 'trialing' ? 'Your membership renews on it after your first payment.' : (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
+                  renews && expiry ? `It ${expiry.gone ? 'expired' : 'expires'} in ${expiry.month}${expiry.gone ? '' : ', before your next payment'}, so a payment on it may not go through. Change it below.`
+                  : renews ? sub?.status === 'trialing' ? 'Your membership renews on it after your first payment.' : (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
                     : 'Your membership renews on it each month.') : "It won't be charged again."}`
               : m ? 'No card saved yet.' : '…'}
           </p>
@@ -364,9 +401,9 @@ export function Component() {
             </Button>
             {cardNotice && <p className={s.notice} role="status">{cardNotice}</p>}
           </>}
-        </section>
+        </section>}
 
-        <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
+        {!(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>
@@ -377,6 +414,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
+                      {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin will refund this one.</span>}
                     </summary>
                     <dl>
                       {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>
@@ -389,75 +427,51 @@ export function Component() {
           ) : (
             <p className={s.help}>{m ? 'No payments yet. Each one you make shows here, with what it paid for.' : '…'}</p>
           )}
-        </section>
+        </section>}
 
         {(cancellable || cancelPhase === 'done') && (
           <section className={`${s.section} ${look.card}`} aria-labelledby="cancel-h">
-            <h2 id="cancel-h">Cancel membership</h2>
+            <h2 id="cancel-h">{cancelPhase === 'asking' || cancelPhase === 'cancelling' ? 'Cancel your membership?' : 'Cancel membership'}</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged to your card.
-                {quote.amount_kobo > 0 &&
-                  ` An admin will contact you about the early-exit charge of ${naira(quote.amount_kobo)} and ${quote.voice_notes} buddy voice note${quote.voice_notes === 1 ? '' : 's'}.`}
+                Cancelled. Your access runs to {accessTo(quote.access_until, !onTrial(quote))}, and nothing more will be charged.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
-                <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
-                  <h3 id="exit-h" className={s.exitTitle}>
-                    {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
-                  </h3>
-                  {quote.in_trial ? (
-                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
-                  ) : longExit ? (
-                    // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
-                    <p className={s.help}>
-                      You&apos;re on a {quote.plan_months}-month plan, so there&apos;s no early-exit charge. Your access runs to{' '}
-                      {longDate(quote.access_until)}, and nothing more is charged. What you&apos;ve already paid isn&apos;t refunded.
-                    </p>
-                  ) : (
-                    <>
-                      <p className={s.help}>
-                        Leaving after your 10-day trial, before the end of your membership period, costs {naira(quote.fee_kobo)} for each day
-                        left in the period, plus a buddy voice note for each day.
-                      </p>
-                      <ul className={s.payments}>
-                        <li className={s.payment}>
-                          <span>Days left in your period</span>
-                          <span>{quote.days_remaining}</span>
-                        </li>
-                        <li className={s.payment}>
-                          <span>
-                            {naira(quote.fee_kobo)} × {quote.days_remaining}
-                          </span>
-                          <span>{naira(quote.amount_kobo)}</span>
-                        </li>
-                        <li className={s.payment}>
-                          <span>Buddy voice notes</span>
-                          <span>{quote.voice_notes}</span>
-                        </li>
-                      </ul>
-                      <p className={s.help}>
-                        Your access runs to {longDate(quote.access_until)}. No more membership payments are taken. An admin collects the
-                        early-exit charge.{plansOn ? ' What you have already paid is not refunded.' : ''}
-                      </p>
-                    </>
-                  )}
-                  <div className={s.exitActions}>
-                    <Button variant="secondary" disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
+                <div className={own.leave} role="group" aria-labelledby="cancel-h">
+                  {/* M-51, the board Muheez approved, without the charge he took away (22 Dec): what happens, a row each
+                      (private.exit_quote and cancel_membership), and two things to try first. */}
+                  <h3 id="exit-if" className={own.leaveTitle}>If you cancel</h3>
+                  <ul className={own.leaveRows} aria-labelledby="exit-if">
+                    <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
+                    <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
+                    {onTrial(quote)
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free trial"}</span></span></li>
+                      : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
+                  </ul>
+                  <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>
+                  <ul className={own.leaveRows} aria-labelledby="exit-before">
+                    <li><Link to="/you/grace/pause"><span><b>Request a pause</b><span>1 to 30 days off, once an admin approves it</span></span><Next /></Link></li>
+                    <li><Link to="/you/grace/comeback"><span><b>Comeback mode</b><span>Up to three actions, for three days</span></span><Next /></Link></li>
+                  </ul>
+                  <div className={own.leaveActions}>
+                    <Button block disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
                       Keep my membership
                     </Button>
-                    <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
-                      {cancelPhase === 'cancelling' ? 'Cancelling…' : quote.amount_kobo > 0 ? `Cancel and owe ${naira(quote.amount_kobo)}` : 'Cancel membership'}
-                    </HoldButton>
+                    <div>
+                      <HoldButton block variant="secondary" className={own.leaveNow} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
+                        {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
+                      </HoldButton>
+                    </div>
                   </div>
                 </div>
               )
             ) : (
               <>
-                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'Your early-exit charge is shown before you confirm. Nothing changes until you do.'}</p>
+                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'There’s no charge for leaving. Nothing changes until you confirm.'}</p>
                 {plansOn && <p className={s.help}>Leaving early isn&apos;t refunded: you keep access until the end of the period you&apos;ve paid for.</p>}
                 <Button variant="secondary" disabled={cancelPhase === 'loading'} onClick={() => void askToCancel()}>
-                  {cancelPhase === 'loading' ? 'Working it out…' : 'Cancel membership'}
+                  {cancelPhase === 'loading' ? 'Checking…' : 'Cancel membership'}
                 </Button>
               </>
             )}
@@ -470,6 +484,14 @@ export function Component() {
         )}
       </div>
     </>
+  );
+}
+
+function Next() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 5 7 7-7 7" />
+    </svg>
   );
 }
 

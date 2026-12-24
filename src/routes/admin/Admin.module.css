@@ -223,10 +223,24 @@
 /* M-59: what needs the admin, with the button that deals with it. */
 .need { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 20px; padding: 14px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
 .need p { margin: 0; font-weight: 600; color: var(--ink); }
-.place { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 16px; }
-.place label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+/* PLACE-TOGETHER: a row a person. The buttons under the list stay in view (data-foot, Sheet.module.css). */
+.pickForm { display: grid; gap: 6px; margin-bottom: 16px; }
+.pickForm > label { font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.pickForm > * + label { margin-top: 8px; }
+.pickForm + div + .cardActs { margin-top: 12px; }
+.pickList { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.pickHead { margin: 18px 0 -4px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.pickList li + li { border-top: 1px solid var(--line); }
+.pickList .check { min-height: 48px; padding: 6px 4px; }
+.pickList .check > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
+.pickList .check > :last-child, .pairRow > :last-child { margin-left: auto; flex: none; max-width: 45%; text-align: right; font-weight: 400; }
+.pairRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-weight: 600; }
+.pickFoot { display: grid; gap: 10px; }
+.pickFoot > p { margin: 0; }
 
 /* N-109: a family's two buttons, and the forms they open. */
+/* N-110: two or three families across, by the room the page's own column has. No container query: in some browsers it would hold a family's sheet inside the list. */
+.families { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 24px; align-items: start; }
 .cardActs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .form { display: grid; gap: 6px; }
 .form > label { margin-top: 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
@@ -237,6 +251,8 @@
 /* DEACTIVATE: the end of a member's panel, and what its sheets say. */
 .lastAction { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .lastAction > .muted { margin: 8px 0 0; }
+.hiddenSet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.hiddenSet p { margin: 0; flex: 1 1 180px; color: var(--ink); }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--ink); }
 .check input { width: 22px; height: 22px; accent-color: var(--ink); }
 

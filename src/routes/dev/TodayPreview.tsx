@@ -15,6 +15,7 @@ import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
+import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
@@ -105,7 +106,8 @@ function sample(): MyDay {
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90 },
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90,
+          must_left: params.has('familymust') ? 1 : null }, // FAMILY-MUST: ?familymust
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
         { user_id: 'u4', first_name: 'Zainab', me: false, buddy: false, pct: null },
@@ -172,8 +174,13 @@ export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     const first = closedAsMissed(sample());
-    const day = isNew() ? { ...first, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
+    const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
+    const day = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
+    // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
+    const two = new URLSearchParams(window.location.search).has('groups');
+    qc.setQueryData(mySpacesKey(USER.id), [SPACE, ...(two ? [{ id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }] : [])]);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
     // (?moved), none otherwise.
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
@@ -196,11 +203,13 @@ export function TodayPreview() {
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-    const note = (id: string, kind: string, title: string, h: number, read = false) => ({
-      id, kind, title, body: title, url: '/today', read_at: read ? ago(0) : null, send_after: ago(h),
+    const note = (id: string, kind: string, title: string, h: number, read = false, body = title, url = '/today') => ({
+      id, kind, title, body, url, read_at: read ? ago(0) : null, send_after: ago(h),
     });
     qc.setQueryData(['inbox', USER.id], [
-      note('n1', 'last_call', 'Your actions lock in 1 hour. 2 more for 80%.', 0.2),
+      // N-22: titles and bodies as the server writes them.
+      note('n0', 'deadline', 'Your reflection is due', 0.1, false, '5 minutes on yesterday. Due 9am.', '/today/item/dev-reflection'),
+      note('n1', 'last_call', 'One hour to the lock', 0.2, false, '2 more and today counts.'),
       note('n2', 'nudge', "You're at 40% today. One more action?", 1),
       note('n3', 'morning', 'Your plan for today: 4 actions.', 3, true),
       note('n4', 'morning', 'Your plan for today: 4 actions.', 26, true),
@@ -249,7 +258,9 @@ export function TodayPreview() {
     // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
     if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
+      // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
+      params.has('due') ? items.filter((i) => i.id === 'dev-reflection').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+        : params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).

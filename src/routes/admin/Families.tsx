@@ -52,6 +52,8 @@ export function Component() {
       await queryClient.invalidateQueries({ queryKey: ['my-family'] });
       return null;
     } catch (err) {
+      // Another admin was here first: show what they did, so the message's "what it says now" is true.
+      if (err instanceof Error && err.message.includes('pair_changed')) await queryClient.invalidateQueries({ queryKey: ['families-admin'] });
       return familyMessage(err);
     } finally {
       setBusy(false);
@@ -72,8 +74,7 @@ export function Component() {
         )}
         {/* M-59: what needs the admin comes before the forms. */}
         {data.data && (
-          <PlaceMembers members={unassigned} families={data.data.families} busy={busy} error={error}
-            onPlace={(familyId, userId) => run(() => addFamilyMember(familyId, userId))} />
+          <PlaceMembers spaceId={space.id} members={unassigned} families={data.data.families} />
         )}
         <label className={s.label} htmlFor="family-name">
           New family
@@ -95,9 +96,12 @@ export function Component() {
 
         {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
-        {(data.data?.families ?? []).map((family) => (
-          <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} attempt={attempt} />
-        ))}
+        {/* N-110: side by side when the column has room, instead of one card the width of a laptop. */}
+        <div className={s.families}>
+          {(data.data?.families ?? []).map((family) => (
+            <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} attempt={attempt} />
+          ))}
+        </div>
       </div>
     </>
   );
@@ -187,7 +191,7 @@ function FamilyCard({
       )}
       {sheet === 'pair' && (
         <PairSheet family={family} busy={busy} onClose={() => setSheet(null)}
-          onPair={(one, two, kind) => attempt(() => setBuddyPair(family.id, one, two, kind))} />
+          onPair={(one, two, kind, ends) => attempt(() => setBuddyPair(family.id, one, two, kind, ends))} />
       )}
     </section>
   );

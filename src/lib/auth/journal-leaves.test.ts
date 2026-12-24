@@ -9,6 +9,7 @@ vi.mock('../supabase', () => ({ supabase: () => ({ rpc, auth: { signOut: signOut
 vi.mock('../pushOff', () => ({ stopPushEverywhere: vi.fn(async () => vi.fn()), stopPushHere: vi.fn(), dropPushHere: vi.fn(), keepPushHere: vi.fn(), doneLeaving: vi.fn() }));
 const { signOut, signOutEverywhere } = await import('./session');
 const { loadDraft, pendingEntries, queueEntry, saveDraft } = await import('../journalQueue');
+const { goalDraftKey, keepGoalDraft, keptNewGoal } = await import('../goalDrafts');
 
 const DAY = '2027-03-10';
 function start(stay: boolean) {
@@ -55,4 +56,14 @@ it('signing out everywhere fails: nobody is signed out, so the draft stays', asy
   signOutOfSupabase.mockResolvedValue({ error: Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError', status: 0 }) });
   await expect(signOutEverywhere()).rejects.toThrow();
   expect(loadDraft('amina', DAY)?.reflection).toBe('Half written');
+});
+
+// KEEP-GOAL: a goal they hadn't saved goes when they sign out, on any phone; nobody else's does.
+it.each([['signOut', signOut], ['signOutEverywhere', signOutEverywhere]])('%s: their half-written goal goes, and only theirs', async (_, leave) => {
+  start(true);
+  const goal = { month: '2027-03-01', pillar: 'faith' as const, title: 'Half', why: '', target_value: 0, target_unit: '', actions: [] };
+  for (const who of ['amina', 'maryam']) keepGoalDraft(goalDraftKey(who, 's', 'new'), goal);
+  await leave();
+  expect(keptNewGoal(goalDraftKey('amina', 's', 'new'), goal.month)).toBeNull();
+  expect(keptNewGoal(goalDraftKey('maryam', 's', 'new'), goal.month)?.title).toBe('Half');
 });

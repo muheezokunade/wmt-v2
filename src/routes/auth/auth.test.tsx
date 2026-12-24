@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -116,6 +117,23 @@ describe('sign in (07 C20)', () => {
     renderApp('/signin/code', { auth: signedOut });
     await user.type(await screen.findByLabelText('8-digit code'), '00000000');
     expect((await screen.findByRole('alert')).textContent).toMatch(/wrong or has expired/);
+    // The same code can't work again: a new one is the way on.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  // #27, 23 Dec: with a dropped line the screen said "try again" and had nothing to tap.
+  it('a dropped line: Try again sends the same code, not another email', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.verifyCode).mockRejectedValueOnce(new auth.SignInError('network', 'Failed to fetch'));
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.type(await screen.findByLabelText('8-digit code'), '12345678');
+    expect((await screen.findByRole('alert')).textContent).toBe('No connection. Check your internet and try again.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(auth.verifyCode).toHaveBeenCalledTimes(2);
+    expect(auth.verifyCode).toHaveBeenLastCalledWith('amina@example.test', '12345678', true);
+    expect(auth.sendCode).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('waits a minute before sending the code again', async () => {
@@ -342,17 +360,72 @@ describe('SESS-01: signed in until they sign out', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
+  it('Reconnecting asks again every 10 seconds while in view: the first answer lost, the second one opens it', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const wmt = vi.fn(async () => new Response(''));
+    vi.stubGlobal('fetch', wmt);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const view = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    window.sessionStorage.clear();
+    try {
+      renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
+      await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(wmt).not.toHaveBeenCalled();
+      view.mockReturnValue('visible');
+      wmt.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(wmt).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      // Back on this screen, as when the sign-in service is still down: not again within the minute, and then again.
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reload).toHaveBeenCalledTimes(2);
+    } finally { window.sessionStorage.clear(); vi.useRealTimers(); view.mockRestore(); vi.unstubAllGlobals(); }
+  });
+
+  // M-01: opened with no connection, the app stayed a blank page.
+  it('opened with no connection, says so within a second, and goes on by itself without a reload', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    authStorage.setItem('wmt-auth', JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1, user: { id: TEST_USER.id } }));
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onlineManager.setOnline(false);
+    try {
+      const view = renderApp('/goals', { spaces: null });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' }, { timeout: 2500 })).toBeTruthy();
+      offline.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event('online')); });
+      await new Promise((later) => setTimeout(later, 1700));
+      expect(reload).not.toHaveBeenCalled();
+      act(() => { view.queryClient.setQueryData(spaces.mySpacesKey(TEST_USER.id), [TEST_SPACE]); });
+      expect(await screen.findByRole('navigation', { name: 'Main' }, { timeout: 4000 })).toBeTruthy();
+    } finally { onlineManager.setOnline(true); vi.unstubAllGlobals(); }
+  });
+
   it('tries again once a connection has held, not each time it flickers', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
+    const wmt = vi.fn(async () => new Response(''));
+    vi.stubGlobal('fetch', wmt);
     renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
     await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+    // Her own tap with no line stays here and says so, instead of ending on the browser's error page.
+    wmt.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('No connection. Check your internet and try again.');
+    expect(reload).not.toHaveBeenCalled();
     vi.useFakeTimers();
     try {
       for (let i = 0; i < 3; i += 1) { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(500); window.dispatchEvent(new Event('offline')); vi.advanceTimersByTime(5000); }
       expect(reload).not.toHaveBeenCalled();
       window.dispatchEvent(new Event('online'));
-      vi.advanceTimersByTime(2000);
+      await vi.advanceTimersByTimeAsync(2000);
       expect(reload).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });

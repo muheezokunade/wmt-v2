@@ -124,6 +124,15 @@ export async function open(browser, {
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);
+    // Every picture on the page loaded and decoded, as the fonts are. A certificate's picture was sometimes taken while
+    // its frame was still empty (Safari part 2, certificate-long, #770 and #788). At most 5 seconds; a broken one counts.
+    // A lazy one still below the screen may never load, so it isn't waited for.
+    await page.evaluate(() => Promise.race([
+      Promise.all([...document.images].filter((img) => img.complete || img.loading !== 'lazy' || img.getBoundingClientRect().top < innerHeight).map((img) => (img.complete
+        ? img.decode().catch(() => undefined)
+        : new Promise((done) => { img.addEventListener('load', () => img.decode().catch(() => undefined).then(done), { once: true }); img.addEventListener('error', done, { once: true }); })))),
+      new Promise((done) => setTimeout(done, 5000)),
+    ]));
   }
   // A preview lives at another address than its screen, so give it the sky that screen's own address has.
   if (sky && origin === origins.on) await page.evaluate((name) => { document.documentElement.dataset.lookSky = name; }, sky);
@@ -178,7 +187,8 @@ export async function painted(page, shown) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const colour = canvas.getContext('2d', { willReadFrequently: true });
-    const covers = document.querySelector('#root dialog[open], #root [role="dialog"]');
+    // A sheet is drawn in a portal on document.body since SHEET-PORTAL (Sunday), so look for it anywhere, not only in #root.
+    const covers = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter((d) => d.checkVisibility()).pop();
     const walker = document.createTreeWalker(covers ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
     const out = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -213,7 +223,7 @@ export async function painted(page, shown) {
   });
   // Put in the page and painted before the picture: WebKit can otherwise still show some of the text.
   const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(null))); }));
-  const hide = await page.addStyleTag({ content: '#root * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; transition: none !important; }' });
+  const hide = await page.addStyleTag({ content: 'body * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; transition: none !important; }' });
   await frames();
   const image = await page.screenshot({ animations: 'disabled' });
   await hide.evaluate((el) => el.remove());
@@ -272,7 +282,9 @@ export const blind = (read, main = 0) => (read === 0 || read < main / 2 ? [`coul
  */
 export async function legible(page) {
   const texts = await page.evaluate(() => {
-    const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
+    // An open sheet is on document.body (SHEET-PORTAL): read it, as painted() does.
+    const covers = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter((d) => d.checkVisibility()).pop();
+    const walker = document.createTreeWalker(covers ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
     const out = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
