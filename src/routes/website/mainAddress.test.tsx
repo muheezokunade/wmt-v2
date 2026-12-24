@@ -64,6 +64,13 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
+  it('a link shared in WhatsApp has a title and a picture, at the address links already shared use', () => {
+    const html = readFileSync('index.html', 'utf8');
+    expect(html).toContain('<meta property="og:title" content="We Move Tomorrow" />');
+    expect(html).toContain('<meta property="og:image" content="https://wemovetomorrow.com/og-image.png" />');
+    expect(readFileSync('public/og-image.png').subarray(1, 4).toString()).toBe('PNG');
+  });
+
   it('the old public pages have moved for search engines too, and the sitemap lists only pages that open there', () => {
     const redirects = readFileSync('public/_redirects', 'utf8');
     for (const line of [/^\/resources\s+\/how-it-works\s+301$/m, /^\/muslim-accountability-community\s+\/about\s+301$/m]) expect(redirects).toMatch(line);
