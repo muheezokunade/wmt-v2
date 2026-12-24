@@ -3,6 +3,12 @@
 -- very steps production runs. All of each step first (so a pair forms once both buddies have
 -- moved), then the next step. Each call is its own statement and transaction; output is hidden.
 \o /dev/null
+-- On the 1st: someone already in v2 gets their own last month's goals carried over now, as the app does within the hour. After
+-- the move, only their own may be in the new month (own-v2-days.sql).
+select private.carry_goals(sp.id, u.id, ((:'cutover')::date - interval '1 month')::date, (:'cutover')::date, (:'cutover')::date)
+  from scope_old s join auth.users u on lower(u.email) = lower(s.email) join public.spaces sp on sp.slug = 'wmt'
+ where extract(day from (:'cutover')::date) = 1
+   and not exists (select 1 from migration.id_map im where im.old_table = 'users' and im.old_id = s.id::text);
 select format('select migration.run(%L)', email) from scope_old order by email \gexec
 \o
 \ir own-v2-days.sql

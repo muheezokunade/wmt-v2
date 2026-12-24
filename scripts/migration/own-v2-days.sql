@@ -31,10 +31,10 @@ begin
          and not exists (select 1 from public.tasks t where t.goal_id = g.id)
       returning g.id)
     delete from migration.id_map im using gone where im.old_table = 'goals' and im.new_id = gone.id;
-    -- They have planned these months themselves, so December's old goals aren't carried into them.
+    -- These months hold their own goals (set, or already carried from their own December), so no old goal is carried in.
     insert into private.month_plans (space_id, user_id, month, planned_at)
     select distinct g.space_id, g.owner_id, g.month, now() from public.goals g
-     where g.owner_id = p.uid and g.month >= date_trunc('month', v_from)::date and g.kept_from is null and g.dropped_from is null
+     where g.owner_id = p.uid and g.month >= date_trunc('month', v_from)::date and g.dropped_from is null
        and not exists (select 1 from migration.id_map x where x.old_table = 'goals' and x.new_id = g.id)
     on conflict (space_id, user_id, month) do update set planned_at = coalesce(private.month_plans.planned_at, excluded.planned_at);
   end loop;

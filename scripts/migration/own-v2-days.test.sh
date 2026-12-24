@@ -3,6 +3,8 @@
 # made-up people, then takes it all back. Never a real database.
 #   N joined v2 as a newcomer on 30 Dec with their old account's email, planned January there, and is on free days.
 #   F is moved for the first time. Their January is the old app's, as before.
+#   D joined on 30 Dec and set a goal for December only. The app had carried it into January by midnight.
+#   E is the same, but the app hadn't got to it yet.
 #   A joined too and ticked a prayer, but set no goal in v2: their old goals still come, and their free days end the same way.
 # TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bash scripts/migration/own-v2-days.test.sh
 set -euo pipefail
@@ -13,7 +15,7 @@ begin;
 select set_config('wmt.test_now', '2026-12-31 23:25+00', true) \gset ignored_
 create temp table who (k text, uid uuid, old uuid, email text);
 insert into who select k, ('7a000000-0000-4000-8000-0000000000' || k || '1')::uuid, ('7a000000-0000-4000-8000-0000000000' || k || '2')::uuid,
-                       'own-days-' || k || '@example.test' from unnest(array['a', 'c', 'f']) k;   -- c is N
+                       'own-days-' || k || '@example.test' from unnest(array['a', 'c', 'd', 'e', 'f']) k;   -- c is N
 insert into auth.users (id, email) select uid, email from who;
 insert into public.profiles (id) select uid from who on conflict do nothing;
 insert into public.memberships (space_id, user_id, role) select s.id, uid, 'member' from who, public.spaces s where s.slug = 'wmt'
@@ -24,6 +26,13 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
     from who, public.spaces s where s.slug = 'wmt' and k = 'c';
 insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, effective_from, created_at)
   select space_id, owner_id, id, 'My own action', 'daily', 'evening', '2027-01-01', now() - interval '1 day' from public.goals where id = '7a000000-0000-4000-8000-0000000000e1';
+-- D's own December goal, and its January copy, made by the app's own carry-over.
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit, position, created_at)
+  select ('7a000000-0000-4000-8000-0000000000e' || case k when 'd' then 2 else 3 end)::uuid, s.id, uid, '2026-12-01', 'faith', 'My December', 2, 'days', 0, now() - interval '1 day'
+    from who, public.spaces s where s.slug = 'wmt' and k in ('d', 'e');
+insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, effective_from, effective_to, created_at)
+  select space_id, owner_id, id, 'My December action', 'daily', 'evening', '2026-12-30', '2026-12-31', now() - interval '1 day' from public.goals where title = 'My December' and owner_id in (select uid from who);
+select private.carry_goals(s.id, uid, '2026-12-01', '2027-01-01', '2027-01-01') as carried from who, public.spaces s where s.slug = 'wmt' and k = 'd' \gset ignored_
 insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at)
   select s.id, uid, (select id from public.member_plans p where p.space_id = s.id order by p.id limit 1), 'trialing', '2027-01-09 09:00+00'
     from who, public.spaces s where s.slug = 'wmt' and k in ('a', 'c');
@@ -65,6 +74,11 @@ select 'F fee|' || pg_temp.fee('f');
 select 'A does|' || pg_temp.has('a');
 select 'A ticks kept|' || count(*) from public.task_days d join who on who.uid = d.owner_id where k = 'a' and d.day = '2026-12-31' and d.done;
 select 'A fee|' || pg_temp.fee('a');
+select 'D does|' || pg_temp.has('d');
+select 'December into January for D|' || private.carry_goals((select id from public.spaces where slug = 'wmt'), uid, '2026-12-01', '2027-01-01', '2027-01-01') from who where k = 'd';
+select 'D goals|' || pg_temp.goals('d');
+select 'E does|' || pg_temp.has('e');
+select 'E goals|' || pg_temp.goals('e');
 select 'December into January for N|' || private.carry_goals((select id from public.spaces where slug = 'wmt'), uid, '2026-12-01', '2027-01-01', '2027-01-01') from who where k = 'c';
 
 -- The next day F adds an action of their own, and the move is run again: F's moved actions stay.
@@ -89,6 +103,11 @@ t 'A does' 'Old: gym, Old: read'
 t 'A ticks kept' '1'
 t 'A fee' 'active until 2027-02-01'
 t 'December into January for N' '0'
+t 'D does' 'My December action'
+t 'December into January for D' '0'
+t 'D goals' 'My December'
+t 'E does' 'My December action'
+t 'E goals' 'My December'
 t 'N does, again' 'My own action'
 t 'N fee, again' 'active until 2027-02-01'
 t 'F does, again' "F's new action, Old: gym, Old: read"
