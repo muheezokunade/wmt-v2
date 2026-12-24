@@ -11,6 +11,7 @@ import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, s
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import { formatTimeIn } from '../../lib/time';
+import { NO_CONNECTION } from '../../lib/wentWrong';
 import s from './MissItem.module.css';
 
 /**
@@ -40,6 +41,16 @@ const UPLOAD_FAILED: Record<string, string> = {
   network: 'No connection. Your recording is still here; try again.',
   paused: 'Uploads are paused for a little while. Your recording is still here; try again later.',
 };
+
+/** A voice note that wasn't sent. The recording is still on the phone whatever went wrong, so the words say so. */
+function voiceFailed(err: unknown): string {
+  const known = err instanceof FileError ? UPLOAD_FAILED[err.reason] : undefined;
+  if (known) return known;
+  const said = missMessage(err);
+  if (said === NO_CONNECTION) return UPLOAD_FAILED.network ?? said;
+  if (said === 'Something went wrong on our side. Please try again.') return 'Something went wrong on our side. Your recording is still here; try again.';
+  return said;
+}
 
 /** The recording messages, for a donation's photo or PDF. */
 const PROOF_UPLOAD_FAILED: Record<string, string> = {
@@ -73,6 +84,8 @@ export function Component() {
   const profile = useProfile(auth.user?.id ?? null);
   const item = useMissItem(id);
   const [error, setError] = useState<string | null>(null);
+  // The error under "Or pay with coins" is only ever the coins' own: a voice note that failed says so at the recorder.
+  const [coinsFailed, setCoinsFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
   const [asking, setAsking] = useState(false);
@@ -121,7 +134,8 @@ export function Component() {
       const file = await uploadFile({ spaceId: it.space_id, kind: it.kind === 'buddy_note' ? 'buddy_note' : 'reflection_note', blob: recording.blob, seconds: recording.seconds, visibility: 'space' });
       await submitMissItem(it.id, file.id);
     } catch (err) {
-      setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
+      setError(voiceFailed(err));
+      setCoinsFailed(false);
       throw err;
     }
     await done();
@@ -131,6 +145,7 @@ export function Component() {
     if (!proof) return;
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       const blob = await shrinkImage(proof);
       const file = await uploadFile({ spaceId: it.space_id, kind: 'donation_proof', blob });
@@ -145,6 +160,7 @@ export function Component() {
   async function onWhatsapp() {
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       await submitMissItemWhatsapp(it.id);
       setAsking(false);
@@ -160,12 +176,14 @@ export function Component() {
   async function onBail() {
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       await bailOutMissItem(it.id);
       setSpending(false);
       await done();
     } catch (err) {
       setError(missMessage(err));
+      setCoinsFailed(true);
       setBusy(false);
     }
   }
@@ -293,7 +311,7 @@ export function Component() {
             <Button variant="secondary" block disabled={busy || short} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>
-            {error && !asking && !spending && it.kind !== 'donation' && (
+            {error && coinsFailed && !asking && !spending && it.kind !== 'donation' && (
               <p className={s.error} role="alert">
                 {error}
               </p>

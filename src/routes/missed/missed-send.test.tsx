@@ -94,6 +94,20 @@ describe('D-05: sending a voice note', () => {
     await user.click(screen.getByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
+
+  // TRUE-WORDS (Reviewer, #830, 24 Dec): a fault on our side keeps the recording too, and says so, once, at the recorder.
+  it('a fault on our side says the recording is kept, and only at the recorder, not under the coins', async () => {
+    const user = userEvent.setup();
+    open(item());
+    vi.mocked(uploadFile).mockRejectedValueOnce(new FileError('server'));
+    await user.click(await screen.findByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(['Something went wrong on our side. Your recording is still here; try again.']));
+    expect(screen.getByRole('heading', { name: 'Or pay with coins' })).toBeTruthy();
+    vi.mocked(submitMissItem).mockRejectedValueOnce(new Error('upstream timed out'));
+    await user.click(screen.getByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side. Your recording is still here; try again.');
+  });
 });
 
 describe('D-05c: "I sent it on WhatsApp"', () => {
