@@ -391,6 +391,9 @@ describe('action amounts (Dec-41)', () => {
     expect(screen.getAllByText('Whole numbers only')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     expect(goals.saveGoal).not.toHaveBeenCalled();
+    // SMALL-FOUR 11: Save says what the target's field says, not "Give it a target you can count…".
+    expect(screen.getByRole('alert').textContent).toContain('Whole numbers only');
+    expect(screen.getByRole('alert').textContent).not.toContain('Give it a target you can count');
     await user.clear(tick);
     await user.tab();
     expect(tick.value).toBe('1'); // left empty, a tick counts as 1

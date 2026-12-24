@@ -122,6 +122,8 @@ export function Component() {
   // N-13: only an action the member opened takes the cursor, not the first one as the screen opens.
   const [tapped, setTapped] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  // SMALL-FOUR 11: the target as typed, so Save can say what its field says.
+  const targetTyped = useRef('');
   // The action a problem is about, opened and marked.
   const [badAction, setBadAction] = useState<number | null>(null);
   // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
@@ -227,7 +229,12 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
-  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : draftProblems(d));
+  // SMALL-FOUR 11: a target typed as 1.5 counts as none, so Save would say "Give it a target you can count…" while the field
+  // says "Whole numbers only". Save says what the field says (and the target line too if the unit is missing as well).
+  const TARGET_LINE = 'Give it a target you can count, like 150 prayers on time.';
+  const sayTarget = (list: string[], d: GoalDraft) => (!/\.\d/.test(targetTyped.current) || !list.includes(TARGET_LINE) ? list
+    : list.flatMap((p) => (p !== TARGET_LINE ? [p] : d.target_unit.trim() ? ['Whole numbers only'] : ['Whole numbers only', p])));
+  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : sayTarget(draftProblems(d), d));
   const update = (patch: Partial<GoalDraft>) => {
     changed.current = true;
     const next = { ...draft, ...patch };
@@ -443,6 +450,7 @@ export function Component() {
             placeholder="0"
             top={TARGET_TOP}
             value={draft.target_value}
+            onTyped={(text) => { targetTyped.current = text; }}
             onChange={(value) => update({ target_value: value })}
           />
           <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
@@ -645,8 +653,9 @@ function afterPaint(run: () => void) {
  * BIG-NUMBERS: a number of what they count. What's typed stays as it was typed, with its thousands marked, and a line under
  * the field says when it can't be used. `value` is 0 while there's none, or it isn't a whole number.
  */
-function NumberField({ id, top, value, onChange, className, empty = 0, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
+function NumberField({ id, top, value, onChange, onTyped, className, empty = 0, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
   id: string; top: number; value: number; onChange: (value: number) => void; /** What an empty field goes back to when it's left. */ empty?: number;
+  /** What's in the box as typed (before onChange), for a Save that should say what the field says. */ onTyped?: (text: string) => void;
 }) {
   const [typed, setTyped] = useState('');
   // Changed from outside (the two buttons, Start again), the number wins over what was typed before.
@@ -662,6 +671,7 @@ function NumberField({ id, top, value, onChange, className, empty = 0, ...props 
           const kept = text.replace(/[^\d.,]/g, '');
           // Only at the end: rewriting the middle of a number would move where they're typing.
           setTyped(selectionStart === text.length ? grouped(kept) : kept);
+          onTyped?.(kept);
           onChange(wholeNumber(kept));
         }}
         onBlur={() => {
