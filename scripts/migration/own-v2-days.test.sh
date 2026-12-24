@@ -61,6 +61,8 @@ create function pg_temp.has(p text) returns text language sql as $$
 create function pg_temp.goals(p text) returns text language sql as $$
   select coalesce((select string_agg(g.title, ', ' order by g.title) from public.goals g join who on who.uid = g.owner_id
     where who.k = p and g.month = '2027-01-01' and g.dropped_from is null), 'none') $$;
+create function pg_temp.off(p text) returns text language sql as $$
+  select coalesce((select string_agg(l.day || ' ' || l.given, ', ' order by l.day) from public.leave_days l where l.user_id = (select uid from who where k = p) and l.status = 'booked'), 'none') $$;
 create function pg_temp.fee(p text) returns text language sql as $$
   select coalesce((select string_agg(s.status || ' until ' || to_char(coalesce(s.current_period_end, s.trial_ends_at) at time zone 'Africa/Lagos', 'YYYY-MM-DD'), ', ')
     from public.subscriptions s join who on who.uid = s.user_id where who.k = p), 'none') $$;
@@ -69,6 +71,7 @@ create function pg_temp.fee(p text) returns text language sql as $$
 select 'N does|' || pg_temp.has('c');
 select 'N goals|' || pg_temp.goals('c');
 select 'N fee|' || pg_temp.fee('c');
+select k || ' day off|' || pg_temp.off(k) from who where k in ('a', 'c', 'd', 'f') order by k;
 select 'F does|' || pg_temp.has('f');
 select 'F fee|' || pg_temp.fee('f');
 select 'A does|' || pg_temp.has('a');
@@ -88,6 +91,8 @@ insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, 
 \ir move-steps.sql
 select 'N does, again|' || pg_temp.has('c');
 select 'N fee, again|' || pg_temp.fee('c');
+select 'F day off, again|' || pg_temp.off('f');
+select 'N day off, again|' || pg_temp.off('c');
 select 'F does, again|' || pg_temp.has('f');
 rollback;
 SQL
@@ -97,6 +102,11 @@ t() { local got; got=$(sed -n "s/^$1|//p" <<<"$out"); if [ "$got" = "$2" ]; then
 t 'N does' 'My own action'
 t 'N goals' 'My own January'
 t 'N fee' 'active until 2027-02-01'
+# DAY-1-JAN: the 1st is a day off for people who first hear about v2 that morning, not for those who had planned here.
+t 'f day off' '2027-01-01 move'
+t 'a day off' '2027-01-01 move'
+t 'c day off' 'none'
+t 'd day off' 'none'
 t 'F does' 'Old: gym, Old: read'
 t 'F fee' 'active until 2027-02-01'
 t 'A does' 'Old: gym, Old: read'
@@ -110,5 +120,7 @@ t 'E does' 'My December action'
 t 'E goals' 'My December'
 t 'N does, again' 'My own action'
 t 'N fee, again' 'active until 2027-02-01'
+t 'F day off, again' '2027-01-01 move'
+t 'N day off, again' 'none'
 t 'F does, again' "F's new action, Old: gym, Old: read"
 exit $fail

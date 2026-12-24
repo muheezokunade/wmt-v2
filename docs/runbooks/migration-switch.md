@@ -102,7 +102,7 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
 
 **The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
 
-**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
+**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until. Whoever it moves gets 1 January off, as the 30th was for everyone else, unless they had already set goals of their own in v2 (DAY-1-JAN).
 
 From a terminal, `move.sql` takes the same values:
 ```bash
