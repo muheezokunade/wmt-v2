@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { oggOpusToWebm } from '../../../src/lib/opus/container';
-import { LINK_SECONDS, handle, type Env, type Storage } from './handler';
+import { LINK_SECONDS, MAX_BYTES, handle, type Env, type Storage } from './handler';
 
 const env: Env = {
   SUPABASE_URL: 'https://db.example.test',
@@ -456,6 +456,32 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     const response = await handle(uploadRequest('member', { body, seconds: '30', type: 'audio/mp4' }), env, storage());
     expect(response.status).toBe(201);
     expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(30);
+  });
+
+  // TEN-MINUTES (Reviewer, #830, 24 Dec): an iPhone records MP4 and may not keep to the bitrate asked for. A full 10:00 at 64 kbit/s
+  // (about 4.8 MB) goes through every limit, and so does one at the 128 kbit/s an iPhone may choose (9.6 MB). Its file can run a
+  // fraction past the app's 10:00 (the last buffer, the container): up to a second over is 10 minutes, not refused.
+  it('a 10-minute iPhone note at 64 or 128 kbit/s is taken, even when its file runs a fraction past 10:00', async () => {
+    const iphone = (seconds: number, kbps: number) => {
+      const header = new Uint8Array([0, 0, 0, 0x0c, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+      const moov = new Uint8Array(8 + 8 + 100);
+      const v = new DataView(moov.buffer);
+      v.setUint32(0, moov.length); moov.set([0x6d, 0x6f, 0x6f, 0x76], 4);
+      v.setUint32(8, 108); moov.set([0x6d, 0x76, 0x68, 0x64], 12); v.setUint32(16 + 12, 1000); v.setUint32(16 + 16, Math.round(seconds * 1000));
+      const body = new Uint8Array(Math.round((600 * kbps * 1000) / 8));
+      body.set(header); body.set(moov, header.length);
+      return body;
+    };
+    const cases: Array<[number, number]> = [[600, 64], [600.4, 64], [600.9, 64], [600.3, 128]];
+    for (const [i, [seconds, kbps]] of cases.entries()) {
+      const body = iphone(seconds, kbps);
+      expect(body.byteLength).toBeLessThanOrEqual(MAX_BYTES);
+      const response = await handle(uploadRequest('member', { body, seconds: '600', type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(201);
+      expect(JSON.parse(String(created()[i]![1]?.body)).p_seconds).toBe(600);
+    }
+    // More than a second over is still too long.
+    expect((await handle(uploadRequest('member', { body: iphone(602, 64), seconds: '600', type: 'audio/mp4' }), env, storage())).status).toBe(400);
   });
 
   it('removes the record if the bytes don\'t store', async () => {
