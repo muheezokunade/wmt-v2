@@ -176,7 +176,7 @@ Claude 4 posts "ready" on #830 with what each row showed, or the row that isn't.
 ### 07:30: open
 
 1. Muheez signs in: **Admin → Open or close sign-ups → Open sign-ups**, then confirms (it asks for the second sign-in step).
-2. Only if he can't: **Go live** (production) → step `oneoff`, script `sign-ups-open.sql`. The run's last line says `the_join_page_says_open: true`.
+2. Only if Muheez can't: **Go live** (production) → step `oneoff`, script `sign-ups-open.sql`. The run's last line says `the_join_page_says_open: true`.
 3. A Join page left open turns into the form within 20 seconds. Claude 4 checks `/join/2027` signed out: "Save your place" and the form; the home page says "Join WMT".
 
 ### One made-up sign-up, start to finish
