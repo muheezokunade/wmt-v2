@@ -11,6 +11,7 @@ import { profileKey, type Profile } from '../../lib/you';
  * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data
  * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
  * QA-1f: /dev/welcome/6?none, no family yet (what happens next starts with "Within 24 hours").
+ * SMALL-FOUR 6: /dev/welcome/4?goals-loading, step 4 while the goals she has are on their way.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -25,7 +26,10 @@ export function WelcomePreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: null } satisfies Onboarding);
-    qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
+    // ?goals-loading: step 4 on another phone while the goals she has are still on their way (SMALL-FOUR 6).
+    if (!new URLSearchParams(window.location.search).has('goals-loading')) {
+      qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
+    }
     qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
     qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());
     // ?ask: she hasn't agreed yet, so /dev/welcome/6 asks first (the "I agree, my family can see my day" button).
