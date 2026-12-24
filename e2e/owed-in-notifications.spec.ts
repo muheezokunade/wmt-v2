@@ -31,3 +31,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(violations).toEqual([]);
   });
 }
+
+test('the words of "Did you genuinely sleep off?" can all be read when it opens from Notifications', async ({ page }) => {
+  await page.goto('/dev/today/notifications?due&slept');
+  await page.getByRole('region', { name: 'To do' }).getByRole('button', { name: 'I slept off' }).click();
+  const words = page.getByRole('dialog', { name: 'Did you genuinely sleep off?' }).getByText('Allaah is witness to what you say.').locator('..');
+  await expect(words).toBeVisible();
+  expect(await words.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+});
