@@ -72,7 +72,7 @@ export function YouPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
-    qc.setQueryData(leaderboardKey(USER.id), false); // LEADERBOARD: her name shows
+    qc.setQueryData(leaderboardKey(USER.id), new URLSearchParams(window.location.search).has('name-off')); // LEADERBOARD: her name shows; ?name-off: shown as "A member"
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
     qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: (params.get('whatsapp') || 'off') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') || 'off' });
