@@ -207,13 +207,13 @@ function CloseDay({ userId }: { userId: string | null }) {
           <h2 className={s.h2} id="mood-h">
             How was today?
           </h2>
-          <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
+          <div className={s.moodBox}><div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
             {MOODS.map((m) => (
               <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
                 {m.label}
               </button>
             ))}
-          </div>
+          </div></div>
         </div>
 
         <div className={s.lookCard}>

@@ -93,6 +93,16 @@
   .action { gap: 4px; padding-inline: 2px; }
   .saveAction { width: 44px; }
 }
+/* Save never sits alone on a second row: a little tighter on the narrowest phones, and two and two where larger text needs two rows. */
+.actionsBox { container-type: inline-size; }
+@container (max-width: 359px) {
+  .action { gap: 2px; padding-inline: 0; }
+}
+@container (max-width: 21.3rem) {
+  .actions { display: grid; grid-template-columns: repeat(2, auto); }
+  .action { justify-self: start; }
+  .action:nth-child(even) { justify-self: end; }
+}
 .action svg { width: 20px; height: 20px; flex: none; }
 .action[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
 @media (forced-colors: active) { .action[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }

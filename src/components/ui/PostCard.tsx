@@ -186,7 +186,7 @@ export function PostCard(p: PostCardProps) {
           )}
         </div>
       )}
-      <div className={s.actions}>
+      <div className={s.actionsBox}><div className={s.actions}>
         <button type="button" className={s.action} aria-pressed={p.reacted} onClick={p.onReact}>
           <ActionIcon d={REACTION_PATHS[k.icon]} filled={p.reacted && k.icon !== 'check'} />
           <span>{p.reacted ? k.done : k.verb}</span>
@@ -208,7 +208,7 @@ export function PostCard(p: PostCardProps) {
             <ActionIcon d={SAVE_PATH} filled={Boolean(p.saved)} />
           </button>
         )}
-      </div>
+      </div></div>
       {p.topReply && <Comment {...p.topReply} />}
     </article>
   );

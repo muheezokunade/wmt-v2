@@ -236,7 +236,7 @@ article.block p { margin: 0; }
 /* COMMUNITY-MOCKUP-ZOOM: one column that can shrink below its content. At 200% text the start box's one-line prompt
    otherwise sets the column's minimum, and the posts run past the screen. */
 .feed { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.start { padding: 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
+.start { container-type: inline-size; padding: 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
 .tabbed { padding-top: 18px; }
 /* The newest announcement. */
 .pinned { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 8px 12px 14px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); color: var(--ink); text-decoration: none; }
@@ -251,6 +251,10 @@ article.block p { margin: 0; }
 .walls { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .wall { min-width: var(--tap); min-height: var(--tap); padding: 0 13px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
 .wall[aria-pressed='true'] { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
+/* None of these alone on a second row: a little tighter on narrow phones, and even rows where larger text needs two. */
+.wallsBox { container-type: inline-size; }
+@container (max-width: 21rem) { .walls { gap: 6px; } .wall { padding-inline: 10px; } }
+@container (max-width: 19rem) { .walls { display: grid; grid-template-columns: repeat(3, auto); } }
 .wall:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (forced-colors: active) { .wall[aria-pressed='true'] { outline: 3px solid Highlight; } }
 .wallTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; }
@@ -277,6 +281,8 @@ article.block p { margin: 0; }
   border: 0; border-radius: var(--radius-pill, 999px); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
 }
 .quickButton svg { width: 18px; height: 18px; }
+@container (max-width: 19.5rem) { .quick { gap: 6px; } .quickButton { gap: 4px; padding-inline: 6px; } }
+@container (max-width: 17.6rem) { .quick { display: grid; grid-template-columns: repeat(2, auto); } }
 .quickButton:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .quick_rant { background: var(--look-tag-rant-bg, var(--tint-money)); color: var(--look-tag-rant-fg, var(--label-money)); }
 .quick_dua { background: var(--look-tag-dua-bg, var(--tint-quran)); color: var(--look-tag-dua-fg, var(--label-quran)); }
