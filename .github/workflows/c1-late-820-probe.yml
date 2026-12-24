@@ -4,30 +4,35 @@ on:
     branches: [c1-late-820-probe]
 permissions:
   contents: read
-env:
-  PROJECT_REF: local
-  E2E_EMAIL: qa-e2e@example.test
-  SIGNUP_TAG: local
-  PREVIEW_URL: http://127.0.0.1:8788
+  actions: read
 jobs:
-  probe:
+  read:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        what: ['--shard=2/3', '--project=820 e2e/late-files.iphone.spec.ts --repeat-each=6']
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/e2e-local-stack
-      - run: VITE_LOOKS=true npm run build
       - run: |
-          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > wrangler.log 2>&1 &
-          for i in $(seq 1 60); do if curl -fsS -o /dev/null "$PREVIEW_URL/"; then exit 0; fi; sleep 2; done; exit 1
-      - run: npx playwright test ${{ matrix.what }} --reporter=list
-      - if: always()
-        run: |
-          for f in $(find test-results -path "*late-files*" -name "error-context.md"); do echo "=== $f"; head -c 6000 "$f"; done
-          echo "=== wrangler"; grep -v " 200 \| 304 " wrangler.log | sort | uniq -c | sort -rn | head -30
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17719245467/zip > a.zip; mkdir a; unzip -q a.zip -d a
+          for d in $(find a -type d -name "late-files*820*"); do
+            echo "=== $d"; ls -la "$d"
+            for f in $(find "$d" -name "error-context*.md"); do echo "--- $f"; head -c 5000 "$f"; done
+            [ -f "$d/trace.zip" ] || continue
+            mkdir -p t; rm -rf t/*; unzip -q -o "$d/trace.zip" -d t; ls t | head -40
+            node -e '
+              const fs=require("fs");
+              for (const f of fs.readdirSync("t").filter((x)=>x.endsWith(".trace"))) {
+                const L=fs.readFileSync("t/"+f,"utf8").split("\n").filter(Boolean).map((l)=>JSON.parse(l)); const open={}; let t0;
+                console.log("--- steps in",f);
+                for (const e of L) {
+                  if (e.type==="before") { t0??=e.startTime; open[e.callId]=e; }
+                  if (e.type==="after") { const b=open[e.callId]; if(b){ console.log(Math.round(b.startTime-t0),"+",Math.round(e.endTime-b.startTime),(b.title||b.apiName||b.class+"."+b.method),JSON.stringify(b.params||{}).slice(0,150),e.error?"ERROR "+JSON.stringify(e.error).slice(0,300):""); delete open[e.callId]; } }
+                  if (e.type==="console" && e.messageType==="error") console.log("   console",(e.text||"").slice(0,200));
+                }
+                for (const b of Object.values(open)) console.log("NEVER ENDED",Math.round(b.startTime-t0),(b.title||b.apiName||b.class+"."+b.method),JSON.stringify(b.params||{}).slice(0,200));
+              }
+              for (const f of fs.readdirSync("t").filter((x)=>x.endsWith(".network"))) {
+                const L=fs.readFileSync("t/"+f,"utf8").split("\n").filter(Boolean).map((l)=>JSON.parse(l).snapshot).filter(Boolean);
+                console.log("--- network in",f,L.length); for (const s of L) if (!s.response||s.response.status<200||s.response.status>=400||s.time>3000||s.time<0) console.log("  ",s.response&&s.response.status,Math.round(s.time),s.request.url.slice(0,140),s.response&&s.response._failureText||"");
+              }'
+          done
