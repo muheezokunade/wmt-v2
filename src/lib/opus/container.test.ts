@@ -67,6 +67,14 @@ describe('Ogg Opus to WebM (F-07 voice size)', () => {
     expect(opusPacketSamples(new Uint8Array([(31 << 3) | 3, 3]))).toBe(2880); // 3 frames of 20 ms
   });
 
+  it('joins a note carried on after a call: two recordings end to end, one file with both lengths and one header', () => {
+    const part = (n: number) => concat(page([opusHead(312)]), page([opusTags]), page(Array.from({ length: n }, () => frame(60))));
+    const { webm, seconds } = oggOpusToWebm(concat(part(200), part(100)));
+    expect(seconds).toBeCloseTo(6, 1); // 4 s and 2 s
+    expect(new TextDecoder('latin1').decode(webm).split('OpusHead')).toHaveLength(2);
+    expect(new TextDecoder('latin1').decode(webm)).not.toContain('OpusTags');
+  });
+
   it('writes a WebM Opus file with the right duration and the audio unchanged', () => {
     const frames = Array.from({ length: 500 }, (_, i) => frame(55 + (i % 7))); // 10 s of 20 ms frames
     const ogg = concat(page([opusHead(312)]), page([opusTags]), page(frames.slice(0, 250)), page(frames.slice(250)));

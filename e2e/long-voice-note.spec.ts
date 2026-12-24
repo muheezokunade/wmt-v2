@@ -7,9 +7,10 @@ test.use({
   launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
 });
 test.skip(({ browserName }) => browserName !== 'chromium', 'No stand-in microphone');
+test.beforeEach(() => { test.skip(test.info().project.name !== '390', 'the same at every width'); });
 
 type Held = Window & { held: { sound?: AudioContext; mic?: MediaStream; note?: Blob; asked: number } };
-async function open(page: Page) {
+async function open(page: Page, at = '/dev/looks/missed/note') {
   await page.addInitScript(() => {
     const held: Held['held'] = { asked: 0 };
     (window as unknown as Held).held = held;
@@ -21,7 +22,7 @@ async function open(page: Page) {
     const url = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (what: Blob | MediaSource) => { if (what instanceof Blob && what.type.startsWith('audio')) held.note = what; return url(what); };
   });
-  await page.goto('/dev/looks/missed/note');
+  await page.goto(at);
 }
 const timer = async (page: Page) => {
   const [m, s] = (await page.getByRole('timer').innerText()).split(':').map(Number);
@@ -108,6 +109,41 @@ test('a finished note that was never sent is there to play and send; Redo throws
   await page.getByRole('button', { name: 'Redo' }).click();
   await page.waitForTimeout(300);
   await page.reload();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeEnabled();
+  await expect(page.getByRole('timer')).toHaveText('0:00');
+});
+
+test("a phone that uses its own recorder: the call pauses it, and a closed tab doesn't lose it", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'WebAssembly', { value: undefined }); });
+  await open(page);
+  await record(page, 3);
+  await page.evaluate(() => (window as unknown as Held).held.sound!.suspend());
+  await expect(paused(page)).toBeVisible();
+  const at = await timer(page);
+  await page.waitForTimeout(2000);
+  expect(await timer(page)).toBe(at);
+  await carryOn(page).click();
+  await expect.poll(() => timer(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(at + 2);
+  await page.reload();
+  // It can't be added to, but it's there to hear.
+  await expect(page.getByText(/^This is your note from before/)).toBeVisible();
+  expect(await timer(page)).toBeGreaterThanOrEqual(at);
+  expect(await sound(page)).toBeGreaterThan(at - 1.2);
+});
+
+test('a voice rant that was attached and never posted is there when they record again', async ({ page }) => {
+  await open(page, '/dev/community/new?kind=rant');
+  await page.getByRole('button', { name: 'Record a voice rant' }).click();
+  await expect(page.getByText('Up to 10:00')).toBeVisible();
+  await record(page, 3);
+  await finish(page);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Voice rant attached.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Record a voice rant' }).click();
+  await expect(page.getByText(/^This is your note from before/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel recording' }).click();
+  await page.getByRole('button', { name: 'Record a voice rant' }).click();
   await expect(page.getByRole('button', { name: 'Start recording' })).toBeEnabled();
   await expect(page.getByRole('timer')).toHaveText('0:00');
 });

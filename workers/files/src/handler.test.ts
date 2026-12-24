@@ -139,7 +139,7 @@ describe('upload', () => {
 
   it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
     const r2 = storage();
-    expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
+    expect((await handle(uploadRequest('member', { seconds: '601' }), env, r2)).status).toBe(400);
     expect((await handle(uploadRequest('member', { body: withHeader(WEBM, 10 * 1024 * 1024 + 1) }), env, r2)).status).toBe(413);
     expect((await handle(uploadRequest('member', { type: 'text/html' }), env, r2)).status).toBe(415);
     expect((await handle(uploadRequest('member', { type: 'image/png' }), env, r2)).status).toBe(415);
@@ -425,6 +425,14 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     const ogg = await handle(uploadRequest('member', { body: oggOpus(20), seconds: '300', type: 'audio/ogg' }), env, storage());
     expect(ogg.status).toBe(201);
     expect(JSON.parse(String(created()[1]![1]?.body)).p_seconds).toBe(20);
+  });
+
+  it('takes a full 10 minutes (Muheez, 24 Dec), and nothing longer', async () => {
+    const full = oggOpusToWebm(oggOpus(600)).webm;
+    expect((await handle(uploadRequest('member', { body: full, seconds: '600' }), env, storage())).status).toBe(201);
+    expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(600);
+    const longer = oggOpusToWebm(oggOpus(605)).webm;
+    expect((await handle(uploadRequest('member', { body: longer, seconds: '600' }), env, storage())).status).toBe(400);
   });
 
   it('keeps the app\'s clock when the file is a little shorter: a full 5:00 note measured at 299.4 s still counts', async () => {

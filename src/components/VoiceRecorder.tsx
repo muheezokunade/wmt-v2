@@ -43,6 +43,8 @@ type VoiceRecorderProps = {
   audience?: string;
   /** Keeps the note on this phone under this name until it's sent: whose it is and what it's for. */
   keepAs?: string;
+  /** `onSend` only attaches it (a rant): the screen lets it go itself, once it's posted. */
+  keepOnSend?: boolean;
   sendError?: string | null;
   /**
    * Bug 4: tells the screen whether a note is being recorded, and the recorded note not yet sent,
@@ -64,7 +66,7 @@ const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
  * TEN-MINUTES (#830, 24 Dec): a call pauses it and they carry on in the same note, the screen stays on, and with
  * `keepAs` a note that wasn't sent is here when they come back.
  */
-export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, sendError, onState }: VoiceRecorderProps) {
+export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
@@ -127,14 +129,14 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
       setPhase('sending');
       try {
         await onSend(note);
-        if (keepAs) void forgetNote(keepAs);
+        if (keepAs && !keepOnSend) void forgetNote(keepAs);
         setFromBefore(false);
         setPhase('recorded');
       } catch {
         setPhase('recorded');
       }
     },
-    [onSend, keepAs],
+    [onSend, keepAs, keepOnSend],
   );
 
   const finished = useCallback(
