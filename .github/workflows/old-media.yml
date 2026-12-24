@@ -1,0 +1,107 @@
+name: Old posts' photos and voice notes
+
+# OLD-MEDIA (#830, 24 Dec): the files on moved members' old posts (scripts/migration/old-media.mjs, docs/runbooks/old-media.md).
+#
+#   Pull request -> the whole script on made-up posts, with a local database and stand-ins for the old app and the store.
+#   Run workflow -> production, by the Reviewer, from main only:
+#                     counts   how many there are. Opens no old file, writes nothing.
+#                     look     opens every old file and checks it, in memory. Writes nothing. Needs Muheez's yes.
+#                     copy     copies them, then checks every one. Needs Muheez's yes.
+#                     check    the check alone.
+# Only counts reach the log, which is public. No file is saved on the runner or kept as an artifact.
+#
+# Needs (production environment), for look and copy: vars.OLD_APP_URL, secrets.OLD_APP_ANON_KEY, secrets.OLD_MEDIA_EMAIL and
+# secrets.OLD_MEDIA_PASSWORD (one ordinary account of the old app, made for this and removed after). The rest is there already.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/old-media.yml'
+      - 'scripts/migration/old-media*'
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "counts first. look and copy open members' files: only with Muheez's yes on #830"
+        type: choice
+        options: [counts, look, copy, check]
+        default: counts
+      confirm:
+        description: 'For look and copy: type "yes" to confirm Muheez said yes on #830'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: old-media-${{ github.event_name == 'workflow_dispatch' && 'production' || github.ref }}
+  cancel-in-progress: false
+
+env:
+  PRODUCTION_REF: hnrqxljywcecfucvtyrh
+
+jobs:
+  made-up:
+    name: On made-up posts (local)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Counts, a look, a copy that stops half way, the rest, and the check
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node --test scripts/migration/old-media.node-check.mjs
+
+  production:
+    name: Production
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      STEP: ${{ inputs.step }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirmed, and this is the production project
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if { [ "$STEP" = look ] || [ "$STEP" = copy ]; } && [ "$CONFIRM" != yes ]; then
+            echo '::error::This opens members'"'"' files. Type "yes" in confirm, after Muheez says yes on #830.'; exit 1
+          fi
+          [ "$PROJECT_REF" = "$PRODUCTION_REF" ] || { echo "::error::This isn't the production project."; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Database address (masked)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Old posts' files
+        env:
+          OLD_APP_URL: ${{ vars.OLD_APP_URL }}
+          OLD_APP_ANON_KEY: ${{ secrets.OLD_APP_ANON_KEY }}
+          OLD_MEDIA_EMAIL: ${{ secrets.OLD_MEDIA_EMAIL }}
+          OLD_MEDIA_PASSWORD: ${{ secrets.OLD_MEDIA_PASSWORD }}
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: wmt-v2-files
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/migration/old-media.mjs "--$STEP"

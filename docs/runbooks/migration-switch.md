@@ -32,7 +32,7 @@ For the staging Qur’an reader smoke check, open a page in Al-Fatihah or Al-Baq
    ```
    Each step is safe to run again: a second run moves nothing new (`migration.id_map`).
 6. **Compare**: run the compare part of `scripts/migration/run-and-compare.sql` (from "Totals, old app vs v2") against production. It must match the last dry run.
-7. **Media** (Dec-49, Dec-53): copy the old files into production files, read-only from the old app. For each file, ask the database where it goes, then upload the bytes to that key:
+7. **Media** (Dec-49, Dec-53). **For old posts, follow [old-media.md](old-media.md): it does this by itself.** What's below is how it works, and the journal's part, which has no script. Copy the old files into production files, read-only from the old app. For each file, ask the database where it goes, then upload the bytes to that key:
    - journal images: `migration.attach_journal_image(old_entry, path, mime, bytes)` (the old app has none today);
    - the journal voice note: `migration.attach_journal_voice(old_entry, path, mime, bytes)`;
    - each rant's voice note, or else its first image: `migration.attach_rant_file(old_rant, path, mime, bytes)`. A v2 post holds one file, so a rant's further images are listed in `migration.issues` (`rant_extra_image`) for an admin.
