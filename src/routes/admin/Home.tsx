@@ -29,8 +29,8 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
         {/* EMAIL-LIMIT: codes come out of about DAILY_EMAILS emails a day. After that a newcomer can only use Google. */}
         {who.admin && codes >= CODES_WARN && (
           <p className={s.codes} role="status">
-            <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about {DAILY_EMAILS}
-            emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
+            <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about{' '}
+            {DAILY_EMAILS} emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
           </p>
         )}
         {who.admin && (
