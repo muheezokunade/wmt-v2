@@ -3,7 +3,7 @@
 # made-up people, then takes it all back. Never a real database.
 #   N joined v2 as a newcomer on 30 Dec with their old account's email, planned January there, and is on free days.
 #   F is moved for the first time. Their January is the old app's, as before.
-#   A joined too and ticked a prayer, but set no goal in v2: their old goals still come.
+#   A joined too and ticked a prayer, but set no goal in v2: their old goals still come, and their free days end the same way.
 # TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bash scripts/migration/own-v2-days.test.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -59,10 +59,12 @@ create function pg_temp.fee(p text) returns text language sql as $$
 \ir move-steps.sql
 select 'N does|' || pg_temp.has('c');
 select 'N goals|' || pg_temp.goals('c');
+select 'N fee|' || pg_temp.fee('c');
 select 'F does|' || pg_temp.has('f');
 select 'F fee|' || pg_temp.fee('f');
 select 'A does|' || pg_temp.has('a');
 select 'A ticks kept|' || count(*) from public.task_days d join who on who.uid = d.owner_id where k = 'a' and d.day = '2026-12-31' and d.done;
+select 'A fee|' || pg_temp.fee('a');
 select 'December into January for N|' || private.carry_goals((select id from public.spaces where slug = 'wmt'), uid, '2026-12-01', '2027-01-01', '2027-01-01') from who where k = 'c';
 
 -- The next day F adds an action of their own, and the move is run again: F's moved actions stay.
@@ -71,6 +73,7 @@ insert into public.tasks (space_id, owner_id, goal_id, title, schedule, anchor, 
     from public.goals g join who on who.uid = g.owner_id where k = 'f' and g.month = '2027-01-01' order by g.title limit 1;
 \ir move-steps.sql
 select 'N does, again|' || pg_temp.has('c');
+select 'N fee, again|' || pg_temp.fee('c');
 select 'F does, again|' || pg_temp.has('f');
 rollback;
 SQL
@@ -79,11 +82,14 @@ fail=0
 t() { local got; got=$(sed -n "s/^$1|//p" <<<"$out"); if [ "$got" = "$2" ]; then echo "ok - $1: $2"; else echo "not ok - $1: got '$got', want '$2'"; fail=1; fi; }
 t 'N does' 'My own action'
 t 'N goals' 'My own January'
+t 'N fee' 'active until 2027-02-01'
 t 'F does' 'Old: gym, Old: read'
 t 'F fee' 'active until 2027-02-01'
 t 'A does' 'Old: gym, Old: read'
 t 'A ticks kept' '1'
+t 'A fee' 'active until 2027-02-01'
 t 'December into January for N' '0'
 t 'N does, again' 'My own action'
+t 'N fee, again' 'active until 2027-02-01'
 t 'F does, again' "F's new action, Old: gym, Old: read"
 exit $fail
