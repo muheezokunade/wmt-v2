@@ -5,8 +5,6 @@ import { supabase } from './supabase';
 type Person = { id: string; first_name: string | null };
 export type MissedDay = {
   day: string;
-  done: number;
-  total: number;
   pct: number;
   /** Something was overdue at the lock, so ticking was blocked. */
   blocked: boolean;
@@ -49,8 +47,8 @@ export const shortDay = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 /** Why the day closed as missed, in the order the close checks (close_member_day). */
-export function whyMissed(d: Pick<MissedDay, 'blocked' | 'must_missed' | 'done' | 'total' | 'pct'>): string {
-  const score = d.total ? `${d.done} of ${d.total} done · ${d.pct}%` : 'No actions that day';
+export function whyMissed(d: Pick<MissedDay, 'blocked' | 'must_missed' | 'pct'>): string {
+  const score = `${d.pct}% done`;
   if (d.blocked) return `${score} · ticking was blocked by something overdue`;
   if (d.must_missed) return `${score} · a MUST action was left`;
   return score;
