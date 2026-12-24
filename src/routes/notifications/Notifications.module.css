@@ -4,7 +4,8 @@
 .owed { margin-top: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 4px; background: var(--tint-money, var(--chip)); }
 .owedText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; overflow-wrap: anywhere; }
 .owedActions { display: flex; flex-wrap: wrap; gap: 10px; }
-.owedActions > * { flex: 1 1 0; white-space: nowrap; }
+/* The buttons only: "I slept off" opens its sheet in here too, and the sheet's words ran off the side on one line. */
+.owedActions > :is(a, button) { flex: 1 1 0; white-space: nowrap; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .owed { background: var(--look-alert); box-shadow: inset 0 0 0 1px var(--look-alert-border); border-radius: var(--look-card-radius); }
 .list { margin: 0; padding: 0; list-style: none; }
 .row {
@@ -23,5 +24,13 @@
 .time { flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .dot, .noDot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); }
 .dot { background: var(--accent); } /* finding 28: red means missed or due; unread is accent */
+/* At very large text the time goes under the words, and all of them show. */
+.list { container-type: inline-size; }
+@container (max-width: 15em) {
+  .row { flex-wrap: wrap; row-gap: 2px; }
+  .text { flex-basis: calc(100% - 100px); overflow: visible; overflow-wrap: anywhere; }
+  .sub { display: block; }
+  .time { order: 1; flex-basis: 100%; padding-inline-start: 52px; }
+}
 .note { margin: 24px 0 0; font-size: 0.875rem; line-height: 1.3125rem; color: var(--ink-muted); }
 .note a { color: var(--ink); font-weight: 600; }

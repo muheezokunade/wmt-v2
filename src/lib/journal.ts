@@ -11,7 +11,7 @@ import { taskWhen } from './today';
  */
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOODS: Array<{ value: Mood; label: string }> = [
-  { value: 1, label: 'Rough' },
+  { value: 1, label: 'Hard' },
   { value: 2, label: 'Low' },
   { value: 3, label: 'Okay' },
   { value: 4, label: 'Good' },

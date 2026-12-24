@@ -431,6 +431,9 @@ select set_config('request.jwt.claims', json_build_object('sub','$A','role','aut
 select public.cancel_membership('$sp', $(run -c "begin; select set_config('wmt.test_now','2027-03-20 10:00+00',true) is null; select (private.exit_quote('$sp', '$A') ->> 'amount_kobo'); commit;" | grep -v '^t$' | tail -1)); commit;
 SQL
   local ex; ex=$(run -c "select id from public.membership_exits where space_id='$sp'")
+  # Leaving is free since 20270222280000, so a new exit has no charge. An admin still settles a charge from before,
+  # so give this one the old ₦5,000 and race that.
+  run >/dev/null -c "update public.membership_exits set amount_kobo = 500000 where id = '$ex'"
   two_at_once pf "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$D" "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$O" '2027-03-20 11:00+00'
   if [ -n "$ex" ] && [ $one_rc -eq 0 ] && grep -q exit_unavailable <<<"$two_out" && [ "$(run -c "select count(*) from public.audit_log where target_id='$ex' and action='membership.exit_fee_settled'")" = 1 ]; then
     ok "F18-P lock: one exit charge settled by two admins at once: settled once, the second refused, audited once"

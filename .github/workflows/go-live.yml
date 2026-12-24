@@ -19,6 +19,9 @@ name: Go live (production)
 #                  else). Inside this runner: export the old app (read-only), load it, create the accounts
 #                  (no email sent), move one member at a time, compare. No email address leaves the runner
 #                  or reaches the log: counts only. docs/runbooks/migration-switch.md.
+#   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
+#                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
+#                  accounts, then the real one, all or nothing. Before 29 December.
 #
 # LOG-PRIVACY (23 Dec): these logs are public. psql runs through scripts/go-live/private-log.sh, which shows an error's
 # code and place only and encrypts the rest to the Reviewer.
@@ -29,7 +32,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, buddies, oneoff]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -44,23 +47,31 @@ on:
         required: false
         default: ""
       apply:
-        description: "buddies only: make the pairs (leave off for the dry run, which changes nothing)"
+        description: "buddies, returning: do it (leave off for the dry run, which changes nothing)"
         type: boolean
         default: false
       families:
-        description: "move only: old families, comma-separated (empty: everyone)"
+        description: "move only: old families, comma-separated. Empty: everyone who hasn't moved, with the three dates"
         required: false
-        default: "Falah, Himmah, Sabr"
+        default: ""
+      again:
+        description: "move only: run families that have already moved again (it copies the old app's streaks over theirs)"
+        type: boolean
+        default: false
       cutover:
         description: "move only: the cutover date, YYYY-MM-DD (the day these members stop using the old app)"
         required: false
         default: ""
       moved_before:
-        description: "move only, needed when families is empty: leave out members moved before this date (YYYY-MM-DD), i.e. the beta families"
+        description: "move only, needed when families is empty: leave out members moved before this date (YYYY-MM-DD). With families named: leaves out anyone of theirs who came over before it"
         required: false
         default: ""
       running_on:
         description: "move only, needed when families is empty: only members whose old-app membership still runs after this date (YYYY-MM-DD)"
+        required: false
+        default: ""
+      refs:
+        description: "returning only: how many, a colon, then md5(old user id) of each, comma-separated (12:ab…,cd…)"
         required: false
         default: ""
 
@@ -110,7 +121,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'buddies' || inputs.step == 'oneoff'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'buddies' || inputs.step == 'oneoff'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -308,6 +319,7 @@ jobs:
           CUTOVER: ${{ inputs.cutover }}
           MOVED_BEFORE: ${{ inputs.moved_before }}
           RUNNING_ON: ${{ inputs.running_on }}
+          AGAIN: ${{ inputs.again }}
         run: |
           if [ -z "$OLD_APP_DB_URL" ]; then
             echo "::error::OLD_APP_DB_URL (the old app's read-only role, as in the staging environment) is missing from the production environment."; exit 1
@@ -330,6 +342,11 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
           echo "::endgroup::"
+          # A family that has already moved is refused before anything of theirs changes (24 Dec).
+          if [[ "$FAMILIES" =~ [A-Za-z] ]]; then
+            already=$(bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -X -qAt -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -f moved-already.sql)
+            bash "$GITHUB_WORKSPACE/scripts/migration/check-moved.sh" "$already" "$AGAIN"
+          fi
           echo "::group::2. Accounts for these members (no email sent; counts only)"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -v step=emails -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
@@ -339,7 +356,42 @@ jobs:
           echo "::group::3. The move, one member at a time"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v step=move -v cutover="$CUTOVER" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -f move.sql
           echo "::endgroup::"
+          # moved_before here too: only this run's members are compared. The families who moved before have lived in v2
+          # since, and what they earned before their first prayer tick there would count as a mistake (24 Dec).
           echo "::group::4. Compare with the old app (counts only)"
-          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -v families="$FAMILIES" -v moved_before="$MOVED_BEFORE" -v running_on="$RUNNING_ON" -v compare_only=true -f run-and-compare.sql
           echo "::endgroup::"
           echo "::notice::Moved ${FAMILIES:-everyone}. Next: the media copy, then admins pair the unpaired (Admin → Members → No buddy)."
+
+      # ---- returning -------------------------------------------------------------------------
+      - name: Move the members who come back in January
+        if: inputs.step == 'returning'
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          APPLY: ${{ inputs.apply && 'yes' || 'no' }}
+        run: |
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL is missing from the production environment."; exit 1; fi
+          # From the event file, so the list isn't printed with the step's settings.
+          refs=$(jq -r '.inputs.refs // ""' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
+          if ! [[ "$refs" =~ ^([0-9]{1,3}):([0-9a-f]{32}(,[0-9a-f]{32})*)$ ]]; then echo "::error::refs must be a count, a colon, then md5 values with commas."; exit 1; fi
+          cutover=$(TZ=Africa/Lagos date +%F)
+          args=(-v "expect=${BASH_REMATCH[1]}" -v "ids=${BASH_REMATCH[2]}" -v "cutover=$cutover")
+          work=$(mktemp -d); chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
+          cd "$work"
+          echo "1. Export the old app (read-only), load it, and check the list"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=emails -f returning.sql
+          echo "The list is right: ${BASH_REMATCH[1]} old accounts."
+          echo "2. The practice run: all of it, every check, then undone"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -f returning.sql
+          if [ "$APPLY" != "yes" ]; then echo "::notice::Dry run: no account made and nobody moved."; exit 0; fi
+          echo "3. Accounts (no email sent; counts only)"
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
+            node create-accounts.mjs users_to_move.csv --confirm
+          rm -f ./*.csv
+          echo "4. The real one"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
+          echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."

@@ -37,7 +37,7 @@ jobs:
           out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
                 -f supabase/tests/database/ap08_pending_claim.test.sql 2>&1); rc=$?
           echo "$out"
-          [ $rc -eq 0 ] && grep -qx '1\.\.12' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.15' <<<"$out" && ! grep -q '^not ok' <<<"$out"
       - name: AP-08 two overlapping sessions (local database only)
         run: |
           set +e -uo pipefail
