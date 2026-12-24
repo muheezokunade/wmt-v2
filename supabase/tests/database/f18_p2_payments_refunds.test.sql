@@ -60,7 +60,7 @@ select throws_ok($$ select public.admin_mark_membership_paid('f1892000-0000-4000
   '42501', 'owner_required', 'F18-P2 auth: a member can''t record a manual payment');
 reset role;
 select pg_temp.as_user('d1');
-select is(pg_temp.visible_payments(), 3, 'F18-P2 auth: an admin sees the Space''s payments');
+select is(pg_temp.visible_payments(), 0, 'F18-P2 auth: an admin doesn''t see the Space''s payments (OWNER-ONLY, 800000)');
 select throws_ok($$ select public.admin_mark_membership_paid('f1892000-0000-4000-8000-000000000001', 'f1892000-0000-4000-8000-0000000000a1', 'f18-cash-0001') $$,
   '42501', 'owner_required', 'F18-P2 auth: only the owner records a manual payment (not an admin)');
 reset role;
@@ -87,10 +87,10 @@ select is(public.record_payment_dispute('nope-not-a-reference', 'lost'), 'unknow
 
 -- ---- An admin refund (C's March): requested, the provider's updates, then the processed event.
 create temp table f18_p2_req as
-  select public.reserve_admin_refund('f1892000-0000-4000-8000-000000000001', (pg_temp.pay('c1')).id, 'f1892000-0000-4000-8000-0000000000d1', 'F18 synthetic: member asked') j;
+  select public.reserve_admin_refund('f1892000-0000-4000-8000-000000000001', (pg_temp.pay('c1')).id, 'f1892000-0000-4000-8000-0000000000e1', 'F18 synthetic: member asked') j;
 select is((select status from public.refunds where request_reference = (select j ->> 'request' from f18_p2_req)), 'pending',
   'F18-P2 admin refund: the request is reserved as pending');
-select is((public.reserve_admin_refund('f1892000-0000-4000-8000-000000000001', (pg_temp.pay('c1')).id, 'f1892000-0000-4000-8000-0000000000d1', 'F18 synthetic: again') ->> 'request'),
+select is((public.reserve_admin_refund('f1892000-0000-4000-8000-000000000001', (pg_temp.pay('c1')).id, 'f1892000-0000-4000-8000-0000000000e1', 'F18 synthetic: again') ->> 'request'),
   (select j ->> 'request' from f18_p2_req), 'F18-P2 repeats: asking again returns the same request, not a second one');
 select public.record_admin_refund_update((select j ->> 'request' from f18_p2_req), 6101, 'processing');
 select public.record_admin_refund_update((select j ->> 'request' from f18_p2_req), 6101, 'pending');
@@ -101,7 +101,7 @@ select is((select count(*)::int || ' ' || min(status) from public.refunds where 
   'F18-P2 admin refund: the processed event completes the request (one refund row, not two)');
 select is(pg_temp.audits('payment.refund_requested'), 1, 'F18-P2 audit: the request is audited once, with its reason');
 select throws_ok(format('select public.reserve_admin_refund(%L, %L, %L, %L)', 'f1892000-0000-4000-8000-000000000001', (pg_temp.pay('c1')).id,
-  'f1892000-0000-4000-8000-0000000000d1', 'F18 synthetic: again'), '22023', 'payment_not_refundable', 'F18-P2 admin refund: a refunded payment can''t be refunded again');
+  'f1892000-0000-4000-8000-0000000000e1', 'F18 synthetic: again'), '22023', 'payment_not_refundable', 'F18-P2 admin refund: a refunded payment can''t be refunded again');
 
 -- ---- A manual payment (A pays cash after her refund)
 select pg_temp.as_user('e1');
@@ -131,11 +131,12 @@ reset role;
 update public.membership_exits set amount_kobo = 5000000, voice_notes = 10 where user_id = 'f1892000-0000-4000-8000-0000000000a1';
 select pg_temp.as_user('d1');
 select throws_ok(format('select public.admin_settle_membership_exit(%L, %L, %L, %L)', 'f1892000-0000-4000-8000-000000000001',
-  (select id from public.membership_exits where user_id = 'f1892000-0000-4000-8000-0000000000a1'), 'waived', 'F18 synthetic'), '42501', 'owner_required',
-  'F18-P2 exit: only the owner can waive an exit charge');
+  (select id from public.membership_exits where user_id = 'f1892000-0000-4000-8000-0000000000a1'), 'waived', 'F18 synthetic'), '42501', 'not_allowed',
+  'F18-P2 exit: only the owner can waive an exit charge, or settle one (OWNER-ONLY, 800000)');
+select pg_temp.as_user('e1');
 select lives_ok(format('select public.admin_settle_membership_exit(%L, %L, %L, %L)', 'f1892000-0000-4000-8000-000000000001',
   (select id from public.membership_exits where user_id = 'f1892000-0000-4000-8000-0000000000a1'), 'collected', 'F18 synthetic cash'),
-  'F18-P2 exit: an admin records the exit charge as collected');
+  'F18-P2 exit: the owner records the exit charge as collected');
 select throws_ok(format('select public.admin_settle_membership_exit(%L, %L, %L, %L)', 'f1892000-0000-4000-8000-000000000001',
   (select id from public.membership_exits where user_id = 'f1892000-0000-4000-8000-0000000000a1'), 'collected', 'F18 synthetic cash'), '22023', 'exit_unavailable',
   'F18-P2 repeats: settling it twice is refused');

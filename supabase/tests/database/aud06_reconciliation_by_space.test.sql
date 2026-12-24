@@ -61,9 +61,9 @@ select is((select bool_and(ok) from public.payment_reconciliations where window_
 
 -- Who reads them.
 select pg_temp.act_as('a1'); select is(pg_temp.reads(), 'a06-a', 'AUD-06: Space A''s owner reads Space A''s report and no other');
-select pg_temp.act_as('a2'); select is(pg_temp.reads_rows(), 1, 'AUD-06: so does its admin');
+select pg_temp.act_as('a2'); select is(pg_temp.reads_rows(), 0, 'AUD-06: its admin doesn''t (OWNER-ONLY, 800000)');
 select pg_temp.act_as('b1'); select is(pg_temp.reads(), 'a06-b', 'AUD-06: Space B''s owner reads Space B''s');
-select pg_temp.act_as('e1'); select is(pg_temp.reads() || ' ' || pg_temp.reads_rows(), 'wmt 1', 'AUD-06: WMT''s admin reads WMT''s, and not the whole account');
+select pg_temp.act_as('e1'); select is(pg_temp.reads_rows(), 0, 'AUD-06: nor does WMT''s admin (OWNER-ONLY), nor the whole account');
 select pg_temp.act_as('a1', 'aal1'); select is(pg_temp.reads_rows(), 0, 'AUD-06: an owner without the second step reads none');
 select pg_temp.act_as('a3'); select is(pg_temp.reads_rows(), 0, 'AUD-06: nor does a member');
 select throws_ok($$ select public.reconcile_payments('2027-06-09', '2027-06-10', '[]') $$, '42501', null, 'AUD-06: only the Worker can run it');

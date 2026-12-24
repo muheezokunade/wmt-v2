@@ -15,10 +15,12 @@ export type AdminWho = {
   shop: boolean; // the coin shop is open in this group
   wmt: boolean; // WMT's own group (the Join page sign-ups and the merch store)
 };
-export type AdminPage = { to: string; label: string; subline: string; show: (w: AdminWho) => boolean };
+export type AdminPage = { to: string; label: string; subline: string; show: (w: AdminWho) => boolean; sublineFor?: (w: AdminWho) => string };
 export type AdminGroup = { title: string; pages: AdminPage[] };
 
 const admin = (w: AdminWho) => w.admin;
+/** OWNER-ONLY (800000): money, contact details and setup are the owner's. */
+const owner = (w: AdminWho) => w.owner;
 export const ADMIN_GROUPS: AdminGroup[] = [
   {
     title: 'People',
@@ -37,13 +39,13 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { to: '/admin/extensions', label: 'Extensions', subline: 'Requests for more time', show: admin },
       { to: '/admin/requests', label: 'Requests', subline: 'Pauses and action changes, with their history', show: admin },
       { to: '/admin/slept-off', label: 'Slept-off days', subline: 'Who reopened a missed day', show: admin },
-      { to: '/admin/free-days', label: 'Free days', subline: 'Eid and other days that don’t count', show: admin },
+      { to: '/admin/free-days', label: 'Free days', subline: 'Eid and other days that don’t count', show: owner },
     ],
   },
   {
     title: 'Money',
     pages: [
-      { to: '/admin/payments', label: 'Payments', subline: 'Membership fees, refunds and exports', show: admin },
+      { to: '/admin/payments', label: 'Payments', subline: 'Membership fees, refunds and exports', show: owner },
       { to: '/admin/shop', label: 'Shop requests', subline: 'Requests, rewards and stock', show: (w) => w.admin && w.shop },
       { to: '/admin/store', label: 'Merch store', subline: 'Products, orders and delivery', show: (w) => w.admin && w.wmt },
     ],
@@ -51,7 +53,9 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   {
     title: 'Community',
     pages: [
-      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: admin },
+      // OWNER-ONLY: an admin sees how many registered, not who.
+      { to: '/admin/events', label: 'Events', subline: 'Set up events and see who registered', show: admin,
+        sublineFor: (w) => (w.owner ? 'Set up events and see who registered' : 'Set up events and see how many registered') },
       { to: '/community/moderation', label: 'Moderation queue', subline: 'Reported Community posts to review', show: (w) => w.admin || w.moderator },
     ],
   },
@@ -67,7 +71,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
 
 /** The groups and pages this person can open; empty groups are left out. */
 export function adminGroupsFor(who: AdminWho): AdminGroup[] {
-  return ADMIN_GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => p.show(who)) })).filter((g) => g.pages.length > 0);
+  return ADMIN_GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => p.show(who)).map((p) => (p.sublineFor ? { ...p, subline: p.sublineFor(who) } : p)) }))
+    .filter((g) => g.pages.length > 0);
 }
 
 /**

@@ -373,7 +373,8 @@ export function Component() {
   const space = useSpace();
   const user = useAuth().user?.id;
   const client = useQueryClient();
-  const allowed = space.role === 'owner' || space.role === 'admin';
+  // OWNER-ONLY (800000): payments are the owner's.
+  const allowed = space.role === 'owner';
   const overview = useAdminPayments(space.id, user, allowed);
   const reconciliation = useLatestReconciliation(space.id, allowed);
   // PLANS-01: switched off, nothing below changes.
@@ -416,7 +417,7 @@ export function Component() {
 
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
-    {!allowed ? <p className={s.body}>Only the group owner and admins can see payments.</p>
+    {!allowed ? <p className={s.body}>Only the group owner can see payments.</p>
       : notLoaded(overview) ? <div className={s.body}><LoadError what="the payments" reads={[overview]} /></div>
         : overview.data && !above ? <>
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans}

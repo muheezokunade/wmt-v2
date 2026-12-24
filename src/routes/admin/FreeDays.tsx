@@ -23,12 +23,13 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (space.role !== 'owner' && space.role !== 'admin') {
+  // OWNER-ONLY (800000): free days are the owner's.
+  if (space.role !== 'owner') {
     return (
       <>
         <SubHeader title="Free days" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the group owner and admins can change free days.
+          Only the group owner can change free days.
         </p>
       </>
     );

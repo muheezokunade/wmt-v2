@@ -26,6 +26,13 @@ describe('UX-ADMIN: the admin pages', () => {
     expect(labels({ ...ADMIN, shop: true, wmt: true, ownerSettings: true, platform: true })).toEqual(
       expect.arrayContaining(['Shop requests', 'Who signed up', 'Merch store', 'Group settings', 'All groups']));
     expect(labels({ ...ADMIN, admin: false, moderator: true })).toEqual(['Moderation queue']);
+    // OWNER-ONLY (800000): money, free days and setup are the owner's.
+    expect(labels(ADMIN)).not.toContain('Payments');
+    expect(labels(ADMIN)).not.toContain('Free days');
+    expect(labels({ ...ADMIN, owner: true })).toEqual(expect.arrayContaining(['Payments', 'Free days']));
+    const events = (w: AdminWho) => adminGroupsFor(w).flatMap((g) => g.pages).find((p) => p.to === '/admin/events')?.subline;
+    expect(events(ADMIN)).toBe('Set up events and see how many registered');
+    expect(events({ ...ADMIN, owner: true })).toBe('Set up events and see who registered');
   });
 
   it('puts only what can be counted under "Needs you"', () => {
@@ -109,13 +116,14 @@ describe('UX-ADMIN: the admin home', () => {
 
   it('says so when nothing is waiting', async () => {
     open({ reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null });
-    expect(await screen.findByText('Nothing is waiting for you here. Payments has its own list of things to sort out.')).toBeTruthy();
+    // OWNER-ONLY (800000): payments are the owner's, so an admin isn't sent there.
+    expect(await screen.findByText('Nothing is waiting for you here.')).toBeTruthy();
   });
 
   it('#759 review: when no count could be read, it never says nothing is waiting, and offers Try again', async () => {
     open({ reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null });
     expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t check everything. Check your connection.');
-    expect(screen.queryByText('Nothing is waiting for you here. Payments has its own list of things to sort out.')).toBeNull();
+    expect(screen.queryByText(/^Nothing is waiting for you here/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
