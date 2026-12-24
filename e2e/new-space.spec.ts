@@ -66,6 +66,7 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { name: 'Sample Circle is ready' })).toBeVisible();
   const link = await page.getByLabel('Invite link').inputValue();
   await checkScreen(page, testInfo, seen, 'new-space-made', 'Sample Circle is ready');
+  await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
   await page.getByRole('button', { name: 'Open Sample Circle' }).click();
   // The new Space's own first days, or its Today: either way they're in, not at "you're not in a Space".
   await expect(page).not.toHaveURL(/spaces\/new/);
