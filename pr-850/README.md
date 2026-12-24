@@ -1,6 +1,6 @@
 # Pull request #850
 
-Commit `5d188b030fab7ce4938498de4b1317974856879a`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51672947799
+Commit `ab22ca61cbe8d6efdb92f27e1033744e69ad96a1`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51681668055
 
 ## 390 px
 
@@ -64,7 +64,6 @@ Commit `5d188b030fab7ce4938498de4b1317974856879a`, run https://github.com/muheez
 - [ask-remove-dusk](390/ask-remove-dusk.png)
 - [ask-remove-plain](390/ask-remove-plain.png)
 - [ayah-sources](390/ayah-sources.png)
-- [belt-green-celebration](390/belt-green-celebration.png)
 - [boot-recovery-dawn](390/boot-recovery-dawn.png)
 - [boot-recovery-dusk](390/boot-recovery-dusk.png)
 - [boot-recovery-plain](390/boot-recovery-plain.png)
@@ -417,9 +416,6 @@ Commit `5d188b030fab7ce4938498de4b1317974856879a`, run https://github.com/muheez
 - [overdue-fee-dawn](390/overdue-fee-dawn.png)
 - [overdue-fee-dusk](390/overdue-fee-dusk.png)
 - [overdue-fee-plain](390/overdue-fee-plain.png)
-- [owed-in-notifications-dawn](390/owed-in-notifications-dawn.png)
-- [owed-in-notifications-dusk](390/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](390/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](390/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](390/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](390/pause-cancel-ask-plain.png)
@@ -1079,9 +1075,6 @@ Commit `5d188b030fab7ce4938498de4b1317974856879a`, run https://github.com/muheez
 - [new-space-5-ready-dawn](820/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](820/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](820/new-space-5-ready-plain.png)
-- [owed-in-notifications-dawn](820/owed-in-notifications-dawn.png)
-- [owed-in-notifications-dusk](820/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](820/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](820/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](820/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](820/pause-cancel-ask-plain.png)
@@ -1673,9 +1666,6 @@ Commit `5d188b030fab7ce4938498de4b1317974856879a`, run https://github.com/muheez
 - [new-space-5-ready-dawn](1440/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](1440/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](1440/new-space-5-ready-plain.png)
-- [owed-in-notifications-dawn](1440/owed-in-notifications-dawn.png)
-- [owed-in-notifications-dusk](1440/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](1440/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](1440/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](1440/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](1440/pause-cancel-ask-plain.png)
