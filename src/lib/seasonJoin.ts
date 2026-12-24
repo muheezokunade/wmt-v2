@@ -23,6 +23,9 @@ export function normalizeWhatsapp(input: string) {
   if (compact.startsWith('+234')) return null;
   return /^\+[1-9][0-9]{7,14}$/.test(compact) ? compact : null;
 }
+/** How long Join waits for its save before saying it failed. */
+export const SAVE_WAIT_MS = 20_000;
+
 export async function registerSeason(input: {
   season: string;
   name: string;
@@ -39,12 +42,25 @@ export async function registerSeason(input: {
   } catch {
     throw new Error('robot_check');
   }
-  const response = await fetch(endpoint + '/v1/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    // INVITE-1: the friend's code she arrived with, for admins to see who brought whom.
-    body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}), ...(turnstile ? { turnstile } : {}) }),
-  });
+  // Reviewer, 24 Dec: a line that hangs never leaves Join on "Saving…". After 20 seconds it's a failed save, with everything typed still there.
+  // An AbortController and a timer, not AbortSignal.timeout: older iPhones (before iOS 16) and older Chrome don't have that, and every save
+  // there would fail at once.
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), SAVE_WAIT_MS);
+  let response: Response;
+  try {
+    response = await fetch(endpoint + '/v1/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // INVITE-1: the friend's code she arrived with, for admins to see who brought whom.
+      body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}), ...(turnstile ? { turnstile } : {}) }),
+      signal: late.signal,
+    });
+  } catch {
+    throw new Error('registration_unavailable');
+  } finally {
+    clearTimeout(timer);
+  }
   if (!response.ok) {
     // JOIN-SWITCH: sign-ups are closed until launch.
     const refused = response.status === 403 ? (await response.json().catch(() => null))?.error : undefined;

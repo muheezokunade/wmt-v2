@@ -277,7 +277,7 @@ export function Component() {
             {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
             <div className={s.recorder}>
               <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
-                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking ? null : error} />
+                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking || coinsFailed ? null : error} />
             </div>
             {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>
