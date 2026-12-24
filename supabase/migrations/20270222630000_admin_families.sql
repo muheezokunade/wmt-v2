@@ -36,7 +36,7 @@ grant execute on function private.reader_families(), private.reader_admin_spaces
 do $$
 declare
   v_before text := current_setting('lock_timeout');
-  v_tries integer := 0;
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';  -- then it stops, nothing done, and the release tries again later
 begin
   loop
     begin
@@ -46,8 +46,7 @@ begin
       lock table public.buddy_pairs in access exclusive mode nowait;
       exit;
     exception when lock_not_available then             -- lets go of them all; those waiting go first
-      v_tries := v_tries + 1;
-      if v_tries >= 300 then raise exception 'ADMIN-FAMILIES: the family tables stayed in use too long; run this update again'; end if;
+      if clock_timestamp() > v_until then raise exception 'ADMIN-FAMILIES: the family tables stayed in use too long; run this update again'; end if;
       perform pg_sleep(0.1);
     end;
   end loop;

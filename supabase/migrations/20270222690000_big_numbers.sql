@@ -18,7 +18,7 @@
 do $$
 declare
   v_before text := current_setting('lock_timeout');
-  v_tries integer := 0;
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';  -- then it stops, nothing done, and the release tries again later
 begin
   loop
     begin
@@ -27,8 +27,7 @@ begin
       lock table public.goals in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
       exit;
     exception when lock_not_available then             -- lets go of both; those waiting go first
-      v_tries := v_tries + 1;
-      if v_tries >= 300 then raise exception 'BIG-NUMBERS: goals and tasks stayed in use too long; run this update again'; end if;
+      if clock_timestamp() > v_until then raise exception 'BIG-NUMBERS: goals and tasks stayed in use too long; run this update again'; end if;
       perform pg_sleep(0.1);
     end;
   end loop;
