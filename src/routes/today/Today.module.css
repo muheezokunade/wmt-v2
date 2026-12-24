@@ -19,6 +19,9 @@
   /* The arc is drawn smaller here, so its labels are drawn larger to read the same. */
   .arc .arcName { font-size: 17px; }
   .arc .arcTime { font-size: 15px; }
+  /* "7 of 13 done" and "4 more for 80%" on lines of their own, clear of "Closes". */
+  .arcSubPart + .arcSubPart { display: block; }
+  .arcSubDot { display: none; }
 }
 @media (orientation: landscape) and (max-height: 30em) {
   .arc { max-width: min(420px, calc((100dvh - 7rem) * 1.66)); }

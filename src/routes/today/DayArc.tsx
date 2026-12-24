@@ -112,7 +112,10 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
           {figure}
           {unit && <span className={s.pctUnit}>{unit}</span>}
         </div>
-        <div className={s.arcSub}>{subline}</div>
+        {/* SIDEWAYS: each part of the line after a "·" may start a line of its own (Today.module.css), where the dial is small. */}
+        <div className={s.arcSub}>{subline.split(' · ').map((part, i) => (
+          <span key={i} className={s.arcSubPart}>{i > 0 && <span className={s.arcSubDot}> · </span>}{part}</span>
+        ))}</div>
       </div>
     </div>
   );
@@ -122,7 +125,8 @@ function LabelText({ x, y, anchor, name, time }: { x: number; y: number; anchor:
   return (
     <text textAnchor={anchor}>
       <tspan x={x} y={y} className={s.arcName}>{name}</tspan>
-      <tspan x={x} y={y + 13} className={s.arcTime}>{time}</tspan>
+      {/* 13px under the name upright (11px × 13/11); in proportion where the labels are drawn larger. */}
+      <tspan x={x} dy={`${13 / 11}em`} className={s.arcTime}>{time}</tspan>
     </text>
   );
 }

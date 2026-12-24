@@ -18,6 +18,9 @@ beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.clearAllMocks());
 
 // The day locks at 23:00 in Lagos (22:00 UTC); `now` is the server's clock at the read.
+/** The line under the dial, read whole: on a phone on its side it can break at its "·" (SIDEWAYS), so it's in parts. */
+const dialLine = (text: string) => screen.getByText((_, el) => el?.tagName === 'DIV' && el.textContent === text);
+
 function day(overrides: Partial<MyDay> = {}, now = '2027-03-10T12:00:00Z'): MyDay {
   return {
     day: '2027-03-10',
@@ -90,7 +93,7 @@ describe('Today (D-02)', () => {
     open(day({ tasks: five }));
     expect(await screen.findByText('80')).toBeTruthy();
     expect(screen.queryByText(/· on track$/)).toBeNull();
-    expect(screen.getByText('4 of 5 done · 1 MUST left')).toBeTruthy();
+    expect(dialLine('4 of 5 done · 1 MUST left')).toBeTruthy();
   });
 
   it('FAMILY-MUST: a family member at 80% or more with a MUST action open is not on track, and the strip says so', async () => {
@@ -140,7 +143,7 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
-    expect(screen.getByText('1 of 3 done · 2 more for 80%')).toBeTruthy();
+    expect(dialLine('1 of 3 done · 2 more for 80%')).toBeTruthy();
     expect(screen.getByText('Wed 10 Mar')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
@@ -211,7 +214,7 @@ describe('Today (D-02)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Next' })).toBeNull();
     expect(screen.getByText('Ticking closed at 11:00pm')).toBeTruthy();
-    expect(screen.getByText('1 of 3 done · your result comes in a few minutes')).toBeTruthy();
+    expect(dialLine('1 of 3 done · your result comes in a few minutes')).toBeTruthy();
     view.unmount();
 
     // Then what the day gave, what wasn't done, and tomorrow.
