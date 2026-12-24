@@ -143,3 +143,38 @@ Payments have been live in v2 since 19 December, so people can pay there from th
 **Newcomers who had an old account:** the log says how many already used v2 before this move, and how many of those have goals of their own, which are kept. Tell each of them their history is here.
 
 Then close the old accounts of anyone it moved, with the dates in `close-old-list.sql` changed to that night.
+
+### Tell whoever it moved, by 08:00 on 1 January
+
+**Nothing tells them by itself.** They've never signed in, so their phones can't get notices. The 1st can be a day off, but **the 2nd counts**: someone nobody told would miss it, and owe a voice note and a donation.
+
+1. **How many:** `members_moved` in the run's log. If it's 0, stop here.
+2. **Who:** in v2 production's SQL editor. It only reads. It shows names and emails, so it stays on that screen: never on #830, in a file or in a screenshot.
+
+```sql
+-- moved-on-1-january
+select p.first_name, u.email, u.created_at < timestamptz '2026-12-31 23:00+00' as already_in_v2,
+       coalesce(u.last_sign_in_at > m.moved_at, false) as signed_in_since
+  from migration.id_map m join auth.users u on u.id = m.new_id left join public.profiles p on p.id = u.id
+ where m.old_table = 'users' and m.moved_at >= timestamptz '2026-12-31 23:00+00' and m.moved_at < timestamptz '2027-01-01 07:00+00'
+ order by already_in_v2, first_name;
+```
+
+3. **Muheez or an admin messages each one** where `already_in_v2` is false. Where it's true, they use v2 already: tell them only that their history is here.
+4. **That evening,** run it again. Anyone new whose `signed_in_since` is still false gets a second message.
+
+**The message (draft: Muheez decides the words)**
+
+> Assalamu alaikum. The new WMT app is ready for you: [link]
+>
+> Sign in with **the same email you used in the old app**. If it's a Google email, tap Continue with Google.
+>
+> Your goals, streak, coins and belt have moved with you. XP starts from zero for everyone.
+>
+> Today is a day off. Your days count from tomorrow, 2 January, so please sign in today and look at your goals.
+>
+> If you've already paid for January, there's nothing to pay. If not, your ₦5,000 is due now, in the new app.
+>
+> Can't get in? Reply here.
+
+**If someone can't be reached by 23:00 on the 2nd,** the Reviewer asks Muheez about that day before it closes. **If Muheez says no to 1 January off,** take the "Today is a day off" line out and send it as early as possible: the 1st counts too.
