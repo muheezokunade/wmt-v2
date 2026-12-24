@@ -9,6 +9,7 @@
 .sub { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); overflow-wrap: anywhere; }
 .subMissed { color: var(--danger); font-weight: 600; }
 .name { font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .action > a { flex: none; }
 .actionText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
 .none { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
