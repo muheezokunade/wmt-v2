@@ -398,12 +398,7 @@ export function Component() {
             <span className={s.label}>Are you a brother or a sister?</span>
             <div className={s.pills} role="radiogroup" aria-label="Brother or sister">
               {(['brother', 'sister'] as const).map((g) => (
-                <button key={g} type="button" role="radio" aria-checked={gender === g} className={`${s.pill} ${gender === g ? s.pillOn : ''}`} onClick={(e) => {
-                  setGender(g); keep({ gender: g });
-                  // SMALL-FOUR 8: chosen with the keyboard (a click with no pointer), the next thing to answer is the 18-or-over
-                  // box, so the keyboard's place goes there. A tap leaves it where it is, so nothing jumps on a phone.
-                  if (e.detail === 0 && !adultDone && !adult) window.setTimeout(() => adultBox.current?.focus());
-                }}>
+                <button key={g} type="button" role="radio" aria-checked={gender === g} className={`${s.pill} ${gender === g ? s.pillOn : ''}`} onClick={() => { setGender(g); keep({ gender: g }); }}>
                   {g === 'brother' ? 'Brother' : 'Sister'}
                 </button>
               ))}
