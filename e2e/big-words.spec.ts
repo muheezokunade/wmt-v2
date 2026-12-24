@@ -51,3 +51,23 @@ for (const look of ['dawn', 'dusk']) {
     expect(await count.evaluate((e) => e.getBoundingClientRect().height - parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(4);
   });
 }
+
+// The sizes most people stop at. One day or one tool on a row by itself reads as a mistake (as in even-rows.spec.ts).
+for (const { at, row, each } of [
+  { at: '/dev/quran', row: '[class*="_dots_"]', each: "Grow's seven days" },
+  { at: '/dev/quran/read', row: '[class*="_tools_"]', each: "the Mushaf's four tools" },
+]) {
+  test(`${each}: whole, apart and never one alone, from 100% to 200% text`, async ({ page }) => {
+    await page.goto(at);
+    await expect(page.locator(row)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const width of [320, 360, 390, 430]) for (const text of [100, 115, 130, 150, 175, 200]) {
+      const size = `${width} wide, text at ${text}%`;
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((s) => { document.documentElement.style.fontSize = `${s}%`; }, text);
+      const tops = await page.locator(`${row} > *`).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect([...new Set(tops)].map((top) => tops.filter((x) => x === top).length), size).not.toContain(1);
+      if (text > 100) expect(meeting(await words(page, `${row} > *`)), size).toEqual([]);
+    }
+  });
+}

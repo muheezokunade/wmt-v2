@@ -74,15 +74,17 @@ function LastSevenDays({ week }: { week: Array<{ day: string; pages: number }> }
         <h2>Last 7 days</h2>
         <span className={s.muted}>{inARow > 1 ? `${inARow} days in a row · ` : ''}{pages} {pages === 1 ? 'page' : 'pages'}</span>
       </div>
-      <ol className={s.dots}>
-        {week.map((d, i) => (
-          <li key={d.day} className={d.pages > 0 ? s.dotOn : i === 6 ? s.dotToday : s.dot}
-            aria-label={`${i === 6 ? 'Today' : weekday(d.day)}: ${d.pages ? `${d.pages} ${d.pages === 1 ? 'page' : 'pages'}` : 'none'}`}>
-            <span className={s.dotFigure} aria-hidden="true">{d.pages}</span>
-            <span aria-hidden="true">{i === 6 ? 'Today' : weekday(d.day)}</span>
-          </li>
-        ))}
-      </ol>
+      <div className={s.dotsBox}>
+        <ol className={s.dots}>
+          {week.map((d, i) => (
+            <li key={d.day} className={d.pages > 0 ? s.dotOn : i === 6 ? s.dotToday : s.dot}
+              aria-label={`${i === 6 ? 'Today' : weekday(d.day)}: ${d.pages ? `${d.pages} ${d.pages === 1 ? 'page' : 'pages'}` : 'none'}`}>
+              <span className={s.dotFigure} aria-hidden="true">{d.pages}</span>
+              <span aria-hidden="true">{i === 6 ? 'Today' : weekday(d.day)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
