@@ -2,6 +2,7 @@ import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
+import { useOnceReady } from '../../lib/loaded';
 import { CODES_WARN, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
 import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
@@ -22,7 +23,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   const unpaired = members.data ? unpairedCount(members.data) : 0;
   const { rows, complete } = needsYou(counts.data, who, members.data ? noFamilyCount(members.data, who.wmt) : members.isError ? null : 0);
   // What can be tapped comes once every count has answered, or failed once: the pages dropped, and a tap opened the row above.
-  const settled = [counts, codesRead, members].every((read) => !read.isLoading || read.failureCount > 0);
+  const settled = useOnceReady([counts, codesRead, members].every((read) => !read.isLoading || read.failureCount > 0));
   const waiting = rows.reduce((n, r) => n + r.count, 0);
   return (
     <>

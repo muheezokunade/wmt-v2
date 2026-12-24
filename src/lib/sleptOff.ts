@@ -38,6 +38,12 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 export const sleptOffKey = (spaceId: string) => ['slept-off', spaceId] as const;
 export const sleptOffDayKey = (spaceId: string, day: string) => ['slept-off-day', spaceId, day] as const;
 
+/** The days, or none if they don't come in 3 seconds. */
+const inTime = (days: PromiseLike<{ data: Array<{ day: string }> | null }>): Promise<Array<{ day: string }>> => Promise.race([
+  Promise.resolve(days).then((d) => d.data ?? []),
+  new Promise<Array<{ day: string }>>((none) => { setTimeout(() => none([]), 3000); }),
+]);
+
 export function useSleptOff(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: sleptOffKey(spaceId),
@@ -45,15 +51,16 @@ export function useSleptOff(spaceId: string, userId: string | null, enabled = tr
     queryFn: async (): Promise<SleptOffState> => {
       const db = supabase();
       const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
-      // Together, so the button never shows and then goes. If the days can't be read it still shows: the server has the last word.
+      // Together, so the button never shows and then goes. If the days can't be read, or not in 3 seconds, it still shows: the
+      // server has the last word.
       const [state, blocked, pardons] = await Promise.all([
         rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
-        db.from('day_results').select('day').eq('space_id', spaceId).eq('user_id', userId as string)
-          .eq('status', 'missed').eq('blocked', true).gte('day', since),
-        db.from('pardon_requests').select('day').eq('space_id', spaceId).eq('member_id', userId as string)
-          .eq('status', 'open').gte('day', since),
+        inTime(db.from('day_results').select('day').eq('space_id', spaceId).eq('user_id', userId as string)
+          .eq('status', 'missed').eq('blocked', true).gte('day', since)),
+        inTime(db.from('pardon_requests').select('day').eq('space_id', spaceId).eq('member_id', userId as string)
+          .eq('status', 'open').gte('day', since)),
       ]);
-      return { ...state, refused: [...(blocked.data ?? []), ...(pardons.data ?? [])].map((d) => (d as { day: string }).day) };
+      return { ...state, refused: [...blocked, ...pardons].map((d) => d.day) };
     },
   });
 }

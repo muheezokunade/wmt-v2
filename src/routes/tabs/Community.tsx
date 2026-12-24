@@ -1,4 +1,4 @@
-import { notLoaded } from '../../lib/loaded';
+import { notLoaded, useOnceReady } from '../../lib/loaded';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadError, ScreenSkeleton } from '../../components/ui';
@@ -71,8 +71,9 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const newsRead = useFeed(space, 'announcement', 1, session, wall !== 'announcement');
   const news = newsRead.data?.posts.find((p) => !p.hidden);
   // On a phone the announcement goes above the filters and the posts, so they come with it, not before: they dropped from
-  // under a finger. One failed try and they stop waiting.
-  const newsFirst = !useWide() && newsRead.isLoading && !newsRead.failureCount;
+  // under a finger. One failed try, or 2 seconds, and they stop waiting.
+  const wide = useWide();
+  const newsFirst = !useOnceReady(wide || !newsRead.isLoading || newsRead.failureCount > 0, 2000);
   const write = useCommunityWrite();
   return (
     <FeedColumns

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { adminActionRequestsKey } from '../lib/actionRequests';
 import { missItemsKey, type MissItem } from '../lib/missed';
@@ -67,6 +67,29 @@ describe('while the reads are on their way', () => {
     expect(await screen.findByRole('button', { name: 'Wins' })).toBeTruthy();
   });
 
+  /** An answer that failed once, then is asked for again: what "Try again" and a reaction do. */
+  const askAgain = async (view: ReturnType<typeof renderApp>, wanted: (key: readonly unknown[]) => boolean, visible: () => void) => {
+    const read = view.queryClient.getQueryCache().getAll().find((q) => wanted(q.queryKey))!;
+    act(() => read.setState({ status: 'error', error: new Error('no answer'), fetchStatus: 'idle', fetchFailureCount: 1 }));
+    await waitFor(visible);
+    act(() => read.setState({ status: 'pending', error: null, fetchStatus: 'fetching', fetchFailureCount: 0 }));
+    await act(async () => { await new Promise((drawn) => setTimeout(drawn, 50)); });
+    visible();
+  };
+
+  it('Community keeps its posts when the announcement is asked for again', async () => {
+    const view = renderApp('/community');
+    await screen.findByText('Loading posts');
+    await askAgain(view, (key) => key[0] === 'community' && key[3] === 'announcement', () => { screen.getByRole('button', { name: 'Wins' }); });
+  });
+
+  it('Community waits 2 seconds for the announcement, no more', async () => {
+    renderApp('/community');
+    await screen.findByText('Loading posts');
+    expect(screen.queryByRole('button', { name: 'Wins' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Wins' }, { timeout: 2600 })).toBeTruthy();
+  });
+
   const ADMIN = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
 
   it('Requests shows nobody to approve until both lists are here, so an older one cannot come in above', async () => {
@@ -100,5 +123,16 @@ describe('while the reads are on their way', () => {
     renderApp('/admin', ADMIN);
     expect(await screen.findByText("Counting what's waiting")).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'People' })).toBeNull();
+  });
+
+  it('Admin keeps its pages when one count is asked for again', async () => {
+    const view = renderApp('/admin', ADMIN);
+    await screen.findByText("Counting what's waiting");
+    const counts = view.queryClient.getQueryCache().getAll().filter((q) => q.state.fetchStatus === 'fetching');
+    act(() => { for (const q of counts) q.setState({ fetchFailureCount: 1 }); });
+    await screen.findByRole('heading', { name: 'People' });
+    act(() => { for (const q of counts) q.setState({ fetchFailureCount: 0 }); });
+    await act(async () => { await new Promise((drawn) => setTimeout(drawn, 50)); });
+    expect(screen.getByRole('heading', { name: 'People' })).toBeTruthy();
   });
 });
