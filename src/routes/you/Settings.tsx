@@ -10,7 +10,7 @@ import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
-import { rememberSpace, useMySpaces } from '../../lib/spaces';
+import { useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
@@ -21,6 +21,7 @@ import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
 import { SignOutEverywhere } from './SignOutEverywhere';
 import { WhatsappReminders } from './WhatsappReminders';
+import { YourGroups } from './YourGroups';
 import s from './You.module.css';
 
 /** What a setting has to say, shown beside it: saved, or why not and a way to try again. */
@@ -297,29 +298,7 @@ export function Component() {
             </div>
             {say('zone')}
           </section>
-          {(spaces.data?.length ?? 0) > 1 && (
-            <section className={s.section} aria-labelledby="spaces-h">
-              <h3 id="spaces-h">Your groups</h3>
-              {spaces.data?.map((sp) => (
-                <div key={sp.id} className={s.spaceRow}>
-                  <span>{sp.name}</span>
-                  {sp.id === space.id ? (
-                    <span className={s.help}>Open now</span>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        rememberSpace(sp.id);
-                        window.location.assign('/today');
-                      }}
-                    >
-                      Switch
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </section>
-          )}
+          {userId && spaces.data && <YourGroups userId={userId} groups={spaces.data} />}
         </section>
 
         <section className={s.card} aria-labelledby="card-prayer">

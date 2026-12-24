@@ -682,7 +682,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('from day 8, asked to pay, with the end date and the fee', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going; your membership then renews on the day you pay.')).toBeTruthy();
+    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
   });

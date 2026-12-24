@@ -16,10 +16,12 @@ type TabHeaderProps = {
   settingsTo?: string;
   /** Community: a round link in the first slot (Saved posts). */
   link?: { label: string; to: string; icon: ReactNode };
+  /** Today and You: the group's name, to switch to another. */
+  groups?: ReactNode;
 };
 
 /** Header of each of the five tabs (07 A3): title, one subline, then + or gear, bell, avatar. */
-export function TabHeader({ title, subline, unread, add, initials, settingsTo, link }: TabHeaderProps) {
+export function TabHeader({ title, subline, unread, add, initials, settingsTo, link, groups }: TabHeaderProps) {
   return (
     <header className={s.tabHeader}>
       <div>
@@ -28,6 +30,7 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo, l
           <BuildBadge />
         </div>
         {subline && <p className={s.sub}>{subline}</p>}
+        {groups}
       </div>
       {/* UI audit finding 27: the same three 44px slots on every tab, so the bell never moves:
           [contextual action][bell][avatar]. An empty slot keeps its place. */}

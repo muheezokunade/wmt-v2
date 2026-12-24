@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
@@ -477,7 +478,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
+        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
@@ -649,6 +650,7 @@ export function Component() {
     <>
       <TabHeader
         title="Today"
+        groups={<GroupSwitch />}
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
         subline={[

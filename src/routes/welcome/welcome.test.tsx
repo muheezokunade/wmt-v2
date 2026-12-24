@@ -6,6 +6,7 @@ import * as onb from '../../lib/onboarding';
 import * as starter from '../../lib/starterPlan';
 import { myDayKey, type MyDay } from '../../lib/today';
 import * as you from '../../lib/you';
+import { mySpacesKey } from '../../lib/spaces';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
@@ -54,6 +55,14 @@ function open(path: string, progress: onb.Onboarding | null, profile: you.Profil
 }
 
 describe('First 10 days (D-11)', () => {
+  it('says which group it is for to someone in more than one, and nothing to anyone else', async () => {
+    const view = open('/welcome/1', null);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/^Setting up /)).toBeNull();
+    act(() => { view.queryClient.setQueryData(mySpacesKey(TEST_USER.id), [TEST_SPACE, { ...TEST_SPACE, id: 's2', slug: 'sample-circle', name: 'Sample Circle' }]); });
+    expect(await screen.findByText(`Setting up ${TEST_SPACE.name}`)).toBeTruthy();
+  });
+
   it('takes a member who hasn’t finished to their step, until they finish later', async () => {
     const view = open('/today', { step: 3, focus: [], blockers: [], completed_at: null });
     const now = new Date();

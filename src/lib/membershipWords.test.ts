@@ -10,13 +10,13 @@ const said = (m: Membership, price: { months: number; amount_kobo: number } = MO
 
 describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   it('before the trial starts, after a membership has ended, and with no trial', () => {
-    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month, from the day you pay.');
+    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month.');
     expect(said({ ...none, ended: true })).toBe('NOT ACTIVE | Pay to start your membership again.');
     expect(said({ ...none, plan: { ...none.plan!, trial_days: 0 } })).toBe('NOT STARTED YET | Your membership starts the day you pay.');
   });
   it('in the trial: the days left, the date the first payment is due, and what follows', () => {
     expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
-      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month, from the day you pay.');
+      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
     expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
       .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
@@ -42,8 +42,8 @@ describe('M-52: the terms of a first payment', () => {
   it('says the amount, the dates it covers and that it isn’t refunded; and in the trial, that there’s no rush', () => {
     const trial = has({ status: 'trialing', trial_ends_at: '2026-12-25T10:00:00Z' }).subscription;
     expect(firstPaymentTerms({ months: 3, amount_kobo: 1350000 }, trial, new Date(NOW))).toEqual([
-      'Pay ₦13,500 today and your 3 months start today and run to 21 March 2027. This payment can’t be refunded if you leave early.',
-      'You don’t have to pay yet: it’s free until 25 December 2026.',
+      'You don’t have to pay yet: it’s free until 25 December 2026. If you pay now, you keep those free days.',
+      'Pay ₦13,500 today and your 3 months start on 25 December 2026 and run to 24 March 2027. This payment can’t be refunded if you leave early.',
     ]);
     expect(firstPaymentTerms(MONTHLY, null, new Date(NOW))).toEqual([
       'Pay ₦5,000 today and your month starts today and runs to 21 January 2027. This payment can’t be refunded if you leave early.']);

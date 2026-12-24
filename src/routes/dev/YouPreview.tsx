@@ -41,6 +41,7 @@ import { adminCountsKey } from '../../lib/adminPages';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * SPACES-EXIT: /dev/you?groups (in two groups: the name at the top switches); /dev/you/settings lists and leaves them.
  * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
@@ -211,6 +212,9 @@ export function YouPreview() {
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
+    // SPACES-EXIT: Settings, and /dev/you?groups, for someone in two groups.
+    const two = params.has('groups') || window.location.pathname.endsWith('/settings');
+    qc.setQueryData(mySpacesKey(USER.id), [SPACE, ...(two ? [{ id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }] : [])]);
     // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
     const calm = params.has('calm');
     // ?unread: no count could be read (a weak connection).
@@ -220,7 +224,6 @@ export function YouPreview() {
         ? { missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
         : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
     }
-    qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
   const [store] = useState(() => ({ api: makeStore(params), base: '/dev/store' }));

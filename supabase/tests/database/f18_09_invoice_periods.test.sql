@@ -22,17 +22,17 @@ select public.apply_payment_success((select j ->> 'reference' from f18_09_c), js
   'authorization', jsonb_build_object('authorization_code', 'AUTH_f1809', 'reusable', true, 'brand', 'visa', 'last4', '4081', 'exp_month', '12', 'exp_year', '2030')));
 select is((select to_char(period_start at time zone 'UTC', 'DD Mon') || '-' || to_char(period_end at time zone 'UTC', 'DD Mon') from public.invoices
             where id = (select invoice_id from public.payments where reference = (select j ->> 'reference' from f18_09_c))),
-  '11 Mar-11 Apr', 'F18-09: a checkout during a trial records the month it paid for on its invoice');
+  '12 Mar-12 Apr', 'F18-09: a checkout during a trial records the month it paid for on its invoice');
 
 -- The card renewal a month later.
-select set_config('wmt.test_now', '2027-04-11 09:10+00', true) is null;
+select set_config('wmt.test_now', '2027-04-12 22:10+00', true) is null;
 create temp table f18_09_r as select * from public.claim_renewals(5) where subscription_id = 'f1809000-0000-4000-8000-0000000000f1';
 select is((select count(*)::int from f18_09_r), 1, 'F18-09: the renewal is charged to the saved card');
 select public.apply_payment_success((select reference from f18_09_r), jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
-  'id', 909002, 'paid_at', '2027-04-11 09:12+00', 'channel', 'card'));
+  'id', 909002, 'paid_at', '2027-04-12 22:12+00', 'channel', 'card'));
 select is((select to_char(period_start at time zone 'UTC', 'DD Mon') || '-' || to_char(period_end at time zone 'UTC', 'DD Mon') from public.invoices
             where id = (select invoice_id from public.payments where reference = (select reference from f18_09_r))),
-  '11 Apr-11 May', 'F18-09: a card renewal records the next month on its invoice');
+  '12 Apr-12 May', 'F18-09: a card renewal records the next month on its invoice');
 select is((select count(*)::int from public.invoices where user_id = 'f1809000-0000-4000-8000-0000000000e1' and status = 'paid' and period_start is null), 0,
   'F18-09: no paid invoice of hers is left without its period');
 select is((select max(period_end) from public.invoices where user_id = 'f1809000-0000-4000-8000-0000000000e1' and status = 'paid'),

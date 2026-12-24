@@ -84,7 +84,7 @@ for (const look of LOOKS) {
     await expect(page.getByRole('button', { name: 'Pay ₦26,000' })).toBeVisible();
     await page.getByRole('radio', { name: /12 months/ }).check();
     await expect(page.getByRole('button', { name: 'Pay ₦50,000' })).toBeVisible();
-    await expect(page.getByText(/^Pay ₦50,000 today and your 12 months start today .* can’t be refunded if you leave early\.$/)).toBeVisible();
+    await expect(page.getByText(/^Pay ₦50,000 today and your 12 months start on .* and run to .* can’t be refunded if you leave early\.$/)).toBeVisible();
     // Each choice is a full-width row a thumb can hit.
     const box = await page.getByText('12 months', { exact: true }).locator('xpath=ancestor::label').boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(56);

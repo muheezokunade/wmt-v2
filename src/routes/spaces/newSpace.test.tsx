@@ -110,5 +110,18 @@ describe('MT-01: the four steps', () => {
     expect(sent().at(-1)).toMatchObject({ p_fee_kobo: 0, p_trial_days: 0, p_invite_uses: 30, p_rules: STARTING_RULES });
   });
 
+  it('SPACES-EXIT: once it’s made, WMT is one tap back', async () => {
+    answers(true);
+    const { router } = renderApp('/spaces/new', { spaces: [{ id: 'w', slug: 'wmt', name: 'We Move Tomorrow', role: 'member', status: 'active' }] });
+    await userEvent.type(await screen.findByLabelText('Group name'), 'Sample Circle');
+    for (let i = 0; i < 3; i++) await userEvent.click(next());
+    await userEvent.click(screen.getByRole('button', { name: 'Make my group' }));
+    expect(await screen.findByRole('button', { name: 'Open Sample Circle' })).toBeTruthy();
+    expect(lastSpaceId()).toBe('s9');
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to WMT' }));
+    expect(lastSpaceId()).toBe('w');
+    expect(router.state.location.pathname).toBe('/today');
+  });
+
   it('has words for anything else', () => expect(createSpaceMessage(new TypeError('Failed to fetch'))).toMatch(/Nothing was made/));
 });
