@@ -250,7 +250,7 @@ export function Component() {
           {photo && <span role="status">{photo.name}</span>}
           {photo && <button type="button" className={s.link} disabled={busy} onClick={() => { setPhoto(null); setPhotoBox((n) => n + 1); }}>Remove</button>}
         </div>
-        <p id="pause-photo-help" className={s.help}>A letter or a ticket. Only your group’s owner sees it.</p>
+        <p id="pause-photo-help" className={s.help}>A letter or a ticket. Only admins see it.</p>
 
         <p className={s.notice}>{PAUSE_PENDING_LINE}</p>
         <div style={{ marginTop: 16 }}>

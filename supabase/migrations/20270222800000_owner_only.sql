@@ -1,10 +1,10 @@
 -- OWNER-ONLY (Muheez, 24 Dec; Reviewer, #830): money, contact details and setup are the owner's. Admins look after members.
 --   * Owner only: payments (the page, amounts, refunds, disputes, plans), membership amounts, dates of payment and receipts,
---     emails and WhatsApp numbers (Members, Who signed up, event registrations, every CSV), the photo on a pause request
---     (and on a request to change an action, the same kind of file),
+--     emails and WhatsApp numbers (Members, Who signed up, event registrations, every CSV),
 --     free days, deactivating and reactivating, making invites, and the log of admin actions.
 --   * Admins keep everything else: members' week, family, buddy and streak, missed days, slept-off days, families and buddies,
---     reported posts, problems, the coin shop, pause and action requests (with the reason) and the merch store's orders, which
+--     reported posts, problems, the coin shop, pause and action requests (with the reason, and any photo as before: Muheez,
+--     24 Dec) and the merch store's orders, which
 --     never carried a buyer's phone or address for them.
 --   * Admins see a membership's state only (active, free days, not paid, paused), and how many registered for an event.
 --   * One WhatsApp number at a time: an admin can show one member's number. Each look goes in the log, and an admin can look
@@ -38,14 +38,14 @@ revoke execute on function private.require_owner(uuid) from public, anon;
 grant execute on function private.require_owner(uuid) to authenticated, service_role;
 
 -- Who sees the photo with a request (to pause, or to change an action): the one place this is decided, for both requests,
--- their lists and the files Worker. Today the owner (Reviewer, 24 Dec 11:11). If admins are to see them too, change '{owner}'
--- to '{owner,admin}' here and nowhere else.
+-- their lists and the files Worker. The owner and admins, as before (Muheez, 24 Dec; Reviewer, #830 17:02). If that changes,
+-- change it here and nowhere else.
 create or replace function private.sees_request_photo(p_space uuid)
 returns boolean
 language sql
 stable
 set search_path = ''
-as $$ select private.has_role(p_space, '{owner}') $$;
+as $$ select private.has_role(p_space, '{owner,admin}') $$;
 revoke execute on function private.sees_request_photo(uuid) from public, anon;
 grant execute on function private.sees_request_photo(uuid) to authenticated, service_role;
 
@@ -99,8 +99,8 @@ begin
   perform pg_temp.when_free(v_sql);
 end $$;
 
--- The photo with a pause request: its member and the owner. The files Worker gives a link only where this policy lets the
--- person read the file, so it refuses an admin too.
+-- The photo with a pause request: its member, and whoever sees_request_photo() lets in. The files Worker gives a link only
+-- where this policy lets the person read the file.
 create or replace function pg_temp.files_policy() returns void language plpgsql as $$
 declare
   v_old constant text := '((kind <> ALL (ARRAY[''journal_note''::text, ''journal_image''::text])) AND private.has_role(space_id, ''{owner,admin}''::space_role[]))';
@@ -180,15 +180,15 @@ select pg_temp.patch('public.admin_event_registrations(text)'::regprocedure,
   'from public.event_registrations r where r.event_key = p_event), ''[]''::jsonb));',
   'from public.event_registrations r where r.event_key = p_event and private.is_owner(v_space)), ''[]''::jsonb)); /* OWNER-ONLY */');
 
--- A pause request: the reason for everyone who decides it, the photo for the owner. An admin sees that there is one.
+-- A pause request: the reason, and the photo for whoever sees_request_photo() lets in.
 select pg_temp.patch('public.pause_requests_for_admin(uuid)'::regprocedure,
   '''photo_file_id'', r.photo_file_id,',
-  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
+  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, /* OWNER-ONLY */');
 
 -- The same for a request to change or delete an action: its photo is the same kind of file.
 select pg_temp.patch('public.action_requests_for_admin(uuid)'::regprocedure,
   '''photo_file_id'', r.photo_file_id,',
-  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, ''has_photo'', r.photo_file_id is not null, /* OWNER-ONLY */');
+  '''photo_file_id'', case when private.sees_request_photo(p_space) then r.photo_file_id end, /* OWNER-ONLY */');
 
 -- 4. One WhatsApp number at a time, from a member's page. Each look goes in the log the owner reads, without the number.
 --    The owner sees every number; an admin, 20 in 24 hours.

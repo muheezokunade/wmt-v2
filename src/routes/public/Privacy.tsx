@@ -13,7 +13,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 28 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -27,7 +27,7 @@ export function Component() {
       <h3>Accountability activity</h3>
       <p>
         Goals and their earlier versions, daily tasks and check-ins, day results, streaks, XP, belts, coins, leave days,
-        pauses and pause requests (with any photo you add, which only your group&apos;s owner sees), missed-day items (voice notes, buddy notes, donation proofs), pardons, buddy and family membership, Qur'an
+        pauses and pause requests (with any photo you add, which only admins see), missed-day items (voice notes, buddy notes, donation proofs), pardons, buddy and family membership, Qur'an
         Circle progress, courses, seasons, weekly reviews and your evening reflections.
       </p>
       <h3>Community content</h3>

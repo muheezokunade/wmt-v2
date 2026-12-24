@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(50);
+select plan(49);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('80000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -64,7 +64,7 @@ select is(pg_temp.seen('select 1 from public.payment_methods where space_id = ''
 select is(pg_temp.seen('select 1 from public.invites where space_id = ''80000000-0000-4000-8000-0000000000a0'''), 0, 'admin: no invites');
 select is(pg_temp.seen('select 1 from public.audit_log where space_id = ''80000000-0000-4000-8000-0000000000a0'''), 0, 'admin: not the log');
 select is(pg_temp.seen('select 1 from public.member_deactivations where space_id = ''80000000-0000-4000-8000-0000000000a0'''), 0, 'admin: no deactivations');
-select is(pg_temp.seen('select 1 from public.files where id = ''80000000-0000-4000-8000-0000000000c1'''), 0, 'admin: not the photo on a pause request');
+select is(pg_temp.seen('select 1 from public.files where id = ''80000000-0000-4000-8000-0000000000c1'''), 1, 'admin: the photo on a pause request, as before');
 select throws_ok($$ insert into public.invites (space_id, created_by) values ('80000000-0000-4000-8000-0000000000a0', '80000000-0000-4000-8000-000000000002') $$,
   '42501', null, 'admin: can''t make an invite');
 select lives_ok($$ update public.memberships set status = 'inactive' where user_id = '80000000-0000-4000-8000-000000000011' $$, 'admin: the update runs');
@@ -95,8 +95,7 @@ select is((select e ->> 'email' from jsonb_array_elements(public.admin_season_si
 select is((select e ->> 'whatsapp' from jsonb_array_elements(public.admin_season_signups('80000000-0000-4000-8000-0000000000a0')) e), null, 'admin: nor a WhatsApp number');
 select is((public.admin_event_registrations('oo-event') ->> 'count')::int, 1, 'admin: how many registered');
 select is(jsonb_array_length(public.admin_event_registrations('oo-event') -> 'registrations'), 0, 'admin: not who');
-select is((select e ->> 'photo_file_id' from jsonb_array_elements(public.pause_requests_for_admin('80000000-0000-4000-8000-0000000000a0')) e), null, 'admin: a pause request without its photo');
-select is((select (e ->> 'has_photo')::boolean from jsonb_array_elements(public.pause_requests_for_admin('80000000-0000-4000-8000-0000000000a0')) e), true, 'admin: but that there is one');
+select is((select e ->> 'photo_file_id' from jsonb_array_elements(public.pause_requests_for_admin('80000000-0000-4000-8000-0000000000a0')) e), '80000000-0000-4000-8000-0000000000c1', 'admin: a pause request with its photo, as before');
 select is((select e ->> 'reason' from jsonb_array_elements(public.pause_requests_for_admin('80000000-0000-4000-8000-0000000000a0')) e), 'A made-up reason that is long enough.', 'admin: and its reason');
 
 -- One WhatsApp number at a time: it's logged, and an admin has 20 in 24 hours.
