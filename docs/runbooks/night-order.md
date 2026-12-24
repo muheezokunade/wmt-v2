@@ -86,7 +86,7 @@ The scheduled runs (23:10, 23:40 and 00:10, though GitHub has started them as la
 ### 7. The longer plans go on, after "live" (Muheez, 24 Dec)
 
 **Go live → `oneoff`, script `long-plans-on.sql`.** It turns on the 3, 6 and 12-month plans and charges nobody.
-- **First, as before every `oneoff`, `move` or `returning` on production:** nothing running or waiting in Actions for **Backups** or **Accounts**. A backup takes about 4 minutes: wait for it to end, don't cancel it.
+- **First, as before every `oneoff`, `move` or `returning` on production:** nothing running or waiting in Actions for **Backups** or **Account deletion**. A backup takes about 4 minutes: wait for it to end, don't cancel it.
 - It stops, and changes nothing, unless tonight's version is live and the prices are ₦5,000, ₦13,500, ₦26,000 and ₦50,000.
 - Someone paid up to 31 December chooses tonight and pays from Friday. Someone with no membership yet, or on their free days, can choose and pay at once. Someone blocked for a late fee pays ₦5,000 first.
 
@@ -98,7 +98,7 @@ Only when step 6 is done and nothing in it is a new ❌. If tonight's version is
 
 1. **A fresh backup:** Backups → `backup`, `production`. Wait for green: the 22:30 one is from before the updates.
 2. **Wait until it's past 00:00.** One person of these families came over at 00:23 on the 24th, and only `moved_before` = the 25th leaves them as they are. Started before midnight, the last comparison counts nobody and still says ok.
-3. **Just before it, can't be skipped: nothing running or waiting in Actions for Backups or Accounts,** other than step 1's backup, which is green. Production has a scheduled backup at 21:30 that starts hours late (between 00:15 and 03:16 on the last five nights; 01:35 on the 24th), and another at 03:30. The move's first step (`load-export.sql`) empties the `migration.old_*` tables, which waits until a running backup ends. A backup takes about 4 minutes: wait for it, don't cancel it.
+3. **Just before it, can't be skipped: nothing running or waiting in Actions for Backups or Account deletion,** other than step 1's backup, which is green. Production has a scheduled backup at 21:30 that starts hours late (between 00:15 and 03:16 on the last five nights; 01:35 on the 24th), and another at 03:30. The move's first step (`load-export.sql`) empties the `migration.old_*` tables, which waits until a running backup ends. A backup takes about 4 minutes: wait for it, don't cancel it.
 4. **Go live → `move`:**
 
    | Box | Value |
@@ -111,9 +111,9 @@ Only when step 6 is done and nothing in it is a new ❌. If tonight's version is
 
    - **If it says some "have moved already", nothing has changed yet. Don't tick "again" to get past it:** that copies the old app's streak over theirs (tried: 21 days became 0). Look at moved_before instead.
    - "Again" is only for finishing a run that stopped halfway, with `moved_before` still filled in.
-   - No email goes to anyone. The ten on 23 December took just over a minute. **All of it finished before 04:15:** the account deletion job (**Accounts**, `accounts.yml`, `account-deletion.md`) is scheduled for 04:30, and GitHub can start it hours later. Don't start a move while it's running.
+   - No email goes to anyone. The ten on 23 December took just over a minute. **All of it finished before 04:15:** the account deletion job (**Account deletion**, `accounts.yml`, `account-deletion.md`) is scheduled for 04:30, and GitHub can start it hours later. Don't start a move while it's running.
 5. **Check:** green, `members_moved` is **19**, and the last table, "MG-02 checks", says ok on every row, with **19** on its first row. A row of zeros means it compared nobody. If anything differs, nobody is told and we fix forward.
-6. **The few with a membership and no family, only if Muheez says yes to them tonight.** Straight after, before anyone is told, and after the same check of Backups and Accounts: the same step with families **empty**, cutover `2026-12-25`, moved_before `2026-12-25`, running_on `2026-12-24`, again not ticked.
+6. **The few with a membership and no family, only if Muheez says yes to them tonight.** Straight after, before anyone is told, and after the same check of Backups and Account deletion: the same step with families **empty**, cutover `2026-12-25`, moved_before `2026-12-25`, running_on `2026-12-24`, again not ticked.
    - It goes over the two families once more and changes nothing for them, as long as nobody has used the app in between (tried, 24 Dec). So it runs now or not tonight.
    - It also brings over anything paid in the old app since each member moved: their fee date moves on by the month they paid for.
    - **Check:** the first row of "MG-02 checks" is 19 plus the new ones, and every row says ok.
