@@ -54,9 +54,10 @@ for (const [when, now, open] of [
       await page.waitForTimeout(900);
       expect(await places(page, 'join')).toHaveLength(1);
       expect(await places(page, 'event')).toHaveLength(1);
-      // The order Muheez approved: the event leads until sign-ups open, then Join.
+      // The order Muheez approved on a phone: the event leads until sign-ups open, then Join. HOME-JOIN (proposal): on a
+      // tablet or a laptop Join is always on top, with the event under it.
       const [a, b] = [(await join.boundingBox())!, (await event.boundingBox())!];
-      expect(a.y === b.y ? a.x < b.x : a.y < b.y).toBe(open);
+      expect(a.y === b.y ? a.x < b.x : a.y < b.y).toBe(open || page.viewportSize()!.width >= 720);
     });
   }
 }
@@ -74,3 +75,26 @@ test('after the Goal-Setting Night no place is kept', async ({ page }) => {
   await page.waitForTimeout(900);
   expect(await places(page, 'join')).toHaveLength(1);
 });
+
+// HOME-JOIN (proposal; UX Auditor's Minor, #27): today, with no event or when the event's answer fails, Join slides about 173px
+// sideways on a tablet or a laptop. With Join on a line of its own and the event under it, answered late, at 820 and 1440,
+// before the 30th and on launch night, Join never moves.
+for (const [width, height] of [[820, 1180], [1440, 900]] as const) {
+  for (const event of ['none', 'fails'] as const) {
+    for (const [when, now, open] of [
+      ['before the 30th', '2026-12-26T12:00:00+01:00', false],
+      ['launch night', '2026-12-30T21:00:00+01:00', true],
+    ] as const) {
+      test(`HOME-JOIN: ${width} wide, ${when}, the event's late answer ${event === 'none' ? 'is none' : 'fails'}: Join never moves`, async ({ page }) => {
+        test.skip(test.info().project.name !== '390', 'sets its own sizes');
+        await page.setViewportSize({ width, height });
+        await visit(page, now, { open, openAfter: 200, eventAfter: 1500, event });
+        const join = first(page).locator('a[href="/join/2027"]').last();
+        await expect(join).toBeVisible();
+        await expect(first(page).getByText('Goal-Setting Night')).toHaveCount(0, { timeout: 5000 });
+        await page.waitForTimeout(600);
+        expect(await places(page, 'join')).toHaveLength(1);
+      });
+    }
+  }
+}

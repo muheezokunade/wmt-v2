@@ -1,12 +1,23 @@
 import { BELTS } from '../../lib/beltDefinitions';
 import { COVERS_SCREEN, imageSet } from './imageSet';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Footer, SiteNav } from './SiteNav';
 import { signedInHere } from '../../lib/auth/storage';
 import { beforeLaunch, joinSoon, openingDayCame, useJoinOpen } from '../../lib/joinOpen';
 import { NOT_YET, useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
+
+
+// HOME-JOIN (proposal): a tablet or a laptop, the same width as Website.module.css's min-width: 720px.
+const TABLET = '(min-width: 720px)';
+const tabletQuery = () => (typeof window.matchMedia === 'function' ? window.matchMedia(TABLET) : null);
+function onTabletChange(callback: () => void) {
+  const media = tabletQuery();
+  media?.addEventListener('change', callback);
+  return () => media?.removeEventListener('change', callback);
+}
+const useTablet = () => useSyncExternalStore(onTabletChange, () => tabletQuery()?.matches ?? false, () => false);
 
 export function BeltProgression() {
   return (
@@ -122,6 +133,8 @@ export function Landing() {
   // a thumb. So which of the two is first is settled once, from what's known at the start, and the event's place is kept
   // until its answer is in. After the Goal-Setting Night there's usually no event, so no place is kept.
   const [joinFirst] = useState(() => member || open || openingDayCame());
+  const tablet = useTablet();
+  const joinOnTop = joinFirst || tablet;
   const [keepPlace] = useState(() => beforeLaunch());
   const waiting = keepPlace && events === NOT_YET;
   const eventButton = next
@@ -130,6 +143,23 @@ export function Landing() {
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
+  // HOME-JOIN (proposal): the first scene's buttons sit at the bottom of the screen, so when the event's place goes away the
+  // whole block would get shorter and Join would drop by a button. On a tablet or a laptop the block keeps the height it had
+  // while the event's place was kept: the room it leaves is at the bottom, under the price line, and Join stays where it is.
+  const actions = useRef<HTMLDivElement>(null);
+  const [keptHeight, setKeptHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const block = actions.current;
+    if (!tablet) return setKeptHeight(undefined);
+    if (!waiting || !block) return;
+    // While the place is kept, follow the block's height as the fonts arrive.
+    const keep = () => setKeptHeight(block.getBoundingClientRect().height);
+    keep();
+    if (typeof ResizeObserver !== 'function') return;
+    const watch = new ResizeObserver(keep);
+    watch.observe(block);
+    return () => watch.disconnect();
+  }, [tablet, waiting]);
   return (
     <div className={s.site}>
       <main id="main">
@@ -149,10 +179,17 @@ export function Landing() {
               </div>
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
-              <div className={s.actions}>
-                <div className={s.buttons + ((i === 0 && !next && !waiting) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
+              <div
+                className={s.actions}
+                ref={i === 0 ? actions : undefined}
+                style={i === 0 && keptHeight ? { minHeight: keptHeight, alignContent: 'start' } : undefined}
+              >
+                {/* HOME-JOIN (proposal for Muheez, #830 24 Dec): on a tablet or a laptop the first scene's buttons are one under the
+                    other, Join first, so Join never moves whether the event's answer is an event, none, or a failure. Join comes first
+                    in the page too, so the keyboard meets them in the order they're seen. */}
+                <div className={s.buttons + (i === 0 ? ' ' + s.stack : '') + ((i === 0 && !next && !waiting) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
                   {member && scene.mine && <Link className={s.button} to={scene.mine[1]}>{scene.mine[0]}</Link>}
-                  {i === 0 && !joinFirst && eventButton}
+                  {i === 0 && !joinOnTop && eventButton}
                   {!(member && scene.mine) && (open || i < 2) && (
                     <Link
                       className={!open && i === 0 && next ? s.ghost : s.button}
@@ -161,7 +198,7 @@ export function Landing() {
                       {closed && i !== 1 ? joinSoon() : scene.button}
                     </Link>
                   )}
-                  {i === 0 ? joinFirst && eventButton : (
+                  {i === 0 ? joinOnTop && eventButton : (
                     <Link className={s.ghost} to={scene.to}>
                       {scene.other}
                     </Link>

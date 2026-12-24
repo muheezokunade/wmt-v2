@@ -530,3 +530,9 @@
 /* TURNSTILE-JOIN: Cloudflare's tick box, only when it asks for one. Empty, it takes no room (no extra gap in the grid). */
 .robot { display: flex; justify-content: center; }
 .robot:empty { display: none; }
+
+/* HOME-JOIN (proposal for Muheez, #830 24 Dec): on a tablet or a laptop, the first scene's Join on a line of its own with the
+   event's button under it, as on a phone, so Join stays where it is whatever the event's answer. */
+@media (min-width: 720px) {
+  .buttons.stack { grid-template-columns: minmax(0, 21rem); justify-content: center; }
+}
