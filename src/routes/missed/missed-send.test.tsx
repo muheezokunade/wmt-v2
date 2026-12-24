@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
+import { bailOutMissItem, missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
 
 // D-05: handing an item in from the screen, and what it says when that fails. The recorder itself
@@ -27,7 +27,7 @@ vi.mock('../../lib/files', async (original) => {
   const real = await original<typeof import('../../lib/files')>();
   return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
 });
-vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn() }));
+vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn(), bailOutMissItem: vi.fn() }));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
   const real = await original<typeof import('../../lib/supabase')>();
@@ -107,6 +107,15 @@ describe('D-05: sending a voice note', () => {
     await user.click(screen.getByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
     expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side. Your recording is still here; try again.');
+  });
+
+  it('coins that fail say so once, in their sheet, not at the recorder behind it too', async () => {
+    const user = userEvent.setup();
+    open(item());
+    vi.mocked(bailOutMissItem).mockRejectedValueOnce(new Error('not_enough_coins'));
+    await user.click(await screen.findByRole('button', { name: 'Use 100 coins instead' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Use 100 coins instead?' })).getByRole('button', { name: 'Use 100 coins' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(["You don't have enough coins for that bail-out."]));
   });
 });
 
