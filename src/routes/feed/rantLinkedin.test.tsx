@@ -132,7 +132,7 @@ describe('RANT-LINKEDIN: the feed', () => {
     const tabs = await screen.findByRole('tablist', { name: 'Community sections' });
     expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Feed', 'Family', 'Voice notes', 'Seasons']);
     expect(within(tabs).getByRole('tab', { name: 'Feed' }).getAttribute('aria-selected')).toBe('true');
-    const kinds = within(screen.getByRole('group', { name: 'Kind of post' }));
+    const kinds = within(await screen.findByRole('group', { name: 'Kind of post' }));
     expect(kinds.getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Rants', "Du'a", 'Wins', 'Deeds']);
     expect(kinds.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => expect(askedFor('all')).toBe(true));
@@ -145,7 +145,7 @@ describe('RANT-LINKEDIN: the feed', () => {
     answer();
     renderApp('/community?tab=dua', { spaces: [TEST_SPACE] });
     expect((await screen.findByRole('tab', { name: 'Feed' })).getAttribute('aria-selected')).toBe('true');
-    expect(within(screen.getByRole('group', { name: 'Kind of post' })).getByRole('button', { name: "Du'a" }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(await screen.findByRole('group', { name: 'Kind of post' })).getByRole('button', { name: "Du'a" }).getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => expect(askedFor('dua')).toBe(true));
   });
 

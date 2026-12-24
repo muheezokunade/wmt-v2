@@ -55,4 +55,13 @@ describe('while the reads are on their way', () => {
     // Not there for a screen reader, or to tap, until we know.
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
   });
+
+  it('Community shows its filters with the pinned announcement, not before', async () => {
+    const view = renderApp('/community');
+    expect(await screen.findByText('Loading posts')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Wins' })).toBeNull();
+    const news = view.queryClient.getQueryCache().getAll().find((q) => q.queryKey[0] === 'community' && q.queryKey[3] === 'announcement');
+    view.queryClient.setQueryData(news!.queryKey, { posts: [], pages: 1 });
+    expect(await screen.findByRole('button', { name: 'Wins' })).toBeTruthy();
+  });
 });
