@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261208090000_you_account.sql
 --   20270221122000_f11_export_limit.sql
+--   20270222230000_delete_stops_payments.sql
 
 CREATE OR REPLACE FUNCTION public.request_account_deletion()
  RETURNS void
@@ -19,5 +20,6 @@ begin
     insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
     values (null, v_user, 'account.deletion_requested', 'profiles', v_user, '{}'::jsonb);
   end if;
+  perform private.stop_payments_for_deletion(v_user);
 end;
 $function$;

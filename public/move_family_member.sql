@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20261219090000_admin_members.sql
+--   20270222390000_family_turns.sql
 
 CREATE OR REPLACE FUNCTION public.move_family_member(p_user uuid, p_to uuid, p_reason text)
  RETURNS void
@@ -17,6 +18,7 @@ begin
   select space_id into v_space from public.buddy_families where id = p_to and archived_at is null;
   if v_space is null then raise exception 'family_not_found' using errcode = 'P0001'; end if;
   perform private.require_admin(v_space);
+  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_to, 0));
   if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason_needed' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.memberships where space_id = v_space and user_id = p_user and status = 'active') then
     raise exception 'not_a_member' using errcode = 'P0001';

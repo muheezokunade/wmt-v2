@@ -4,6 +4,7 @@
 --   20270127092000_community_feed.sql
 --   20270220111000_posts_four_images.sql
 --   20270221840000_post_saves.sql
+--   20270222470000_hide_messages.sql
 
 CREATE OR REPLACE FUNCTION private.community_post_card(p community_posts)
  RETURNS jsonb
@@ -24,7 +25,10 @@ AS $function$
     'reaction_count',(select count(*) from public.community_reactions where post_id=p.id),
     'reacted',exists (select 1 from public.community_reactions where post_id=p.id and user_id=private.current_user_id()
        and (p.kind<>'dua' or reaction_day=private.member_date(p.space_id,private.current_user_id()))),
-    'reply_count',(select count(*) from public.community_replies where post_id=p.id),
+    'reply_count',(select count(*) from public.community_replies where post_id=p.id and hidden_at is null),
+    -- HIDE: only the author still gets a hidden post, to be told so.
+    'hidden',p.hidden_at is not null,
+    'can_hide',private.may_hide(p.space_id,p.family_id,exists (select 1 from public.community_reports q where q.post_id=p.id)),
     -- RANT-LINKEDIN.
     'saved',exists (select 1 from public.post_saves s where s.post_id=p.id and s.user_id=private.current_user_id()),
     'belt',case when not p.anonymous then (select b.belt from public.member_belts b
@@ -35,5 +39,5 @@ AS $function$
     'newest_reply',(select jsonb_build_object('author',case when p.anonymous and p.author_id=r.author_id then 'Anonymous'
         else coalesce((select first_name from public.profiles where id=r.author_id),'Member') end,
         'body',r.body)
-      from public.community_replies r where r.post_id=p.id order by r.created_at desc, r.id desc limit 1))
+      from public.community_replies r where r.post_id=p.id and r.hidden_at is null order by r.created_at desc, r.id desc limit 1))
 $function$;

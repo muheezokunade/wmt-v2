@@ -10,6 +10,7 @@
 --   20270221910000_renewal_reminders_paging.sql
 --   20270222115000_renewal_once.sql
 --   20270222150000_closed_group_renewals.sql
+--   20270222410000_late_payments.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_reminders()
  RETURNS integer
@@ -22,7 +23,7 @@ declare
   n integer := 0;
   v_fee text;
 begin
-  for r in select s.*, p.amount_kobo, p.currency, m.last4,
+  for r in select s.*, p.amount_kobo, p.currency, m.last4, (make_date(m.exp_year, m.exp_month, 1) + interval '1 month' <= s.next_charge_at) as card_over,
                   private.member_time_zone(s.space_id, s.user_id) as tz,
                   (m.authorization_code is not null and coalesce(m.reusable, false) and m.disabled_at is null
                    and c.email is not null) as by_card
@@ -38,7 +39,7 @@ begin
     v_fee := private.money_text(r.amount_kobo, r.currency);
     if r.by_card then
       perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership renews tomorrow',
-        v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || '. To use another card, change it in Membership.',
+        v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || case when r.card_over then ', but it has expired. Change it in Membership.' else '. To use another card, change it in Membership.' end,
         '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     else
       perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due tomorrow',
@@ -51,7 +52,7 @@ begin
   -- AUD2-09: a 3, 6 or 12-month plan also gets a week's notice, so a N50,000 charge is never a surprise. The plan
   -- charged is the one the renewal uses (her move to a longer one counts only while long_plans is on). Hourly job,
   -- a day-wide window and one message per renewal date: she gets it once, about 7 days before.
-  for r in select s.*, p.amount_kobo, p.currency, p.interval_months, m.last4,
+  for r in select s.*, p.amount_kobo, p.currency, p.interval_months, m.last4, (make_date(m.exp_year, m.exp_month, 1) + interval '1 month' <= s.next_charge_at) as card_over,
                   private.member_time_zone(s.space_id, s.user_id) as tz,
                   (m.authorization_code is not null and coalesce(m.reusable, false) and m.disabled_at is null
                    and c.email is not null) as by_card

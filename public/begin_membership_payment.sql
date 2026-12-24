@@ -6,6 +6,7 @@
 --   20270220101000_payment_followups.sql
 --   20270221280000_a05_one_checkout.sql
 --   20270221570000_plans01_long_plans.sql
+--   20270222285000_money_after_stopping.sql
 
 CREATE OR REPLACE FUNCTION public.begin_membership_payment(p_space uuid, p_user uuid, p_email text, p_plan uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -31,6 +32,8 @@ begin
   if exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and role in ('owner', 'admin')) then
     raise exception 'exempt' using errcode = 'P0001';
   end if;
+  if private.leaving_for_good(p_user) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if private.days_left_after_cancel(p_space, p_user) then raise exception 'already_leaving' using errcode = 'P0001'; end if;
   if coalesce(btrim(p_email), '') = '' then raise exception 'no_email' using errcode = '22023'; end if;
 
   -- Already paid for more than a week ahead: nothing to pay now (renewals come from the card, PAY-04).

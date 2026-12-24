@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20261208090000_you_account.sql
+--   20270222250000_delete_sign_ups.sql
 
 CREATE OR REPLACE FUNCTION private.delete_account(p_user uuid)
  RETURNS boolean
@@ -33,6 +34,7 @@ begin
   delete from public.billing_customers where user_id = p_user;   -- with their saved cards
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (null, null, 'account.deleted', 'profiles', p_user, '{}'::jsonb);
+  perform private.delete_sign_ups(p_user);   -- while the account still has its email address
   delete from auth.users where id = p_user;
   return true;
 end;

@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222160000_join_direct.sql
 --   20270222167000_rules_first.sql
+--   20270222350000_join_answers.sql
 
 CREATE OR REPLACE FUNCTION private.join_membership(p_space uuid, p_user uuid, p_role space_role, p_details jsonb, p_friend text DEFAULT NULL::text, p_refuse text DEFAULT NULL::text)
  RETURNS text
@@ -54,6 +55,9 @@ begin
     values (p_space, p_user, private.member_date(p_space, p_user))
     on conflict (space_id, user_id) do nothing;
   end if;
+
+  -- JOIN-ANSWERS: the welcome starts with what they already told the Join page.
+  perform private.fill_from_place(p_space, p_user);
 
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (p_space, p_user, 'membership.join', 'memberships', v_membership_id,

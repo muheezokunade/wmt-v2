@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20261216090000_grace.sql
+--   20270222320000_move_leave_day.sql
 
 CREATE OR REPLACE FUNCTION private.leave_left(p_space uuid, p_user uuid, p_month date)
  RETURNS integer
@@ -23,7 +24,7 @@ begin
   loop
     v_balance := least(coalesce(s.leave_credits_max, 2), v_carry + coalesce(s.leave_credits_per_month, 1));
     select count(*) into v_used from public.leave_days
-     where space_id = p_space and user_id = p_user and status = 'booked'
+     where space_id = p_space and user_id = p_user and status = 'booked' and given is null
        and day >= v_month and day < (v_month + interval '1 month')::date;
     exit when v_month >= p_month;
     v_carry := least(1, greatest(0, v_balance - v_used));

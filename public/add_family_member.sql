@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20261205090000_buddy_families.sql
+--   20270222390000_family_turns.sql
 
 CREATE OR REPLACE FUNCTION public.add_family_member(p_family uuid, p_user uuid)
  RETURNS void
@@ -15,6 +16,7 @@ begin
   select space_id into v_space from public.buddy_families where id = p_family and archived_at is null;
   if v_space is null then raise exception 'family_not_found'; end if;
   perform private.require_admin(v_space);
+  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));
   if not exists (select 1 from public.memberships where space_id = v_space and user_id = p_user and status = 'active') then
     raise exception 'not_a_member';
   end if;

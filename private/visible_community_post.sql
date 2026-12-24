@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270127092000_community_feed.sql
+--   20270222470000_hide_messages.sql
 
 CREATE OR REPLACE FUNCTION private.visible_community_post(p community_posts)
  RETURNS boolean
@@ -9,7 +10,7 @@ CREATE OR REPLACE FUNCTION private.visible_community_post(p community_posts)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(private.community_allowed(p.space_id) and p.hidden_at is null
+  select coalesce(private.community_allowed(p.space_id) and (p.hidden_at is null or p.author_id=private.current_user_id())
     and (p.family_id is null or p.family_id=private.current_family(private.current_user_id(),p.space_id))
     and (p.repost_of is null or exists (select 1 from public.community_posts original
       where original.id=p.repost_of and original.hidden_at is null and original.space_id=p.space_id

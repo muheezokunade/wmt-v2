@@ -4,6 +4,7 @@
 --   20261205090000_buddy_families.sql
 --   20270221125000_a02_family_space.sql
 --   20270221192500_f19_r2_removed_members.sql
+--   20270222550000_today_cost.sql
 
 CREATE OR REPLACE FUNCTION private.shares_family(p_user uuid, p_space uuid)
  RETURNS boolean
@@ -15,7 +16,7 @@ AS $function$
     select 1
       from public.buddy_family_members mine
       join public.buddy_family_members theirs on theirs.family_id = mine.family_id
-     where mine.user_id = private.current_user_id()
+     where mine.user_id = (select private.current_user_id())
        and mine.space_id = p_space
        and theirs.space_id = p_space
        and theirs.user_id = p_user

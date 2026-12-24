@@ -3,6 +3,7 @@
 -- Trigger: task_days_start_trial on task_days
 -- Migrations that create or patch it:
 --   20270203090000_trial.sql
+--   20270222255000_free_days.sql
 
 CREATE OR REPLACE FUNCTION private.start_trial()
  RETURNS trigger
@@ -16,7 +17,12 @@ declare
 begin
   if not new.done then return new; end if;
   -- Already has (or had) a membership of any kind: nothing to start.
-  if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id) then return new; end if;
+  if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id) then
+    if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id and free_waits) then
+      perform private.start_kept_free_days(new.space_id, new.owner_id, new.day);   -- FREE-DAYS
+    end if;
+    return new;
+  end if;
   -- Members only: the Space's owner and admins run it (asked on #27).
   if not exists (select 1 from public.memberships where space_id = new.space_id and user_id = new.owner_id
                     and status = 'active' and role = 'member') then

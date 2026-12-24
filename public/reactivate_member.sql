@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222166000_deactivate_member.sql
+--   20270222420000_goals_carry_on.sql
 
 CREATE OR REPLACE FUNCTION public.reactivate_member(p_space uuid, p_user uuid, p_family uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -79,6 +80,7 @@ begin
     perform private.family_audit(p_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user, 'reactivated', true));
   end if;
 
+  perform private.goals_come_back(p_space, p_user, v_until + 1);   -- GOALS-CARRY
   update public.member_deactivations set reactivated_by = v_admin, reactivated_at = v_now, until_day = v_until where id = x.id;
   perform private.queue_notification(p_space, p_user, 'system', 'Welcome back',
     'Your membership is active again. Your days count from tomorrow.', '/today', 'reactivated:' || x.id);

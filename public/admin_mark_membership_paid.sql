@@ -3,6 +3,8 @@
 -- Migrations that create or patch it:
 --   20270202130000_admin_payments.sql
 --   20270221570000_plans01_long_plans.sql
+--   20270222255000_free_days.sql
+--   20270222285000_money_after_stopping.sql
 
 CREATE OR REPLACE FUNCTION public.admin_mark_membership_paid(p_space uuid, p_user uuid, p_reference text, p_expected_kobo bigint DEFAULT NULL::bigint)
  RETURNS void
@@ -24,6 +26,7 @@ begin
   if v_reference is null or v_reference !~ '^[A-Za-z0-9][A-Za-z0-9._:/-]{5,99}$' then
     raise exception 'payment_reference_required' using errcode = '22023';
   end if;
+  if private.leaving_for_good(p_user) then raise exception 'member_unavailable' using errcode = '22023'; end if;
   perform 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active' for no key update;
   if not found then raise exception 'member_unavailable' using errcode = '22023'; end if;
   select * into v_payment from public.payments where reference = v_reference;
@@ -34,7 +37,7 @@ begin
 
   select * into v_sub from public.subscriptions where space_id = p_space and user_id = p_user
     and status not in ('ended', 'cancelled') for update;
-  if v_sub.cancel_at_period_end then raise exception 'membership_cancel_pending' using errcode = '22023'; end if;
+  if v_sub.cancel_at_period_end or private.days_left_after_cancel(p_space, p_user) then raise exception 'membership_cancel_pending' using errcode = '22023'; end if;
   if v_sub.id is not null then
     -- PLANS-01 (Reviewer): switched off, a move already chosen is ignored and her own plan is charged.
     select * into v_plan from public.member_plans where id = coalesce(case when public.feature_enabled('long_plans', v_sub.space_id) then v_sub.next_plan_id end, v_sub.plan_id);
@@ -46,10 +49,10 @@ begin
     raise exception 'amount_changed' using errcode = 'P0001';
   end if;
   if v_sub.id is null then
-    insert into public.subscriptions (space_id, user_id, plan_id, status)
-    values (p_space, p_user, v_plan.id, 'active') returning * into v_sub;
+    insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_waits)
+    select p_space, p_user, v_plan.id, 'active', f, f is not null from private.newcomer_free_until(p_space, p_user) f returning * into v_sub;
   end if;
-  v_start := greatest(v_now, coalesce(v_sub.current_period_end, v_now));
+  v_start := greatest(v_now, v_sub.current_period_end, private.trial_end(v_sub));   -- FREE-DAYS
   v_end := v_start + make_interval(months => v_plan.interval_months);
   insert into public.invoices (space_id, user_id, subscription_id, amount_kobo, currency, period_start, period_end, status, due_at, paid_at, plan_id)
     values (p_space, p_user, v_sub.id, v_plan.amount_kobo, v_plan.currency, v_start, v_end, 'paid', v_now, v_now, v_plan.id)
@@ -59,7 +62,7 @@ begin
     values (p_space, p_user, v_invoice, v_reference, v_plan.amount_kobo, v_plan.currency, 'success', 'other', v_now, v_now, true, v_plan.id)
     returning * into v_payment;
   update public.subscriptions set status = 'active', current_period_start = v_start, current_period_end = v_end,
-    next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, trial_ends_at = null,
+    next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_now then v_start else free_until end,
     plan_id = v_plan.id, next_plan_id = case when next_plan_id = v_plan.id then null else next_plan_id end where id = v_sub.id;
 
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)

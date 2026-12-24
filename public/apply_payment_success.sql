@@ -7,6 +7,9 @@
 --   20270221310000_f17_success_after_reversal.sql
 --   20270221410000_f18_12_duplicate_checkout.sql
 --   20270221570000_plans01_long_plans.sql
+--   20270222255000_free_days.sql
+--   20270222285000_money_after_stopping.sql
+--   20270222540000_late_payment_arrived.sql
 
 CREATE OR REPLACE FUNCTION public.apply_payment_success(p_reference text, p_verified jsonb)
  RETURNS text
@@ -28,6 +31,8 @@ declare
   v_first public.payments;
   v_months integer;
 begin
+  -- MONEY-AFTER-STOPPING: the same turn as request_account_deletion, taken before the payment's own row.
+  perform private.leaving_for_good((select user_id from public.payments where reference = p_reference));
   select * into p from public.payments where reference = p_reference for update;
   if p.id is null then return 'unknown'; end if;
   if p.status = 'success' then return 'already'; end if;
@@ -74,7 +79,7 @@ begin
     values (p.space_id, v_customer, v_auth ->> 'authorization_code', v_auth ->> 'signature', v_channel, v_auth ->> 'brand',
             v_auth ->> 'last4', nullif(v_auth ->> 'exp_month', '')::smallint, nullif(v_auth ->> 'exp_year', '')::smallint,
             v_auth ->> 'bank', true, true)
-    on conflict (authorization_code) do update set is_default = true, disabled_at = null
+    on conflict (customer_id, authorization_code) do update set is_default = true, disabled_at = null
     returning m.id into v_method;
   end if;
 
@@ -100,7 +105,9 @@ begin
          and s.cancelled_at is not null and s.cancelled_at >= p.created_at
        order by s.cancelled_at desc limit 1;
     end if;
-    if v_sub.id is null and v_cancelled.id is not null then
+    if v_sub.id is null and (v_cancelled.id is not null or private.leaving_for_good(p.user_id)
+         -- They've left the group since they started paying.
+         or not exists (select 1 from public.memberships where space_id = p.space_id and user_id = p.user_id and status in ('active', 'deactivated'))) then
       insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
       values (p.space_id, null, 'payment.after_cancel', 'payments', p.id,
               jsonb_build_object('reference', p_reference, 'amount_kobo', p.amount_kobo, 'cancelled_at', v_cancelled.cancelled_at));
@@ -111,7 +118,8 @@ begin
         select * into v_plan from public.member_plans where space_id = p.space_id and active order by created_at limit 1;
       end if;
       if v_plan.id is not null then
-        insert into public.subscriptions (space_id, user_id, plan_id, status) values (p.space_id, p.user_id, v_plan.id, 'active')
+        insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_waits)
+        select p.space_id, p.user_id, v_plan.id, 'active', f, f is not null from private.newcomer_free_until(p.space_id, p.user_id) f
         returning * into v_sub;
       end if;
     else
@@ -137,17 +145,19 @@ begin
     elsif v_sub.id is not null then
       -- PLANS-01: the months the payment's own plan gives. A payment with no plan (none since this migration) buys one.
       v_months := case when p.plan_id is not null then coalesce(v_plan.interval_months, 1) else 1 end;
-      v_start := greatest(v_paid_at, coalesce(v_sub.current_period_end, v_paid_at));
+      v_start := greatest(v_paid_at, v_sub.current_period_end, private.trial_end(v_sub));   -- FREE-DAYS
       update public.subscriptions
          set status = 'active', current_period_start = v_start,
              current_period_end = v_start + make_interval(months => v_months),
              next_charge_at = v_start + make_interval(months => v_months),
-             failed_attempts = 0, grace_ends_at = null, trial_ends_at = null,
+             failed_attempts = 0, grace_ends_at = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_paid_at then v_start else free_until end,
              payment_method_id = coalesce(v_method, payment_method_id),
              -- PLANS-01: from this payment she is on the plan it paid for; a move it carried out is done.
              plan_id = case when p.plan_id is not null then v_plan.id else plan_id end,
              next_plan_id = case when p.plan_id is not null and next_plan_id = p.plan_id then null else next_plan_id end
        where id = v_sub.id;
+      -- PAY-LATE: it took long enough that they've left the page.
+      perform private.say_late_payment(p, v_start + make_interval(months => v_months));
       if p.invoice_id is not null then
         -- F18-09: record the period this payment bought on its invoice, whether or not the invoice
         -- already named the subscription (checkout during a trial, card renewals).

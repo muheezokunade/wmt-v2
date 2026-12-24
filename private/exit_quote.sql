@@ -3,6 +3,8 @@
 -- Migrations that create or patch it:
 --   20270131090000_cancel_membership.sql
 --   20270221570000_plans01_long_plans.sql
+--   20270222255000_free_days.sql
+--   20270222280000_no_exit_charge.sql
 
 CREATE OR REPLACE FUNCTION private.exit_quote(p_space uuid, p_user uuid)
  RETURNS jsonb
@@ -31,22 +33,21 @@ begin
   v_trial := s.status = 'trialing' or (s.trial_ends_at is not null and s.trial_ends_at > v_now and s.current_period_end is null);
   v_until := case when v_trial then greatest(coalesce(s.trial_ends_at, v_now), v_now)
                   else greatest(coalesce(s.current_period_end, v_now), v_now) end;
-  v_days := case when v_trial then 0 else greatest(0, (v_until at time zone v_tz)::date - v_today) end;
-  -- PLANS-01 (Muheez, 18 Dec: option B): no early-exit charge on a 3, 6 or 12-month plan. She keeps access to the end
-  -- of what she paid for, and nothing is refunded. Monthly keeps DEC-23's charge unchanged.
-  if v_months > 1 and not v_trial then
-    v_fee := 0;
-  end if;
+  v_days := case when v_trial or coalesce(s.free_until > v_now, false) then 0   -- FREE-DAYS
+                  else greatest(0, (v_until at time zone v_tz)::date - v_today) end;
+  -- NO-EXIT-CHARGE (Muheez, 22 Dec): leaving costs nothing on any plan. They keep access to the end of what they paid
+  -- for, and nothing is refunded. The app checks the amount is 0 before it cancels.
+  v_fee := 0;
 
   return jsonb_build_object(
     'subscription_id', s.id,
     'status', s.status,
-    'in_trial', v_trial,
+    'in_trial', v_trial or coalesce(s.free_until > v_now, false),
     'access_until', v_until,
     'days_remaining', v_days,
     'fee_kobo', coalesce(v_fee, 0),
     'amount_kobo', v_days * coalesce(v_fee, 0),
-    'voice_notes', case when v_months > 1 then 0 else v_days end,
+    'voice_notes', 0,
     'plan_months', v_months);
 end;
 $function$;

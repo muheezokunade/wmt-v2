@@ -5,6 +5,7 @@
 --   20270221125000_a02_family_space.sql
 --   20270221880000_family_pct.sql
 --   20270221900000_pause_requests.sql
+--   20270222170000_family_must_left.sql
 
 CREATE OR REPLACE FUNCTION public.family_space(p_space uuid)
  RETURNS jsonb
@@ -35,7 +36,8 @@ begin
         select jsonb_agg(jsonb_build_object(
                  'user_id', fm.user_id, 'first_name', p.first_name, 'me', fm.user_id = v_user,
                  'buddy', coalesce(private.current_buddy(p_space, v_user) = fm.user_id, false),
-                 'pct', case when fm.user_id = v_user or private.family_sees_day(fm.user_id, p_space) then (
+                 'must_left', case when fm.user_id <> v_user and private.family_sees_day(fm.user_id, p_space) then private.family_must_left(p_space, fm.user_id) end,
+                      'pct', case when fm.user_id = v_user or private.family_sees_day(fm.user_id, p_space) then (
                           select case when count(*) = 0 then null
                                       else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
                             from private.tasks_on(p_space, fm.user_id, private.member_date(p_space, fm.user_id)) t

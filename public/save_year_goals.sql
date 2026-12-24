@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221785000_card02_share_cards.sql
+--   20270222340000_year_goals_always.sql
 
 CREATE OR REPLACE FUNCTION public.save_year_goals(p_space uuid, p_year integer, p_goals jsonb)
  RETURNS void
@@ -15,7 +16,6 @@ declare
 begin
   if u is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not private.is_member(p_space) then raise exception 'not_a_member' using errcode = '42501'; end if;
-  if not public.feature_enabled('more_share_cards', p_space) then raise exception 'year_goals_off' using errcode = '42501'; end if;
   v_now := extract(year from private.member_date(p_space, u))::integer;
   if p_year is null or p_year not between v_now - 1 and v_now + 1 then raise exception 'invalid_year' using errcode = '22023'; end if;
   if p_goals is null or jsonb_typeof(p_goals) <> 'array' or jsonb_array_length(p_goals) > 5 then

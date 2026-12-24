@@ -6,6 +6,8 @@
 --   20270221141000_ap08_producers.sql
 --   20270221560000_gwr_weekly_review.sql
 --   20270221720000_notif_123.sql
+--   20270222420000_goals_carry_on.sql
+--   20270222450000_true_reminders.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -28,6 +30,8 @@ declare
   v_queued integer := 0;
   v_first text;
   v_need integer;
+  v_paused text;
+  v_paused_url text;
 begin
   for m in
     select ms.space_id, ms.user_id from public.memberships ms join private.producer_page('recurring') page on page.source_id = ms.id
@@ -45,13 +49,24 @@ begin
       left join public.task_days d on d.task_id = t.id and d.day = v_day;
     v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
 
+    select p.line, p.url into v_paused, v_paused_url from private.paused_line(m.space_id, m.user_id, v_now) p;   -- TRUE-REMINDERS
     if v_total > 0 and v_now < v_lock and not exists (select 1 from public.free_days where space_id = m.space_id and day = v_day)
        and not exists (select 1 from public.leave_days where space_id = m.space_id and user_id = m.user_id and day = v_day and status = 'booked')
        -- D-14 (reviewer, #27): a paused day (D-06) gets no reminders either.
        and not exists (select 1 from public.pauses where space_id = m.space_id and user_id = m.user_id and cancelled_at is null
                         and v_day between start_day and end_day) then
       -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
-      if v_local::time >= time '05:30' and v_local::time < time '09:00' then
+      if v_paused is not null then
+        if v_local::time >= time '05:30' and v_local::time < time '09:00' then
+          perform private.queue_notification(m.space_id, m.user_id, 'morning', 'Ticking is paused', left(v_paused, 200),
+            v_paused_url, 'morning:' || v_day);
+          v_queued := v_queued + 1;
+        elsif v_local::time >= time '20:00' and v_local::time < time '21:00' then
+          perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Ticking is still paused', left(v_paused, 200),
+            v_paused_url, 'nudge:' || v_day);
+          v_queued := v_queued + 1;
+        end if;
+      elsif v_local::time >= time '05:30' and v_local::time < time '09:00' then
         select t.title into v_first from private.tasks_on(m.space_id, m.user_id, v_day) t
          order by coalesce(t.at_time, case t.anchor when 'after_fajr' then time '05:40' when 'morning' then time '07:00'
                                          when 'after_zuhr' then time '13:15' when 'after_asr' then time '16:30'
@@ -64,14 +79,14 @@ begin
         v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.
-      if v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total then
+      if v_paused is null and v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total then
         perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Still time today',
           format('%s action%s left. You need %s more for %s%%.', v_total - v_done, case when v_total - v_done = 1 then '' else 's' end,
                  v_need, v_standard), '/today', 'nudge:' || v_day);
         v_queued := v_queued + 1;
       end if;
       -- The lock warning: in the last hour, if under the standard. Urgent.
-      if v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total then
+      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total then
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
           format('%s more and today counts.', v_need), '/today', 'lastcall:' || v_day, true);
         v_queued := v_queued + 1;
@@ -92,7 +107,7 @@ begin
                                   when 'buddy_note' then coalesce(v_item.member_name, 'Your buddy') || ' needs you'
                                   else 'Your reflection is due' end, 80),
             case v_item.kind
-              when 'donation' then 'Upload the proof by ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am Dy') || ', or ticking pauses.'
+              when 'donation' then 'Upload the proof by ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am Dy') || case when v_paused is null then ', or ticking pauses.' else '.' end
               when 'buddy_note' then 'Send them a 2-minute voice note by ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am') || '.'
               else '5 minutes on yesterday. Due ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am') || '.' end,
             '/today/item/' || v_item.id, 'item:' || v_item.id || ':' || v_before || 'h', true);
@@ -102,6 +117,12 @@ begin
     end if;
     -- G-WR: the weekly review reminder, Sunday at 8pm.
     v_queued := v_queued + private.queue_weekly_review_reminder(m.space_id, m.user_id, v_now);
+    -- GOALS-CARRY: on a month's last day, from noon. One member's error never stops the job for the others.
+    begin
+      v_queued := v_queued + private.carry_month(m.space_id, m.user_id, v_now);
+    exception when others then
+      raise warning 'goals_carry_failed %', sqlstate;        -- no name or id: others read the logs
+    end;
     -- NOTIF-1 and NOTIF-3.
     v_queued := v_queued + private.queue_whatsapp_waiting(m.space_id, m.user_id, v_now) + private.queue_missed_morning(m.space_id, m.user_id, v_now);
   end loop;

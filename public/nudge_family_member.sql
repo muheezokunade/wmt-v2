@@ -5,6 +5,7 @@
 --   20270221125000_a02_family_space.sql
 --   20270221720000_notif_123.sql
 --   20270221880000_family_pct.sql
+--   20270222170000_family_must_left.sql
 
 CREATE OR REPLACE FUNCTION public.nudge_family_member(p_space uuid, p_member uuid)
  RETURNS text
@@ -38,7 +39,9 @@ begin
   returning id into v_id;
   select first_name into v_name from public.profiles where id = v_user;
   perform private.queue_notification(p_space, p_member, 'system', 'Your family nudged you',
-    left(format('%s is checking on you. Open your day and tick one thing.', coalesce(v_name, 'Someone')), 200),
+    left(format(case when private.family_sees_day(p_member, p_space) and private.family_must_left(p_space, p_member) > 0
+                       then '%s is checking on you. You have a MUST action left today.'
+                       else '%s is checking on you. Open your day and tick one thing.' end, coalesce(v_name, 'Someone')), 200),
     '/today', 'nudge:' || v_user || ':' || v_today, false, 'buddy');
   if v_quiet then
     -- Checking on a quiet family member: 10 XP, once a day per member (C10).

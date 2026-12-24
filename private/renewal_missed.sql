@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270120090000_renewals.sql
 --   20270221780000_pay_beta_3_due_wording.sql
+--   20270222285000_money_after_stopping.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_missed(p_sub uuid, p_reason text)
  RETURNS void
@@ -15,7 +16,7 @@ declare
   v_due timestamptz;
 begin
   select * into s from public.subscriptions where id = p_sub for update;
-  if s.id is null then return; end if;
+  if s.id is null or s.status in ('cancelled', 'ended') then return; end if;
   -- The due date is the first missed one (kept while retrying).
   v_due := coalesce(s.grace_ends_at - interval '5 days', s.next_charge_at, private.rules_now());
   update public.subscriptions

@@ -10,6 +10,8 @@
 --   20270221890000_excused_periods.sql
 --   20270221950000_miss_reason.sql
 --   20270222167000_rules_first.sql
+--   20270222170000_family_must_left.sql
+--   20270222420000_goals_carry_on.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -68,6 +70,7 @@ begin
                                           and v_user in (bp.member_a, bp.member_b) and fm.user_id in (bp.member_a, bp.member_b)
                                           and fm.user_id <> v_user and bp.started_on <= v_day
                                           and (bp.ended_on is null or v_day < bp.ended_on)),
+                      'must_left', case when fm.user_id <> v_user and private.family_sees_day(fm.user_id, p_space) then private.family_must_left(p_space, fm.user_id) end,
                       'pct', case when fm.user_id = v_user or private.family_sees_day(fm.user_id, p_space) then (
                                select case when count(*) = 0 then null
                                            else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
@@ -114,7 +117,15 @@ begin
     -- The month-end window is open and next month has no goals yet (C7): plan it.
     'plan_month', case when private.goal_window_open(v_next, v_user)
                          and not exists (select 1 from public.goals where space_id = p_space and owner_id = v_user and month = v_next)
-                       then v_next end,
+                         and not exists (select 1 from private.month_plans mp where mp.space_id = p_space and mp.user_id = v_user
+                                            and mp.month = v_next and mp.planned_at is not null)
+                       then v_next
+                       else (select mp.month from private.month_plans mp                       -- GOALS-CARRY
+                              where mp.space_id = p_space and mp.user_id = v_user and mp.planned_at is null
+                                and mp.month between v_day and v_next and private.goal_window_open(mp.month, v_user)) end,
+    'plan_carried', exists (select 1 from private.month_plans mp where mp.space_id = p_space and mp.user_id = v_user
+                              and mp.planned_at is null and mp.month between v_day and v_next
+                              and private.goal_window_open(mp.month, v_user)),
     -- D-06: a day that doesn't count (free, paused or leave), and comeback mode's focus actions.
     'day_off', case
       when exists (select 1 from public.free_days where space_id = p_space and day = v_day) then 'free'

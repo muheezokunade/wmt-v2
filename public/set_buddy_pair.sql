@@ -1,9 +1,10 @@
--- public.set_buddy_pair(p_family uuid, p_one uuid, p_two uuid, p_kind text)
+-- public.set_buddy_pair(p_family uuid, p_one uuid, p_two uuid, p_kind text, p_ends uuid[])
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20261205090000_buddy_families.sql
+--   20270222390000_family_turns.sql
 
-CREATE OR REPLACE FUNCTION public.set_buddy_pair(p_family uuid, p_one uuid, p_two uuid, p_kind text DEFAULT 'buddy'::text)
+CREATE OR REPLACE FUNCTION public.set_buddy_pair(p_family uuid, p_one uuid, p_two uuid, p_kind text DEFAULT 'buddy'::text, p_ends uuid[] DEFAULT NULL::uuid[])
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -21,6 +22,7 @@ begin
   select space_id into v_space from public.buddy_families where id = p_family and archived_at is null;
   if v_space is null then raise exception 'family_not_found'; end if;
   perform private.require_admin(v_space);
+  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));   -- FAMILY-TURNS
   if p_kind not in ('buddy', 'support') then raise exception 'bad_kind'; end if;
   if v_a = v_b then raise exception 'same_person'; end if;
   if (select count(*) from public.buddy_family_members
@@ -34,6 +36,13 @@ begin
 
   v_today := private.member_today(v_a);
   if p_kind = 'buddy' then
+    -- FAMILY-TURNS: never end a pair the admin wasn't shown.
+    if p_ends is not null and exists (
+      select 1 from public.buddy_pairs
+       where family_id = p_family and kind = 'buddy' and ended_on is null
+         and (member_a in (v_a, v_b) or member_b in (v_a, v_b)) and id <> all (p_ends)) then
+      raise exception 'pair_changed' using errcode = 'P0001';
+    end if;
     update public.buddy_pairs set ended_on = v_today
      where family_id = p_family and kind = 'buddy' and ended_on is null
        and (member_a in (v_a, v_b) or member_b in (v_a, v_b));

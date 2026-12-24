@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261208090000_you_account.sql
 --   20270221195000_f19_r4_gender_space.sql
+--   20270222510000_pair_ended.sql
 
 CREATE OR REPLACE FUNCTION public.set_member_gender(p_space uuid, p_user uuid, p_gender text)
  RETURNS integer
@@ -15,6 +16,7 @@ declare
   v_today date := private.member_today(p_user);
   v_pair record;
   v_ended integer := 0;
+  v_one uuid;
 begin
   if not private.has_role(p_space, '{owner,admin}') then
     raise exception 'not_allowed' using errcode = '42501';
@@ -65,6 +67,13 @@ begin
     insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
     values (v_pair.space_id, private.current_user_id(), 'buddy_pair.ended', 'buddy_pairs', v_pair.id,
             jsonb_build_object('reason', 'gender_changed', 'members', jsonb_build_array(p_user, v_pair.other)));
+    -- PAIR-ENDED (Muheez, 23 Dec): both are told, once. Not an admin who made the change. Nothing says why.
+    foreach v_one in array array[p_user, v_pair.other] loop
+      if v_one is distinct from private.current_user_id() then
+        perform private.queue_notification(v_pair.space_id, v_one, 'system', 'Your buddy pair has ended',
+          'An admin will pair you again soon, and we''ll tell you when.', '/today', 'pair-ended:' || v_pair.id);
+      end if;
+    end loop;
     v_ended := v_ended + 1;
   end loop;
   return v_ended;

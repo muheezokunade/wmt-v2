@@ -8,11 +8,12 @@
 --   20270221890000_excused_periods.sql
 --   20270221900000_pause_requests.sql
 --   20270222167000_rules_first.sql
+--   20270222550000_today_cost.sql
 
 CREATE OR REPLACE FUNCTION private.tasks_on(p_space uuid, p_user uuid, p_day date)
  RETURNS SETOF tasks
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE SECURITY DEFINER ROWS 10
  SET search_path TO ''
 AS $function$
   select x.*

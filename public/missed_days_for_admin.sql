@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222060000_undo_missed_day.sql
+--   20270222555007_reads_through_functions_undo_counts.sql
 
 CREATE OR REPLACE FUNCTION public.missed_days_for_admin(p_space uuid)
  RETURNS jsonb
@@ -13,7 +14,7 @@ begin
   perform private.require_admin(p_space);
   return jsonb_build_object(
     'missed', (select coalesce(jsonb_agg(jsonb_build_object(
-                 'day', r.day, 'done', r.tasks_done, 'total', r.tasks_total, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed,
+                 'day', r.day, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed,
                  'pardon_open', exists (select 1 from public.pardon_requests q where q.space_id = r.space_id and q.member_id = r.user_id and q.day = r.day and q.status = 'open'),
                  'own', r.user_id = private.current_user_id(),
                  'member', jsonb_build_object('id', r.user_id, 'first_name', p.first_name)) order by r.day desc, p.first_name, r.user_id), '[]'::jsonb)
