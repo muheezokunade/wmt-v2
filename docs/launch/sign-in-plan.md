@@ -47,6 +47,8 @@ The beta families (Falah, Himmah and Sabr, 29 members) move on 19–20 December 
 
 ## What would change this
 
+- **Brevo Free (draft, #27 Reviewer 23 Dec).** 300 emails a day. For 30 December, when about 230 people sign in on one day, Muheez moves the SMTP settings to Brevo by Mon 28 Dec, and this draft raises Auth's hourly limit to 250 and the admins' and watchdog's warning to 210 people. It does nothing useful on Resend's 100 a day, so it merges only with Brevo.
+
 - **A paid email plan.** Resend Pro includes 50,000 a month for $20, with no daily cap. That ends the daily limit, but needs Muheez's yes to spend. Auth's 100 an hour then becomes the limit, so it would be raised with it: about 1,200 an hour for a 1,000-person hour with retries, per scale-gates.
 - **More Google sign-ins.** Every member who uses Google frees 1.2 emails for someone else.
 

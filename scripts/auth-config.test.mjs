@@ -17,7 +17,7 @@ function compare(limit) {
 }
 
 test('uses the repo default until an hourly allowance is specified', () => {
-  assert.match(compare('').stdout, /rate_limit_email_sent: undefined -> 100\n/);
+  assert.match(compare('').stdout, /rate_limit_email_sent: undefined -> 250\n/);
   assert.match(compare('125').stdout, /rate_limit_email_sent: undefined -> 125\n/);
 });
 
