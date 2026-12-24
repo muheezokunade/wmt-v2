@@ -30,10 +30,13 @@ const say = (ok, what, detail) => { results.push(ok); console.log(`${ok ? 'ok   
 
 // --- DNS: fingerprints of the email and verification records, never their values ---------------------------------------------
 // [name, type, must have one]. The signing records (DKIM) decide whether a code lands in the inbox: Resend's must be there;
-// Brevo's (two CNAMEs, from Saturday 26 December) are compared when they are.
-const RECORDS = [['wemovetomorrow.com', 'MX', true], ['wemovetomorrow.com', 'TXT', true], ['send.wemovetomorrow.com', 'MX', true],
+// Brevo's (two CNAMEs, added 24 December) are compared when they are. The main domain has no MX (it receives no mail: Claude 1,
+// 24 Dec), so that one is compared only if it appears.
+const RECORDS = [['wemovetomorrow.com', 'MX', false], ['wemovetomorrow.com', 'TXT', true], ['send.wemovetomorrow.com', 'MX', true],
   ['send.wemovetomorrow.com', 'TXT', true], ['_dmarc.wemovetomorrow.com', 'TXT', true], ['resend._domainkey.send.wemovetomorrow.com', 'TXT', true],
   ['brevo1._domainkey.send.wemovetomorrow.com', 'CNAME', false], ['brevo2._domainkey.send.wemovetomorrow.com', 'CNAME', false],
+  // Brevo wouldn't authenticate without its own DMARC on send.
+  ['_dmarc.send.wemovetomorrow.com', 'TXT', false],
   // Brevo may give one TXT record instead of the two CNAMEs.
   ['mail._domainkey.send.wemovetomorrow.com', 'TXT', false]];
 const NONE = 'none';

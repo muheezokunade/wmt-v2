@@ -45,21 +45,20 @@
 
 **If plan A can't be done in time,** use plan B: DNS stays at Netlify, and Netlify passes the main address through to our Pages site (a rewrite with status 200, not a redirect). Claude 4 writes that one on paper; skip C0 and follow the Reviewer's steps for it.
 
-C1. **Where is the domain registered?** In Netlify: **Domains** → `wemovetomorrow.com`. It says whether Netlify is the registrar or only serves the DNS.
-   - **Registered somewhere else** (a registrar such as Namecheap, GoDaddy or Whogohost): note where, and that you can sign in there. The nameservers change there in C7.
-   - **Bought through Netlify:** stop here and tell the Reviewer. Changing its nameservers may not be possible from Netlify's page, and plan B may be the way.
+C1. **The registrar is HOSTAFRICA**, managed in **DomainKing**'s panel, with Muheez as the account's owner (Claude 1, 24 Dec). Only the DNS is at Netlify. The domain shows "client transfer prohibited": that stops moving it to another registrar, not changing its nameservers. Check you can sign in to DomainKing and see **Manage Nameservers** for `wemovetomorrow.com`. That's where C7 happens, and the way back.
 C2. **List every record in Netlify's DNS:** for each, its **Name**, **Type**, **Value**, **TTL** and **Priority** (for MX). A screenshot of the whole list is fine, kept privately.
+   - **On 24 December there were 18** (Claude 1's list on #830, names and types only). `send` has **two TXT** records (SPF and Brevo's code); copy both. The main domain has **no MX**, so don't add one.
    - Netlify shows its own records for the site as type **NETLIFY** (usually `@` and `www`). Cloudflare has no such type. They become: **`@` → A** record to Netlify's load balancer, and **`www` → CNAME** to the old site's `….netlify.app` name. Take both values from Netlify's page **Domains → `wemovetomorrow.com` → "external DNS"** instructions on that day, not from memory.
    - Note whether **DNSSEC** is on (Netlify: the domain's **DNSSEC** section).
-C3. **Cloudflare** → **Add a domain** (or **Add a site**) → `wemovetomorrow.com` → **Free** plan. It must be the **same account** as the `wmt-v2` Pages project. If a `wemovetomorrow.com` zone is already there (active or pending), use it; don't add a second.
+C3. **Cloudflare** → **Add a domain** (or **Add a site**) → `wemovetomorrow.com` → **Free** plan. It's the **same account** as the `wmt-v2` Pages project (the only account on Muheez's login). On 24 December there was **no** `wemovetomorrow.com` zone yet, so it's a new one. If one appears before you start, use it; don't add a second.
 C4. **Compare record by record.** Cloudflare imports what it finds; it often misses some. For every line of C2, the same Name, Type, Value (and Priority) must be in Cloudflare's **DNS** → **Records**:
    - **Add** what's missing, and fix what differs. **Delete only what Cloudflare added that isn't in C2.**
    - **Proxy status: DNS only (grey cloud) for every record**, `@`, `www` and `app` included. Orange would change how the old site, email signing and Pages answer.
-   - **Count them:** as many records in Cloudflare as in C2 (the NETLIFY two counted as their A and CNAME).
+   - **Count them:** as many records in Cloudflare as in C2, **18** if nothing's been added since (the NETLIFY two counted as their A and CNAME).
    - **Don't touch anything under `send`, MX, or any TXT except to copy it.** These are email (Resend, Brevo) and verifications.
-C5. **DNSSEC off before the change.** If C2 says DNSSEC is on: turn it off at Netlify (or the registrar, if it's set there), and **wait until it's gone** before C7, a few hours and up to a day. Changing the nameservers with DNSSEC still on can make the domain stop answering for everyone.
+C5. **DNSSEC off before the change.** On 24 December it was **already off** (no DS record; DomainKing's DNSSEC page and the registry agree). Glance at DomainKing's **DNSSEC** page before C7 to be sure. If it has been turned on since, turn it off and **wait until it's gone** before C7, a few hours and up to a day: changing the nameservers with DNSSEC on can make the domain stop answering for everyone.
 C6. Cloudflare shows **two nameservers** for the zone (`….ns.cloudflare.com`). Note them.
-C7. **At the registrar from C1:** replace Netlify's nameservers with Cloudflare's two. Note the old ones (they're the way back).
+C7. **DomainKing → `wemovetomorrow.com` → Manage Nameservers:** replace Netlify's nameservers with Cloudflare's two. Note the old ones (they're the way back).
 C8. Cloudflare → the zone → **Check nameservers**. **You should see:** the zone **Active**, usually within an hour, at most a day. Cloudflare emails when it is.
 C9. **Check, once Active** (and again the next morning). On #830, write only "same" or "not working", never values:
    - `wemovetomorrow.com` and `www` still open **the old app**;
