@@ -69,12 +69,15 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   useEffect(() => {
     document.title = 'Join WMT ' + season;
   }, [season]);
-  // The button they tapped is gone. At large text the page then showed its footer, with "Your place is saved" above the screen.
-  const saved = useRef<HTMLHeadingElement>(null);
+  // The step they were on is gone. On a short screen (the keyboard, or large text) the next one opened with its heading above
+  // the screen, and focus was on a button that had become another one, or on nothing.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(step);
   useEffect(() => {
-    if (step !== 3) return;
+    if (shown.current === step) return;
+    shown.current = step;
     window.scrollTo({ top: 0 });
-    saved.current?.focus({ preventScroll: true });
+    heading.current?.focus({ preventScroll: true });
   }, [step]);
   async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -143,7 +146,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           <OpeningSoon />
         ) : step === 3 ? (
           <>
-            <h1 ref={saved} tabIndex={-1}>Your place is saved</h1>
+            <h1 ref={heading} tabIndex={-1}>Your place is saved</h1>
             {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
             {/* JOIN-DIRECT (#27, 22 Dec): straight into the app. Signing in (Google first) puts her in WMT, at Welcome. */}
             <p>Next, open the app and sign in with Google or this email. You’ll go straight to your first steps.</p>
@@ -174,7 +177,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             <p>
               WMT {season} · Step {step} of 2
             </p>
-            <h1>
+            <h1 ref={heading} tabIndex={-1}>
               {step === 1 ? 'Save your place' : 'What do you want to work on?'}
             </h1>
             {step === 1 && (
