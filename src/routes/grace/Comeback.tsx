@@ -72,11 +72,12 @@ export function Component() {
         {tasks.length > 0 && (
           <p className={s.count} role="status">{chosen.length === 0 ? 'Pick 1 to 3 things to start.' : `${chosen.length} of 3 picked`}</p>
         )}
-        <div style={{ marginTop: 12 }}>
+        {/* With the list: before it, the button stood where the first action was about to be. */}
+        {day.data && <div style={{ marginTop: 12 }}>
           <Button block className={s.start} disabled={busy || chosen.length === 0} onClick={() => void start()}>
             Start comeback mode
           </Button>
-        </div>
+        </div>}
       </div>
     </>
   );

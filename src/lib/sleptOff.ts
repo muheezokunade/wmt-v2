@@ -14,6 +14,8 @@ export type SleptOffState = {
   month: string;
   available: boolean;
   used: { day: string; used_at: string; open_until: string; open: boolean } | null;
+  /** Missed days use_slept_off would refuse: missed because ticking was paused, or with a pardon still being decided. */
+  refused?: string[];
 };
 
 export type SleptOffTask = { id: string; title: string; must: boolean; builtin: string | null; done: boolean };
@@ -36,11 +38,30 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 export const sleptOffKey = (spaceId: string) => ['slept-off', spaceId] as const;
 export const sleptOffDayKey = (spaceId: string, day: string) => ['slept-off-day', spaceId, day] as const;
 
+/** The days, or none if they don't come in 3 seconds. */
+const inTime = (days: PromiseLike<{ data: Array<{ day: string }> | null }>): Promise<Array<{ day: string }>> => Promise.race([
+  Promise.resolve(days).then((d) => d.data ?? []),
+  new Promise<Array<{ day: string }>>((none) => { setTimeout(() => none([]), 3000); }),
+]);
+
 export function useSleptOff(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: sleptOffKey(spaceId),
     enabled: Boolean(userId) && enabled,
-    queryFn: () => rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
+    queryFn: async (): Promise<SleptOffState> => {
+      const db = supabase();
+      const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
+      // Together, so the button never shows and then goes. If the days can't be read, or not in 3 seconds, it still shows: the
+      // server has the last word.
+      const [state, blocked, pardons] = await Promise.all([
+        rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
+        inTime(db.from('day_results').select('day').eq('space_id', spaceId).eq('user_id', userId as string)
+          .eq('status', 'missed').eq('blocked', true).gte('day', since)),
+        inTime(db.from('pardon_requests').select('day').eq('space_id', spaceId).eq('member_id', userId as string)
+          .eq('status', 'open').gte('day', since)),
+      ]);
+      return { ...state, refused: [...blocked, ...pardons].map((d) => d.day) };
+    },
   });
 }
 
@@ -54,8 +75,8 @@ export function useSleptOffDay(spaceId: string, day: string | undefined) {
 }
 
 /** Whether "I slept off" can be offered for this missed day. The server decides; this only hides the button. */
-export function canSleptOff(state: SleptOffState | undefined, status: string | null | undefined): boolean {
-  return Boolean(state?.enabled && state.available && status === 'missed');
+export function canSleptOff(state: SleptOffState | undefined, day: string, status: string | null | undefined = 'missed'): boolean {
+  return Boolean(state?.enabled && state.available && status === 'missed' && !state.refused?.includes(day));
 }
 
 export const spendSleptOff = (spaceId: string, day: string) =>
@@ -112,14 +133,18 @@ export function useSleptOffUses(spaceId: string, allowed: boolean) {
       if (error) throw error;
       const rows = (data ?? []) as Array<Omit<SleptOffUse, 'first_name' | 'time_zone' | 'status'>>;
       if (rows.length === 0) return [];
-      const ids = rows.map((r) => r.user_id);
-      const [people, results] = await Promise.all([
-        peopleOrNone(ids),
-        db.from('day_results').select('user_id, day, status').eq('space_id', spaceId)
-          .in('user_id', [...new Set(ids)]).in('day', [...new Set(rows.map((r) => r.day))]).order('day', { ascending: false }),
+      // Each question brings back every one of its members on every one of its days, and the API returns at most 1,000 rows. So 30
+      // uses at a time: 900 at most. All 200 at once left the oldest with no outcome once many members had used theirs.
+      const parts = Array.from({ length: Math.ceil(rows.length / 30) }, (_, i) => rows.slice(i * 30, (i + 1) * 30));
+      const [people, ...results] = await Promise.all([
+        peopleOrNone(rows.map((r) => r.user_id)),
+        ...parts.map((part) => db.from('day_results').select('user_id, day, status').eq('space_id', spaceId)
+          .in('user_id', [...new Set(part.map((r) => r.user_id))]).in('day', [...new Set(part.map((r) => r.day))])),
       ]);
-      if (results.error) throw results.error;
-      const statusOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; status: string }>).map((d) => [`${d.user_id}:${d.day}`, d.status]));
+      const failed = results.find((r) => r.error)?.error;
+      if (failed) throw failed;
+      const days = results.flatMap((r) => (r.data ?? []) as Array<{ user_id: string; day: string; status: string }>);
+      const statusOf = new Map(days.map((d) => [`${d.user_id}:${d.day}`, d.status]));
       return rows.map((r) => ({
         ...r, first_name: people.get(r.user_id)?.first_name ?? null, time_zone: people.get(r.user_id)?.time_zone ?? 'Africa/Lagos',
         status: statusOf.get(`${r.user_id}:${r.day}`) ?? null,

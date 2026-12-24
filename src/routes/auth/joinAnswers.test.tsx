@@ -17,7 +17,9 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
   };
   // Any chain of filters, then the table's answer.
   const from = (table: string) => {
-    const answer = Promise.resolve({ data: rows(table), error: null });
+    // The welcome step is the slowest answer: it must be in before the app opens.
+    const late = table === 'onboarding' ? 60 : 0;
+    const answer = new Promise((done) => { setTimeout(() => done({ data: rows(table), error: null }), late); });
     const chain: unknown = new Proxy({}, { get: (_t, name) => (name === 'then' ? answer.then.bind(answer) : () => chain) });
     return chain;
   };
@@ -45,7 +47,13 @@ describe('JOIN-ANSWERS: on the visit where someone joins, step 1 has their name'
   it('from an invite link', async () => {
     const view = renderApp('/invite/abc123', { spaces: [] });
     view.queryClient.setQueryData(['profile', TEST_USER.id], { id: TEST_USER.id, first_name: null, gender: null, time_zone: 'Africa/Lagos' });
+    // Straight there: no empty Today on the way.
+    let today = false;
+    const watch = new MutationObserver(() => { today ||= Boolean(document.querySelector('nav')); });
+    watch.observe(document.body, { childList: true, subtree: true });
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/1'));
+    watch.disconnect();
+    expect(today, 'Today and its tabs showed first').toBe(false);
     expect(window.localStorage.getItem('wmt.space')).toBe(TEST_SPACE.id);
     const box = await nameBox();
     await waitFor(() => expect(box.value).toBe('Hadiza')); // it's filled in just after it's drawn

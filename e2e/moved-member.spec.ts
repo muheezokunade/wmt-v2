@@ -56,6 +56,7 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   await expect(page.getByRole('heading', { level: 1, name: 'The WMT Manifesto' })).toBeVisible();
   const bismillah = page.getByRole('button', { name: "I've read it, Bismillah" });
   await expect(bismillah).toBeInViewport();
+  await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
   await bismillah.click();
   await expect(page).toHaveURL(/\/(community\/family|today)$/, { timeout: 30_000 });
 

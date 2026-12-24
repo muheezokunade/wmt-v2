@@ -38,7 +38,7 @@
 
 .write { position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); margin: 0 calc(-1 * var(--page-x)); padding: 10px 12px; background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); }
 .composer { display: flex; align-items: flex-end; gap: 8px; }
-.composer textarea { flex: 1; min-width: 0; height: 46px; min-height: 46px; max-height: min(8.5rem, 30dvh); padding: 10px 16px; resize: none; border: 1px solid var(--field-border); border-radius: 23px; background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.5rem; }
+.composer textarea { flex: 1; min-width: 0; height: calc(1.5rem + 22px); min-height: calc(1.5rem + 22px); max-height: max(calc(1.5rem + 22px), min(8.5rem, 30dvh)); padding: 10px 16px; resize: none; border: 1px solid var(--field-border); border-radius: 23px; background: var(--look-secondary, var(--surface)); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.5rem; }
 .composer textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 .mic, .send { width: 46px; height: 46px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--field-border); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
 .send { border-color: transparent; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); }

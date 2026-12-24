@@ -38,6 +38,7 @@ test('an earned Green belt is shown on Today without reloading', async ({ page }
   await page.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click();
   const celebration = page.getByRole('dialog', { name: 'Green belt' });
   await expect(celebration).toBeVisible({ timeout: 5000 });
+  await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
   await expect(page.getByText('4,010', { exact: true })).toBeVisible();
   await celebration.getByRole('button', { name: 'Alhamdulillah', exact: true }).click();
   await expect(celebration).toHaveCount(0);

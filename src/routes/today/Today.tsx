@@ -11,7 +11,7 @@ import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/closedToday';
 import { missCard, useMyMissItems } from '../../lib/missed';
-import { useSleptOff } from '../../lib/sleptOff';
+import { canSleptOff, useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
@@ -45,7 +45,9 @@ import { useUnreadCount } from '../../lib/inbox';
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
 // below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
-const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
+/** The space "I slept off" takes, while we ask whether it's there: "Watch how" and the list below don't move from under a finger. */
+const SleptOffSpace = ({ variant }: { variant?: 'secondary' | 'soft' }) => <Button variant={variant ?? 'soft'} disabled style={{ visibility: 'hidden' }}>I slept off</Button>;
+const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton), SleptOffSpace);
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
@@ -203,9 +205,10 @@ export function Component() {
   const [wholePlan, setWholePlan] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
-  const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<{ id: string; done: boolean; day: string } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
   const [timeFor, setTimeFor] = useState<string | null>(null);
   const [, setPlaceVersion] = useState(0);
@@ -396,8 +399,16 @@ export function Component() {
     listRef.current?.focus({ preventScroll: true });
   };
 
-  function tick(taskId: string, isDone: boolean) {
-    if (!userId || !data || locked || blocked) return;
+  function tick(taskId: string, isDone: boolean, asked: string) {
+    if (!userId || !data) return;
+    // The question can stay open while the day closes, or the next one begins: say so, and never tick the new day.
+    if (locked || asked !== data.day) {
+      setNotice("A tick wasn't saved: that day had already locked.");
+      // From a row far down, the words are above the screen.
+      window.requestAnimationFrame(() => noticeRef.current?.scrollIntoView?.({ block: 'center' }));
+      return;
+    }
+    if (blocked) return;
     setNotice(null);
     queueTick({ userId, taskId, day: data.day, done: !isDone, spaceId: space.id });
     setVersion((v) => v + 1);
@@ -456,7 +467,9 @@ export function Component() {
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
   const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
   const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
-  const sleptOffDay = ownDay && sleptOff.data?.enabled && sleptOff.data.available ? ownDay : null;
+  const sleptOffDay = ownDay && canSleptOff(sleptOff.data, ownDay) ? ownDay : null;
+  const sleptOffButton = (variant: 'secondary' | 'soft') => (ownDay && sleptOff.isLoading ? <SleptOffSpace variant={variant} />
+    : sleptOffDay && userId && <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant={variant} />);
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
@@ -582,9 +595,7 @@ export function Component() {
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
-        {sleptOffDay && isMiss && userId && (
-          <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense>
-        )}
+        {isMiss && sleptOffButton('soft')}
         <Button
           variant="soft"
           onClick={() => {
@@ -622,7 +633,7 @@ export function Component() {
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
-        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onTick={() => setConfirm({ id: t.id, done: t.done, day: data.day })}
         onRetry={unsaved.has(t.id) ? flush : undefined}
         onMore={t.builtin || t.bonus ? undefined : () => openTime(t.id)}
       />
@@ -730,7 +741,7 @@ export function Component() {
 
         {/* On a tablet or a laptop this is the second column. */}
         <div className={s.side}>
-        {notice && <p className={s.notice} role="alert">{notice}</p>}
+        {notice && <p ref={noticeRef} className={s.notice} role="alert">{notice}</p>}
 
         {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
         {(missedUnread || notLoaded(membershipRead)) && (
@@ -745,9 +756,7 @@ export function Component() {
             <p className={s.alertText}>{card.text}</p>
             {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
             {card.see && <ButtonLink variant="secondary" to={`missed/${card.see}`}>See what happened</ButtonLink>}
-            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" /></Suspense>
-            )}
+            {(card.id.startsWith('miss:') || card.id === 'overdue') && sleptOffButton('secondary')}
             {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}
@@ -964,7 +973,7 @@ export function Component() {
                 onYes={() => {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
-                  tick(t.id, confirm.done);
+                  tick(t.id, confirm.done, confirm.day);
                   // The row has moved, into the done line or out of it, so the keyboard goes there with it.
                   window.requestAnimationFrame(() => {
                     if (document.activeElement === document.body) (doneRef.current ?? listRef.current)?.focus({ preventScroll: true });

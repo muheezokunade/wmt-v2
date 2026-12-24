@@ -572,7 +572,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onStep={(key) => void stepAyah(key)} cardName={cardName} hideCard={hideCard}
         onClose={() => { stepRequest.current++; setOpenAyah(null); }} />}
 
-      {!immersive && <nav className={s.tools} aria-label="Reader tools">
+      {!immersive && <div className={s.toolsBox}><nav className={s.tools} aria-label="Reader tools">
         {onBookmark && firstKey && reading.data && <button type="button" className={s.tool} aria-pressed={pageBookmarked}
           onClick={() => void onBookmark(firstKey, page, !pageBookmarked)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill={pageBookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
@@ -593,7 +593,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" /></svg>
           Full page
         </button>
-      </nav>}
+      </nav></div>}
       <div className={s.footer} hidden={immersive}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {browsing && initialPlace ? page !== start.page && <Row title={'Resume at page ' + start.page} to={initialPlace.trackedTo} />

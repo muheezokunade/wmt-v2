@@ -27,6 +27,8 @@ async function expectPlayer(page: Page, title: string, id: string) {
   await expect(video).toHaveAttribute('preload', 'none');
   await expect(video).toHaveAttribute('playsinline', '');
   expect(await video.evaluate((v: HTMLVideoElement) => ({ autoplay: v.autoplay, paused: v.paused, controls: v.controls }))).toEqual({ autoplay: false, paused: true, controls: true });
+  // What shows beside the video is dark in every look: in Dusk it was two white bars.
+  expect(await video.evaluate((v) => Math.max(...getComputedStyle(v).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number)))).toBeLessThan(80);
   await expect(sheet.locator('track[kind="subtitles"][srclang="en"][default]')).toHaveAttribute('src', `/howto/${id}.vtt`);
   // The poster and the subtitles are really there (same site, allowed by the Content-Security-Policy).
   for (const ext of ['jpg', 'vtt']) expect((await page.request.get(`/howto/${id}.${ext}`)).status()).toBe(200);

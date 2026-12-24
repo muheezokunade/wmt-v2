@@ -1,4 +1,4 @@
-import { notLoaded } from '../../lib/loaded';
+import { notLoaded, useOnceReady } from '../../lib/loaded';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadError, ScreenSkeleton } from '../../components/ui';
@@ -16,6 +16,7 @@ import { FeedView } from '../feed/Feed';
 import { WallFilter } from '../feed/WallFilter';
 import { PinnedPost } from '../feed/PinnedPost';
 import { CommunityHead, type CommunityTab } from '../community/CommunityHead';
+import { useWide } from '../community/useWide';
 import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
 import s from '../feed/Feed.module.css';
@@ -67,7 +68,12 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
   const feed = useFeed(space, wall, page, session, true);
-  const news = useFeed(space, 'announcement', 1, session, wall !== 'announcement').data?.posts.find((p) => !p.hidden);
+  const newsRead = useFeed(space, 'announcement', 1, session, wall !== 'announcement');
+  const news = newsRead.data?.posts.find((p) => !p.hidden);
+  // On a phone the announcement goes above the filters and the posts, so they come with it, not before: they dropped from
+  // under a finger. One failed try, or 2 seconds, and they stop waiting.
+  const wide = useWide();
+  const newsFirst = !useOnceReady(wide || !newsRead.isLoading || newsRead.failureCount > 0, 2000);
   const write = useCommunityWrite();
   return (
     <FeedColumns
@@ -82,11 +88,11 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
         above={
           <>
             {pinned}
-            <WallFilter wall={wall} onWall={onWall} />
+            {!newsFirst && <WallFilter wall={wall} onWall={onWall} />}
             {wall === 'announcement' && <h2 className={s.wallTitle}>Announcements</h2>}
           </>
         }
-        feed={feed.data}
+        feed={newsFirst ? undefined : feed.data}
         waiting={notLoaded(feed) ? <LoadError what="the posts" reads={[feed]} /> : <ScreenSkeleton label="Loading posts" hero={false} rows={4} />}
         write={write}
         page={page}

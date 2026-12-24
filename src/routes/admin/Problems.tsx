@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, SubHeader } from '../../components/ui';
 import { screenName } from '../../app/screenName';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
 import { formatDateTimeIn } from '../../lib/time';
@@ -75,7 +76,7 @@ export function Component() {
         {reports.data && list.length === 0 && (
           <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members send these from Settings.' : 'Nothing handled yet.'}</p>
         )}
-        <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
+        <StillTaps of={open.map((r) => r.id).join()}><ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
           {list.map((r) => (
             <li key={r.id} className={s.tile}>
               <p className={s.itemName}>
@@ -99,7 +100,7 @@ export function Component() {
               </div>
             </li>
           ))}
-        </ul>
+        </ul></StillTaps>
       </div>
     </>
   );

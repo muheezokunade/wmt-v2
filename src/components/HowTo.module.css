@@ -3,6 +3,8 @@
   display: block; width: 100%; max-height: 62vh; aspect-ratio: 9 / 16; margin: 0 auto;
   border-radius: 10px; background: var(--ink); object-fit: contain;
 }
+/* Dusk's ink is white, and showed as two white bars beside the video. */
+:global(html[data-look="dusk"]) .video { background: #000; }
 .meta { margin: 0; font-size: var(--fs-label); color: var(--ink-muted); }
 
 .watch {

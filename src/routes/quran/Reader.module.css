@@ -504,8 +504,11 @@
 }
 .nowWhat { font-size: var(--fs-meta); color: var(--ink-muted); }
 
+/* With larger text, two and two, before "Bookmark" and "Translation" run into each other. */
+.toolsBox { container-type: inline-size; margin: 1rem 0 .5rem; }
+@container (max-width: 15.9rem) { .toolsBox .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tools {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 1rem 0 .5rem;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
 .tool {

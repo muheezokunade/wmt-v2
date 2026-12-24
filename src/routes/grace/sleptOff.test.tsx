@@ -56,6 +56,18 @@ describe('D-21 I slept off', () => {
     expect(slept.spendSleptOff).not.toHaveBeenCalled();
   });
 
+  // #830 (24 Dec): Enter pressed twice spent the month's only one, with the question unread.
+  it('Enter pressed twice only asks', async () => {
+    const user = userEvent.setup();
+    openGrace(AVAILABLE);
+    (await screen.findByRole('button', { name: 'I slept off' })).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Did you genuinely sleep off?' })).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Did you genuinely sleep off?');
+    await user.keyboard('{Enter}');
+    expect(slept.spendSleptOff).not.toHaveBeenCalled();
+  });
+
   it('D-21: "Yes, I genuinely slept off" spends it on that day and opens the day to tick', async () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
@@ -70,6 +82,13 @@ describe('D-21 I slept off', () => {
     openGrace({ ...AVAILABLE, available: false, used: { day: '2027-03-01', used_at: '2027-03-02T09:00:00Z', open_until: '2027-03-02T22:00:00Z', open: false } });
     expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
+  });
+
+  it('is not offered on a day the database would refuse: ticking was paused, or its pardon is being decided', async () => {
+    openGrace({ ...AVAILABLE, refused: ['2027-03-08'] });
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
+    expect(slept.canSleptOff({ ...AVAILABLE, refused: ['2027-03-08'] }, '2027-03-07')).toBe(true);
   });
 
   it('D-21: a Space with it off shows nothing about it', async () => {
@@ -157,8 +176,8 @@ describe('D-21 I slept off', () => {
     expect(slept.sleptOffMessage(new Error('pardon_open'))).toBe('A pardon for that day is being decided. Wait for the panel first.');
     expect(slept.sleptOffMessage(new Error('day_locked'))).toBe('The day closed again at 11pm, so that tick didn’t count.');
     expect(slept.sleptOffMessage(new Error('boom'))).toBe('Something went wrong on our side. Please try again.');
-    expect(slept.canSleptOff(AVAILABLE, 'missed')).toBe(true);
-    expect(slept.canSleptOff(AVAILABLE, 'leave')).toBe(false);
-    expect(slept.canSleptOff({ ...AVAILABLE, available: false }, 'missed')).toBe(false);
+    expect(slept.canSleptOff(AVAILABLE, '2027-03-08', 'missed')).toBe(true);
+    expect(slept.canSleptOff(AVAILABLE, '2027-03-08', 'leave')).toBe(false);
+    expect(slept.canSleptOff({ ...AVAILABLE, available: false }, '2027-03-08', 'missed')).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/auth';
+import { onboardingRead } from '../../lib/onboardingState';
 import { JoinError, joinSpace, rememberSpace, type JoinFailure } from '../../lib/spaces';
 import { clearNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
@@ -23,6 +24,7 @@ export function Component() {
 function Join({ code }: { code: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const userId = useAuth().user?.id ?? null;
   const [failure, setFailure] = useState<JoinFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const started = useRef(-1);
@@ -36,7 +38,9 @@ function Join({ code }: { code: string }) {
       .then(async (spaceId) => {
         rememberSpace(spaceId);
         // JOIN-ANSWERS: joining may have filled in the name from a saved place, so read the profile again too.
+        // The welcome step too, as NoSpace does, so the gate knows where they go and no empty Today shows on the way.
         await Promise.all([
+          userId && queryClient.prefetchQuery(onboardingRead(spaceId, userId)),
           queryClient.invalidateQueries({ queryKey: ['profile'], refetchType: 'all' }),
           queryClient.invalidateQueries({ queryKey: ['my-spaces'] }),
         ]);
@@ -45,7 +49,7 @@ function Join({ code }: { code: string }) {
       .catch((err: unknown) =>
         setFailure(err instanceof JoinError ? err.reason : err instanceof TypeError ? 'network' : 'unknown'),
       );
-  }, [attempt, code, navigate, queryClient]);
+  }, [attempt, code, navigate, queryClient, userId]);
 
   if (!failure) {
     return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your group." />;

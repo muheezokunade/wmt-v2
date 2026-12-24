@@ -271,7 +271,7 @@ export function Component() {
                 </span>
                 {note && <Link to={`/today/item/${note.id}?from=grace`} className={s.link}>Hear your buddy&apos;s note</Link>}
                 {used?.open && <Link to={`/today/slept-off/${r.day}`} className={s.link}>Tick this day</Link>}
-                {!used && userId && canSleptOff(sleptOff.data, r.status) && (
+                {!used && userId && canSleptOff(sleptOff.data, r.day, r.status) && (
                   <SleptOffButton spaceId={space.id} userId={userId} day={r.day} to={`/today/slept-off/${r.day}`} variant="secondary" />
                 )}
               </span>

@@ -1,6 +1,6 @@
 import { Button, ButtonLink } from '../../components/ui';
 import { missCard, type MissItem } from '../../lib/missed';
-import { useSleptOff } from '../../lib/sleptOff';
+import { canSleptOff, useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import s from './Notifications.module.css';
 
@@ -36,7 +36,7 @@ export function OwedNow({ spaceId, userId, timeZone, items, failed, onRetry }: P
           <p className={s.owedText}>{text}</p>
           <div className={s.owedActions}>
             <ButtonLink to={to} variant="secondary">{label}</ButtonLink>
-            {item === own && sleptOff?.enabled && sleptOff.available && (
+            {item === own && canSleptOff(sleptOff, item.day) && (
               <SleptOffButton spaceId={spaceId} userId={userId} day={item.day} to={`/today/slept-off/${item.day}`} />
             )}
           </div>

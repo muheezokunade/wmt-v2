@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Button, LoadError, Row, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
 import { BackIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
@@ -287,7 +288,10 @@ export function Component() {
           {current && (
             <section ref={detail} className={s.detail} aria-label="Item to confirm">
               <div className={s.toList}><TextButton onClick={() => void navigate(-1)}><BackIcon size={18} />Back to the list</TextButton></div>
-              <MissItemDetail key={current.id} item={current} why={whyOf(current)} see={see(`item ${current.id}`)} userId={userId} onDone={done} />
+              {/* On a laptop the next person's opens by itself once this one is answered. */}
+              <StillTaps of={current.id}>
+                <MissItemDetail key={current.id} item={current} why={whyOf(current)} see={see(`item ${current.id}`)} userId={userId} onDone={done} />
+              </StillTaps>
             </section>
           )}
         </div>

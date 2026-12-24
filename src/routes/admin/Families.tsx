@@ -76,7 +76,8 @@ export function Component() {
         {data.data && (
           <PlaceMembers spaceId={space.id} members={unassigned} families={data.data.families} />
         )}
-        <label className={s.label} htmlFor="family-name">
+        {/* With the members above it, not before: it dropped from under a finger as they came. */}
+        {data.data && <><label className={s.label} htmlFor="family-name">
           New family
         </label>
         <div className={s.inline}>
@@ -92,7 +93,7 @@ export function Component() {
           >
             Create
           </Button>
-        </div>
+        </div></>}
 
         {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}

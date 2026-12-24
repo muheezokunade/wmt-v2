@@ -232,6 +232,9 @@
 /* The last 7 days as seven dots, today last. */
 .week h2 { margin: 0; font-size: 1rem !important; line-height: 1.375rem; }
 .weekHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* Seven in a row. With larger text, four and three, so no day's name breaks in two and none is alone on a row. */
+.dotsBox { container-type: inline-size; }
+@container (max-width: 12.5rem) { .dotsBox .dots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 /* UX-GROW (Qur'an home board): each day a circle with its pages inside, filled when she read; today ringed. */
 .dot, .dotOn, .dotToday { display: grid; justify-items: center; gap: 6px; font-size: 0.75rem; color: var(--ink-muted); min-width: 0; }

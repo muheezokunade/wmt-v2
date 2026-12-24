@@ -378,7 +378,8 @@ export function Component() {
             onDecided={() => void membership.refetch()} />
         )}
 
-        {!(free && !m?.card) && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
+        {/* Card and Payments come with the price and its button, not before: they dropped as those came in above them. */}
+        {!membership.isLoading && !(free && !m?.card) && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
           {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
@@ -403,7 +404,7 @@ export function Component() {
           </>}
         </section>}
 
-        {!(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
+        {!membership.isLoading && !(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>

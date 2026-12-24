@@ -278,8 +278,13 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           </>
         )}
       </main>
-      <img className={s.skyline} src="/img/website/wide-1x.webp" srcSet={imageSet('wide')} sizes="100vw" alt="" />
-      <Footer />
+      {/* With the page: under "Loading…" they showed, then jumped away. */}
+      {(join.known || preview || season !== '2027') && (
+        <>
+          <img className={s.skyline} src="/img/website/wide-1x.webp" srcSet={imageSet('wide')} sizes="100vw" alt="" />
+          <Footer />
+        </>
+      )}
     </div>
   );
 }

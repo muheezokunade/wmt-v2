@@ -15,7 +15,8 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    sheet.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    // The question, not "Yes": Enter pressed twice answered it unread. As every other sheet does (M-08).
+    sheet.current?.querySelector<HTMLElement>('h2')?.focus();
     return () => before?.focus?.();
   }, []);
 
@@ -47,7 +48,7 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
         onKeyDown={onKeyDown}
       >
         <span className={s.handle} aria-hidden="true" />
-        <h2 id="slept-off-title" className={s.title}>
+        <h2 id="slept-off-title" tabIndex={-1} className={s.title}>
           Did you genuinely sleep off?
         </h2>
         <p id="slept-off-text" className={s.text}>
@@ -67,7 +68,7 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
             Cancel
           </Button>
         </div>
-        {/* HOWTO-VIDEOS: how I slept off works, before spending it. After the buttons, so focus still starts on "Yes". */}
+        {/* HOWTO-VIDEOS: how I slept off works, before spending it. After the buttons. */}
         <WatchHow id="05-i-slept-off" />
       </div>
     </div>

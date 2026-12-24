@@ -28,6 +28,7 @@ test.describe('Weekly story, signed in', () => {
       if (card === 1) await checkScreen(page, testInfo, seen, 'weekly-story-member', /^1 of 5 · /);
       if (card < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
     }
+    await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
     await page.getByRole('link', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/today$/);
     expect(seen.pageErrors, 'uncaught errors in the weekly story').toEqual([]);
