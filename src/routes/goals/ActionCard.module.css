@@ -32,9 +32,10 @@ div.row { cursor: default; }
 .more { display: grid; gap: 14px; margin-top: 14px; }
 .field { display: block; }
 .saveRow { margin-top: 8px; }
-.amount { display: flex; align-items: center; gap: 10px; }
-.amountInput { width: 96px; flex: none; text-align: center; }
-.amountUnit { color: var(--ink-muted); font-size: 0.9375rem; }
+.amount { display: grid; grid-template-columns: 96px 1fr; align-items: center; column-gap: 10px; }
+.amountInput { width: 96px; text-align: center; }
+.amountUnit { grid-column: 2; grid-row: 1; color: var(--ink-muted); font-size: 0.9375rem; }
+.amount > div { grid-column: 1 / -1; grid-row: 2; }
 .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .footRight { display: inline-flex; gap: 18px; }
 .textLink { min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
