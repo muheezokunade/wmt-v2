@@ -180,6 +180,27 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
   });
 
+  it('SATURDAY: two are offered "Fatima 3" at once; the second, refused, taps Continue with it still in the box and is offered "Fatima 4"', async () => {
+    const user = userEvent.setup();
+    open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    await waitFor(() => expect(onb.freeName).toHaveBeenCalledTimes(1)); // the first look, with nothing typed yet
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName)
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 3' })
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 4' })
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 4' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 3”' }));
+    await screen.findByRole('button', { name: 'Use “Fatima 4”' });
+    expect((screen.getByLabelText('What should we call you?') as HTMLInputElement).value).toBe('Fatima 3');
+    // She taps Continue, not the new offer: "Fatima 3" is still in the box.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(onb.freeName).toHaveBeenCalledTimes(4));
+    expect(vi.mocked(onb.freeName).mock.calls.slice(1).map((c) => c[0])).toEqual(['Fatima', 'Fatima', 'Fatima']);
+    expect(await screen.findByRole('button', { name: 'Use “Fatima 4”' })).toBeTruthy();
+  });
+
   it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
     const user = userEvent.setup();
     vi.mocked(onb.freeName).mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 2' });
