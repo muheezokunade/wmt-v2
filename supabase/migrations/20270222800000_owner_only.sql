@@ -70,6 +70,8 @@ declare
   v_sql text;
 begin
   select qual, with_check into v_qual, v_check from pg_policies where schemaname = 'public' and tablename = p_table and policyname = p_policy;
+  -- A write rule that's gone lets nobody write that way, the owner included: the app's own functions do it. Nothing to change.
+  if not found and p_policy in ('memberships_update', 'invites_insert', 'invites_update') then return; end if;
   if not found or (length(coalesce(v_qual, '') || coalesce(v_check, '')) - length(replace(coalesce(v_qual, '') || coalesce(v_check, ''), v_old, '')))
                   / length(v_old) not in (1, 2) then
     raise exception 'OWNER-ONLY: policy % on % has changed; update this migration', p_policy, p_table;

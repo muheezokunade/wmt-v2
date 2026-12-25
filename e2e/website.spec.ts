@@ -23,19 +23,26 @@ test('public website pages and season sign-up fit without console errors', async
     expect(await fits()).toBe(true);
   }
   await page.goto('/dev/join/2027');
+  // LIFE-FIRST (Muheez, 25 Dec): what they want to change first, their details second.
   await expect(
-    page.getByRole('heading', { name: 'Save your place' }),
+    page.getByRole('heading', { name: 'What do you want to change in 2027?' }),
   ).toBeVisible();
+  const help = page.getByRole('button', { name: /^About / });
+  await expect(help).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose at least one thing to work on.');
+  await page.getByLabel('Study', { exact: true }).check();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Save your place' })).toBeVisible();
   // UI audit findings 12 and 13: plain labels need no help; WhatsApp's helper text is always shown;
   // an empty form says what's missing under each field and focuses the first one.
-  const help = page.getByRole('button', { name: /^About / });
   await expect(help).toHaveCount(0);
   await expect(page.getByText(/We add you to your family’s WhatsApp group/)).toBeVisible();
   // UI audit finding 4: Join's fields are at least 16px at every width (iPhone Safari zooms below that).
   for (const field of await page.locator('form input:not([type="checkbox"])').all()) {
     expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
   }
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Save my place' }).click();
   await expect(page.getByText('Add your first name.')).toBeVisible();
   await expect(page.getByText('Add a WhatsApp number, like 0810 000 0000.')).toBeVisible();
   await expect(page.getByLabel('First name', { exact: true })).toBeFocused();
@@ -43,13 +50,7 @@ test('public website pages and season sign-up fit without console errors', async
   await page.getByLabel('First name', { exact: true }).fill('Aisha');
   await page.getByLabel('WhatsApp number', { exact: true }).fill('0801 234 5678');
   await page.getByLabel('Email', { exact: true }).fill('aisha@example.test');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(help).toHaveCount(1);
-  await expect(help).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await help.click();
-  await expect(page.getByRole('dialog').getByText('These choices tell us what you want to focus on when you join.')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Got it' }).click();
-  await page.getByLabel('Study', { exact: true }).check();
+  await expect(page.getByText(/there’s an administrative fee of ₦5,000 a month to keep the platform and community running/)).toBeVisible();
   await page.getByRole('button', { name: 'Save my place' }).click();
   await expect(
     page.getByRole('heading', { name: 'Your place is saved' }),
@@ -141,6 +142,9 @@ test('public audit: named belts, accessible terms, contact options and Join pric
   await expect(page.getByRole('link', { name: /Message us on WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/2348060811164');
   await expect(page.getByRole('link', { name: 'Email info@wemovetomorrow.com' })).toHaveAttribute('href', 'mailto:info@wemovetomorrow.com');
   await page.goto('/join/2027');
-  await expect(page.getByText(/10 days free, then ₦5,000 a month/)).toBeVisible();
-  await expect(page.getByText(/Next you’ll choose what to work on/)).toBeVisible();
+  // LIFE-FIRST: no price on the first step; the 10 days and the admin fee by Save my place.
+  await expect(page.getByText(/₦5,000/)).toHaveCount(0);
+  await page.getByLabel('Study', { exact: true }).check();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByText(/Your first 10 days are to see if the WMT community is where you want to be/)).toBeVisible();
 });

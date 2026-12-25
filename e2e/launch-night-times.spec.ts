@@ -26,11 +26,11 @@ for (const t of TIMES) {
 
     // 1. The Join page saves the place and leads straight into the app.
     await page.goto('/dev/join/2027');
+    await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
+    await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByLabel('First name').fill('Amina');
     await page.getByLabel('WhatsApp number').fill('0801 234 5678');
     await page.getByLabel('Email').fill('amina@example.test');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
     await page.getByRole('button', { name: 'Save my place' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your place is saved' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the app' })).toHaveAttribute('href', '/today');

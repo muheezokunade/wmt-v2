@@ -40,6 +40,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     up = true;
     await retry.click();
     await expect(retry).toHaveCount(0);
+    // TODAY-DONE: saved now, it folds into the done row.
+    await page.getByRole('button', { name: /^\d+ done/ }).click();
     await expect(action).toHaveAttribute('aria-checked', 'true');
     expect(new Set(sent.map((s) => s.p_mutation)).size, 'every try is the same tick').toBe(1);
     expect(seen.pageErrors).toEqual([]);

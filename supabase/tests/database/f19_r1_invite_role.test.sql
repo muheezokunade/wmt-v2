@@ -40,8 +40,8 @@ select throws_ok($$ insert into public.invites (space_id, role) values ('f19a100
 select throws_ok($$ insert into public.invites (space_id, role) values ('f19a1000-0000-4000-8000-0000000000aa', 'admin') $$,
   '42501', null, 'F19-R1: an admin cannot make an admin invite');
 select pg_temp.act_as('a0');
-select lives_ok($$ insert into public.invites (space_id, role) values ('f19a1000-0000-4000-8000-0000000000aa', 'mentor') $$,
-  'F19-R1: the owner can make a mentor invite');
+select throws_ok($$ insert into public.invites (space_id, role) values ('f19a1000-0000-4000-8000-0000000000aa', 'mentor') $$,
+  '42501', null, 'F19-R1: nor can the owner');
 
 -- Joining -------------------------------------------------------------------------------------------
 select pg_temp.act_as('c1');
