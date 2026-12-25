@@ -148,6 +148,15 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.queryByText('Owners and admins of a group have no membership fee.')).toBeNull();
     expect(screen.queryByRole('button', { name: /Pay|Add a card|Ask/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Card' })).toBeNull();
+    // Never paid: no empty Payments section.
+    expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
+  });
+
+  it('NO-FEE: made free after paying, her receipts are still listed', async () => {
+    open({ ...ACTIVE, subscription: null, card: null, noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Payments' })).toBeTruthy();
+    expect(screen.getByText('Receipt')).toBeTruthy();
   });
 
   it('paid up for more than a week: no Pay button', async () => {

@@ -405,7 +405,8 @@ export function Component() {
           </>}
         </section>}
 
-        {!(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
+        {/* NO-FEE: someone made free with no receipts has nothing to list; with receipts, they stay. */}
+        {!((free || m?.noFee) && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>
