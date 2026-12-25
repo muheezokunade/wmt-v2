@@ -6,6 +6,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
 import { graceKey, type Grace } from '../../lib/grace';
+import { membershipKey } from '../../lib/membership';
 import { seedPauseRequests } from './pauseRequestsSample';
 import type { Course } from '../../lib/learn';
 import { missedDonationsKey, type DonationData } from '../../lib/missedDonations';
@@ -89,6 +90,13 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     pairs: [{ id: 'p1', a: 'me', b: 'h', kind: 'buddy' as const }],
   } : null);
 
+  // NEWCOMERS: ?practise, a membership whose 10 days start on 1 January (a practice tick before it), for the pause sheet.
+  if (params.has('practise')) {
+    qc.setQueryData(membershipKey(SPACE_ID, USER.id), {
+      subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01', current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [],
+    });
+  }
   qc.setQueryData(graceKey(SPACE_ID), {
     leave: { this_month: empty ? 0 : 2, next_month: 1 },
     bookedLeave: empty || params.has('paused') ? [] : [{ day: date(4) }],

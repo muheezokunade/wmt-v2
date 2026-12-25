@@ -30,7 +30,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingFrom, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -105,6 +105,8 @@ export function Component() {
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   // What the words name is what's paid next: the plan being chosen, else theirs.
   const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
+  // NEWCOMERS (Reviewer, #830 25 Dec): before their 10 days start, "10 days" is the big words, not the price.
+  const tenDays = !exempt && waitingFrom(m?.subscription) && m?.plan?.trial_days ? m.plan.trial_days : null;
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, saying first when access ends.
@@ -303,12 +305,13 @@ export function Component() {
             label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
             value={exempt ? <span className={s.heroWords}>You don’t pay for {group}.</span>
               : free ? <span className={s.heroWords}>{group} is free.</span>
+              : tenDays ? String(tenDays)
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
-            unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
+            unit={exempt ? undefined : tenDays ? ' days' : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
             line={exempt ? 'Owners and admins of a group have no membership fee.'
               : free ? 'There’s nothing to pay in this group.'
-              : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
+              : !tenDays && plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
             sky
           >

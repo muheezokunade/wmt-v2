@@ -1,5 +1,5 @@
 -- NEWCOMERS (20270222890000; Reviewer, #830 25 Dec 10:12): a sign-up's first counted day is never before the open season's
--- first day. Until then their actions show and take ticks, the free days start at the first tick, and nothing counts: no
+-- first day. Until then their actions show and take ticks, a tick starts the free days from the first counted day (891000), and nothing counts: no
 -- missed day, no item, no pause, no "Still time"/"One hour", not "quiet". Moved, returning and already-counting members are
 -- untouched, and no closed day changes. Made-up people in a group of their own, whose open season 2027 starts on 1 January.
 --   u1 signs up Sat 26 Dec and accepts; u2 signs up and puts the welcome off; u3 moved from the old app; u4 came back, having
@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(44);
+select plan(51);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('89000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '89000000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -114,8 +114,23 @@ select is(pg_temp.asks(2, '2026-12-27'), 0, 'FD-12: the rules not accepted, they
 select pg_temp.act_as(1);
 select public.set_task_done((select id from public.tasks where owner_id = pg_temp.u(1) and builtin = 'fajr' and effective_to is null), '2026-12-27', true, gen_random_uuid(), now());
 reset role;
-select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-05'),
-  'FD-13: the first tick starts the free days, as Join says (27 December to 5 January)');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13: a practice tick starts the free days on the first counted day, so all 10 are counted (1 to 10 January)');
+select is((select details ->> 'first_day' from public.audit_log where action = 'subscription.trial_started' and actor_id = pg_temp.u(1)), '2027-01-01',
+  'FD-13b: and the record says they start on 1 January');
+select is((select free_from from public.subscriptions where user_id = pg_temp.u(1)), '2027-01-01'::date,
+  'FD-13c: the membership keeps that day, so the screens can say when the 10 days start');
+-- A pause before the 10 days start uses none of them; one that runs into them moves their end by its days from then on.
+insert into public.pauses (id, space_id, user_id, start_day, end_day) values ('89000000-0000-4000-8000-0000000000b1', pg_temp.s(), pg_temp.u(1), '2026-12-29', '2026-12-30');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13d: a pause on 29 and 30 December leaves the 10 days as they are');
+update public.pauses set cancelled_at = now() where id = '89000000-0000-4000-8000-0000000000b1';
+insert into public.pauses (id, space_id, user_id, start_day, end_day) values ('89000000-0000-4000-8000-0000000000b2', pg_temp.s(), pg_temp.u(1), '2026-12-31', '2027-01-02');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-12'),
+  'FD-13e: 31 December to 2 January moves their end by the two days from 1 January');
+update public.pauses set cancelled_at = now() where id = '89000000-0000-4000-8000-0000000000b2';
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13f: and cancelling it moves them back by the same two');
 select pg_temp.act_as(1);
 insert into got values ('u1 day', public.my_day(pg_temp.s()));
 reset role;
@@ -197,6 +212,8 @@ select is((select array[(v ->> 'not_set_up')::int, (v ->> 'no_family')::int] fro
   'FD-26: Admin home: 1 hasn''t finished setting up, and isn''t among those with no family');
 select is((select (m ->> 'set_up')::boolean from got, jsonb_array_elements(v) m where what = 'members' and m ->> 'user_id' = pg_temp.u(2)::text), false,
   'FD-27: Members marks who hasn''t finished');
+select is((select m ->> 'free_from' from got, jsonb_array_elements(v) m where what = 'members' and m ->> 'user_id' = pg_temp.u(1)::text), '2027-01-01',
+  'FD-27b: and shows the owner when someone''s free days start (891000)');
 -- Someone who joins in January: exactly today's behaviour. Joins and accepts on Tue 5 January; Day 1 is the 6th.
 select pg_temp.at('2027-01-05 09:00+00');
 delete from public.memberships where user_id = pg_temp.u(4);
@@ -211,5 +228,13 @@ select pg_temp.act_as(4);
 insert into got values ('u4 jan', public.my_day(pg_temp.s()));
 reset role;
 select is((select v ->> 'first_day' from got where what = 'u4 jan'), '2027-01-06', 'FD-40: Today''s first day is tomorrow, so the usual words');
+-- Their first tick on Day 1 starts the free days that day, as before, and there's no later start to show.
+select pg_temp.at('2027-01-06 19:00+00');
+delete from public.miss_items where owner_id = pg_temp.u(4);   -- from their earlier stay in this file; not what's checked here
+select pg_temp.act_as(4);
+select public.set_task_done((select id from public.tasks where owner_id = pg_temp.u(4) and builtin = 'fajr' and effective_to is null), '2027-01-06', true, gen_random_uuid(), now());
+reset role;
+select is((select array[trial_ends_at::text, coalesce(free_from::text, 'none')] from public.subscriptions where user_id = pg_temp.u(4)),
+  array[private.lock_at(pg_temp.s(), pg_temp.u(4), '2027-01-15')::text, 'none'], 'FD-41: joined in January: free days from their first tick, as before (6 to 15 January)');
 select * from finish();
 rollback;
