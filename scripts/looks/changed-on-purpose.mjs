@@ -278,10 +278,12 @@ AGREED.push(
 
 AGREED.push(
   { // OWNER-ONLY (Muheez, 24 Dec; pictures on #830): an admin's Payments page says only the owner sees payments; the owner's open
-    // member shows "Show WhatsApp number" (c5-friday, Friday 25 Dec).
+    // member shows "Show WhatsApp number" (c5-friday, Friday 25 Dec). Admin names carry their width (states/admin.mjs).
     pr: 859, states: [], pages: [],
-    admin: ['Payments, as an admin', 'Members, one open', 'Members, long name open'], // states/admin.mjs
+    admin: [390, 820, 1440].flatMap((width) => ['Payments, as an admin', 'Members, one open', 'Members, long name open'].map((name) => `${width} ${name}`)),
   },
+  // c5-friday (#859) carries these pull requests' work, agreed in each of them and not yet on main, so their screens count for it too.
+  ...AGREED.filter((entry) => [636, 717, 722, 735, 736, 770, 807, 811].includes(entry.pr)).map((entry) => ({ ...entry, pr: 859 })),
 );
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
