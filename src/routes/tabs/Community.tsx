@@ -39,8 +39,9 @@ export function Component() {
   const asked = params.get('tab') ?? '';
   const tab = (TABS.includes(asked) ? asked : 'feed') as CommunityTab;
   const show = (id: string) => setParams({ tab: id }, { replace: true });
+  const solo = Boolean(useMyBuddy(space, user).data?.solo);
   return (
-    <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials}>
+    <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials} solo={solo}>
       {tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />

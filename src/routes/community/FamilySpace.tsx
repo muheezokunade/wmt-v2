@@ -288,8 +288,9 @@ export function FamilyPanel() {
 export function Component() {
   const unread = useUnreadCount();
   const navigate = useNavigate();
+  const solo = Boolean(useMyBuddy(useSpace().id, useAuth().user?.id ?? null).data?.solo);
   return (
-    <CommunityHead tab="family" unread={unread} initials={useMyInitials()} onTab={(id) => navigate('/community?tab=' + (id === 'feed' ? 'all' : id))}>
+    <CommunityHead tab="family" unread={unread} initials={useMyInitials()} solo={solo} onTab={(id) => navigate('/community?tab=' + (id === 'feed' ? 'all' : id))}>
       <FamilyPanel />
     </CommunityHead>
   );
