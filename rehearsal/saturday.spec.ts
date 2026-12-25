@@ -83,8 +83,8 @@ async function welcome(page: Page, info: TestInfo, n: number) {
     if (await free.isVisible({ timeout: 4_000 }).catch(() => false)) {
       note(info, `Welcome 1: “Amina” is taken; she reads “${(await page.locator('#onb-name-taken').innerText()).trim()}” and taps ${(await free.innerText()).trim()}`);
       await fits(page, info, 'welcome 1, name taken');
+      // Tapping it saves and moves on by itself.
       await free.click();
-      if (/\/welcome\/1$/.test(page.url())) await page.getByRole('button', { name: 'Continue', exact: true }).click();
     }
   } else if (n === 2) {
     await page.getByRole('button', { name: 'Fitness', exact: true }).click();
@@ -139,7 +139,17 @@ async function manifestoAndToday(page: Page, info: TestInfo) {
 const address = (info: TestInfo, kind: string) =>
   `qa-sat-${kind}-${info.project.name}-${randomBytes(4).toString('hex')}@example.test`;
 
+// What went wrong under the page, in the log: failed requests (path and status only) and console errors.
+test.beforeEach(async ({ context }, info) => {
+  context.on('response', (r) => {
+    if (r.status() >= 400) note(info, `HTTP ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+  context.on('page', (p) => p.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); }));
+  context.on('requestfailed', (r) => note(info, `failed ${r.method()} ${new URL(r.url()).pathname}: ${r.failure()?.errorText}`));
+});
+
 test('Saturday: a new member by email, straight through', async ({ page }, info) => {
+  page.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); });
   const email = address(info, 'email');
   await joinAndSignIn(page, info, email);
   for (const n of [1, 2, 3, 4, 5, 6]) await welcome(page, info, n);
@@ -147,6 +157,7 @@ test('Saturday: a new member by email, straight through', async ({ page }, info)
 });
 
 test('Saturday: a new member closes the app halfway and comes back', async ({ page, context }, info) => {
+  page.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); });
   const email = address(info, 'back');
   await joinAndSignIn(page, info, email);
   for (const n of [1, 2, 3]) await welcome(page, info, n);
