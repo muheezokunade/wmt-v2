@@ -44,4 +44,4 @@
 .body > [data-stick] ~ *, .sheet:has(> .body > [data-stick]) > .body ~ * { position: relative; }
 
 /* GOAL-TIME: rounded like the goal page (18px) — its own buttons and fields, not switches. */
-.round > button, .round .body input, .round .body textarea, .round .body [data-foot] button { border-radius: 18px; }
+.round > button, .round .body input, .round .body textarea, .round .body [data-foot] button, .round .body [class*='_btn_'] { border-radius: 18px; }

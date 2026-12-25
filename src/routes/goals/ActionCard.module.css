@@ -62,7 +62,7 @@ div.row { cursor: default; }
   min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 16px;
   background: color-mix(in srgb, var(--ink) 5%, var(--surface)); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
 }
-.kind[aria-checked='true'] { background: var(--accent); color: var(--accent-ink, #fff); }
+.kind[aria-checked='true'] { background: var(--accent); color: var(--look-primary-ink, #fff); } /* Dusk: dark ink on its light mint */
 .choices { display: grid; gap: 6px; margin-bottom: 12px; }
 .choice {
   width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: none; border-radius: 16px;
