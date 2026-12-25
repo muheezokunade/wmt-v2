@@ -1,10 +1,10 @@
-### Sheets and pop-ups at 390 px on 769e3bb3.wmt-v2.pages.dev
+### Sheets and pop-ups at 390 px on 15e99cc7.wmt-v2.pages.dev
 
 36 sheets opened, 0 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
 
 | Who | Look | Sheet | Title | To look at | Changed in the browser | Not sent |
 | --- | --- | --- | --- | --- | --- | --- |
-| member | dawn | tick | Are you sure? | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
+| member | dawn | tick | Are you sure? | fine |  | POST rpc/my_overdue_items |
 | member | dawn | tick-untick | Uncheck this task? | fine | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dawn | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | dawn | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
