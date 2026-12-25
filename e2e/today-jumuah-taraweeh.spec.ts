@@ -7,6 +7,8 @@ test("Today on a Friday: Dhuhr is \"Jumu'ah or Dhuhr\"", async ({ page }, testIn
   const seen = watch(page);
   await page.goto('/dev/today?date=2027-01-08');
   const dhuhr = page.getByRole('checkbox', { name: /Jumu'ah or Dhuhr/ });
+  const fold = page.getByRole('button', { name: /^\d+ done/ });
+  await fold.click(); // TODAY-DONE: it's done, so it's in the done row
   await expect(dhuhr).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Dhuhr\b/ })).toHaveCount(0);
   await expect(dhuhr).toHaveAttribute('aria-checked', 'true');
@@ -15,6 +17,7 @@ test("Today on a Friday: Dhuhr is \"Jumu'ah or Dhuhr\"", async ({ page }, testIn
   await expect(dhuhr).toHaveAttribute('aria-checked', 'false');
   await dhuhr.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   await expect(dhuhr).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('checkbox', { name: /Taraweeh/ })).toHaveCount(0);
   await checkScreen(page, testInfo, seen, 'today-friday', 'Today');
