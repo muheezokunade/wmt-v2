@@ -74,7 +74,7 @@ jobs:
         run: |
           cp -r e2e/.auth old/e2e/.auth
           cd old
-          npx playwright test e2e/app.spec.ts e2e/family.spec.ts e2e/signup.spec.ts e2e/long-voice-note.spec.ts e2e/tick-sheet.spec.ts \
+          npx playwright test e2e/app.spec.ts e2e/family.spec.ts e2e/signup.spec.ts e2e/missed-day.spec.ts e2e/tick-sheet.spec.ts \
             --project=390 --reporter=list,github
       - name: Join and the welcome steps in today's app (Chromium 390)
         id: join

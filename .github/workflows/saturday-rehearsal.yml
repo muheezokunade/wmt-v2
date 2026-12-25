@@ -21,6 +21,7 @@ env:
   EMAIL_PER_HOUR: '250'
   # The busy hour takes 20 real minutes: '1' runs it, '0' skips it while the walk is being fixed.
   BUSY: '0'
+  WALK: '0'
 jobs:
   morning:
     name: Saturday morning
