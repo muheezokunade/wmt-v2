@@ -122,6 +122,9 @@ export function YouPreview() {
             plan, card: null, payments: [],
           }
         // FEE-WORDS: the fee's other states, for pictures.
+        : params.has('trialsoon')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${inDays(13).slice(0, 10)}T22:00:00Z`, free_from: `${inDays(3).slice(0, 10)}T23:00:00Z`, current_period_end: null, next_charge_at: null },
+            plan, card: null, payments: [] }
         : params.has('trialended')
         ? { subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: inDays(-1), current_period_end: null, next_charge_at: null, grace_ends_at: `${inDays(4).slice(0, 10)}T22:00:00Z` },
             plan, card: null, payments: [] }
