@@ -100,6 +100,8 @@ const cutOff = (page) => page.evaluate(() => {
   return [...new Set(out)];
 });
 
+/** How long one page may take to measure before it's "could not check". */
+const PAGE_LIMIT_MS = 2 * 60_000;
 const browser = await launch();
 const rows = [];
 const latest = { member: people.member?.session, admin: people.admin?.session };
@@ -120,7 +122,22 @@ async function visit(who, look, name, pathname) {
     localStorage.setItem('wmt.look', choice);
   }, [latest[who], look]);
   const row = { who, look, name, pathname, problems: [] };
+  // One page can't hold up the whole run (Reviewer, #830 25 Dec 19:57: admin-members once took over 30 minutes on staging's
+  // made-up members): after 2 minutes it's "could not check", and the run goes on.
+  let timer;
+  const limit = new Promise((_, refuse) => { timer = setTimeout(() => refuse(new Error('still measuring after 2 minutes')), PAGE_LIMIT_MS); });
   try {
+    await Promise.race([measure(), limit]);
+  } catch (error) {
+    row.problems.push(`could not check: ${error.message.split('\n')[0]}`);
+  } finally {
+    clearTimeout(timer);
+    await ctx.close().catch(() => undefined);
+  }
+  rows.push(row);
+  console.log(`${who} ${look} ${name}: ${row.problems.length ? row.problems.length + ' to look at' : 'fine'}${look === 'auto' ? ` (Auto showed ${row.shown})` : ''}`);
+
+  async function measure() {
     await page.goto(new URL(pathname, base).href, { waitUntil: 'domcontentloaded', timeout: 45_000 });
     await page.locator('h1, [role="alert"]').first().waitFor({ timeout: 25_000 }).catch(() => row.problems.push('no heading after 25 s'));
     await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
@@ -184,13 +201,7 @@ async function visit(who, look, name, pathname) {
     row.problems.push(...errors.map((e) => `page error: ${e}`));
     const now = await page.evaluate(() => localStorage.getItem('wmt-auth'));
     if (now && JSON.parse(now).refresh_token) latest[who] = now;
-  } catch (error) {
-    row.problems.push(`could not check: ${error.message.split('\n')[0]}`);
-  } finally {
-    await ctx.close();
   }
-  rows.push(row);
-  console.log(`${who} ${look} ${name}: ${row.problems.length ? row.problems.length + ' to look at' : 'fine'}${look === 'auto' ? ` (Auto showed ${row.shown})` : ''}`);
 }
 
 for (const [who, pages] of [['member', memberPages], ['admin', adminPages]]) {
