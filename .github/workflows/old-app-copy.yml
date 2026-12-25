@@ -57,9 +57,10 @@ jobs:
         run: psql "postgresql://postgres:practice@127.0.0.1:5433/postgres" -XAtq -v ON_ERROR_STOP=1 -f scripts/old-copy/practice-seed.sql
       - name: A made-up store for the old files and one for the copy (local S3)
         run: |
-          docker run -d --name s3 -p 9000:9000 -e MINIO_ROOT_USER=practice -e MINIO_ROOT_PASSWORD=practice-secret \
-            minio/minio:RELEASE.2025-04-22T22-12-26Z server /data >/dev/null
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 && break; sleep 1; done
+          # moto's S3 server: a local S3 API from PyPI, made for tests.
+          python3 -m pip install --quiet 'moto[server]==5.1.4'
+          nohup moto_server -H 127.0.0.1 -p 9000 > "$RUNNER_TEMP/s3.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/ >/dev/null 2>&1 && break; sleep 1; done
           export AWS_ACCESS_KEY_ID=practice AWS_SECRET_ACCESS_KEY=practice-secret AWS_DEFAULT_REGION=us-east-1
           s3() { aws --endpoint-url http://127.0.0.1:9000 "$@"; }
           for b in avatars post-media voice-notes copy-store; do s3 s3 mb "s3://$b" >/dev/null; done
