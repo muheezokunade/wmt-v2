@@ -1,3 +1,4 @@
+-- Renumbered (Reviewer, #830 25 Dec 15:41): first written as 20270222880000; it applies after Saturday's 890000 and 891000, so its number is 940000.
 -- FEE-DEADLINE (Reviewer, #830 25 Dec 09:42; for Muheez's yes): the last moment to pay a membership fee is the closing time
 -- (11pm) of the 5th day after the day it was due, for everyone, as a newcomer's end of free days already was. Due on 1 January
 -- (at 00:00, as real members' are): pay until 11pm on Wednesday 6 January; the 6th counts by its ticks, the 7th is the first
