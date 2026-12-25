@@ -36,7 +36,8 @@ export function useHiding<T extends { id: string }>(what: HideWhat, list: T[], a
       setGone((before) => next === 'hide' ? [...before.filter((g) => g.item.id !== item.id), { item, after }] : before.filter((g) => g.item.id !== item.id));
       setAsking(null);
     } catch (e) {
-      setError({ id: item.id, words: e instanceof Error && e.message === 'moderator_required'
+      setError({ id: item.id, words: e instanceof Error && e.message === 'deleted_by_author' ? `Its author has deleted this ${NOUN[what]}, so there’s nothing to hide or show.`
+        : e instanceof Error && e.message === 'moderator_required'
         ? 'This needs your second sign-in step. Open Admin tools from You, then try again.'
         : next === 'hide' ? `Couldn’t hide this ${NOUN[what]}. Try again.` : 'Couldn’t undo that. Try again.' });
     } finally {

@@ -45,3 +45,7 @@
 
 /* GOAL-TIME: rounded like the goal page (18px) — its own buttons and fields, not switches. */
 .round > button, .round .body input, .round .body textarea, .round .body [data-foot] button, .round .body [class*='_btn_'] { border-radius: 18px; }
+/* POST-SHEET: a closing button shaped like the rows above it. */
+.closeRow { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border: 0; border-radius: 18px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.closeRow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

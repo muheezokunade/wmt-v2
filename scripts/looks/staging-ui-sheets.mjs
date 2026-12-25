@@ -73,7 +73,13 @@ const note = (over) => ({
 const sheets = [
   { name: 'tick', who: 'member', path: '/today', open: (p) => p.getByRole('checkbox', { checked: false, disabled: false }).first().click() },
   { name: 'tick-untick', who: 'member', path: '/today', note: 'the same sheet for a ticked action',
-    answers: { 'rpc/my_day': (real) => untickFirst(real) }, open: (p) => p.getByRole('checkbox', { checked: true, disabled: false }).first().click() },
+    answers: { 'rpc/my_day': (real) => untickFirst(real) },
+    // Finished actions are folded under "N done" (TODAY-DONE), so the row opens first.
+    open: async (p) => {
+      const fold = p.getByRole('button', { name: /^\d+ done/ }).first();
+      if (await fold.count() && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+      await p.getByRole('checkbox', { checked: true, disabled: false }).first().click();
+    } },
   { name: 'belt', who: 'member', path: '/today', once: ['rpc/my_belt'], answers: { 'rpc/my_belt': (real) => ({ ...(real ?? {}), belt: 'yellow', unseen: { belt: 'yellow', reached_at: new Date().toISOString() } }) },
     open: () => undefined },
   { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: /^About the (built-in|five) prayers$/ }).click() },

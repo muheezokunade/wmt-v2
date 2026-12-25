@@ -29,9 +29,9 @@ import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
-import { FeedCard, type PhotoPost } from './Feed';
+import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
 
@@ -377,6 +377,21 @@ export function DetailView({
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // DELETE-MY-POST: your own comment, asked once.
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState<CommunityReply | null>(null);
+  const [gone, setGone] = useState('');
+  async function deleteComment(reply: CommunityReply) {
+    setDeleting(null);
+    setGone('');
+    try {
+      await write('delete_my_community_reply', { p_reply: reply.id });
+      setGone('Your comment was deleted.');
+    } catch (e) {
+      setGone(e instanceof Error && e.message === 'not_allowed' ? 'Your comment was deleted.' : tooMany(e) ? TOO_MANY : 'Couldn’t delete it. Try again.');
+    }
+    box.current?.focus();
+  }
   const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
   const post = useHiding('post', [detail.post], moderate('post'));
   const comments = useHiding('comment', detail.replies, moderate('comment'));
@@ -406,18 +421,29 @@ export function DetailView({
     <TabletColumn>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)} />}
+        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)}
+          onDeleted={() => navigate(base)} />}
         <section className={s.comments}>
           <h2>{shown ? `${shown} ${shown === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
           {comments.rows.length ? comments.rows.map((reply) => comments.undo(reply.id) ? <div key={reply.id} className={s.goneComment}>{comments.undo(reply.id)}</div> : (
             <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)}
               note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
               onReply={closed || reply.hidden ? undefined : () => answer(reply)}
-              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined} />
+              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined}
+              onDelete={reply.me && !reply.hidden ? () => setDeleting(reply) : undefined} />
           )) : closed ? null : <p>No comments yet. Yours can be the first.</p>}
         </section>
+        {gone && <p role="status">{gone}</p>}
         {post.sheet}
         {comments.sheet}
+        {deleting && (
+          <Sheet title="Delete your comment?" closeRow closeLabel="Keep it" onClose={() => setDeleting(null)}>
+            <p className={s.sheetLead}>Your comment goes for everyone{detail.replies.some((r) => r.parent_id === deleting.id) ? ', and the replies to it stay' : ''}. You can’t undo this.</p>
+            <div className={s.sheetRows}>
+              <SheetRow icon={<TrashIcon />} danger onClick={() => void deleteComment(deleting)}>Delete my comment</SheetRow>
+            </div>
+          </Sheet>
+        )}
         {!closed && <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
             <div className={s.replyingTo}>
@@ -455,7 +481,7 @@ export function Post() {
       <TabletColumn>
         <SubHeader title="Post" backTo="/community" />
         <div className={s.body}>
-          {query.isError && query.error.message === 'post_unavailable' ? 'This post is unavailable.'
+          {query.isError && query.error.message === 'post_unavailable' ? 'This post isn’t here any more. It may have been removed.'
             : notLoaded(query) ? <LoadError what="this post" reads={[query]} />
               : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
         </div>
