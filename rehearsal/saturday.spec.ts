@@ -50,10 +50,27 @@ async function joinAndSignIn(page: Page, info: TestInfo, email: string) {
   note(info, 'signed in, at Welcome 1');
 }
 
-/** Where she is stuck, if she is: the screen's heading, alerts and buttons, in the log. */
+/** Where she is stuck, if she is: the screen's heading, alerts and buttons, in the log. If the page didn't move, she taps
+ * the same button once more (`again`), as people do, and the log says whether that worked. */
+let lastTap: (() => Promise<void>) | null = null;
+async function tap(page: Page, name: string | RegExp) {
+  const button = page.getByRole('button', { name, exact: typeof name === 'string' });
+  lastTap = () => button.click({ timeout: 10_000 });
+  await button.click();
+}
 async function stuck(page: Page, info: TestInfo, want: RegExp) {
   try {
-    await expect(page).toHaveURL(want, { timeout: 30_000 });
+    await expect(page).toHaveURL(want, { timeout: 15_000 });
+    return;
+  } catch {
+    if (lastTap) {
+      note(info, `the page didn't move 15 s after her tap (wanting ${want}); she taps again`);
+      await lastTap().catch(() => note(info, 'the second tap could not be made'));
+    }
+  }
+  try {
+    await expect(page).toHaveURL(want, { timeout: 20_000 });
+    note(info, `the second tap worked (${want})`);
   } catch (error) {
     const seen = await page.evaluate(() => ({
       url: location.pathname,
@@ -77,7 +94,7 @@ async function welcome(page: Page, info: TestInfo, n: number) {
     const adult = page.getByRole('checkbox', { name: /18 or over/ });
     if (await adult.isVisible()) await adult.check();
     await fits(page, info, 'welcome 1');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await tap(page, 'Continue');
     // Saturday's many Aminas: a name someone in WMT already has is refused, with a free one offered.
     const free = page.getByRole('button', { name: /^Use “/ });
     if (await free.isVisible({ timeout: 4_000 }).catch(() => false)) {
@@ -89,20 +106,20 @@ async function welcome(page: Page, info: TestInfo, n: number) {
   } else if (n === 2) {
     await page.getByRole('button', { name: 'Fitness', exact: true }).click();
     await fits(page, info, 'welcome 2');
-    await page.getByRole('button', { name: 'That’s me' }).click();
+    await tap(page, 'That’s me');
   } else if (n === 3) {
     await page.getByRole('button', { name: 'Work swallows the day' }).click();
     await fits(page, info, 'welcome 3');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await tap(page, 'Continue');
   } else if (n === 4) {
     const done = page.getByRole('button', { name: 'Looks good' });
     if (await done.isDisabled()) await page.locator('[aria-pressed]').first().click();
     await fits(page, info, 'welcome 4');
-    await done.click();
+    await tap(page, 'Looks good');
   } else if (n === 5) {
     await page.getByRole('checkbox', { name: /accept the WMT rules/ }).check();
     await fits(page, info, 'welcome 5');
-    await page.getByRole('button', { name: /I commit/ }).click();
+    await tap(page, /I commit/);
   } else if (n === 6) {
     const agree = page.getByRole('button', { name: 'I agree, my family can see my day' });
     if (await agree.isVisible().catch(() => false)) {
@@ -111,7 +128,7 @@ async function welcome(page: Page, info: TestInfo, n: number) {
     }
     await expect(page.getByRole('button', { name: 'Continue to the manifesto' })).toBeVisible({ timeout: 30_000 });
     await fits(page, info, 'welcome 6');
-    await page.getByRole('button', { name: 'Continue to the manifesto' }).click();
+    await tap(page, 'Continue to the manifesto');
   }
   note(info, `Welcome ${n} done`);
 }
@@ -123,7 +140,7 @@ async function manifestoAndToday(page: Page, info: TestInfo) {
   await page.getByText('We choose progress over perfection.').scrollIntoViewIfNeeded();
   await read.scrollIntoViewIfNeeded();
   await fits(page, info, 'manifesto');
-  await read.click();
+  await tap(page, "I've read it, Bismillah");
   await stuck(page, info, /\/(today|community\/family)$/);
   if (!/\/today$/.test(page.url())) await page.goto('/today');
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
@@ -142,7 +159,9 @@ const address = (info: TestInfo, kind: string) =>
 // What went wrong under the page, in the log: failed requests (path and status only) and console errors.
 test.beforeEach(async ({ context }, info) => {
   context.on('response', (r) => {
-    if (r.status() >= 400) note(info, `HTTP ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+    const path = new URL(r.url()).pathname;
+    const write = r.request().method() !== 'GET' && /\/(rest|auth)\/v1\//.test(path);
+    if (r.status() >= 400 || write) note(info, `HTTP ${r.status()} ${r.request().method()} ${path}`);
   });
   context.on('page', (p) => p.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); }));
   context.on('requestfailed', (r) => note(info, `failed ${r.method()} ${new URL(r.url()).pathname}: ${r.failure()?.errorText}`));
