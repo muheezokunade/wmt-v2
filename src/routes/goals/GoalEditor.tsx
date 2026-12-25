@@ -1,25 +1,19 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
+import { Button, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { EXCUSED_HELP } from '../../lib/excused';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
 import {
-  ANCHORS,
-  AMOUNT_TOP,
   PILLARS,
-  SCHEDULES,
   TARGET_TOP,
-  WEEKDAYS,
   GoalError,
   actionProblems,
-  actionWhen,
   addGoalActions,
   addStarts,
   amountOk,
@@ -48,9 +42,12 @@ import {
 } from '../../lib/goals';
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
-import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
-import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
+import { ActionCard, ActionRow, type PrayerClock } from './ActionCard';
+import { usePrayerTimes } from '../../lib/prayer';
+import { usePrayerPlace } from '../../lib/prayerLocation';
+import { useMustRule } from '../../lib/today';
+import { cleanTarget, setActionTarget } from '../../lib/actionTarget';
 import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionRequests';
 
 /** "What's this?" on each field, in plain words (Dec-35). */
@@ -127,8 +124,11 @@ export function Component() {
   // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
   const [wrong, setWrong] = useState<{ field: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
-  const [timeFor, setTimeFor] = useState<number | null>(null);
+  // GOAL-TIME: today's prayer times beside "After Fajr" and the rest, when they're known; and the group's MUST rule.
+  const place = usePrayerPlace(profile, auth.user?.id ?? null);
+  const prayerTimes = usePrayerTimes(place, new Intl.DateTimeFormat('en-CA', { timeZone: profile?.time_zone ?? 'Africa/Lagos' }).format(today));
+  const times: PrayerClock | null = prayerTimes.data ?? null;
+  const mustCounts = useMustRule(space.id).data ?? true;
   // GOAL-LOOK: the ⋯ menu, which holds Delete.
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -492,7 +492,7 @@ export function Component() {
             ) : null;
             return openAction === index ? (
               <Fragment key={index}>
-              <ActionEditor
+              <ActionCard
                 action={action}
                 invalid={badAction === index}
                 focus={tapped}
@@ -501,6 +501,15 @@ export function Component() {
                 saved={savedHowMuch(action)}
                 stuckUntil={!action.id && addFrom ? shortDay(win.opens) : undefined}
                 sister={sister}
+                times={times}
+                mustCounts={mustCounts}
+                onSaveWhen={draft.id && action.id ? async (anchor, atTime) => {
+                  // PLACE-ACTIONS: a saved action's time saves at once and counts from today, with no request.
+                  await setActionTime(action.id!, anchor, atTime);
+                  updateAction(index, { anchor, at_time: atTime });
+                  saved(action.id!, { anchor, at_time: atTime });
+                  void queryClient.invalidateQueries({ queryKey: ['my-day'] });
+                } : undefined}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
                   await setActionTarget(action.id!, target);
@@ -517,20 +526,7 @@ export function Component() {
               </Fragment>
             ) : (
               <Fragment key={index}>
-              <div className={s.actionRowWrap}>
-                <button type="button" className={s.actionRow} onClick={() => { setTapped(true); setOpenAction(index); }}>
-                  <span>
-                    <span className={s.actionName}>{action.title || 'New action'}</span>
-                    <span className={s.when}>{cleanTarget(action.target) ? `${cleanTarget(action.target)} · ` : ''}{actionWhen(action)}{startsLine(action, today)}</span>
-                  </span>
-                  {action.must && <Tag kind="must" />}
-                </button>
-                {draft.id && action.id && (
-                  <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>
-                    <DotsIcon size={18} />
-                  </button>
-                )}
-              </div>
+              <ActionRow action={action} note={startsLine(action, today)} onOpen={() => { setTapped(true); setOpenAction(index); }} />
               {requestLink}
               </Fragment>
             );
@@ -552,21 +548,6 @@ export function Component() {
           <span>Add an action</span>
         </button>
 
-        {timeFor !== null && draft.actions[timeFor]?.id && (
-          <ActionTimeSheet
-            title={draft.actions[timeFor]!.title}
-            anchor={draft.actions[timeFor]!.anchor}
-            atTime={draft.actions[timeFor]!.at_time}
-            onSave={async (anchor, atTime) => {
-              const index = timeFor;
-              await setActionTime(draft.actions[index]!.id!, anchor, atTime);
-              updateAction(index, { anchor, at_time: atTime });
-              saved(draft.actions[index]!.id!, { anchor, at_time: atTime });
-              void queryClient.invalidateQueries({ queryKey: ['my-day'] });
-            }}
-            onClose={() => setTimeFor(null)}
-          />
-        )}
 
         {!locked && (
           <div className={s.windowCard}>
@@ -634,7 +615,7 @@ const noTime = (a: Action) => a.anchor === 'at_time' && !a.at_time;
 const wrongGoal = (d: GoalDraft) => d.title.trim().length < 3 ? '#goal-title'
   : !(d.target_value > 0) || d.target_value > TARGET_TOP ? '#target-number' : !d.target_unit.trim() ? '#target-unit' : null;
 const wrongIn = (a: Action) => !named(a.title) ? '#action-title'
-  : a.schedule === 'days' && !(a.days ?? []).length ? '[data-days] button' : noTime(a) ? '#action-time' : !amountOk(a) ? '#action-amount' : null;
+  : a.schedule === 'days' && !(a.days ?? []).length ? '#action-often' : noTime(a) ? '#action-when' : !amountOk(a) ? '#action-amount' : null;
 /** After the screen has been drawn and measured. */
 function afterPaint(run: () => void) {
   let next = requestAnimationFrame(() => { next = requestAnimationFrame(run); });
@@ -712,254 +693,7 @@ function CalendarIcon() {
   );
 }
 
-export function ActionEditor({
-  action,
-  onChange,
-  onDone,
-  onRemove,
-  onSaveTarget,
-  sister = false,
-  invalid = false,
-  focus = false,
-  locked = false,
-  unit = '',
-  saved,
-  stuckUntil,
-}: {
-  action: Action;
-  /** The save was refused because of this action's name. */
-  invalid?: boolean;
-  /** N-13: the member opened it, so its name takes the cursor. */
-  focus?: boolean;
-  /** M-35: a saved action outside the window. Only how much each day still changes. */
-  locked?: boolean;
-  /** What the goal counts, said after "Each tick counts as". */
-  unit?: string;
-  /** What "How much each day" is on the server, so a change that isn't saved can still be. */
-  saved?: string | null | undefined;
-  /** ADD-ACTION: added mid-month, it can't be changed again until this day. */
-  stuckUntil?: string | undefined;
-  sister?: boolean;
-  onChange: (patch: Partial<Action>) => void;
-  /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
-  onSaveTarget?: (target: string | null) => Promise<void>;
-  /** CHANGE-REQUEST: the request screen reuses the fields without Remove / Done. */
-  onDone?: () => void;
-  onRemove?: () => void;
-}) {
-  const [savedTarget, setSavedTarget] = useState(() => cleanTarget(saved));
-  const [targetBusy, setTargetBusy] = useState(false);
-  const [targetSaid, setTargetSaid] = useState<string | null>(null);
-  async function saveTarget() {
-    if (!onSaveTarget) return;
-    setTargetBusy(true);
-    try {
-      const next = cleanTarget(action.target);
-      await onSaveTarget(next);
-      setSavedTarget(next);
-      setTargetSaid(next ? 'Saved. Today shows it from today.' : 'Removed.');
-    } catch {
-      setTargetSaid("That didn't save. Try again.");
-    }
-    setTargetBusy(false);
-  }
-  const howMuch = (
-    <>
-      {/* GOAL-REF: the daily target, shown under the action on Today. */}
-      <label className={s.label} htmlFor="action-target">
-        How much each day <span className={s.optional}>(optional)</span>
-      </label>
-      <input
-        id="action-target"
-        className={s.input}
-        autoFocus={locked && focus}
-        placeholder="e.g. 15-20 mins"
-        value={action.target ?? ''}
-        maxLength={TARGET_MAX}
-        onChange={(e) => { onChange({ target: e.target.value }); setTargetSaid(null); }}
-      />
-      {onSaveTarget && cleanTarget(action.target) !== savedTarget && (
-        <div style={{ marginTop: 8 }}>
-          <Button variant="secondary" disabled={targetBusy} onClick={() => void saveTarget()}>
-            {targetBusy ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
-      )}
-      {targetSaid && <p className={s.note} role="status">{targetSaid}</p>}
-    </>
-  );
-  // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
-  // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
-  const [more, setMore] = useState(!onDone);
-  // A number or time that can't be used is never out of sight. Put right, it stays: closing would take the field they're in.
-  if (!more && (!amountOk(action) || noTime(action))) setMore(true);
-  const set = [
-    cleanTarget(action.target),
-    action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
-    (action.amount ?? 1) > 1 ? `counts as ${withCommas(action.amount!)}` : null,
-    action.must ? 'MUST' : null,
-    action.excused ? 'skipped on excused days' : null,
-  ].filter(Boolean).join(' · ');
-  if (locked) {
-    return (
-      <div className={s.actionEditor}>
-        <p className={s.lockedAction}>
-          <span className={s.actionName}>{action.title}</span>
-          <span className={s.when}>{actionWhen(action)}</span>
-        </p>
-        {howMuch}
-        <div className={s.editorFoot}>
-          <span />
-          <button type="button" className={s.textLink} onClick={onDone}>Done</button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className={s.actionEditor}>
-      <label className={s.label} htmlFor="action-title">
-        Action
-      </label>
-      <input
-        id="action-title"
-        className={s.input}
-        placeholder="e.g. Read 2 pages of Qur'an"
-        value={action.title}
-        maxLength={120}
-        aria-invalid={invalid || undefined}
-        autoFocus={focus}
-        onChange={(e) => onChange({ title: e.target.value })}
-      />
 
-      <span className={s.label}>How often</span>
-      <ChipGroup label="How often" single>
-        {SCHEDULES.map((sch) => (
-          <Chip
-            key={sch.id}
-            mode="radio"
-            selected={action.schedule === sch.id}
-            onClick={() => onChange({ schedule: sch.id, days: sch.id === 'days' ? (action.days ?? []) : null })}
-          >
-            {sch.label}
-          </Chip>
-        ))}
-      </ChipGroup>
-      {action.schedule === 'days' && (
-        <div className={s.days} role="group" aria-label="Days" data-days="">
-          {WEEKDAYS.map((day, d) => {
-            const on = (action.days ?? []).includes(d);
-            return (
-              <Chip
-                key={day}
-                selected={on}
-                onClick={() =>
-                  onChange({ days: on ? (action.days ?? []).filter((x) => x !== d) : [...(action.days ?? []), d].sort() })
-                }
-              >
-                {day}
-              </Chip>
-            );
-          })}
-        </div>
-      )}
 
-      <button type="button" className={s.moreOptions} aria-expanded={more} onClick={() => setMore((v) => !v)}>
-        <span>
-          <span className={s.actionName}>More options</span>
-          <span className={s.when}>{set || 'Time of day, how much, MUST'}</span>
-        </span>
-        <span className={s.moreChevron} aria-hidden="true" />
-      </button>
-      {more && <>
-      <label className={s.label} htmlFor="action-when">
-        When
-      </label>
-      <select
-        id="action-when"
-        className={s.select}
-        value={action.anchor}
-        onChange={(e) => {
-          const anchor = e.target.value as Action['anchor'];
-          onChange({ anchor, at_time: anchor === 'at_time' ? (action.at_time ?? '21:30') : null });
-        }}
-      >
-        {ANCHORS.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.label}
-          </option>
-        ))}
-      </select>
-      {action.anchor === 'at_time' && (
-        <input
-          id="action-time"
-          aria-label="Time"
-          type="time"
-          className={s.input}
-          style={{ marginTop: 10 }}
-          value={action.at_time ?? ''}
-          onChange={(e) => onChange({ at_time: e.target.value })}
-        />
-      )}
-
-      {howMuch}
-
-      {/* Dec-41: how much one tick adds toward the target. */}
-      <div style={{ marginTop: 12 }}>
-        <FieldHelp
-          label={
-            <label className={s.label} htmlFor="action-amount">
-              Each tick counts as
-            </label>
-          }
-          help={HELP.amount}
-        />
-        <div className={s.amount}>
-        <NumberField
-          id="action-amount"
-          className={s.input}
-          top={AMOUNT_TOP}
-          empty={1}
-          value={action.amount ?? 1}
-          onChange={(amount) => onChange({ amount })}
-        />
-        <span className={s.amountUnit}>{unit || 'of what you count'}</span>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 8 }}>
-        <Toggle
-          title="This is a MUST"
-          subline="Missing it means the day counts as missed."
-          checked={action.must}
-          onChange={(must) => onChange({ must })}
-          help={HELP.must}
-        />
-        {action.must && stuckUntil && <p className={s.note}>You can&apos;t change or remove this until noon on {stuckUntil}.</p>}
-      </div>
-
-      {sister && (
-        <div style={{ marginTop: 8 }}>
-          <Toggle
-            title="Skip on excused days"
-            subline="Excused days are the days you're excused from prayer. On them, this won't count for or against your day."
-            checked={Boolean(action.excused)}
-            onChange={(excused) => onChange({ excused })}
-            help={EXCUSED_HELP}
-          />
-        </div>
-      )}
-      </>}
-
-      {onRemove && onDone && (
-        <div className={s.editorFoot}>
-          <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
-            Remove action
-          </button>
-          <button type="button" className={s.textLink} onClick={onDone}>
-            Done
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+/** CHANGE-REQUEST and the goal page share one action card (GOAL-TIME). */
+export { ActionCard as ActionEditor } from './ActionCard';
