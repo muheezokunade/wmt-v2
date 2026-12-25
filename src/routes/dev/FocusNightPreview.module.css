@@ -1,0 +1,41 @@
+/* FOCUS part 1 pictures (night and Al-Kahf), for Muheez: the app's own look, shades and 18px corners, no outlines. */
+.page { padding: 8px 16px 32px; display: grid; gap: 14px; max-width: 640px; margin: 0 auto; }
+.label { margin: 10px 0 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--look-section, var(--ink-muted)); }
+.card { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; position: relative; padding: 0 0 18px; }
+.step:last-child { padding-bottom: 0; }
+.step::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.step:last-child::before { display: none; }
+.mark { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-muted); font-size: 0.8125rem; font-weight: 700; }
+.done .mark { background: var(--accent); color: var(--look-primary-ink, #fff); }
+.next .mark { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--ink); }
+.name { margin: 4px 0 0; font-weight: 700; color: var(--ink); }
+.meta { margin: 2px 0 0; font-size: var(--fs-meta); color: var(--ink-soft); }
+.later .name { color: var(--ink-soft); font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 16%, transparent); overflow: hidden; margin-top: 10px; }
+.bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.go { margin-top: 12px; }
+.go > *, .wide > * { width: 100%; min-height: 52px; border-radius: 18px; }
+.photo { position: relative; height: 168px; border-radius: 18px; overflow: hidden; display: grid; align-items: end;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 10%, var(--surface)) 0 14px, color-mix(in srgb, var(--ink) 6%, var(--surface)) 14px 28px); }
+.photoTag { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,0.45); color: #fff; font-size: 0.6875rem; font-weight: 600; }
+.photoWords { padding: 18px 16px 14px; background: linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0)); color: #fff; }
+.photoWords h2 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
+.photoWords p { margin: 2px 0 0; font-size: var(--fs-meta); opacity: 0.92; }
+.capsule { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); font-size: 0.8125rem; font-weight: 700; }
+.ayahBox { display: grid; gap: 14px; padding: 22px 18px; border-radius: 18px; background: var(--surface); min-height: 260px; align-content: center; }
+.arabic { display: grid; gap: 14px; justify-items: end; }
+.arabic > span { display: block; height: 18px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.source { margin: 0; text-align: center; font-size: var(--fs-small, 0.8125rem); color: var(--ink-muted); }
+.translation { display: grid; gap: 8px; }
+.translation > span { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 > * { min-height: 52px; border-radius: 18px; }
+.soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.finish { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 28px 16px; border-radius: 18px; background: var(--surface); }
+.finishMark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--look-primary-ink, #fff); }
+.finish h2 { margin: 6px 0 0; font-size: 1.375rem; }
+.finish p { margin: 0; color: var(--ink-soft); }
+.ticked { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--tint-today); font-size: var(--fs-meta); color: var(--ink); }
+.note { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); }
