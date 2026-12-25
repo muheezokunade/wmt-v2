@@ -40,14 +40,6 @@
     "problems": []
   },
   {
-    "state": "Members, long name open",
-    "width": 390,
-    "look": "plain",
-    "problems": [
-      "not identical to main: Infinity pixels, 390x2586 against 390x2771; main against itself 0"
-    ]
-  },
-  {
     "state": "Members, one open",
     "width": 390,
     "look": "plain",
@@ -58,13 +50,21 @@
   {
     "state": "Members, long name open",
     "width": 390,
-    "look": "dawn",
-    "problems": []
+    "look": "plain",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x2586 against 390x2771; main against itself 0"
+    ]
   },
   {
     "state": "Members, no match",
     "width": 390,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Members, long name open",
+    "width": 390,
+    "look": "dawn",
     "problems": []
   },
   {
@@ -116,7 +116,7 @@
     "width": 390,
     "look": "plain (off)",
     "problems": [
-      "not identical to main: 40491 pixels, delta 240, box 16,214,373,581; main against itself 0"
+      "not identical to main: 40981 pixels, delta 240, box 16,214,373,601; main against itself 0"
     ]
   },
   {
@@ -124,7 +124,7 @@
     "width": 390,
     "look": "plain (off)",
     "problems": [
-      "not identical to main: 40441 pixels, delta 240, box 16,214,373,581; main against itself 0"
+      "not identical to main: 40935 pixels, delta 240, box 16,214,373,601; main against itself 0"
     ]
   },
   {
@@ -140,7 +140,7 @@
     "width": 390,
     "look": "plain",
     "problems": [
-      "not identical to main: 40491 pixels, delta 240, box 16,214,373,581; main against itself 0"
+      "not identical to main: 40981 pixels, delta 240, box 16,214,373,601; main against itself 0"
     ]
   },
   {
@@ -160,7 +160,7 @@
     "width": 390,
     "look": "plain",
     "problems": [
-      "not identical to main: 40441 pixels, delta 240, box 16,214,373,581; main against itself 0"
+      "not identical to main: 40935 pixels, delta 240, box 16,214,373,601; main against itself 0"
     ]
   },
   {
@@ -297,12 +297,6 @@
   },
   {
     "state": "Free days",
-    "width": 390,
-    "look": "dawn",
-    "problems": []
-  },
-  {
-    "state": "Free days, remove asked",
     "width": 390,
     "look": "dawn",
     "problems": []
@@ -311,6 +305,12 @@
     "state": "Extensions",
     "width": 390,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 390,
+    "look": "dawn",
     "problems": []
   },
   {
@@ -654,18 +654,18 @@
     "problems": []
   },
   {
+    "state": "Second step, code asked",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
     "state": "Payments, Disputes",
     "width": 390,
     "look": "dawn",
     "problems": []
   },
   {
-    "state": "Second step, code asked",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
     "state": "Payments, Pending or failed",
     "width": 390,
     "look": "plain",
@@ -800,13 +800,13 @@
     "problems": []
   },
   {
-    "state": "Members, no match",
+    "state": "Members, long name open",
     "width": 820,
     "look": "dusk",
     "problems": []
   },
   {
-    "state": "Members, long name open",
+    "state": "Members, no match",
     "width": 820,
     "look": "dusk",
     "problems": []
@@ -824,7 +824,7 @@
     "width": 820,
     "look": "plain (off)",
     "problems": [
-      "not identical to main: 50984 pixels, delta 240, box 127,196,692,563; main against itself 0"
+      "not identical to main: 50926 pixels, delta 240, box 127,196,692,563; main against itself 0"
     ]
   },
   {
@@ -832,7 +832,7 @@
     "width": 820,
     "look": "plain (off)",
     "problems": [
-      "not identical to main: 50934 pixels, delta 240, box 127,196,692,563; main against itself 0"
+      "not identical to main: 50876 pixels, delta 240, box 127,196,692,563; main against itself 0"
     ]
   },
   {
@@ -848,7 +848,7 @@
     "width": 820,
     "look": "plain",
     "problems": [
-      "not identical to main: 50984 pixels, delta 240, box 127,196,692,563; main against itself 0"
+      "not identical to main: 50926 pixels, delta 240, box 127,196,692,563; main against itself 0"
     ]
   },
   {
@@ -856,7 +856,7 @@
     "width": 820,
     "look": "plain",
     "problems": [
-      "not identical to main: 50934 pixels, delta 240, box 127,196,692,563; main against itself 0"
+      "not identical to main: 50876 pixels, delta 240, box 127,196,692,563; main against itself 0"
     ]
   },
   {
@@ -936,12 +936,6 @@
     ]
   },
   {
-    "state": "Missed days, overdue",
-    "width": 820,
-    "look": "dawn",
-    "problems": []
-  },
-  {
     "state": "Missed days, donations",
     "width": 820,
     "look": "plain",
@@ -950,7 +944,19 @@
     ]
   },
   {
+    "state": "Missed days, overdue",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Missed days, all",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Missed days, donations",
     "width": 820,
     "look": "dawn",
     "problems": []
@@ -962,12 +968,6 @@
     "problems": []
   },
   {
-    "state": "Missed days, donations",
-    "width": 820,
-    "look": "dawn",
-    "problems": []
-  },
-  {
     "state": "Missed days, all",
     "width": 820,
     "look": "dusk",
@@ -1046,18 +1046,18 @@
     "problems": []
   },
   {
-    "state": "Extensions, as an admin",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
     "state": "Extensions",
     "width": 820,
     "look": "dusk",
     "problems": []
   },
   {
+    "state": "Extensions, as an admin",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
     "state": "Problems",
     "width": 820,
     "look": "plain (off)",
@@ -1073,12 +1073,6 @@
     "state": "Problems",
     "width": 820,
     "look": "plain",
-    "problems": []
-  },
-  {
-    "state": "Extensions, as an admin",
-    "width": 820,
-    "look": "dawn",
     "problems": []
   },
   {
@@ -1088,21 +1082,27 @@
     "problems": []
   },
   {
+    "state": "Extensions, as an admin",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Problems",
     "width": 820,
     "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Problems, handled",
+    "width": 820,
+    "look": "plain",
     "problems": []
   },
   {
     "state": "Extensions, as an admin",
     "width": 820,
     "look": "dusk",
-    "problems": []
-  },
-  {
-    "state": "Problems, handled",
-    "width": 820,
-    "look": "plain",
     "problems": []
   },
   {
@@ -1386,18 +1386,18 @@
     "problems": []
   },
   {
+    "state": "Second step, code asked",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Payments, Disputes",
     "width": 820,
     "look": "dusk",
     "problems": []
   },
   {
-    "state": "Second step, code asked",
-    "width": 820,
-    "look": "dawn",
-    "problems": []
-  },
-  {
     "state": "Payments, Pending or failed",
     "width": 820,
     "look": "dawn",
@@ -1432,14 +1432,6 @@
     ]
   },
   {
-    "state": "Members",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "not identical to main: 445 pixels, delta 163, box 828,780,895,788; main against itself 0"
-    ]
-  },
-  {
     "state": "Members, long name open",
     "width": 1440,
     "look": "plain (off)",
@@ -1450,8 +1442,10 @@
   {
     "state": "Members",
     "width": 1440,
-    "look": "dawn",
-    "problems": []
+    "look": "plain",
+    "problems": [
+      "not identical to main: 445 pixels, delta 163, box 828,780,895,788; main against itself 0"
+    ]
   },
   {
     "state": "Members, one open",
@@ -1464,7 +1458,7 @@
   {
     "state": "Members",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": []
   },
   {
@@ -1482,15 +1476,15 @@
     "problems": []
   },
   {
-    "state": "Members, long name open",
+    "state": "Members",
     "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": []
   },
   {
-    "state": "Members, no match",
+    "state": "Members, long name open",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": []
   },
   {
@@ -1508,6 +1502,12 @@
   {
     "state": "Members, no match",
     "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Members, no match",
+    "width": 1440,
     "look": "plain",
     "problems": []
   },
@@ -1526,18 +1526,18 @@
     ]
   },
   {
-    "state": "Members, no match",
-    "width": 1440,
-    "look": "dusk",
-    "problems": []
-  },
-  {
     "state": "Missed days, to confirm",
     "width": 1440,
     "look": "plain (off)",
     "problems": [
-      "not identical to main: 87550 pixels, delta 244, box 280,432,1279,818; main against itself 0"
+      "not identical to main: 87497 pixels, delta 244, box 280,432,1279,818; main against itself 0"
     ]
+  },
+  {
+    "state": "Members, no match",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Families",
@@ -1552,7 +1552,7 @@
     "width": 1440,
     "look": "plain",
     "problems": [
-      "not identical to main: 87550 pixels, delta 244, box 280,432,1279,818; main against itself 0"
+      "not identical to main: 87497 pixels, delta 244, box 280,432,1279,818; main against itself 0"
     ]
   },
   {
@@ -1562,18 +1562,18 @@
     "problems": []
   },
   {
-    "state": "Missed days, note playing",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": [
-      "not identical to main: 87500 pixels, delta 244, box 280,432,1279,818; main against itself 0"
-    ]
-  },
-  {
     "state": "Missed days, to confirm",
     "width": 1440,
     "look": "dawn",
     "problems": []
+  },
+  {
+    "state": "Missed days, note playing",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 87447 pixels, delta 244, box 280,432,1279,818; main against itself 0"
+    ]
   },
   {
     "state": "Families",
@@ -1592,7 +1592,7 @@
     "width": 1440,
     "look": "plain",
     "problems": [
-      "not identical to main: 87500 pixels, delta 244, box 280,432,1279,818; main against itself 0"
+      "not identical to main: 87447 pixels, delta 244, box 280,432,1279,818; main against itself 0"
     ]
   },
   {
@@ -1610,12 +1610,6 @@
     ]
   },
   {
-    "state": "Missed days, note playing",
-    "width": 1440,
-    "look": "dusk",
-    "problems": []
-  },
-  {
     "state": "Missed days, all",
     "width": 1440,
     "look": "plain (off)",
@@ -1624,11 +1618,25 @@
     ]
   },
   {
+    "state": "Missed days, note playing",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Missed days, overdue",
     "width": 1440,
     "look": "plain",
     "problems": [
       "not identical to main: 7521 pixels, delta 232, box 280,444,679,543; main against itself 0"
+    ]
+  },
+  {
+    "state": "Missed days, all",
+    "width": 1440,
+    "look": "plain",
+    "problems": [
+      "not identical to main: Infinity pixels, 1440x1085 against 1440x1333; main against itself 0"
     ]
   },
   {
@@ -1640,10 +1648,8 @@
   {
     "state": "Missed days, all",
     "width": 1440,
-    "look": "plain",
-    "problems": [
-      "not identical to main: Infinity pixels, 1440x1085 against 1440x1333; main against itself 0"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Missed days, donations",
@@ -1662,12 +1668,6 @@
   {
     "state": "Missed days, all",
     "width": 1440,
-    "look": "dawn",
-    "problems": []
-  },
-  {
-    "state": "Missed days, all",
-    "width": 1440,
     "look": "dusk",
     "problems": []
   },
@@ -1692,15 +1692,15 @@
     "problems": []
   },
   {
-    "state": "Free days",
-    "width": 1440,
-    "look": "plain",
-    "problems": []
-  },
-  {
     "state": "Free days, remove asked",
     "width": 1440,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Free days",
+    "width": 1440,
+    "look": "plain",
     "problems": []
   },
   {
@@ -1710,12 +1710,6 @@
     "problems": []
   },
   {
-    "state": "Free days",
-    "width": 1440,
-    "look": "dawn",
-    "problems": []
-  },
-  {
     "state": "Free days, remove asked",
     "width": 1440,
     "look": "plain",
@@ -1724,13 +1718,19 @@
   {
     "state": "Free days",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": []
   },
   {
     "state": "Free days, remove asked",
     "width": 1440,
     "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Free days",
+    "width": 1440,
+    "look": "dusk",
     "problems": []
   },
   {
@@ -1798,15 +1798,15 @@
     "problems": []
   },
   {
-    "state": "Extensions, as an admin",
-    "width": 1440,
-    "look": "dawn",
-    "problems": []
-  },
-  {
     "state": "Problems, handled",
     "width": 1440,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Extensions, as an admin",
+    "width": 1440,
+    "look": "dawn",
     "problems": []
   },
   {
@@ -1816,15 +1816,15 @@
     "problems": []
   },
   {
-    "state": "Extensions, as an admin",
-    "width": 1440,
-    "look": "dusk",
-    "problems": []
-  },
-  {
     "state": "Problems, handled",
     "width": 1440,
     "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Extensions, as an admin",
+    "width": 1440,
+    "look": "dusk",
     "problems": []
   },
   {
@@ -1843,18 +1843,18 @@
     "state": "Problems, handled",
     "width": 1440,
     "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Payments, with the nightly check",
+    "width": 1440,
+    "look": "plain",
     "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
     "width": 1440,
     "look": "plain (off)",
-    "problems": []
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 1440,
-    "look": "plain",
     "problems": []
   },
   {
@@ -2060,12 +2060,6 @@
     "problems": []
   },
   {
-    "state": "Payments, Pending or failed",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
     "state": "Payments, Disputes",
     "width": 1440,
     "look": "plain (off)",
@@ -2073,12 +2067,18 @@
   },
   {
     "state": "Payments, Pending or failed",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Payments, Disputes",
     "width": 1440,
     "look": "plain",
     "problems": []
   },
   {
-    "state": "Payments, Disputes",
+    "state": "Payments, Pending or failed",
     "width": 1440,
     "look": "plain",
     "problems": []
@@ -2090,9 +2090,9 @@
     "problems": []
   },
   {
-    "state": "Second step, code asked",
+    "state": "Payments, Disputes",
     "width": 1440,
-    "look": "plain",
+    "look": "dawn",
     "problems": []
   },
   {
@@ -2102,15 +2102,15 @@
     "problems": []
   },
   {
-    "state": "Payments, Disputes",
+    "state": "Second step, code asked",
     "width": 1440,
-    "look": "dawn",
+    "look": "plain",
     "problems": []
   },
   {
-    "state": "Second step, code asked",
+    "state": "Payments, Disputes",
     "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": []
   },
   {
@@ -2120,9 +2120,9 @@
     "problems": []
   },
   {
-    "state": "Payments, Disputes",
+    "state": "Second step, code asked",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": []
   },
   {
