@@ -13,7 +13,7 @@ afterEach(() => { vi.clearAllMocks(); window.localStorage.clear(); });
 
 it.each([[CIRCLE, 'Study Circle'], [TEST_SPACE, 'WMT']])('says who sees a post by the group’s own name (%#)', async (space, word) => {
   const view = renderApp('/community/new', { spaces: [space] });
-  expect(await screen.findByRole('radio', { name: `All of ${word}` })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: `Who sees it: All of ${word}` })).toBeTruthy();
   view.unmount();
   renderApp('/community', { spaces: [space] });
   expect(await screen.findByText(`Your family and all of ${word}`)).toBeTruthy();

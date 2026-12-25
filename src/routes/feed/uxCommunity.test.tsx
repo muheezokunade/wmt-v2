@@ -36,14 +36,17 @@ describe('UX-COMMUNITY: New post', () => {
     expect(save).toHaveBeenCalledWith('create_community_post', expect.objectContaining({ p_kind: 'wins', p_anonymous: false }));
   });
 
-  it('N-42: a rant and a du’a start anonymous, and the member’s own choice is kept when the type changes', async () => {
+  it('N-42: a rant and a du’a start anonymous ("Show my name" off), and the member’s own choice is kept when the type changes', async () => {
+    const shown = () => screen.getByRole('switch', { name: 'Show my name' }).getAttribute('aria-checked');
     compose('?kind=rant');
-    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true);
+    expect(shown()).toBe('false');
+    expect(screen.getByText('No name shown. Moderators can see your name if a post is reported.')).toBeTruthy();
     await userEvent.click(type('Du’a'));
-    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(true);
-    await userEvent.click(screen.getByRole('switch'));
+    expect(shown()).toBe('false');
+    await userEvent.click(screen.getByRole('switch', { name: 'Show my name' }));
     await userEvent.click(type('Rant'));
-    expect((screen.getByRole('switch') as HTMLInputElement).checked).toBe(false);
+    expect(shown()).toBe('true');
+    expect(screen.getByText('Your name shows on this post.')).toBeTruthy();
   });
 
   it('COMMUNITY-LOOK: one question that follows the kind, a button that names it, and a count only near the limit', async () => {
@@ -60,8 +63,13 @@ describe('UX-COMMUNITY: New post', () => {
   });
   it('COMMUNITY-LOOK: who sees it is one of two, and goes with the post', async () => {
     const save = compose('?kind=deeds');
-    expect((screen.getByRole('radio', { name: 'All of WMT' }) as HTMLInputElement).checked).toBe(true);
-    await userEvent.click(screen.getByRole('radio', { name: 'My family only' }));
+    // KEYBOARD: one small button in the row names the choice; the choice itself is in a sheet.
+    await userEvent.click(screen.getByRole('button', { name: 'Who sees it: All of WMT' }));
+    const sheet = screen.getByRole('dialog', { name: 'Who sees it?' });
+    expect((within(sheet).getByRole('radio', { name: 'All of WMT' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'My family only' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Who sees it: My family only' })).toBeTruthy();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'Fed a neighbour');
     await userEvent.click(screen.getByRole('button', { name: 'Publish deed' }));
     expect(save).toHaveBeenCalledWith('create_community_post', expect.objectContaining({ p_family: true, p_anonymous: false }));

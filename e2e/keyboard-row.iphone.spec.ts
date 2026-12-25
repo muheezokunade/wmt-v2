@@ -42,11 +42,16 @@ for (const [width, height, kb] of [[390, 664, 336], [360, 640, 300]] as const) {
       // Long words scroll inside the box; the page itself doesn't.
       expect(await words.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
       expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight + 1)).toBe(true);
-      // A tap on who sees it keeps the keyboard: the words keep the focus.
-      await page.getByRole('radio', { name: 'My family only' }).click();
+      // A tap on Show my name keeps the keyboard: the words keep the focus.
+      await page.getByRole('switch', { name: 'Show my name' }).click();
       await page.screenshot({ path: `test-results/screens/keyboard/new-post-${width}-${text === '100%' ? 'text-100' : 'text-200'}.png` });
       expect(await page.evaluate(() => document.activeElement?.id)).toBe('post-body');
-      await expect(page.getByRole('radio', { name: 'My family only' })).toBeChecked();
+      await expect(page.getByRole('switch', { name: 'Show my name' })).toHaveAttribute('aria-checked', 'true');
+      // At 100% text, photo, voice, who sees it and the switch are one line.
+      if (text === '100%') {
+        const tops = await page.locator('[class*="dockRow"] > *, [class*="dockRow"] [class*="tool"]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(8);
+      }
     });
   }
 

@@ -31,7 +31,7 @@ import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TickIcon, TrashIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
@@ -147,8 +147,8 @@ export function NewPostView({
           p_kind: kind,
           p_body: caption || (rantVoice ? 'Voice rant' : rantPhotos.length > 1 ? 'Photos' : 'Photo'),
           p_file: fileIds[0] ?? null,
-          p_anonymous: canBeAnonymous && data.has('anonymous'),
-          p_family: data.get('audience') === 'family',
+          p_anonymous: canBeAnonymous && anonymous,
+          p_family: audience === 'family',
         });
         posted.current = true;
       }
@@ -181,6 +181,7 @@ export function NewPostView({
   const [anonymous, setAnonymous] = useState(true);
   const group = useGroupWord();
   const [audience, setAudience] = useState<'space' | 'family'>('space');
+  const [choosing, setChoosing] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -213,7 +214,8 @@ export function NewPostView({
           {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
             <label key={x.value} className={`${c.type} ${c[x.value]}`}>
               <input type="radio" name="kind" value={x.value} checked={kind === x.value} onChange={() => pick(x.value)} />
-              {x.value !== 'announcement' && <KindIcon kind={x.value} />}
+              {/* The chosen kind: a fuller shade of its own colour and a tick, so it doesn't rest on colour alone. */}
+              {kind === x.value ? <span className={c.chosen} aria-hidden="true"><TickIcon size={12} /></span> : x.value !== 'announcement' && <KindIcon kind={x.value} />}
               {x.label}
             </label>
           ))}
@@ -315,26 +317,35 @@ export function NewPostView({
                 </button>
               )}
             </div>
-            <fieldset className={c.audience} {...keepKeyboard}>
-              <legend className={s.said}>Who sees it?</legend>
-              <div>
-                {([['space', `All of ${group}`, `All of ${group}`], ['family', 'My family only', 'Family']] as const).map(([value, label, short]) => (
-                  <label key={value}><input type="radio" name="audience" value={value} aria-label={label} checked={audience === value} onChange={() => setAudience(value)} />
-                    <span aria-hidden="true">{short}</span></label>
-                ))}
-              </div>
-            </fieldset>
+            {/* Who sees it: one small button with the choice; the choice itself is in a sheet. */}
+            <button type="button" className={c.audienceButton} {...keepKeyboard} aria-haspopup="dialog"
+              aria-label={`Who sees it: ${audience === 'family' ? 'My family only' : `All of ${group}`}`} onClick={() => setChoosing(true)}>
+              {audience === 'family' ? 'Family' : `All of ${group}`}
+            </button>
             {canBeAnonymous && (
-              <label className={c.who} {...keepKeyboard}>
-                <span aria-hidden="true">No name</span>
-                <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post without my name" aria-describedby="post-name-help"
-                  checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-              </label>
+              <button type="button" role="switch" className={c.nameSwitch} {...keepKeyboard} aria-checked={!anonymous} aria-describedby="post-name-help"
+                onClick={() => setAnonymous(!anonymous)}>
+                <span className={c.knob} aria-hidden="true">{!anonymous && <TickIcon size={12} />}</span>Show my name
+              </button>
             )}
           </div>
-          {canBeAnonymous && <p id="post-name-help" className={c.note}>{anonymous ? 'No name shown. ' : ''}Moderators can see your name if a post is reported.</p>}
+          {canBeAnonymous && <p id="post-name-help" className={c.note}>{anonymous ? 'No name shown. Moderators can see your name if a post is reported.' : 'Your name shows on this post.'}</p>}
         </div>
       </form>
+      {choosing && (
+        <Sheet title="Who sees it?" closeRow closeLabel="Done" onClose={() => setChoosing(false)}>
+          <fieldset className={c.choices}>
+            <legend className={s.said}>Who sees it?</legend>
+            {([['space', `All of ${group}`], ['family', 'My family only']] as const).map(([value, label]) => (
+              <label key={value} className={c.choice}>
+                <input type="radio" name="audience" value={value} checked={audience === value}
+                  onChange={() => { setAudience(value); setChoosing(false); }} />
+                <span>{label}</span>{audience === value && <TickIcon />}
+              </label>
+            ))}
+          </fieldset>
+        </Sheet>
+      )}
       {asking && (
         <Sheet title="Remove what you attached?" closeLabel="Keep my rant" onClose={() => setAsking(null)}>
           <p className={c.ask}>Only a rant can have photos or a voice note. Remove them?</p>
