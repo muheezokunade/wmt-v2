@@ -1,6 +1,6 @@
 # Pull request #868
 
-Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51834040038
+Commit `7d5e6b8d57f37721cd202479a3866ed89ee30eae`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51859815144
 
 ## 390 px
 
@@ -419,9 +419,7 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [overdue-fee-dawn](390/overdue-fee-dawn.png)
 - [overdue-fee-dusk](390/overdue-fee-dusk.png)
 - [overdue-fee-plain](390/overdue-fee-plain.png)
-- [owed-in-notifications-dawn](390/owed-in-notifications-dawn.png)
 - [owed-in-notifications-dusk](390/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](390/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](390/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](390/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](390/pause-cancel-ask-plain.png)
@@ -446,9 +444,6 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [place-actions-row-dawn](390/place-actions-row-dawn.png)
 - [place-actions-row-dusk](390/place-actions-row-dusk.png)
 - [place-actions-row-plain](390/place-actions-row-plain.png)
-- [place-actions-sheet-dawn](390/place-actions-sheet-dawn.png)
-- [place-actions-sheet-dusk](390/place-actions-sheet-dusk.png)
-- [place-actions-sheet-plain](390/place-actions-sheet-plain.png)
 - [plans-admin-dawn](390/plans-admin-dawn.png)
 - [plans-admin-dusk](390/plans-admin-dusk.png)
 - [plans-admin-plain](390/plans-admin-plain.png)
@@ -503,7 +498,6 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [reactivate-sheet-dusk](390/reactivate-sheet-dusk.png)
 - [reactivate-sheet-plain](390/reactivate-sheet-plain.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
-- [reading-goal-verse](390/reading-goal-verse.png)
 - [refund-steps-dawn](390/refund-steps-dawn.png)
 - [refund-steps-dusk](390/refund-steps-dusk.png)
 - [refund-steps-plain](390/refund-steps-plain.png)
@@ -1084,9 +1078,6 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [new-space-5-ready-dawn](820/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](820/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](820/new-space-5-ready-plain.png)
-- [owed-in-notifications-dawn](820/owed-in-notifications-dawn.png)
-- [owed-in-notifications-dusk](820/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](820/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](820/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](820/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](820/pause-cancel-ask-plain.png)
@@ -1536,13 +1527,10 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [laptop-menu-grow-plain](1440/laptop-menu-grow-plain.png)
 - [laptop-menu-large-text-dawn](1440/laptop-menu-large-text-dawn.png)
 - [laptop-menu-large-text-dusk](1440/laptop-menu-large-text-dusk.png)
-- [laptop-menu-large-text-plain](1440/laptop-menu-large-text-plain.png)
 - [laptop-menu-offline-dawn](1440/laptop-menu-offline-dawn.png)
 - [laptop-menu-offline-dusk](1440/laptop-menu-offline-dusk.png)
-- [laptop-menu-offline-plain](1440/laptop-menu-offline-plain.png)
 - [laptop-menu-sheet-dawn](1440/laptop-menu-sheet-dawn.png)
 - [laptop-menu-sheet-dusk](1440/laptop-menu-sheet-dusk.png)
-- [laptop-menu-sheet-plain](1440/laptop-menu-sheet-plain.png)
 - [laptop-menu-today-dawn](1440/laptop-menu-today-dawn.png)
 - [laptop-menu-today-dusk](1440/laptop-menu-today-dusk.png)
 - [laptop-menu-today-plain](1440/laptop-menu-today-plain.png)
@@ -1681,9 +1669,6 @@ Commit `9e426e3ca29230f29d8595343465a40e722412ff`, run https://github.com/muheez
 - [new-space-5-ready-dawn](1440/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](1440/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](1440/new-space-5-ready-plain.png)
-- [owed-in-notifications-dawn](1440/owed-in-notifications-dawn.png)
-- [owed-in-notifications-dusk](1440/owed-in-notifications-dusk.png)
-- [owed-in-notifications-plain](1440/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](1440/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](1440/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](1440/pause-cancel-ask-plain.png)
