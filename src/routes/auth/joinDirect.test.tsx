@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
 import * as joinDirect from '../../lib/joinDirect';
 import * as joinOpen from '../../lib/joinOpen';
+import * as createSpace from '../../lib/createSpace';
 import { setNext } from '../../app/next';
 import { JoinSeason } from '../website/JoinSeason';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
@@ -74,33 +75,45 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
   });
 
-  it('no place saved for this email: says why, and the button saves it first, keeping the wish to join', async () => {
+  it('NO-MEMBERSHIP: no place saved, Join opens the form with her email, with no refusal in between', async () => {
     const user = userEvent.setup();
     vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
-    renderApp('/today', { spaces: [] });
+    const view = renderApp('/today', { spaces: [] });
     await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/join/2027'));
+    expect(joinDirect.joinOpenSeason).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/No place is saved/)).toBeNull();
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    // The email goes to the form through this tab's storage, never the address bar.
+    expect(view.router.state.location.search).toBe('');
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amina@example.test');
+  });
+
+  it('NO-MEMBERSHIP: from the Join page with no saved place, she is told, as before, and the button saves it first', async () => {
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
+    joinDirect.keepJoinIntent();
+    renderApp('/today', { spaces: [] });
     // #750 UX pass: it opens with the point, the email she is signed in with on its own line, then what to do.
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
       'No place is saved foramina@example.testSave your place with this email. It takes a minute, and your family needs your WhatsApp number.');
     expect(alert.querySelector('strong')?.textContent).toBe('amina@example.test');
-    // The "Join WMT 2027 to set your goals" lead isn't shown: she can't join until her place is saved.
-    expect(screen.queryByText(/to set your goals and start/)).toBeNull();
+    expect(screen.queryByText(/There’s no active WMT membership/)).toBeNull();
     const save = screen.getByRole('link', { name: 'Save my place' });
     expect(save.getAttribute('href')).toBe('/join/2027');
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     fireEvent.click(save);
     expect(joinDirect.readJoinIntent()).toBe('2027');
-    // The email goes to the form through this tab's storage, never the address bar.
     expect(window.sessionStorage.getItem('wmt.join-email')).toBe('amina@example.test');
   });
 
   it('saved it with another email: "Use a different account" signs out and keeps the wish to join', async () => {
     const user = userEvent.setup();
     vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
+    joinDirect.keepJoinIntent();
     renderApp('/today', { spaces: [] });
-    await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
-    await user.click(await screen.findByRole('button', { name: 'Use a different account' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Use a different account' }));
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
     expect(joinDirect.readJoinIntent()).toBe('2027');
     expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
@@ -113,6 +126,83 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     expect(await screen.findByText(/Sign-ups for WMT 2027 open/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Join WMT 2027' })).toBeNull();
     expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
+  });
+});
+
+describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', () => {
+  const OPEN = 'Already a member? Sign in with the email you used before. New here, or never had a membership? Join WMT 2027. If you were sent an invite link, open that instead.';
+  const buttons = () => screen.getAllByRole('button').map((b) => b.textContent);
+
+  it('while sign-ups are open: which email has none, what to do, then Join WMT 2027 and Use a different account', async () => {
+    renderApp('/today', { spaces: [] });
+    const lead = await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.');
+    expect(lead.querySelector('strong')?.textContent).toBe('amina@example.test');
+    expect(screen.getByText(OPEN)).toBeTruthy();
+    expect(screen.queryByText(/^Signed in as/)).toBeNull();
+    expect(buttons()).toEqual(['Join WMT 2027', 'Use a different account']);
+  });
+
+  it('while sign-ups are closed: the same two sentences with when they open, no Join button', async () => {
+    open = false;
+    renderApp('/today', { spaces: [] });
+    await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.');
+    expect(screen.getByText(/^Already a member\? Sign in with the email you used before\. Sign-ups for WMT 2027 open .+\. If you were sent an invite link, open it to join now\.$/)).toBeTruthy();
+    expect(buttons()).toEqual(['Use a different account']);
+  });
+
+  it('"Use a different account" signs out (as "Sign out" did), and keeps no wish to join', async () => {
+    const user = userEvent.setup();
+    renderApp('/today', { spaces: [] });
+    await user.click(await screen.findByRole('button', { name: 'Use a different account' }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
+    expect(joinDirect.readJoinIntent()).toBeNull();
+  });
+
+  it('a saved place: Join joins at once', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinDirect.joinOpenSeason).mockResolvedValue(TEST_SPACE.id);
+    const view = renderApp('/today', { spaces: [] });
+    await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(joinDirect.readJoinIntent()).toBeNull();
+  });
+
+  it('an invite waiting: the same words, which point to it, and nothing joins by itself', async () => {
+    setNext('/invite/abc123');
+    renderApp('/today', { spaces: [] });
+    expect(await screen.findByText(OPEN)).toBeTruthy();
+    expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
+  });
+
+  it.each([['removed', 'You can’t rejoin this group.'], ['deactivated', 'Your membership is on hold.'], ['deletion_requested', 'This account is being deleted'], ['season_unavailable', 'Sign-ups aren’t open right now.']] as const)(
+    'a %s account keeps its own words', async (reason, words) => {
+      const user = userEvent.setup();
+      vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError(reason));
+      const view = renderApp('/today', { spaces: [] });
+      await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(words);
+      expect(view.router.state.location.pathname).toBe('/today');
+      // Refused: the first sentence and the reason, and nothing above it that says to join.
+      expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.')).toBeTruthy();
+      expect(screen.queryByText(/^Already a member\?/)).toBeNull();
+      // Trying again won't change removed or switched off: no Join button under it. Closed sign-ups can change.
+      expect(buttons()).toEqual(reason === 'season_unavailable' ? ['Join WMT 2027', 'Use a different account'] : ['Use a different account']);
+    });
+
+  it('a dropped connection is not a refusal: what to do stays', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('network'));
+    renderApp('/today', { spaces: [] });
+    await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('You seem to be offline.');
+    expect(screen.getByText(OPEN)).toBeTruthy();
+  });
+
+  it('someone who may start a group still can, after the two buttons', async () => {
+    vi.spyOn(createSpace, 'useCanCreateSpace').mockReturnValue({ data: true } as never);
+    renderApp('/today', { spaces: [] });
+    await screen.findByRole('button', { name: 'Start your own group' });
+    expect(buttons()).toEqual(['Join WMT 2027', 'Use a different account', 'Start your own group']);
   });
 });
 

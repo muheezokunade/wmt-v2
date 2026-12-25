@@ -2,7 +2,7 @@ import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
-import { CODES_WARN, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
+import { CODES_WARN, DAILY_EMAILS, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
 import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import s from './Home.module.css';
 
@@ -26,11 +26,11 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
       <SubHeader title="Admin" subline={space.name} backTo={href('/you')} />
       <div className={s.body}>
         {!who.admin && !who.moderator && <p className={s.calm}>Only the group’s owner and admins see this.</p>}
-        {/* EMAIL-LIMIT: codes come out of about 100 emails a day. After that a newcomer can only use Google. */}
+        {/* EMAIL-LIMIT: codes come out of about DAILY_EMAILS emails a day. After that a newcomer can only use Google. */}
         {who.admin && codes >= CODES_WARN && (
           <p className={s.codes} role="status">
-            <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about 100
-            emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
+            <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about{' '}
+            {DAILY_EMAILS} emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
           </p>
         )}
         {who.admin && (
@@ -45,7 +45,7 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
             )}
             {/* #759 review: "nothing is waiting" only when every count was read. */}
             {/* Payments lists its own, too much to read here each minute. */}
-            {counts.data && complete && !members.isPending && waiting === 0 && <p className={s.calm}>Nothing is waiting for you here. Payments has its own list of things to sort out.</p>}
+            {counts.data && complete && !members.isPending && waiting === 0 && <p className={s.calm}>Nothing is waiting for you here.{who.owner ? ' Payments has its own list of things to sort out.' : ''}</p>}
             {counts.data && waiting > 0 && rows.filter((r) => r.count > 0).map((r) => (
               <Row key={r.to} title={r.label} subline={r.subline} to={href(r.to)}
                 value={<span className={`${s.count} ${s.waiting}`} aria-label={`${r.count} waiting`}>{r.count}</span>} />

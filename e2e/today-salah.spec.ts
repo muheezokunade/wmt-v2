@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { canTick, hasMember, showDone, signIn } from './support';
+import { answerSheet, canTick, hasMember, signIn } from './support';
 
 // D-14 Done when (Dec-36), on real Today for the staging test member: the five prayers are there without
 // the member setting anything up, and ticking Asr moves the ring and folds Asr into the done line.
@@ -20,33 +20,28 @@ test.describe('Today: built-in salah', () => {
     }
 
     const hero = page.getByLabel(/^Your day\b/);
-    const doneLine = page.getByRole('button', { name: /^\d+ done\b/ });
-    // The ring, from its own line ("2 of 8 done"), agrees with how many the done line holds. Not a figure kept from
-    // before the tick: the other specs tick for the same member at the same time.
+    // TODAY-BACK: the list's heading ("2 of 8 done · locks 11:00pm") agrees with the ring and with the ticked rows. Not a
+    // figure kept from before the tick: the other specs tick for the same member at the same time.
+    const heading = page.getByText(/^\d+ of \d+ done · /);
     const ringAgrees = async () => {
-      const text = await hero.innerText();
-      const [, done, total] = (text.match(/(\d+) of (\d+) done/) ?? []).map(Number);
-      const held = (await doneLine.count()) ? parseInt(await doneLine.innerText(), 10) : 0;
-      return done === held && Number(text.match(/(\d+)\s*%/)?.[1]) === Math.floor((100 * done) / total);
+      const [, done, total] = ((await heading.innerText()).match(/^(\d+) of (\d+) done/) ?? []).map(Number);
+      const ticked = await page.getByRole('checkbox', { checked: true }).evaluateAll((rows) => rows.filter((r) => !/Taraweeh/.test(r.getAttribute('aria-label') ?? '')).length);
+      return done === ticked && Number((await hero.innerText()).match(/(\d+)\s*%/)?.[1]) === Math.floor((100 * done) / total!);
     };
-    // Still to do: a ticked prayer leaves this list for the done line.
-    const open = page.getByRole('region', { name: /^(Today's actions|Next)$/ }).getByRole('checkbox', { name: /^Asr\b/ });
     const isTicked = async (on: boolean) => {
-      if (on) await showDone(page);
       await expect(asr).toHaveAttribute('aria-checked', String(on));
-      await expect(open).toHaveCount(on ? 0 : 1);
       await expect.poll(ringAgrees).toBe(true);
     };
     const before = (await asr.getAttribute('aria-checked')) === 'true';
     await isTicked(before);
 
     await asr.click();
-    await page.getByRole('dialog').getByRole('button', { name: before ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
+    await answerSheet(page, before ? 'Yes, uncheck it' : 'Yes, Alhamdulillah');
     await isTicked(!before);
 
     // Back as it was, and sent before the page closes, so the next run starts the same.
     await asr.click();
-    await page.getByRole('dialog').getByRole('button', { name: before ? 'Yes, Alhamdulillah' : 'Yes, uncheck it' }).click();
+    await answerSheet(page, before ? 'Yes, Alhamdulillah' : 'Yes, uncheck it');
     await isTicked(before);
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
   });

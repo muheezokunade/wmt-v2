@@ -97,9 +97,9 @@ select is(pg_temp.asked(3), '1: buddy donation reflection, 2: buddy donation ref
 -- Only the donation is late: it stops ticking three days on.
 select pg_temp.close(5, '2027-04-01');
 select pg_temp.at('2027-04-02 08:00+00'); select pg_temp.pay(5, '{reflection_note}');
-select pg_temp.tick(5, '2027-04-02'); select pg_temp.close(5, '2027-04-02');
-select pg_temp.at('2027-04-03 08:00+00'); select pg_temp.tick(5, '2027-04-03'); select pg_temp.close(5, '2027-04-03');
-select pg_temp.at('2027-04-04 08:00+00'); select pg_temp.tick(5, '2027-04-04');
+do $$ begin perform pg_temp.tick(5, '2027-04-02'); end $$; select pg_temp.close(5, '2027-04-02');
+select pg_temp.at('2027-04-03 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-03'); end $$; select pg_temp.close(5, '2027-04-03');
+select pg_temp.at('2027-04-04 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-04'); end $$;
 select is(pg_temp.close(5, '2027-04-04') || ' / ' || pg_temp.asked(5), 'missed (paused) / 1: buddy donation reflection', 'good days between don''t matter: the donation is for the 1st, so the 4th adds nothing');
 
 -- The buddy never sent their voice note. That stops the buddy's ticking, and they had missed nothing.
@@ -306,7 +306,7 @@ select is(pg_temp.tick(6, '2027-04-12') || ' / ' || pg_temp.again(6), 'ticking_b
 -- A day a late note had already cost keeps its result: everything was ticked at 8am, and the note to the buddy never came.
 select pg_temp.close(1, '2027-04-10');
 select pg_temp.at('2027-04-11 08:00+00');
-select pg_temp.tick(2, '2027-04-11');
+do $$ begin perform pg_temp.tick(2, '2027-04-11'); end $$;
 select is(pg_temp.close(2, '2027-04-11'), 'missed (paused)', 'setup: a late note to a buddy costs the 11th');
 select pg_temp.at('2027-04-12 10:00+00');
 select pg_temp.whatsapp(2, pg_temp.item(1, '2027-04-10', 'buddy_note'));
@@ -326,7 +326,7 @@ rollback to savepoint night;
 -- A note recorded in the app, asked for again the next afternoon: the day ticked while it waited stays theirs too.
 select pg_temp.close(7, '2027-04-10');
 update public.miss_items set status = 'void', voided_at = now() where kind = 'donation' and member_id = pg_temp.u(7);
-select pg_temp.at('2027-04-11 08:00+00'); select pg_temp.pay(7); select pg_temp.tick(7, '2027-04-11'); select pg_temp.close(7, '2027-04-11');
+select pg_temp.at('2027-04-11 08:00+00'); select pg_temp.pay(7); do $$ begin perform pg_temp.tick(7, '2027-04-11'); end $$; select pg_temp.close(7, '2027-04-11');
 select pg_temp.at('2027-04-12 14:00+00');
 select pg_temp.review(pg_temp.item(7, '2027-04-10', 'reflection_note'), false);
 select is(pg_temp.tick(7, '2027-04-12') || ' / ' || private.close_member_day(pg_temp.s(), pg_temp.u(7), '2027-04-11'), 'ticking_blocked / perfect', 'recorded in the app, asked again: paused now, and yesterday stays theirs');

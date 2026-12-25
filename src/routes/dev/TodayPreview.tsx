@@ -18,6 +18,7 @@ import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
 import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
+import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
@@ -71,7 +72,7 @@ function sample(): MyDay {
   // 23:00 in Lagos (22:00 UTC) today, unless ?lock=<minutes> or ?locked.
   const lockAt = params.has('locked') ? now - 5 * 60_000 : params.has('lock') ? now + Number(params.get('lock')) * 60_000 : Date.parse(`${day}T22:00:00Z`);
   const task = (id: string, title: string, anchor: MyDay['tasks'][number]['anchor'], at: string | null, done: boolean, must = false) => ({
-    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done,
+    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done: done || params.has('alldone'), // ?alldone: every action done
   });
   return {
     day,
@@ -85,7 +86,7 @@ function sample(): MyDay {
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
         id: `salah-${k}`,
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
-        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2 || params.has('alldone'), builtin: k,
       })),
       // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
       ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),
@@ -203,7 +204,12 @@ export function TodayPreview() {
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
-    qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
+    // FIRST-MONTH: ?first=YYYY-MM-DD is the member's first counted day, with a five-day recap of the month under review
+    // (open ?date= in its last 3 days or the first 3 of the next).
+    const firstDay = new URLSearchParams(window.location.search).get('first');
+    qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
+    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.

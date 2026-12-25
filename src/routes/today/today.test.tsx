@@ -90,14 +90,14 @@ describe('Today (D-02)', () => {
     open(day({ tasks: five }));
     expect(await screen.findByText('80')).toBeTruthy();
     expect(screen.queryByText(/· on track$/)).toBeNull();
-    expect(screen.getByText('4 of 5 done · 1 MUST left')).toBeTruthy();
+    expect(screen.getByText('of today · tick your MUST action for the day to count')).toBeTruthy();
   });
 
   it('FAMILY-MUST: a family member at 80% or more with a MUST action open is not on track, and the strip says so', async () => {
     const base = day().family!;
     open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, buddy: false, pct: 85, must_left: 1 }, base.members[2]!] } }));
     expect(await screen.findByText('Halimah: 1 MUST left')).toBeTruthy();
-    expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
+    expect(screen.getByText('0 of 3 on track')).toBeTruthy();
   });
 
   it('FAMILY-MUST: my own circle follows the same rule: 80% with my MUST open is not on track (Reviewer, 23 Dec)', async () => {
@@ -108,18 +108,20 @@ describe('Today (D-02)', () => {
     const base = day().family!;
     const view = open(day({ tasks: five, family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 40 }, base.members[2]!] } }));
     expect(await screen.findByText('80')).toBeTruthy();
-    expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
+    expect(screen.getByText('0 of 3 on track')).toBeTruthy();
     // With the MUST done, the same 80% is on track.
     view.unmount();
     open(day({ tasks: five.map((t) => (t.must ? { ...t, done: false, must: false } : t)), family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 40 }, base.members[2]!] } }));
-    expect(await screen.findByText(/· 1 of 3 on track$/)).toBeTruthy();
+    expect(await screen.findByText('1 of 3 on track')).toBeTruthy();
   });
 
   it('FAMILY-MUST: my buddy’s card says it too, never "On track"', async () => {
     const base = day().family!;
     open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, buddy: true, pct: 85, must_left: 1 }, { ...base.members[2]!, buddy: false }] } }));
     const card = within(await screen.findByRole('region', { name: 'Your buddy' }));
-    expect(card.getByText('85% today · 1 MUST left')).toBeTruthy();
+    // TODAY-BACK: the old row: the words under the name, the % on the right.
+    expect(card.getByText('1 MUST left')).toBeTruthy();
+    expect(card.getByText('85% today')).toBeTruthy();
     expect(card.queryByText(/On track/)).toBeNull();
   });
 
@@ -127,48 +129,54 @@ describe('Today (D-02)', () => {
     const base = day().family!;
     const buddy = { ...base.members[1]!, buddy: true, pct: 85, must_left: 1 };
     const view = open(day({ family: { ...base, members: [base.members[0]!, buddy, { ...base.members[2]!, buddy: false }] } }));
-    expect(await screen.findByText('85% today · 1 MUST left')).toBeTruthy();
+    expect(await screen.findByText('1 MUST left')).toBeTruthy();
     expect(screen.queryByText('Halimah: 1 MUST left')).toBeNull();
-    expect(screen.getByText(/· 0 of 3 on track$/)).toBeTruthy();
+    expect(screen.getByText('0 of 3 on track')).toBeTruthy();
     // Someone else has one too: the strip counts both.
     view.unmount();
     open(day({ family: { ...base, members: [base.members[0]!, buddy, { ...base.members[2]!, buddy: false, pct: 85, must_left: 1 }] } }));
     expect(await screen.findByText('2 have a MUST left')).toBeTruthy();
   });
 
-  it('shows the day: ring, stats, what is next, what is done and the family', async () => {
-    const user = userEvent.setup();
+  it('shows the day: ring, stats, actions grouped by prayer, the family and the four round buttons (TODAY-BACK)', async () => {
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
-    expect(screen.getByText('1 of 3 done · 2 more for 80%')).toBeTruthy();
-    expect(screen.getByText('Wed 10 Mar')).toBeTruthy();
+    expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Wednesday 10 March · 2 to go')).toBeTruthy(); // TODAY-BACK: the old header
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
-    expect(screen.getByText('Yellow belt')).toBeTruthy();
-    expect(screen.getByText('Ticking closes at 11:00pm')).toBeTruthy();
-    // What's done folds into one line; Show brings it back, still ticked.
-    expect(screen.queryByRole('checkbox', { name: /Pray Fajr on time/ })).toBeNull();
-    expect(screen.getByText('1 done').parentElement!.textContent).toBe('1 done · Pray Fajr on time');
-    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
+    expect(screen.getByText('Yellow')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done · locks 11:00pm')).toBeTruthy();
+    // Done stays in its place, ticked.
     expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('checkbox', { name: "Read 2 pages of Qur'an, After Fajr" })).toBeTruthy();
-    const list = screen.getByRole('region', { name: "Today's actions" });
-    expect(within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Walk 6,000 steps, Evening']);
-    expect(within(list).getByRole('link', { name: /Close your day/ }).getAttribute('href')).toBe('/today/close');
+    // UI audit finding 21: grouped under headers, no time column.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['EVENING']));
+    expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual([
+      'Pray Fajr on time, 5:20am, must', "Read 2 pages of Qur'an, After Fajr", 'Walk 6,000 steps, Evening',
+    ]);
+    // The "Close your day" row is gone: the round button has it.
+    expect(screen.queryByRole('link', { name: /Three short questions/ })).toBeNull();
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
-    expect(screen.getByRole('link', { name: /Ihsan family · 1 of 3 on track Open family.*Halimah.*Yusuf/ }).getAttribute('href'))
-      .toBe('/community/family');
+    expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah.*Yusuf/ }).getAttribute('href')).toBe('/community/family');
+    const quick = await screen.findByRole('navigation', { name: 'Quick actions' });
+    expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Voice note', '/today/close'],
+      ['Close your dayMuhasabah', '/today/close'],
+      ['Family', '/community/family'],
+      ["Qur'an", '/grow/quran/read?from=today'],
+    ]);
   });
 
   it('the family: me, my buddy, then the rest by name; and mine is the figure on the dial once the day has closed', async () => {
     const base = day().family!;
     const who = (first_name: string, more = {}) => ({ user_id: first_name, first_name, me: false, buddy: false, pct: 50, ...more });
     open(day({ result: { status: 'met', pct: 92 } as never, family: { ...base, members: [who('Zaynab'), who('Hafsa'), who('Yusuf', { buddy: true }), who('Amina', { me: true, pct: 62 })] } }));
-    const row = await screen.findByRole('link', { name: /Open family/ });
-    expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track, 92%', 'Yusuf, not yet, 50%', 'Hafsa, not yet, 50%', 'Zaynab, not yet, 50%']);
-    // My own ring is orange in Dawn and Dusk, as in Community.
-    expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([true, false, false, false]);
+    const row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track', 'Yusuf, not yet', 'Hafsa, not yet', 'Zaynab, not yet']); // TODAY-BACK: the old words, no %
+    // My own ring is orange in Dawn and Dusk, as in Community, but green when I'm on track (Reviewer, 24 Dec).
+    expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([false, false, false, false]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
@@ -177,10 +185,7 @@ describe('Today (D-02)', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
-    // It joins the done line, and the keyboard goes there with it.
-    expect(screen.queryByRole('checkbox', { name: /Read 2 pages/ })).toBeNull();
-    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^2 done/));
-    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
+    // TODAY-BACK: it stays where it was, ticked.
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
     expect(ticks.flushTicks).toHaveBeenCalled();
     first.unmount();
@@ -188,7 +193,6 @@ describe('Today (D-02)', () => {
     // A refresh: the server hasn't got the tick yet, but the queue still has it.
     open(day());
     expect(await screen.findByText('66')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -196,7 +200,7 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     open(day({}, '2027-03-10T21:29:30Z'));
     expect(await screen.findByText('Your actions lock in 30 minutes. 2 more for 80%.')).toBeTruthy();
-    expect(screen.getByText('Ticking closes in 30 min')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done · locks in 30 min')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.queryByText(/Your actions lock in/)).toBeNull();
   });
@@ -210,18 +214,20 @@ describe('Today (D-02)', () => {
     await user.click(row);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Next' })).toBeNull();
-    expect(screen.getByText('Ticking closed at 11:00pm')).toBeTruthy();
-    expect(screen.getByText('1 of 3 done · your result comes in a few minutes')).toBeTruthy();
+    expect(screen.getByText('1 of 3 done · locked at 11:00pm')).toBeTruthy();
+    expect(screen.getByText('Locked at 11:00pm. Your result comes in a few minutes.')).toBeTruthy();
     view.unmount();
 
     // Then what the day gave, what wasn't done, and tomorrow.
     const closed = open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
     closed.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: false, tasks: day().tasks });
     const card = await screen.findByRole('region', { name: 'How today closed' });
-    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins.Not doneRead 2 pages of Qur'anWalk 6,000 steps");
-    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins.");
+    // TODAY-BACK: the list stays, closed: what wasn't done is there, unticked, and nothing can be ticked.
+    expect(screen.getAllByRole('checkbox').every((c) => c.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-checked')).toBe('false');
     const next = screen.getByRole('region', { name: 'Tomorrow' });
-    expect(within(next).getByText('Tomorrow · Thu 11 Mar')).toBeTruthy();
+    expect(within(next).getByText('TOMORROW · THURSDAY 11 MARCH')).toBeTruthy();
     expect(within(next).getByText('3 actions')).toBeTruthy();
     await user.click(within(next).getByRole('button', { name: "See tomorrow's plan" }));
     expect(within(next).getAllByRole('listitem')).toHaveLength(3);
@@ -411,9 +417,8 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByText('6 actions are waiting. Nothing to tick today.')).toBeTruthy();
     expect(screen.getByText('actions tomorrow')).toBeTruthy();
     expect(screen.getByText('6')).toBeTruthy();
-    // Four to start with; the welcome's button shows them all.
-    expect(screen.getAllByRole('listitem')).toHaveLength(4);
-    expect(screen.getByRole('button', { name: 'See all 6' })).toBeTruthy();
+    // TODAY-BACK: the whole plan, as before; the welcome's button takes her to it.
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
     await user.click(screen.getByRole('button', { name: "See tomorrow's plan" }));
     const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
     expect([...rows].map((r) => r.textContent)).toEqual([
@@ -429,7 +434,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
     // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
     const follows = (el: Element) => Boolean(welcome.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(screen.getByRole('region', { name: 'Your buddy and family' }))).toBe(true);
-    expect(follows(screen.getByText('Tomorrow · Thu 11 Mar'))).toBe(true);
+    expect(follows(screen.getByText('Tomorrow · Thursday 11 March'))).toBe(true);
     expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
     expect(screen.queryByRole('region', { name: 'Next step' })).toBeNull();
   });
@@ -492,7 +497,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
 
   it('shows the family once there is one', async () => {
     openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
-    expect(await screen.findByText(/^Ihsan family ·/)).toBeTruthy();
+    expect(await screen.findByText('Ihsan family')).toBeTruthy();
     expect(screen.queryByText(/placed within 24 hours/)).toBeNull();
   });
 });
@@ -524,7 +529,7 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
 
   it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {
     open(day({ bonus: [taraweeh] }));   // noon
-    expect(await screen.findByText(/1 of 3 done/)).toBeTruthy();
+    expect(await screen.findByText('of today · 2 more for 80%')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Taraweeh/ })).toBeNull();
   });
 
@@ -534,13 +539,12 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     const row = await screen.findByRole('checkbox', { name: /Taraweeh/ });
     expect(row.textContent).toContain('Bonus');
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
-    expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
+    expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
     await user.click(row);
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
-    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Taraweeh/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
-    expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
+    expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
     expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').get('tw')).toBe(true);
   });
 
@@ -586,8 +590,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
     const user = userEvent.setup();
     open(day());
-    await user.click(await screen.findByRole('button', { name: /done.*Show/ }));
-    await user.click(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /Pray Fajr on time/ }));
     const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
     expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
     await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
@@ -637,7 +640,6 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
-      await user.click(screen.getByRole('button', { name: /done.*Show/ }));
       expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
       expect(screen.getByText('66')).toBeTruthy();
     } finally {
@@ -648,7 +650,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
   // Today went from "1 of 8 done" to "0 of 8 done" for up to a minute, although the tick was saved.
   describe('TWO-TABS: the app open twice, with one list of unsent ticks', () => {
     const listName = ['wmt', 'pending-ticks', 'v1'].join('.');
-    const doneLine = () => screen.getByRole('button', { name: /\d done/ }).textContent; // NEW-TODAY: ticked actions fold into it
+    const ticked = () => screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked'); // TODAY-BACK: done stays in place
     const tickHere = async () => {
       const user = userEvent.setup();
       const view = open(day());
@@ -662,7 +664,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       const { reads, list } = await tickHere();
       window.localStorage.removeItem(listName);
       await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: list, newValue: null })); });
-      expect(doneLine()).toMatch(/Read 2 pages/);
+      expect(ticked()).toBe('true');
       expect(daysRead(reads)).toBe(1);
     });
 
@@ -680,7 +682,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       const list = JSON.stringify([{ id: 'm1', userId: TEST_USER.id, taskId: 't2', day: '2027-03-10', done: true, tickedAt: '2027-03-10T12:00:00Z' }]);
       window.localStorage.setItem(listName, list);
       await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: null, newValue: list })); });
-      expect(doneLine()).toMatch(/Read 2 pages/);
+      expect(ticked()).toBe('true');
     });
   });
 
@@ -805,7 +807,7 @@ describe('Belts (G-04)', () => {
     view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'green', unseen: { belt: 'green', reached_at: '2027-03-10T12:00:00Z' } });
     const sheet = await screen.findByRole('dialog', { name: 'Green belt' });
     expect(sheet.textContent).toContain("Alhamdulillah, you've reached the Green belt. Next: Blue at 9,000 XP.");
-    expect(screen.getByText('Green belt', { selector: 'span' })).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
+    expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -813,8 +815,8 @@ describe('Belts (G-04)', () => {
   it('a member moved from the old app shows the belt held at the switch, not the one their XP says (Dec-45)', async () => {
     const view = open(day({ stats: { coins: 0, xp: 6000, streak: 0, best_streak: 0 } }));
     view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'yellow', unseen: null });
-    expect(await screen.findByText('Yellow belt')).toBeTruthy();
-    expect(screen.queryByText('Green belt')).toBeNull();
+    expect(await screen.findByText('Yellow')).toBeTruthy();
+    expect(screen.queryByText('Green')).toBeNull();
   });
 });
 
@@ -827,12 +829,29 @@ describe('Month review card (G-13)', () => {
     expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
   });
+
+  // FIRST-MONTH (Reviewer, #830 24 Dec): not for the month someone joined after the 25th of. Its targets were for all of it.
+  for (const [firstDay, shown] of [['2027-03-26', false], ['2027-03-27', false], ['2027-03-28', false], ['2027-03-31', false], ['2027-03-25', true], ['2027-01-10', true]] as const) {
+    it(`first counted day ${firstDay}: ${shown ? 'the card' : 'no card'} for March`, async () => {
+      const view = open(day({ day: '2027-04-01', now: '2027-04-01T08:00:00Z', lock_at: '2027-04-01T22:00:00Z' }, '2027-04-01T08:00:00Z'));
+      view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], firstDay);
+      view.queryClient.setQueryData(['month-recap', TEST_SPACE.id, TEST_USER.id, '2027-03-01'], {
+        month: '2027-03-01', ready: true, days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null,
+      });
+      await screen.findByText((_, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith('Thursday 1 April'));
+      if (shown) expect(await screen.findByRole('link', { name: 'Review March' })).toBeTruthy();
+      else {
+        await act(async () => { await new Promise((done) => { setTimeout(done, 50); }); });
+        expect(screen.queryByRole('link', { name: 'Review March' })).toBeNull();
+      }
+    });
+  }
 });
 
 describe('B-01: what’s due couldn’t be read', () => {
   it('says so, with Try again, so a deadline never passes unseen', async () => {
     const view = open(day());
-    await screen.findByText('Wed 10 Mar');
+    await screen.findByText((_, el) => el?.tagName === 'P' && (el.textContent ?? '').startsWith('Wednesday 10 March'));
     expect(screen.queryByText(/We couldn't load/)).toBeNull();
     await act(async () => {
       await view.queryClient.fetchQuery({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id), queryFn: () => Promise.reject(new Error('down')), retry: false }).catch(() => undefined);

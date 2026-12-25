@@ -10,7 +10,7 @@ Tick each item once it's done and checked, and add new items as tasks find them.
   - the "Magic link or OTP" and "Confirm sign up" templates, both carrying `{{ .Token }}`
   - OTP length 6 (the code screen has six boxes)
   - OTP expiry 600 s ("It works for 10 minutes")
-  - 100 emails an hour
+  - 250 emails an hour (BREVO; 100 while on Resend Free)
 
   The run re-reads the settings and fails if anything still differs.
 - [ ] **Google provider** enabled, with the client ID and secret. Done 30 Nov, per B-13.

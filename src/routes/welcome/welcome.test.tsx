@@ -37,7 +37,7 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
 });
 const device = vi.hoisted(() => ({ zone: 'Africa/Lagos' as string | null }));
 vi.mock('../../lib/deviceZone', () => ({ deviceTimeZone: () => device.zone }));
-beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; });
+beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; onb.forgetFinishedHere(); });
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -178,6 +178,27 @@ describe('First 10 days (D-11)', () => {
     expect(onb.freeName).toHaveBeenLastCalledWith('Fatima');
     await waitFor(() => expect(onb.saveAboutMe).toHaveBeenLastCalledWith(TEST_USER.id, 'Fatima 3', null, false));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('SATURDAY: two are offered "Fatima 3" at once; the second, refused, taps Continue with it still in the box and is offered "Fatima 4"', async () => {
+    const user = userEvent.setup();
+    open('/welcome/1', null, { ...PROFILE, gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Fatima');
+    await waitFor(() => expect(onb.freeName).toHaveBeenCalledTimes(1)); // the first look, with nothing typed yet
+    vi.mocked(onb.saveAboutMe).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken')).mockRejectedValueOnce(new Error('name_taken'));
+    vi.mocked(onb.freeName)
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 3' })
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 4' })
+      .mockResolvedValueOnce({ name: 'Fatima', free: 'Fatima 4' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Use “Fatima 3”' }));
+    await screen.findByRole('button', { name: 'Use “Fatima 4”' });
+    expect((screen.getByLabelText('What should we call you?') as HTMLInputElement).value).toBe('Fatima 3');
+    // She taps Continue, not the new offer: "Fatima 3" is still in the box.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(onb.freeName).toHaveBeenCalledTimes(4));
+    expect(vi.mocked(onb.freeName).mock.calls.slice(1).map((c) => c[0])).toEqual(['Fatima', 'Fatima', 'Fatima']);
+    expect(await screen.findByRole('button', { name: 'Use “Fatima 4”' })).toBeTruthy();
   });
 
   it('FREE-NAME: the name from the Join page is in the box though somebody has it, and the tap leaves the rest to do', async () => {
@@ -703,6 +724,23 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/you/manifesto'));
     expect(screen.queryByRole('button', { name: "I've read it, Bismillah" })).toBeNull();
     expect(onb.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('SATURDAY: opened afresh just after finishing on this page, the manifesto step goes on to Today, not the read-again page', async () => {
+    // Safari (rehearsal, #830 25 Dec): the gate saw her as unfinished for a moment after the tap and sent her back here.
+    onb.markFinishedHere(TEST_SPACE.id, TEST_USER.id);
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(onb.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('SATURDAY: the mark lasts 15 seconds, then the manifesto step is the read-again page again', () => {
+    onb.markFinishedHere('s', 'u', 1_000);
+    expect(onb.finishedJustNow('s', 'u', 15_999)).toBe(true);
+    expect(onb.finishedJustNow('s', 'u', 16_000)).toBe(false);
+    expect(onb.finishedJustNow('s', null, 2_000)).toBe(false);
+    expect(onb.finishedJustNow('other', 'u', 2_000)).toBe(false);
   });
 
   it('MAN-01: the manifesto step waits for the steps before it and the family consent', async () => {

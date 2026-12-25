@@ -10,7 +10,7 @@ test('public crawler files are served as files, not the SPA', async ({ request }
   expect(sitemap.ok()).toBe(true);
   expect(sitemap.headers()['content-type']).toMatch(/xml/);
   const xml = await sitemap.text();
-  for (const path of ["/","/about","/how-it-works","/rules","/join/2027","/privacy","/terms","/contact"]) {
+  for (const path of ["/","/about","/how-it-works","/rules","/manifesto","/privacy","/terms","/contact"]) {
     expect(xml).toContain('<loc>https://wemovetomorrow.com' + path + '</loc>');
   }
   expect(xml).not.toContain('/dev/');

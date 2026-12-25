@@ -12,7 +12,7 @@ import {
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
 import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
-import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, oldSignUpOpen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
 import { Footer, SiteNav } from './WebsitePage';
@@ -33,8 +33,10 @@ function OpeningSoon() {
       ) : (
         <p>WMT opens to everyone then, on this page.</p>
       )}
-      <p>Don’t want to wait? Sign up today on our current site.</p>
-      <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>
+      {oldSignUpOpen() && <>
+        <p>Don’t want to wait? Sign up today on our current site.</p>
+        <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>
+      </>}
       {next && (
         <>
           <p>Or come and meet us first. {eventWhen(next.starts_at)}:</p>

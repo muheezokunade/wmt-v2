@@ -18,14 +18,17 @@ afterEach(() => vi.clearAllMocks());
 const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 describe('Free days (D-12)', () => {
-  it('is for owners and admins only', async () => {
-    renderApp('/admin/free-days');
-    expect(await screen.findByText('Only the group owner and admins can change free days.')).toBeTruthy();
+  it('is for the owner only (OWNER-ONLY, 800000)', async () => {
+    const member = renderApp('/admin/free-days');
+    expect(await screen.findByText('Only the group owner can change free days.')).toBeTruthy();
+    member.unmount();
+    renderApp('/admin/free-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    expect(await screen.findByText('Only the group owner can change free days.')).toBeTruthy();
   });
 
-  it('lets an admin add a free day and says why one can’t be removed', async () => {
+  it('lets the owner add a free day and says why one can’t be removed', async () => {
     const user = userEvent.setup();
-    const view = renderApp('/admin/free-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    const view = renderApp('/admin/free-days', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(free.freeDaysKey(TEST_SPACE.id), [{ day: ahead(10), reason: 'Eid al-Fitr', created_at: '' }]);
     expect(await screen.findByText('Eid al-Fitr')).toBeTruthy();
     const day = ahead(20);

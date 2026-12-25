@@ -21,7 +21,7 @@ vi.mock('../lib/supabase', async (original) => {
 
 beforeEach(() => window.localStorage.clear());
 
-const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: boolean }> = [
+const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: boolean; owner?: boolean }> = [
   { path: '/today', what: 'your day', never: [/pull to refresh/] },
   { path: '/goals', what: 'your goals', never: [/0 goals/, /Your month starts with one goal/] },
   { path: '/goals/year', what: 'your \\d{4} goals', never: [/0 goals/, /Goal-Setting Night/] },
@@ -41,7 +41,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/you/certificates/c1', what: 'this certificate', never: [/isn’t in your list/] },
   { path: '/today/slept-off/2026-12-20', what: 'that day', never: [/isn't open to tick/] },
   { path: '/admin/families', what: 'the families', never: [/not in a family yet/], admin: true },
-  { path: '/admin/free-days', what: 'the free days', never: [/No free days ahead/], admin: true },
+  { path: '/admin/free-days', what: 'the free days', never: [/No free days ahead/], admin: true, owner: true },
   { path: '/admin/missed-days', what: 'the missed days', never: [/Every missed day is dealt with/, /^Nobody/], admin: true },
   // Part 2: these said something had gone wrong, but gave her no way to ask again.
   { path: '/today/close', what: 'your day', never: [] },
@@ -65,7 +65,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/grow/money/donations', what: 'your donations', never: [] },
   { path: '/admin/members', what: 'the members', never: [/0 active/], admin: true },
   { path: '/admin/problems', what: 'the reports', never: [/Nothing to look at/], admin: true },
-  { path: '/admin/payments', what: 'the payments', never: [], admin: true },
+  { path: '/admin/payments', what: 'the payments', never: [], admin: true, owner: true },
   { path: '/admin/pause-requests', what: 'the requests', never: [/No requests waiting/], admin: true },
   { path: '/admin/extensions', what: 'the requests', never: [/No requests waiting/], admin: true },
   { path: '/admin/slept-off', what: 'the list', never: [/Nobody has used/], admin: true },
@@ -75,8 +75,9 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
 ];
 
 describe('B-01: a failed read is never shown as an empty one', () => {
-  it.each(SCREENS)('$path', async ({ path, what, never, admin }) => {
-    renderApp(path, admin ? { spaces: [{ ...TEST_SPACE, role: 'admin' }] } : undefined);
+  it.each(SCREENS)('$path', async ({ path, what, never, admin, owner }) => {
+    // OWNER-ONLY (800000): free days and payments open for the owner.
+    renderApp(path, admin ? { spaces: [{ ...TEST_SPACE, role: owner ? 'owner' : 'admin' }] } : undefined);
     const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`), undefined, { timeout: 5_000 });
     expect(within(words.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeTruthy();
     for (const claim of never) expect(screen.queryAllByText(claim), String(claim)).toEqual([]);

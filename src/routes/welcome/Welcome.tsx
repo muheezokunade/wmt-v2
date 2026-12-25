@@ -10,7 +10,7 @@ import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../l
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
-  acceptCovenant, completeOnboarding, finishLater, freeName, type FreeName, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishedJustNow, finishLater, freeName, markFinishedHere, type FreeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
@@ -175,8 +175,14 @@ export function Component() {
   const [nameTaken, setNameTaken] = useState(false);
   // FREE-NAME: one like it that nobody has, a tap away.
   const [free, setFree] = useState<string | null>(null);
-  // What was typed, and the name offered for it. If somebody takes that one first, the next offer is made from what was typed: "Amina 3", not "Amina 2 2".
-  const offer = useRef<FreeName | null>(null);
+  // What was typed, and every free name offered for it. If somebody takes one first, the next offer is made from what was
+  // typed: "Amina 3", not "Amina 2 2". SATURDAY (rehearsal, #830 25 Dec): two people offered
+  // "Amina 3" at once: the second is refused, and if she taps Continue with "Amina 3" still in the box before the next
+  // offer is on screen, it must be made from "Amina" ("Amina 4"), not from "Amina 3" ("Amina 3 2").
+  const offered = useRef(new Map<string, string>());
+  const remember = (found: FreeName | null) => {
+    if (found?.free && found.free !== found.name) offered.current.set(found.free, offered.current.get(found.name) ?? found.name);
+  };
   const nameBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -193,7 +199,7 @@ export function Component() {
     void freeName().then((found) => {
       if (!here || !found || nameBox.current?.value) return;
       setName(found.name);
-      offer.current = found;
+      remember(found);
       if (found.free !== found.name) { setNameTaken(true); setFree(found.free); }
     });
     return () => { here = false; };
@@ -297,8 +303,8 @@ export function Component() {
     } catch (err) {
       if (isNameTaken(err)) {
         // Said together, so the page moves once. The box is far above the button she pressed, so bring it into view.
-        const found = await freeName(offer.current?.free === named ? offer.current.name : named);
-        offer.current = found;
+        const found = await freeName(offered.current.get(named) ?? named);
+        remember(found);
         setNameTaken(true);
         setFree(found && found.free !== found.name ? found.free : null);
         nameBox.current?.scrollIntoView?.({ block: 'center' });
@@ -642,7 +648,10 @@ export function Component() {
   // MAN-01: the manifesto comes last, after the consent and the family.
   if (reading) {
     if (onboarding.isPending || consent.isPending || profile.isPending) return <Frame step={6}>{null}</Frame>;
-    if (onboarding.data?.completed_at && !finished) return <Navigate to="/you/manifesto" replace />;
+    if (onboarding.data?.completed_at && !finished) {
+      // Opened afresh just after finishing on this page (SATURDAY): she goes on to Today, not to the read-again page.
+      return <Navigate to={finishedJustNow(space.id, userId) ? (family.data ? '/community/family' : '/today') : '/you/manifesto'} replace />;
+    }
     const at = onboarding.data?.step ?? 1;
     if (at < 6) return <Navigate to={`/welcome/${at}`} replace />;
     if (!consented && !hasFamilyConsent(consent.data, profile.data?.family_visibility_at)) return <Navigate to="/welcome/6" replace />;
@@ -658,6 +667,7 @@ export function Component() {
               onClick={() =>
                 void run(async () => {
                   const doneAt = await completeOnboarding(space.id);
+                  if (userId) markFinishedHere(space.id, userId);
                   // An early read still on its way would put back the day from before she finished.
                   await queryClient.cancelQueries({ queryKey: ['my-tomorrow'] });
                   setFinished(true);

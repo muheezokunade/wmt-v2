@@ -198,22 +198,26 @@ export function EventEditor({ initial, isNew, onSave, onCancel }: {
   );
 }
 
-export function RegistrationsPanel({ title, data, onExport }: { title: string; data: EventRegistrations; onExport: () => void }) {
+/** OWNER-ONLY (800000): who registered, with their email and number, is the owner's. An admin sees how many. */
+export function RegistrationsPanel({ title, data, onExport, owner = true }: { title: string; data: EventRegistrations; onExport: () => void; owner?: boolean }) {
   const [query, setQuery] = useState('');
   const rows = searchRegistrations(data.registrations, query);
   return (
     <div className={a.body}>
       <h2 className={s.h2}>{title}</h2>
       <p className={s.count} aria-live="polite"><strong>{data.count}</strong> {data.count === 1 ? 'person has' : 'people have'} registered</p>
-      <div className={s.tools}>
-        <label className={s.search}>
-          <span>Search</span>
-          <input type="search" className={a.input} value={query} placeholder="Name, email or WhatsApp" onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <Button variant="secondary" disabled={data.count === 0} onClick={onExport}>Export CSV</Button>
-      </div>
+      {owner && (
+        <div className={s.tools}>
+          <label className={s.search}>
+            <span>Search</span>
+            <input type="search" className={a.input} value={query} placeholder="Name, email or WhatsApp" onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <Button variant="secondary" disabled={data.count === 0} onClick={onExport}>Export CSV</Button>
+        </div>
+      )}
       {data.count === 0 && <p className={a.empty}>No one has registered yet.</p>}
-      {data.count > 0 && rows.length === 0 && <p className={a.empty}>No one matches “{query.trim()}”.</p>}
+      {!owner && data.count > 0 && <p className={a.muted}>Who registered, with their email and WhatsApp number, is for the owner.</p>}
+      {owner && data.count > 0 && rows.length === 0 && <p className={a.empty}>No one matches “{query.trim()}”.</p>}
       {rows.length > 0 && (
         <ul className={s.list} aria-label="Registrations">
           {rows.map((r) => (
@@ -290,10 +294,11 @@ export function EventsAdmin({ events, actions, registrations }: {
 }
 
 function LiveRegistrations({ event }: { event: AdminEventRow }) {
+  const owner = useSpace().role === 'owner';
   const list = useEventRegistrations(event.key, true);
   if (list.isPending) return <ScreenSkeleton label="Loading registrations" hero={false} rows={4} />;
   if (list.isError) return <div className={a.body}><LoadError what="the registrations" reads={[list]} /></div>;
-  return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, list.data)} />;
+  return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, list.data)} owner={owner} />;
 }
 
 /** /admin/events */

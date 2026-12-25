@@ -6,6 +6,7 @@ import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
 import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
+import { forgetMovedHere } from '../movedHere';
 
 /**
  * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
@@ -19,7 +20,7 @@ export type AuthUser = { id: string; email: string | null };
  * - 'wait': this address asked for a code moments ago; `retryAfter` says how many seconds are left.
  * - 'email-capacity': the project's sign-in email allowance is used up for now (F-06: Supabase Auth's
  *   hourly budget). Google still works.
- * - 'email-refused': the mail service took no more email (Resend Free's 100 a day), so no code was sent. Google works.
+ * - 'email-refused': the mail service took no more email (the free plan's daily allowance: 300 on Brevo), so no code was sent. Google works.
  * - 'rate-limited': too many requests from this connection.
  * - 'captcha': the Turnstile check (F-11) failed or couldn't load, so no code was asked for.
  */
@@ -250,6 +251,7 @@ export function watchUser(callback: (now: SessionNow) => void): () => void {
   }, SLOW_MS);
   const { data } = supabase().auth.onAuthStateChange((_event, session) => {
     window.clearTimeout(slow);
+    if (session) forgetMovedHere();
     callback(toAuthUser(session) ?? (isSignInSaved() ? 'reconnecting' : null));
   });
   return () => {

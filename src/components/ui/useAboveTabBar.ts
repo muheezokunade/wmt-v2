@@ -10,6 +10,9 @@ export function useAboveTabBar(row: RefObject<HTMLElement | null>) {
   const laptop = useLaptop();
   useLayoutEffect(() => {
     const el = row.current;
+    // On a laptop, even while the shell is still taking the bar away: a height measured then would hold the row up off the
+    // bottom of the screen, as its own style is overruled (laptop menu test, #830 24 Dec).
+    if (laptop) return;
     const bar = document.querySelector('[data-tab-bar]');
     if (!bar || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => (row.current ?? el)?.style.setProperty('--tab-bar', `${bar.getBoundingClientRect().height}px`));

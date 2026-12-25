@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(18);
+select plan(23);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('7a000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -90,7 +90,7 @@ select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0',
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 1,
   'at 9pm it goes');
 select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01') and dedupe_key like 'wa-waiting:%'),
-  '8 things are waiting for you | 2 reported posts · 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
+  '8 things are waiting for you | 2 reported posts and messages · 2 voice notes and proofs to confirm · 1 pause or action change · 1 member with no family · 1 member with no buddy · 1 problem reported.',
   'what it says: everything, with Admin home''s numbers');
 delete from public.miss_items where space_id = '7a000000-0000-4000-8000-0000000000a0';
 delete from public.pause_requests where space_id = '7a000000-0000-4000-8000-0000000000a0';
@@ -101,6 +101,44 @@ update public.memberships set role = 'admin' where user_id = pg_temp.u('31');
 update public.memberships set status = 'left' where user_id = pg_temp.u('23');
 select is(private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('02'), (current_date + time '21:05') at time zone 'Africa/Lagos'), 0,
   'nothing waiting: nothing is said');
+
+-- One report, the next evening: "1 reported post or message" (Muheez, #830 24 Dec).
+update public.family_reports set reviewed_at = null where message_id = '7a000000-0000-4000-8000-0000000000c2';
+select private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + 1 + time '21:05') at time zone 'Africa/Lagos');
+select is((select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01')
+             and dedupe_key = 'wa-waiting:' || (current_date + 1)::text),
+  '1 thing is waiting for you | 1 reported post or message.',
+  'one report: "1 reported post or message"');
+
+-- The body holds 200 characters (#830 24 Dec): parts in their order, stopping at the first that doesn't fit whole.
+-- Stand-in counts, so every case is exact; rolled back with the rest.
+create temp table stand_in (counts jsonb);
+create or replace function private.admin_waiting(p_space uuid, p_user uuid) returns jsonb language sql as $f$
+  select counts from stand_in $f$;
+create function pg_temp.notice(p_day integer) returns text language sql as $f$
+  select title || ' | ' || body from public.notifications where user_id = pg_temp.u('01') and dedupe_key = 'wa-waiting:' || (current_date + p_day)::text $f$;
+create function pg_temp.evening(p_day integer, p_counts jsonb) returns void language plpgsql as $f$
+begin
+  delete from stand_in; insert into stand_in values (p_counts);
+  perform private.queue_whatsapp_waiting('7a000000-0000-4000-8000-0000000000a0', pg_temp.u('01'), (current_date + p_day + time '21:05') at time zone 'Africa/Lagos');
+end $f$;
+
+-- All eight waiting, in double figures.
+select pg_temp.evening(2, '{"reports":50,"missed":99,"extensions":99,"requests":99,"no_family":99,"no_buddy":99,"problems":99,"shop":99}');
+select is(split_part(pg_temp.notice(2), ' | ', 1), '743 things are waiting for you', 'all eight in double figures: the title has the full total');
+select is(split_part(pg_temp.notice(2), ' | ', 2),
+  '50 reported posts and messages · 99 voice notes and proofs to confirm · 99 requests for more time · 99 pauses and action changes · 99 members with no family · 99 members with no buddy.',
+  'all eight in double figures: 200 or under, ending on a whole part');
+-- An evening that comes to exactly 200: everything fits.
+select pg_temp.evening(3, '{"reports":2,"missed":2,"extensions":2,"requests":2,"no_family":2,"no_buddy":2,"problems":2}');
+select is(char_length(split_part(pg_temp.notice(3), ' | ', 2)) || ' ' || split_part(pg_temp.notice(3), ' | ', 2),
+  '200 2 reported posts and messages · 2 voice notes and proofs to confirm · 2 requests for more time · 2 pauses and action changes · 2 members with no family · 2 members with no buddy · 2 problems reported.',
+  'exactly 200 characters: every part goes in');
+-- Problems don't fit whole: the body stops there, and the shorter shop line further down doesn't take its place.
+select pg_temp.evening(4, '{"reports":1,"missed":2,"extensions":2,"requests":10,"no_family":10,"no_buddy":10,"problems":10,"shop":1}');
+select is(pg_temp.notice(4),
+  '46 things are waiting for you | 1 reported post or message · 2 voice notes and proofs to confirm · 2 requests for more time · 10 pauses and action changes · 10 members with no family · 10 members with no buddy.',
+  'it stops at the first part that doesn''t fit, not skipping to a shorter one');
 
 select * from finish();
 rollback;

@@ -66,6 +66,10 @@ export function Component() {
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
           or pause, and your actions on a day you missed. No other member can.
         </p>
+        <p>
+          Your payments, your email address and your WhatsApp number are for your group&apos;s owner. Admins see only whether
+          your membership is active, in its free days, unpaid or paused, never amounts or dates.
+        </p>
       </div>
       <ul>
         <li>Your buddy checks on you daily and sees what your family sees.</li>
@@ -89,11 +93,14 @@ export function Component() {
           or a mentor only if you choose to share an entry.
         </li>
         <li>
-          Authorised WMT administrators can see accountability and membership records where they need to run the community,
-          confirm missed-day items or payments, or support you. Every admin action that changes your records is written to an
-          audit log.
+          Your group&apos;s owner and admins can see accountability records where they need to run the community, confirm
+          missed-day items or support you. Payments and what you pay are your group&apos;s owner&apos;s alone. Every admin action
+          that changes your records is written to a log that the owner can read.
         </li>
-        <li>Your WhatsApp number is visible only to you and authorised administrators who need it to support you.</li>
+        <li>
+          Your WhatsApp number is visible only to you and your group&apos;s owner. An admin can see it one member at a time, when
+          they need to reach you, and each time is recorded for the owner.
+        </li>
       </ul>
 
       <h2>Service providers</h2>
@@ -101,7 +108,7 @@ export function Component() {
       <ul>
         <li>Supabase: database and sign-in (data stored in London, UK).</li>
         <li>Cloudflare: hosting the app, storing files such as voice notes and proofs (Western Europe), and running background jobs.</li>
-        <li>Resend: sending sign-in codes and service emails.</li>
+        <li>Brevo: sending sign-in codes and service emails.</li>
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>

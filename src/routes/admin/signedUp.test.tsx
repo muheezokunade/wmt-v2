@@ -11,7 +11,7 @@ const row = (id: string, first_name: string, more: Partial<SeasonSignup> = {}): 
 });
 const ROWS = [row('1', 'Aisha', { invited_by: 'Maryam' }), row('2', 'Yusuf', { joined: true }), row('3', 'Halimah')];
 
-function open(role: 'admin' | 'member', rows: SeasonSignup[]) {
+function open(role: 'owner' | 'admin' | 'member', rows: SeasonSignup[]) {
   const view = renderApp('/admin/signed-up', { spaces: [{ ...TEST_SPACE, role }] });
   view.queryClient.setQueryData(signupsKey(TEST_SPACE.id), rows);
   return view;
@@ -20,7 +20,7 @@ function open(role: 'admin' | 'member', rows: SeasonSignup[]) {
 describe('ADMIN-SIGNUPS: Admin › Who signed up', () => {
   it('lists them, and finds those not in WMT yet by name or number', async () => {
     const user = userEvent.setup();
-    open('admin', ROWS);
+    open('owner', ROWS);
     const names = () => within(screen.getByRole('list', { name: 'Sign-ups' })).getAllByRole('listitem').map((li) => li.textContent);
     await screen.findByText(/Showing 3 of 3/);
     expect(names()[0]).toContain('aisha@example.test · +2348012345671');
@@ -41,6 +41,15 @@ describe('ADMIN-SIGNUPS: Admin › Who signed up', () => {
     open('member', ROWS);
     expect(await screen.findByText(/Only the group's owner and admins can see who signed up/)).toBeTruthy();
     expect(screen.queryByText(/aisha@/)).toBeNull();
+  });
+
+  it('OWNER-ONLY (800000): an admin sees who signed up, without their email, number or the export', async () => {
+    open('admin', ROWS.map((r) => ({ ...r, email: null, whatsapp: null })));
+    const names = () => within(screen.getByRole('list', { name: 'Sign-ups' })).getAllByRole('listitem').map((li) => li.textContent);
+    await screen.findByText(/Showing 3 of 3\.$/);
+    expect(names()[0]).toContain('The owner has their contact details');
+    expect(screen.queryByText(/@example\.test/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
 
   it('exports what was found, and never a formula', () => {

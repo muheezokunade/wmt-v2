@@ -38,6 +38,7 @@ import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 import { useWeeklyReview, type WeeklyReview } from '../../lib/weeklyReview';
+import { lateFirstMonth, useMyFirstDay } from '../../lib/monthReview';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -168,6 +169,10 @@ function ThisMonth({
   const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
   const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
+  // FIRST-MONTH: a month they joined after the 25th of has no "month gone" bar and no review. Until it's known, neither shows,
+  // so a newcomer never sees them come and go; for everyone else they appear a moment later.
+  const firstDay = useMyFirstDay(spaceId, userId ?? undefined);
+  const usual = firstDay.isSuccess ? !lateFirstMonth(month, firstDay.data, isoDate(today)) : !firstDay.isLoading;
 
   // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
   if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
@@ -199,9 +204,9 @@ function ThisMonth({
           label={`${name} · ${left === 0 ? 'LAST DAY' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`}`}
           value={String(monthPct)}
           unit="%"
-          line={<>of the way to this month&apos;s targets<br />{monthGone(today)}% of the month gone</>}
-          progress={themed ? monthPct : undefined}
-          mark={monthGone(today)}
+          line={usual ? <>of the way to this month&apos;s targets<br />{monthGone(today)}% of the month gone</> : <>of the way to this month&apos;s targets</>}
+          progress={themed && usual ? monthPct : undefined}
+          mark={usual ? monthGone(today) : undefined}
           progressLabel="This month's targets"
           large
         >
@@ -228,7 +233,7 @@ function ThisMonth({
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
       <WeeklyCard review={weekly} />
       {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}
-      {left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
+      {!usual ? null : left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
         + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}

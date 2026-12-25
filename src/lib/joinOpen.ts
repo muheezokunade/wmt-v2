@@ -1,24 +1,27 @@
 import { useEffect, useState } from 'react';
 
 /**
- * JOIN-SWITCH (Muheez, 22 Dec): sign-ups on /join/2027 open at launch, now the morning of 29 December (MAIN-ADDRESS). Whether they're open is a live
+ * JOIN-SWITCH (Muheez, 22 Dec): sign-ups on /join/2027 open at launch, now the morning of 26 December (Muheez, 24 Dec). Whether they're open is a live
  * setting in the database (season_open; the owner changes it in Admin → Sign-ups), so opening them needs no build. The
  * database refuses a sign-up while they're closed, whatever this page thinks.
  * The home page loads without the app, so this asks with one small request, as publicEvents.ts does.
  */
 const KEY = 'wmt.join';
-/** The old app's sign-up: open until launch, and how to join before then. */
+/** The old app's sign-up, and how to join before launch. MAIN-ADDRESS: until 27 December, when that address becomes these pages. */
 export const JOIN_NOW_URL = 'https://wemovetomorrow.com/2027';
+// Reviewer, 24 Dec: the old app takes sign-ups until its address changes, at 12:00 Lagos on Sunday 27 December.
+const OLD_SIGN_UP_ENDS = Date.parse('2026-12-27T11:00:00Z');
+export const oldSignUpOpen = (now = Date.now()) => now < OLD_SIGN_UP_ENDS;
 const EVENT_OVER = Date.parse('2026-12-30T23:00:00Z');
 /** Whether the Goal-Setting Night is still to come (to the end of 30 December in Lagos). After it, no page names it. */
 export const beforeLaunch = (now = Date.now()) => now < EVENT_OVER;
-/** The day sign-ups open, in Lagos. MAIN-ADDRESS (Reviewer, 24 Dec): the morning of 29 December, with the address change. */
-const OPENING_DAY = Date.parse('2026-12-28T23:00:00Z');
+/** The day sign-ups open, in Lagos. Muheez, 24 Dec (#830 21:35): Saturday 26 December, about 07:30. */
+const OPENING_DAY = Date.parse('2026-12-25T23:00:00Z');
 export const openingDayCame = (now = Date.now()) => now >= OPENING_DAY;
 /** What a Join button says while sign-ups are closed. */
-export const joinSoon = (now?: number) => (openingDayCame(now) ? 'Opening soon' : 'Opens 29 December');
+export const joinSoon = (now?: number) => (openingDayCame(now) ? 'Opening soon' : 'Opens 26 December');
 /** The same inside a sentence: "Sign-ups open …". */
-export const joinWhen = (now?: number) => (openingDayCame(now) ? 'very soon' : 'on 29 December');
+export const joinWhen = (now?: number) => (openingDayCame(now) ? 'very soon' : 'on 26 December');
 
 const settings = () => ({ url: import.meta.env.VITE_SUPABASE_URL, key: import.meta.env.VITE_SUPABASE_ANON_KEY });
 /** Previews only: ?closed shows every page as it is while sign-ups are closed. */

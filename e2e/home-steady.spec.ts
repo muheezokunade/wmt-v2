@@ -40,7 +40,7 @@ const places = (page: Page, name: 'join' | 'event') => page.evaluate((n) => [...
 const first = (page: Page) => page.locator('main section').first();
 
 for (const [when, now, open] of [
-  ['before the 30th, closed', '2026-12-26T12:00:00+01:00', false],
+  ['before sign-ups open, closed', '2026-12-25T12:00:00+01:00', false],
   ['launch night, open', '2026-12-30T21:00:00+01:00', true],
 ] as const) {
   for (const [order, openAfter, eventAfter] of [['sign-ups first', 300, 900], ['the event first', 900, 300]] as const) {
@@ -50,7 +50,7 @@ for (const [when, now, open] of [
       const join = first(page).locator('a[href="/join/2027"]').last();
       await expect(join).toBeVisible();
       await expect(event).toBeVisible();
-      await expect(join).toHaveText(open ? 'Join WMT 2027' : 'Opens 29 December');
+      await expect(join).toHaveText(open ? 'Join WMT 2027' : 'Opens 26 December');
       await page.waitForTimeout(900);
       expect(await places(page, 'join')).toHaveLength(1);
       expect(await places(page, 'event')).toHaveLength(1);

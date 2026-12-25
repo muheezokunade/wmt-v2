@@ -60,7 +60,6 @@ describe('TICK-STORAGE: Today says when a tap is not saved', () => {
     });
     await user.click(retry);
     await waitFor(() => expect(screen.queryByText('Not saved')).toBeNull());
-    await user.click(screen.getByRole('button', { name: /done.*Show/ }));
     expect(screen.getByRole('checkbox', { name: /Call Mum/ }).getAttribute('aria-checked')).toBe('true');
     expect(isBusy()).toBe(false);
   });
@@ -71,8 +70,7 @@ describe('TICK-STORAGE: Today says when a tap is not saved', () => {
     vi.mocked(ticks.pendingFor).mockImplementation(() => new Map([['t1', true]]));
     vi.mocked(ticks.unsavedFor).mockImplementation(() => new Set());
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), today);
-    await userEvent.click(await screen.findByRole('button', { name: /done.*Show/ }));
-    expect(screen.getByRole('checkbox', { name: /Call Mum/ }).getAttribute('aria-checked')).toBe('true');
+    expect((await screen.findByRole('checkbox', { name: /Call Mum/ })).getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('Not saved')).toBeNull();
   });
 });
