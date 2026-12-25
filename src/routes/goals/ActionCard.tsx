@@ -191,12 +191,21 @@ export function ActionCard({
  * When will you do it (How often, Time, MUST, then More), and how it will look on Today, with one sentence that follows
  * every choice. The back arrow keeps what was written; Add this action goes back to the goal.
  */
-export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCounts, onChange, onBack, onAdd, invalid = false }: {
+export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCounts, onChange, onBack, onAdd, invalid = false, stuckUntil, others = [], refused, onRemove }: {
   action: Action; isNew: boolean; pillar: GoalDraft['pillar']; unit: string; sister: boolean; times: PrayerClock | null; mustCounts: boolean;
   onChange: (patch: Partial<Action>) => void; onBack: () => void; onAdd: () => void;
   /** Save found this action's name missing: the page opens saying so. */
   invalid?: boolean;
+  /** ADD-ACTION: added mid-month, a MUST can't be changed again until this day. */
+  stuckUntil?: string;
+  /** The names of the goal's other actions: the same one twice is said here, before it's added. */
+  others?: string[];
+  /** What Save was refused for, about this action (e.g. "That action is already on this goal."). */
+  refused?: string;
+  /** A set action that isn't locked can be taken off the goal from its page. */
+  onRemove?: () => void;
 }) {
+  const [twin, setTwin] = useState(false);
   const [sheet, setSheet] = useState<'often' | 'when' | null>(null);
   const [more, setMore] = useState(Boolean(cleanTarget(action.target)) || (action.amount ?? 1) > 1 || Boolean(action.excused));
   if (!more && !amountOk(action)) setMore(true);
@@ -215,9 +224,23 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
       name.current?.focus();
       return;
     }
+    if (!amountOk(action)) {
+      // The number says what's wrong beside itself; it only needs to be in front of them.
+      setMore(true);
+      document.getElementById('action-amount')?.focus();
+      return;
+    }
+    const same = (t: string) => t.trim().toLowerCase() === action.title.trim().toLowerCase();
+    if (others.some(same)) {
+      setTwin(true);
+      name.current?.focus();
+      return;
+    }
     onAdd();
   };
   const when = whenWords(action);
+  const problem = missing && action.title.trim().length < 2 ? "Write what you'll do, or pick an idea."
+    : twin ? 'That action is already on this goal.' : refused;
   return (
     <div className={s.page}>
       <header className={s.pageHead}>
@@ -226,14 +249,14 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
       </header>
       <label className={s.pageLabel} htmlFor="action-title">What will you do?</label>
       <input ref={name} id="action-title" className={s.input} placeholder="e.g. Read 2 pages of Qur'an" value={action.title} maxLength={120}
-        aria-invalid={missing && action.title.trim().length < 2 ? true : undefined} aria-describedby={missing ? 'action-title-problem' : undefined}
-        onChange={(e) => { onChange({ title: e.target.value }); if (e.target.value.trim().length >= 2) setMissing(false); }} />
-      {missing && action.title.trim().length < 2 && <p id="action-title-problem" className={s.problem} role="alert">Write what you&apos;ll do, or pick an idea.</p>}
+        aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'action-title-problem' : undefined}
+        onChange={(e) => { onChange({ title: e.target.value }); setTwin(false); if (e.target.value.trim().length >= 2) setMissing(false); }} />
+      {problem && <p id="action-title-problem" className={s.problem} role="alert">{problem}</p>}
       {ideas.length > 0 && (
         <div className={s.ideas}>
           <span className={s.ideasLabel}>Or pick an idea</span>
           {ideas.map((idea) => (
-            <button key={idea} type="button" className={s.idea} onClick={() => { onChange({ title: idea }); setMissing(false); }}>{idea}</button>
+            <button key={idea} type="button" className={s.idea} onClick={() => { onChange({ title: idea }); setMissing(false); setTwin(false); }}>{idea}</button>
           ))}
         </div>
       )}
@@ -251,6 +274,7 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
           <Toggle compact title="MUST" checked={action.must} onChange={(must) => onChange({ must })} />
         </div>
       </div>
+      {action.must && stuckUntil && <p className={s.note}>You can&apos;t change or remove this until noon on {stuckUntil}.</p>}
       <button type="button" className={s.moreLink} aria-expanded={more} onClick={() => setMore((v) => !v)}>More</button>
       {more && (
         <div className={s.more}>
@@ -286,6 +310,7 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
       <p className={s.sentence} aria-live="polite">{actionSentence(action, mustCounts)}</p>
       <div className={s.pageFoot}>
         <Button block onClick={add}>{isNew ? 'Add this action' : 'Save this action'}</Button>
+        {onRemove && <button type="button" className={`${s.textLink} ${s.danger} ${s.removeLink}`} onClick={onRemove}>Remove this action</button>}
       </div>
       {sheet === 'often' && <OftenSheet action={action} onChoose={(patch) => onChange(patch)} onClose={() => setSheet(null)} />}
       {sheet === 'when' && <WhenSheet action={action} times={times} saveNow={false} onChoose={async (anchor, atTime) => onChange({ anchor, at_time: atTime })} onClose={() => setSheet(null)} />}

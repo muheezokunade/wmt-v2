@@ -113,7 +113,7 @@ export function Component() {
   // GOAL-TIME: "Add an action" and "Change action" are a page of their own; a new one is lit for a moment on return.
   const [pageNew, setPageNew] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
-  const [said, setSaid] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [said, setSaid] = useState<{ text: string; undo?: number } | null>(null);
   // Back on the goal, the action just added or changed is in view.
   useEffect(() => {
     if (lit !== null) document.querySelector<HTMLElement>('[data-lit]')?.scrollIntoView?.({ block: 'center' });
@@ -356,6 +356,9 @@ export function Component() {
         times={times}
         mustCounts={mustCounts}
         invalid={badAction === index}
+        refused={badAction === index && named(pageAction.title) ? problems[0] : undefined}
+        others={draft.actions.filter((_, i) => i !== index).map((a) => a.title)}
+        stuckUntil={!pageAction.id && addFrom ? shortDay(win.opens) : undefined}
         onChange={(patch) => updateAction(index, patch)}
         onBack={() => {
           // The back arrow keeps what was written; a new action with nothing written isn't kept.
@@ -367,10 +370,12 @@ export function Component() {
           close();
           setLit(index);
           window.setTimeout(() => setLit((l) => (l === index ? null : l)), 1800);
-          setSaid(wasNew ? {
-            text: 'Added to your goal.',
-            undo: () => { update({ actions: draft.actions.filter((_, i) => i !== index) }); setSaid(null); setLit(null); },
-          } : { text: 'Saved.' });
+          setSaid(wasNew ? { text: 'Added to your goal.', undo: index } : { text: 'Saved.' });
+        }}
+        onRemove={pageNew ? undefined : () => {
+          update({ actions: draft.actions.filter((_, i) => i !== index) });
+          close();
+          setSaid({ text: 'Removed.' });
         }}
       />
     );
@@ -557,6 +562,7 @@ export function Component() {
         </div>
         <button
           type="button"
+          id="goal-add-action"
           className={s.addAction}
           disabled={!change.allowed && !addFrom}
           onClick={() => {
@@ -575,7 +581,14 @@ export function Component() {
         {said && (
           <p className={s.addedNote} role="status">
             <span>{said.text}</span>
-            {said.undo && <button type="button" className={s.inlineLink} onClick={said.undo}>Undo</button>}
+            {said.undo !== undefined && (
+              <button type="button" className={s.inlineLink} onClick={() => {
+                // Undo takes away the one just added, and nothing else changed since.
+                update({ actions: draft.actions.filter((_, i) => i !== said.undo) });
+                setSaid(null);
+                setLit(null);
+              }}>Undo</button>
+            )}
           </p>
         )}
 
@@ -644,7 +657,8 @@ const named = (title: string) => title.trim().length >= 2; // as actionProblems 
 const noTime = (a: Action) => a.anchor === 'at_time' && !a.at_time;
 /** The first wrong field of a goal, and of an action, in the order they're on the page (the same rules as draftProblems). */
 const wrongGoal = (d: GoalDraft) => d.title.trim().length < 3 ? '#goal-title'
-  : !(d.target_value > 0) || d.target_value > TARGET_TOP || !d.target_unit.trim() ? '#goal-target' : null;
+  : !(d.target_value > 0) || d.target_value > TARGET_TOP || !d.target_unit.trim() ? '#goal-target'
+  : !d.actions.length ? '#goal-add-action' : null;
 const wrongIn = (a: Action) => !named(a.title) ? '#action-title'
   : a.schedule === 'days' && !(a.days ?? []).length ? '#action-often' : noTime(a) ? '#action-when' : !amountOk(a) ? '#action-amount' : null;
 /** After the screen has been drawn and measured. */

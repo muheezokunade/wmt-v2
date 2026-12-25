@@ -100,7 +100,8 @@ div.row { cursor: default; }
 .previewCheck { width: 22px; height: 22px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-muted); }
 .sentence { margin: 10px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft, var(--ink-muted)); }
 .pageFoot { margin-top: 22px; }
-.pageFoot button { border-radius: 18px; min-height: 54px; }
+.pageFoot > button:first-child { border-radius: 18px; min-height: 54px; }
+.removeLink { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; }
 .lit { animation: lit 1.6s ease-out; }
 @keyframes lit { from { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } to { box-shadow: inset 0 0 0 1px var(--line); } }
 @media (prefers-reduced-motion: reduce) { .lit { animation: none; box-shadow: inset 0 0 0 2px var(--accent); } }

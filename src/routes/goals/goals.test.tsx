@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => {
@@ -18,6 +19,7 @@ const MID_MONTH = new Date(2027, 0, 15, 10, 0); // 15 Jan, 10:00: window closed
 const LAST_DAY = new Date(2027, 0, 31, 13, 0); // 31 Jan, 13:00: February's window open
 
 beforeEach(() => {
+  window.localStorage.clear(); // KEEP-GOAL: what one test typed is not the next one's
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(MID_MONTH);
 });
@@ -155,7 +157,7 @@ describe('Add or edit a goal (D-01)', () => {
     await user.type(screen.getByLabelText('Target number'), '30');
     await user.type(screen.getByLabelText('What are you counting?'), 'walks');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-    await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+    await addActionOnPage(user, 'Walk 20 minutes');
     expect(screen.getByText('This goal starts tomorrow, Sat 16 Jan.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
@@ -174,7 +176,7 @@ describe('Add or edit a goal (D-01)', () => {
     await user.type(screen.getByLabelText('Target number'), '28');
     await user.type(screen.getByLabelText('What are you counting?'), 'walks');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-    await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+    await addActionOnPage(user, 'Walk 20 minutes');
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ month: '2027-02-01', title: 'Walk every day' });
@@ -190,12 +192,13 @@ describe('Add or edit a goal (D-01)', () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
     // UI audit finding 13: an explanation is an info button ("About <field>"); GOAL-TIME: the target's is the line in its sheet.
-    await screen.findByLabelText('Action');
+    await screen.findByLabelText('What do you want to achieve?');
     expect(screen.queryAllByRole('button', { name: /^About / })).toHaveLength(0);
     expect(screen.queryByText(/your days are judged on your daily actions/)).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Target this month/ }));
     expect(within(screen.getByRole('dialog')).getByText(/your days are judged on your daily actions/i)).toBeTruthy();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
     await user.click(screen.getByRole('button', { name: 'More' }));
     const buttons = screen.getAllByRole('button', { name: /^About / });
     expect(buttons).toHaveLength(1); // One tick counts as
@@ -359,14 +362,15 @@ describe('action amounts (Dec-41)', () => {
     await user.type(screen.getByLabelText('What are you counting?'), 'steps');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: /^Target this month300,000 steps/ })).toBeTruthy();
-    await user.type(screen.getByLabelText('Action'), 'Walk 10,000 steps');
-    await user.click(screen.getByRole('button', { name: 'More' }));
-    const tick = screen.getByLabelText<HTMLInputElement>('One tick counts as');
-    await user.clear(tick);
-    expect(tick.value).toBe(''); // it stayed at 1, so typing 5 made 15
-    await user.type(tick, '10000');
-    expect(tick.value).toBe('10,000');
-    expect(screen.queryByText(/^Up to/)).toBeNull();
+    await addActionOnPage(user, 'Walk 10,000 steps', async () => {
+      await user.click(screen.getByRole('button', { name: 'More' }));
+      const tick = screen.getByLabelText<HTMLInputElement>('One tick counts as');
+      await user.clear(tick);
+      expect(tick.value).toBe(''); // it stayed at 1, so typing 5 made 15
+      await user.type(tick, '10000');
+      expect(tick.value).toBe('10,000');
+      expect(screen.queryByText(/^Up to/)).toBeNull();
+    });
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
     const sent = vi.mocked(goals.saveGoal).mock.calls[0]![1];
@@ -403,18 +407,17 @@ describe('action amounts (Dec-41)', () => {
     // Cancel changes nothing: the row still asks for a target.
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: /^Target this monthSet a number to aim for/ })).toBeTruthy();
-    // The tick, on the page: past the top, or with a dot, a line says why and it is not saved.
-    await user.type(screen.getByLabelText('Action'), 'Put some away');
+    // The tick, on the action's page: past the top, or with a dot, a line says why and it is not added.
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    await user.type(screen.getByLabelText('What will you do?'), 'Put some away');
     await user.click(screen.getByRole('button', { name: 'More' }));
     const tick = screen.getByLabelText<HTMLInputElement>('One tick counts as');
     await user.clear(tick);
     await user.type(tick, '1000001');
     expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Save goal' }));
-    expect(goals.saveGoal).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('Give it a target you can count, like 150 prayers on time.One tick counts as: a whole number, up to 1,000,000.');
-    // Beside its row too.
-    expect(screen.getByRole('button', { name: /^Target this month/ }).getAttribute('aria-invalid')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Add this action' }));
+    expect(screen.getByRole('heading', { name: 'Add an action' })).toBeTruthy();
+    expect(document.activeElement).toBe(tick);
     await user.clear(tick);
     await user.type(tick, '2.5');
     await user.tab();
@@ -427,6 +430,12 @@ describe('action amounts (Dec-41)', () => {
     await user.type(tick, '0');
     await user.tab();
     expect(tick.value).toBe('1');
+    // Back on the goal, Save says what's still missing, beside its row too.
+    await user.click(screen.getByRole('button', { name: 'Add this action' }));
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(goals.saveGoal).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Give it a target you can count, like 150 prayers on time.');
+    expect(screen.getByRole('button', { name: /^Target this month/ }).getAttribute('aria-invalid')).toBe('true');
     window.localStorage.clear(); // what was typed is kept for next time (KEEP-GOAL)
   });
 
@@ -439,47 +448,54 @@ describe('action amounts (Dec-41)', () => {
     await user.type(screen.getByLabelText('Target number'), '30');
     await user.type(screen.getByLabelText('What are you counting?'), 'walks');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-    await user.type(screen.getByLabelText('Action'), 'Walk');
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    await user.type(screen.getByLabelText('What will you do?'), 'Walk');
     await user.click(screen.getByRole('button', { name: 'More' }));
     await user.clear(screen.getByLabelText('One tick counts as'));
     await user.type(screen.getByLabelText('One tick counts as'), '2000000');
     await user.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByText('Up to 1,000,000')).toBeTruthy(); // it can't be closed over
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy(); // it can't be folded away
+    await user.click(screen.getByRole('button', { name: 'Back to the goal' }));
     expect(screen.queryByLabelText('One tick counts as')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     expect(screen.getByLabelText<HTMLInputElement>('One tick counts as').value).toBe('2,000,000');
     expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
-    expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).not.toBe('true'); // its name is fine
+    expect(screen.getByLabelText('What will you do?').getAttribute('aria-invalid')).not.toBe('true'); // its name is fine
     window.localStorage.clear();
   });
 
   it('M-32, M-33: a new action asks its name and how often; the rest is under More options, and a tick says what it counts', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [] });
-    const name = await screen.findByLabelText('Action');
-    expect(document.activeElement).not.toBe(name); // N-13: the screen doesn't open with the keyboard over its fifth section
-    // GOAL-TIME: How often, When (optional) and MUST are rows; nothing is chosen for When until it's tapped.
-    expect(screen.getByRole('button', { name: /^How oftenEvery day/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^When \(optional\)Add a time/ })).toBeTruthy();
+    await screen.findByLabelText('What do you want to achieve?');
+    // GOAL-TIME: a new goal has no action until one is added, on its own page.
+    expect(screen.queryByLabelText('What will you do?')).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Target this month/ }));
     await user.type(screen.getByLabelText('Target number'), '60');
     await user.type(screen.getByLabelText('What are you counting?'), 'pages');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    // N-13: the page doesn't open with the keyboard up; its heading takes the focus.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add an action' }));
+    // How often, Time (optional) and MUST are rows; nothing is chosen for a time until it's tapped.
+    expect(screen.getByRole('button', { name: /^How oftenEvery day/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Time \(optional\)Add a time/ })).toBeTruthy();
+    await user.type(screen.getByLabelText('What will you do?'), 'Read 2 pages');
     await user.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByLabelText('One tick counts as').parentElement!.textContent).toBe('pages');
-    await user.click(screen.getByRole('button', { name: /^When \(optional\)/ }));
+    await user.click(screen.getByRole('button', { name: /^Time \(optional\)/ }));
     const sheet = screen.getByRole('dialog', { name: 'When will you do it?' });
     // Morning and Evening aren't offered any more.
     expect(within(sheet).queryByRole('radio', { name: /Morning|Evening/ })).toBeNull();
     await user.click(within(sheet).getByRole('radio', { name: /^After Fajr/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('switch', { name: 'MUST' }));
-    expect(screen.getByRole('button', { name: /^When \(optional\)After Fajr/ })).toBeTruthy();
-    // Done: the action folds into one row that says what was chosen.
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: /^Time \(optional\)After Fajr/ })).toBeTruthy();
+    // Added: the action is one row on the goal that says what was chosen.
+    await user.click(screen.getByRole('button', { name: 'Add this action' }));
     expect(screen.getByRole('button', { name: /Every day · After Fajr/ }).textContent).toContain('MUST');
+    expect(screen.getByText('Added to your goal.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Add (an|another) action$/ }));
-    expect(document.activeElement).toBe(screen.getByLabelText('Action'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add an action' }));
   });
 });

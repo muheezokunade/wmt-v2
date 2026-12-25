@@ -26,9 +26,12 @@ function open() {
   view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [GOAL]);
   return view;
 }
-async function add(title: string) {
+// GOAL-TIME: an action is added on a page of its own, then back on the goal.
+async function add(title: string, more: () => void = () => undefined) {
   fireEvent.click(await screen.findByRole('button', { name: /^Add (an|another) action$/ }));
   fireEvent.change(screen.getByPlaceholderText(/Read 2 pages/), { target: { value: title } });
+  more();
+  fireEvent.click(screen.getByRole('button', { name: 'Add this action' }));
 }
 const isOff = (name: string) => screen.getByRole('button', { name }).hasAttribute('disabled');
 
@@ -73,11 +76,11 @@ describe('ADD-ACTION', () => {
 
   it('ADD-ACTION-UI-8: a MUST added mid-month says it stays until the window', async () => {
     open();
-    await add('Evening dhikr');
-    expect(screen.queryByText(/You can't change or remove this/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'MUST' }));
-    expect(screen.getByText("You can't change or remove this until noon on Sun 28 Feb.")).toBeTruthy();
+    await add('Evening dhikr', () => {
+      expect(screen.queryByText(/You can't change or remove this/)).toBeNull();
+      fireEvent.click(screen.getByRole('switch', { name: 'MUST' }));
+      expect(screen.getByText("You can't change or remove this until noon on Sun 28 Feb.")).toBeTruthy();
+    });
   });
 
   it('ADD-ACTION-UI-2: a change to how much each day that was closed without saving is said, and can still be saved', async () => {
@@ -124,9 +127,7 @@ describe('ADD-ACTION', () => {
     vi.setSystemTime(new Date(2027, 1, 1, 11, 59));
     open();
     fireEvent.change(await screen.findByLabelText('What do you want to achieve?'), { target: { value: 'Pray three on time' } });
-    await add('Evening dhikr');
-    vi.setSystemTime(new Date(2027, 1, 1, 12, 1));
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await add('Evening dhikr', () => vi.setSystemTime(new Date(2027, 1, 1, 12, 1)));
     expect(await screen.findByText(/^This goal is set for February\./)).toBeTruthy();
     expect(screen.getByText('Pray all five on time')).toBeTruthy();
     expect(screen.queryByText('Pray three on time')).toBeNull();
@@ -137,22 +138,34 @@ describe('ADD-ACTION', () => {
   it('ADD-ACTION-UI-3: two at once, and a new action with no name is not sent', async () => {
     open();
     await add('Evening dhikr');
+    // GOAL-TIME: one with no name never reaches the goal: its page says so, and going back drops it.
     fireEvent.click(screen.getByRole('button', { name: /^Add (an|another) action$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add this action' }));
+    expect(screen.getByRole('alert').textContent).toBe("Write what you'll do, or pick an idea.");
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the goal' }));
+    await add('Morning adhkar');
     fireEvent.click(screen.getByRole('button', { name: 'Add 2 actions' }));
-    expect(await screen.findByText('Every action needs a name.')).toBeTruthy();
-    expect(goals.addGoalActions).not.toHaveBeenCalled();
+    await waitFor(() => expect(goals.addGoalActions).toHaveBeenCalledOnce());
+    expect(vi.mocked(goals.addGoalActions).mock.calls[0]![1].map((a) => a.title)).toEqual(['Evening dhikr', 'Morning adhkar']);
   });
 
   it('ADD-ACTION-UI-4: an action already on the goal is explained, and her words stay', async () => {
     vi.mocked(goals.addGoalActions).mockRejectedValue(new goals.GoalError('already_there'));
     open();
-    await add('Pray Fajr on time');
+    // GOAL-TIME: the page says so before it's added, and keeps what she typed.
+    await add('pray fajr on time ');
+    expect(screen.getByRole('alert').textContent).toBe('That action is already on this goal.');
+    const field = screen.getByPlaceholderText(/Read 2 pages/) as HTMLInputElement;
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.value).toBe('pray fajr on time ');
+    fireEvent.change(field, { target: { value: 'Pray Fajr in the masjid' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add this action' }));
+    // Refused by us all the same, the message sits with the button, which is always on screen.
     fireEvent.click(screen.getByRole('button', { name: 'Add the action' }));
-    // The message sits with the button, which is always on screen, and the action it's about is marked.
     const said = await screen.findByText('That action is already on this goal.');
     expect(said.closest('[data-save-bar]')).toBe(screen.getByRole('button', { name: 'Add the action' }).closest('[data-save-bar]'));
     expect(said.closest('[data-save-bar]')).toBeTruthy();
-    expect(screen.getByPlaceholderText(/Read 2 pages/).getAttribute('aria-invalid')).toBe('true');
     expect(isOff('Add the action')).toBe(false);
   });
 

@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => {
@@ -135,11 +136,20 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
   it('GOAL-LOOK: MUST is a pill on its action, and removing every action shows the empty state', async () => {
     const user = userEvent.setup();
     open('/goals/new');
-    expect(await screen.findByText('Big goals begin with small actions.').catch(() => null)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    // GOAL-TIME: a new goal starts with no action, so the empty state shows until one is added.
+    expect(await screen.findByText('Big goals begin with small actions.')).toBeTruthy();
+    await addActionOnPage(user, 'Pray Fajr on time', () => user.click(screen.getByRole('switch', { name: 'MUST' })));
+    expect(screen.queryByText('Big goals begin with small actions.')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Pray Fajr on time/ }).textContent).toContain('MUST');
+    // Undo takes it away again; added once more, it can be removed from its own page.
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByText('Big goals begin with small actions.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /^Add (an|another) action$/ }));
-    expect(screen.getByLabelText('Action')).toBeTruthy();
+    await addActionOnPage(user, 'Pray Fajr on time');
+    await user.click(screen.getByRole('button', { name: /^Pray Fajr on time/ }));
+    expect(screen.getByRole('heading', { name: 'Change action' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove this action' }));
+    expect(screen.getByText('Big goals begin with small actions.')).toBeTruthy();
+    expect(screen.getByText('Removed.')).toBeTruthy();
   });
 
   it('GOAL-LOOK: the card says when changes start, and Save says what it does', async () => {

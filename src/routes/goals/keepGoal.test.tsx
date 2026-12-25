@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forgetGoalDrafts } from '../../lib/goalDrafts';
 import * as goals from '../../lib/goals';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/goals')>()), saveGoal: vi.fn(), dropGoal: vi.fn() }));
@@ -42,13 +43,13 @@ it('a new goal is still there, says so in one line, and Start again empties it',
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'surahs');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Memorise 3 ayat');
+  await addActionOnPage(user, 'Memorise 3 ayat');
   expect(screen.queryByText(KEPT)).toBeNull();
 
   user = visit('/goals/new');
   expect((await title()).value).toBe('Finish Juz Amma');
   expect(screen.getByRole('button', { name: /^Target this month30 surahs/ })).toBeTruthy();
-  expect(screen.getByLabelText<HTMLInputElement>('Action').value).toBe('Memorise 3 ayat');
+  expect(screen.getByRole('button', { name: /^Memorise 3 ayat/ })).toBeTruthy();
   await user.click(within(screen.getByText(KEPT).parentElement!).getByRole('button', { name: 'Start again' }));
   expect((await title()).value).toBe('');
   expect(screen.queryByText(KEPT)).toBeNull();
@@ -75,7 +76,7 @@ it('saving it lets it go; a save that fails keeps it', async () => {
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('network'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   expect(await screen.findByText('No connection. Check your internet and try again.')).toBeTruthy();
@@ -102,7 +103,7 @@ it('a save that fails on our side says so, not that the goal was refused', async
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('server'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   expect(await screen.findByText("We couldn't save your goal just now. Everything you typed is still here. Try again.")).toBeTruthy();
@@ -118,7 +119,7 @@ it('one that did reach us is not offered again: the page is empty for another', 
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('network'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   await screen.findByText('No connection. Check your internet and try again.');
@@ -139,7 +140,7 @@ it('begun on the 31st and finished on the 1st, it goes in the new month', async 
   await user.type(screen.getByLabelText('Target number'), '28');
   await user.type(screen.getByLabelText('What are you counting?'), 'pages');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Read a page');
+  await addActionOnPage(user, 'Read a page');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
   expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].month).toBe(FEB);

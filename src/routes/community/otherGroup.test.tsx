@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
 import * as membership from '../../lib/membership';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/goals')>()), saveGoal: vi.fn() }));
@@ -46,7 +47,7 @@ it('a goal saved after the group has closed says why, and keeps what was typed',
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'pages');
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
-  await user.type(screen.getByLabelText('Action'), 'Read a page');
+  await addActionOnPage(user, 'Read a page');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   expect(await screen.findByText('This group is closed or paused, so nothing can change until it opens again.')).toBeTruthy();
   expect(window.localStorage.getItem('wmt.goal-drafts.v1')).toContain('Read daily');
