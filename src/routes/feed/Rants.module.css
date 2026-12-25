@@ -1,14 +1,18 @@
 /* RANTS-PAGE (Reviewer, #830 25 Dec, designed with Muheez): text about 8 to 10% smaller, all in rem so a phone's large-text
    setting still works (1rem = 16px); cards with 22px corners and a soft shade, no lines; Lucide icons at 16px. */
-.page { display: grid; gap: 14px; padding: 4px 0 24px; max-width: 600px; margin-inline: auto; width: 100%; }
+.page { display: grid; gap: 14px; padding-top: 18px; max-width: 600px; margin-inline: auto; width: 100%; }
 .title { margin: 0; font-size: 1.375rem; font-weight: 700; }
 
 .letItOut { display: grid; gap: 10px; padding: 16px; border-radius: 22px; background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
 .letItOut h2 { margin: 0; font-size: 1rem; }
 .letItOut p { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
-.letRow { display: flex; gap: 8px; align-items: center; }
-.write { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 0;
-  background: color-mix(in srgb, currentColor 6%, transparent); color: inherit; font: inherit; font-size: 0.875rem; text-align: start; cursor: pointer; text-decoration: none; }
+.field { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 4px 4px 6px; border-radius: 26px;
+  background: color-mix(in srgb, currentColor 6%, transparent); }
+.fieldAvatar { flex: none; width: 40px; height: 40px; }
+.inTool { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 22px; color: inherit; text-decoration: none; }
+.inTool:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.write { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; padding: 0 8px; border-radius: 22px;
+  color: var(--ink-muted); font-size: 0.9375rem; text-decoration: none; }
 .roundTool { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 22px;
   background: color-mix(in srgb, currentColor 6%, transparent); color: inherit; cursor: pointer; text-decoration: none; }
 

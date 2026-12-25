@@ -42,7 +42,7 @@ export function Component() {
   const show = (id: string) => setParams({ tab: id }, { replace: true });
   return (
     <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials}>
-      {tab === 'rants' ? <div className={s.body}><Rants /></div> : tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
+      {tab === 'rants' ? <Rants /> : tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />
             : tab === 'voices' ? <div className={`${s.body} ${s.voices}`}><VoiceNotes spaceId={space} /></div>
