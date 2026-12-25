@@ -34,13 +34,15 @@ function Upcoming() {
   );
 }
 
-const PRICE = '10 days free from the first day you tick, then ₦5,000 a month.';
+// LIFE-FIRST (Muheez, 25 Dec): the 10 days are to see if the community works for them; the fee is an admin fee, said once.
+const PRICE = 'Take 10 days to see if this community works for you. If you stay, there’s a ₦5,000 monthly admin fee. It runs the platform, our challenges and gifts.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
     title: 'We Move Tomorrow',
     small: 'About',
-    price: true,
+    // LIFE-FIRST: About has no price.
+    price: false,
     body: (
       <>
         <p>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FieldError, FieldHelp } from '../../components/ui';
+import { FieldError } from '../../components/ui';
 
 type FieldProblems = Partial<Record<'name' | 'phone' | 'email', string>>;
 import {
@@ -84,7 +84,17 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    // LIFE-FIRST (Muheez, 25 Dec): what they want to change comes first, their details second. The same database call.
     if (step === 1) {
+      if (!focus.length) {
+        setError('Choose at least one thing to work on.');
+        document.querySelector<HTMLInputElement>('#join-focus input')?.focus();
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    {
       // UI audit finding 12: each field says what's wrong under it, and the first one gets focus.
       const problems: FieldProblems = {};
       if (!details.name.trim()) problems.name = 'Add your first name.';
@@ -96,12 +106,6 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         document.getElementById('join-' + first)?.focus();
         return;
       }
-      setStep(2);
-      return;
-    }
-    if (!focus.length) {
-      setError('Choose at least one thing to work on.');
-      return;
     }
     setBusy(true);
     try {
@@ -180,16 +184,13 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               WMT {season} · Step {step} of 2
             </p>
             <h1 ref={heading} tabIndex={-1}>
-              {step === 1 ? 'Save your place' : 'What do you want to work on?'}
+              {step === 1 ? `What do you want to change in ${season}?` : 'Save your place'}
             </h1>
-            {step === 1 && (
-              <div className={s.joinPrice}>
-                <strong>10 days free, then ₦5,000 a month.</strong>
-                <p>Your 10 free days start the first time you tick. Next you’ll choose what to work on.</p>
-              </div>
-            )}
+            <div className={s.joinPrice}>
+              <p>{step === 1 ? 'Choose what matters most. We’ll help you turn it into small daily actions, with a family who checks on you.' : 'So we can match you with a family.'}</p>
+            </div>
             <form className={s.form} onSubmit={next} noValidate>
-              {step === 1 ? (
+              {step === 2 ? (
                 <>
                   {(
                     [
@@ -219,12 +220,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   ))}
                 </>
               ) : (
-                <fieldset className={s.choices}>
-                  <legend>Your focus</legend>
-                  <FieldHelp
-                    label="Choose what fits"
-                    help="These choices tell us what you want to focus on when you join."
-                  />
+                <fieldset className={s.choices} id="join-focus">
+                  <legend>Choose what fits</legend>
                   <div className={s.optionList}>
                     {focusOptions.map((option) => (
                       <label key={option}>
@@ -252,6 +249,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               )}
               {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
               {step === 2 && <div className={s.robot} data-turnstile-anchor="" />}
+              {step === 2 && <p className={s.feeNote}>Your first 10 days are to see if this community works for you. If you stay, there’s a ₦5,000 monthly admin fee. It runs the platform, our challenges and gifts.</p>}
               <button type="submit" className={s.button} disabled={busy}>
                 {busy ? 'Saving…' : step === 1 ? 'Continue' : 'Save my place'}
               </button>

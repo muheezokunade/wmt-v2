@@ -380,6 +380,8 @@
 
 /* Join: helper text under a field (finding 13), and field errors that read on the dark page. */
 .helper { margin: 2px 0 6px; font-size: 0.8125rem; line-height: 1.125rem; color: #ffffffb3; }
+/* LIFE-FIRST: the 10 days and the admin fee, just above Save my place. Tight to it, so the button fits a 360 by 640 phone. */
+.feeNote { margin: -4px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: #ffffffb3; }
 .join { --danger-on-dark: #ffb4a8; }
 .join [aria-invalid='true'] { border-color: var(--danger-on-dark); }
 .join p[id$='-error'] { color: var(--danger-on-dark); }

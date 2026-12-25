@@ -169,7 +169,7 @@ export function Landing() {
                 </div>
                 {i === 0 && !member && (
                   <small>
-                    10 days free from the first day you tick, then ₦5,000 a month
+                    Take 10 days to see if WMT is right for you
                   </small>
                 )}
               </div>
