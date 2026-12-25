@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGroupWord } from '../../app/space';
-import { Button, ButtonLink, EmptyState, POST_KINDS } from '../../components/ui';
+import { Button, ButtonLink, EmptyState, POST_KINDS, Sheet } from '../../components/ui';
 import { KindIcon, PostCard } from '../../components/ui/PostCard';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
@@ -11,7 +11,7 @@ import {
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
-import { PhotoIcon } from '../../components/ui/icons';
+import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';
@@ -19,6 +19,18 @@ import s from './Feed.module.css';
 
 /** The post the feed sends, with RANT-LINKEDIN's extra lines. */
 export type PhotoPost = FeedPost;
+
+/** POST-SHEET: "Your rant", "Your du'a", … for the sheet's title and the delete question. */
+export const kindWord = (kind: string) => (kind === 'rant' ? 'rant' : kind === 'dua' ? 'du’a' : kind === 'wins' ? 'win' : kind === 'deeds' ? 'deed' : 'post');
+
+/** POST-SHEET (Reviewer, #830 25 Dec): one row of the post's choices. */
+function SheetRow({ icon, danger, ...rest }: { icon: ReactNode; danger?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className={`${s.sheetRow} ${danger ? s.sheetDanger : ''}`} {...rest}>
+      {icon}<span>{rest.children}</span>
+    </button>
+  );
+}
 
 export function FeedCard({
   post,
@@ -38,8 +50,9 @@ export function FeedCard({
   loadMedia?: (post: string, n: number) => Promise<Blob>;
 }) {
   const navigate = useNavigate();
-  const [options, setOptions] = useState(false);
-  const [report, setReport] = useState(false);
+  // POST-SHEET: ⋯ opens the choices in a sheet from the bottom (it used to open a row under the whole post, often below
+  // the screen). 'report' is the report form inside the same sheet.
+  const [sheet, setSheet] = useState<null | 'choices' | 'report'>(null);
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
   const to = base + '/post/' + post.id;
@@ -67,12 +80,12 @@ export function FeedCard({
   async function sendReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = new FormData(event.currentTarget).get('reason');
+    setSheet(null);
     await submit(
       'report_community_post',
       { p_reason: reason },
       'Report sent to moderators.',
     );
-    setReport(false);
   }
   async function share() {
     try {
@@ -103,7 +116,7 @@ export function FeedCard({
           <ButtonLink variant="soft" to={to}>
             Open announcement
           </ButtonLink>
-          <Button variant="soft" onClick={() => setOptions(!options)}>
+          <Button variant="soft" aria-haspopup="dialog" onClick={() => setSheet('choices')}>
             More options
           </Button>
         </article>
@@ -125,69 +138,62 @@ export function FeedCard({
           onViewReplies={onComment ?? (() => navigate(to))}
           onShare={() => void share()}
           onSave={() => { if (!working) void submit('toggle_post_save', {}, post.saved ? 'Removed from your saved posts.' : 'Saved. Find it in Saved posts.'); }}
-          onMore={() => setOptions(!options)}
+          onMore={() => setSheet('choices')}
         />
       )}
-      {options && (
-        <div className={s.actions}>
-          <Button
-            variant="secondary"
-            disabled={working}
-            onClick={() => setReport(!report)}
-          >
-            Report post
-          </Button>
-          {post.can_hide && onHide && <Button variant="secondary" disabled={working} onClick={onHide}>{hideWords('post')}</Button>}
-          {post.kind === 'rant' && !post.repost && !post.me && (
-            <Button variant="secondary" disabled={working} onClick={() => void submit('repost_community_post', {}, 'Reposted to Rant.')}>Repost</Button>
-          )}
-          {post.author && !post.me && (
-            <>
-              <Button
-                variant="secondary"
-                disabled={working}
-                onClick={() =>
-                  void submit('set_community_preference', {
-                    p_preference: 'follow',
-                    p_on: !post.followed,
-                  })
-                }
-              >
-                {post.followed ? 'Unfollow' : 'Follow'} {post.author}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={working}
-                onClick={() =>
-                  void submit(
-                    'set_community_preference',
-                    { p_preference: 'mute', p_on: true },
-                    'Author muted.',
-                  )
-                }
-              >
-                Mute {post.author}
-              </Button>
-            </>
-          )}
-        </div>
+      {sheet === 'choices' && (
+        <Sheet title={post.me ? `Your ${kindWord(post.kind)}` : 'This post'} closeLabel="Close" onClose={() => setSheet(null)}>
+          <div className={s.sheetRows}>
+            {post.me ? (
+              <>
+                <SheetRow icon={<ShareIcon />} onClick={() => { setSheet(null); void share(); }}>Share</SheetRow>
+                <SheetRow icon={<SaveIcon />} disabled={working}
+                  onClick={() => { setSheet(null); void submit('toggle_post_save', {}, post.saved ? 'Removed from your saved posts.' : 'Saved. Find it in Saved posts.'); }}>
+                  {post.saved ? 'Remove from saved' : 'Save'}
+                </SheetRow>
+              </>
+            ) : (
+              <>
+                {post.kind === 'rant' && !post.repost && (
+                  <SheetRow icon={<RepostIcon />} disabled={working} onClick={() => { setSheet(null); void submit('repost_community_post', {}, 'Reposted to Rant.'); }}>Repost</SheetRow>
+                )}
+                {post.author && !post.anonymous && (
+                  <>
+                    <SheetRow icon={<FollowIcon />} disabled={working}
+                      onClick={() => { setSheet(null); void submit('set_community_preference', { p_preference: 'follow', p_on: !post.followed }); }}>
+                      {post.followed ? 'Unfollow' : 'Follow'} {post.author}
+                    </SheetRow>
+                    <SheetRow icon={<MuteIcon />} disabled={working}
+                      onClick={() => { setSheet(null); void submit('set_community_preference', { p_preference: 'mute', p_on: true }, 'Author muted.'); }}>
+                      Mute {post.author}
+                    </SheetRow>
+                  </>
+                )}
+                {post.can_hide && onHide && <SheetRow icon={<HideIcon />} disabled={working} onClick={() => { setSheet(null); onHide(); }}>{hideWords('post')}</SheetRow>}
+                <SheetRow icon={<FlagIcon />} danger disabled={working} onClick={() => setSheet('report')}>Report post</SheetRow>
+              </>
+            )}
+          </div>
+        </Sheet>
       )}
-      {report && (
-        <form className={s.form} onSubmit={sendReport}>
-          <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
-          <small id={'reason-' + post.id + '-h'}>Only the group's owner, admins and moderators see your report.</small>
-          <textarea
-            id={'reason-' + post.id}
-            aria-describedby={'reason-' + post.id + '-h'}
-            name="reason"
-            minLength={2}
-            maxLength={500}
-            required
-          />
-          <Button type="submit" disabled={working}>
-            Send report
-          </Button>
-        </form>
+      {sheet === 'report' && (
+        <Sheet title="Report post" closeLabel="Close" onClose={() => setSheet(null)}>
+          <form className={s.sheetForm} onSubmit={sendReport}>
+            <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
+            <small id={'reason-' + post.id + '-h'}>Only the group's owner, admins and moderators see your report.</small>
+            <textarea
+              id={'reason-' + post.id}
+              aria-describedby={'reason-' + post.id + '-h'}
+              name="reason"
+              minLength={2}
+              maxLength={500}
+              required
+            />
+            <Button type="submit" disabled={working}>
+              Send report
+            </Button>
+          </form>
+        </Sheet>
       )}
       {notice && <p role="status">{notice}</p>}
     </div>

@@ -94,7 +94,7 @@ function Head(p: PostCardProps & { ring?: boolean }) {
         {p.meta.map((line) => <div key={line} className={s.meta}>{line}</div>)}
       </div>
       {p.onMore && (
-        <button type="button" className={s.iconBtn} aria-label="More options" onClick={p.onMore}>···</button>
+        <button type="button" className={s.iconBtn} aria-label="More options" aria-haspopup="dialog" onClick={p.onMore}>···</button>
       )}
     </div>
   );

@@ -335,3 +335,17 @@ article.block p { margin: 0; }
 .hiddenList { display: grid; gap: 12px; margin-top: 8px; }
 .hiddenList h2 { margin: 0; font-size: 1.125rem; line-height: 1.5rem; }
 .goneComment { padding: 0 var(--page-x); }
+
+/* POST-SHEET (Reviewer, 25 Dec): one row per choice, an icon and words, on a light shade with no lines. */
+.sheetRows { display: grid; gap: 8px; margin: 0 0 12px; }
+.sheetRow {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 18px;
+  border: 0; border-radius: 18px; background: var(--tint-neutral); color: var(--ink);
+  font: inherit; font-size: 1rem; text-align: start; cursor: pointer;
+}
+.sheetRow:disabled { opacity: 0.55; cursor: default; }
+.sheetRow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sheetDanger { color: var(--danger); }
+.sheetForm { display: grid; gap: 10px; margin: 0 0 12px; }
+.sheetForm textarea { min-height: 96px; }
+.sheetLead { margin: 0 0 12px; }
