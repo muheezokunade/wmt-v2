@@ -21,7 +21,7 @@ const RANTS: FeedPost[] = [
 ];
 const REPLIES: CommunityReply[] = [
   { id: 'c1', author: 'Halimah', body: 'Block the time in your calendar like a meeting. Nobody argues with a meeting.', created_at: ago(40), like_count: 5, liked: true } as CommunityReply,
-  { id: 'c2', author: 'Anonymous', body: 'JazakAllahu khayran, I’ll try that tomorrow.', parent_id: 'c1', created_at: ago(30), like_count: 0 } as CommunityReply,
+  { id: 'c2', author: 'Anonymous', body: 'Jazaakumullahu khayran, I’ll try that tomorrow.', parent_id: 'c1', created_at: ago(30), like_count: 0 } as CommunityReply,
   { id: 'c3', author: 'Aisha', body: 'Keep a small prayer mat in your bag. It made a difference for me.', created_at: ago(2), like_count: 1, me: true } as CommunityReply,
   { id: 'c4', author: 'Bilal', body: 'Same thing happened to me last week.', created_at: ago(60 * 24 * 2), like_count: 0 } as CommunityReply,
 ];
