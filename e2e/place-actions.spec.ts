@@ -35,7 +35,7 @@ function movedDay(anchors: Record<string, { anchor: string; at_time: string | nu
 }
 
 for (const look of LOOKS) {
-  test(`PLACE-ACTIONS: place your actions, then ··· for one, in ${look}`, async ({ page }, testInfo) => {
+  test(`PLACE-ACTIONS: place your actions, in ${look}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'the brief asks for 390');
     const seen = watch(page);
     const saved: Record<string, { anchor: string; at_time: string | null }> = {};
@@ -87,7 +87,6 @@ for (const look of LOOKS) {
       { p_task: 'm7', p_anchor: 'evening', p_at_time: null },
     ]);
     // Today sorts them by her day: Istighfar at Fajr, the gym after Asr, the journal in the evening.
-    const list = page.locator('[class*="_list_"]'); // TODAY-BACK: the old list, under its heading
     const order = () => page.getByRole('checkbox').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
     const before = (names: string[], a: string, b: string) => names.findIndex((n) => n.startsWith(a)) < names.findIndex((n) => n.startsWith(b));
     const placed = await order();
@@ -96,18 +95,8 @@ for (const look of LOOKS) {
     expect(before(placed, 'Gym workout', 'Journal'), placed.join(' | ')).toBe(true);
     await checkScreen(page, testInfo, seen, `place-actions-placed-${look}`, 'Today');
 
-    // The time on one more: "When do you usually do this?", from today.
-    await page.getByRole('button', { name: /^When do you usually do Do Skincare\?/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'When do you usually do this?' });
-    await expect(sheet).toContainText("what counts doesn't change");
-    await sheet.getByRole('radio', { name: 'After Isha' }).click();
-    await checkScreen(page, testInfo, seen, `place-actions-sheet-${look}`, 'Today');
-    await noContrastFailures(page);
-    await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(sheet).toHaveCount(0);
-    expect(calls.at(-1)).toEqual({ p_task: 'm2', p_anchor: 'after_isha', p_at_time: null });
-    await expect(list.getByRole('checkbox', { name: 'Do Skincare, After Isha' })).toBeVisible();
-    expect(before(await order(), 'Isha', 'Do Skincare')).toBe(true);
+    // TODAY-DONE (Muheez, #830 25 Dec 16:17): no ··· on Today any more; an action's time is set in Goals.
+    await expect(page.getByRole('button', { name: /^When do you usually do/ })).toHaveCount(0);
     // Reload: saved means it doesn't come back.
     await page.reload();
     await expect(page.getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();
