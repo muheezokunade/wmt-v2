@@ -125,6 +125,8 @@ export function Component() {
   const [badAction, setBadAction] = useState<number | null>(null);
   // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
   const [wrong, setWrong] = useState<{ field: string } | null>(null);
+  // GOAL-TIME: an action that Save found wrong opens on its own page, with the cursor in its first wrong field.
+  const [pageFocus, setPageFocus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // GOAL-TIME: the goal's Why and Target sheets.
   const [sheet, setSheet] = useState<'why' | 'target' | null>(null);
@@ -256,6 +258,7 @@ export function Component() {
     setBadAction(index);
     setTapped(true);
     setOpenAction(index);
+    setPageFocus('#action-title');
     setWrong({ field: '#action-title' });
   };
 
@@ -265,14 +268,24 @@ export function Component() {
     setProblems(found);
     setBadAction(null);
     if (found.length) {
+      // The goal's own fields first, on its page; then the first wrong action, on its page.
+      const goalField = !adding && wrongGoal(draft);
+      if (goalField) {
+        setWrong({ field: goalField });
+        return;
+      }
       // A name that's missing is marked. A number that can't be used says so itself, so its action only needs to be open.
       const index = draft.actions.findIndex((a) => (!adding || !a.id) && wrongIn(a));
       if (index >= 0) {
+        const field = wrongIn(draft.actions[index]!) || null;
         if (!named(draft.actions[index]!.title)) mark(index);
-        else setOpenAction(index);
+        else {
+          setOpenAction(index);
+          setPageNew(false);
+          setPageFocus(field);
+          if (field) setWrong({ field });
+        }
       }
-      const field = (!adding && wrongGoal(draft)) || (index >= 0 && wrongIn(draft.actions[index]!));
-      if (field) setWrong({ field });
       return;
     }
     setBusy(true);
@@ -345,7 +358,7 @@ export function Component() {
   const pageAction = openAction !== null ? draft.actions[openAction] : undefined;
   if (pageAction && !(locked && pageAction.id)) {
     const index = openAction!;
-    const close = () => { setOpenAction(null); setPageNew(false); setBadAction(null); };
+    const close = () => { setOpenAction(null); setPageNew(false); setBadAction(null); setPageFocus(null); };
     return (
       <ActionPage
         action={pageAction}
@@ -356,6 +369,7 @@ export function Component() {
         times={times}
         mustCounts={mustCounts}
         invalid={badAction === index}
+        focusOn={pageFocus ?? undefined}
         refused={badAction === index && named(pageAction.title) ? problems[0] : undefined}
         others={draft.actions.filter((_, i) => i !== index).map((a) => a.title)}
         stuckUntil={!pageAction.id && addFrom ? shortDay(win.opens) : undefined}
@@ -732,11 +746,11 @@ function TargetSheet({ value, unit, onDone, onClose }: { value: number; unit: st
   return (
     <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose} aboveKeyboard>
       <p className={s.help}>A number to aim for by the end of the month. Your days are judged on your daily actions, not on this number.</p>
-      <div className={s.targetStep}>
+      <div className={s.targetWrap}><div className={s.targetStep}>
         <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={n <= 0} onClick={() => step(-1)}><span aria-hidden="true">−</span></button>
         <NumberField id="target-number" aria-label="Target number" className={`${s.input} ${s.targetNumber}`} placeholder="0" top={TARGET_TOP} value={n} onChange={setN} />
         <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={n >= TARGET_TOP} onClick={() => step(1)}><span aria-hidden="true">+</span></button>
-      </div>
+      </div></div>
       <label className={s.label} htmlFor="target-unit">What are you counting?</label>
       <input id="target-unit" className={s.input} placeholder="prayers on time" value={what} maxLength={40} onChange={(e) => setWhat(e.target.value)} />
       <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>

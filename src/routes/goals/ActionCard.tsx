@@ -191,7 +191,7 @@ export function ActionCard({
  * When will you do it (How often, Time, MUST, then More), and how it will look on Today, with one sentence that follows
  * every choice. The back arrow keeps what was written; Add this action goes back to the goal.
  */
-export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCounts, onChange, onBack, onAdd, invalid = false, stuckUntil, others = [], refused, onRemove }: {
+export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCounts, onChange, onBack, onAdd, invalid = false, stuckUntil, others = [], refused, onRemove, focusOn }: {
   action: Action; isNew: boolean; pillar: GoalDraft['pillar']; unit: string; sister: boolean; times: PrayerClock | null; mustCounts: boolean;
   onChange: (patch: Partial<Action>) => void; onBack: () => void; onAdd: () => void;
   /** Save found this action's name missing: the page opens saying so. */
@@ -204,6 +204,8 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
   refused?: string;
   /** A set action that isn't locked can be taken off the goal from its page. */
   onRemove?: () => void;
+  /** Opened by a refused Save: the field to put the cursor in (e.g. "#action-amount"). */
+  focusOn?: string;
 }) {
   const [twin, setTwin] = useState(false);
   const [sheet, setSheet] = useState<'often' | 'when' | null>(null);
@@ -216,7 +218,10 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
   // A page of its own: it opens at its top, with the heading taking the focus (the field takes it only when it's wrong).
   useEffect(() => {
     window.scrollTo?.(0, 0);
-    if (invalid) name.current?.focus(); else title.current?.focus();
+    const field = focusOn ? document.querySelector<HTMLElement>(focusOn) : invalid ? name.current : null;
+    if (!field) { title.current?.focus(); return; }
+    field.focus({ preventScroll: true });
+    field.scrollIntoView?.({ block: 'center' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the page opens
   const add = () => {
     if (action.title.trim().length < 2) {

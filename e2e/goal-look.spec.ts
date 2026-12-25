@@ -28,13 +28,21 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: 'Save goal' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `goal-new-${look}`, 'New goal');
     await noAxeFailures(page, 'new goal');
-    // M-32: the first action asks two things; the rest opens under them.
-    // GOAL-TIME: How often, When (optional) and MUST are rows; More opens how much and what a tick counts as.
-    await expect(page.getByRole('button', { name: /^When \(optional\)/ })).toBeVisible();
+    // GOAL-TIME: an action is added on its own page: How often, Time (optional) and MUST are rows;
+    // More opens how much and what a tick counts as.
+    await page.getByRole('button', { name: 'Add an action' }).click();
+    await expect(page.getByRole('heading', { name: 'Add an action' })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Time \(optional\)/ })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `goal-action-page-${look}`, 'Add an action');
+    await noAxeFailures(page, 'add an action');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'One tick counts as' })).toBeVisible();
-    await checkScreen(page, testInfo, seen, `goal-new-more-${look}`, 'New goal');
-    await noAxeFailures(page, 'new goal, more options');
+    await noAxeFailures(page, 'add an action, more');
+    await page.getByPlaceholder(/Read 2 pages/).fill('Read 2 pages of Qur\'an');
+    await page.getByRole('button', { name: 'Add this action' }).click();
+    await expect(page.getByText('Added to your goal.')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `goal-new-added-${look}`, 'New goal');
+    await noAxeFailures(page, 'new goal, one action added');
 
     await page.goto('/dev/goals/g1/edit');
     await expect(page.getByText(/^This goal is set for December\. You can change it for January from noon on Thu 31 Dec\./)).toBeInViewport();
@@ -160,15 +168,20 @@ for (const [width, text] of [[360, 100], [360, 200], [390, 100]] as const) {
     await expect(page.getByText('31,000,000 of 100,000,000 naira saved')).toBeVisible();
     await whole();
     await page.goto('/dev/goals/new');
-    const target = page.getByRole('textbox', { name: 'Target number' });
-    await target.pressSequentially('100000000');
-    await expect(target).toHaveValue('100,000,000');
+    // GOAL-TIME: the tick is on the action's page, and the target in its own sheet.
+    await page.getByRole('button', { name: 'Add an action' }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
     const tick = page.getByRole('textbox', { name: 'One tick counts as' });
     await tick.fill('1000000');
     await tick.blur();
     await expect(tick).toHaveValue('1,000,000');
     await expect(page.getByText(/^Up to/)).toHaveCount(0);
+    await whole();
+    await page.getByRole('button', { name: 'Back to the goal' }).click();
+    await page.locator('#goal-target').click();
+    const target = page.getByRole('textbox', { name: 'Target number' });
+    await target.pressSequentially('100000000');
+    await expect(target).toHaveValue('100,000,000');
     await whole();
     // One digit more: it stays as typed, and the line is right under it.
     await target.press('End');
@@ -185,13 +198,22 @@ for (const [width, text] of [[360, 100], [360, 200], [390, 100]] as const) {
 test('TICK-FIELD: putting a wrong number right leaves its field open, with the cursor in it', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/dev/goals/new');
+  await page.locator('#goal-title').fill('Save for Hajj');
+  await page.locator('#goal-target').click();
+  await page.getByRole('textbox', { name: 'Target number' }).fill('100000');
+  await page.locator('#target-unit').fill('naira');
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(600); // as a person would: "Add an action" is where Done was, and a quicker second tap there is ignored (lib/secondTap.ts)
+  // GOAL-TIME: the action's page keeps a wrong number when she goes back, and Save opens the page on it again.
+  await page.getByRole('button', { name: 'Add an action' }).click();
   await page.locator('#action-title').fill('Save a little');
   await page.getByRole('button', { name: 'More', exact: true }).click();
   const tick = page.getByRole('textbox', { name: 'One tick counts as' });
   await tick.fill('10000000');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to the goal' }).click();
   await expect(tick).toHaveCount(0);
   await page.getByRole('button', { name: 'Save goal' }).click();
+  await expect(tick).toBeFocused();
   await tick.click();
   await tick.press('End');
   await tick.press('Backspace'); // 1,000,000: allowed, and on the way to 10,000
@@ -213,9 +235,11 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
     const here = async (field: ReturnType<typeof page.locator>) => {
       await save.click();
       await expect(field).toBeFocused();
+      // On the goal, clear of the Save bar; on an action's page (which has no bar), on screen.
       await expect.poll(async () => {
-        const [box, bar] = [await field.boundingBox(), await page.locator('[data-save-bar]').boundingBox()];
-        return box!.y >= 0 && box!.y + box!.height <= bar!.y;
+        const saveBar = page.locator('[data-save-bar]');
+        const [box, bar] = [await field.boundingBox(), (await saveBar.count()) ? await saveBar.boundingBox() : null];
+        return box!.y >= 0 && box!.y + box!.height <= (bar ? bar.y : height);
       }).toBe(true);
     };
     // GOAL-TIME: a target that can't be used can't leave its sheet, so the target row is what Save takes them to.
@@ -227,13 +251,18 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
     await page.getByRole('textbox', { name: 'Target number' }).fill('100000');
     await page.locator('#target-unit').fill('naira');
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(600); // as a person would: Save is where Done was, and a quicker second tap there is ignored (lib/secondTap.ts)
+    // GOAL-TIME: with no action yet, Save takes them to "Add an action".
+    await here(page.locator('#goal-add-action'));
+    await page.locator('#goal-add-action').click();
     await page.locator('#action-title').fill('Save a little');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await tick.fill('1000001');
-    await page.locator('#goal-title').scrollIntoViewIfNeeded();
-    await here(tick); // its action was open all along
+    await page.getByRole('button', { name: 'Back to the goal' }).click();
+    await here(tick); // Save opens the action's page on it
     await tick.fill('');
     await page.locator('#action-title').fill('');
+    await page.getByRole('button', { name: 'Back to the goal' }).click();
     await here(page.locator('#action-title'));
   });
 }

@@ -562,7 +562,7 @@ textarea.input,
 /* UX-GOALS (M-34): the number is a field between its two buttons, and what it counts is a field of its own. */
 .stepper { display: grid; grid-template-columns: 44px minmax(0, 9rem) 44px 1fr; align-items: center; gap: 0 10px; padding: 4px 0 0; }
 /* Eleven characters, "100,000,000", are whole at 360 wide and 200% text. */
-.targetNumber { --field-fs: min(1.25rem, calc((100vw - 174px) / 6.2)); padding: 0 4px; text-align: center; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.targetNumber { --field-fs: min(1.25rem, calc((100vw - 200px) / 6.6)); /* in its sheet: 100,000,000 whole at 360 and 200% text */ padding: 0 4px; text-align: center; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .targetUnit { grid-column: 1 / -1; order: 3; }
 .example { margin: 8px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
 @media (min-width: 640px) {
@@ -731,7 +731,17 @@ textarea.input,
 .goalRowValue { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
 .goalRowAdd { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; color: var(--accent); }
 .goalChevron { flex: none; color: var(--ink-muted); }
-.targetStep { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; gap: 10px; margin: 12px 0 16px; }
+.targetStep { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; column-gap: 10px; row-gap: 4px; margin: 12px 0 16px; }
+/* BIG-NUMBERS: what's wrong with the number sits right under the row, across it. */
+.targetStep > :not(button, input) { grid-column: 1 / -1; }
+/* With large text on a narrow phone, 100,000,000 needs the whole width: − and + go under it, side by side. */
+.targetWrap { container-type: inline-size; }
+@container (max-width: 17em) {
+  .targetStep { grid-template-columns: 1fr 1fr; }
+  .targetStep > input { grid-column: 1 / -1; order: -2; }
+  .targetStep > div { order: -1; }
+  .targetStep .stepButton { width: 100%; }
+}
 .targetStep .stepButton { width: 54px; height: 54px; border-radius: 18px; }
 .addAction, .saveButton { border-radius: 18px; min-height: 54px; }
 @media (forced-colors: active) {
@@ -739,3 +749,5 @@ textarea.input,
   .lifeTile[aria-checked='true'] { border: 3px solid Highlight; }
 }
 .addedNote { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: var(--fs-meta); color: var(--ink-soft); }
+/* The Undo in it is a control, so it reads at full ink in every look (axe, Dusk), and is 44px to tap. */
+.addedNote .inlineLink { color: var(--ink); min-height: 44px; padding: 0 6px; border: none; background: none; font: inherit; font-weight: 600; cursor: pointer; }

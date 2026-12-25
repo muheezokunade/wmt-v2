@@ -235,16 +235,25 @@ it('Medium 7: a problem stops being red as soon as it’s put right, and the oth
   fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2000000' } });
   await user.click(screen.getByRole('button', { name: 'Back to the goal' }));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  expect(await screen.findByText('Up to 1,000,000')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2' } });
-  await waitFor(() => expect(screen.queryByText('Up to 1,000,000')).toBeNull());
-  await user.click(screen.getByRole('button', { name: 'Save this action' }));
-  const name = 'Say what you want to achieve.';
-  expect(screen.queryByText('One tick counts as: a whole number, up to 1,000,000.')).toBeNull();
-  // Said in the list by Save and beside the goal's field.
+  const tick = 'One tick counts as: a whole number, up to 1,000,000.', name = 'Say what you want to achieve.';
+  expect(await screen.findByText(tick)).toBeTruthy();
+  // Said in the list by Save and beside the goal's field, which comes first.
   expect(screen.getAllByText(name)).toHaveLength(2);
   await user.type(screen.getByLabelText('What do you want to achieve?'), 'Walk');
   expect(screen.queryByText(name)).toBeNull();
+  expect(screen.getByText(tick)).toBeTruthy();
+  // Its target put right too, Save opens the action on the number, and putting it right takes the line away.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
+  await user.type(screen.getByLabelText('Target number'), '30');
+  await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  expect(await screen.findByText('Up to 1,000,000')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('One tick counts as')));
+  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2' } });
+  await waitFor(() => expect(screen.queryByText('Up to 1,000,000')).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Save this action' }));
+  expect(screen.queryByText(tick)).toBeNull();
 });
 
 it('a goal with no action says so, and an action with a name takes that away', async () => {

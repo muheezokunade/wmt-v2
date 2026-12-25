@@ -32,7 +32,7 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
     await page.evaluate((t) => { document.documentElement.style.fontSize = `${t}%`; }, text);
     await page.getByRole('button', { name: 'Save goal' }).click();
     await expect(page.locator('[data-save-bar] li')).toHaveCount(3);
-    await page.getByLabel('Action', { exact: true }).focus();
+    await page.locator('#goal-add-action').focus(); // GOAL-TIME: a new goal has no action until one is added
     const under = () => page.evaluate(() => {
       const el = document.activeElement; const bar = document.querySelector('[data-save-bar]')!;
       if (!el || el === document.body || bar.contains(el)) return null;

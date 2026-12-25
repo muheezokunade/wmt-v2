@@ -32,8 +32,9 @@ div.row { cursor: default; }
 .more { display: grid; gap: 14px; margin-top: 14px; }
 .field { display: block; }
 .saveRow { margin-top: 8px; }
-.amount { display: grid; grid-template-columns: 96px 1fr; align-items: center; column-gap: 10px; }
-.amountInput { width: 96px; text-align: center; }
+/* BIG-NUMBERS: 1,000,000 shows whole, at any text size (ch grows with the text). */
+.amount { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+.amountInput { width: calc(9ch + 32px); min-width: 96px; text-align: center; }
 .amountUnit { grid-column: 2; grid-row: 1; color: var(--ink-muted); font-size: 0.9375rem; }
 .amount > div { grid-column: 1 / -1; grid-row: 2; }
 .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }

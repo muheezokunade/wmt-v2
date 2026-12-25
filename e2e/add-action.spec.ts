@@ -21,14 +21,16 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText(/You can still add an action\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Add (an|another) action$/ }).click();
-    // UX Auditor (22 Dec): with the form open, a refused name is said on screen, by the button, and its field is marked.
-    await page.getByRole('button', { name: 'Add the action' }).click();
+    // GOAL-TIME: the action has its own page; a missing name is said beside its field, which is marked.
+    await expect(page.getByRole('heading', { name: 'Add an action' })).toBeVisible();
+    await page.getByRole('button', { name: 'Add this action' }).click();
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await expect(page.getByPlaceholder(/Read 2 pages/)).toHaveAttribute('aria-invalid', 'true');
     await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/add-action-refused-${look}.png` });
     await page.getByPlaceholder(/Read 2 pages/).fill('Evening dhikr');
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Add this action' }).click();
+    await expect(page.getByText('Added to your goal.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add the action' })).toBeEnabled();
     await expect(page.getByText(/^Your new action counts from/)).toBeVisible();
     await checkScreen(page, testInfo, seen, `add-action-${look}`, 'Edit goal');
