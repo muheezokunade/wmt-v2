@@ -768,7 +768,7 @@ export function Component() {
         {(!family.data || dayOneTomorrow || practise) && (
           <ul className={s.nextList}>
             {!family.data && <li><b>{practise ? 'Before your first day:' : 'Within 24 hours:'}</b> we match you with a family.</li>}
-            {practise ? <li><b>{practise}:</b> your first day. Until then, practise: nothing is counted.</li>
+            {practise ? <li><b>{practise}:</b> your first day. Until then, practise: nothing counts against you.</li>
               : dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}

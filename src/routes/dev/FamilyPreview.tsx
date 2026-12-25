@@ -73,7 +73,8 @@ export function FamilyPreview() {
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
-        <SpaceContext.Provider value={SPACE}>
+        {/* NEWCOMERS: ?member, the page as a member sees it (no "See all families"). */}
+        <SpaceContext.Provider value={new URLSearchParams(window.location.search).has('member') ? { ...SPACE, role: 'member' as const } : SPACE}>
           {window.location.pathname.endsWith('/admin') ? <DevAdminFrame><Outlet /></DevAdminFrame> : (
             <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
               <Outlet />

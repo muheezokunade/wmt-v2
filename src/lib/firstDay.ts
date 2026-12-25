@@ -13,4 +13,4 @@ export function laterFirstDay(firstDay: string | null | undefined, today: string
   return new Date(`${firstDay}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
-export const practiseLine = (day: string) => `Your first day is ${day}. Until then, practise: nothing is counted.`;
+export const practiseLine = (day: string) => `Your first day is ${day}. Until then, practise: nothing counts against you.`;

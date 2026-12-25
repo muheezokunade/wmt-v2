@@ -142,5 +142,5 @@ test('public audit: named belts, accessible terms, contact options and Join pric
   await expect(page.getByRole('link', { name: 'Email info@wemovetomorrow.com' })).toHaveAttribute('href', 'mailto:info@wemovetomorrow.com');
   await page.goto('/join/2027');
   await expect(page.getByText(/10 days free, then ₦5,000 a month/)).toBeVisible();
-  await expect(page.getByText(/Next you’ll choose what to work on/)).toBeVisible();
+  await expect(page.getByText(/Miss a day and you record a 5-minute voice note and give ₦5,000 to charity/)).toBeVisible(); // NEWCOMERS
 });

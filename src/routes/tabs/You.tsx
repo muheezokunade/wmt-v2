@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { laterFirstDay } from '../../lib/firstDay';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { useAdminWho } from '../../app/adminWho';
@@ -260,7 +261,7 @@ function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | 
       <div className={s.weekHead}>
         <h2>LAST 7 DAYS</h2>
         {/* DAY-ONE: the welcome saves the goals before the rules, and nothing starts until those are accepted. */}
-        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0 })}</span>}
+        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0, later: laterFirstDay(day.first_day, day.day) })}</span>}
       </div>
       {notLoaded(days) && <LoadError what="your last 7 days" reads={[days]} />}
       {day?.day && !notLoaded(days) && (

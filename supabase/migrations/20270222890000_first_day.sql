@@ -20,12 +20,13 @@ create table private.season_first_days (
   space_id uuid not null references public.spaces (id) on delete cascade,
   season text not null check (season ~ '^20[0-9]{2}$'),
   first_day date not null,
+  signups_from date not null,   -- sign-ups from this day on (their join day, on their clock) take first_day
   primary key (space_id, season)
 );
 alter table private.season_first_days enable row level security;
 revoke all on private.season_first_days from public, anon, authenticated;
-insert into private.season_first_days (space_id, season, first_day)
-select id, '2027', date '2027-01-01' from public.spaces where slug = 'wmt';
+insert into private.season_first_days (space_id, season, first_day, signups_from)
+select id, '2027', date '2027-01-01', date '2026-12-26' from public.spaces where slug = 'wmt';
 
 -- The season's first day each sign-up joined under. Null: no such day, as before.
 alter table private.rules_first add column counts_from date;
@@ -130,7 +131,8 @@ $o$    insert into private.rules_first (space_id, user_id, since)
 $n$    insert into private.rules_first (space_id, user_id, since, counts_from)
     values (p_space, p_user, private.member_date(p_space, p_user),
             (select max(f.first_day) from private.season_first_days f join public.space_settings ss on ss.space_id = f.space_id
-              where f.space_id = p_space and f.season = any (ss.open_seasons)))   -- NEWCOMERS$n$);
+              where f.space_id = p_space and f.season = any (ss.open_seasons)
+                and private.member_date(p_space, p_user) >= f.signups_from))   -- NEWCOMERS$n$);
 
 -- The actions show while practising: only the rules hide them.
 select pg_temp.patch('private.tasks_on(uuid,uuid,date)'::regprocedure,
@@ -145,6 +147,11 @@ select pg_temp.patch('public.my_day(uuid)'::regprocedure,
 $o$    'rules_first', not private.counts_on(p_space, v_user, v_day + 1),$o$,
 $n$    'rules_first', not private.shows_on(p_space, v_user, v_day + 1),
     'first_day', private.first_counted_day(p_space, v_user),   -- NEWCOMERS$n$);
+
+-- The week on Today counts only days that counted: a practice day (no_tasks) isn't "1 of 3 on track".
+select pg_temp.patch('public.my_day(uuid)'::regprocedure,
+$o$                                       'closed', count(*))$o$,
+$n$                                       'closed', count(*) filter (where r.status <> 'no_tasks'))   -- NEWCOMERS$n$);
 
 -- "Quiet" counts from their first counted day.
 select pg_temp.patch('private.quiet_days(uuid,uuid)'::regprocedure,
@@ -173,6 +180,17 @@ $n$    -- NEWCOMERS: "Save and finish later" and never back.
         from private.rules_first r
        where r.space_id = m.space_id and r.user_id = m.user_id and r.first_day is null
          and v_local::date - r.since in (1, 4)
+         and not exists (select 1 from public.onboarding o where o.space_id = m.space_id and o.user_id = m.user_id and o.from_old_app);
+    end if;
+
+    -- NEWCOMERS: the evening before the season's first day, once: their practice ends.
+    if v_local::time >= time '19:00' and v_local::time < time '21:00' then
+      perform private.queue_notification(m.space_id, m.user_id, 'system', 'Tomorrow counts',
+        'Your first day is tomorrow, ' || to_char(v_local::date + 1, 'FMDay FMDD FMMonth') || '. It counts from Fajr.',
+        '/today', 'firstday:' || (v_local::date + 1))
+        from private.rules_first r
+       where r.space_id = m.space_id and r.user_id = m.user_id and r.first_day is not null
+         and r.counts_from = v_local::date + 1 and r.first_day <= r.counts_from
          and not exists (select 1 from public.onboarding o where o.space_id = m.space_id and o.user_id = m.user_id and o.from_old_app);
     end if;
 
@@ -209,7 +227,12 @@ begin
     from private.season_first_days f
     join public.space_settings ss on ss.space_id = f.space_id and f.season = any (ss.open_seasons)
    where r.space_id = f.space_id and r.counts_from is null
-     and (r.first_day is null or r.first_day > private.member_date(r.space_id, r.user_id))
+     -- Signed up from the season's sign-up day on (Saturday 26 December): anyone earlier is already counting with their
+     -- family and buddy, and goes on exactly as before.
+     and r.since >= f.signups_from
+     -- No day of theirs has closed from their Day 1 on: the update may land just after midnight, when Day 1 is today.
+     and not exists (select 1 from public.day_results d
+                      where d.space_id = r.space_id and d.user_id = r.user_id and d.day >= coalesce(r.first_day, 'infinity'::date))
      and f.first_day > private.member_date(r.space_id, r.user_id)
      and not exists (select 1 from public.onboarding o where o.space_id = r.space_id and o.user_id = r.user_id and o.from_old_app);
   get diagnostics v_n = row_count;

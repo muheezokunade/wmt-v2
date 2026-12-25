@@ -390,7 +390,7 @@ export function Component() {
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   const practise = data.first_day && data.first_day > nextDay.toISOString().slice(0, 10)
     ? new Date(`${data.first_day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : null;
-  const practiseLine = (on: string) => `Your first day is ${on}. Until then, practise: nothing is counted.`;
+  const practiseLine = (on: string) => `Your first day is ${on}. Until then, practise: nothing counts against you.`;
   const preview =
     total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))

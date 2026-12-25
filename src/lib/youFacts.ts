@@ -74,9 +74,11 @@ export function lastSevenDays(day: string, results: Array<{ day: string; status:
  * "6 of 6 days on track": out of the days that counted, not out of 7. With none yet, what is true instead.
  * `fresh`: no day has ever counted for this member; `starts`: the goals are set, and `today` has actions.
  */
-export function lastSevenLine(results: Array<{ day: string; status: string }>, day: string, member: { fresh: boolean; starts: boolean; today: boolean }): string {
+export function lastSevenLine(results: Array<{ day: string; status: string }>, day: string, member: { fresh: boolean; starts: boolean; today: boolean; later?: string | null }): string {
   const before = results.filter((r) => r.day < day && counted(r.status));
   if (before.length) return `${before.filter((r) => r.status !== 'missed').length} of ${before.length} ${before.length === 1 ? 'day' : 'days'} on track`;
+  // NEWCOMERS: practising until the season's first day ("Friday 1 January").
+  if (member.later) return `Your first day is ${member.later}`;
   if (!member.fresh) return 'No days counted';
   if (member.today) return 'Your first day is today';
   return member.starts ? 'Your first day is tomorrow' : 'No days yet';
