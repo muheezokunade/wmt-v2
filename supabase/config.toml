@@ -247,11 +247,11 @@ otp_expiry = 600  # F-12: "It works for 10 minutes" (07 C20)
 # Uncomment to customize email template
 # F-12: the sign-in code emails (hosted projects get them from supabase/auth.json via CI).
 [auth.email.template.magic_link]
-subject = "Your WMT sign-in code"
+subject = "{{ .Token }} is your WMT sign-in code"
 content_path = "./supabase/templates/sign-in-code.html"
 
 [auth.email.template.confirmation]
-subject = "Your WMT sign-in code"
+subject = "{{ .Token }} is your WMT sign-in code"
 content_path = "./supabase/templates/confirm-sign-up.html"
 
 # [auth.email.template.invite]
