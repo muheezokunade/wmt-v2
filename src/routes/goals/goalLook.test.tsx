@@ -53,7 +53,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     size('clientWidth', () => width);
     size('scrollHeight', () => (width ? 118 : 2692)); // with no width, every word is a line of its own
     open('/goals/goal-1/edit');
-    const title = await screen.findByLabelText('Your goal');
+    const title = await screen.findByLabelText('What do you want to achieve?');
     await waitFor(() => expect(title.style.height).toBe('118px'));
     width = 0;
     fireEvent(window, new Event('resize'));
@@ -82,13 +82,19 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
 
   it('GOAL-LOOK: the sections are labelled, with their help lines', async () => {
     open('/goals/new');
-    for (const label of ['Pillar', 'Your goal', 'Why it matters', 'Target this month', 'Daily actions']) {
+    // GOAL-TIME (c449): the goal, Part of life, two rows that open sheets, then the actions.
+    for (const label of ['What do you want to achieve?', 'Part of life', 'Why it matters (optional)', 'Target this month', 'What will you do for it?']) {
       expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
+    expect(screen.getByText('Add your reason')).toBeTruthy();
+    expect(screen.getByText('Set a number to aim for')).toBeTruthy();
+    expect(screen.getByText('You tick these on Today.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Target this month/ }));
     expect(screen.getByLabelText('What are you counting?')).toBeTruthy(); // M-34: the unit is a field of its own
     expect(screen.getByText('e.g. 150 prayers on time, 12 lessons, 30 days')).toBeTruthy();
-    expect(screen.getByText('Small things you can show up for. You tick them on Today, and they decide whether the day counts.')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Why it matters/ }));
+    expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
   });
@@ -96,7 +102,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
   it('GOAL-LOOK: the pillar is still one radio group of four', async () => {
     const user = userEvent.setup();
     open('/goals/new');
-    const group = await screen.findByRole('radiogroup', { name: 'Pillar' });
+    const group = await screen.findByRole('radiogroup', { name: 'Part of life' });
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Faith', 'Health', 'Learning', 'Work']);
     await user.click(within(group).getByRole('radio', { name: 'Work' }));
     expect(within(group).getByRole('radio', { name: 'Work' }).getAttribute('aria-checked')).toBe('true');
@@ -106,7 +112,8 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
   it('GOAL-LOOK: − and + change the target, which can also be typed, and never goes below 0', async () => {
     const user = userEvent.setup();
     open('/goals/goal-1/edit');
-    const number = (await screen.findByLabelText('Target number')) as HTMLInputElement;
+    await user.click(await screen.findByRole('button', { name: /^Target this month150 prayers on time/ }));
+    const number = screen.getByLabelText('Target number') as HTMLInputElement;
     expect(number.value).toBe('150');
     await user.click(screen.getByRole('button', { name: 'Raise the target' }));
     expect(number.value).toBe('151');
@@ -116,9 +123,13 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     await user.clear(number);
     expect(number.value).toBe('');
     expect(screen.getByRole('button', { name: 'Lower the target' }).hasAttribute('disabled')).toBe(true);
+    // An empty target can't be Done; Cancel changes nothing.
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }).hasAttribute('disabled')).toBe(true);
     await user.type(number, '30');
     expect(number.value).toBe('30');
     expect((screen.getByLabelText('What are you counting?') as HTMLInputElement).value).toBe('prayers on time');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: /^Target this month30 prayers on time/ })).toBeTruthy();
   });
 
   it('GOAL-LOOK: MUST is a pill on its action, and removing every action shows the empty state', async () => {
@@ -127,7 +138,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(await screen.findByText('Big goals begin with small actions.').catch(() => null)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(screen.getByText('Big goals begin with small actions.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    await user.click(screen.getByRole('button', { name: /^Add (an|another) action$/ }));
     expect(screen.getByLabelText('Action')).toBeTruthy();
   });
 

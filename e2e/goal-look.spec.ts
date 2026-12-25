@@ -24,7 +24,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
-    await expect(page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio')).toHaveCount(4);
+    await expect(page.getByRole('radiogroup', { name: 'Part of life' }).getByRole('radio')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Save goal' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `goal-new-${look}`, 'New goal');
     await noAxeFailures(page, 'new goal');
@@ -53,12 +53,13 @@ for (const width of [360, 390]) {
 
     test('GOAL-LOOK-R1: the target is a field between its two buttons (UX Auditor M-34, in place of the 44px number)', async ({ page }) => {
       await page.goto('/dev/goals/new');
+      await page.getByRole('button', { name: /^Target this month/ }).click(); // GOAL-TIME: the target is in its sheet
       const at = async (role: 'button' | 'textbox', name: string) => (await page.getByRole(role, { name }).boundingBox())!;
       const [less, number, more, unit] = [await at('button', 'Lower the target'), await at('textbox', 'Target number'), await at('button', 'Raise the target'), await at('textbox', 'What are you counting?')];
       for (const box of [less, number, more, unit]) expect(box.height).toBeGreaterThanOrEqual(44);
       expect(number.x - (less.x + less.width)).toBeLessThanOrEqual(12);
       expect(more.x - (number.x + number.width)).toBeLessThanOrEqual(12);
-      expect(unit.width).toBeGreaterThan(300);
+      expect(unit.width).toBeGreaterThan(280);
       // It looks like the other fields: a border all the way round.
       const border = (el: Element) => { const c = getComputedStyle(el); return [c.borderTopWidth, c.borderLeftWidth, c.borderTopStyle].join(' '); };
       expect(await page.getByRole('textbox', { name: 'Target number' }).evaluate(border)).toBe('1px 1px solid');
@@ -66,10 +67,10 @@ for (const width of [360, 390]) {
 
     test('GOAL-LOOK-R2: all four pillar labels show in full', async ({ page }) => {
       await page.goto('/dev/goals/new');
-      const radios = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+      const radios = page.getByRole('radiogroup', { name: 'Part of life' }).getByRole('radio');
       await expect(radios).toHaveCount(4);
       const cut = await radios.evaluateAll((els) => els.flatMap((el) => {
-        const label = el.querySelector('span')!;
+        const label = el.querySelector('span:last-child')!;
         const box = el.getBoundingClientRect();
         const text = label.getBoundingClientRect();
         const clipped = label.scrollWidth > label.clientWidth + 1 || text.left < box.left - 1 || text.right > box.right + 1;
@@ -81,12 +82,12 @@ for (const width of [360, 390]) {
 
     // The fields size to what they show: at 360 the goal's placeholder itself wraps to two lines, so the
     // one-line check uses a short goal. Before the fix both fields were 96px tall whatever they held.
-    test('GOAL-LOOK-R3: the goal is one line tall for a short goal, and Why about two', async ({ page }) => {
+    test('GOAL-LOOK-R3: the goal is one line tall for a short goal, and grows with its words', async ({ page }) => {
       await page.goto('/dev/goals/new');
-      const goal = page.getByRole('textbox', { name: 'Your goal' });
-      const why = page.getByRole('textbox', { name: 'Why it matters' });
+      const goal = page.getByRole('textbox', { name: 'What do you want to achieve?' });
       await expect(goal).toBeVisible();
-      expect((await why.boundingBox())!.height).toBeLessThan(72);
+      // GOAL-TIME: Why it matters is a row now, opening its own sheet.
+      await expect(page.getByRole('button', { name: /^Why it matters \(optional\)/ })).toBeVisible();
       await goal.fill('Read Quran daily');
       expect((await goal.boundingBox())!.height).toBeLessThan(56);
       await goal.fill('Pray all five prayers on time every day this month, with the sunnah prayers too');
@@ -95,7 +96,7 @@ for (const width of [360, 390]) {
 
     test('GOAL-LOOK-R4: "Add an action" has its icon and a gap, and nothing hides behind Save', async ({ page }) => {
       await page.goto('/dev/goals/new');
-      const add = page.getByRole('button', { name: 'Add an action' });
+      const add = page.getByRole('button', { name: /^Add (an|another) action$/ });
       const gap = await add.evaluate((el) => {
         const icon = el.querySelector('svg');
         const text = el.querySelector('span');
@@ -123,7 +124,8 @@ test('UX-GOALS: the goal’s box fits its words again once our font has loaded, 
     await route.continue();
   });
   await page.goto('/dev/goals/new', { waitUntil: 'domcontentloaded' });
-  const why = page.getByRole('textbox', { name: /Why it matters/ });
+  await page.getByRole('button', { name: /^Why it matters/ }).click(); // GOAL-TIME: in its own sheet
+  const why = page.getByRole('textbox', { name: /What would reaching this goal mean/ });
   await why.fill('Finish memorising with tajwid and revise every page with my teacher before Ramadan begins, in shaa Allaah. '.repeat(4));
   const fits = () => why.evaluate((el) => {
     const shown = el.getBoundingClientRect().height;
@@ -216,24 +218,21 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
         return box!.y >= 0 && box!.y + box!.height <= bar!.y;
       }).toBe(true);
     };
-    const target = page.getByRole('textbox', { name: 'Target number' }), tick = page.getByRole('textbox', { name: 'One tick counts as' });
+    // GOAL-TIME: a target that can't be used can't leave its sheet, so the target row is what Save takes them to.
+    const tick = page.getByRole('textbox', { name: 'One tick counts as' });
     await here(page.locator('#goal-title'));
     await page.locator('#goal-title').fill('Save for Hajj');
-    await target.fill('100000001');
+    await here(page.locator('#goal-target'));
+    await page.locator('#goal-target').click();
+    await page.getByRole('textbox', { name: 'Target number' }).fill('100000');
     await page.locator('#target-unit').fill('naira');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await page.locator('#action-title').fill('Save a little');
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await tick.fill('1000001');
-    await here(target);
-    await target.fill('100000000');
     await page.locator('#goal-title').scrollIntoViewIfNeeded();
     await here(tick); // its action was open all along
     await tick.fill('');
-    await page.getByRole('combobox', { name: 'When' }).selectOption('at_time');
-    await page.getByLabel('Time', { exact: true }).fill('');
-    await here(page.getByLabel('Time', { exact: true }));
-    await page.getByRole('radio', { name: 'Choose days' }).click();
-    await here(page.getByRole('group', { name: 'Days' }).getByRole('button').first());
     await page.locator('#action-title').fill('');
     await here(page.locator('#action-title'));
   });

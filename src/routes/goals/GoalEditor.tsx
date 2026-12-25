@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, HoldButton, Sheet, SubHeader, LoadError } from '../../components/ui';
+import { Button, HoldButton, Sheet, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -49,13 +49,6 @@ import { usePrayerPlace } from '../../lib/prayerLocation';
 import { useMustRule } from '../../lib/today';
 import { cleanTarget, setActionTarget } from '../../lib/actionTarget';
 import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionRequests';
-
-/** "What's this?" on each field, in plain words (Dec-35). */
-const HELP = {
-  target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
-  must: 'An action you can\'t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
-  amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
-};
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
 
@@ -124,6 +117,8 @@ export function Component() {
   // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
   const [wrong, setWrong] = useState<{ field: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // GOAL-TIME: the goal's Why and Target sheets.
+  const [sheet, setSheet] = useState<'why' | 'target' | null>(null);
   // GOAL-TIME: today's prayer times beside "After Fajr" and the rest, when they're known; and the group's MUST rule.
   const place = usePrayerPlace(profile, auth.user?.id ?? null);
   const prayerTimes = usePrayerTimes(place, new Intl.DateTimeFormat('en-CA', { timeZone: profile?.time_zone ?? 'Africa/Lagos' }).format(today));
@@ -332,7 +327,10 @@ export function Component() {
   const win = goalWindow(today);
   const day = starts.toDateString() === today.toDateString() ? `today, ${shortDay(starts)}` : starts.toDateString() === tomorrowOf(today).toDateString() ? `tomorrow, ${shortDay(starts)}` : `on ${shortDay(starts)}`;
   const startLine = draft.id ? `Your changes start ${day}.` : `This goal starts ${day}.`;
-  const setTarget = (value: number) => update({ target_value: Math.min(TARGET_TOP, Math.max(0, value)) });
+  // GOAL-TIME: the goal's sheets, and what's wrong with its target, said beside its row once Save has been tried.
+  const targetWrong = problems.length === 0 || locked ? null
+    : !(draft.target_value > 0) || !draft.target_unit.trim() ? 'Give it a target you can count, like 150 prayers on time.'
+      : draft.target_value > TARGET_TOP ? `Target this month: up to ${withCommas(TARGET_TOP)}.` : null;
 
   return (
     <>
@@ -388,84 +386,64 @@ export function Component() {
           </div>
         )}
         {!locked && <>
-        <span className={s.capsLabel} id="pillar-label">Pillar</span>
-        <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
+        {/* GOAL-TIME (Muheez, #830 25 Dec 16:41, 16:49): the goal, its part of life as four tiles, then rows that open sheets. */}
+        <label className={s.goalLabel} htmlFor="goal-title">What do you want to achieve?</label>
+        <GrowingText
+          id="goal-title"
+          className={s.goalInput}
+          rows={1}
+          placeholder="e.g. Pray every prayer on time"
+          value={draft.title}
+          maxLength={120}
+          aria-invalid={problems.length > 0 && draft.title.trim().length < 3 ? true : undefined}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+          onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); }}
+        />
+        {problems.length > 0 && draft.title.trim().length < 3 && <p className={s.rowProblem}>Say what you want to achieve.</p>}
+
+        <span className={s.sectionLabel} id="pillar-label">Part of life</span>
+        <div className={s.lifeTiles} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={draft.pillar === p.id}
-              className={s.pillarOption}
-              onClick={() => update({ pillar: p.id })}
-            >
-              <PillarIcon pillar={p.id} />
+            <button key={p.id} type="button" role="radio" aria-checked={draft.pillar === p.id} className={s.lifeTile} onClick={() => update({ pillar: p.id })}>
+              <span className={s.lifeIcon} aria-hidden="true"><PillarIcon pillar={p.id} /></span>
               <span>{p.label}</span>
             </button>
           ))}
         </div>
 
-        <label className={s.capsLabel} htmlFor="goal-title">Your goal</label>
-        <GrowingText
-          id="goal-title"
-          className={s.goalInput}
-          rows={1}
-          placeholder="What do you want to achieve?"
-          value={draft.title}
-          maxLength={120}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-          onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); }}
-        />
-
-        <label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>
-        <p className={s.help}>What would reaching this goal mean to you?</p>
-        <GrowingText
-          id="goal-why"
-          className={s.whyInput}
-          rows={2}
-          placeholder="This shows when you open the goal, to keep you going on the hard days."
-          value={draft.why ?? ''}
-          maxLength={500}
-          onChange={(e) => { update({ why: e.target.value }); }}
-        />
-
-        <FieldHelp label={<span className={s.capsLabel} id="target-label">Target this month</span>} help={HELP.target} />
-        <div className={s.stepper} role="group" aria-labelledby="target-label">
-          <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={draft.target_value <= 0}
-            onClick={() => setTarget(draft.target_value - 1)}>
-            <span aria-hidden="true">−</span>
+        <div className={s.goalRows}>
+          <button id="goal-why-row" type="button" className={s.goalRow} onClick={() => setSheet('why')}>
+            <span className={s.goalTile} aria-hidden="true"><HeartIcon /></span>
+            <span className={s.goalRowText}>
+              <span className={s.goalRowLabel}>Why it matters (optional)</span>
+              <span className={draft.why?.trim() ? s.goalRowValue : s.goalRowAdd}>{draft.why?.trim() || 'Add your reason'}</span>
+            </span>
+            <ChevronIcon />
           </button>
-          <NumberField
-            key={String(restored)}
-            id="target-number"
-            aria-label="Target number"
-            className={`${s.input} ${s.targetNumber}`}
-            placeholder="0"
-            top={TARGET_TOP}
-            value={draft.target_value}
-            onChange={(value) => update({ target_value: value })}
-          />
-          <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
-            onClick={() => setTarget(draft.target_value + 1)}>
-            <span aria-hidden="true">+</span>
+          <button id="goal-target" type="button" className={s.goalRow} onClick={() => setSheet('target')}
+            aria-invalid={targetWrong ? true : undefined} aria-describedby={targetWrong ? 'goal-target-problem' : undefined}>
+            <span className={s.goalTile} aria-hidden="true"><TargetIcon /></span>
+            <span className={s.goalRowText}>
+              <span className={s.goalRowLabel}>Target this month</span>
+              <span className={draft.target_value > 0 && draft.target_unit.trim() ? s.goalRowValue : s.goalRowAdd}>
+                {draft.target_value > 0 && draft.target_unit.trim() ? `${withCommas(draft.target_value)} ${draft.target_unit.trim()}` : 'Set a number to aim for'}
+              </span>
+            </span>
+            <ChevronIcon />
           </button>
-          <div className={s.targetUnit}>
-            <label className={s.label} htmlFor="target-unit">What are you counting?</label>
-            <input
-              id="target-unit"
-              className={s.input}
-              placeholder="prayers on time"
-              value={draft.target_unit}
-              maxLength={40}
-              onChange={(e) => update({ target_unit: e.target.value })}
-            />
-          </div>
+          {targetWrong && <p id="goal-target-problem" className={s.rowProblem}>{targetWrong}</p>}
         </div>
-        <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>
+        {sheet === 'why' && (
+          <WhySheet why={draft.why ?? ''} onDone={(why) => update({ why })} onClose={() => setSheet(null)} />
+        )}
+        {sheet === 'target' && (
+          <TargetSheet value={draft.target_value} unit={draft.target_unit} onDone={(target_value, target_unit) => update({ target_value, target_unit })}
+            onClose={() => setSheet(null)} />
+        )}
         </>}
 
-        <span className={s.capsLabel}>Daily actions</span>
-        <p className={s.help}>Small things you can show up for. You tick them on Today, and they decide whether the day counts.</p>
+        <h2 className={s.sectionHead}>What will you do for it?</h2>
+        <p className={s.help}>You tick these on Today.</p>
         <div className={s.actionsCard}>
           {draft.actions.length === 0 && (
             <div className={s.actionsEmpty}>
@@ -545,7 +523,7 @@ export function Component() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          <span>Add an action</span>
+          <span>{draft.actions.length ? 'Add another action' : 'Add an action'}</span>
         </button>
 
 
@@ -613,7 +591,7 @@ const named = (title: string) => title.trim().length >= 2; // as actionProblems 
 const noTime = (a: Action) => a.anchor === 'at_time' && !a.at_time;
 /** The first wrong field of a goal, and of an action, in the order they're on the page (the same rules as draftProblems). */
 const wrongGoal = (d: GoalDraft) => d.title.trim().length < 3 ? '#goal-title'
-  : !(d.target_value > 0) || d.target_value > TARGET_TOP ? '#target-number' : !d.target_unit.trim() ? '#target-unit' : null;
+  : !(d.target_value > 0) || d.target_value > TARGET_TOP || !d.target_unit.trim() ? '#goal-target' : null;
 const wrongIn = (a: Action) => !named(a.title) ? '#action-title'
   : a.schedule === 'days' && !(a.days ?? []).length ? '#action-often' : noTime(a) ? '#action-when' : !amountOk(a) ? '#action-amount' : null;
 /** After the screen has been drawn and measured. */
@@ -664,3 +642,48 @@ function CalendarIcon() {
 
 /** CHANGE-REQUEST and the goal page share one action card (GOAL-TIME). */
 export { ActionCard as ActionEditor } from './ActionCard';
+
+/** GOAL-TIME: "Why it matters", in a sheet. Cancel changes nothing. */
+function WhySheet({ why, onDone, onClose }: { why: string; onDone: (why: string) => void; onClose: () => void }) {
+  const [text, setText] = useState(why);
+  return (
+    <Sheet title="Why it matters" closeLabel="Cancel" onClose={onClose}>
+      <label className={s.label} htmlFor="goal-why">What would reaching this goal mean to you?</label>
+      <GrowingText id="goal-why" className={s.whyInput} rows={3} maxLength={500} value={text}
+        placeholder="This shows when you open the goal, to keep you going on the hard days." onChange={(e) => setText(e.target.value)} />
+      <Button block onClick={() => { onDone(text); onClose(); }}>Done</Button>
+    </Sheet>
+  );
+}
+
+/** GOAL-TIME: the target, in a sheet: − number +, what's counted, examples, Done. It closes only with a target that can be used. */
+function TargetSheet({ value, unit, onDone, onClose }: { value: number; unit: string; onDone: (value: number, unit: string) => void; onClose: () => void }) {
+  const [n, setN] = useState(value);
+  const [what, setWhat] = useState(unit);
+  const ok = n > 0 && n <= TARGET_TOP && what.trim().length > 0;
+  const step = (by: number) => setN((v) => Math.min(TARGET_TOP, Math.max(0, v + by)));
+  return (
+    <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose}>
+      <p className={s.help}>A number to aim for by the end of the month. Your days are judged on your daily actions, not on this number.</p>
+      <div className={s.targetStep}>
+        <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={n <= 0} onClick={() => step(-1)}><span aria-hidden="true">−</span></button>
+        <NumberField id="target-number" aria-label="Target number" className={`${s.input} ${s.targetNumber}`} placeholder="0" top={TARGET_TOP} value={n} onChange={setN} />
+        <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={n >= TARGET_TOP} onClick={() => step(1)}><span aria-hidden="true">+</span></button>
+      </div>
+      <label className={s.label} htmlFor="target-unit">What are you counting?</label>
+      <input id="target-unit" className={s.input} placeholder="prayers on time" value={what} maxLength={40} onChange={(e) => setWhat(e.target.value)} />
+      <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>
+      <Button block disabled={!ok} onClick={() => { onDone(n, what); onClose(); }}>Done</Button>
+    </Sheet>
+  );
+}
+
+function ChevronIcon() {
+  return <svg className={s.goalChevron} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>;
+}
+function HeartIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></svg>;
+}
+function TargetIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg>;
+}

@@ -20,7 +20,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await expect(page.getByText(/You can still add an action\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add an action' }).click();
+    await page.getByRole('button', { name: /^Add (an|another) action$/ }).click();
     // UX Auditor (22 Dec): with the form open, a refused name is said on screen, by the button, and its field is marked.
     await page.getByRole('button', { name: 'Add the action' }).click();
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });

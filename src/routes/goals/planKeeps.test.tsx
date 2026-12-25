@@ -236,8 +236,9 @@ it('Medium 7: a problem stops being red as soon as it’s put right, and the oth
   expect(await screen.findByText(tick)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2' } });
   await waitFor(() => expect(screen.queryByText(tick)).toBeNull());
-  expect(screen.getByText(name)).toBeTruthy();
-  await user.type(screen.getByLabelText('Your goal'), 'Walk');
+  // GOAL-TIME: said in the list by Save and beside the goal's field.
+  expect(screen.getAllByText(name)).toHaveLength(2);
+  await user.type(screen.getByLabelText('What do you want to achieve?'), 'Walk');
   expect(screen.queryByText(name)).toBeNull();
 });
 
@@ -260,9 +261,12 @@ it('one letter in the marked action takes away no problem that is still there, a
 it('a refusal about an action goes as soon as that action changes', async () => {
   const user = visit('/goals/new', { [FEB]: [] });
   vi.mocked(goals.saveGoal).mockRejectedValue(new goals.GoalError('already_there'));
-  await user.type(await screen.findByLabelText('Your goal'), 'Walk more');
+  await user.type(await screen.findByLabelText('What do you want to achieve?'), 'Walk more');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'days');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
   await user.type(screen.getByLabelText('Action'), 'Walk');
   await user.click(screen.getByRole('button', { name: /Add another action|Add an action/ }));
   await user.type(screen.getByLabelText('Action'), 'Walk');

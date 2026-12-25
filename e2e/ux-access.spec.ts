@@ -28,7 +28,8 @@ test('M-08: every field shows the same ring, and a sheet takes the focus', async
   only390();
   test.skip(!hasMember(), 'needs the test member');
   await signIn(page);
-  for (const [path, field] of [['/goals/new', '#goal-title'], ['/goals/new', '#goal-why'], ['/grow/money/new', 'input[type="date"]']] as const) {
+  // GOAL-TIME: Why it matters is in its own sheet now, so the goal's own field stands for the page.
+  for (const [path, field] of [['/goals/new', '#goal-title'], ['/grow/money/new', 'input[type="date"]']] as const) {
     await page.goto(path);
     await page.locator(field).focus();
     await expect(page.locator(field), `${path} ${field}`).toHaveCSS('outline-style', 'solid');

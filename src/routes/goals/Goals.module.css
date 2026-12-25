@@ -705,3 +705,36 @@ textarea.input,
 .actionsCard > .requestRow:last-child { border-bottom: 0; }
 /* M-07: "Done" is narrower than its 44px target; it stays at the edge. */
 .editorFoot > .textLink:last-child { justify-content: flex-end; }
+
+/* GOAL-TIME (Muheez, #830 25 Dec 16:23, 16:41): the New goal page as tiles and rows, 18 px corners, shades, no lines. */
+.goalLabel { display: block; margin: 4px 0 8px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
+.sectionLabel { display: block; margin: 22px 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
+.sectionHead { margin: 26px 0 2px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
+.rowProblem { margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger, #b3261e); }
+.lifeTiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lifeTile {
+  min-height: 76px; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 10px 4px; border: none; border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); color: var(--ink); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.lifeTile[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
+.lifeTile:focus-visible, .goalRow:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lifeIcon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+.goalRows { display: grid; gap: 8px; margin-top: 18px; }
+.goalRow {
+  width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border: none; border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box;
+}
+.goalRow[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--danger, #b3261e); }
+.goalTile { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+.goalRowText { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.goalRowLabel { font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); }
+.goalRowValue { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
+.goalRowAdd { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; color: var(--accent); }
+.goalChevron { flex: none; color: var(--ink-muted); }
+.targetStep { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; gap: 10px; margin: 12px 0 16px; }
+.targetStep .stepButton { width: 54px; height: 54px; border-radius: 18px; }
+.addAction, .saveButton { border-radius: 18px; min-height: 54px; }
+@media (forced-colors: active) {
+  .lifeTile, .goalRow { border: 1px solid ButtonText; }
+  .lifeTile[aria-checked='true'] { border: 3px solid Highlight; }
+}
