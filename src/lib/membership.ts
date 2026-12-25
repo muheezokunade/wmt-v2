@@ -35,6 +35,8 @@ export type PaymentRow = {
 };
 export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
+  /** NO-FEE (870000): the owner has made this membership free. She stays an ordinary member. Missing on a database without it. */
+  noFee?: boolean;
   /** They had a membership here that has ended: there's no second free trial. */
   ended?: boolean;
   /** FREE-DAYS: before their first check-in, when their free days would end if they started today. */
@@ -54,7 +56,7 @@ export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' 
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
-  const [sub, plan, card] = await Promise.all([
+  const [sub, plan, card, fee] = await Promise.all([
     db.from('subscriptions')
       // '*': under_notice only exists once its migration is on the database, and a build ahead of it must still load.
       .select('*')
@@ -66,12 +68,15 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
     // By person, like every other read here.
     db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year, customer:billing_customers!inner(user_id)')
       .eq('customer.user_id', userId).eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
+    // NO-FEE: asked of the server, not worked out from the role. A database without it answers with an error: no "No fee".
+    db.rpc('my_fee_status', { p_space: spaceId }),
   ]);
   for (const r of [sub, plan, card]) if (r.error) throw r.error;
   return {
     subscription: (sub.data as Subscription | null) ?? null,
     plan: (plan.data as Plan | null) ?? null,
     card: (card.data as Card | null) ?? null,
+    noFee: !fee.error && (fee.data as { why?: string } | null)?.why === 'no_fee',
   };
 }
 
