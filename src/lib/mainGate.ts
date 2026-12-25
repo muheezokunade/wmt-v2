@@ -1,5 +1,6 @@
 import { readFriendCode } from './friendCode';
-import { MAIN_ORIGIN, endOldApp, fromOldIcon, whereItOpens } from './mainAddress';
+import { APP_ORIGIN, MAIN_ORIGIN, endOldApp, fromOldIcon, whereItOpens } from './mainAddress';
+import { markMovedHere } from './movedHere';
 
 /**
  * MAIN-ADDRESS: runs before anything else on wemovetomorrow.com, and only there (main.tsx). 'here' shows the page as usual, 'moved' is
@@ -13,7 +14,8 @@ export function mainGate(leave: (to: string) => void = (to) => window.location.a
   if (fromOldIcon()) return 'moved';
   const to = whereItOpens(new URL(window.location.href), readFriendCode());
   if (to) {
-    window.location.replace(to);
+    // MOVED-HERE: an old address opened here, so sign-in can say WMT has moved. Not for the pages' own links below.
+    window.location.replace(to.startsWith(APP_ORIGIN + '/') ? markMovedHere(to) : to);
     return null;
   }
   // The pages' own links are to paths. One that opens elsewhere goes there straight away, before the router takes it.

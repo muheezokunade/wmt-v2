@@ -6,6 +6,7 @@ import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
 import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
+import { forgetMovedHere } from '../movedHere';
 
 /**
  * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
@@ -250,6 +251,7 @@ export function watchUser(callback: (now: SessionNow) => void): () => void {
   }, SLOW_MS);
   const { data } = supabase().auth.onAuthStateChange((_event, session) => {
     window.clearTimeout(slow);
+    if (session) forgetMovedHere();
     callback(toAuthUser(session) ?? (isSignInSaved() ? 'reconnecting' : null));
   });
   return () => {

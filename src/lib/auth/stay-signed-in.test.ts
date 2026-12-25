@@ -87,6 +87,15 @@ describe('SESS-01: who is signed in', () => {
     expect(seen).toEqual(['reconnecting', { id: 'u1', email: 'a@example.test' }]);
   });
 
+  it('MOVED-HERE: signed in, the note from the main address is not kept', () => {
+    window.sessionStorage.setItem('wmt.moved_here', '1');
+    const { tell } = watch();
+    tell('INITIAL_SESSION', null);
+    expect(window.sessionStorage.getItem('wmt.moved_here')).toBe('1');
+    tell('SIGNED_IN', session);
+    expect(window.sessionStorage.getItem('wmt.moved_here')).toBeNull();
+  });
+
   it('is signed out when nothing is saved', () => {
     const { seen, tell } = watch();
     vi.advanceTimersByTime(SLOW_MS + 1);
