@@ -56,6 +56,8 @@ let lastTap: (() => Promise<void>) | null = null;
 async function tap(page: Page, name: string | RegExp) {
   const button = page.getByRole('button', { name, exact: typeof name === 'string' });
   lastTap = () => button.click({ timeout: 10_000 });
+  // At a person's pace: she looks at the screen for a moment before tapping.
+  await page.waitForTimeout(Number(process.env.TAP_PAUSE_MS ?? 1_200));
   await button.click();
 }
 async function stuck(page: Page, info: TestInfo, want: RegExp) {
@@ -97,7 +99,9 @@ async function welcome(page: Page, info: TestInfo, n: number) {
     await tap(page, 'Continue');
     // Saturday's many Aminas: a name someone in WMT already has is refused, with a free one offered.
     const free = page.getByRole('button', { name: /^Use “/ });
-    if (await free.isVisible({ timeout: 4_000 }).catch(() => false)) {
+    for (let offer = 0; offer < 3; offer += 1) {
+      await page.waitForTimeout(3_000);
+      if (!(await free.isVisible().catch(() => false))) break;
       note(info, `Welcome 1: “Amina” is taken; she reads “${(await page.locator('#onb-name-taken').innerText()).trim()}” and taps ${(await free.innerText()).trim()}`);
       await fits(page, info, 'welcome 1, name taken');
       // Tapping it saves and moves on by itself.
@@ -164,10 +168,12 @@ test.beforeEach(async ({ context }, info) => {
     if (r.status() >= 400 || write) note(info, `HTTP ${r.status()} ${r.request().method()} ${path}`);
   });
   context.on('page', (p) => p.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); }));
+  context.on('page', (p) => p.on('framenavigated', (f) => { if (f === p.mainFrame()) note(info, `at ${new URL(f.url()).pathname}`); }));
   context.on('requestfailed', (r) => note(info, `failed ${r.method()} ${new URL(r.url()).pathname}: ${r.failure()?.errorText}`));
 });
 
 test('Saturday: a new member by email, straight through', async ({ page }, info) => {
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) note(info, `at ${new URL(f.url()).pathname}`); });
   page.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); });
   const email = address(info, 'email');
   await joinAndSignIn(page, info, email);
@@ -176,6 +182,7 @@ test('Saturday: a new member by email, straight through', async ({ page }, info)
 });
 
 test('Saturday: a new member closes the app halfway and comes back', async ({ page, context }, info) => {
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) note(info, `at ${new URL(f.url()).pathname}`); });
   page.on('console', (m) => { if (m.type() === 'error') note(info, `console: ${m.text().slice(0, 300)}`); });
   const email = address(info, 'back');
   await joinAndSignIn(page, info, email);
