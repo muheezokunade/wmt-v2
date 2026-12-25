@@ -86,6 +86,9 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     expect(joinDirect.readJoinIntent()).toBe('2027');
     // The email goes to the form through this tab's storage, never the address bar.
     expect(view.router.state.location.search).toBe('');
+    // LIFE-FIRST: what they want to change first; the email is waiting on the details step.
+    await user.click(await screen.findByRole('checkbox', { name: 'Study' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amina@example.test');
   });
 
@@ -210,10 +213,17 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
   it('"Save my place" from the app: the form starts with her email, once', async () => {
     joinDirect.keepJoinEmail('amina@example.test');
     const view = render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    // LIFE-FIRST: the details are the second step.
+    const toDetails = async () => {
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Study' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    };
+    await toDetails();
     expect((await screen.findByLabelText('Email') as HTMLInputElement).value).toBe('amina@example.test');
     expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
     view.unmount();
     render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    await toDetails();
     expect((await screen.findByLabelText('Email') as HTMLInputElement).value).toBe('');
   });
 
@@ -229,11 +239,12 @@ describe('JOIN-DIRECT: sign-in and the saved place', () => {
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
     render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    // LIFE-FIRST: what they want to change first, their details second.
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
     const openApp = screen.getByRole('link', { name: 'Open the app' });

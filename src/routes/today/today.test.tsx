@@ -55,6 +55,13 @@ function open(data: MyDay) {
   return view;
 }
 
+/** TODAY-DONE: an action that's done is folded into the done row; open it (if it's closed) to read the action. */
+function doneRow(name: RegExp) {
+  const fold = screen.queryByRole('button', { name: /^\d+ done/ });
+  if (fold?.getAttribute('aria-expanded') === 'false') act(() => { fold.click(); });
+  return screen.getByRole('checkbox', { name });
+}
+
 describe('Today helpers', () => {
   it('scores like the day engine', () => {
     expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0, mustOpen: false });
@@ -147,14 +154,21 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('2,860')).toBeTruthy();
     expect(screen.getByText('Yellow')).toBeTruthy();
     expect(screen.getByText('1 of 3 done · locks 11:00pm')).toBeTruthy();
-    // Done stays in its place, ticked.
-    expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('MUST')).toBeTruthy();
+    // TODAY-DONE: what's done folds into one row, closed; below it only what's left, in its group.
+    const fold = screen.getByRole('button', { name: /^1 done · Pray Fajr on time/ });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('checkbox', { name: /Pray Fajr on time/ })).toBeNull();
     // UI audit finding 21: grouped under headers, no time column.
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['EVENING']));
     expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual([
-      'Pray Fajr on time, 5:20am, must', "Read 2 pages of Qur'an, After Fajr", 'Walk 6,000 steps, Evening',
+      "Read 2 pages of Qur'an, After Fajr", 'Walk 6,000 steps, Evening',
     ]);
+    // Show opens it in place, ticked, with Hide.
+    await userEvent.setup().click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('MUST')).toBeTruthy();
+    expect(fold.textContent).toContain('Hide');
     // The "Close your day" row is gone: the round button has it.
     expect(screen.queryByRole('link', { name: /Three short questions/ })).toBeNull();
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
@@ -179,20 +193,35 @@ describe('Today (D-02)', () => {
     expect(within(row).getAllByRole('img').map((c) => /(^|[ _])me([ _]|$)/.test(c.className))).toEqual([false, false, false, false]);
   });
 
+  it('TODAY-DONE: everything done is one row; no group is left with nothing in it; nothing done, no row', async () => {
+    const all = day();
+    const view = open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByRole('button', { name: /^3 done · Pray Fajr on time, Read 2 pages of Qur'an and Walk 6,000 steps/ })).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+    view.unmount();
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: false })) });
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^\d+ done ·/ })).toBeNull();
+  });
+
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
     const user = userEvent.setup();
     const first = open(day());
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
-    // TODAY-BACK: it stays where it was, ticked.
-    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+    // TODAY-DONE: it folds into the done row, which says it; a screen reader hears what's left.
+    expect(screen.getByRole('button', { name: /^2 done · Pray Fajr on time and Read 2 pages/ })).toBeTruthy();
+    expect(screen.getByText("Read 2 pages of Qur'an done, 1 left")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }))); // the next one
     expect(ticks.flushTicks).toHaveBeenCalled();
     first.unmount();
 
     // A refresh: the server hasn't got the tick yet, but the queue still has it.
     open(day());
     expect(await screen.findByText('66')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^2 done/ }));
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -551,6 +580,8 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
     await user.click(row);
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    // TODAY-DONE: done, it folds away with the rest, and the ring stays.
+    await user.click(screen.getByRole('button', { name: /^2 done/ }));
     expect(screen.getByRole('checkbox', { name: /Taraweeh/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
     expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
@@ -599,6 +630,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
     const user = userEvent.setup();
     open(day());
+    await user.click(await screen.findByRole('button', { name: /^1 done/ })); // TODAY-DONE: a wrong tick is found here
     await user.click(await screen.findByRole('checkbox', { name: /Pray Fajr on time/ }));
     const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
     expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
@@ -607,6 +639,10 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     await user.click(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }));
     await user.click(await screen.findByRole('button', { name: 'Yes, uncheck it' }));
     expect(screen.getByText('0')).toBeTruthy();
+    // Back in its group with the others, the keyboard on it; the done row has gone with nothing in it.
+    expect(screen.getByText('Pray Fajr on time not done, 3 left')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^\d+ done ·/ })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Pray Fajr on time/ })));
   });
 
   it('keeps focus inside the sheet', async () => {
@@ -649,7 +685,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
-      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      expect(doneRow(/Read 2 pages/).getAttribute('aria-checked')).toBe('true');
       expect(screen.getByText('66')).toBeTruthy();
     } finally {
       vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
@@ -659,7 +695,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
   // Today went from "1 of 8 done" to "0 of 8 done" for up to a minute, although the tick was saved.
   describe('TWO-TABS: the app open twice, with one list of unsent ticks', () => {
     const listName = ['wmt', 'pending-ticks', 'v1'].join('.');
-    const ticked = () => screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked'); // TODAY-BACK: done stays in place
+    const ticked = () => doneRow(/Read 2 pages/).getAttribute('aria-checked'); // TODAY-DONE: done is in the done row
     const tickHere = async () => {
       const user = userEvent.setup();
       const view = open(day());
@@ -897,13 +933,13 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
 
   it('a brand-new member, with no closed day yet, doesn’t see it', async () => {
     withWeek(null);
-    await screen.findByText(/Pray Fajr on time/);
+    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 
   it('a member who joined mid-week doesn’t see that week', async () => {
     withWeek('2027-03-04');
-    await screen.findByText(/Pray Fajr on time/);
+    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 

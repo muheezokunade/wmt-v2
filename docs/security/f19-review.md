@@ -60,6 +60,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
 | `request_move` (MG-04) | `is_member`, and only the WMT Space (the old app's); own request only, one open at a time | self | OK |
+| `delete_my_community_post`, `delete_my_community_reply` (DELETE-MY-POST) | from the row; the caller is an active member there | the author only, the same answer as for a missing post to anyone else (an unnamed post's author is never revealed) | OK |
 | `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |

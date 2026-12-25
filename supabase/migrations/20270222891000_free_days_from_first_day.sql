@@ -115,3 +115,26 @@ begin
   return null;
 end;
 $function$;
+
+-- A practice day has no "MUST left" for the family or the buddy to see (Reviewer, #830 16:11): their own Today says
+-- "Practice day", and nothing about the day counts. Any day that doesn't count (private.counts_on) answers null.
+create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+declare
+  def text := pg_get_functiondef(p_fn);
+begin
+  if (length(def) - length(replace(def, p_old, ''))) / length(p_old) <> 1 then
+    raise exception 'NEWCOMERS: % has changed; update this migration', p_fn using errcode = 'P0001';
+  end if;
+  execute replace(def, p_old, p_new);
+end $$;
+select pg_temp.patch('private.family_must_left(uuid,uuid)'::regprocedure,
+$o$  if v_now >= private.lock_at(p_space, p_user, v_day) then
+    return null;
+  end if;$o$,
+$n$  if v_now >= private.lock_at(p_space, p_user, v_day) then
+    return null;
+  end if;
+  if not private.counts_on(p_space, p_user, v_day) then   -- NEWCOMERS: a practice day
+    return null;
+  end if;$n$);
+drop function pg_temp.patch(regprocedure, text, text);
