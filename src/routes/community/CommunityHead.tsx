@@ -5,9 +5,10 @@ import type { ReactNode } from 'react';
 import { TabletColumn } from './TabletColumn';
 import s from './CommunityHead.module.css';
 
-/** The four tabs (approved boards, 22 Dec). The kinds of post are filters under Feed, not tabs. */
+/** The tabs (approved boards, 22 Dec; Rants added after Feed, Reviewer #830 25 Dec). The other kinds of post are filters under Feed. */
 const COMMUNITY_TABS = [
   { id: 'feed', label: 'Feed' },
+  { id: 'rants', label: 'Rants' },
   { id: 'family', label: 'Family' },
   { id: 'voices', label: 'Voice notes' },
   { id: 'seasons', label: 'Seasons' },

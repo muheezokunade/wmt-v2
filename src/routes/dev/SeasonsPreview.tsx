@@ -60,7 +60,7 @@ export function SeasonsPreview() {
 export function SeasonsTabPreview() {
   const navigate = useNavigate();
   return (
-    <CommunityHead tab="seasons" onTab={(id) => navigate({ feed: '/dev/community', family: '/dev/family', voices: '/dev/community/voices', seasons: '/dev/seasons' }[id])} unread={3} initials="AM">
+    <CommunityHead tab="seasons" onTab={(id) => navigate({ feed: '/dev/community', rants: '/dev/community/rants', family: '/dev/family', voices: '/dev/community/voices', seasons: '/dev/seasons' }[id])} unread={3} initials="AM">
       <div className={f.season}><SeasonsTab spaceId={SPACE.id} userId={USER.id} /></div>
     </CommunityHead>
   );

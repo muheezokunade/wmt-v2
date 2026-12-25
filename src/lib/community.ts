@@ -29,6 +29,10 @@ export type CommunityPost = {
   /** HIDE: only whoever wrote it still gets a hidden post. */
   hidden?: boolean;
   can_hide?: boolean;
+  /** RANTS-PAGE: shares that went through, once per member. Missing before its update. */
+  share_count?: number;
+  /** RANTS-PAGE: each photo's size at upload, for its frame before it loads. Missing for older photos (they use 4:5). */
+  image_sizes?: Array<{ w: number; h: number }>;
 };
 export type CommunityReply = {
   id: string;
@@ -38,6 +42,10 @@ export type CommunityReply = {
   body: string | null;
   hidden?: boolean;
   me?: boolean;
+  /** RANTS-PAGE: when it was sent, its likes, and whether the reader liked it. Missing before its update. */
+  created_at?: string;
+  like_count?: number;
+  liked?: boolean;
 };
 export type CommunityFeed = {
   posts: CommunityPost[];

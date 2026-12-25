@@ -126,11 +126,11 @@ describe('RANT-LINKEDIN: the feed', () => {
     Promise.resolve({ data: name === 'community_feed' ? (args.p_kind === 'announcement' ? { ...feed, posts: news } : feed) : null, error: null }));
   const askedFor = (kind: string) => rpc.mock.calls.some(([n, a]) => n === 'community_feed' && (a as { p_kind: string }).p_kind === kind);
 
-  it('COMMUNITY-LOOK: four tabs, and Feed opens on All with the kinds as filters', async () => {
+  it('COMMUNITY-LOOK: the tabs (Rants after Feed, RANTS-PAGE), and Feed opens on All with the kinds as filters', async () => {
     answer();
     renderApp('/community', { spaces: [TEST_SPACE] });
     const tabs = await screen.findByRole('tablist', { name: 'Community sections' });
-    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Feed', 'Family', 'Voice notes', 'Seasons']);
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Feed', 'Rants', 'Family', 'Voice notes', 'Seasons']);
     expect(within(tabs).getByRole('tab', { name: 'Feed' }).getAttribute('aria-selected')).toBe('true');
     const kinds = within(screen.getByRole('group', { name: 'Kind of post' }));
     expect(kinds.getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Rants', "Du'a", 'Wins', 'Deeds']);
@@ -139,6 +139,17 @@ describe('RANT-LINKEDIN: the feed', () => {
     await userEvent.click(kinds.getByRole('button', { name: 'Wins' }));
     await waitFor(() => expect(askedFor('wins')).toBe(true));
     expect(screen.getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
+  });
+
+  it('RANTS-PAGE: ?tab=rant opens the Rants tab, with Let it out and only rants', async () => {
+    answer();
+    renderApp('/community?tab=rant', { spaces: [TEST_SPACE] });
+    const tabs = await screen.findByRole('tablist', { name: 'Community sections' });
+    expect(within(tabs).getByRole('tab', { name: 'Rants' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Let it out' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Record a voice rant' }).getAttribute('href')).toBe('/community/new?kind=rant&start=voice');
+    expect(screen.queryByRole('group', { name: 'Kind of post' })).toBeNull();
+    await waitFor(() => expect(askedFor('rant')).toBe(true));
   });
 
   it('COMMUNITY-LOOK: an old link to one kind still opens it, under Feed', async () => {
