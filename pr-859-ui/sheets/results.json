@@ -1,6 +1,6 @@
 {
-  "base": "https://71cd0c1d.wmt-v2.pages.dev",
-  "at": "2026-12-25T01:51:26.493Z",
+  "base": "https://70a12191.wmt-v2.pages.dev",
+  "at": "2026-12-25T07:05:20.329Z",
   "rows": [
     {
       "who": "member",
@@ -9,7 +9,6 @@
       "path": "/today",
       "problems": [],
       "held": [
-        "POST rpc/today_start",
         "POST rpc/my_overdue_items"
       ],
       "changed": [],
@@ -23,9 +22,7 @@
       "look": "dawn",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -34,7 +31,9 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "dawn"
+      "shown": "dawn",
+      "title": "Uncheck this task?",
+      "file": "member-dawn-tick-untick.png"
     },
     {
       "who": "member",
@@ -225,9 +224,7 @@
       "look": "dusk",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -236,7 +233,9 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "dusk"
+      "shown": "dusk",
+      "title": "Uncheck this task?",
+      "file": "member-dusk-tick-untick.png"
     },
     {
       "who": "member",
@@ -427,9 +426,7 @@
       "look": "plain",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -438,7 +435,9 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "plain"
+      "shown": "plain",
+      "title": "Uncheck this task?",
+      "file": "member-plain-tick-untick.png"
     },
     {
       "who": "member",
