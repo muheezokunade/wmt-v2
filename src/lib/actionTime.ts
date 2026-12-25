@@ -75,7 +75,11 @@ export function savePlaceCard(userId: string): PlaceState {
  */
 export async function setActionExcused(taskId: string, on: boolean): Promise<'today' | 'tomorrow'> {
   const { data, error } = await supabase().rpc('set_action_excused', { p_task: taskId, p_on: on });
-  if (error) throw new ActionTimeError(error.code === 'P0002' ? 'This action has changed. Pull to refresh.' : "Couldn't save. Try again.");
+  if (error) {
+    throw new ActionTimeError(error.message?.includes('excused_ends_today')
+      ? 'This action ends today, and today has closed, so there is no day left to change.'
+      : error.code === 'P0002' ? 'This action has changed. Pull to refresh.' : "Couldn't save. Try again.");
+  }
   // It returns the first day it counts: tomorrow once today has closed (after the lock, before midnight).
   const today = new Date().toLocaleDateString('en-CA');
   return typeof data === 'string' && data > today ? 'tomorrow' : 'today';

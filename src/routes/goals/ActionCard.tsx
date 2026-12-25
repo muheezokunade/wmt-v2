@@ -85,8 +85,8 @@ export function ActionCard({
       const from = (await onSaveExcused(on)) === 'tomorrow' ? 'tomorrow' : 'today';
       setExcusedFrom(from);
       setExcusedSaid(on ? `Saved. From ${from}, your excused days set it aside.` : `Saved. From ${from}, it counts on your excused days too.`);
-    } catch {
-      setExcusedSaid("That didn't save. Try again.");
+    } catch (err) {
+      setExcusedSaid(err instanceof Error && err.message.startsWith('This action ends today') ? err.message : "That didn't save. Try again.");
     }
     setExcusedBusy(false);
   }

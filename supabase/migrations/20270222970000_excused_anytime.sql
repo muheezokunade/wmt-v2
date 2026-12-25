@@ -122,7 +122,9 @@ begin
                       and not private.slept_off_open(v_task.space_id, v_user, v_today, private.rules_now())
                  then v_today + 1 else v_today end;
   if v_task.effective_to is not null and v_task.effective_to < v_from then
-    raise exception 'not found' using errcode = 'P0002';   -- it ends with the day that has closed
+    -- Its last day has closed (e.g. 31 December after the lock): there's no day left to change. Said as such, as a
+    -- refresh can't help (Reviewer, 21:41).
+    raise exception 'excused_ends_today' using errcode = 'P0001';
   end if;
   if private.excused_mark(v_task.series_id, v_task.excused, v_from) = p_on then
     return v_from;  -- already so: nothing to write

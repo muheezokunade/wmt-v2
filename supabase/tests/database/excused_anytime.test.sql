@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(30);
+select plan(31);
 
 -- Her Lagos clock: Thursday 24 December 2026, mid-morning, inside her excused days (20 to 27 December).
 select set_config('wmt.test_now', '2026-12-24 10:00+01', true);
@@ -131,6 +131,13 @@ select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c2', true
 reset role;
 select is(coalesce(pg_temp.aside('97e00000-0000-4000-8000-0000000000c2', '2026-12-26'), '-') || ',' || pg_temp.aside('97e00000-0000-4000-8000-0000000000c2', '2026-12-27'),
   '-,excused', 'EXC-ANY-28: the closed 26th stays as it was counted (off); the 27th is set aside');
+
+-- 5d. On its last day after the lock there is no day left: said as such, not as "changed".
+update public.tasks set effective_to = '2026-12-26' where id = '97e00000-0000-4000-8000-0000000000c5';
+select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
+select throws_ok($$ select public.set_action_excused('97e00000-0000-4000-8000-0000000000c5', false) $$, 'P0001', 'excused_ends_today',
+  'EXC-ANY-31: on its last day after the lock, it says the action ends today');
+reset role;
 
 -- 6. Only a sister, only her own, only signed in.
 select pg_temp.act('97e00000-0000-4000-8000-0000000000e2');

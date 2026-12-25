@@ -36,6 +36,13 @@ describe('EXCUSED-ANYTIME', () => {
     expect(await screen.findByText("That didn't save. Try again.")).toBeTruthy();
   });
 
+  it('on its last day after the lock, it says the action ends today', async () => {
+    render(<ActionCard action={ACTION} locked sister onChange={() => undefined} onDone={() => undefined}
+      onSaveExcused={vi.fn().mockRejectedValue(new Error('This action ends today, and today has closed, so there is no day left to change.'))} />);
+    fireEvent.click(screen.getByRole('switch', { name: /^Skip on excused days/ }));
+    expect(await screen.findByText('This action ends today, and today has closed, so there is no day left to change.')).toBeTruthy();
+  });
+
   it('a brother never sees it', () => {
     render(<ActionCard action={ACTION} locked onChange={() => undefined} onDone={() => undefined} onSaveExcused={vi.fn()} />);
     expect(screen.queryByRole('switch', { name: /^Skip on excused days/ })).toBeNull();
