@@ -18,9 +18,10 @@ The app shows no ayah text of its own beside it, only the source's text, as the 
 
 1. **Ask:** Qur'an › Circle or Memorise › **"Recite to someone"**.
    - She chooses who listens: **her buddy**, or **a checker in her circle**. Only people she already shares a family or circle with are offered.
+   - **Brothers recite to brothers, and sisters to sisters.** The database refuses any other pair, not only the list of choices (Reviewer, 25 Dec). Buddies already match; a circle's checker may not, so the send function compares the two members' recorded gender and refuses with `not_allowed` if they differ or either is missing. The proof checks a brother sending to a sister checker, and the reverse.
    - She chooses the portion from the source's surah and ayah list, never typed by hand (for example "Al-Mulk 1 to 10").
    - Then she records, up to 10 minutes. Before sending, she can listen back and record again.
-2. **The listener** gets one in-app notice: "Aisha recited Al-Mulk 1 to 10 to you".
+2. **The listener** gets one notice, worded for a locked screen: **"Aisha sent you a recitation"**. The surah and ayaat show only inside the app, never in the notice's title or body or in a push or email.
    - It opens a page with the player and the portion's text from the source, to follow along.
    - She answers in one or both ways:
      - a short voice note back, up to 2 minutes;
@@ -48,6 +49,7 @@ The app shows no ayah text of its own beside it, only the source's text, as the 
 ## How long, and how it's deleted
 
 - **30 days after it's sent, heard or not:** the recording and the voice answer are deleted, through `retention_until` and the file cleaner. The circle's rating and written feedback stay, as now: they're text, and her own record.
+  - The line that stays says so, for both of them: **"Recording removed after 30 days"**, so nobody thinks it was lost. A recording she deleted herself says "Recording deleted".
 - **The member** can delete her recitation at any time ("Delete my recitation"), even after it's been heard. The listener's access ends at once.
 - **The listener** can delete their own answer.
 - **Starring is off for these.** A recitation is for listening and answering, not a library.
@@ -60,6 +62,6 @@ There's no score from a machine, no ranking, no streaks, and nothing public. It 
 
 ## To agree before code
 
-1. **Muheez:** 30 days, or shorter (14)? (Mine: 30, so a busy checker isn't rushed.) And a buddy as well as circle checkers, or circles only?
-2. **The voice answer's length:** I'd allow 2 minutes.
+1. **Muheez (the Reviewer is asking):** 30 days, or shorter (14)? And a buddy as well as circle checkers? Both are built as written here unless he says otherwise.
+2. **The voice answer's length:** 2 minutes (agreed).
 3. **Pictures** at 360, 390 and 1440, Dawn and Dusk: asking, recording, the listener's page, the answer, and "Not heard".
