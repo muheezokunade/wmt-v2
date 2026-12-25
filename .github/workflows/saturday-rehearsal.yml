@@ -25,7 +25,7 @@ jobs:
   morning:
     name: Saturday morning
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +86,12 @@ jobs:
       - name: A new member, the whole way (Chromium and WebKit, 390 and 360)
         id: walk
         continue-on-error: true
-        run: npx playwright test --config rehearsal/playwright.config.ts
+        # Chromium once; WebKit five times over (Reviewer, 05:12: the manifesto fix, at least five each).
+        run: |
+          status=0
+          npx playwright test --config rehearsal/playwright.config.ts --project=chromium-390 --project=chromium-360 || status=1
+          npx playwright test --config rehearsal/playwright.config.ts --project=webkit-390 --project=webkit-360 --repeat-each=5 || status=1
+          exit $status
       - name: The busy hour (120 people over 20 minutes)
         id: busy
         if: env.BUSY == '1'

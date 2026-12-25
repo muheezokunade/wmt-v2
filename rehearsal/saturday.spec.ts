@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { codeFromEmail } from './mail';
@@ -137,7 +138,7 @@ async function welcome(page: Page, info: TestInfo, n: number) {
   note(info, `Welcome ${n} done`);
 }
 
-async function manifestoAndToday(page: Page, info: TestInfo) {
+async function manifestoAndToday(page: Page, info: TestInfo, wantFamily?: boolean) {
   await stuck(page, info, /\/welcome\/manifesto$/);
   await expect(page.getByRole('heading', { level: 1, name: 'The WMT Manifesto' })).toBeVisible();
   const read = page.getByRole('button', { name: "I've read it, Bismillah" });
@@ -146,6 +147,12 @@ async function manifestoAndToday(page: Page, info: TestInfo) {
   await fits(page, info, 'manifesto');
   await tap(page, "I've read it, Bismillah");
   await stuck(page, info, /\/(today|community\/family)$/);
+  // Where she lands is where she stays (WebKit jumped to /you/manifesto 40 ms after Today).
+  const landed = new URL(page.url()).pathname;
+  await page.waitForTimeout(2_500);
+  expect(new URL(page.url()).pathname, 'she stays where she landed').toBe(landed);
+  note(info, `landed on ${landed} and stayed`);
+  if (wantFamily !== undefined) expect(landed).toBe(wantFamily ? '/community/family' : '/today');
   if (!/\/today$/.test(page.url())) await page.goto('/today');
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
   await expect(page.locator('main h1, main h2').first()).toBeVisible({ timeout: 30_000 });
@@ -197,4 +204,29 @@ test('Saturday: a new member closes the app halfway and comes back', async ({ pa
   note(info, 'came back: still signed in, at Welcome 4');
   for (const n of [4, 5, 6]) await welcome(again, info, n);
   await manifestoAndToday(again, info);
+});
+
+/** A family of two for her, made in the local database (DB_URL), as an admin would before her first day. */
+function giveFamily(email: string) {
+  const db = process.env.DB_URL;
+  if (!db || !/@(127\.0\.0\.1|localhost):/.test(db)) throw new Error('Local database only');
+  const sql = `
+    with me as (select id from auth.users where email = '${email}'),
+         sp as (select id from public.spaces where slug = 'wmt'),
+         f as (insert into public.buddy_families (space_id, name) select sp.id, 'Rehearsal family ' || substr(md5(random()::text), 1, 6) from sp returning id, space_id)
+    insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+    select f.space_id, f.id, me.id, current_date from f, me;`;
+  execFileSync('psql', [db, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', sql]);
+}
+
+test('Saturday: a new member with a family goes to the family page, and stays', async ({ page }, info) => {
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) note(info, `at ${new URL(f.url()).pathname}`); });
+  const email = address(info, 'family');
+  await joinAndSignIn(page, info, email);
+  for (const n of [1, 2, 3, 4, 5]) await welcome(page, info, n);
+  giveFamily(email);
+  note(info, 'an admin put her in a family');
+  await page.reload();
+  await welcome(page, info, 6);
+  await manifestoAndToday(page, info, true);
 });
