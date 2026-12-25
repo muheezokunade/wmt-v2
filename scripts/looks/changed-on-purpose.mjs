@@ -307,10 +307,11 @@ AGREED.push(
       // "See what happened" on the missed day's item, and New goal's failure words.
       'offline and errors: bail-out refused', 'offline and errors: goal not saved',
       // The 10-minute recorder (TEN-MINUTES: room for Stop, a smaller timer, "Send opens at 2:00. Recording stops at 10:00."; Claude 4,
-      // #830 02:07), and the donation proof on the item page with "See what happened".
-      'voice: recording', 'voice: recorded, ready to send', 'voice: playing it back', 'voice: uploading', 'voice: upload failed',
-      'voice: microphone blocked', 'photo: donation proof chosen',
-      // On a laptop, New post's bar keeps room for the recorder, so the photo states on New post and in a post move with it.
+      // #830 02:07), and the donation proof on the item page with "See what happened". The other four voice states are the same
+      // as main again since c4-record-always (Reviewer, #830 03:26).
+      'voice: recording', 'voice: microphone blocked', 'photo: donation proof chosen',
+      // c5-tab-bar-laptop: on a laptop the bar above the tab bar stays at the bottom. The sample pages draw the phone's tab bar at
+      // every width, and on main the comment bar measured it and stood 49 px up; members' laptop menu is on the left (#830 03:06).
       ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
