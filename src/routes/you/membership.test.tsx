@@ -141,6 +141,15 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.getByText(/^Add a card: we charge ₦50 once to check it\./)).toBeTruthy();
   });
 
+  it('NO-FEE: a member the owner made free reads why, with no Pay, card, longer plan or "Ask for more time"', async () => {
+    open({ subscription: null, plan: PLAN, card: null, payments: [], noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByText('The owner has made your membership free. You do everything every member does.')).toBeTruthy();
+    expect(screen.queryByText('Owners and admins of a group have no membership fee.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pay|Add a card|Ask/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Card' })).toBeNull();
+  });
+
   it('paid up for more than a week: no Pay button', async () => {
     open(ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();

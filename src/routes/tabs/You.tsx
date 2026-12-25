@@ -14,7 +14,7 @@ import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyCertificates } from '../../lib/certificates';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useLeaveLeft } from '../../lib/grace';
-import { useMembershipNow } from '../../lib/membership';
+import { useFeeStatus, useMembershipNow } from '../../lib/membership';
 import { useMyFriends } from '../../lib/friends';
 import { useShop } from '../../lib/shop';
 import { liveXp, score, useMustRule, useMyDay, useMyLastDays, type MyDay } from '../../lib/today';
@@ -81,7 +81,9 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const zone = day.data?.time_zone ?? 'Africa/Lagos';
   const membershipNow = useMembershipNow(space.id, userId, !isAdmin);
-  const membership = membershipFact(membershipNow?.subscription, isAdmin, zone, Date.now(), Boolean(membershipNow?.noFee));
+  // NO-FEE: asked only of a member with no running membership (making it free ends it).
+  const feeStatus = useFeeStatus(space.id, userId, !isAdmin && membershipNow !== undefined && !membershipNow.subscription).data;
+  const membership = membershipFact(membershipNow?.subscription, isAdmin, zone, Date.now(), feeStatus === 'no_fee');
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
   const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);

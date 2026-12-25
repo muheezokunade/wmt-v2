@@ -197,6 +197,7 @@ export function YouPreview() {
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]));
+    if (params.has('nofee')) qc.setQueryData(['fee-status', SPACE.id, USER.id], 'no_fee');
     // NO-FEE: what the owner reads on Halimah's sheet (?nofee=on, ?nofee=paid; ?nofee alone, the ordinary sheet).
     if (params.has('nofee')) {
       const on = params.get('nofee') === 'on';

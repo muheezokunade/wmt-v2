@@ -56,7 +56,7 @@ export type MembershipNow = Omit<Membership, 'payments' | 'ended' | 'freeUntil' 
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
-  const [sub, plan, card, fee] = await Promise.all([
+  const [sub, plan, card] = await Promise.all([
     db.from('subscriptions')
       // '*': under_notice only exists once its migration is on the database, and a build ahead of it must still load.
       .select('*')
@@ -68,15 +68,12 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
     // By person, like every other read here.
     db.from('payment_methods').select('id, card_brand, last4, channel, exp_month, exp_year, customer:billing_customers!inner(user_id)')
       .eq('customer.user_id', userId).eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
-    // NO-FEE: asked of the server, not worked out from the role. A database without it answers with an error: no "No fee".
-    db.rpc('my_fee_status', { p_space: spaceId }),
   ]);
   for (const r of [sub, plan, card]) if (r.error) throw r.error;
   return {
     subscription: (sub.data as Subscription | null) ?? null,
     plan: (plan.data as Plan | null) ?? null,
     card: (card.data as Card | null) ?? null,
-    noFee: !fee.error && (fee.data as { why?: string } | null)?.why === 'no_fee',
   };
 }
 
@@ -98,9 +95,11 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   ]);
   for (const r of [payments, ended, open, failed]) if (r.error) throw r.error;
   // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
-  const [free, twice] = await Promise.all([
+  const [free, twice, fee] = await Promise.all([
     now.subscription ? null : db.rpc('my_free_days', { p_space: spaceId }),
     (payments.data?.length ?? 0) > 1 ? db.rpc('my_double_payments', { p_space: spaceId }) : null,
+    // NO-FEE: asked of the server, not worked out from the role. Without a subscription only (making it free ends it).
+    now.subscription ? null : fetchFeeStatus(spaceId),
   ]);
   return {
     ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
@@ -108,7 +107,23 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
     twice: twice && !twice.error ? (twice.data as string[] | null) ?? [] : [],
     refused: Boolean(now.card?.id && failed.data?.[0]?.payment_method_id === now.card.id),
     freeUntil: free && !free.error ? (free.data as string | null) : null,
+    noFee: fee === 'no_fee',
   };
+}
+
+/** NO-FEE (870000): why she pays no fee, if she doesn't: 'staff' (owner or admin), 'no_fee' (the owner made it free), or null.
+ * A database without it, or a read that fails, says null: the page is as it was. */
+export async function fetchFeeStatus(spaceId: string): Promise<'staff' | 'no_fee' | null> {
+  try {
+    const { data, error } = await supabase().rpc('my_fee_status', { p_space: spaceId });
+    return error ? null : ((data as { why?: 'staff' | 'no_fee' | null } | null)?.why ?? null);
+  } catch {
+    return null;
+  }
+}
+
+export function useFeeStatus(spaceId: string, userId: string | null, enabled = true) {
+  return useQuery({ queryKey: ['fee-status', spaceId, userId ?? 'none'], queryFn: () => fetchFeeStatus(spaceId), enabled: Boolean(userId) && enabled });
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
