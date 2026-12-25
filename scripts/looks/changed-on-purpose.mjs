@@ -303,6 +303,9 @@ AGREED.push(
       ...[390, 820, 1440].flatMap((width) => ['welcome-4', 'welcome-6'].map((page) => `${width} member-${page}`)),
       // The 10-minute recorder keeps room for the waveform.
       '1440 member-community-new',
+      // c4-no-membership: "There's no active WMT membership with …", and only "Use a different account" after a refusal that won't
+      // change (Muheez's yes, #830 06:12). The sign-in page differs only for someone sent on from an old address (c4-moved-here).
+      'auth-no-space',
     ], // check.mjs
     states: [
       // "See what happened" on the missed day's item, and New goal's failure words.
