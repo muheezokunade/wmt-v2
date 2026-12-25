@@ -1,10 +1,10 @@
--- 20270222710000 LEADERBOARD (the changed design, 24 Dec): today names nobody; closed days in bands by name; nobody with no result
+-- 20270222850000 LEADERBOARD (the changed design, 24 Dec): today names nobody; closed days in bands by name; nobody with no result
 -- and nobody on a full pause is returned. Made-up people.
 -- Now is Wed 23 Dec 2026, 5pm UTC: 6pm in Lagos, noon in Toronto.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(30);
+select plan(32);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('71000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 set local session_replication_role = replica; -- the rows as they'd stand; their own rules are tested elsewhere
@@ -184,5 +184,43 @@ insert into got values ('twenty', public.leaderboard(pg_temp.u(101)));
 reset role;
 select is((select jsonb_array_length(board -> 'dots') from got where what = 'twenty'), 21, 'BOARD-28: from 20 counted, a dot for each, and the 12 new ones at 0%');
 select ok((select board::text !~ 'name|Extra|71000000' from got where what = 'twenty'), 'BOARD-29: the dots are numbers only');
+-- OWNER-ONLY (800000): an admin and the owner read here exactly what a member reads. The rest of what they may read (money,
+-- emails, numbers, free days) is the owner's or nobody's, and none of it comes through this list.
+set local session_replication_role = replica;
+update public.memberships set role = 'admin' where space_id = pg_temp.u(101) and user_id = pg_temp.u(2);
+update public.memberships set role = 'owner' where space_id = pg_temp.u(101) and user_id = pg_temp.u(3);
+set local session_replication_role = origin;
+select pg_temp.act(pg_temp.u(14));
+insert into got values ('m day', public.leaderboard(pg_temp.u(101))), ('m month', public.leaderboard(pg_temp.u(101), 'today', 'month')),
+  ('m late', public.leaderboard(pg_temp.u(101), 'defaulters')), ('m streak', public.leaderboard(pg_temp.u(101), 'streak'));
+reset role;
+select pg_temp.act(pg_temp.u(2));
+insert into got values ('a day', public.leaderboard(pg_temp.u(101))), ('a month', public.leaderboard(pg_temp.u(101), 'today', 'month')),
+  ('a late', public.leaderboard(pg_temp.u(101), 'defaulters')), ('a streak', public.leaderboard(pg_temp.u(101), 'streak'));
+reset role;
+select pg_temp.act(pg_temp.u(3));
+insert into got values ('o day', public.leaderboard(pg_temp.u(101))), ('o month', public.leaderboard(pg_temp.u(101), 'today', 'month')),
+  ('o late', public.leaderboard(pg_temp.u(101), 'defaulters')), ('o streak', public.leaderboard(pg_temp.u(101), 'streak'));
+reset role;
+-- Everything but the reader's own line.
+create function pg_temp.plain(b jsonb) returns jsonb language sql as $$
+  select (b - 'me') || jsonb_build_object('rows', coalesce((select jsonb_agg(r - 'me' order by n)
+                                                             from jsonb_array_elements(b -> 'rows') with ordinality x(r, n)), '[]'::jsonb)) $$;
+select ok((select count(distinct (split_part(what, ' ', 2), pg_temp.plain(board))) = 4
+             and bool_and(board::text !~* '@|kobo|amount|whatsapp|phone|email|grace|period|paid|free_day|71000000')
+             from got where what ~ '^[mao] '),
+  'BOARD-31: an admin and the owner read the same lists as a member, with no money, contact details or ids (800000)');
+
+-- KEEP-TICK (760000): an action changed that same morning has today's copy and one from tomorrow. Today it counts once, with
+-- its tick, and tomorrow's copy not at all.
+insert into got select 'before', to_jsonb(g) from private.group_day(pg_temp.u(101), '2026-12-23') g where g.user_id = pg_temp.u(1);
+set local session_replication_role = replica;
+update public.tasks set effective_to = '2026-12-23' where id = pg_temp.u(401);
+insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, schedule, anchor, amount, effective_from) values
+  (pg_temp.u(801), pg_temp.u(101), pg_temp.u(1), pg_temp.u(201), pg_temp.u(401), 'Action 400, changed', 'daily', 'any_time', 2, '2026-12-24');
+set local session_replication_role = origin;
+select is((select to_jsonb(g) from private.group_day(pg_temp.u(101), '2026-12-23') g where g.user_id = pg_temp.u(1)),
+  (select board from got where what = 'before'),
+  'BOARD-32: a same-morning change (760000) still counts once today, and its tick stays');
 select * from finish();
 rollback;

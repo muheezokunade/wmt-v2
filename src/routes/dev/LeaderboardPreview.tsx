@@ -16,7 +16,7 @@ function people(n: number): Array<{ name: string; hidden: boolean; me: boolean; 
       streak: (i * 5) % 24, missed: i % 4 === 1 ? 1 + (i % 3) : 0, late: pct !== undefined && pct < 80 && i % 2 === 1 }; // everyone owing something is also under 80%
   });
 }
-/** As the function answers (710000): today while open names nobody; a closed day is in bands of 10%, hidden names last. */
+/** As the function answers (850000): today while open names nobody; a closed day is in bands of 10%, hidden names last. */
 function sample(n: number, { view, scope, day }: BoardAsk, limit: number): Board {
   const at = day ?? TODAY;
   const dates = { today: TODAY, day: at, from: at, to: at, standard: 80 };

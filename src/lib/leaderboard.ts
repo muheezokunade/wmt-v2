@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { addDays, dayMonth } from './leaderboardDates';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-/** LEADERBOARD: everything the page shows, and nothing else, comes from one function (20270222710000_leaderboard.sql). */
+/** LEADERBOARD: everything the page shows, and nothing else, comes from one function (20270222850000_leaderboard.sql). */
 export type BoardView = 'today' | 'streak' | 'misses' | 'defaulters';
 export type BoardScope = 'day' | 'week' | 'month';
 export type BoardRow = {
