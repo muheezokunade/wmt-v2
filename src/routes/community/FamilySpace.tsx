@@ -312,7 +312,7 @@ function SoloFamily({ buddy, owed, standard, zone, onNudge }: {
   return (
     <section className={s.body} aria-labelledby="solo-title">
       <h2 id="solo-title" className={s.soloTitle}>You&apos;re solo</h2>
-      <p className={s.soloLead}>No family, only your buddy. You see each other&apos;s day, and look out for each other.</p>
+      <p className={s.soloLead}>{buddy ? 'No family, only your buddy. You see each other’s day, and look out for each other.' : 'A buddy and no family.'}</p>
       {buddy ? (
         <>
           <BuddyRow buddy={buddy} standard={standard} action={dueOnly(buddyAction(buddy, owed, null, tz))} />

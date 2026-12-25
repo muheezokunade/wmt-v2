@@ -1,5 +1,7 @@
 import { TabHeader, Tabs } from '../../components/ui';
-import { useGroupWord } from '../../app/space';
+import { useGroupWord, useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { useMyBuddy } from '../../lib/buddy';
 import { SaveIcon } from '../../components/ui/icons';
 import type { ReactNode } from 'react';
 import { TabletColumn } from './TabletColumn';
@@ -23,11 +25,13 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
   children: ReactNode;
 }) {
   const group = useGroupWord();
+  // SOLO: a solo member has a buddy, not a family.
+  const solo = Boolean(useMyBuddy(useSpace().id, useAuth().user?.id ?? null).data?.solo);
   return (
     <TabletColumn laptop>
       <TabHeader
         title="Community"
-        subline={`Your family and all of ${group}`}
+        subline={`${solo ? 'Your buddy' : 'Your family'} and all of ${group}`}
         unread={unread}
         initials={initials}
         link={{ label: 'Saved posts', to: '/community/saved', icon: <SaveIcon /> }}
