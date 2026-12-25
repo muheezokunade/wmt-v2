@@ -28,8 +28,10 @@ as_admin="select set_config('request.jwt.claims', json_build_object('sub', '$A',
 live() { run -c "select count(*) from public.buddy_pairs where space_id = '$S' and ended_on is null and kind = 'buddy' and '$1' in (member_a, member_b)"; }
 clear() { run -c "delete from public.buddy_pairs where space_id = '$S'"; }
 status=0
+k=0
 race() {
   local name="$1" first="$2" second="$3"
+  k=$((k+1))
   clear
   run <<SQL > /tmp/solo-race-first.log 2>&1 &
 begin; $as_admin select ($first) is not null; select pg_sleep(3); commit;
@@ -43,10 +45,11 @@ SQL
 )
   wait "$p" || true
   local n; n=$(live "$B2")
-  if [ "$n" = 1 ] && echo "$said" | grep -q pair_changed; then echo "$name: one buddy, the second refused (pair_changed)"; else echo "$name: FAILED, $n current buddies; second said: $(echo "$said" | tail -1)"; status=1; fi
+  if [ "$n" = 1 ] && echo "$said" | grep -q pair_changed; then echo "ok $k - SOLO $name: one buddy, the second refused (pair_changed)"; else echo "not ok $k - SOLO $name: $n current buddies; second said: $(echo "$said" | tail -1)"; status=1; fi
 }
 race "a) pair_buddies, then set_buddy_pair" "public.pair_buddies('$S', '$S1', '$B2')" "public.set_buddy_pair('$F', '$B1', '$B2', 'buddy', '{}')"
 race "b) pair_buddies, then pair_buddies" "public.pair_buddies('$S', '$S1', '$B2')" "public.pair_buddies('$S', '$B3', '$B2')"
+echo "1..$k"
 clear
 run -c "set session_replication_role = replica; delete from public.buddy_family_members where space_id = '$S'; delete from public.buddy_families where space_id = '$S'; delete from public.memberships where space_id = '$S'; delete from public.space_settings where space_id = '$S'; delete from public.spaces where id = '$S';"
 exit $status

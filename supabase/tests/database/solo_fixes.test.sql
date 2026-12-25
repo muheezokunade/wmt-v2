@@ -80,7 +80,8 @@ select pg_temp.act(pg_temp.u('53'));
 insert into got values ('53 sees', (select to_jsonb(count(*)) from public.buddy_pairs where pg_temp.u('51') in (member_a, member_b) and ended_on is null));
 reset role;
 select is((select v from got where what = '53 sees'), '0'::jsonb, 'FIX-11: the next day, a third member of G2 reads no row of the solo member''s pair');
-select is((select count(*)::int from public.buddy_pairs where kind = 'buddy' and ended_on is null and family_id is not null
+-- This file's own group only: a database restored from staging can hold older pairs (the dry run of 25 December found one).
+select is((select count(*)::int from public.buddy_pairs where space_id = pg_temp.u('900') and kind = 'buddy' and ended_on is null and family_id is not null
              and private.shared_place(pg_temp.u('900'), member_a, member_b) is distinct from family_id), 0,
   'FIX-12: every live pair with a family is that of both its members');
 select * from finish();
