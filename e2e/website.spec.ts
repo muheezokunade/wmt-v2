@@ -50,7 +50,7 @@ test('public website pages and season sign-up fit without console errors', async
   await page.getByLabel('First name', { exact: true }).fill('Aisha');
   await page.getByLabel('WhatsApp number', { exact: true }).fill('0801 234 5678');
   await page.getByLabel('Email', { exact: true }).fill('aisha@example.test');
-  await expect(page.getByText(/If you stay, there’s a ₦5,000 monthly admin fee/)).toBeVisible();
+  await expect(page.getByText(/there’s an administrative fee of ₦5,000 a month to keep the platform and community running/)).toBeVisible();
   await page.getByRole('button', { name: 'Save my place' }).click();
   await expect(
     page.getByRole('heading', { name: 'Your place is saved' }),
@@ -146,5 +146,5 @@ test('public audit: named belts, accessible terms, contact options and Join pric
   await expect(page.getByText(/₦5,000/)).toHaveCount(0);
   await page.getByLabel('Study', { exact: true }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByText(/Your first 10 days are to see if this community works for you/)).toBeVisible();
+  await expect(page.getByText(/Your first 10 days are to see if the WMT community is where you want to be/)).toBeVisible();
 });

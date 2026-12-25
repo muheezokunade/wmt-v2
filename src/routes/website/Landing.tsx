@@ -169,7 +169,7 @@ export function Landing() {
                 </div>
                 {i === 0 && !member && (
                   <small>
-                    Take 10 days to see if WMT is right for you
+                    Take 10 days to see if WMT is where you want to be
                   </small>
                 )}
               </div>

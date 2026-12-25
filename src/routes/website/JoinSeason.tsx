@@ -249,7 +249,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               )}
               {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
               {step === 2 && <div className={s.robot} data-turnstile-anchor="" />}
-              {step === 2 && <p className={s.feeNote}>Your first 10 days are to see if this community works for you. If you stay, there’s a ₦5,000 monthly admin fee. It runs the platform, our challenges and gifts.</p>}
+              {step === 2 && <p className={s.feeNote}>Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.</p>}
               <button type="submit" className={s.button} disabled={busy}>
                 {busy ? 'Saving…' : step === 1 ? 'Continue' : 'Save my place'}
               </button>

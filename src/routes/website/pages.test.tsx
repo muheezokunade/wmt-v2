@@ -20,8 +20,8 @@ describe('the website', () => {
     renderApp('/how-it-works', signedOut);
     const steps = await screen.findByText('Pick your daily actions.');
     expect(within(steps.closest('ol')!).getAllByRole('listitem')).toHaveLength(3);
-    // LIFE-FIRST (Muheez, 25 Dec): the 10 days are to see if it works for them; the fee is an admin fee.
-    expect(screen.getByText('Take 10 days to see if this community works for you. If you stay, there’s a ₦5,000 monthly admin fee. It runs the platform, our challenges and gifts.')).toBeTruthy();
+    // LIFE-FIRST (Muheez, 25 Dec): his own words, letter by letter.
+    expect(screen.getByText('Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.')).toBeTruthy();
     const day = screen.getByRole('region', { name: 'Your day' });
     expect(day.firstElementChild?.tagName).toBe('H2');
   });

@@ -34,8 +34,8 @@ function Upcoming() {
   );
 }
 
-// LIFE-FIRST (Muheez, 25 Dec): the 10 days are to see if the community works for them; the fee is an admin fee, said once.
-const PRICE = 'Take 10 days to see if this community works for you. If you stay, there’s a ₦5,000 monthly admin fee. It runs the platform, our challenges and gifts.';
+// LIFE-FIRST (Muheez, 25 Dec): Muheez's own words: the 10 days are to see if WMT is where they want to be; the fee is an administrative fee, said once.
+const PRICE = 'Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
