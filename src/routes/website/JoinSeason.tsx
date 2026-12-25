@@ -185,9 +185,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             {step === 1 && (
               <div className={s.joinPrice}>
                 <strong>10 days free, then ₦5,000 a month.</strong>
-                {/* NEWCOMERS (Reviewer, #830 25 Dec): what a missed day costs, by the price. In place of "Next you'll choose what
-                    to work on." (the next step says so itself), so Continue stays in view on a 360 by 640 phone. */}
-                <p>Your 10 free days start the first time you tick. Miss a day and you record a 5-minute voice note and give ₦5,000 to charity.</p>
+                <p>Your 10 free days start the first time you tick. Next you’ll choose what to work on.</p>
               </div>
             )}
             <form className={s.form} onSubmit={next} noValidate>
