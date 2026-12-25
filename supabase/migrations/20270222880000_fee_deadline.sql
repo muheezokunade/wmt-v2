@@ -93,14 +93,28 @@ declare
     array['private.block_lapsed_memberships()',
           'where status = ''past_due'' and grace_ends_at is not null and grace_ends_at <= private.rules_now()',
           'where status = ''past_due'' and grace_ends_at is not null and grace_ends_at < private.rules_now()'],
+    -- A date that moves moves the due day with it (Reviewer, #830 10:57, 1): back from deactivation, and a parked group.
+    array['public.reactivate_member(uuid,uuid,uuid)',
+          'set grace_ends_at = grace_ends_at + v_shift, next_charge_at = next_charge_at + v_shift',
+          'set grace_ends_at = grace_ends_at + v_shift, next_charge_at = next_charge_at + v_shift, unpaid_since = unpaid_since + v_shift'],
+    array['private.park_space(uuid)',
+          'next_charge_at = next_charge_at + c_park, grace_ends_at = grace_ends_at + c_park',
+          'next_charge_at = next_charge_at + c_park, grace_ends_at = grace_ends_at + c_park, unpaid_since = unpaid_since + c_park'],
+    array['private.unpark_space(uuid)',
+          'grace_ends_at = private.unpark(grace_ends_at, v_closed),',
+          'grace_ends_at = private.unpark(grace_ends_at, v_closed), unpaid_since = private.unpark(unpaid_since, v_closed),'],
     -- A refused or card-less renewal: the due day from its own column, the deadline by the rule, the words with its hour.
     array['private.renewal_missed(uuid,text)',
           '  v_due := coalesce(s.grace_ends_at - interval ''5 days'', s.next_charge_at, private.rules_now());',
-          '  v_due := coalesce(s.unpaid_since, s.next_charge_at, private.rules_now());   -- FEE-DEADLINE: kept while retrying'],
+          '  -- FEE-DEADLINE: kept while retrying, and only then: from active, the due day is always the next charge, so a due
+  -- day left over from an earlier month is never used (Reviewer, #830 10:57, 2).
+  v_due := case when s.status = ''past_due'' then coalesce(s.unpaid_since, s.next_charge_at, private.rules_now())
+                else coalesce(s.next_charge_at, private.rules_now()) end;'],
     array['private.renewal_missed(uuid,text)',
           '         grace_ends_at = v_due + interval ''5 days'',',
           '         unpaid_since = v_due,
-         grace_ends_at = private.fee_deadline(s.space_id, s.user_id, v_due),'],
+         -- Never earlier than the deadline she already has (days away or a parked group moved it on).
+         grace_ends_at = greatest(case when s.status = ''past_due'' then s.grace_ends_at end, private.fee_deadline(s.space_id, s.user_id, v_due)),'],
     array['private.renewal_missed(uuid,text)',
           '      ''Renew from Membership within 5 days to keep ticking.'',',
           '      ''Renew from Membership by '' || private.deadline_words(s.space_id, s.user_id, private.fee_deadline(s.space_id, s.user_id, v_due))
@@ -109,7 +123,8 @@ declare
           '''Pay '' || private.money_text(r.amount_kobo, r.currency) || '' from Membership within 5 days to keep ticking.'',',
           '''Pay '' || private.money_text(r.amount_kobo, r.currency) || '' from Membership by ''
             || private.deadline_words(r.space_id, r.user_id, private.fee_deadline(r.space_id, r.user_id,
-                 (select coalesce(x.unpaid_since, x.next_charge_at, private.rules_now()) from public.subscriptions x where x.id = r.id)))
+                 (select case when x.status = ''past_due'' then coalesce(x.unpaid_since, x.next_charge_at, private.rules_now())
+                              else coalesce(x.next_charge_at, private.rules_now()) end from public.subscriptions x where x.id = r.id)))
             || case when private.paused_by_more_than_fee(r.space_id, r.user_id) then ''.'' else '' to keep ticking.'' end,'],
     -- A refund that leaves nothing paid.
     array['public.apply_payment_reversal(text,text,bigint,bigint)',

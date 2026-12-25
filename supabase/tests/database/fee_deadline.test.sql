@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(20);
+select plan(26);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('88000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '88000000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -104,6 +104,54 @@ select is((select grace_ends_at from public.subscriptions where user_id = pg_tem
 update public.subscriptions s set grace_ends_at = greatest(s.grace_ends_at, private.fee_deadline(s.space_id, s.user_id, s.unpaid_since))
  where user_id = pg_temp.u('15');
 select is((select grace_ends_at from public.subscriptions where user_id = pg_temp.u('15')), '2027-01-06 22:00+00'::timestamptz, 'and never earlier');
+
+-- Reviewer, #830 10:57, 1: a date that moves takes the due day with it. 18's card is refused on 1 January; she is away from
+-- 2 January to the 9th; the next refusal keeps the days away and never pulls her deadline back.
+select set_config('wmt.test_now', '2027-01-01 08:00+00', true);
+insert into auth.users (id, email) select pg_temp.u(x), 'fd-' || x || '@example.test' from unnest(array['18','19']) x;
+update public.profiles set first_name = 'Made-up ' || right(id::text, 2), time_zone = 'Africa/Lagos' where id in (pg_temp.u('18'), pg_temp.u('19'));
+insert into public.memberships (space_id, user_id, role) select pg_temp.s(), pg_temp.u(x), 'member' from unnest(array['18','19']) x;
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values (pg_temp.s(), pg_temp.u('18'), '88000000-0000-4000-8000-0000000000b1', 'active', '2026-11-30 23:00+00', '2026-12-31 23:00+00', '2026-12-31 23:00+00');
+select private.renewal_missed(id, 'declined') from public.subscriptions where user_id = pg_temp.u('18');
+select set_config('wmt.test_now', '2027-01-02 08:00+00', true);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u('01'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+set local role authenticated;
+select public.deactivate_member(pg_temp.s(), pg_temp.u('18'), 'A made-up break.');
+reset role;
+select set_config('wmt.test_now', '2027-01-09 08:00+00', true);
+set local role authenticated;
+select public.reactivate_member(pg_temp.s(), pg_temp.u('18'), null);
+reset role;
+select set_config('request.jwt.claims', '', true);
+create temp table back18 as select grace_ends_at, unpaid_since, next_charge_at from public.subscriptions where user_id = pg_temp.u('18');
+select ok((select grace_ends_at > '2027-01-09 08:00+00' from back18), 'back on the 9th: her deadline moved on by the days away');
+select is((select unpaid_since - '2026-12-31 23:00+00'::timestamptz from back18), (select grace_ends_at - '2027-01-06 22:00+00'::timestamptz from back18),
+  'and the due day moved with it, by the same days');
+select set_config('wmt.test_now', (select next_charge_at + interval '1 minute' from back18)::text, true);
+select private.renewal_missed(id, 'declined') from public.subscriptions where user_id = pg_temp.u('18');
+select is((select grace_ends_at from public.subscriptions where user_id = pg_temp.u('18')), (select grace_ends_at from back18),
+  'refused again after coming back: the deadline is not pulled back');
+
+-- Reviewer, #830 10:57, 2: an active membership with a due day left over from an earlier month: a refusal uses the next charge.
+select set_config('wmt.test_now', '2027-01-01 08:00+00', true);
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, unpaid_since)
+values (pg_temp.s(), pg_temp.u('19'), '88000000-0000-4000-8000-0000000000b1', 'active', '2026-11-30 23:00+00', '2026-12-31 23:00+00', '2026-12-31 23:00+00',
+        '2026-11-30 23:00+00');
+select private.renewal_missed(id, 'declined') from public.subscriptions where user_id = pg_temp.u('19');
+select is((select grace_ends_at from public.subscriptions where user_id = pg_temp.u('19')), '2027-01-06 22:00+00'::timestamptz,
+  'active with an old due day left on the row: the deadline is from this month''s due day');
+select is((select unpaid_since from public.subscriptions where user_id = pg_temp.u('19')), '2026-12-31 23:00+00'::timestamptz, 'and the old due day is replaced');
+
+-- And a parked group: closed on 3 January, open again on the 8th. Its past-due member's due day moves as far as her deadline.
+select set_config('wmt.test_now', '2027-01-03 08:00+00', true);
+create temp table before12 as select grace_ends_at, unpaid_since from public.subscriptions where user_id = pg_temp.u('12');
+select private.park_space(pg_temp.s());
+select set_config('wmt.test_now', '2027-01-08 08:00+00', true);
+select private.unpark_space(pg_temp.s());
+select is((select s.unpaid_since - b.unpaid_since from public.subscriptions s, before12 b where s.user_id = pg_temp.u('12')),
+          (select s.grace_ends_at - b.grace_ends_at from public.subscriptions s, before12 b where s.user_id = pg_temp.u('12')),
+  'a parked group: the due day moves as far as the deadline');
 
 select * from finish();
 rollback;
