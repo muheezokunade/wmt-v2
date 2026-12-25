@@ -51,7 +51,7 @@ begin
               and not exists (select 1 from public.subscriptions c where c.user_id = a.id
                                and (c.status <> 'active' or c.payment_method_id is not null or c.trial_ends_at is not null))
               and not exists (select 1 from public.payments c where c.user_id = a.id and c.reference not like 'legacy-%')
-              and not exists (select 1 from public.payment_methods c where c.user_id = a.id)
+              and not exists (select 1 from public.billing_customers c where c.user_id = a.id)
               and not exists (select 1 from public.pauses c where c.user_id = a.id)
               and migration.v2_from(a.id) is null
               and not exists (select 1 from public.goals g where g.owner_id = a.id
