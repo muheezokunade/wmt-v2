@@ -6,7 +6,7 @@ import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
 import { ignoreSecondTaps } from './lib/secondTap';
-import { keepFieldsInView } from './lib/fieldInView';
+import { startFieldsInView } from './lib/fieldInViewStart';
 import { askTodayStart } from './lib/startRead';
 import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
 import { keepMovedHere } from './lib/movedHere';
@@ -20,8 +20,9 @@ markMotion();
 keepFriendCode();
 // A double tap answered the sheet its first tap opened.
 ignoreSecondTaps();
-// FIELD-IN-VIEW: a field reached with the keyboard, or a line being typed, is never under the header or a pinned bar.
-keepFieldsInView();
+// FIELD-IN-VIEW: a field reached with the keyboard, or a line being typed, is never under the header or a pinned bar. The keeper
+// loads on the first Tab or the first typing in a box (Reviewer, 24 Dec 17:11), so Today's first download doesn't carry it.
+startFieldsInView();
 // MOVED-HERE: sent on from an old address on wemovetomorrow.com. Off the address before the router reads it.
 if (!/^(?:www\.)?wemovetomorrow\.com$/i.test(window.location.hostname)) keepMovedHere();
 

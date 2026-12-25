@@ -88,8 +88,16 @@ const isField = (el: EventTarget | null): el is HTMLElement =>
 const typingAtEnd = (el: HTMLElement) =>
   el instanceof HTMLTextAreaElement && el.selectionEnd === el.value.length;
 
-export function keepFieldsInView(): void {
-  let keyboard = false;
+/** The field that has the focus now, kept clear: for the Tab or the typing that loaded the keeper (fieldInViewStart.ts). */
+export function keepClearNow(typing: boolean): void {
+  const field = document.activeElement;
+  if (!isField(field)) return;
+  if (typing && !(field instanceof HTMLTextAreaElement && typingAtEnd(field))) return;
+  bringClear(field, typing);
+}
+
+export function keepFieldsInView(keyboardAlready = false): void {
+  let keyboard = keyboardAlready;
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab') keyboard = true; }, true);
   document.addEventListener('pointerdown', () => { keyboard = false; }, true);
   document.addEventListener('focusout', () => { pinned = null; });
