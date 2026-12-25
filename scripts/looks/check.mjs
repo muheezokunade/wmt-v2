@@ -80,7 +80,7 @@ const memberRoutes = testAuth ? [
   ['member-community', '/community'], ['member-family-view', '/community?tab=family'],
   ['member-seasons-view', '/community?tab=seasons'], ['member-family', '/community/family'],
   ['member-community-new', '/community/new'], ['member-notifications', '/notifications'],
-  ['member-grow', '/grow/quran'], ['member-quran-index', '/grow/quran/find'],
+  ['member-grow', '/grow/quran'], ['member-quran-index', '/grow/quran/index'],
   ['member-quran-revision', '/grow/quran/revision'], ['member-quran-check', '/grow/quran/check'],
   ['member-learn', '/grow/learn'], ['member-money', '/grow/money'],
   ['member-donations', '/grow/money/donations'], ['member-money-budget', '/grow/money/budget'],
