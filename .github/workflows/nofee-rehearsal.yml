@@ -1,0 +1,76 @@
+name: NO-FEE rehearsal (local)
+# NO-FEE (Reviewer, #830 25 Dec 08:56, item 1; the shape of Claude 4's SOLO rehearsal): update 20270222870000 on tonight's 276
+# update files, on a database that lives only in this runner. 600 made-up members (rehearsal/nofee-setup.sql), a third of them
+# in their 5 days' grace; while 4 at a time tick and start paying (pgbench, rehearsal/nofee-bench.sql):
+#   1. before 870000, 60 s;  2. 870000 goes in: how long, and whether anyone fails;
+#   3. after: the owner makes 30 free one by one while the others go on; then 60 s more.
+# Made-up people on example.test. No secret, no staging or production.
+on:
+  push:
+    branches: ['c5-no-fee-rehearsal']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nofee-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+  MEMBERS: '600'
+jobs:
+  rehearsal:
+    name: 870000 on tonight's 276 update files
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Tonight's 276 update files, without 870000
+        run: |
+          mkdir -p ../held && mv supabase/migrations/20270222870000_no_fee.sql ../held/
+          test "$(ls supabase/migrations/*.sql | wc -l)" = 276
+          supabase db start
+      - name: pgbench
+        run: |
+          PGB=$(ls /usr/lib/postgresql/*/bin/pgbench 2>/dev/null | tail -1)
+          if [ -z "$PGB" ]; then sudo apt-get install -y -qq postgresql-contrib >/dev/null; PGB=$(ls /usr/lib/postgresql/*/bin/pgbench | tail -1); fi
+          echo "PGB=$PGB" >> "$GITHUB_ENV"; "$PGB" --version
+      - name: 600 made-up members
+        run: |
+          psql "$DB" -X -v members="$MEMBERS" -f rehearsal/nofee-setup.sql
+          psql "$DB" -X -f rehearsal/nofee-money.sql
+      - name: Before 870000, 60 s of ticking and paying
+        run: '"$PGB" "$DB" -n -c 4 -j 2 -T 60 -D members="$MEMBERS" -f rehearsal/nofee-bench.sql -r | tee bench-before.txt'
+      - name: 870000 goes in while members tick and pay
+        run: |
+          "$PGB" "$DB" -n -c 4 -j 2 -T 75 -D members="$MEMBERS" -f rehearsal/nofee-bench.sql -r > bench-during.txt 2>&1 &
+          bench=$!
+          sleep 20
+          start=$(date +%s.%N)
+          psql "$DB" -X -q -v ON_ERROR_STOP=1 -1 -f ../held/20270222870000_no_fee.sql > apply.txt 2>&1; rc=$?
+          echo "870000: exit $rc, $(echo "$(date +%s.%N) - $start" | bc) s" | tee apply-time.txt
+          cat apply.txt
+          wait "$bench"; cat bench-during.txt
+          test "$rc" = 0
+      - name: After 870000, the owner makes 30 free while the others tick and pay
+        run: |
+          "$PGB" "$DB" -n -c 4 -j 2 -T 60 -D members="$MEMBERS" -f rehearsal/nofee-bench.sql -r > bench-after.txt 2>&1 &
+          bench=$!
+          sleep 10
+          psql "$DB" -X -f rehearsal/nofee-free.sql | tee free.txt
+          wait "$bench"; cat bench-after.txt
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo '## NO-FEE rehearsal: 870000 on 276 update files, 600 made-up members ticking and paying'
+            echo '```'
+            cat apply-time.txt 2>/dev/null
+            cat free.txt 2>/dev/null
+            for f in bench-before bench-during bench-after; do echo "== $f"; grep -E 'transactions actually|failed transactions|aborted|latency average|tps =|rehearsal\.(tick|pay)|ERROR' $f.txt 2>/dev/null; done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
