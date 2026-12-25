@@ -231,13 +231,13 @@ describe('Add or edit a goal (D-01)', () => {
     const first = GOAL.actions[0]!;
     // GOAL-TIME: no ··· any more; a tap on the action opens its card, and When saves at once, from today.
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${first.title}`) }));
-    await user.click(screen.getByRole('button', { name: /^When \(optional\)/ }));
+    await user.click(screen.getByRole('button', { name: /^Time \(optional\)/ }));
     const sheet = screen.getByRole('dialog', { name: 'When will you do it?' });
     await user.click(within(sheet).getByRole('radio', { name: 'After a prayer' }));
     await user.click(within(sheet).getByRole('radio', { name: /^After Isha/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(setActionTime).toHaveBeenCalledWith(first.id, 'after_isha', null);
-    expect(await screen.findByRole('button', { name: /^When \(optional\)After Isha/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Time \(optional\)After Isha/ })).toBeTruthy();
     expect(screen.getByText('Saved. It moves on Today from today.')).toBeTruthy();
     expect(goals.saveGoal).not.toHaveBeenCalled();
   });
