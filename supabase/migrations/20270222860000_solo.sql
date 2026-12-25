@@ -1,0 +1,319 @@
+-- SOLO (Muheez, 25 Dec; Reviewer, #830 06:23 and 06:41): a buddy without the same family.
+--   * A pair doesn't need a family: two buddies may be in one family, in two, or one or both in none. Brother with brother and
+--     sister with sister, one buddy each, as before. A pair in one family keeps its family_id; null only for a pair that isn't
+--     (so an app open from before still finds a family's pairs). Support links always have a family.
+--   * "Solo" is an admin's choice on the member (memberships.solo_since), undone the same way: out of their family from tomorrow,
+--     the pair kept. A solo member isn't counted as waiting for a family, nor in the 9pm notice's "no family".
+--   * Buddies see each other's day as before (private.buddy_sees_day), wherever they are: the one source is private.buddy_card,
+--     read by my_day ('buddy', 'solo') and my_buddy. Nobody else gains anything: a family never sees a solo member.
+--   * Checking on a buddy outside the family is allowed, same limits, stored without a family.
+--   * Moving or taking someone out of a family ends the pair unless the admin keeps it (p_keep_pair); made solo keeps it; undoing
+--     solo keeps it.
+-- Functions are changed in place where a few words change, and each change stops this update if the function no longer reads as
+-- expected. No row is changed here.
+
+-- Replaces p_old, which must be there exactly p_times times, with p_new in a function's definition.
+create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text, p_times int default 1) returns void language plpgsql as $$
+declare
+  def text := pg_get_functiondef(p_fn);
+begin
+  if (length(def) - length(replace(def, p_old, ''))) / length(p_old) <> p_times then
+    raise exception 'SOLO: % has changed; update this migration', p_fn using errcode = 'P0001';
+  end if;
+  execute replace(def, p_old, p_new);
+end $$;
+
+-- 1. The tables, all in one try. Each try waits at most 400ms for a table; if one is busy the whole try is undone and nothing
+--    stays held, then it tries again. After 60 seconds in all it stops with P0001, nothing changed. Running it again is safe.
+do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '400ms', true);
+      alter table public.memberships add column if not exists solo_since date;
+      alter table public.buddy_pairs alter column family_id drop not null;
+      if not exists (select 1 from pg_constraint where conname = 'buddy_pairs_family_unless_buddy') then
+        alter table public.buddy_pairs add constraint buddy_pairs_family_unless_buddy check (family_id is not null or kind = 'buddy');
+      end if;
+      create index if not exists buddy_pairs_live_a on public.buddy_pairs (space_id, member_a) where ended_on is null;
+      create index if not exists buddy_pairs_live_b on public.buddy_pairs (space_id, member_b) where ended_on is null;
+      -- The two members read their own pair, wherever it is; a family reads its own pairs, as before; admins everything.
+      alter policy buddy_pairs_select on public.buddy_pairs using (
+        family_id in (select private.reader_families())
+        or (select private.current_user_id()) in (member_a, member_b)
+        or space_id in (select private.reader_admin_spaces()));
+      alter table public.family_nudges alter column family_id drop not null;
+      exit;
+    exception when lock_not_available then
+      if clock_timestamp() > v_until then
+        raise exception 'SOLO: a table stayed in use too long; run this update again' using errcode = 'P0001';
+      end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
+end $$;
+
+-- 2. What a buddy sees: what a family sees, for their current buddy, while that buddy's membership is active.
+create function private.buddy_sees_day(p_user uuid, p_space uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select private.is_current_buddy(p_space, p_user)
+     and exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active')
+$$;
+revoke all on function private.buddy_sees_day(uuid, uuid) from public, anon, authenticated;
+
+-- The one source for "my buddy" (my_day's 'buddy' and my_buddy): who, the family's name only when it's also mine, and their day.
+create function private.buddy_card(p_space uuid, p_user uuid)
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+           'user_id', b.id, 'first_name', p.first_name,
+           'same_family', x.same, 'family_name', case when x.same then f.name end,
+           'pct', case when x.sees then (
+                    select case when count(*) = 0 then null else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
+                      from private.tasks_on(p_space, b.id, private.member_date(p_space, b.id)) t
+                      left join public.task_days d on d.task_id = t.id and d.day = private.member_date(p_space, b.id)) end,
+           'must_left', case when x.sees then private.family_must_left(p_space, b.id) end)
+    from (select private.current_buddy(p_space, p_user) as id) b
+    join public.profiles p on p.id = b.id
+    cross join lateral (select private.current_family(b.id, p_space) as theirs, private.current_family(p_user, p_space) as mine) c
+    cross join lateral (select coalesce(c.theirs is not null and c.theirs = c.mine, false) as same,
+                               exists (select 1 from public.memberships m where m.space_id = p_space and m.user_id = b.id and m.status = 'active') as sees) x
+    left join public.buddy_families f on f.id = c.theirs
+   where b.id is not null
+$$;
+revoke all on function private.buddy_card(uuid, uuid) from public, anon, authenticated;
+
+create function public.my_buddy(p_space uuid)
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_user uuid := private.current_user_id();
+begin
+  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  if not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'solo', coalesce((select m.solo_since is not null from public.memberships m where m.space_id = p_space and m.user_id = v_user), false),
+    'buddy', private.buddy_card(p_space, v_user));
+end;
+$$;
+revoke all on function public.my_buddy(uuid) from public, anon;
+grant execute on function public.my_buddy(uuid) to authenticated;
+
+select pg_temp.patch('public.my_day(uuid)'::regprocedure,
+  $a$    'family', v_family,$a$,
+  $b$    'family', v_family,
+    -- SOLO: the buddy wherever they are, and whether she's solo (860000).
+    'solo', coalesce((select m.solo_since is not null from public.memberships m where m.space_id = p_space and m.user_id = v_user), false),
+    'buddy', private.buddy_card(p_space, v_user),$b$);
+
+-- 3. Solo: set and undone by an admin. Made solo: out of their family from tomorrow, the pair kept. Undone: waiting for a family
+--    again, the pair kept.
+create function public.set_member_solo(p_space uuid, p_user uuid, p_solo boolean)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_tomorrow date := private.member_today(p_user) + 1;
+  v_family uuid;
+begin
+  perform private.require_admin(p_space);
+  if not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active') then
+    raise exception 'not_a_member' using errcode = 'P0001';
+  end if;
+  if p_solo then
+    select family_id into v_family from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null;
+    -- A place starting tomorrow is undone; a place now ends tomorrow. Their pairs stay, without a family (support links end).
+    delete from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null and joined_on >= v_tomorrow;
+    update public.buddy_family_members set left_on = v_tomorrow where space_id = p_space and user_id = p_user and left_on is null;
+    update public.buddy_pairs set family_id = null
+     where space_id = p_space and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b);
+    update public.buddy_pairs set ended_on = v_tomorrow
+     where space_id = p_space and kind = 'support' and ended_on is null and p_user in (member_a, member_b);
+    update public.memberships set solo_since = coalesce(solo_since, v_tomorrow) where space_id = p_space and user_id = p_user;
+  else
+    update public.memberships set solo_since = null where space_id = p_space and user_id = p_user;
+  end if;
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values (p_space, private.current_user_id(), case when p_solo then 'member.solo' else 'member.not_solo' end, 'memberships', null,
+          jsonb_build_object('user_id', p_user, 'family', v_family));
+end;
+$$;
+revoke all on function public.set_member_solo(uuid, uuid, boolean) from public, anon;
+grant execute on function public.set_member_solo(uuid, uuid, boolean) to authenticated;
+
+-- 4. A pair anywhere in the group: each in a family or solo, the same kind, one buddy each. p_was is the buddies the admin was
+--    shown they have now: those pairs end; a pair with anyone else is refused (pair_changed), never ended unseen.
+create function public.pair_buddies(p_space uuid, p_one uuid, p_two uuid, p_was uuid[] default '{}')
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_a uuid := least(p_one, p_two);
+  v_b uuid := greatest(p_one, p_two);
+  v_today date := private.member_today(least(p_one, p_two));
+  v_fa uuid;
+  v_fb uuid;
+  v_id uuid;
+begin
+  perform private.require_admin(p_space);
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || p_space, 0));
+  if v_a = v_b then raise exception 'same_person'; end if;
+  if (select count(*) from public.memberships m where m.space_id = p_space and m.user_id in (v_a, v_b) and m.status = 'active'
+        and (private.current_family(m.user_id, p_space) is not null or m.solo_since is not null)) <> 2 then
+    raise exception 'not_placed' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.profiles where id in (v_a, v_b) and gender is null) then raise exception 'gender_unknown'; end if;
+  if (select count(distinct gender) from public.profiles where id in (v_a, v_b)) <> 1 then raise exception 'mixed_gender_buddies'; end if;
+  if exists (select 1 from public.buddy_pairs bp
+              where bp.space_id = p_space and bp.kind = 'buddy' and bp.ended_on is null
+                and (bp.member_a in (v_a, v_b) or bp.member_b in (v_a, v_b))
+                and not (bp.member_a in (v_a, v_b) and bp.member_b in (v_a, v_b))
+                and (case when bp.member_a in (v_a, v_b) then bp.member_b else bp.member_a end) <> all (coalesce(p_was, '{}'))) then
+    raise exception 'pair_changed' using errcode = 'P0001';
+  end if;
+  update public.buddy_pairs set ended_on = v_today
+   where space_id = p_space and kind = 'buddy' and ended_on is null and (member_a in (v_a, v_b) or member_b in (v_a, v_b));
+  v_fa := private.current_family(v_a, p_space);
+  v_fb := private.current_family(v_b, p_space);
+  insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
+  values (p_space, case when v_fa = v_fb then v_fa end, v_a, v_b, 'buddy', v_today)
+  returning id into v_id;
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values (p_space, private.current_user_id(), 'buddy_pair.set', 'buddy_pairs', v_id, jsonb_build_object('member_a', v_a, 'member_b', v_b));
+  return v_id;
+end;
+$$;
+revoke all on function public.pair_buddies(uuid, uuid, uuid, uuid[]) from public, anon;
+grant execute on function public.pair_buddies(uuid, uuid, uuid, uuid[]) to authenticated;
+
+-- A pair inside a family (the Families page) also ends the other pair of either person wherever it is: one buddy each.
+select pg_temp.patch('public.set_buddy_pair(uuid,uuid,uuid,text,uuid[])'::regprocedure,
+  $a$where family_id = p_family and kind = 'buddy' and ended_on is null$a$,
+  $b$where space_id = v_space and kind = 'buddy' and ended_on is null$b$, 2);
+
+-- 5. Moving or taking out: the pair ends unless the admin keeps it. A kept pair is no longer one family's (family_id null).
+drop function public.move_family_member(uuid, uuid, text);
+create function public.move_family_member(p_user uuid, p_to uuid, p_reason text, p_keep_pair boolean default false)
+returns void language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_space uuid;
+  v_from uuid;
+  v_tomorrow date := private.member_today(p_user) + 1;
+begin
+  select space_id into v_space from public.buddy_families where id = p_to and archived_at is null;
+  if v_space is null then raise exception 'family_not_found' using errcode = 'P0001'; end if;
+  perform private.require_admin(v_space);
+  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_to, 0));
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason_needed' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.memberships where space_id = v_space and user_id = p_user and status = 'active') then
+    raise exception 'not_a_member' using errcode = 'P0001';
+  end if;
+  select family_id into v_from from public.buddy_family_members
+   where space_id = v_space and user_id = p_user and left_on is null;
+  if v_from = p_to then raise exception 'already_in_that_family' using errcode = 'P0001'; end if;
+  if (select count(*) from public.buddy_family_members where family_id = p_to and left_on is null) >= 10 then
+    raise exception 'family_full' using errcode = 'P0001';
+  end if;
+
+  if v_from is not null then
+    -- A move made earlier today hasn't started yet: undo it rather than end it.
+    delete from public.buddy_family_members
+     where space_id = v_space and user_id = p_user and left_on is null and joined_on >= v_tomorrow;
+    update public.buddy_family_members set left_on = v_tomorrow
+     where space_id = v_space and user_id = p_user and left_on is null;
+    if p_keep_pair then
+      -- SOLO: kept, as a pair across families; support links are the family's and end.
+      update public.buddy_pairs set family_id = null
+       where family_id = v_from and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b);
+      update public.buddy_pairs set ended_on = v_tomorrow
+       where family_id = v_from and kind = 'support' and ended_on is null and p_user in (member_a, member_b);
+    else
+      delete from public.buddy_pairs
+       where family_id = v_from and ended_on is null and started_on >= v_tomorrow and p_user in (member_a, member_b);
+      update public.buddy_pairs set ended_on = v_tomorrow
+       where family_id = v_from and ended_on is null and p_user in (member_a, member_b);
+    end if;
+  end if;
+
+  insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+  values (v_space, p_to, p_user, v_tomorrow);
+  -- SOLO: joining a family ends solo.
+  update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null;
+  perform private.family_audit(v_space, 'family.move_member', p_to,
+    jsonb_build_object('user_id', p_user, 'from', v_from, 'to', p_to, 'reason', btrim(p_reason), 'kept_pair', p_keep_pair));
+end;
+$function$;
+revoke all on function public.move_family_member(uuid, uuid, text, boolean) from public, anon;
+grant execute on function public.move_family_member(uuid, uuid, text, boolean) to authenticated;
+
+drop function public.remove_family_member(uuid, uuid);
+create function public.remove_family_member(p_family uuid, p_user uuid, p_keep_pair boolean default false)
+returns void language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_space uuid;
+  v_tomorrow date := private.member_today(p_user) + 1;
+begin
+  select space_id into v_space from public.buddy_families where id = p_family;
+  if v_space is null then raise exception 'family_not_found'; end if;
+  perform private.require_admin(v_space);
+  update public.buddy_family_members set left_on = v_tomorrow
+   where family_id = p_family and user_id = p_user and left_on is null;
+  if not found then raise exception 'not_in_family'; end if;
+  if p_keep_pair then
+    update public.buddy_pairs set family_id = null
+     where family_id = p_family and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b);
+    update public.buddy_pairs set ended_on = v_tomorrow
+     where family_id = p_family and kind = 'support' and ended_on is null and p_user in (member_a, member_b);
+  else
+    update public.buddy_pairs set ended_on = v_tomorrow
+     where family_id = p_family and ended_on is null and p_user in (member_a, member_b);
+  end if;
+  perform private.family_audit(v_space, 'family.remove_member', p_family, jsonb_build_object('user_id', p_user, 'kept_pair', p_keep_pair));
+end;
+$function$;
+revoke all on function public.remove_family_member(uuid, uuid, boolean) from public, anon;
+grant execute on function public.remove_family_member(uuid, uuid, boolean) to authenticated;
+
+-- Adding a solo member to a family ends solo.
+select pg_temp.patch('public.add_family_member(uuid,uuid)'::regprocedure,
+  $a$  perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$a$,
+  $b$  update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null; -- SOLO
+  perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$b$);
+
+-- 6. Checking on a buddy outside the family: allowed for the current buddy, same limits, stored without a family.
+select pg_temp.patch('public.nudge_family_member(uuid,uuid)'::regprocedure,
+  $a$if p_member = v_user or not private.shares_family(p_member, p_space) then$a$,
+  $b$if p_member = v_user or not (private.shares_family(p_member, p_space) or private.is_current_buddy(p_space, p_member)) then$b$);
+select pg_temp.patch('public.nudge_family_member(uuid,uuid)'::regprocedure,
+  $a$  v_family := private.current_family(v_user, p_space);$a$,
+  $b$  -- SOLO: the family only when they share it; a buddy outside it is stored without one.
+  v_family := case when private.shares_family(p_member, p_space) then private.current_family(v_user, p_space) end;$b$);
+select pg_temp.patch('public.nudge_family_member(uuid,uuid)'::regprocedure,
+  $a$private.family_sees_day(p_member, p_space)$a$,
+  $b$(private.family_sees_day(p_member, p_space) or private.buddy_sees_day(p_member, p_space))$b$, 2);
+select pg_temp.patch('public.nudge_family_member(uuid,uuid)'::regprocedure,
+  $a$'Your family nudged you',$a$,
+  $b$case when v_family is null then 'Your buddy is checking on you' else 'Your family nudged you' end,$b$);
+
+-- 7. The counts: a solo member isn't waiting for a family; a solo member with no buddy is waiting for one.
+select pg_temp.patch('private.admin_waiting(uuid,uuid)'::regprocedure,
+  $a$and m.role not in ('owner', 'admin') and private.current_family(m.user_id, p_space) is null)$a$,
+  $b$and m.role not in ('owner', 'admin') and private.current_family(m.user_id, p_space) is null and m.solo_since is null)$b$);
+select pg_temp.patch('private.no_buddy(uuid)'::regprocedure,
+  $a$       and private.current_family(m.user_id, p_space) is not null$a$,
+  $b$       and (private.current_family(m.user_id, p_space) is not null or m.solo_since is not null) -- SOLO$b$);
+select pg_temp.patch('private.no_buddy(uuid)'::regprocedure,
+  $a$         case when f.paused then 'paused'$a$,
+  $b$         case when f.paused then 'paused'
+              -- SOLO: anyone of the same kind in the group may be their buddy, so it's the admin's to do.
+              when f.family_id is null then 'pair'$b$);
+select pg_temp.patch('public.admin_members(uuid)'::regprocedure,
+  $a$f.id as family_id, f.name as family_name,$a$,
+  $b$f.id as family_id, f.name as family_name, m.solo_since is not null as solo, /* SOLO */$b$);
+
+drop function pg_temp.patch(regprocedure, text, text, int);
