@@ -121,12 +121,15 @@ export function Component() {
       ) : screen === 'voices' ? (
         <VoiceNotesPreview />
       ) : screen === 'new' ? (
-        <NewPostView space="sample" canModerate save={write} base={base}
-          storeFile={async ({ blob, kind }) => {
-            const n = stored.current.push(blob) - 1;
-            setMedia([...stored.current]);
-            return { id: `${kind}:${n}` };
-          }} />
+        // TEN-MINUTES: signed in, as in the app, so an unposted voice rant is kept on the phone under someone.
+        <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}>
+          <NewPostView space="sample" canModerate save={write} base={base}
+            storeFile={async ({ blob, kind }) => {
+              const n = stored.current.push(blob) - 1;
+              setMedia([...stored.current]);
+              return { id: `${kind}:${n}` };
+            }} />
+        </AuthContext.Provider>
       ) : screen === 'moderation' ? (
         <ModerationView
           posts={

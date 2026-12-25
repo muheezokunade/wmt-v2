@@ -62,7 +62,7 @@ function Shut({ loading }: { loading: boolean }) {
       {loading ? <p role="status">Loading the store…</p> : (
         <>
           <h1>The store isn’t open yet</h1>
-          {/* While sign-ups are closed, a Join button here ("Opens 29 December") reads as the store's own date. */}
+          {/* While sign-ups are closed, a Join button here ("Opens 26 December") reads as the store's own date. */}
           {closed && <p>Sign-ups for WMT 2027 open {joinWhen()}.</p>}
           <div className={site.stack}>
             {!closed && <JoinLink className={site.button} />}

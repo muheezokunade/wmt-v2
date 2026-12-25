@@ -99,6 +99,8 @@ function float(id: number[], value: number): Element {
 
 const text = (id: number[], value: string): Element => element(id, new TextEncoder().encode(value));
 
+const isHeader = (packet: Uint8Array) => ['OpusHead', 'OpusTags'].includes(new TextDecoder().decode(packet.subarray(0, 8)));
+
 const CLUSTER_MS = 5000;
 
 /** A WebM (Matroska) file holding the Opus packets of an Ogg Opus recording. */
@@ -108,7 +110,8 @@ export function oggOpusToWebm(ogg: Uint8Array): { webm: Uint8Array; seconds: num
   if (!head || new TextDecoder().decode(head.subarray(0, 8)) !== 'OpusHead') throw new Error('Not an Ogg Opus stream');
   const channels = head[9] ?? 1;
   const preSkip = (head[10] ?? 0) | ((head[11] ?? 0) << 8);
-  const audio = packets.slice(2); // after OpusHead and OpusTags
+  // After OpusHead and OpusTags. A note carried on after a call is two recordings end to end, so there can be a second pair.
+  const audio = packets.filter((packet, i) => i > 1 && !isHeader(packet));
 
   const clusters: Element[] = [];
   let samples = 0;

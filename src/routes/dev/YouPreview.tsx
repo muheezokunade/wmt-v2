@@ -26,6 +26,7 @@ import { seedMemberDays } from './missedDaySample';
 import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
+import { setSampleNumber } from '../../lib/memberWhatsapp';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -178,7 +179,10 @@ export function YouPreview() {
       subscription_status: 'active', trial_ends_at: null, current_period_end: ahead(11) + 'T09:00:00Z', grace_ends_at: null,
       pardon_reviewer: false, status: 'on_track', ...extra,
     });
-    qc.setQueryData(['admin-members', SPACE.id], [
+    // OWNER-ONLY (800000): as the database gives an admin, no emails and no membership dates (?admin).
+    const asAdmin = (rows: Array<Record<string, unknown>>) => params.has('admin')
+      ? rows.map((r) => ({ ...r, email: null, trial_ends_at: null, current_period_end: null, grace_ends_at: null })) : rows;
+    qc.setQueryData(['admin-members', SPACE.id], asAdmin([
       member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
       member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
       member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
@@ -189,7 +193,9 @@ export function YouPreview() {
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
-    ]);
+    ]));
+    // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
+    setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
     for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {
@@ -240,11 +246,12 @@ export function YouPreview() {
     // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
     const calm = params.has('calm');
     // ?unread: no count could be read (a weak connection).
-    const none = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
+    const none = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null, noFamily: null, noBuddy: null };
     for (const owner of [true, false]) {
       qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
-        ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
-        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
+        ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null, noFamily: 0, noBuddy: 0, noBuddyPaused: 0, noBuddyAlone: 0 }
+        // ADMIN-WAITING: two who can be paired now, one on a pause and one with nobody to pair with.
+        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null, noFamily: 0, noBuddy: 2, noBuddyPaused: 1, noBuddyAlone: 1 });
     }
     // M-49: Delete my account counts what goes.
     if (window.location.pathname.endsWith('/delete')) {

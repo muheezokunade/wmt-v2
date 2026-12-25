@@ -276,6 +276,46 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // c5-friday (#859, Friday 25 Dec): only what differs from main today, each agreed by Muheez (Reviewer, #830 01:48), pictures on #830.
+    pr: 859,
+    admin: [390, 820, 1440].flatMap((width) => [
+      // OWNER-ONLY: an admin's Payments page says only the owner sees payments; the owner's open member shows "Show WhatsApp number".
+      'Payments, as an admin', 'Members, one open', 'Members, long name open',
+      // "Family Falah" reads "Falah family" (423fc36a).
+      'Families',
+      // Why the day was missed, "See what happened", and clearing only some (650000, 660000).
+      'Missed days, to confirm', 'Missed days, note playing', 'Missed days, overdue', 'Missed days, all', 'Missed days, donations',
+    ].map((name) => `${width} ${name}`)).concat([
+      // "Falah family" in the laptop list; OWNER-ONLY: an admin's menu has no Payments and no Free days.
+      '1440 Members', '1440 Extensions, as an admin',
+    ]), // states/admin.mjs
+    pages: [
+      // The family sentence (c8-family-words): settings and welcome step 5.
+      ...[390, 820, 1440].flatMap((width) => ['settings', 'welcome-5'].map((page) => `${width} member-${page}`)),
+      // "See what happened" on Today and on a missed day's item (650000, 660000).
+      ...[390, 820, 1440].flatMap((width) => ['today', 'missed-note'].map((page) => `${width} member-${page}`)),
+      // Big numbers: the line under the number on New goal (690000).
+      ...[390, 820, 1440].map((width) => `${width} member-goals-new`),
+      // c1-welcome-keeps: the welcome steps' buttons.
+      '390 member-welcome-1', '390 member-welcome-2', '390 member-welcome-3',
+      ...[390, 820, 1440].flatMap((width) => ['welcome-4', 'welcome-6'].map((page) => `${width} member-${page}`)),
+      // The 10-minute recorder keeps room for the waveform.
+      '1440 member-community-new',
+    ], // check.mjs
+    states: [
+      // "See what happened" on the missed day's item, and New goal's failure words.
+      'offline and errors: bail-out refused', 'offline and errors: goal not saved',
+      // The 10-minute recorder (TEN-MINUTES: room for Stop, a smaller timer, "Send opens at 2:00. Recording stops at 10:00."; Claude 4,
+      // #830 02:07), and the donation proof on the item page with "See what happened".
+      'voice: recording', 'voice: recorded, ready to send', 'voice: playing it back', 'voice: uploading', 'voice: upload failed',
+      'voice: microphone blocked', 'photo: donation proof chosen',
+      // On a laptop, New post's bar keeps room for the recorder, so the photo states on New post and in a post move with it.
+      ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
+        'photo that can’t open'].map((state) => `1440 photo: ${state}`),
+    ], // states/run.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

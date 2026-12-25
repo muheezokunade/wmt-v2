@@ -12,7 +12,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, email)
 select ('f2000000-0000-4000-8000-0000000000' || s || r)::uuid, 'f20-' || s || r || '@example.test'
@@ -184,9 +184,12 @@ select throws_ok($$ select public.create_family(pg_temp.sp('c'), 'Not yours') $$
 reset role;
 
 -- 4. Payment records ------------------------------------------------------------------------------
-select pg_temp.act_as('b2');
+-- OWNER-ONLY (800000): payments are the owner's. Space B's owner sees only Space B's; its admin sees none.
+select pg_temp.act_as('b1');
 select results_eq($$ select reference, currency from public.payments where reference like 'f20-pay-%' $$,
-  $$ values ('f20-pay-b'::text, 'USD'::text) $$, 'Space B''s admin sees only Space B''s payment');
+  $$ values ('f20-pay-b'::text, 'USD'::text) $$, 'Space B''s owner sees only Space B''s payment');
+select pg_temp.act_as('b2');
+select is((select count(*)::int from public.payments where reference like 'f20-pay-%'), 0, 'Space B''s admin sees no payment (OWNER-ONLY)');
 select pg_temp.act_as('c3');
 select results_eq($$ select reference from public.payments where reference like 'f20-pay-%' $$,
   $$ values ('f20-pay-c'::text) $$, 'Space C''s member sees only their own');

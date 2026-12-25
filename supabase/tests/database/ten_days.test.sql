@@ -65,7 +65,7 @@ update public.profiles set gender = 'sister', first_name = (array['Amina', 'Bilq
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'td-one', 'Ten days');
 insert into public.space_settings (space_id, salah_built_in, use_member_time_zone, lock_time) values (pg_temp.s(), false, true, '23:00');
 insert into public.memberships (space_id, user_id, role, created_at)
-select pg_temp.s(), pg_temp.u(n), case when n = 7 then 'admin' else 'member' end::public.space_role, '2027-03-01 09:00+00' from generate_series(1, 9) n;
+select pg_temp.s(), pg_temp.u(n), case when n = 7 then 'owner' else 'member' end::public.space_role, '2027-03-01 09:00+00' from generate_series(1, 9) n;
 select pg_temp.at('2027-03-10 09:00+00');
 
 -- ---- 420000: goals carry on -------------------------------------------------------------

@@ -31,6 +31,8 @@ jobs:
           persist-credentials: false
       - name: The move's dates are checked before anything runs
         run: bash scripts/migration/check-dates.test.sh
+      - name: A family that has already moved is refused
+        run: bash scripts/migration/check-moved.test.sh
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
@@ -39,6 +41,10 @@ jobs:
         env:
           TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/ci/private-log.test.sh
+      - name: Who has moved already is counted right
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/migration/check-moved.test.sh
       - name: MG-02 compare gate test
         run: |
           set +e -uo pipefail

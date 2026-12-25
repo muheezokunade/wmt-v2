@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from './ui';
 import { holdUpdates } from '../app/appUpdate';
-import { OpusEncoder, canEncodeOpus } from '../lib/opus/encoder';
+import { forgetNote, keepPart, keptNote, STORAGE_WAIT_MS } from '../lib/keptNote';
+import { OpusEncoder, canEncodeOpus, noteFrom } from '../lib/opus/encoder';
 import { MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
+import { useWakeLock } from '../lib/wakeLock';
 import s from './VoiceRecorder.module.css';
 
 const BARS = 34;
@@ -11,22 +13,38 @@ const IDLE_LEVELS = [0.33, 0.52, 0.3, 0.2, 0.41, 0.28, 0.17, 0.14];
 
 export type Recording = { blob: Blob; seconds: number; type: string };
 
-type Phase = 'idle' | 'starting' | 'recording' | 'finishing' | 'recorded' | 'sending' | 'blocked' | 'failed' | 'unsupported';
+type Phase = 'idle' | 'starting' | 'recording' | 'paused' | 'finishing' | 'recorded' | 'sending' | 'blocked' | 'failed' | 'unsupported';
 
 /** One way of turning the microphone into a file. */
-type Engine = { stop: () => void; cancel: () => void };
+type Engine = {
+  stop: () => void;
+  cancel: () => void;
+  /** The sound recorded so far, not the time gone by: a phone call takes the microphone, and the clock runs on. */
+  seconds: () => number;
+  pause: () => void;
+  /** `source` is a new microphone, when the call took the old one for good. */
+  carryOn: (source: MediaStreamAudioSourceNode | null) => void;
+};
+/** A note from before that was too short to send, to carry on from. */
+type Before = { pages: Uint8Array[]; seconds: number };
+/** What the encoder's pages are kept as (they become a WebM file when the note is finished). */
+const PAGES = 'pages';
 
 type VoiceRecorderProps = {
   /** The length asked for, shown as "of 2:00": 120 for a buddy note, 300 for a reflection (07 C5). */
   targetSeconds: number;
   /** Send stays off until the note is this long. Defaults to the target. */
   minSeconds?: number;
-  /** Recording stops here: 5 minutes (F-07). */
+  /** Recording stops here: 10 minutes. */
   maxSeconds?: number;
   /** Uploads the note. Throw to show `sendError` and keep the recording. */
   onSend: (recording: Recording) => Promise<void>;
   /** Who will hear it, said before they record. */
   audience?: string;
+  /** Keeps the note on this phone under this name until it's sent: whose it is and what it's for. */
+  keepAs?: string;
+  /** `onSend` only attaches it (a rant): the screen lets it go itself, once it's posted. */
+  keepOnSend?: boolean;
   sendError?: string | null;
   /**
    * Bug 4: tells the screen whether a note is being recorded, and the recorded note not yet sent,
@@ -38,40 +56,52 @@ type VoiceRecorderProps = {
 const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
 
 /**
- * Records a voice note in the browser, up to 5 minutes: big timer, "of 2:00", a waveform that
+ * Records a voice note in the browser, up to 10 minutes: big timer, "of 2:00", a waveform that
  * fills as you speak, Redo, Stop and Send (canvas VoiceNote).
  *
  * Encoding: Opus at 24 kbps by the in-browser encoder (src/lib/opus), so every phone makes the
- * same size, about 0.8 MB for 5 minutes. If that can't load, the browser's own MediaRecorder is
+ * same size, about 0.9 MB for 5 minutes. If that can't load, the browser's own MediaRecorder is
  * used (iPhone's ignores the bitrate, so those notes can be about twice the size).
+ *
+ * TEN-MINUTES (#830, 24 Dec): a call pauses it and they carry on in the same note, the screen stays on, and with
+ * `keepAs` a note that wasn't sent is here when they come back.
  */
-export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, sendError, onState }: VoiceRecorderProps) {
+export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [micOff, setMicOff] = useState(false);
+  const [fromBefore, setFromBefore] = useState(false);
+  /** Until we know whether a note is waiting on this phone: starting now would record over it. */
+  const [looking, setLooking] = useState(Boolean(keepAs));
 
   const engine = useRef<Engine | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
-  const startedAt = useRef(0);
+  const analyser = useRef<AnalyserNode | null>(null);
+  const before = useRef<Before | null>(null);
+  const live = useRef(false);
   const tick = useRef<number | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const previewUrl = useRef<string | null>(null);
   const sendAfterStop = useRef(false);
 
   // D-16: no reload for a new version while recording or with a note not yet sent.
-  const busy = phase === 'starting' || phase === 'recording' || phase === 'finishing' || phase === 'recorded' || phase === 'sending';
+  const busy = phase === 'starting' || phase === 'recording' || phase === 'paused' || phase === 'finishing' || phase === 'recorded' || phase === 'sending';
+  // A phone that locks takes the microphone, and stops a long note on its way.
+  useWakeLock(phase === 'recording' || phase === 'finishing' || phase === 'sending');
   useEffect(() => (busy ? holdUpdates() : undefined), [busy]);
   useEffect(() => {
     onState?.({
-      recording: phase === 'starting' || phase === 'recording' || phase === 'finishing',
+      recording: phase === 'starting' || phase === 'recording' || phase === 'paused' || phase === 'finishing',
       unsent: phase === 'recorded' ? recording : null,
     });
   }, [phase, recording, onState]);
 
   const stopCapture = useCallback(() => {
+    live.current = false;
     if (tick.current !== null) window.clearInterval(tick.current);
     tick.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
@@ -99,12 +129,14 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
       setPhase('sending');
       try {
         await onSend(note);
+        if (keepAs && !keepOnSend) void forgetNote(keepAs);
+        setFromBefore(false);
         setPhase('recorded');
       } catch {
         setPhase('recorded');
       }
     },
-    [onSend],
+    [onSend, keepAs, keepOnSend],
   );
 
   const finished = useCallback(
@@ -132,16 +164,62 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
     current.stop();
   }, [stopCapture]);
 
-  const seconds = () => Math.min(maxSeconds, (performance.now() - startedAt.current) / 1000);
+  // A note that wasn't sent: the tab was closed, the battery went, or the line wouldn't take it.
+  useEffect(() => {
+    if (!keepAs) return undefined;
+    let here = true;
+    // Some phones' storage never answers: after STORAGE_WAIT_MS Record is free, and a late answer is ignored.
+    const giveUp = setTimeout(() => { here = false; setLooking(false); }, STORAGE_WAIT_MS);
+    void keptNote(keepAs).then((kept) => {
+      if (!here) return;
+      clearTimeout(giveUp);
+      setLooking(false);
+      if (!kept) return;
+      try {
+        const note = kept.type === PAGES ? noteFrom(kept.parts)
+          : { blob: new Blob(kept.parts as BlobPart[], { type: kept.type.split(';')[0] }), seconds: kept.seconds };
+        if (note.seconds < 1) return;
+        // The file runs a hair under the time it was recorded for (the encoder's first few milliseconds).
+        const seconds = Math.min(maxSeconds, Math.max(note.seconds, kept.seconds));
+        setElapsed(seconds);
+        if (kept.type === PAGES && seconds < minSeconds && canEncodeOpus()) {
+          before.current = { pages: kept.parts, seconds };
+          setPhase('paused');
+          return;
+        }
+        previewUrl.current = URL.createObjectURL(note.blob);
+        setRecording({ blob: note.blob, seconds, type: note.blob.type });
+        setFromBefore(true);
+        setPhase('recorded');
+      } catch {
+        // Not readable: nothing to bring back.
+      }
+    });
+    return () => { here = false; clearTimeout(giveUp); };
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepAs]);
 
-  function opusEngine(context: AudioContext, source: MediaStreamAudioSourceNode, encoder: OpusEncoder): Engine {
+  function opusEngine(context: AudioContext, source: MediaStreamAudioSourceNode, encoder: OpusEncoder, from: number): Engine {
     const node = context.createScriptProcessor(4096, 1, 1);
-    node.onaudioprocess = (event) => encoder.encode(new Float32Array(event.inputBuffer.getChannelData(0)));
+    let samples = 0;
+    let on = true;
+    const seconds = () => Math.min(maxSeconds, from + samples / context.sampleRate);
+    node.onaudioprocess = (event) => {
+      if (!on || seconds() >= maxSeconds) return;
+      const data = new Float32Array(event.inputBuffer.getChannelData(0));
+      samples += data.length;
+      encoder.encode(data);
+    };
     source.connect(node);
     node.connect(context.destination);
     return {
+      seconds,
+      pause: () => { on = false; },
+      carryOn: (next) => { next?.connect(node); on = true; },
       stop: () => {
         const length = seconds();
+        on = false;
         node.disconnect();
         encoder.finish().then(
           ({ blob }) => finished({ blob, seconds: length, type: blob.type }),
@@ -161,78 +239,71 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
 
   function mediaRecorderEngine(media: MediaStream, type: string): Engine {
     const chunks: Blob[] = [];
+    let n = 0;
+    let ms = 0;
+    let since: number | null = performance.now();
+    const seconds = () => Math.min(maxSeconds, (ms + (since === null ? 0 : performance.now() - since)) / 1000);
+    const hold = () => { ms = seconds() * 1000; since = null; };
     const recorder = new MediaRecorder(media, recorderOptions(type));
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data);
+      if (event.data.size === 0) return;
+      chunks.push(event.data);
+      if (!keepAs) return;
+      const [at, length] = [n++, seconds()];
+      void event.data.arrayBuffer().then((bytes) => keepPart(keepAs, at, new Uint8Array(bytes), type, length), () => undefined);
     };
     recorder.onstop = () => {
+      hold();
       const blob = new Blob(chunks, { type: type.split(';')[0] });
       finished({ blob, seconds: seconds(), type: blob.type });
     };
     recorder.start(1000);
     return {
+      seconds,
+      pause: () => { hold(); if (recorder.state === 'recording') recorder.pause(); },
+      // Its microphone can't be changed: if the call took it for good, the recorder has stopped by itself, with the note kept.
+      carryOn: () => { since = performance.now(); if (recorder.state === 'paused') recorder.resume(); },
       stop: () => {
-        if (recorder.state === 'recording') recorder.stop();
+        if (recorder.state !== 'inactive') recorder.stop();
       },
       cancel: () => {
         recorder.onstop = null;
-        if (recorder.state === 'recording') recorder.stop();
+        if (recorder.state !== 'inactive') recorder.stop();
       },
     };
   }
 
-  async function start() {
-    setPhase('starting');
-    setRecording(null);
-    setElapsed(0);
-    setLevels([]);
-    // Made inside the tap, before any await: iPhones only start audio during a user gesture.
-    const context = new AudioContext();
-    audioContext.current = context;
-    void context.resume().catch(() => undefined);
-    try {
-      stream.current = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
-    } catch {
-      cleanup();
-      return setPhase('blocked');
-    }
-    const source = context.createMediaStreamSource(stream.current);
+  /** A call, or anything else that takes the microphone. What's recorded stays, and they choose when to go on. */
+  function pause() {
+    if (!live.current || !engine.current) return;
+    live.current = false;
+    if (tick.current !== null) window.clearInterval(tick.current);
+    tick.current = null;
+    engine.current.pause();
+    setElapsed(engine.current.seconds());
+    setPhase('paused');
+  }
 
-    // Levels for the waveform: one sample per bar's share of the target length.
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 512;
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
+  function watchMicrophone(context: AudioContext, media: MediaStream) {
+    context.onstatechange = () => { if (context.state !== 'running' && context.state !== 'closed') pause(); };
+    const track = media.getAudioTracks()[0];
+    track?.addEventListener('ended', pause);
+    // A moment's silence isn't a call.
+    track?.addEventListener('mute', () => window.setTimeout(() => { if (track.muted) pause(); }, 500));
+  }
+
+  function goOn() {
+    live.current = true;
+    setMicOff(false);
+    setPhase('recording');
+    const samples = new Uint8Array(analyser.current?.fftSize ?? 512);
     const sampleEvery = Math.max(200, (targetSeconds * 1000) / BARS);
     let peak = 0;
     let lastSample = 0;
-
-    let chosen: Engine | null = null;
-    if (canEncodeOpus()) {
-      const encoder = new OpusEncoder(context.sampleRate);
-      try {
-        await encoder.whenReady();
-        chosen = opusEngine(context, source, encoder);
-      } catch {
-        encoder.cancel();
-      }
-    }
-    if (!chosen) {
-      const type = pickRecordingType();
-      if (!type) {
-        cleanup();
-        return setPhase('unsupported');
-      }
-      chosen = mediaRecorderEngine(stream.current, type);
-    }
-    engine.current = chosen;
-
-    startedAt.current = performance.now();
-    setPhase('recording');
     tick.current = window.setInterval(() => {
       const now = performance.now();
-      const at = (now - startedAt.current) / 1000;
-      analyser.getByteTimeDomainData(samples);
+      const at = engine.current?.seconds() ?? 0;
+      analyser.current?.getByteTimeDomainData(samples);
       let sum = 0;
       for (const v of samples) sum += ((v - 128) / 128) ** 2;
       peak = Math.max(peak, Math.min(1, Math.sqrt(sum / samples.length) * 4));
@@ -247,12 +318,101 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
     }, 100);
   }
 
+  async function carryOn() {
+    const [running, context] = [engine.current, audioContext.current];
+    if (!running || !context) return start(before.current);
+    setPhase('starting');
+    // Inside the tap, before any await, as in start().
+    const resumed = context.resume().catch(() => undefined);
+    let source: MediaStreamAudioSourceNode | null = null;
+    const track = stream.current?.getAudioTracks()[0];
+    if (!track || track.readyState !== 'live' || track.muted) {
+      stream.current?.getTracks().forEach((old) => old.stop());
+      try {
+        stream.current = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+      } catch {
+        setMicOff(true);
+        return setPhase('paused');
+      }
+      source = context.createMediaStreamSource(stream.current);
+      if (analyser.current) source.connect(analyser.current);
+      watchMicrophone(context, stream.current);
+    }
+    await Promise.race([resumed, new Promise((resolve) => window.setTimeout(resolve, 3000))]);
+    if (engine.current !== running) return undefined; // left, or started again, meanwhile
+    if (context.state !== 'running') return setPhase('paused'); // still on the call
+    running.carryOn(source);
+    return goOn();
+  }
+
+  async function start(from: Before | null = null) {
+    setPhase('starting');
+    setMicOff(false);
+    setFromBefore(false);
+    setRecording(null);
+    setElapsed(from?.seconds ?? 0);
+    setLevels([]);
+    // Made inside the tap, before any await: iPhones only start audio during a user gesture.
+    const context = new AudioContext();
+    audioContext.current = context;
+    void context.resume().catch(() => undefined);
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+    } catch {
+      cleanup();
+      setMicOff(true);
+      return setPhase(from ? 'paused' : 'blocked');
+    }
+    const source = context.createMediaStreamSource(stream.current);
+
+    // Levels for the waveform: one sample per bar's share of the target length.
+    analyser.current = context.createAnalyser();
+    analyser.current.fftSize = 512;
+    source.connect(analyser.current);
+    if (keepAs && !from) void forgetNote(keepAs);
+
+    let chosen: Engine | null = null;
+    if (canEncodeOpus()) {
+      let n = from?.pages.length ?? 0;
+      const encoder = new OpusEncoder(context.sampleRate, from?.pages, (page) => {
+        if (keepAs) keepPart(keepAs, n++, page, PAGES, engine.current?.seconds() ?? from?.seconds ?? 0);
+      });
+      try {
+        await encoder.whenReady();
+        chosen = opusEngine(context, source, encoder, from?.seconds ?? 0);
+      } catch {
+        encoder.cancel();
+      }
+    }
+    if (!chosen && from) {
+      cleanup(); // the browser's own recorder can't add to it; what's there stays
+      return setPhase('paused');
+    }
+    if (!chosen) {
+      const type = pickRecordingType();
+      if (!type) {
+        cleanup();
+        return setPhase('unsupported');
+      }
+      chosen = mediaRecorderEngine(stream.current, type);
+    }
+    engine.current = chosen;
+
+    before.current = null;
+    watchMicrophone(context, stream.current);
+    return goOn();
+  }
+
   function redo() {
     sendAfterStop.current = false;
     engine.current?.cancel();
     engine.current = null;
+    before.current = null;
+    if (keepAs) void forgetNote(keepAs);
     cleanup();
     player.current?.pause();
+    setFromBefore(false);
+    setMicOff(false);
     setPlaying(false);
     setRecording(null);
     setElapsed(0);
@@ -261,7 +421,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   }
 
   function onSendClick() {
-    if (phase === 'recording') {
+    if (phase === 'recording' || phase === 'paused') {
       sendAfterStop.current = true;
       stop();
     } else if (recording) {
@@ -303,12 +463,12 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
       </div>
       {/* N-30: say whether the length is the least or the most. */}
       <div className={s.of}>{minSeconds >= targetSeconds ? `At least ${formatDuration(targetSeconds)}` : `Up to ${formatDuration(maxSeconds)}`}</div>
-      {/* N-23, N-30: no empty waveform (it read as a stray dash) until there's something recorded to draw. */}
-      {!(phase === 'idle' || phase === 'starting' || phase === 'blocked') && (
-        <div className={s.wave} aria-hidden="true">
-          {bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)}
-        </div>
-      )}
+      {/* N-23, N-30: no empty waveform (it read as a stray dash) until there's something recorded to draw. Its room is kept
+          from the start, so tapping Record doesn't push Stop down, off a phone held sideways (Reviewer, #830, 24 Dec). */}
+      <div className={s.wave} aria-hidden="true">
+        {!(phase === 'idle' || phase === 'starting' || phase === 'blocked') &&
+          bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)}
+      </div>
       {/* N-23: who will hear it, in a strip right above the record button. */}
       {audience && (
         <p className={s.audience}>
@@ -337,25 +497,28 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           </button>
         ) : (
           <span className={s.bigWrap}>
-            <button type="button" className={s.big} aria-label="Start recording" onClick={() => void start()} disabled={phase === 'starting'}>
+            <button type="button" className={s.big} aria-label={phase === 'paused' ? 'Carry on recording' : 'Start recording'}
+              onClick={() => void (phase === 'paused' ? carryOn() : start())} disabled={phase === 'starting' || looking}>
               <span className={s.dot} />
             </button>
             {/* N-30: the red button says what it does. */}
-            <span className={s.bigLabel} aria-hidden="true">Tap to record</span>
+            <span className={s.bigLabel} aria-hidden="true">{phase === 'paused' ? 'Tap to carry on' : 'Tap to record'}</span>
           </span>
         )}
         <button
           type="button"
           className={`${s.side} ${s.send}`}
           onClick={onSendClick}
-          disabled={!longEnough || !(phase === 'recording' || phase === 'recorded')}
+          disabled={!longEnough || !(phase === 'recording' || phase === 'paused' || phase === 'recorded')}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7-7-1z" /></svg>
           {phase === 'sending' || (phase === 'finishing' && sendAfterStop.current) ? 'Sending…' : 'Send'}
         </button>
       </div>
 
-      {phase === 'blocked' && (
+      {phase === 'paused' && !micOff && <p className={s.message} role="status">Recording paused. What you&apos;ve said is kept.</p>}
+      {fromBefore && phase === 'recorded' && !sendError && <p className={s.message} role="status">This is your note from before. It hasn&apos;t been sent yet.</p>}
+      {(phase === 'blocked' || (phase === 'paused' && micOff)) && (
         <p className={`${s.message} ${s.error}`} role="alert">
           WMT needs your microphone to record. Allow it in your browser settings, then try again.
         </p>

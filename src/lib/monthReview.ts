@@ -18,6 +18,16 @@ export type MonthRecap = {
 
 /** TEN-DAYS: too few days counted to look back on, or to call a goal missed: someone who joined on 30 December, or was away. */
 export const tooFewDays = (r: MonthRecap) => r.days_counted < 4;
+/**
+ * FIRST-MONTH (Reviewer, #830 24 Dec): someone whose first counted day was after the 25th had six days of that month at
+ * most, and its targets are for the whole of it (60 pages, 30 walks), so five perfect days would read "Missed". For that
+ * first month only: no review, no card for it on Today, and no "month gone" bar on Goals. `firstDay` is their first counted
+ * day (useMyFirstDay); before any day of theirs has closed it's still to come, so their `today` stands in for it.
+ */
+export function lateFirstMonth(month: string, firstDay: string | null, today: string): boolean {
+  const first = firstDay ?? today;
+  return first.slice(0, 7) === month.slice(0, 7) && Number(first.slice(8, 10)) > 25;
+}
 /** "1 day", "2 days" (M-36). */
 export const count = (n: number, one: string) => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
 /** What "on track" and "perfect" mean, without a percentage: each Space sets its own, and whether a missed MUST fails the day. */
@@ -77,4 +87,26 @@ export function monthFromParam(param: string): string | null {
     if (Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(m[3])) return null;
   }
   return `${m[1]}-${m[2]}-01`;
+}
+
+// FIRST-MONTH: here rather than in weeklyStory.ts, so Today's first download gains no file for it.
+export const firstDayKey = (spaceId: string, userId: string) => ['my-first-day', spaceId, userId] as const;
+
+/**
+ * QA-1e: her earliest closed day in this Space (her own day_results, through RLS), or null before her first.
+ * A moved member's history counts; a brand-new member has none yet. TEN-DAYS: nor do the days before someone's Day 1,
+ * which close with nothing to do.
+ */
+export function useMyFirstDay(spaceId: string, userId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: firstDayKey(spaceId, userId ?? 'none'),
+    enabled: enabled && Boolean(userId),
+    staleTime: 60 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().from('day_results').select('day')
+        .eq('space_id', spaceId).eq('user_id', userId as string).neq('status', 'no_tasks').order('day').limit(1).maybeSingle();
+      if (error) throw error;
+      return (data as { day: string } | null)?.day ?? null;
+    },
+  });
 }

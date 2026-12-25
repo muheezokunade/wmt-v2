@@ -9,6 +9,7 @@ import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
 import { useGroupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { forgetNote } from '../../lib/keptNote';
 import {
   communityRpc,
   TOO_MANY,
@@ -81,6 +82,10 @@ export function NewPostView({
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [record, setRecord] = useState(false);
+  // TEN-MINUTES: a voice rant stays on this phone until it's posted, or thrown away here.
+  const me = useAuth().user?.id;
+  const kept = me ? `${me} rant` : undefined;
+  const letGo = () => { if (kept) void forgetNote(kept); };
   const [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
   // Dec-54: a Rant holds up to 4 photos. The first goes with the post; the rest are added right after.
   const [photos, setPhotos] = useState<Blob[]>([]);
@@ -99,6 +104,7 @@ export function NewPostView({
   function change(next: CommunityKind) {
     setAsking(null);
     setKind(next);
+    if (voice || record) letGo();
     setVoice(null);
     setPhotos([]);
     setRecord(false);
@@ -148,6 +154,7 @@ export function NewPostView({
           if (!(e instanceof Error && e.message === 'wrong_file')) throw new Error('photos_not_attached');
         }
       }
+      if (rantVoice) letGo();
       navigate(base + '/post/' + id, { replace: true });
     } catch (e) {
       setError(
@@ -269,18 +276,18 @@ export function NewPostView({
                 <>
                   <p className={c.note}>People who know you may recognise your voice.</p>
                   <Suspense fallback={<Skeleton width="100%" height={56} />}>
-                    <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
+                    <VoiceRecorder targetSeconds={60} minSeconds={1} keepAs={kept} keepOnSend onSend={async ({ blob, seconds }) => {
                       setVoice({ blob, seconds });
                       setRecord(false);
                     }} />
                   </Suspense>
-                  <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
+                  <Button variant="soft" onClick={() => { setRecord(false); letGo(); }}>Cancel recording</Button>
                 </>
               )}
               {voice && (
                 <div className={s.actions}>
                   <p>Voice rant attached.</p>
-                  <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
+                  <Button variant="soft" disabled={busy} onClick={() => { setVoice(null); letGo(); }}>Remove attachment</Button>
                 </div>
               )}
             </div>

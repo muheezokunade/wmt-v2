@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(64);
+select plan(65);
 -- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
 update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';
 
@@ -94,22 +94,25 @@ grant select on before to authenticated;
 select pg_temp.at('2027-03-11 10:00+00');
 select pg_temp.act_as('e4');
 select throws_ok($$ select pg_temp.off('e3') $$, '42501', 'not_allowed', 'DEACTIVATE-1: a member can''t');
+-- OWNER-ONLY (800000): deactivating and reactivating are the owner's.
 select pg_temp.act_as('e1');
-select throws_ok($$ select pg_temp.off('e1') $$, 'P0001', 'yourself', 'DEACTIVATE-2: nobody deactivates themselves');
-select throws_ok($$ select pg_temp.off('e0') $$, 'P0001', 'owner_not_here', 'DEACTIVATE-3: nobody deactivates the owner');
-select throws_ok($$ select pg_temp.off('e2') $$, '42501', 'owner_only', 'DEACTIVATE-4: an admin can''t deactivate an admin');
+select throws_ok($$ select pg_temp.off('e3') $$, '42501', 'not_allowed', 'DEACTIVATE-2: an admin can''t (OWNER-ONLY)');
+select throws_ok($$ select pg_temp.off('e0') $$, '42501', 'not_allowed', 'DEACTIVATE-3: nor deactivate the owner');
+select throws_ok($$ select pg_temp.off('e2') $$, '42501', 'not_allowed', 'DEACTIVATE-4: nor an admin');
+select pg_temp.act_as('e0');
+select throws_ok($$ select pg_temp.off('e0') $$, 'P0001', 'yourself', 'DEACTIVATE-3b: nobody deactivates themselves');
 select throws_ok($$ select pg_temp.off('e3', 'quiet') $$, '22023', 'reason_too_short', 'DEACTIVATE-5: a reason is needed');
 select throws_ok($$ select pg_temp.off('e9') $$, 'P0001', 'payment_in_progress', 'DEACTIVATE-6: not while a payment is going through');
 select throws_ok($$ select pg_temp.off('e8') $$, 'P0001', 'already_leaving', 'DEACTIVATE-7: a member who cancelled leaves on their own date');
 select throws_ok($$ update public.memberships set status = 'deactivated' where user_id = pg_temp.u('e3') $$, '42501', 'not_allowed',
   'DEACTIVATE-8: not through the API directly, which would skip all this');
-select pg_temp.act_as('e0');
 select lives_ok($$ select pg_temp.off('e2') $$, 'DEACTIVATE-9: the owner can deactivate an admin');
 select pg_temp.act_as('e1');
-select throws_ok($$ select pg_temp.back('e2') $$, '42501', 'owner_only', 'DEACTIVATE-10: and only the owner brings an admin back');
+select throws_ok($$ select pg_temp.back('e2') $$, '42501', 'not_allowed', 'DEACTIVATE-10: and only the owner brings an admin back');
+select pg_temp.act_as('e0');
 
 -- M goes on 11 March at 10:00: the 10th has locked, so it closes; the 11th never does -----------------------------------------
-select lives_ok($$ select pg_temp.off('e3') $$, 'DEACTIVATE-11: an admin deactivates a member');
+select lives_ok($$ select pg_temp.off('e3') $$, 'DEACTIVATE-11: the owner deactivates a member');
 select throws_ok($$ select pg_temp.off('e3') $$, 'P0001', 'not_a_member', 'DEACTIVATE-12: once');
 select pg_temp.off('e5'), pg_temp.off('e6'), pg_temp.off('e7');
 reset role;
@@ -121,7 +124,7 @@ select is((select left_on from public.buddy_family_members where user_id = pg_te
 select is(private.current_buddy(pg_temp.u('a0'), pg_temp.u('e4')), null, 'DEACTIVATE-17: the buddy is free to be paired again');
 select results_eq($$ select title || '|' || body from public.notifications where user_id = pg_temp.u('e4') and dedupe_key like 'pair-ended:%' $$,
   $$ values ('Your buddy pair has ended|Speak to an admin if you have a question about your next buddy.'::text) $$, 'DEACTIVATE-18: the buddy is told only that the pair has ended');
-select is((select count(*)::int from public.audit_log where action = 'membership.deactivated' and target_id = pg_temp.u('e3') and actor_id = pg_temp.u('e1')
+select is((select count(*)::int from public.audit_log where action = 'membership.deactivated' and target_id = pg_temp.u('e3') and actor_id = pg_temp.u('e0')
              and details ->> 'reason' = 'Asked for a break until Ramadan.'), 1, 'DEACTIVATE-19: audited, with the reason');
 create temp table t_items as select pg_temp.items('e5') as n;
 create temp table owed as select pg_temp.items('e3') as m, pg_temp.items('e4') as b;
@@ -138,7 +141,7 @@ select is((select count(*)::int from public.member_deactivations), 0, 'DEACTIVAT
 reset role;
 select set_config('request.jwt.claims', '', true);
 -- P: a pause already booked for 12 to 14 March; away 11 to 15 March ---------------------------------------------------------------
-select pg_temp.act_as('e1');
+select pg_temp.act_as('e0');
 select pg_temp.at('2027-03-15 12:00+00');
 select pg_temp.back('e6');
 select pg_temp.back('e7');
@@ -151,7 +154,7 @@ select is((pg_temp.sub('e7')).status::text || ' ' || (pg_temp.sub('e7')).grace_e
 
 -- Off and on again the same day changes nothing but the day itself ----------------------------------------------------------------
 select pg_temp.at('2027-03-16 10:00+00');
-select pg_temp.act_as('e1');
+select pg_temp.act_as('e0');
 select pg_temp.off('e6');
 select pg_temp.back('e6');
 reset role;
@@ -160,7 +163,7 @@ select is((pg_temp.sub('e6')).next_charge_at, (select p_charge from before) + in
 insert into auth.users (id, email) select pg_temp.u('70' || lpad(n::text, 2, '0')), 'dea-f' || n || '@example.test' from generate_series(1, 10) n;
 insert into public.buddy_families (id, space_id, name) values (pg_temp.u('f3'), pg_temp.u('a0'), 'Full');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on) select pg_temp.u('a0'), pg_temp.u('f3'), pg_temp.u('70' || lpad(n::text, 2, '0')), '2027-03-01' from generate_series(1, 10) n;
-select pg_temp.act_as('e1');
+select pg_temp.act_as('e0');
 select pg_temp.off('e6');
 select throws_ok($$ select pg_temp.back('e6', 'f3') $$, 'P0001', 'family_full', 'DEACTIVATE-58: not into a full family');
 select is((select m ->> 'status' || ' ' || (m ->> 'membership_status') from jsonb_array_elements(public.admin_members(pg_temp.u('a0'))) m where m ->> 'user_id' = pg_temp.u('e6')::text),
@@ -192,9 +195,9 @@ insert into public.buddy_family_members (space_id, family_id, user_id, joined_on
 select pg_temp.u('a0'), pg_temp.u('f2'), pg_temp.u('e' || n), '2027-03-01' from (values (5), (6)) v (n);
 select pg_temp.act_as('e4');
 select throws_ok($$ select pg_temp.back('e3') $$, '42501', 'not_allowed', 'DEACTIVATE-31: a member can''t bring anyone back');
-select pg_temp.act_as('e1');
+select pg_temp.act_as('e0');
 select throws_ok($$ select pg_temp.back('e3', 'ff') $$, 'P0001', 'family_not_found', 'DEACTIVATE-32: only into a family of this group');
-select lives_ok($$ select pg_temp.back('e3', 'f1') $$, 'DEACTIVATE-33: an admin reactivates them');
+select lives_ok($$ select pg_temp.back('e3', 'f1') $$, 'DEACTIVATE-33: the owner reactivates them');
 select throws_ok($$ select pg_temp.back('e3') $$, 'P0001', 'not_deactivated', 'DEACTIVATE-34: once');
 reset role;
 select set_config('request.jwt.claims', '', true);
@@ -223,7 +226,7 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 select private.trial_payments(), private.block_lapsed_memberships(), pg_temp.close_days();
 select is((pg_temp.sub('e5')).status::text, 'paused', 'DEACTIVATE-47: a trial doesn''t run out while they''re away');
-select pg_temp.act_as('e1');
+select pg_temp.act_as('e0');
 select pg_temp.back('e5');
 reset role;
 select set_config('request.jwt.claims', '', true);

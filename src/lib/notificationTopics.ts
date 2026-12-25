@@ -18,7 +18,8 @@ export type NotificationTopic = {
 export const NOTIFICATION_TOPICS: readonly NotificationTopic[] = [
   { topic: 'buddy', title: 'Your buddy and family', subline: 'When your buddy sends you a voice note, or your family nudges you.' },
   { topic: 'missed_day', title: 'The morning after a missed day', subline: 'What you owe for yesterday, and by when.' },
-  { topic: 'voice_notes_waiting', title: 'Voice notes waiting for you', subline: 'At 9pm, how many members’ voice notes you still need to confirm before the day closes.', adminsOnly: true },
+  // ADMIN-WAITING (790000): the 9pm notice counts everything waiting, as Admin home does. The topic keeps its key, so a choice made stays.
+  { topic: 'voice_notes_waiting', title: 'What’s waiting for you', subline: 'At 9pm, everything waiting for you as an admin, as Admin home counts it. Nothing is sent when nothing waits.', adminsOnly: true },
   // NOTIF-4/5. Medals only where medals are on (VITE_MEDALS), as their notifications are.
   { topic: 'belt', title: 'A new belt', subline: 'When you reach your next belt.' },
   ...(medalsEnabled ? [{ topic: 'medal', title: 'A new medal', subline: 'When you earn a medal, like a 30-day streak.' }] : []),

@@ -46,12 +46,29 @@ select is((pg_temp.due(3)).send_after, '2027-01-01 00:01+01'::timestamptz, 'in T
 select ok((pg_temp.due(1)).urgent and (pg_temp.due(2)).urgent, 'both stay urgent');
 
 -- Nobody has a phone signed up: the sender finds that out at 5:00, and the email goes then.
+-- Both senders take the oldest first, a batch at a time. On a copy of staging (the dry run) others are waiting too, older or due
+-- at the same time, so each is asked until it has nothing more to give, as the jobs would over their next minutes, and what
+-- the email sender gives is kept to count this test's two among it.
+create temp table emailed (email text);
+create function pg_temp.send_all() returns void language plpgsql as $$
+declare n int;
+begin
+  for i in 1..200 loop
+    exit when not exists (select from public.notifications where space_id = pg_temp.u('a1') and push_status = 'queued' and send_after <= private.rules_now());
+    perform public.claim_notification_batch(50);
+  end loop;
+  for i in 1..200 loop
+    insert into emailed select email from public.claim_emails(20);
+    get diagnostics n = row_count;
+    exit when n = 0;
+  end loop;
+end $$;
 select pg_temp.at('2027-01-01 00:20+01');
-select public.claim_notification_batch(50);
-select is((select count(*)::int from public.claim_emails(20) where email in ('wait-m1@example.test', 'wait-m2@example.test')), 0, 'before 5:00 nothing is sent');
+select pg_temp.send_all();
+select is((select count(*)::int from emailed where email in ('wait-m1@example.test', 'wait-m2@example.test')), 0, 'before 5:00 nothing is sent');
 select pg_temp.at('2027-01-01 05:05+01');
-select public.claim_notification_batch(50);
-select is((select count(*)::int from public.claim_emails(20) where email in ('wait-m1@example.test', 'wait-m2@example.test')), 2, 'after 5:00 both are emailed');
+select pg_temp.send_all();
+select is((select count(*)::int from emailed where email in ('wait-m1@example.test', 'wait-m2@example.test')), 2, 'after 5:00 both are emailed');
 
 select pg_temp.at('2027-01-01 10:01+01');
 select count(*) from public.claim_renewals(20);

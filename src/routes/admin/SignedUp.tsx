@@ -34,13 +34,14 @@ export function Component() {
                 <p className={a.errors} role="alert">We couldn&apos;t load the sign-ups. Check your connection and try again.</p>
                 <Button variant="secondary" onClick={() => void list.refetch()}>Try again</Button>
               </>
-            ) : <SignedUp rows={list.data} onExport={download} />}
+            ) : <SignedUp rows={list.data} onExport={download} owner={space.role === 'owner'} />}
       </div>
     </>
   );
 }
 
-export function SignedUp({ rows, onExport }: { rows: SeasonSignup[]; onExport: (rows: SeasonSignup[]) => void }) {
+/** OWNER-ONLY: emails, numbers and the export are the owner's. An admin sees who signed up and what they chose. */
+export function SignedUp({ rows, onExport, owner = true }: { rows: SeasonSignup[]; onExport: (rows: SeasonSignup[]) => void; owner?: boolean }) {
   const [filter, setFilter] = useState<SignupFilter>('all');
   const [query, setQuery] = useState('');
   const [pages, setPages] = useState(1);
@@ -61,23 +62,23 @@ export function SignedUp({ rows, onExport }: { rows: SeasonSignup[]; onExport: (
       <div className={s.tools} style={{ marginTop: 16 }}>
         <label className={s.search}>
           <span>Search</span>
-          <input type="search" className={a.input} value={query} placeholder="Name, email or WhatsApp" onChange={(e) => { setQuery(e.target.value); setPages(1); }} />
+          <input type="search" className={a.input} value={query} placeholder={owner ? 'Name, email or WhatsApp' : 'Name'} onChange={(e) => { setQuery(e.target.value); setPages(1); }} />
         </label>
-        <Button variant="secondary" disabled={found.length === 0} onClick={() => onExport(found)}>Export CSV</Button>
+        {owner && <Button variant="secondary" disabled={found.length === 0} onClick={() => onExport(found)}>Export CSV</Button>}
       </div>
       <p className={a.summary} role="status">
-        {found.length === 0 ? 'No one matches.' : `Showing ${shown.length} of ${found.length}. The export has everyone found.`}
+        {found.length === 0 ? 'No one matches.' : `Showing ${shown.length} of ${found.length}.${owner ? ' The export has everyone found.' : ''}`}
       </p>
       {filter === 'waiting' && found.length > 0 && (
         <p className={a.summary}>This goes by email. Someone who signed in with a different one, or is inactive, is still in this list: look for their name in Members.</p>
       )}
       {shown.length > 0 && (
         <ul className={s.list} aria-label="Sign-ups">
-          <li className={w.head} aria-hidden="true"><span>Name</span><span>Email and WhatsApp</span><span>Focus</span><span>Signed up</span></li>
+          <li className={w.head} aria-hidden="true"><span>Name</span><span>{owner ? 'Email and WhatsApp' : 'Contact'}</span><span>Focus</span><span>Signed up</span></li>
           {shown.map((r) => (
             <li key={r.id} className={w.row}>
               <span className={s.name}>{r.first_name}{r.joined ? <span className={`${a.badge} ${a.badgeOk}`} style={{ marginLeft: 8 }}>IN WMT</span> : null}</span>
-              <span className={s.line}>{r.email} · {r.whatsapp}</span>
+              <span className={s.line}>{owner ? `${r.email} · ${r.whatsapp}` : 'The owner has their contact details'}</span>
               <span className={s.line}>{r.focus.join(', ')}</span>
               <span className={s.line}>{day(r.created_at)}{r.invited_by ? ` · invited by ${r.invited_by}` : ''}</span>
             </li>

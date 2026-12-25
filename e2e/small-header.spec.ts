@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-/** #830: on a 360 phone "Opens 30 Dec" (now 29) pushed Menu to a second row when the answer came, and a tap on Menu landed on Sign in. */
+/** #830: on a 360 phone "Opens 30 Dec" (now 26) pushed Menu to a second row when the answer came, and a tap on Menu landed on Sign in. */
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 for (const open of [false, true]) {
   test(`the website's header stays on one row and nothing in it moves, sign-ups ${open ? 'open' : 'closed'}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'its own widths, once');
-    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00+01:00'));
+    await page.clock.setFixedTime(new Date('2026-12-25T12:00:00+01:00'));
     let answer = () => {};
     let asked = Promise.resolve();
     await page.route(/rpc\/season_open/, async (route) => {
@@ -27,7 +27,7 @@ for (const open of [false, true]) {
       const before = await places();
       answer();
       const join = header.locator('a[href="/join/2027"]').first();
-      await expect(join).toHaveText(open ? 'Join WMT' : 'Opens 29 Dec');
+      await expect(join).toHaveText(open ? 'Join WMT' : 'Opens 26 Dec');
       await page.waitForTimeout(150);
       const after = await places();
       expect(after.height, `${width}: one row`).toBe(76);

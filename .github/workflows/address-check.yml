@@ -1,0 +1,71 @@
+name: Address check
+run-name: Address check (${{ inputs.mode }})
+
+# ADDRESS-CHECK (Reviewer, #830, 24 Dec): the morning of 29 December's test list (docs/runbooks/main-address.md, part F), from
+# outside, started by hand: Actions > Address check > Run workflow. It only reads: it never signs in, sends a form or saves
+# anything, and it prints "same" or "changed" for DNS records, never a value.
+#   before: the main address still opens the old app; app.wemovetomorrow.com and wmt-v2.pages.dev open as now. It notes the
+#           email and verification records' fingerprints (no values) for the after run. With new_nameservers (part C0), it
+#           also opens the old site at the addresses the new zone gives, before the nameservers change.
+#   after:  wemovetomorrow.com and www open our pages, every other address goes across to app., Join lands on app.'s Join
+#           page, the certificate is valid, and the email records are the same as in the last before run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "before (the old app still on the main address) or after (ours on it)"
+        type: choice
+        options: [before, after]
+        default: before
+      new_nameservers:
+        description: "before only, until the nameservers change (C7): the new zone's two Cloudflare nameservers, with a space between"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read # to bring the last before run's fingerprints to an after run
+
+concurrency:
+  group: address-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: The main address (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The last before run's DNS fingerprints
+        if: inputs.mode == 'after'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r run made < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow address-check.yml --status success --limit 30 --json databaseId,displayTitle,createdAt \
+            --jq '[.[] | select(.displayTitle | test("before"))][0] | "\(.databaseId) \(.createdAt)"' || true)
+          if [ -n "${run:-}" ] && [ "$run" != "null" ]; then gh run download "$run" --repo "$GITHUB_REPOSITORY" --name address-check-dns --dir . || true; fi
+          if [ -f address-check-dns.json ]; then echo "Comparing with before run $run, made $made." | tee -a "$GITHUB_STEP_SUMMARY"; else echo "::warning::No before run to compare the DNS records with."; fi
+      - name: Check (${{ inputs.mode }})
+        # shell: bash adds pipefail, so a wrong line fails the run through tee (a06-usage.yml does the same).
+        shell: bash
+        env:
+          ADDRESS_CHECK_NEW_NS: ${{ inputs.new_nameservers }}
+        run: node scripts/go-live/address-check.mjs "${{ inputs.mode }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the fingerprints (no values)
+        if: inputs.mode == 'before' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: address-check-dns
+          path: address-check-dns.json
+          retention-days: 30

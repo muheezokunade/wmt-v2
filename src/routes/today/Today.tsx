@@ -13,7 +13,7 @@ import { useClosedToday } from '../../lib/closedToday';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
-import { tooFewDays, monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
+import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
@@ -157,6 +157,8 @@ export function Component() {
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
+  // FIRST-MONTH: not for a month they joined after the 25th of.
+  const firstDay = useMyFirstDay(space.id, userId ?? undefined, Boolean(later && reviewMonth));
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
   const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
@@ -532,7 +534,8 @@ export function Component() {
   // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
   // hour of the last day closing).
   // TEN-DAYS: not in a month someone was here for less than 4 days of: their first day was yesterday.
-  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !tooFewDays(monthRecap.data)) {
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review && !tooFewDays(monthRecap.data)
+    && (firstDay.isError || (firstDay.isSuccess && query.data && !lateFirstMonth(reviewMonth, firstDay.data, query.data.day)))) {
     const name = monthLabel(reviewMonth).split(' ')[0];
     cards.push({
       id: `month-review:${reviewMonth}`,

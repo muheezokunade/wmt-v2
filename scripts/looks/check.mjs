@@ -80,7 +80,7 @@ const memberRoutes = testAuth ? [
   ['member-community', '/community'], ['member-family-view', '/community?tab=family'],
   ['member-seasons-view', '/community?tab=seasons'], ['member-family', '/community/family'],
   ['member-community-new', '/community/new'], ['member-notifications', '/notifications'],
-  ['member-grow', '/grow/quran'], ['member-quran-index', '/grow/quran/find'],
+  ['member-grow', '/grow/quran'], ['member-quran-index', '/grow/quran/index'],
   ['member-quran-revision', '/grow/quran/revision'], ['member-quran-check', '/grow/quran/check'],
   ['member-learn', '/grow/learn'], ['member-money', '/grow/money'],
   ['member-donations', '/grow/money/donations'], ['member-money-budget', '/grow/money/budget'],
@@ -312,7 +312,9 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
     if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Sorry, something went wrong' })).toBeVisible();
-    if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
+    // The Qur'an index moved to /grow/quran/find; main still has the old address, and this branch sends it on (routes.tsx).
+    const allowed = { '/grow/quran/index': '/grow/quran/find' }[new URL(pathname, origin).pathname];
+    if (routeActual !== new URL(pathname, origin).pathname && routeActual !== allowed) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
     else await assertTodayPreviewState(page, pathname);
     await runSteps(page, steps);

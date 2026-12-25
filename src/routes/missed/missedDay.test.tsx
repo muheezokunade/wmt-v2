@@ -181,7 +181,7 @@ describe('MISSED-DAY-PAGE: an owner or admin', () => {
     id: 'q1', owner_id: 'm1', member_id: 'm1', day: DAY, kind: 'reflection_note', due_at: '2027-03-10T08:00:00Z', min_seconds: 300, amount_kobo: null, status: 'submitted', note: null,
     submitted_at: '2027-03-10T07:40:00Z', bailed_at: null, confirmed_at: null, file_id: null, owner: { first_name: 'Halimah', time_zone: 'Africa/Lagos' }, member: { first_name: 'Halimah' }, file: null, pct: 80,
   };
-  const missedRow: MissedDay = { day: DAY, done: 4, total: 5, pct: 80, reason: 'must', blocked: false, must_missed: true, pardon_open: false, own: false, member: { id: 'm1', first_name: 'Halimah' } };
+  const missedRow: MissedDay = { day: DAY, pct: 80, reason: 'must', blocked: false, must_missed: true, pardon_open: false, own: false, member: { id: 'm1', first_name: 'Halimah' } };
   const forAdmin: MissedDayPage = { ...page({ own: false }), first_name: 'Halimah' };
   for (const k of ['undone', 'excused', 'set_aside', 'owed'] as const) delete forAdmin[k];
   function openQueue(reason: MissedDay['reason'] = 'must', role: 'admin' | 'member' = 'admin') {
