@@ -933,13 +933,13 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
 
   it('a brand-new member, with no closed day yet, doesn’t see it', async () => {
     withWeek(null);
-    await screen.findByText(/Pray Fajr on time/);
+    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 
   it('a member who joined mid-week doesn’t see that week', async () => {
     withWeek('2027-03-04');
-    await screen.findByText(/Pray Fajr on time/);
+    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 
