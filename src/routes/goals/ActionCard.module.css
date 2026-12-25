@@ -114,3 +114,5 @@ div.row { cursor: default; }
 .flat { padding: 12px 0 6px; border-radius: 0; background: none; box-shadow: none; }
 .flat + * { margin-top: 0; }
 .extra { margin-top: 6px; }
+/* Its request link and Done share the card's last line, with no line of their own. */
+.foot > :first-child:not(:last-child) { border: 0; padding: 0; }

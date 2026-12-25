@@ -115,7 +115,7 @@ export function ActionCard({
     </div>
   );
   const whenRow = (
-    <Row id="action-when" icon={whenIcon(action)} label="When (optional)" value={whenWords(action) ?? 'Add a time'} add={!whenWords(action)}
+    <Row id="action-when" icon={whenIcon(action)} label="Time (optional)" value={whenWords(action) ?? 'Add a time'} add={!whenWords(action)}
       onClick={() => setSheet('when')} />
   );
   const whenSheet = sheet === 'when' && (
@@ -130,8 +130,9 @@ export function ActionCard({
         <div className={s.rows}>{whenRow}</div>
         {whenSaid && <p className={s.note} role="status">{whenSaid}</p>}
         {howMuch}
-        {extra && <div className={s.extra}>{extra}</div>}
-        {onDone && <div className={s.foot}><span /><button type="button" className={s.textLink} onClick={onDone}>Done</button></div>}
+        {onDone ? (
+          <div className={s.foot}>{extra ?? <span />}<button type="button" className={s.textLink} onClick={onDone}>Done</button></div>
+        ) : extra && <div className={s.extra}>{extra}</div>}
         {whenSheet}
       </div>
     );

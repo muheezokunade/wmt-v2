@@ -145,4 +145,4 @@
 @media (prefers-reduced-motion: reduce) { .toggle[data-moved]::after { animation: none; } }
 
 /* GOAL-TIME: a title with its (i) on the same line. */
-.toggleTitleLine { display: flex; align-items: center; gap: 2px; margin-block: -10px; }
+.toggleTitleLine { display: flex; align-items: center; gap: 2px; }
