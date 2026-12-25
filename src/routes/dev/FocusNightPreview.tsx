@@ -133,7 +133,10 @@ function AyahBox({ ayahKey }: { ayahKey: string }) {
           <p className={s.source}>The ayah, from our source, unchanged</p>
         </>
       )}
-      {ayah ? <p className={s.translationText}>{ayah.translation}</p> : (
+      {ayah ? <>
+        <p className={s.translationText}>{ayah.translation}</p>
+        {ayah.translation_id && TRANSLATION_NAMES[ayah.translation_id] && <p className={s.source}>{TRANSLATION_NAMES[ayah.translation_id]} · Quran Foundation</p>}
+      </> : (
         <>
           <div className={s.translation} aria-hidden="true"><span style={{ width: '100%' }} /><span style={{ width: '92%' }} /><span style={{ width: '60%' }} /></div>
           <p className={s.source}>Its translation, from our source</p>
@@ -228,5 +231,8 @@ export function FocusOnHome({ friday }: { friday: boolean }) {
 }
 
 // The script's output, if it has been run (see the header).
-const found = import.meta.glob<{ FOCUS_PREVIEW_AYAT: Record<string, { text: string; translation: string }> }>('./focusNightAyat.ts', { eager: true });
-const SAMPLE_AYAT: Record<string, { text: string; translation: string }> = Object.values(found)[0]?.FOCUS_PREVIEW_AYAT ?? {};
+type SampleAyah = { text: string; translation: string; translation_id?: number };
+const found = import.meta.glob<{ FOCUS_PREVIEW_AYAT: Record<string, SampleAyah> }>('./focusNightAyat.ts', { eager: true });
+const SAMPLE_AYAT: Record<string, SampleAyah> = Object.values(found)[0]?.FOCUS_PREVIEW_AYAT ?? {};
+// The translation named under it as the reader names it (workers/quran/src/ayah.ts, with the reader's "· Quran Foundation").
+const TRANSLATION_NAMES: Record<number, string> = { 131: 'The Clear Quran · Mustafa Khattab', 85: 'The Qur’an · M.A.S. Abdel Haleem' };
