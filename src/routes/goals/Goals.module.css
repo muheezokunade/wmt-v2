@@ -738,3 +738,4 @@ textarea.input,
   .lifeTile, .goalRow { border: 1px solid ButtonText; }
   .lifeTile[aria-checked='true'] { border: 3px solid Highlight; }
 }
+.addedNote { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: var(--fs-meta); color: var(--ink-soft); }

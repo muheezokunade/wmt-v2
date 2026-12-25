@@ -42,7 +42,7 @@ import {
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
 import { setActionTime } from '../../lib/actionTime';
-import { ActionCard, ActionRow, type PrayerClock } from './ActionCard';
+import { ActionCard, ActionPage, ActionRow, type PrayerClock } from './ActionCard';
 import { NumberField } from './NumberField';
 import { usePrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -95,7 +95,8 @@ export function Component() {
       void _key;
       return { ...rest, month, actions: rest.actions.map((a) => ({ ...a })) };
     }
-    return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] };
+    // GOAL-TIME: actions are added on a page of their own, so a new goal starts with none.
+    return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [] };
   };
   // KEEP-GOAL: what they typed and didn't save is here when they come back.
   const keepAs = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (template ? `new:${template.key}` : 'new')) : null;
@@ -108,7 +109,15 @@ export function Component() {
   const finished = useRef(false);
   // Only what they changed here is theirs to keep: the goal can also change under an open page, from another phone.
   const changed = useRef(before !== null);
-  const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
+  const [openAction, setOpenAction] = useState<number | null>(null);
+  // GOAL-TIME: "Add an action" and "Change action" are a page of their own; a new one is lit for a moment on return.
+  const [pageNew, setPageNew] = useState(false);
+  const [lit, setLit] = useState<number | null>(null);
+  const [said, setSaid] = useState<{ text: string; undo?: () => void } | null>(null);
+  // Back on the goal, the action just added or changed is in view.
+  useEffect(() => {
+    if (lit !== null) document.querySelector<HTMLElement>('[data-lit]')?.scrollIntoView?.({ block: 'center' });
+  }, [lit]);
   // N-13: only an action the member opened takes the cursor, not the first one as the screen opens.
   const [tapped, setTapped] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -157,7 +166,7 @@ export function Component() {
     setProblems([]);
     setBadAction(null);
     setTapped(false);
-    setOpenAction(id ? null : 0);
+    setOpenAction(null);
     setDraft(existing ? { ...existing, actions: existing.actions.map((a) => ({ ...a })) } : blank());
   }
   function startAgain() {
@@ -332,6 +341,41 @@ export function Component() {
     : !(draft.target_value > 0) || !draft.target_unit.trim() ? 'Give it a target you can count, like 150 prayers on time.'
       : draft.target_value > TARGET_TOP ? `Target this month: up to ${withCommas(TARGET_TOP)}.` : null;
 
+  // GOAL-TIME: an action that can still change opens as its own page (a set action outside the window keeps its card).
+  const pageAction = openAction !== null ? draft.actions[openAction] : undefined;
+  if (pageAction && !(locked && pageAction.id)) {
+    const index = openAction!;
+    const close = () => { setOpenAction(null); setPageNew(false); setBadAction(null); };
+    return (
+      <ActionPage
+        action={pageAction}
+        isNew={pageNew}
+        pillar={draft.pillar}
+        unit={draft.target_unit.trim()}
+        sister={sister}
+        times={times}
+        mustCounts={mustCounts}
+        invalid={badAction === index}
+        onChange={(patch) => updateAction(index, patch)}
+        onBack={() => {
+          // The back arrow keeps what was written; a new action with nothing written isn't kept.
+          if (pageNew && !pageAction.title.trim()) update({ actions: draft.actions.filter((_, i) => i !== index) });
+          close();
+        }}
+        onAdd={() => {
+          const wasNew = pageNew;
+          close();
+          setLit(index);
+          window.setTimeout(() => setLit((l) => (l === index ? null : l)), 1800);
+          setSaid(wasNew ? {
+            text: 'Added to your goal.',
+            undo: () => { update({ actions: draft.actions.filter((_, i) => i !== index) }); setSaid(null); setLit(null); },
+          } : { text: 'Saved.' });
+        }}
+      />
+    );
+  }
+
   return (
     <>
       {/* GOAL-LOOK (#27, Reviewer 20 Dec): back on the left, ⋯ (Delete) on the right, a 24px title. */}
@@ -504,7 +548,8 @@ export function Component() {
               </Fragment>
             ) : (
               <Fragment key={index}>
-              <ActionRow action={action} note={startsLine(action, today)} onOpen={() => { setTapped(true); setOpenAction(index); }} />
+              <ActionRow action={action} note={startsLine(action, today)} lit={lit === index}
+                onOpen={() => { setTapped(true); setPageNew(false); setSaid(null); setOpenAction(index); }} />
               {requestLink}
               </Fragment>
             );
@@ -517,6 +562,8 @@ export function Component() {
           onClick={() => {
             update({ actions: [...draft.actions, { ...NEW_ACTION }] });
             setTapped(true);
+            setPageNew(true);
+            setSaid(null);
             setOpenAction(draft.actions.length);
           }}
         >
@@ -525,6 +572,12 @@ export function Component() {
           </svg>
           <span>{draft.actions.length ? 'Add another action' : 'Add an action'}</span>
         </button>
+        {said && (
+          <p className={s.addedNote} role="status">
+            <span>{said.text}</span>
+            {said.undo && <button type="button" className={s.inlineLink} onClick={said.undo}>Undo</button>}
+          </p>
+        )}
 
 
         {!locked && (

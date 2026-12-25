@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Chip, FieldHelp, Sheet, Tag, Toggle } from '../../components/ui';
 import { NumberField } from './NumberField';
 import { EXCUSED_HELP } from '../../lib/excused';
-import { AMOUNT_TOP, WEEKDAYS, amountOk, clock, type Action, type Anchor } from '../../lib/goals';
+import { AMOUNT_TOP, WEEKDAYS, amountOk, clock, type Action, type Anchor, type GoalDraft } from '../../lib/goals';
+import { PRAYER_TIMES, actionLine, actionSentence, ideasFor, oftenWords, whenWords } from './actionWords';
+import { BackIcon } from '../../components/ui/icons';
 import { cleanTarget, TARGET_MAX } from '../../lib/actionTarget';
 import { ActionTimeError } from '../../lib/actionTime';
 import s from './ActionCard.module.css';
@@ -16,34 +18,15 @@ import s from './ActionCard.module.css';
 
 export type PrayerClock = { fajr: string; dhuhr: string; asr: string; maghrib: string; isha: string };
 
-const PRAYERS: Array<{ id: Anchor; label: string; key: keyof PrayerClock; icon: ReactNode }> = [
-  { id: 'after_fajr', label: 'After Fajr', key: 'fajr', icon: <Sunrise /> },
-  { id: 'after_zuhr', label: 'After Zuhr', key: 'dhuhr', icon: <Sun /> },
-  { id: 'after_asr', label: 'After Asr', key: 'asr', icon: <LowSun /> },
-  { id: 'after_maghrib', label: 'After Maghrib', key: 'maghrib', icon: <Sunset /> },
-  { id: 'after_isha', label: 'After Isha', key: 'isha', icon: <Moon /> },
-];
-const OLD: Partial<Record<Anchor, string>> = { morning: 'Morning', evening: 'Evening' };
+const ICONS: Partial<Record<Anchor, ReactNode>> = { after_fajr: <Sunrise />, after_zuhr: <Sun />, after_asr: <LowSun />, after_maghrib: <Sunset />, after_isha: <Moon /> };
+const PRAYERS = PRAYER_TIMES.map((p) => ({ ...p, icon: ICONS[p.id] }));
 
-/** "Every day", "Weekdays", "Mon, Wed, Fri". */
-export function oftenWords(a: Pick<Action, 'schedule' | 'days'>): string {
-  if (a.schedule === 'daily') return 'Every day';
-  if (a.schedule === 'weekdays') return 'Weekdays';
-  return (a.days ?? []).map((d) => WEEKDAYS[d]).join(', ') || 'Choose days';
-}
-/** "After Fajr", "9:30pm", "Morning" (kept from before), or null for any time. */
-export function whenWords(a: Pick<Action, 'anchor' | 'at_time'>): string | null {
-  if (a.anchor === 'at_time') return a.at_time ? clock(a.at_time) : null;
-  return PRAYERS.find((p) => p.id === a.anchor)?.label ?? OLD[a.anchor] ?? null;
-}
-/** The closed row's line: "Every day · After Fajr". */
-export const actionLine = (a: Action) => [oftenWords(a), whenWords(a)].filter(Boolean).join(' · ');
 const whenIcon = (a: Pick<Action, 'anchor'>) => (a.anchor === 'at_time' ? <Clock /> : PRAYERS.find((p) => p.id === a.anchor)?.icon ?? <Clock />);
 
 /** A closed action: its icon, name, "Every day · After Fajr", MUST and a chevron. */
-export function ActionRow({ action, note, onOpen }: { action: Action; note?: string; onOpen: () => void }) {
+export function ActionRow({ action, note, onOpen, lit = false }: { action: Action; note?: string; onOpen: () => void; lit?: boolean }) {
   return (
-    <button type="button" className={s.closed} onClick={onOpen}>
+    <button type="button" className={`${s.closed} ${lit ? s.lit : ''}`} onClick={onOpen} data-lit={lit || undefined}>
       <span className={s.tile} aria-hidden="true">{whenIcon(action)}</span>
       <span className={s.closedText}>
         <span className={s.closedName}>{action.title || 'New action'}</span>
@@ -199,6 +182,113 @@ export function ActionCard({
       )}
       {sheet === 'often' && <OftenSheet action={action} onChoose={(patch) => onChange(patch)} onClose={() => setSheet(null)} />}
       {whenSheet}
+    </div>
+  );
+}
+
+/**
+ * GOAL-TIME, "Add an action" (Muheez, #830 25 Dec 16:49 and 17:50): a page of its own. What will you do (or an idea),
+ * When will you do it (How often, Time, MUST, then More), and how it will look on Today, with one sentence that follows
+ * every choice. The back arrow keeps what was written; Add this action goes back to the goal.
+ */
+export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCounts, onChange, onBack, onAdd, invalid = false }: {
+  action: Action; isNew: boolean; pillar: GoalDraft['pillar']; unit: string; sister: boolean; times: PrayerClock | null; mustCounts: boolean;
+  onChange: (patch: Partial<Action>) => void; onBack: () => void; onAdd: () => void;
+  /** Save found this action's name missing: the page opens saying so. */
+  invalid?: boolean;
+}) {
+  const [sheet, setSheet] = useState<'often' | 'when' | null>(null);
+  const [more, setMore] = useState(Boolean(cleanTarget(action.target)) || (action.amount ?? 1) > 1 || Boolean(action.excused));
+  if (!more && !amountOk(action)) setMore(true);
+  const [missing, setMissing] = useState(invalid);
+  const name = useRef<HTMLInputElement>(null);
+  const ideas = action.title.trim() ? [] : ideasFor(pillar);
+  const title = useRef<HTMLHeadingElement>(null);
+  // A page of its own: it opens at its top, with the heading taking the focus (the field takes it only when it's wrong).
+  useEffect(() => {
+    window.scrollTo?.(0, 0);
+    if (invalid) name.current?.focus(); else title.current?.focus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the page opens
+  const add = () => {
+    if (action.title.trim().length < 2) {
+      setMissing(true);
+      name.current?.focus();
+      return;
+    }
+    onAdd();
+  };
+  const when = whenWords(action);
+  return (
+    <div className={s.page}>
+      <header className={s.pageHead}>
+        <button type="button" className={s.back} aria-label="Back to the goal" onClick={onBack}><BackIcon /></button>
+        <h1 ref={title} className={s.pageTitle} tabIndex={-1}>{isNew ? 'Add an action' : 'Change action'}</h1>
+      </header>
+      <label className={s.pageLabel} htmlFor="action-title">What will you do?</label>
+      <input ref={name} id="action-title" className={s.input} placeholder="e.g. Read 2 pages of Qur'an" value={action.title} maxLength={120}
+        aria-invalid={missing && action.title.trim().length < 2 ? true : undefined} aria-describedby={missing ? 'action-title-problem' : undefined}
+        onChange={(e) => { onChange({ title: e.target.value }); if (e.target.value.trim().length >= 2) setMissing(false); }} />
+      {missing && action.title.trim().length < 2 && <p id="action-title-problem" className={s.problem} role="alert">Write what you&apos;ll do, or pick an idea.</p>}
+      {ideas.length > 0 && (
+        <div className={s.ideas}>
+          <span className={s.ideasLabel}>Or pick an idea</span>
+          {ideas.map((idea) => (
+            <button key={idea} type="button" className={s.idea} onClick={() => { onChange({ title: idea }); setMissing(false); }}>{idea}</button>
+          ))}
+        </div>
+      )}
+      <h2 className={s.pageLabel}>When will you do it?</h2>
+      <div className={s.rows}>
+        <Row id="action-often" icon={<Repeat />} label="How often" value={oftenWords(action)} onClick={() => setSheet('often')}
+          invalid={action.schedule === 'days' && !(action.days ?? []).length} />
+        <Row id="action-when" icon={whenIcon(action)} label="Time (optional)" value={when ?? 'Add a time'} add={!when} onClick={() => setSheet('when')} />
+        <div className={`${s.row} ${action.must ? s.mustOn : ''}`}>
+          <span className={s.tile} aria-hidden="true"><Alert /></span>
+          <span className={s.rowText}>
+            <span className={s.rowLabel}>MUST</span>
+            <span className={s.rowValue}>{mustCounts ? 'Miss it, and the day is missed' : 'Shown as MUST on Today'}</span>
+          </span>
+          <Toggle compact title="MUST" checked={action.must} onChange={(must) => onChange({ must })} />
+        </div>
+      </div>
+      <button type="button" className={s.moreLink} aria-expanded={more} onClick={() => setMore((v) => !v)}>More</button>
+      {more && (
+        <div className={s.more}>
+          <div className={s.field}>
+            <label className={s.label} htmlFor="action-target">How much each day <span className={s.optional}>(optional)</span></label>
+            <input id="action-target" className={s.input} placeholder="e.g. 15-20 mins" value={action.target ?? ''} maxLength={TARGET_MAX}
+              onChange={(e) => onChange({ target: e.target.value })} />
+          </div>
+          <div className={s.field}>
+            <FieldHelp label={<label className={s.label} htmlFor="action-amount">One tick counts as</label>}
+              help="How much one tick counts toward your target. If your target is 60 pages and this action is “Read 2 pages”, each tick counts as 2." />
+            <div className={s.amount}>
+              <NumberField id="action-amount" className={`${s.input} ${s.amountInput}`} top={AMOUNT_TOP} empty={1} value={action.amount ?? 1} onChange={(amount) => onChange({ amount })} />
+              <span className={s.amountUnit}>{unit || 'of what you count'}</span>
+            </div>
+          </div>
+          {sister && (
+            <Toggle title="Skip on excused days" subline="On the days you're excused from prayer, this won't count for or against your day."
+              checked={Boolean(action.excused)} onChange={(excused) => onChange({ excused })} help={EXCUSED_HELP} />
+          )}
+        </div>
+      )}
+      <h2 className={s.pageLabel}>This is how it looks on Today</h2>
+      <div className={s.preview} aria-label="How it looks on Today" role="group">
+        <span className={s.previewText}>
+          <span className={s.previewName}>{action.title.trim() || 'Your action'}{action.must && <span className={s.previewMust}>MUST</span>}</span>
+          {[cleanTarget(action.target), action.anchor === 'at_time' && action.at_time ? clock(action.at_time) : null].filter(Boolean).map((line) => (
+            <span key={line} className={s.previewLine}>{line}</span>
+          ))}
+        </span>
+        <span className={s.previewCheck} aria-hidden="true" />
+      </div>
+      <p className={s.sentence} aria-live="polite">{actionSentence(action, mustCounts)}</p>
+      <div className={s.pageFoot}>
+        <Button block onClick={add}>{isNew ? 'Add this action' : 'Save this action'}</Button>
+      </div>
+      {sheet === 'often' && <OftenSheet action={action} onChoose={(patch) => onChange(patch)} onClose={() => setSheet(null)} />}
+      {sheet === 'when' && <WhenSheet action={action} times={times} saveNow={false} onChoose={async (anchor, atTime) => onChange({ anchor, at_time: atTime })} onClose={() => setSheet(null)} />}
     </div>
   );
 }

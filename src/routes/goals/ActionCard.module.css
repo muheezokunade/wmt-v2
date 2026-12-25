@@ -74,3 +74,33 @@ div.row { cursor: default; }
 .days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .timeField { display: block; margin-bottom: 12px; }
 .noTime { display: block; width: 100%; margin-top: 6px; text-align: center; color: var(--ink-muted); }
+/* "Add an action", a page of its own. */
+.page { padding: 0 16px 120px; max-width: 640px; margin: 0 auto; }
+.pageHead { display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0 -8px 8px; }
+.back { width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 14px; background: transparent; color: var(--ink); cursor: pointer; }
+.back:focus-visible { outline: 2px solid currentColor; }
+.pageTitle { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; }
+.pageLabel { display: block; margin: 22px 0 8px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
+.ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.ideasLabel { width: 100%; font-size: 0.8125rem; color: var(--ink-muted); }
+.idea {
+  min-height: 44px; padding: 8px 14px; border: none; border-radius: 18px; background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+}
+.idea:focus-visible, .moreLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.moreLink { min-height: 44px; margin-top: 8px; padding: 0 4px; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.preview {
+  display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 14px; border-radius: 18px; background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.previewText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.previewName { font-size: 0.9375rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+.previewMust { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
+.previewLine { font-size: 0.8125rem; color: var(--ink-muted); }
+.previewCheck { width: 22px; height: 22px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-muted); }
+.sentence { margin: 10px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft, var(--ink-muted)); }
+.pageFoot { margin-top: 22px; }
+.pageFoot button { border-radius: 18px; min-height: 54px; }
+.lit { animation: lit 1.6s ease-out; }
+@keyframes lit { from { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } to { box-shadow: inset 0 0 0 1px var(--line); } }
+@media (prefers-reduced-motion: reduce) { .lit { animation: none; box-shadow: inset 0 0 0 2px var(--accent); } }
