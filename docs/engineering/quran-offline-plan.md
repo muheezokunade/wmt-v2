@@ -19,7 +19,8 @@ explains one.
 
 ## What a member gets
 
-1. **Read offline (on by default once the switch is on; Settings › Qur'an › "Keep the Qur'an on this phone").**
+1. **Read offline, only when she asks** (Reviewer, 25 Dec: 30 to 60 MB is real money on mobile data). One row in the Qur'an
+   settings, **"Save the Qur'an for offline"**, with its size. It waits for Wi-Fi unless she chooses "Use mobile data".
    - What's kept: the text, the page layout, the member's translation, and the page fonts of her chosen script.
    - Every page in Mushaf, verse and translation mode opens with no data.
    - The ayah sheet's tafsir stays online only, unless she keeps it too.
@@ -52,7 +53,8 @@ weeks unused unless it's installed to the Home Screen, so the page says that onc
     - `/v1/offline/manifest`: versions, sizes, audio URLs.
     - `/v1/offline/chunk/<n>`: the pages in blocks of about 20, from the synced copy.
   - Audio is fetched from Quran Foundation's own hosts (the `audioHosts` list) straight into the member's private cache. We never rehost it.
-- **Staying current:** on each open with a connection, and at least every 7 days, the app asks for the manifest and replaces what changed. A file whose URL changed is fetched again; a recitation that left Content Sync is deleted. With no connection for more than 7 days, the last copy stays usable, as the terms allow, and syncs when the connection is back.
+- **Staying current:** on each open with a connection, and at least every 7 days, the app asks for the manifest and replaces what changed. A file whose URL changed is fetched again; a recitation that left Content Sync is deleted.
+- **When her copy is older than 7 days and there's still no connection,** she keeps reading and listening as before. The terms allow the last synced copy during an outage. Nothing is locked or hidden, and nothing nags. One quiet line at the foot of the Qur'an settings says "Saved for offline on 18 December. It updates by itself when you're next online." The reader shows nothing. When the connection is back, the update runs by itself (on Wi-Fi, or on mobile data if she chose that), and only the changed pages are fetched.
 - **Signing out:** `offline-open`'s leaving step (`leave.ts`, OFFLINE-5) also deletes `wmt-quran:<member>` and `wmt-quran-audio:<member>`.
   - It's noted first, and finished on the next open if it's cut off, like the rest of her data.
   - The two names go in its member lists, so `leave.test.ts` fails if they're forgotten.
@@ -62,8 +64,8 @@ weeks unused unless it's installed to the Home Screen, so the page says that onc
 
 ## Before any code
 
-1. **Muheez:** read offline by default, or only when asked? (Mine: by default, about 30 MB.) And which reciters may be downloaded? (Mine: all that the reader already offers.)
-2. **Quran Foundation:**
+1. **Muheez:** which reciters may be downloaded? (Mine: all that the reader already offers.) Settled: saving is only when she asks.
+2. **Quran Foundation (to Muheez; no code before both are answered):**
    - Production content read permission for Content Sync (`resources/sync`, `snapshots`) on our backend client. Prelive has only Surahs 1 and 2.
    - A written yes that on-device copies refreshed from our backend meet 3.1.
 3. **Privacy page:** one line saying the Qur'an and any recitations she downloads are kept on her phone until she removes them or signs out.
