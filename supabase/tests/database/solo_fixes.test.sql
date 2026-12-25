@@ -1,4 +1,4 @@
--- 20270222860000 SOLO, the Reviewer's three fixes (#830 08:12), each written to fail first:
+-- 20270222920000 SOLO, the Reviewer's three fixes (#830 08:12), each written to fail first:
 --   1. not kept, a pair ends wherever it is: a buddy outside the family, or a solo member put in a family;
 --   2. a pair made the day someone leaves takes no family they're leaving;
 --   3. a kept pair that ends up in one family gets that family (moved into it, or added to it from Families).

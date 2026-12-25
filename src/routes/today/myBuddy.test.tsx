@@ -133,7 +133,7 @@ describe('MY-BUDDY: the rules', () => {
     const outside = { user_id: 'b2', first_name: 'Zainab', family_name: 'Nur', same_family: false, pct: 40, must_left: null };
     expect(myBuddy({ family: family(true), buddy: outside })).toEqual({ userId: 'b2', firstName: 'Zainab', familyName: '', pct: 40, mustLeft: null });
     expect(myBuddy({ family: null, buddy: { ...outside, same_family: true, family_name: 'Falah' } })?.familyName).toBe('Falah family');
-    // 860000 on, null means no buddy, even if an old family row still marks one.
+    // 920000 on, null means no buddy, even if an old family row still marks one.
     expect(myBuddy({ family: family(true), buddy: null })).toBeNull();
   });
 

@@ -1,3 +1,4 @@
+-- Renumbered from 20270222860000 to 20270222920000 (Reviewer, #830 25 Dec 15:41): it applies after 890000 and 891000, as production gets them.
 -- SOLO (Muheez, 25 Dec; Reviewer, #830 06:23 and 06:41): a buddy without the same family.
 --   * A pair doesn't need a family: two buddies may be in one family, in two, or one or both in none. Brother with brother and
 --     sister with sister, one buddy each, as before. A pair in one family keeps its family_id; null only for a pair that isn't
@@ -351,9 +352,11 @@ select pg_temp.patch('public.nudge_family_member(uuid,uuid)'::regprocedure,
   $b$case when v_family is null then 'Your buddy is checking on you' else 'Your family nudged you' end,$b$);
 
 -- 7. The counts: a solo member isn't waiting for a family; a solo member with no buddy is waiting for one.
+-- On top of NEWCOMERS (890000), which counts only those who have finished setting up as waiting for a family. A solo member
+-- who hasn't finished is counted in not_set_up, like anyone else.
 select pg_temp.patch('private.admin_waiting(uuid,uuid)'::regprocedure,
-  $a$and m.role not in ('owner', 'admin') and private.current_family(m.user_id, p_space) is null)$a$,
-  $b$and m.role not in ('owner', 'admin') and private.current_family(m.user_id, p_space) is null and m.solo_since is null)$b$);
+  $a$and private.set_up(p_space, m.user_id))   -- NEWCOMERS$a$,
+  $b$and private.set_up(p_space, m.user_id) and m.solo_since is null)   -- NEWCOMERS; SOLO$b$);
 select pg_temp.patch('private.no_buddy(uuid)'::regprocedure,
   $a$       and private.current_family(m.user_id, p_space) is not null$a$,
   $b$       and (private.current_family(m.user_id, p_space) is not null or m.solo_since is not null) -- SOLO$b$);

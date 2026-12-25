@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SOLO (860000; Reviewer, #830 07:57): two admins pair the same member at the same moment, in two real SQL sessions. The first
+# SOLO (920000; Reviewer, #830 07:57): two admins pair the same member at the same moment, in two real SQL sessions. The first
 # holds its transaction open for 3 s. One current buddy each, always: the second is refused (pair_changed), never a second pair.
 #   a) pair_buddies (across families) against set_buddy_pair (inside a family): two different functions, one lock.
 #   b) pair_buddies against pair_buddies.

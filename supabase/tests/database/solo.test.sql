@@ -1,4 +1,4 @@
--- 20270222860000 SOLO (Muheez, 25 Dec; Reviewer, #830): a buddy without the same family. Made-up people in a group of their own.
+-- 20270222920000 SOLO (Muheez, 25 Dec; Reviewer, #830): a buddy without the same family. Made-up people in a group of their own.
 -- Families F1 (a1, a2, a3 sisters; c1, c2 brothers) and F2 (b1, b2 sisters; d1, d2 brothers); s1 (a sister) and n1 (no family).
 -- Now is Wed 23 Dec 2026, noon in Lagos.
 begin;

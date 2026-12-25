@@ -49,6 +49,8 @@ export function FamilyPreview() {
       : out ? { solo: false, buddy: { userId: 's1', firstName: 'Sulaiman', familyName: '', pct: 60, mustLeft: null } }
         : { solo: false, buddy: { userId: 'u1', firstName: 'Yusuf', familyName: 'Ihsan family', pct: 80, mustLeft: null } };
     qc.setQueryData(myBuddyKey(SPACE.id, USER.id), mine);
+    // NEWCOMERS: ?none&practise, no family yet and a first counted day four days away.
+    qc.setQueryData(['first-counted-day', SPACE.id, USER.id], ask.has('practise') ? '2027-01-01' : null);
     // D-13: today's percentages, one quiet member, and the thread.
     qc.setQueryData(['family-space', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('dayfailed') ? null : {
       id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
@@ -99,7 +101,8 @@ export function FamilyPreview() {
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
-        <SpaceContext.Provider value={SPACE}>
+        {/* NEWCOMERS: ?member, the page as a member sees it (no "See all families"). */}
+        <SpaceContext.Provider value={new URLSearchParams(window.location.search).has('member') ? { ...SPACE, role: 'member' as const } : SPACE}>
           {window.location.pathname.endsWith('/admin') ? <DevAdminFrame><Outlet /></DevAdminFrame> : (
             <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
               <Outlet />

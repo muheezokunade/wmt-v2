@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { laterFirstDay, practiseLine } from '../../lib/firstDay';
+import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
@@ -44,6 +46,8 @@ const STEPS = 6;
 let readingRulesFor: string | null = null;
 
 function Frame({ step, children, onBack, onLater }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void }) {
+  // NEWCOMERS: put off at the plan, nothing starts; said beside the button (Reviewer, #830 25 Dec).
+  const laterNote = step === 4 ? 'Nothing starts until you finish.' : null;
   const auth = useAuth();
   const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
   const path = welcomePath(onboarding.data);
@@ -76,6 +80,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
         >
           Save and finish later
         </button>
+        {laterNote && <p className={s.laterNote}>{laterNote}</p>}
       </header>
       <main className={s.main}>
         {/* SPACES-EXIT: they tapped a group's name and expected its Today, so say which group this is for. */}
@@ -261,6 +266,9 @@ export function Component() {
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
   const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
+  // NEWCOMERS: a first counted day more than a day away (the season's first day): they practise until then.
+  const firstCounted = useFirstCountedDay(space.id, userId);
+  const practise = fromOldApp ? null : laterFirstDay(firstCounted.data, dayIn(new Date()));
   const prev = path[path.indexOf(step) - 1];
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
@@ -510,7 +518,7 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers start on your first day too. These are extra.</p>
+        <p className={s.note}>Your five prayers count from your first day too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
@@ -622,7 +630,7 @@ export function Component() {
             </div>
           ))}
         </div>
-        {!fromOldApp && <p className={s.note}>Your first day starts the day after you accept. Until then, nothing counts against you.</p>}
+        {!fromOldApp && <p className={s.note}>{practise ? practiseLine(practise) : 'Your first day starts the day after you accept. Until then, nothing counts against you.'}</p>}
         <label className={s.check}>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
@@ -664,7 +672,7 @@ export function Component() {
         <ManifestoText level={1} heroRef={skyEnd}>
           <div className={s.read}>
             {errorLine}
-            <p className={s.last}>Last step.{dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
+            <p className={s.last}>Last step.{practise ? ` Your first day is ${practise}.` : dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
             <Button
               block
               disabled={busy}
@@ -763,10 +771,11 @@ export function Component() {
       {/* QA-1f: what happens next, and the short video on Today. */}
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
-        {(!family.data || dayOneTomorrow) && (
+        {(!family.data || dayOneTomorrow || practise) && (
           <ul className={s.nextList}>
-            {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
-            {dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
+            {!family.data && <li><b>{practise ? 'Before your first day:' : 'Within 24 hours:'}</b> we match you with a family.</li>}
+            {practise ? <li><b>{practise}:</b> your first day. Until then, practise: nothing counts against you.</li>
+              : dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />

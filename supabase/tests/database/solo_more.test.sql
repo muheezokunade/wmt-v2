@@ -1,4 +1,4 @@
--- 20270222860000 SOLO, more (Reviewer, #830 07:57): keep or not, the evening before and the morning after; a solo member's missed
+-- 20270222920000 SOLO, more (Reviewer, #830 07:57): keep or not, the evening before and the morning after; a solo member's missed
 -- day through the day's close; what a family member who isn't the buddy reads; a pair across families when one is paused,
 -- deactivated or leaves; and the pairs the move makes. Made-up people in a group of their own. The evening is Wed 23 Dec, 9pm.
 begin;

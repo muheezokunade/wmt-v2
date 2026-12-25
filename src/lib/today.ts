@@ -51,9 +51,9 @@ export type MyDay = {
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
   family: { id: string; name: string; members: FamilyMember[] } | null;
-  /** SOLO: an admin set her as solo (a buddy, no family). Undefined before 860000. */
+  /** SOLO: an admin set her as solo (a buddy, no family). Undefined before 920000. */
   solo?: boolean;
-  /** SOLO: her current buddy, wherever they are (my_buddy's row); null when none. Undefined before 860000. */
+  /** SOLO: her current buddy, wherever they are (my_buddy's row); null when none. Undefined before 920000. */
   buddy?: BuddyRow | null;
   has_goals: boolean;
   plan_month: string | null;
@@ -66,6 +66,8 @@ export type MyDay = {
   bonus?: DayTask[];
   /** RULES-FIRST: signed up but hasn't accepted the rules, so no day counts yet. */
   rules_first?: boolean;
+  /** NEWCOMERS: a sign-up's first counted day (never before the season's first day); null or absent for everyone else. */
+  first_day?: string | null;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */

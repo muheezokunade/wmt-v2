@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { adminName, useFamiliesAdmin } from './families';
 
-// SOLO: solo_since comes with 20270222860000_solo.sql, in the same release as this loader.
+// SOLO: solo_since comes with 20270222920000_solo.sql, in the same release as this loader.
 const COLUMNS = ['id', 'space_id', 'user_id', 'role', 'status', 'created_at', 'updated_at', 'family_visibility_at', 'solo_since'];
 
 vi.mock('./supabase', () => ({

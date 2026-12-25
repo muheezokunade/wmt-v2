@@ -23,7 +23,7 @@ export function fromBuddyRow(row: BuddyRow | null | undefined): Buddy | null {
     pct: row.pct, mustLeft: row.must_left };
 }
 
-/** The primary buddy from my_day: its `buddy` (860000 on), else the family member marked buddy (before it). */
+/** The primary buddy from my_day: its `buddy` (920000 on), else the family member marked buddy (before it). */
 export function myBuddy(day: Pick<MyDay, 'family' | 'buddy'> | null | undefined): Buddy | null {
   if (!day) return null;
   if (day.buddy !== undefined) {
