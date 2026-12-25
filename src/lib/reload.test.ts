@@ -94,12 +94,13 @@ describe('NO-SELF-RELOAD', () => {
       const cache = {
         keys: async () => [...kept.keys()].map((url) => new Request(url)),
         delete: async (request: Request) => kept.delete(request.url),
+        match: async (request: Request) => kept.get(request.url)?.clone(),
         put: async (url: string, response: Response) => { kept.set(url, response); },
       } as unknown as Cache;
       return { kept, store: { keys: async () => ['workbox-precache-v2'], open: async () => cache } as unknown as CacheStorage };
     }
 
-    it('fetches the page’s files past the browser’s cache and stores them; the rest stays deleted for the network', async () => {
+    it('fetches the page’s files past the browser’s cache and stores them; good copies it didn’t ask for stay', async () => {
       const { kept, store } = storage();
       const asked: Array<[string, RequestInit | undefined]> = [];
       vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -111,9 +112,22 @@ describe('NO-SELF-RELOAD', () => {
       expect(asked.map(([url, init]) => [url, init?.cache])).toEqual([[page, 'reload'], [broken, 'reload']]);
       expect(await kept.get(broken)!.text()).toBe('export const fixed = true;');
       expect(kept.has(page)).toBe(true);
-      expect(kept.has(other)).toBe(false);
+      // A good copy the page didn't ask for stays: Workbox wouldn't store it again until the next version.
+      expect(await kept.get(other)!.text()).toBe('export const b = 2;');
       // Not an /assets/ file: the page itself stays, so the app still opens offline.
       expect(kept.has(`${ORIGIN}/index.html`)).toBe(true);
+    });
+
+    it('another stored copy that is empty or a page is deleted too, and left for the network', async () => {
+      const { kept, store } = storage();
+      const bad = `${ORIGIN}/assets/Bad-jkl.js`, html = `${ORIGIN}/assets/Html-mno.css`;
+      kept.set(bad, new Response('', { headers: { 'content-type': 'text/javascript' } }));
+      kept.set(html, new Response('<html></html>', { headers: { 'content-type': 'text/html' } }));
+      const fetched = vi.fn(async () => new Response('ok', { headers: { 'content-type': 'text/javascript' } }));
+      vi.stubGlobal('fetch', fetched);
+      await mendStoredCopies(8000, () => [broken], store);
+      expect([kept.has(bad), kept.has(html), kept.has(other), kept.has(page)]).toEqual([false, false, true, true]);
+      expect(fetched).toHaveBeenCalledTimes(1);
     });
 
     it('a file that comes back as a page, empty, or refused isn’t stored', async () => {

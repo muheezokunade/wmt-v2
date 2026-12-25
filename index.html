@@ -140,24 +140,27 @@
         };
         // SAFARI-IMPORT: a stored file is broken (lib/newVersion.ts isBrokenCopy). The worker would hand back the same copy, so her
         // tap mends its stored copies first, keeping the worker (and the push subscription), and only when WMT itself answered:
-        // every stored /assets/ copy goes, and the page's own files come again past the browser's cache, stored only when good
+        // this page's files and any bad copy go, and the page's own files come again past the browser's cache, stored only when good
         // (lib/reload.ts mendStoredCopies, the same steps).
         const mendCopies = () => Promise.race([(async () => {
           if (typeof caches === 'undefined') return;
+          // Deleted: this page's own files and any stored copy that is empty or a page; good copies stay (her offline app).
+          const good = async (r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html') && (await r.clone().arrayBuffer()).byteLength > 0;
+          const asked = new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => new URL(n).pathname.startsWith('/assets/')));
           const homes = new Map();
           for (const name of await caches.keys()) {
             const cache = await caches.open(name);
             for (const request of await cache.keys()) {
               if (!new URL(request.url).pathname.startsWith('/assets/')) continue;
+              if (!asked.has(request.url)) { const copy = await cache.match(request); if (copy && await good(copy)) continue; }
               homes.set(request.url, cache);
               await cache.delete(request);
             }
           }
-          const asked = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => homes.has(n));
-          for (const url of new Set(asked)) {
+          for (const url of asked) {
+            if (!homes.has(url)) continue;
             const answer = await fetch(url, { cache: 'reload' }).catch(() => null);
-            if (answer && answer.ok && !(answer.headers.get('content-type') || '').includes('text/html')
-              && (await answer.clone().arrayBuffer()).byteLength > 0) await homes.get(url).put(url, answer);
+            if (answer && await good(answer)) await homes.get(url).put(url, answer);
           }
         })().catch(() => {}), new Promise((done) => setTimeout(done, 8000))]);
         // Her own tap: a reload whenever the last one was, as long as WMT answers. Otherwise this stays, and says so.
