@@ -55,9 +55,9 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
       vi.unstubAllGlobals();
       return replace.mock.calls[0]?.[0] as string | undefined;
     };
-    expect(go('https://wemovetomorrow.com/dashboard')).toBe('https://app.wemovetomorrow.com/today?moved=1');
-    expect(go('https://wemovetomorrow.com/login?onboarding=continue')).toBe('https://app.wemovetomorrow.com/signin?moved=1');
-    expect(go('https://wemovetomorrow.com/forgot-password')).toBe('https://app.wemovetomorrow.com/signin?moved=1');
+    expect(go('https://wemovetomorrow.com/dashboard')).toBe('https://app.wemovetomorrow.com/today?wmt_moved=1');
+    expect(go('https://wemovetomorrow.com/login?onboarding=continue')).toBe('https://app.wemovetomorrow.com/signin?wmt_moved=1');
+    expect(go('https://wemovetomorrow.com/forgot-password')).toBe('https://app.wemovetomorrow.com/signin?wmt_moved=1');
     expect(go('https://wemovetomorrow.com/signup')).toBe('https://app.wemovetomorrow.com/join/2027');
     expect(go('https://www.wemovetomorrow.com/about')).toBe('https://wemovetomorrow.com/about');
   });
