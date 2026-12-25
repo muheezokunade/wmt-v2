@@ -142,7 +142,7 @@ Opening is a database setting (`season_open`), so it needs no release: `night-or
 |---|---|
 | `wemovetomorrow.com/` | The light home page (not the app), with "Join WMT" |
 | `/about`, `/how-it-works`, `/rules`, `/manifesto`, `/privacy`, `/terms`, `/contact` | That page, on `wemovetomorrow.com` |
-| `/about/`, `/how-it-works/`, `/rules/`, `/privacy/`, `/terms/` (the old site's, with the slash) | The same page, without the slash |
+| `/about/`, `/how-it-works/`, `/rules/`, `/privacy/`, `/terms/` (the old site's, with the slash) | The same page (the address may keep its slash; Address check → after counts it the same) |
 | `/events/goal-setting-night-2027` | The event page. Registering works (the Worker allows the address) |
 | `/goal-setting-night` | → `/events/goal-setting-night-2027` |
 | `/resources`, `/resources/` | → `/how-it-works` |
