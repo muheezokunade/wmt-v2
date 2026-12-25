@@ -215,14 +215,14 @@ const dayLine = (amount: number) => (amount === 3 ? 'A perfect day' : amount ===
 
 /**
  * N-84, N-101: every line says what the coins were for, in the words the earn list and Grace use: "A day on track",
- * "A perfect day", "Your buddy's perfect day", "A friend you invited joined"; a bail-out is "Coins used for a missed
+ * "A perfect day", "Your buddy's perfect day", "A friend you invited joined"; a bail-out is "Paid with coins for a missed
  * day" (Grace's "Use coins instead"). A moved day's "daily check-in" reads as the day it was.
  */
 export function coinLine(e: CoinEntry): string {
   switch (e.kind) {
     case 'day': return dayLine(e.amount);
     case 'buddy': return 'Your buddy’s perfect day';
-    case 'bail': return e.amount < 0 ? 'Coins used for a missed day' : 'Coins back for a missed day';
+    case 'bail': return e.amount < 0 ? 'Paid with coins for a missed day' : 'Coins back for a missed day';
     case 'pardon': return e.amount < 0 ? 'Stood in for your buddy’s pardon' : 'Pardon coins back';
     case 'shop': return e.amount < 0 ? 'Coin shop reward' : 'Coin shop, returned';
     case 'invite': return e.amount > 0 ? 'A friend you invited joined' : 'Your friend’s payment was refunded';

@@ -24,7 +24,8 @@ export function Component() {
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // JOIN-SWITCH: until sign-ups open her link would land on a closed page, so there's none to send yet.
-  const { open } = useJoinOpen();
+  const join = useJoinOpen();
+  const open = join.open || (join.known && !join.closed);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   // Her code, on first visit.
@@ -69,7 +70,7 @@ export function Component() {
             line="When a friend you invite makes their first payment." />
           <div className={s.body}>
             <h2 className={s.h2}>Your link</h2>
-            {!open && <p className={s.muted}>Sign-ups open {joinWhen()}. Your link will be here then.</p>}
+            {join.closed && <p className={s.muted}>Sign-ups open {joinWhen()}. Your link will be here then.</p>}
             {open && <div className={s.actions}>
               {link
                 ? <a className={buttonClass('primary', true)} href={`https://wa.me/?text=${encodeURIComponent(`Join me on We Move Tomorrow: ${link}`)}`} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>

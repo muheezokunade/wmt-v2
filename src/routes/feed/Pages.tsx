@@ -1,24 +1,30 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
+import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
-import { useSpace } from '../../app/space';
+import { useGroupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
+  TOO_MANY,
+  tooMany,
   encodePostPhoto,
   useCommunityWrite,
   type CommunityKind,
   type CommunityAttachment,
   type CommunityReply,
+  type HiddenMessage,
   type CommunityWrite,
   type PostDetail,
   type ReviewPost,
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
+import { HIDDEN_WORDS, useHiding } from './useHiding';
+import { fileLink } from '../../lib/files';
 import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
@@ -145,9 +151,11 @@ export function NewPostView({
       setError(
         e instanceof Error && e.message === 'family_unavailable'
           ? 'Join a family before posting to it.'
+          : e instanceof Error && e.message.includes('space_paused') && !posted.current
+            ? 'This group is closed or paused, so nothing can be posted until it opens again.'
           : posted.current
             ? 'Your post is up with its first photo, but the others didn’t attach. Tap Attach photos to try again.'
-            : 'Couldn’t post. Try again.',
+            : tooMany(e) ? TOO_MANY : 'Couldn’t post. Try again.',
       );
     } finally {
       setBusy(false);
@@ -156,6 +164,7 @@ export function NewPostView({
   const [text, setText] = useState('');
   // A rant or a du'a starts anonymous (N-42). Once the member has chosen, changing the type keeps that choice.
   const [anonymous, setAnonymous] = useState(true);
+  const group = useGroupWord();
   const [audience, setAudience] = useState<'space' | 'family'>('space');
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -166,7 +175,7 @@ export function NewPostView({
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
-    <div className={c.page}>
+    <TabletColumn><div className={c.page}>
       <header className={c.head}>
         <button type="button" className={c.back} aria-label="Close" onClick={() => navigate(base)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -279,7 +288,7 @@ export function NewPostView({
           <fieldset className={c.audience}>
             <legend>Who sees it?</legend>
             <div>
-              {([['space', 'All of WMT'], ['family', 'My family only']] as const).map(([value, label]) => (
+              {([['space', `All of ${group}`], ['family', 'My family only']] as const).map(([value, label]) => (
                 <label key={value}><input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} />{label}</label>
               ))}
             </div>
@@ -309,7 +318,7 @@ export function NewPostView({
           <Button block onClick={() => change(asking)}>Remove and change</Button>
         </Sheet>
       )}
-    </div>
+    </div></TabletColumn>
   );
 }
 
@@ -358,11 +367,16 @@ export function DetailView({
     box.current?.focus();
   };
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
+  const post = useHiding('post', [detail.post], moderate('post'));
+  const comments = useHiding('comment', detail.replies, moderate('comment'));
+  const shown = detail.replies.filter((r) => !r.hidden && !comments.undo(r.id)).length;
+  const closed = Boolean(detail.post.hidden || post.undo(detail.post.id));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError(false);
+    setError('');
     try {
       await write('reply_community_post', {
         p_post: detail.post.id,
@@ -373,31 +387,36 @@ export function DetailView({
       setDraft('');
       setParent(null);
       setId(crypto.randomUUID());
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(tooMany(e) ? TOO_MANY : 'Couldn’t send that. Try again.');
     } finally {
       setBusy(false);
     }
   }
   return (
-    <>
+    <TabletColumn>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} />
+        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)} />}
         <section className={s.comments}>
-          <h2>{detail.replies.length ? `${detail.replies.length} ${detail.replies.length === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
-          {detail.replies.length ? detail.replies.map((reply) => (
-            <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)} onReply={() => answer(reply)} />
-          )) : <p>No comments yet. Yours can be the first.</p>}
+          <h2>{shown ? `${shown} ${shown === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
+          {comments.rows.length ? comments.rows.map((reply) => comments.undo(reply.id) ? <div key={reply.id} className={s.goneComment}>{comments.undo(reply.id)}</div> : (
+            <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)}
+              note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
+              onReply={closed || reply.hidden ? undefined : () => answer(reply)}
+              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined} />
+          )) : closed ? null : <p>No comments yet. Yours can be the first.</p>}
         </section>
-        <form ref={row} onSubmit={submit} className={s.write}>
+        {post.sheet}
+        {comments.sheet}
+        {!closed && <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
             <div className={s.replyingTo}>
               <span>Replying to {parent.author === 'Anonymous' ? 'Anonymous member' : parent.author}</span>
               <button type="button" onClick={() => answer(null)}>Cancel</button>
             </div>
           )}
-          {error && <p role="alert">Couldn’t send that. Try again.</p>}
+          {error && <p role="alert">{error}</p>}
           <div className={s.writeRow}>
             <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
@@ -405,9 +424,9 @@ export function DetailView({
               placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
             <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
           </div>
-        </form>
+        </form>}
       </div>
-    </>
+    </TabletColumn>
   );
 }
 
@@ -424,14 +443,14 @@ export function Post() {
   });
   if (!query.data)
     return (
-      <>
+      <TabletColumn>
         <SubHeader title="Post" backTo="/community" />
         <div className={s.body}>
           {query.isError && query.error.message === 'post_unavailable' ? 'This post is unavailable.'
             : notLoaded(query) ? <LoadError what="this post" reads={[query]} />
               : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
         </div>
-      </>
+      </TabletColumn>
     );
   return <DetailView detail={query.data} write={write} initials={myInitials} />;
 }
@@ -440,20 +459,29 @@ const reportDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: '
 
 export function ModerationView({
   posts,
+  hidden = [],
+  me,
+  play = async (id) => new Audio(await fileLink(id)).play(),
   write,
   base = '/community',
 }: {
   posts: ReviewPost[];
+  /** Hidden in the last 30 days, newest first. */
+  hidden?: HiddenMessage[];
+  /** Nobody decides on a report about their own. */
+  me?: string;
+  play?: (fileId: string) => Promise<void>;
   write: CommunityWrite;
   base?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  async function decide(post: string, hide: boolean) {
+  const [playError, setPlayError] = useState<string | null>(null);
+  async function decide(what: string, id: string, act: string) {
     setBusy(true);
     setError(false);
     try {
-      await write('moderate_community_post', { p_post: post, p_hide: hide });
+      await write('moderate_message', { p_what: what, p_id: id, p_do: act });
     } catch {
       setError(true);
     } finally {
@@ -472,7 +500,10 @@ export function ModerationView({
                 {post.author}
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
-              <p>{post.body}</p>
+              {post.what === 'family' && <small>In the {post.family} family’s private chat</small>}
+              {post.body && <p>{post.body}</p>}
+              {post.voice && <VoiceNote from={post.author} seconds={post.seconds ?? 30} onPlay={() => void play(post.voice!).catch(() => setPlayError(post.id))} />}
+              {playError === post.id && <p role="alert">That voice note won’t play right now. Try again.</p>}
               {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
               {/* N-49: a person can report a post once, so each reason is one person. */}
               <div className={s.reported}>
@@ -483,25 +514,39 @@ export function ModerationView({
                   ))}
                 </ul>
               </div>
-              <div className={s.actions}>
+              {me && post.author_id === me ? <p>This is yours, so someone else has to decide.</p> : <div className={s.actions}>
                 <Button
                   disabled={busy}
-                  onClick={() => void decide(post.id, true)}
+                  onClick={() => void decide(post.what ?? 'post', post.id, 'hide')}
                 >
-                  Hide post
+                  Hide {post.what === 'family' ? 'message' : 'post'}
                 </Button>
                 <Button
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void decide(post.id, false)}
+                  onClick={() => void decide(post.what ?? 'post', post.id, 'keep')}
                 >
-                  Keep post
+                  Keep {post.what === 'family' ? 'message' : 'post'}
                 </Button>
-              </div>
+              </div>}
             </article>
           ))
         ) : (
           <p>No reports waiting.</p>
+        )}
+        {hidden.length > 0 && (
+          <section className={s.hiddenList} aria-labelledby="hidden-h">
+            <h2 id="hidden-h">Hidden in the last 30 days</h2>
+            {hidden.map((m) => (
+              <article className={s.hiddenOwn} key={m.id}>
+                <strong>{m.author ?? 'Anonymous member'}</strong>
+                <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
+                <p>{m.body || 'Voice note'}</p>
+                {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
+                  : <small>This is yours, so someone else has to decide.</small>}
+              </article>
+            ))}
+          </section>
         )}
       </div>
     </>
@@ -520,6 +565,11 @@ export function Moderation() {
         p_space: space.id,
       }),
   });
+  const hidden = useQuery({
+    queryKey: ['community', space.id, user, 'hidden'],
+    enabled: !!user,
+    queryFn: () => communityRpc<HiddenMessage[]>('hidden_messages', { p_space: space.id }),
+  });
   if (!query.data)
     return (
       <>
@@ -531,7 +581,7 @@ export function Moderation() {
         </div>
       </>
     );
-  return <ModerationView posts={query.data} write={write} />;
+  return <ModerationView posts={query.data} hidden={hidden.data} me={user} write={write} />;
 }
 
 function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
@@ -547,13 +597,13 @@ function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
 /** RANT-LINKEDIN: Saved posts (/community/saved), newest saved first; Save on a post adds or removes it. */
 export function SavedView({ posts, write, base = '/community' }: { posts: PhotoPost[]; write: CommunityWrite; base?: string }) {
   return (
-    <>
+    <TabletColumn>
       <SubHeader title="Saved posts" subline="Only you see these" backTo={base} />
       <div className={`${s.body} ${s.feed}`}>
         {posts.length ? posts.map((post) => <FeedCard key={post.id} post={post} write={write} base={base} />)
           : <EmptyState art="saved" action={<ButtonLink variant="secondary" to={base}>Go to Community</ButtonLink>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>}
       </div>
-    </>
+    </TabletColumn>
   );
 }
 
@@ -568,12 +618,12 @@ export function Saved() {
   });
   if (!query.data)
     return (
-      <>
+      <TabletColumn>
         <SubHeader title="Saved posts" backTo="/community" />
         <div className={s.body}>
           {notLoaded(query) ? <LoadError what="your saved posts" reads={[query]} /> : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
         </div>
-      </>
+      </TabletColumn>
     );
   return <SavedView posts={query.data} write={write} />;
 }

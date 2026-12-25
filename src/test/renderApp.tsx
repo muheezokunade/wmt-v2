@@ -11,14 +11,14 @@ export const TEST_SPACE: MySpace = { id: 'space-wmt', slug: 'wmt', name: 'We Mov
 type Options = {
   /** Default: signed in as TEST_USER. */
   auth?: AuthState;
-  /** The signed-in member's Spaces, put straight into the query cache. Default: [TEST_SPACE]. */
-  spaces?: MySpace[];
+  /** The signed-in member's Spaces, put straight into the query cache. Default: [TEST_SPACE]. null: not read yet. */
+  spaces?: MySpace[] | null;
 };
 
 /** Renders the real routes with a signed-in (or signed-out) member, without Supabase. */
 export function renderApp(path: string, { auth = { status: 'signed-in', user: TEST_USER }, spaces = [TEST_SPACE] }: Options = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-  if (auth.user) queryClient.setQueryData(mySpacesKey(auth.user.id), spaces);
+  if (auth.user && spaces) queryClient.setQueryData(mySpacesKey(auth.user.id), spaces);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const view = render(
     <QueryClientProvider client={queryClient}>

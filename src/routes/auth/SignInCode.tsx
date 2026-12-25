@@ -1,21 +1,27 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
-import { SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
+import { SignInError, sendCode, signInWithGoogle, useAuth, verifyCode } from '../../lib/auth';
+import { reportError } from '../../lib/monitoring';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import {
   CODE_LENGTH,
   OLD_CODE_LENGTH,
   CODE_MINUTES,
+  EMAIL_REFUSED,
   clearPendingEmail,
+  emailResting,
   holdResendUntil,
   maskEmail,
+  needsGoogle,
   pendingEmail,
+  restEmail,
   savePendingEmail,
   sendCodeMessage,
   signInMessage,
 } from './signInMessages';
+import { useWarmJoin } from './warmJoin';
 import s from './AuthScreen.module.css';
 
 function secondsLeft(resendAt: number, now: number): number {
@@ -36,12 +42,19 @@ export function Component() {
   const [code, setCode] = useState('');
   const [stay, setStay] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (emailResting(pending.current?.email ?? '') ? EMAIL_REFUSED : null));
+  // EMAIL-LIMIT: when no email can go, Google is offered right here.
+  const [google, setGoogle] = useState(() => emailResting(pending.current?.email ?? ''));
+  const [resting, setResting] = useState(google);
   const [notice, setNotice] = useState<string | null>(null);
+  // The code may still be good: her line or our side failed, not the code. "Try again" sends the same one; no new email.
+  const [again, setAgain] = useState(false);
   const [resendAt, setResendAt] = useState(pending.current?.resendAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
   const submitted = useRef('');
   const input = useRef<HTMLInputElement>(null);
+
+  useWarmJoin();
 
   const wait = secondsLeft(resendAt, now);
   useEffect(() => {
@@ -56,6 +69,7 @@ export function Component() {
     if (!email || !fullCode(value) || busy || submitted.current === value) return;
     submitted.current = value;
     setBusy(true);
+    setAgain(false);
     setError(null);
     setNotice(null);
     try {
@@ -64,6 +78,7 @@ export function Component() {
       navigate(peekNext(), { replace: true });
     } catch (err) {
       setError(signInMessage(err));
+      setAgain(!(err instanceof SignInError && err.kind === 'bad-code'));
       setBusy(false);
     }
   }
@@ -78,10 +93,17 @@ export function Component() {
       setResendAt(savePendingEmail(email, at).resendAt);
       setNow(at);
       setCode('');
+      setAgain(false);
       submitted.current = '';
       setNotice('A new code is on its way.');
     } catch (err) {
       setError(sendCodeMessage(err));
+      if (needsGoogle(err)) setGoogle(true);
+      if (err instanceof SignInError && err.kind === 'email-refused') {
+        reportError(new Error('Sign-in codes: the mail service refused an email'));
+        restEmail(email);
+        setResting(true);
+      }
       // F-06: Supabase says exactly how long this address must wait; hold the button that long.
       if (err instanceof SignInError && err.kind === 'wait' && err.retryAfter) {
         const at = Date.now();
@@ -102,6 +124,7 @@ export function Component() {
     const digits = codeFrom(value);
     const whole = digits.length === OLD_CODE_LENGTH && (pasted || code.length === 0);
     setCode(digits);
+    setAgain(false);
     if (digits.length === CODE_LENGTH || whole) void submit(digits);
   }
 
@@ -123,6 +146,15 @@ export function Component() {
       // iPhone: Safari asks with its own small Paste bubble; if that's missed, paste into the field instead.
       input.current?.focus();
       setError('Press and hold the box above, then tap Paste. Or type the code.');
+    }
+  }
+
+  async function withGoogle() {
+    setError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(signInMessage(err));
     }
   }
 
@@ -150,7 +182,7 @@ export function Component() {
         ) : (
           <>
             No code?{' '}
-            <button type="button" onClick={resend}>
+            <button type="button" onClick={resend} disabled={resting}>
               Send it again
             </button>
           </>
@@ -192,10 +224,20 @@ export function Component() {
             {error}
           </p>
         )}
+        {google && (
+          <div className={s.actions}>
+            <button type="button" className={s.button} onClick={() => void withGoogle()}>Continue with Google</button>
+          </div>
+        )}
         {notice && (
           <p className={s.lead} role="status">
             {notice}
           </p>
+        )}
+        {again && (
+          <div className={s.actions}>
+            <button type="submit" className={s.button}>Try again</button>
+          </div>
         )}
         {/* UI audit finding 41: the code signs in by itself at 8 digits, so the button is there for
             screen readers and keyboards only; a line says it's working. */}
@@ -204,9 +246,11 @@ export function Component() {
             Signing in…
           </p>
         )}
-        <button type="submit" className={s.srOnly} disabled={busy || !fullCode(code)}>
-          Sign in
-        </button>
+        {!again && (
+          <button type="submit" className={s.srOnly} disabled={busy || !fullCode(code)}>
+            Sign in
+          </button>
+        )}
       </form>
     </AuthScreen>
   );

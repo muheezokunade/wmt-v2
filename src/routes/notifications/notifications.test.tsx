@@ -1,8 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as inbox from '../../lib/inbox';
-import { renderApp, TEST_USER } from '../../test/renderApp';
+import { missItemsKey, type MissItem } from '../../lib/missed';
+import { sleptOffKey } from '../../lib/sleptOff';
+import { renderApp, TEST_SPACE, TEST_USER } from '../../test/renderApp';
 
 vi.mock('../../lib/inbox', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/inbox')>();
@@ -36,6 +38,7 @@ describe('grouping (G-20)', () => {
 describe('Notifications screen (G-20)', () => {
   function open() {
     const view = renderApp('/notifications');
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), []);
     // Real clock, local days: today a minute ago, yesterday at noon, three days ago at noon.
     const noon = (daysAgo: number) => {
       const d = new Date();
@@ -62,12 +65,84 @@ describe('Notifications screen (G-20)', () => {
     await waitFor(() => expect(inbox.markRead).toHaveBeenCalledWith());
   });
 
+  it('N-22, N-11, P-10: a row says more on a second line, the missed-day reminder is a voice note, unread is semibold', async () => {
+    const user = userEvent.setup();
+    const view = open();
+    const due = { id: 'f', kind: 'deadline' as const, title: 'Your reflection is due', body: '5 minutes on yesterday. Due 9am.', url: '/today/item/i1', read_at: null, send_after: new Date(Date.now() - 30_000).toISOString() };
+    view.queryClient.setQueryData(inbox.inboxKey(TEST_USER.id), [due, ...(view.queryClient.getQueryData(inbox.inboxKey(TEST_USER.id)) as inbox.InboxItem[])]);
+    const row = await screen.findByRole('button', { name: /Your missed-day voice note is due/ });
+    expect(row.textContent).toContain('5 minutes on yesterday. Due 9am.');
+    expect(row.querySelector('svg:last-child')).not.toBeNull();
+    expect(screen.queryByText('Your reflection is due')).toBeNull();
+    expect(within(row).getByText('Your missed-day voice note is due').className).toMatch(/unreadTitle/);
+    // The digest has a time, like every other row.
+    const digest = screen.getByRole('button', { name: /Daily digest/ });
+    expect(digest.textContent).toMatch(/\d{1,2}:\d{2}(am|pm)/);
+    // No "Change" that leads nowhere, and no times: a group's owner can change the hours.
+    expect(screen.queryByRole('link', { name: 'Change' })).toBeNull();
+    expect(screen.getByText('At night, most notifications wait until morning. Urgent ones, like deadlines, still come.')).toBeTruthy();
+    await user.click(digest);
+  });
+
   it('opening a row marks it read and goes where it points', async () => {
     const user = userEvent.setup();
     const { router } = open();
     await user.click(await screen.findByRole('button', { name: /Your actions lock in 1 hour/ }));
     expect(inbox.markRead).toHaveBeenCalledWith(['a']);
     await waitFor(() => expect(router.state.location.pathname).toBe('/today'));
+  });
+});
+
+// The missed day is yesterday in Lagos, whatever today is. A fixed date only read as "yesterday" while missedWhen called
+// every later day "yesterday"; with DAY-ONE's "today" (c9-day-one-laptop) a date still to come reads "today" (c4-launch join).
+function lagosYesterday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() - 86_400_000);
+}
+
+describe('what a missed day still asks for (B-02)', () => {
+  const owed: MissItem = {
+    id: 'm1', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: lagosYesterday(), kind: 'reflection_note',
+    due_at: new Date(Date.now() + 3_600_000).toISOString(), min_seconds: 120, amount_kobo: null, status: 'open', note: null, submitted_at: null, member: null,
+  };
+  function open(path: string, items: MissItem[], unread = 0) {
+    const view = renderApp(path);
+    view.queryClient.setQueryData(inbox.inboxKey(TEST_USER.id), []);
+    view.queryClient.setQueryData(inbox.unreadKey(TEST_USER.id), unread);
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), items);
+    view.queryClient.setQueryData(sleptOffKey(TEST_SPACE.id), { enabled: true, month: '2027-03-01', available: true, used: null });
+    return view;
+  }
+
+  it('says what is owed and by when, with the way to do it and "I slept off"', async () => {
+    open('/notifications', [owed]);
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    expect(todo.textContent).toMatch(/You missed yesterday\. Record your voice note by \d{1,2}:\d{2}(am|pm)/);
+    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/m1');
+    expect(screen.getByRole('button', { name: 'I slept off' })).toBeTruthy();
+    expect(screen.queryByText(/Nothing yet/)).toBeNull();
+  });
+
+  it('shows each thing owed, and nothing once it is done', async () => {
+    const view = open('/notifications', [owed, { ...owed, id: 'm2', kind: 'donation', amount_kobo: 500_000 }]);
+    expect(await screen.findByRole('link', { name: 'Upload proof' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'I slept off' })).toHaveLength(1);
+    act(() => { view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), []); });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'To do' })).toBeNull());
+    expect(screen.getByText(/Nothing yet/)).toBeTruthy();
+  });
+
+  it('the bell counts it even when every notification is read, and never twice', async () => {
+    const view = open('/you', [owed]);
+    expect((await screen.findAllByRole('link', { name: 'Notifications, 1 new' })).length).toBeGreaterThan(0);
+    act(() => { view.queryClient.setQueryData(inbox.unreadKey(TEST_USER.id), 1); });
+    expect(screen.getAllByRole('link', { name: 'Notifications, 1 new' }).length).toBeGreaterThan(0);
+  });
+
+  it('the bell only reads what is owed, and leaves how to load it in place for Today', async () => {
+    const view = open('/you', [owed]);
+    await screen.findAllByRole('link', { name: 'Notifications, 1 new' });
+    const read = view.queryClient.getQueryCache().find({ queryKey: missItemsKey(TEST_SPACE.id, TEST_USER.id) });
+    expect(typeof read?.options.queryFn).toBe('function');
   });
 });
 

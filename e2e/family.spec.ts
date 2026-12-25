@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { freshCode } from './helpers/fresh-code';
 
 // D-13 (done when: members post and read in their family thread; a nudge reaches the member once;
 // a member quiet 2 days shows in the alert). e2e/setup-signup.mjs and e2e/setup-family.sql make a
@@ -17,14 +18,15 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
   // three times the usual test time (#27, 12 Dec). A Playwright retry can't help here: the
   // sign-in code is one-use, so the first try has to be given the time it needs.
   test.slow();
-  const { email, code } = family!.member;
+  const { email } = family!.member;
+  const code = await freshCode(email, 'magiclink', family!.member.code);
 
   await page.addInitScript((address) => {
     sessionStorage.setItem('wmt.signin.email', address);
     sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
   }, email);
   await page.goto('/signin/code');
-  await page.getByLabel('8-digit code', { exact: true }).fill(code!);
+  await page.getByLabel('8-digit code', { exact: true }).fill(code);
   await expect(page).not.toHaveURL(/\/signin/, { timeout: 30_000 });
 
   await page.goto('/community/family');

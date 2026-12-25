@@ -142,16 +142,20 @@ function PhotoPostCard(p: PostCardProps) {
 }
 
 /** One comment: a small avatar and a grey bubble. The same on the feed and on the post's own page (M-39). */
-export function Comment({ name, text, nested, onReply }: { name: string; text: string; nested?: boolean; onReply?: () => void }) {
+export function Comment({ name, text, nested, onReply, onHide, note }: { name: string | null; text: string | null; nested?: boolean; onReply?: () => void; onHide?: () => void; note?: string }) {
   const anonymous = name === 'Anonymous';
+  const who = anonymous ? 'Anonymous member' : name;
   return (
     <div className={nested ? `${s.reply} ${s.nestedReply}` : s.reply}>
       <span className={`${s.avatar} ${s.replyAvatar}`} aria-hidden="true">
-        {anonymous ? <PersonIcon /> : initials(name)}
+        {anonymous || !name ? <PersonIcon /> : initials(name)}
       </span>
       <div className={s.replyMain}>
-        <div className={s.replyBubble}><b>{anonymous ? 'Anonymous member' : name}</b><p>{text}</p></div>
-        {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + (anonymous ? 'Anonymous member' : name)} onClick={onReply}>Reply</button>}
+        <div className={s.replyBubble}>{who && <b>{who}</b>}{note && <p><strong>{note}</strong></p>}{text && <p>{text}</p>}</div>
+        <div className={s.replyLinks}>
+          {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + who} onClick={onReply}>Reply</button>}
+          {onHide && <button type="button" className={s.replyLink} aria-label={`Hide ${who}’s comment`} onClick={onHide}>Hide</button>}
+        </div>
       </div>
     </div>
   );

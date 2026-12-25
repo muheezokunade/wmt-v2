@@ -13,8 +13,8 @@ const growTitle: RouteTitle = ({ section }) =>
 
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
-export const routes: RouteObject[] = [
-  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })), errorElement: <RouteError /> },
+const pages: RouteObject[] = [
+  { path: '/', lazy: () => website().then((m) => ({ Component: m.Home })) },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
     path, lazy: () => website().then((m) => ({ Component: m.Info })),
   })),
@@ -28,7 +28,6 @@ export const routes: RouteObject[] = [
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
-    errorElement: <RouteError />,
     children: [
       // Keep legacy member bookmarks behind the same gate as their destinations.
       { path: '/dashboard', element: <Navigate to="/today" replace /> },
@@ -66,7 +65,6 @@ export const routes: RouteObject[] = [
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
       // RANT-LINKEDIN: Saved posts, from the feed's ⋯.
       { handle: { title: "Saved posts · Community" }, path: '/community/saved', lazy: () => import('../routes/feed/Pages').then(({ Saved }) => ({ Component: Saved })) },
-      { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
       // G-02 slice 2: a season's standings.
       { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
@@ -76,6 +74,8 @@ export const routes: RouteObject[] = [
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
+          // LAUNCH-EVENING: outside the second step, an owner or admin was told this queue is for moderators.
+          { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
           // UX-ADMIN (M-63): the admin home, what needs you first, then every admin page.
           { handle: { title: "Admin" }, path: '/admin', lazy: () => import('../routes/admin/Home') },
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
@@ -178,3 +178,7 @@ export const routes: RouteObject[] = [
   ...(import.meta.env.VITE_WMT_BUILD === 'production' ? [] : devRoutes),
   { path: '*', element: <NotFound /> },
 ];
+
+// Every page has our own error screen, the join and sign-in pages too: without one, a page that doesn't load on a weak
+// line shows the router's note to programmers.
+export const routes: RouteObject[] = pages.map((page) => ({ ...page, errorElement: <RouteError /> }));

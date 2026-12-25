@@ -12,7 +12,7 @@ vi.mock('../../lib/undoMissed', async (importOriginal) => {
 afterEach(() => vi.clearAllMocks());
 
 const row = (id: string, first_name: string, day: string, more: Partial<undo.MissedDay> = {}): undo.MissedDay => ({
-  day, done: 1, total: 6, pct: 16, blocked: false, must_missed: false, pardon_open: false, own: false, member: { id, first_name }, ...more,
+  day, pct: 16, blocked: false, must_missed: false, pardon_open: false, own: false, member: { id, first_name }, ...more,
 });
 function open(missed: undo.MissedDay[], role: 'admin' | 'member' = 'admin') {
   const view = renderApp('/admin/missed-days/undo', { spaces: [{ ...TEST_SPACE, role }] });
@@ -58,7 +58,7 @@ describe('UNDO-MISS: Admin › Missed days › Undo a missed day', () => {
   it('a blocked day points to the earlier one, and a refusal is explained', async () => {
     const user = userEvent.setup();
     vi.mocked(undo.undoMissedDay).mockRejectedValue(new Error('not_missed'));
-    open([row('h', 'Halimah', '2027-03-11', { blocked: true, done: 0, pct: 0 })]);
+    open([row('h', 'Halimah', '2027-03-11', { blocked: true, pct: 0 })]);
     await user.click(await screen.findByRole('button', { name: /Halimah.*blocked by something overdue/ }));
     expect(screen.getByText(/If the mistake was an earlier missed day, undo that one instead/)).toBeTruthy();
     await user.type(screen.getByLabelText('Why was it wrong?'), 'Ticks did not save');

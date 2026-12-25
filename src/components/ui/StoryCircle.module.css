@@ -57,7 +57,7 @@
 .missed .ring { border-color: var(--danger); }
 .quiet .ring { border-color: var(--quiet); }
 .family .ring { border-color: var(--ink); }
-.family .face { background: var(--ink); color: #ffffff; font-size: 0.8125rem; }
+.story.family .face { background: var(--ink); color: var(--surface); font-size: 0.8125rem; }
 .sm { width: 60px; }
 .sm .name, .sm .word { max-width: var(--story-text, 60px); }
 .sm .ring { width: 52px; height: 52px; padding: 3px; border-width: 2.5px; }

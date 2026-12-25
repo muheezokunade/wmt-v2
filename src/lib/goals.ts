@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { lostSaves, mayHaveArrived } from './notTwice';
 import { supabase } from './supabase';
 
 /** Goals and daily actions (D-01, 07 App Spec C1 and C7). Writes go through database functions. */
@@ -154,6 +155,15 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
   return { allowed: win.open && win.month === month, starts: first };
 }
 
+/**
+ * The month a new goal is for. Actions start tomorrow (DEC-29), so it's tomorrow's month: on the last day of a month, the
+ * next one. Tomorrow in the member's own time zone, not the phone's or UTC (audit, 6 Dec).
+ */
+export function newGoalMonth(timeZone: string | null | undefined): string {
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
+  return `${tomorrow.slice(0, 7)}-01`;
+}
+
 /** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
 export function addStarts(now: Date, month: string): Date | null {
   const { starts } = goalChange(now, month, undefined);
@@ -165,7 +175,7 @@ export function addStarts(now: Date, month: string): Date | null {
  * On the month's last day an action has no day left to start on, so only a goal is offered (`canAdd` false).
  */
 export function windowSentence(win: GoalWindow, canAdd = true): string {
-  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
+  return `You can change or drop goals between noon on ${shortDay(win.opens)} and noon on ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
 }
 
 /**
@@ -174,7 +184,7 @@ export function windowSentence(win: GoalWindow, canAdd = true): string {
  */
 export function lockedLine(now: Date, month: string): string {
   const win = goalWindow(now);
-  const from = `from noon ${shortDay(win.opens)}`;
+  const from = `from noon on ${shortDay(win.opens)}`;
   if (win.month === month) return `You can change this goal ${from}.`;
   if (win.open) return `This goal is set for ${monthName(month)}. Plan ${monthName(win.month)} to change it.`;
   return `This goal is set for ${monthName(month)}. You can change it for ${monthName(win.month)} ${from}.`;
@@ -217,7 +227,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
     why: '',
     target_value: 60,
     target_unit: 'pages',
-    actions: [{ title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false }],
+    actions: [{ title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false, amount: 2 }],
   },
   {
     key: 'walk',
@@ -418,6 +428,7 @@ export type GoalFailure =
   | 'already_there'
   | 'no_days_left'
   | 'invalid'
+  | 'space_paused'
   | 'network';
 
 export class GoalError extends Error {
@@ -430,7 +441,7 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left'] as const).find((r) =>
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left', 'space_paused'] as const).find((r) =>
     error.message.includes(r),
   );
   if (known) return new GoalError(known);
@@ -462,7 +473,10 @@ function actionFields(a: Action) {
   };
 }
 
-export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
+/** NOT-TWICE: the same new goal, saved again after an answer that never came, is looked for first. */
+const sameTap = lostSaves();
+
+export async function saveGoal(spaceId: string, draft: GoalDraft, mine?: string): Promise<string> {
   const payload = {
     id: draft.id ?? '',
     space_id: spaceId,
@@ -474,8 +488,22 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
     target_unit: draft.target_unit.trim(),
     actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
+  const same = JSON.stringify(payload);
+  if (mine && !draft.id && sameTap.unsure(same)) {
+    const { data: there, error: down, status: code } = await supabase().from('goals').select('id').eq('space_id', spaceId).eq('owner_id', mine).eq('month', draft.month)
+      .eq('title', payload.title).eq('target_value', payload.target_value).eq('target_unit', payload.target_unit).is('dropped_from', null).limit(1);
+    if (down) throw toGoalError(down, code);
+    if (there?.[0]) {
+      sameTap.settled(same);
+      return there[0].id as string;
+    }
+  }
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
-  if (error) throw toGoalError(error, status);
+  sameTap.settled(same);
+  if (error) {
+    if (!draft.id && mayHaveArrived(status)) sameTap.lost(same);
+    throw toGoalError(error, status);
+  }
   return data as string;
 }
 

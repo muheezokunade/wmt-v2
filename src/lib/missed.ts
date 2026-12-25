@@ -1,8 +1,10 @@
 import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
+import { dayLabel } from './overdue';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
+import { wentWrong } from './wentWrong';
 
 /** Missed-day items (D-05, 07 C5): what a missed day asks of the member and of their buddy. */
 export type MissKind = 'reflection_note' | 'buddy_note' | 'donation';
@@ -136,7 +138,7 @@ const FAILURES: Record<string, string> = {
 export function missMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(FAILURES).find((k) => message.includes(k));
-  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+  return key ? (FAILURES[key] ?? '') : wentWrong(error);
 }
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
@@ -150,10 +152,11 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
 }
 
-/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. */
+/** "yesterday", or "on Mon 8 Mar" when the missed day is further back. DAY-ONE: "today" from the close until midnight. */
 function missedWhen(day: string, timeZone: string, now: number): string {
   const today = Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
   const at = Date.parse(day);
+  if (at >= today) return 'today';
   if (at >= today - 86_400_000) return 'yesterday';
   return `on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '')}`;
 }
@@ -185,16 +188,16 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
   }
   if (item.kind === 'donation') {
     return overdue
-      ? { text: 'Your donation proof is overdue. Upload it to tick again.', label: 'Upload proof', to, blocked: true }
+      ? { text: `Your donation proof for ${dayLabel(item.day)} is overdue. Upload it to tick again.`, label: 'Upload proof', to, blocked: true }
       : { text: `Give ${naira(item.amount_kobo ?? 0)} to a charity and upload the proof by ${due}.`, label: 'Upload proof', to, blocked: false };
   }
   if (item.kind === 'buddy_note') {
     return overdue
-      ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
+      ? { text: `Your voice note to ${name} for ${dayLabel(item.day)} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
       : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
   }
   return overdue
-    ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
+    ? { text: `Your voice note for ${dayLabel(item.day)} is overdue. Record it to tick again.`, label: 'Record voice note', to, blocked: true }
     : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
 }
 

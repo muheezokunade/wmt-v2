@@ -57,12 +57,12 @@ describe('B-01 leftovers on Today', () => {
 
 describe('B-01 leftovers on You', () => {
   afterEach(() => { delete document.documentElement.dataset.look; });
-  it('"This week" draws no "0 of 7 days on track" when the week didn’t load', async () => {
+  it('"Last 7 days" gives no count when the days didn’t load', async () => {
     document.documentElement.dataset.look = 'dawn';
     const view = renderApp('/you');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...today, week: { on_track: 0, closed: 0 } });
-    failed(view, ['my-week-days', TEST_SPACE.id, TEST_USER.id, today.day]);
-    expect(await screen.findByText(/^We couldn't load your week\./)).toBeTruthy();
-    expect(screen.queryByText(/of 7 days on track/)).toBeNull();
+    failed(view, ['my-last-days', TEST_SPACE.id, TEST_USER.id, today.day]);
+    expect(await screen.findByText(/^We couldn't load your last 7 days\./)).toBeTruthy();
+    expect(screen.queryByText(/days on track|No days counted/)).toBeNull();
   });
 });

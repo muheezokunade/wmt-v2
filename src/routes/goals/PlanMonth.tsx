@@ -76,6 +76,8 @@ export function Component() {
           ? 'No connection. Check your internet and try again.'
           : err instanceof GoalError && err.reason === 'edit_window_closed'
             ? windowSentence(goalWindow(new Date()))
+            : err instanceof GoalError && err.reason === 'space_paused'
+            ? 'This group is closed or paused, so nothing can change until it opens again.'
             : 'Something went wrong on our side. Please try again.',
       );
       setBusy(false);
@@ -94,7 +96,7 @@ export function Component() {
           <Hero sky label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
 
-        {!win.open && <p className={s.planNote}>Planning opens at noon on {shortDay(win.opens)}. You can add a new goal now.</p>}
+        {!win.open && <p className={s.planNote}>You can change your goals for {monthName(next)} from noon on {shortDay(win.opens)}. You can add a new goal now.</p>}
 
         <div className={s.sectionHead}>
           <h2>Your {monthName(thisMonth)} goals</h2>

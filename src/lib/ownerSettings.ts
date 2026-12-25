@@ -77,20 +77,37 @@ export function ownerSettingsMessage(error: unknown): string {
 }
 
 const clock = (t: string) => LOCK_TIMES.find(([x]) => x === t.slice(0, 5))?.[1] ?? t.slice(0, 5);
-const WORDS: Record<string, string> = {
+/** Every setting that can be saved has its words, so the list is never shorter than the count on the button (the type checks it). */
+const SETTING_WORDS: Record<keyof SettingsDraft, string> = {
   name: 'Name', daily_standard_pct: 'A day counts at', lock_time: 'Day closes', miss_reflection_note: 'Voice note', miss_buddy_note: 'Buddy’s note', miss_pledge_kobo: 'Donation',
   leave_credits_per_month: 'Leave days', slept_off: 'I slept off', miss_notes_whatsapp: 'Notes on WhatsApp', module_quran: 'Qur’an', module_courses: 'Learn', module_money: 'Money',
-  membership_fee_kobo: 'Price', asked_fee_kobo: 'Price asked for', trial_days: 'Trial',
+  membership_fee_kobo: 'Price', trial_days: 'Trial',
+  default_time_zone: 'Time zone', use_member_time_zone: 'Each member’s own time zone', quiet_start: 'Quiet hours start', quiet_end: 'Quiet hours end',
+  salah_built_in: 'The five prayers on Today', module_community: 'Community', module_seasons: 'Seasons', module_shop: 'Coin shop', module_certificates: 'Certificates',
 };
+const WORDS: Record<string, string> = { ...SETTING_WORDS, asked_fee_kobo: 'Price asked for' };
+/** The settings that decide whether a day counts, and what a missed one asks for. */
+const RULES: ReadonlySet<string> = new Set<keyof SettingsDraft>(['daily_standard_pct', 'lock_time', 'miss_reflection_note', 'miss_buddy_note', 'miss_pledge_kobo',
+  'leave_credits_per_month', 'slept_off', 'miss_notes_whatsapp']);
+export const changesRules = (changes: Partial<SettingsDraft>) => Object.keys(changes).some((k) => RULES.has(k));
 function said(key: string, v: unknown): string {
   if (v === null || v === undefined) return 'none';
   if (typeof v === 'boolean') return v ? 'on' : 'off';
   if (key.endsWith('_kobo')) return Number(v) ? naira(Number(v)) : 'free';
-  if (key === 'lock_time') return clock(String(v));
+  if (key === 'lock_time' || key === 'quiet_start' || key === 'quiet_end') return clock(String(v));
   if (key === 'daily_standard_pct') return `${String(v)}%`;
   if (key === 'trial_days') return `${String(v)} days`;
   return String(v);
 }
+/**
+ * N-128: unsaved changes in plain words, one line each, before saving ("A day counts at: 90% (was 80%)").
+ * `changes` holds only what changed, as changesBetween gives it.
+ */
+export function unsavedLines(was: SettingsDraft, changes: Partial<SettingsDraft>): string[] {
+  return Object.entries(changes)
+    .map(([k, to]) => `${WORDS[k]}: ${said(k, to)} (was ${said(k, (was as Record<string, unknown>)[k])})`);
+}
+
 /** A change from the audit log, in words. */
 export function changeLine(c: SpaceChange): string {
   if (c.action === 'invite.made') return 'New invite link';

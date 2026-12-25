@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as membership from '../../lib/membership';
@@ -37,10 +37,65 @@ describe('Membership: join and pay (PAY-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Pay ₦5,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id);
     expect(membership.openPopup).toHaveBeenCalledWith('ACCESS_test');
-    expect(await screen.findByText(/Payment not finished, so nothing has changed/)).toBeTruthy();
-    expect(membership.fetchMembership).not.toHaveBeenCalled();
+    expect(await screen.findByText('Payment not finished. Pay whenever you’re ready. If you’ve already sent the money, don’t pay again: this page shows it when it arrives.')).toBeTruthy();
     expect(membership.verifyPayment).not.toHaveBeenCalled(); // closed early: nothing to verify
     expect(screen.getByText('No payments yet. Each one you make shows here, with what it paid for.')).toBeTruthy();
+  });
+
+  const NONE: membership.Membership = { subscription: null, plan: PLAN, card: null, payments: [] };
+  const WAITING: membership.Membership = { ...NONE, waiting: { reference: 'wmt_open', created_at: new Date(Date.now() - 60_000).toISOString() } };
+
+  it('PAY-WRONG: a payment that has not arrived is remembered, and Paystack is asked as the page opens', async () => {
+    vi.mocked(membership.verifyPayment).mockResolvedValue('pending');
+    vi.mocked(membership.fetchMembership).mockResolvedValue(WAITING);
+    open(WAITING);
+    expect(await screen.findByText(/^You started a payment (today|yesterday) at .* don’t pay again/)).toBeTruthy();
+    expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open');
+    // They may not have sent it, so Pay stays, but the line is read first and Pay is the lighter button.
+    const pay = screen.getByRole('button', { name: 'Pay ₦5,000' });
+    const line = screen.getByText(/^You started a payment/);
+    expect(line.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([line.getAttribute('role'), /secondary/.test(pay.className)]).toEqual(['status', true]);
+  });
+
+  it('PAY-WRONG: with nothing on its way, Pay is the main button', async () => {
+    open(NONE);
+    expect((await screen.findByRole('button', { name: 'Pay ₦5,000' })).className).toMatch(/primary/);
+  });
+
+  it('PAY-WRONG: a payment made twice says so on its receipt, and only there', async () => {
+    const one = ACTIVE.payments[0]!;
+    open({ ...ACTIVE, payments: [{ ...one, id: 'second' }, one], twice: ['second'] });
+    const said = await screen.findAllByText('Paid twice. An admin will refund this one.');
+    expect(said).toHaveLength(1);
+    expect(said[0]!.closest('summary')).toBeTruthy();
+  });
+
+  it('PAY-WRONG: a transfer that has landed shows as soon as the page is opened', async () => {
+    const view = open(WAITING);
+    vi.mocked(membership.verifyPayment).mockImplementation(async () => {
+      view.queryClient.setQueryData(membership.membershipKey(TEST_SPACE.id, TEST_USER.id), ACTIVE);
+      return 'applied';
+    });
+    expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
+    expect(screen.queryByText(/don’t pay again/)).toBeNull();
+  });
+
+  it('PAY-WRONG: a window that fails because the payment is already made says it is received', async () => {
+    const user = userEvent.setup();
+    vi.mocked(membership.startCheckout).mockResolvedValue({ access_code: 'ACCESS_test', reference: 'wmt_abc' });
+    vi.mocked(membership.openPopup).mockRejectedValue(new Error('popup_error'));
+    vi.mocked(membership.verifyPayment).mockResolvedValue('already');
+    vi.mocked(membership.fetchMembership).mockResolvedValue(ACTIVE);
+    open(NONE);
+    await user.click(await screen.findByRole('button', { name: 'Pay ₦5,000' }));
+    expect(await screen.findByText(/^Payment received\. You're paid up to/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('PAY-WRONG: a card that has expired is said on the Card section', async () => {
+    open({ ...ACTIVE, card: { ...ACTIVE.card!, exp_month: 1, exp_year: 2025 } });
+    expect(await screen.findByText('Visa ending 4081. It expired in January 2025, so a payment on it may not go through. Change it below.')).toBeTruthy();
   });
 
   it('after Paystack says paid, it waits for the verified webhook, then shows the new date', async () => {
@@ -67,7 +122,8 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.getByRole('button', { name: 'Pay ₦3,000' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a card' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByText(/It’s still free for you, so there's nothing to pay/)).toBeTruthy();
+    expect((await screen.findByText('Nothing to pay')).nextSibling?.textContent).toBe("It's still free for you");
+    expect(screen.queryByText(/trial/i)).toBeNull();
   });
 
   it('M-53, M-54: a late payment asks for more time in its own card, and Add a card says what it costs', async () => {
@@ -125,9 +181,9 @@ describe('membership helpers', () => {
   });
 });
 
-describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
+describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
   const QUOTE: membership.ExitQuote = {
-    in_trial: false, access_until: inDays(9), days_remaining: 9, fee_kobo: 500000, amount_kobo: 4500000, voice_notes: 9,
+    in_trial: false, access_until: inDays(9), days_remaining: 9, fee_kobo: 0, amount_kobo: 0, voice_notes: 0,
   };
 
   it('shows the next payment: amount, date and card', async () => {
@@ -136,32 +192,40 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
     expect(screen.getByText(/^₦5,000 on .*, from your Visa ending 4081\.$/)).toBeTruthy();
   });
 
-  it('shows the early-exit charge before cancelling; "Keep my membership" changes nothing', async () => {
+  it('says leaving is free and when access ends before cancelling; "Keep my membership" changes nothing', async () => {
     const user = userEvent.setup();
-    vi.mocked(membership.fetchExitQuote).mockResolvedValue(QUOTE);
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue({ ...QUOTE, access_until: ACTIVE.subscription!.current_period_end! });
     open(ACTIVE);
-    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByRole('heading', { name: 'Early-exit charge: ₦45,000' })).toBeTruthy();
-    expect(screen.getByText('₦5,000 × 9')).toBeTruthy();
-    expect(screen.getByText('Buddy voice notes')).toBeTruthy();
-    expect(screen.getByText(/Your access runs to/)).toBeTruthy();
-    expect(membership.cancelMembership).not.toHaveBeenCalled();
+    expect(await screen.findByText('There’s no charge for leaving. Nothing changes until you confirm.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
+    const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
+    // M-51: what happens, a row each (the approved board, without the charge that's gone), and two things to try first.
+    const rows = (name: string) => within(within(sheet).getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows('If you cancel')).toEqual([
+      expect.stringMatching(/^You keep your accessUntil \d+ \w+ 20\d\d$/), "No more paymentsYour card isn't charged again", "No refundWhat you've already paid isn't refunded"]);
+    // The same day as at the top (the database gives both the end of the paid period): not the 20th there and the 21st here.
+    const day = /Paid up to (\d+ \w+ \d+)\./.exec(document.body.textContent ?? '')?.[1];
+    expect(rows('If you cancel')[0]).toBe(`You keep your accessUntil ${day}`);
+    expect(rows('Before you go')).toEqual(['Request a pause1 to 30 days off, once an admin approves it', 'Comeback modeUp to three actions, for three days']);
+    expect(within(sheet).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/you/grace/pause', '/you/grace/comeback']);
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep my membership', 'Cancel membership']);
+    expect(document.body.textContent).not.toMatch(/early-exit|voice note|\bowe\b/i);
     await user.click(screen.getByRole('button', { name: 'Keep my membership' }));
-    expect(screen.queryByRole('heading', { name: /Early-exit charge/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Cancel your membership?' })).toBeNull();
     expect(membership.cancelMembership).not.toHaveBeenCalled();
   });
 
-  it('confirming cancels with the charge shown; access runs to the period end', async () => {
+  it('confirming cancels with nothing owed; access runs to the period end', async () => {
     const user = userEvent.setup();
     vi.mocked(membership.fetchExitQuote).mockResolvedValue(QUOTE);
     vi.mocked(membership.cancelMembership).mockResolvedValue(QUOTE);
     vi.mocked(membership.fetchMembership).mockResolvedValue({ ...ACTIVE, subscription: { ...ACTIVE.subscription!, status: 'cancelled', next_charge_at: null } });
     open(ACTIVE);
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    await user.click(await screen.findByRole('button', { name: 'Cancel and owe ₦45,000' }));
-    expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 4500000);
+    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
+    expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 0);
     expect(await screen.findByText(/^Cancelled\. Your access runs to/)).toBeTruthy();
-    expect(screen.getByText(/early-exit charge of ₦45,000 and 9 buddy voice notes/)).toBeTruthy();
+    expect(screen.queryByText(/early-exit|An admin will contact you/)).toBeNull();
     expect(await screen.findByText('MEMBERSHIP · CANCELLED')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
     // The card isn't charged again, and can't be changed (Muheez's live test, 12 Dec).
@@ -175,19 +239,23 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
     vi.mocked(membership.fetchExitQuote).mockResolvedValue({ ...QUOTE, in_trial: true, days_remaining: 0, amount_kobo: 0, voice_notes: 0 });
     open({ subscription: { id: 's2', status: 'trialing', trial_ends_at: inDays(4), current_period_end: null, next_charge_at: null }, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByRole('heading', { name: 'No early-exit charge' })).toBeTruthy();
+    const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
+    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your free trial");
+    expect(within(sheet).queryByText('No refund')).toBeNull();
+    // No card saved, so nothing is said about one.
+    expect(sheet.textContent).not.toMatch(/card/);
     expect(screen.getByRole('button', { name: 'Cancel membership' })).toBeTruthy();
   });
 
-  it('if the charge changed since the screen opened, it shows the new one instead of cancelling', async () => {
+  it('a database that would still charge refuses, and nothing is cancelled', async () => {
     const user = userEvent.setup();
-    vi.mocked(membership.fetchExitQuote).mockResolvedValueOnce(QUOTE).mockResolvedValueOnce({ ...QUOTE, days_remaining: 8, amount_kobo: 4000000, voice_notes: 8 });
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue({ ...QUOTE, fee_kobo: 500000, amount_kobo: 4500000, voice_notes: 9 });
     vi.mocked(membership.cancelMembership).mockRejectedValue(Object.assign(new Error('quote_changed'), { reason: 'quote_changed' }));
     open(ACTIVE);
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    await user.click(await screen.findByRole('button', { name: 'Cancel and owe ₦45,000' }));
-    expect(await screen.findByRole('heading', { name: 'Early-exit charge: ₦40,000' })).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain('has changed');
+    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
+    expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 0);
+    expect((await screen.findByRole('alert')).textContent).toContain('Nothing has changed');
   });
 });
 
@@ -195,11 +263,11 @@ describe('F18-11: cancelling while a payment is in progress', () => {
   it('asks her to finish or close her payment first, and cancels nothing', async () => {
     const user = userEvent.setup();
     vi.mocked(membership.fetchExitQuote).mockResolvedValue({ in_trial: false, access_until: '2027-01-24T22:00:00Z', days_remaining: 9,
-      fee_kobo: 500000, amount_kobo: 4500000, voice_notes: 9 } as membership.ExitQuote);
+      fee_kobo: 0, amount_kobo: 0, voice_notes: 0 } as membership.ExitQuote);
     vi.mocked(membership.cancelMembership).mockRejectedValue(Object.assign(new Error('payment_in_progress'), { reason: 'payment_in_progress' }));
     open(ACTIVE);
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    await user.click(await screen.findByRole('button', { name: 'Cancel and owe ₦45,000' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Finish or close your payment first');
   });
 });

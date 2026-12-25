@@ -69,7 +69,7 @@ select is(pg_temp.told(4), 'Mt05n Circle is getting a price', 'MT-05: and isn''t
 create temp table pay as select public.begin_membership_payment(pg_temp.sp(), pg_temp.u(5), 'mt05n-5@example.test') as j;
 select is((select j ->> 'amount_kobo' from pay), '300000', 'MT-05: one of them pays, at the price she was told');
 select is(public.apply_payment_success((select j ->> 'reference' from pay), jsonb_build_object('status', 'success', 'amount', 300000, 'currency', 'NGN', 'paid_at', '2027-03-20T11:00:00Z', 'channel', 'card', 'customer', jsonb_build_object('customer_code', 'CUS_synthetic', 'email', 'mt05n-5@example.test'))), 'applied', 'MT-05: it goes through');
-select is((select status || ' to ' || (current_period_end at time zone 'UTC')::date from public.subscriptions where space_id = pg_temp.sp() and user_id = pg_temp.u(5)), 'active to 2027-04-20', 'MT-05: and she''s a paying member');
+select is((select status || ' to ' || (current_period_end at time zone 'UTC')::date from public.subscriptions where space_id = pg_temp.sp() and user_id = pg_temp.u(5)), 'active to 2027-04-30', 'MT-05: and she''s a paying member, a month from the end of the notice');
 -- e6 chooses to leave.
 select pg_temp.act_as(6);
 select is((public.cancel_membership(pg_temp.sp(), 0)) ->> 'amount_kobo', '0', 'MT-05: another leaves, owing nothing');

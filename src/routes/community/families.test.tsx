@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as families from '../../lib/families';
+import type { Family, FamilyMember } from '../../lib/families';
 import * as familySpace from '../../lib/familySpace';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -51,6 +52,33 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Your buddy').closest('li')?.textContent).toContain('Zainab');
   });
 
+  it('FAMILY-MUST: at 80% or more with a MUST action open, the % says so, with a Nudge', async () => {
+    const user = userEvent.setup();
+    vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 100, quiet_days: null },
+        { user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 85, quiet_days: 0, must_left: 1 },
+        { user_id: others[1]!.userId, first_name: 'Yusuf', me: false, buddy: false, pct: 90, quiet_days: 0, must_left: null },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+    // On the new Family tab: first in the list after a missed day, "85% · 1 MUST left" in red, and Nudge.
+    const list = await screen.findByRole('list', { name: 'Family members' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]!.textContent).toContain('Abdullah');
+    expect(within(rows[0]!).getByText('85% · 1 MUST left')).toBeTruthy();
+    const yusuf = rows.find((r) => r.textContent?.includes('Yusuf'))!;
+    expect(yusuf.textContent).not.toContain('MUST left');
+    expect(within(yusuf).getByText('On track')).toBeTruthy();
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Nudge Abdullah' }));
+    expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
+  });
+
   it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
@@ -81,7 +109,13 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
     await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
+    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all', { familyId: FAMILY.id, me: TEST_USER.id, newest: '2027-03-11T08:00:00Z' });
+    // HOURLY-LIMIT: the 61st in an hour is refused, says why, and keeps what was typed.
+    vi.mocked(familySpace.postFamilyMessage).mockRejectedValueOnce(new Error('too_many'));
+    await user.type(screen.getByLabelText('Message to your family'), 'And again');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('That’s a lot in one hour. Try again a little later.')).toBeTruthy();
+    expect((screen.getByLabelText('Message to your family') as HTMLTextAreaElement).value).toBe('And again');
   });
 
   it("opens for the staging owner's shape: three members, a support pair but no buddy (Reviewer, 12 Dec)", async () => {
@@ -243,7 +277,7 @@ describe('Building families (D-07, owners and admins)', () => {
     expect([...second.querySelectorAll('option')].slice(1).every((o) => o.textContent?.includes('(brother)'))).toBe(true);
     await user.selectOptions(second, 'u2');
     await user.click(screen.getByRole('button', { name: 'Pair them' }));
-    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u0', 'u2', 'buddy');
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u0', 'u2', 'buddy', []);
     expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
   });
 
@@ -284,7 +318,24 @@ describe('Building families (D-07, owners and admins)', () => {
     expect(screen.getByText('Zainab and Amina stop being buddies today.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pair them' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u3', 'u1', 'buddy');
+    // It sends the pair it said would end, and only that one.
+    const said = FAMILY.pairs.filter((p) => p.kind === 'buddy' && [p.a, p.b].some((id) => id === 'u3' || id === 'u1')).map((p) => p.id);
+    expect(said).toHaveLength(1);
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u3', 'u1', 'buddy', said);
+  });
+
+  it('FAMILY-TURNS: a pair another admin has made since is refused, and the sheet stays open to look again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.setBuddyPair).mockRejectedValue(new Error('pair_changed'));
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
+    const reload = vi.spyOn(view.queryClient, 'invalidateQueries');
+    await user.click(await screen.findByRole('button', { name: 'Pair two members' }));
+    await user.selectOptions(screen.getByLabelText('First member'), 'u3');
+    await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
+    await user.click(screen.getByRole('button', { name: 'Pair them' }));
+    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toMatch(/^Someone has changed their buddies since you opened this/);
+    expect(reload).toHaveBeenCalledWith({ queryKey: ['families-admin'] });
   });
 
   it('N-109: a support link joins any two; Add member lists only people with no family', async () => {
@@ -325,22 +376,121 @@ describe('Building families (D-07, owners and admins)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('This member added.');
   });
 
-  it('M-59: members with no family come first, each with a family to pick', async () => {
-    const user = userEvent.setup();
-    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+  /** What the database would hold after each call, so the page reloads what a real one would. */
+  const PEOPLE: FamilyMember[] = [
+    { userId: 'n0', firstName: 'Khalid', gender: 'brother', joinedAt: '2026-01-01T09:00:00Z', runs: true },
+    { userId: 'n1', firstName: 'Bilal', gender: 'brother', joinedAt: '2026-12-30T19:31:00Z' },
+    { userId: 'n2', firstName: 'Hafsa', gender: 'sister', joinedAt: '2026-12-30T19:30:00Z' },
+    { userId: 'n3', firstName: 'Aisha', gender: 'sister', joinedAt: '2026-12-30T19:32:00Z' },
+    { userId: 'n4', firstName: 'Maryam', gender: 'sister', joinedAt: '2026-12-30T19:33:00Z' },
+  ];
+  function night() {
     const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
-    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], {
-      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
-      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: 'Hafsa', gender: 'sister' }],
+    const key = ['families-admin', TEST_SPACE.id];
+    let data: { families: Family[]; unassigned: FamilyMember[] } = { families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }], unassigned: PEOPLE };
+    const set = (next: typeof data) => { data = next; view.queryClient.setQueryData(key, next); };
+    set(data);
+    vi.spyOn(view.queryClient, 'invalidateQueries').mockImplementation(async () => { view.queryClient.setQueryData(key, data); });
+    vi.mocked(families.createFamily).mockImplementation(async (_space, name) => { data = { ...data, families: [...data.families, { id: 'fam-3', name, members: [], pairs: [] }] }; return 'fam-3'; });
+    vi.mocked(families.addFamilyMember).mockImplementation(async (family, user) => {
+      const who = data.unassigned.find((m) => m.userId === user);
+      if (!who) throw new Error('already_in_a_family');
+      data = { families: data.families.map((f) => (f.id === family ? { ...f, members: [...f.members, who] } : f)), unassigned: data.unassigned.filter((m) => m !== who) };
+      return null as never;
     });
-    expect(await screen.findByText('2 members have no family yet')).toBeTruthy();
+    vi.mocked(families.setBuddyPair).mockImplementation(async (family, a, b) => {
+      data = { ...data, families: data.families.map((f) => (f.id === family ? { ...f, pairs: [...f.pairs, { id: a + b, a, b, kind: 'buddy' }] } : f)) };
+      return 'p' as never;
+    });
+    return { now: () => data, elsewhere: (change: (d: typeof data) => typeof data) => { data = change(data); } };
+  }
+
+  it('PLACE-TOGETHER: the next ones waiting go in a new family with one tap, then sisters are paired with sisters', async () => {
+    const user = userEvent.setup();
+    const db = night();
+    expect(await screen.findByText('5 members have no family yet')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Place them' }));
-    const pick = screen.getByLabelText(/^Bilal/);
-    expect([...pick.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a family', 'Noor (0 of 10)']); // Ihsan is full
-    expect(screen.getByRole('button', { name: 'Place Bilal' }).hasAttribute('disabled')).toBe(true);
-    await user.selectOptions(pick, 'fam-2');
-    await user.click(screen.getByRole('button', { name: 'Place Bilal' }));
-    await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-2', 'n1'));
+    const sheet = screen.getByRole('dialog', { name: '5 members have no family yet' });
+    // Full families aren't offered, whoever joined first comes first, and people who run the group say so.
+    expect([...within(sheet).getByLabelText('Put them in').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['A new family', 'Noor (0 of 10)']);
+    expect(within(sheet).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual([
+      'KhalidRuns the group · Brother', 'HafsaSister', 'BilalBrother', 'AishaSister', 'MaryamSister']);
+    // The next ones: not the person who runs the group. Nothing is saved yet.
+    await user.click(within(sheet).getByRole('button', { name: 'Choose the next 4' }));
+    expect(within(sheet).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([false, true, true, true, true]);
+    expect(within(sheet).getByRole('button', { name: 'Name the new family' }).hasAttribute('disabled')).toBe(true);
+    await user.type(within(sheet).getByLabelText('Its name'), 'Hilm');
+    expect(families.addFamilyMember).not.toHaveBeenCalled();
+    await user.click(within(sheet).getByRole('button', { name: 'Place 4 members in Hilm family' }));
+
+    const buddies = await screen.findByRole('dialog', { name: 'Buddies in Hilm family' });
+    expect(vi.mocked(families.addFamilyMember).mock.calls).toEqual([['fam-3', 'n2'], ['fam-3', 'n1'], ['fam-3', 'n3'], ['fam-3', 'n4']]);
+    expect(within(buddies).getByRole('status').textContent).toBe('4 members placed.');
+    expect(within(buddies).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hafsa and AishaSisters', 'MaryamNo sister free to pair with yet', 'BilalNo brother free to pair with yet']);
+    expect(families.setBuddyPair).not.toHaveBeenCalled();
+    await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
+    expect(vi.mocked(families.setBuddyPair).mock.calls).toEqual([['fam-3', 'n2', 'n3', 'buddy', []]]);
+    expect(await within(buddies).findByText('1 pair made.')).toBeTruthy();
+    await user.click(within(buddies).getByRole('button', { name: 'Place the next ones (1 left)' }));
+    expect(await screen.findByRole('dialog', { name: '1 member has no family yet' })).toBeTruthy();
+    expect(db.now().unassigned.map((m) => m.firstName)).toEqual(['Khalid']);
+  });
+
+  it('PLACE-TOGETHER: two admins at once: someone placed meanwhile is skipped, and a pair made meanwhile is never replaced', async () => {
+    const user = userEvent.setup();
+    const db = night();
+    await user.click(await screen.findByRole('button', { name: 'Place them' }));
+    await user.click(screen.getByRole('button', { name: 'Sisters 3' }));
+    await user.click(screen.getByRole('button', { name: 'Choose the next 3' }));
+    await user.selectOptions(screen.getByLabelText('Put them in'), 'fam-2');
+    // The other admin puts Hafsa in Ihsan before this one taps.
+    db.elsewhere((d) => ({ families: d.families, unassigned: d.unassigned.filter((m) => m.userId !== 'n2') }));
+    await user.click(screen.getByRole('button', { name: 'Place 3 members in Noor family' }));
+    const buddies = await screen.findByRole('dialog', { name: 'Buddies in Noor family' });
+    expect(within(buddies).getByRole('status').textContent).toBe('2 members placed. 1 member already had a family.');
+    // And pairs Aisha with someone else while the suggestion is on this screen.
+    db.elsewhere((d) => ({ ...d, families: d.families.map((f) => (f.id === 'fam-2' ? { ...f, members: [...f.members, { userId: 'x', firstName: 'Zaynab', gender: 'sister' as const }], pairs: [{ id: 'px', a: 'n3', b: 'x', kind: 'buddy' as const }] } : f)) }));
+    await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
+    expect(await within(buddies).findByText('0 pairs made. 1 left alone, because someone in it already has a buddy.')).toBeTruthy();
+    expect(families.setBuddyPair).not.toHaveBeenCalled();
+  });
+
+  it('PLACE-TOGETHER: too many for the family says how many to untick, and a refusal says why and keeps the rest', async () => {
+    const user = userEvent.setup();
+    night();
+    vi.mocked(families.addFamilyMember).mockRejectedValue(new Error('family_full'));
+    await user.click(await screen.findByRole('button', { name: 'Place them' }));
+    await user.click(screen.getByRole('checkbox', { name: /Bilal/ }));
+    await user.selectOptions(screen.getByLabelText('Put them in'), 'fam-2');
+    await user.click(screen.getByRole('button', { name: 'Place 1 member in Noor family' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('That family already has ten members.');
+    expect(screen.getByRole('checkbox', { name: /Bilal/ })).toBeTruthy();
+    expect(families.setBuddyPair).not.toHaveBeenCalled();
+  });
+
+  it('PLACE-TOGETHER: says so when both sisters and brothers are ticked, and a pair made in the last moment is left alone', async () => {
+    const user = userEvent.setup();
+    night();
+    await user.click(await screen.findByRole('button', { name: 'Place them' }));
+    await user.click(screen.getByRole('checkbox', { name: /Hafsa/ }));
+    expect(screen.queryByText(/You’ve chosen/)).toBeNull();
+    expect(screen.getByText('1 in the family will have no buddy yet.')).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Bilal/ }));
+    expect(screen.getByText('You’ve chosen 1 sister and 1 brother. 2 in the family will have no buddy yet.')).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Aisha/ }));
+    expect(screen.getByText('You’ve chosen 2 sisters and 1 brother. 1 in the family will have no buddy yet.')).toBeTruthy();
+    // Under Sisters, Bilal is still ticked and still going in, so it says he's there.
+    await user.click(screen.getByRole('button', { name: 'Sisters 3' }));
+    expect(screen.queryByRole('checkbox', { name: /Bilal/ })).toBeNull();
+    expect(screen.getByText('You’ve chosen 2 sisters and 1 brother, and 1 of them isn’t shown in this list. 1 in the family will have no buddy yet.')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Put them in'), 'fam-2');
+    await user.click(screen.getByRole('button', { name: 'Place 3 members in Noor family' }));
+    const buddies = await screen.findByRole('dialog', { name: 'Buddies in Noor family' });
+    // Nothing on the page shows it: the database refuses.
+    vi.mocked(families.setBuddyPair).mockRejectedValue(new Error('pair_changed'));
+    await user.click(within(buddies).getByRole('button', { name: 'Make this pair' }));
+    expect(await within(buddies).findByText('0 pairs made. 1 left alone, because someone in it already has a buddy.')).toBeTruthy();
+    expect(within(buddies).queryByRole('alert')).toBeNull();
   });
 
   it('M-59: after the last one is placed, the notice goes and the sheet says so', async () => {
@@ -358,5 +508,15 @@ describe('Building families (D-07, owners and admins)', () => {
     view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
     expect(await screen.findByLabelText('New family')).toBeTruthy();
     expect(screen.queryByText(/no family yet/)).toBeNull();
+  });
+});
+
+describe('FAMILY-MUST on the Feed strip', () => {
+  it('a member with a MUST action open isn’t counted on track; yourself, never', async () => {
+    const { statusOf } = await import('./FamilyStrip');
+    const at = (must_left: number | null) => ({ user_id: 'x', first_name: 'A', me: false, buddy: false, pct: 90, quiet_days: 0, must_left });
+    expect(statusOf(at(null), false)).toBe('onTrack');
+    expect(statusOf(at(1), false)).toBe('behind');
+    expect(statusOf(at(1), true)).toBe('onTrack');
   });
 });

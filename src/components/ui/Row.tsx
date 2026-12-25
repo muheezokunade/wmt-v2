@@ -4,11 +4,11 @@ import { ChevronIcon } from './icons';
 import s from './Row.module.css';
 
 export type TagKind = 'must' | 'hit' | 'missed' | 'done' | 'soon';
-const TAG_WORD: Record<TagKind, string> = { must: 'Must do', hit: 'Hit', missed: 'Missed', done: 'Done', soon: 'Soon' };
+const TAG_WORD: Record<TagKind, string> = { must: 'MUST', hit: 'Hit', missed: 'Missed', done: 'Done', soon: 'Soon' };
 
 /**
- * MUST DO, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). Design 1 (Muheez, 22 Dec):
- * MUST DO is a filled pill everywhere it's drawn, so the one thing that fails the day is hard to miss.
+ * MUST, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). Design 1 (Muheez, 22 Dec):
+ * MUST is a filled pill everywhere it's drawn, so the one thing that fails the day is hard to miss.
  */
 export function Tag({ kind, className }: { kind: TagKind; className?: string }) {
   return <span className={`${s.tag} ${s[kind]}${className ? ` ${className}` : ''}`}>{TAG_WORD[kind]}</span>;

@@ -14,43 +14,42 @@ test.describe('the pictures', () => {
   test.use({ bypassCSP: true });
   test.slow();
 
-  for (const photo of ['sky', 'bright'] as const) {
-    test(`every share card is a 1080×1920 PNG its words can be read on, over ${photo === 'sky' ? 'the app’s sky' : 'a very bright photo'}`, async ({ page }, testInfo) => {
+  for (const photo of ['sunrise', 'day', 'dusk', 'bright'] as const) {
+    test(`every share card is a 1080×1920 PNG its words can be read on, over ${photo === 'bright' ? 'a very bright photo' : `the ${photo} sky`}`, async ({ page }, testInfo) => {
       const seen = watch(page);
       await page.goto(`/dev/share-cards?photo=${photo}`);
       const cards = page.locator('figure img');
       await expect(cards).toHaveCount(34, { timeout: 60_000 });
       for (const card of await cards.all()) {
-        const found = await card.evaluate(async (image: HTMLImageElement) => {
+        const found = await card.evaluate(async (image: HTMLImageElement, colour: number[]) => {
           await image.decode();
           const canvas = document.createElement('canvas');
           canvas.width = 1080;
           canvas.height = 1920;
           const ctx = canvas.getContext('2d')!;
           ctx.drawImage(image, 0, 0);
-          // The label's teal, found by its colour, against what's beside it: the left margin on the same line.
+          // The label, found by its colour, against what's just to the left of it on the same line.
           const { data } = ctx.getImageData(0, 0, 1080, 1920);
           const at = (x: number, y: number) => [0, 1, 2].map((i) => data[(y * 1080 + x) * 4 + i]!);
           const lum = (rgb: number[]) => {
             const [r, g, b] = rgb.map((c) => c / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
             return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
           };
-          const teal = [47, 191, 159];
           let label = 0;
+          let left = 0;
           for (let y = 360; y < 1800 && !label; y += 1) { // under the name and logo (N-56)
-            for (let x = 64; x < 300; x += 1) if (at(x, y).every((c, i) => Math.abs(c - teal[i]!) < 4)) { label = y; break; }
+            for (let x = 40; x < 1040; x += 1) if (at(x, y).every((c, i) => Math.abs(c - colour[i]!) < 4)) { label = y; left = x; break; }
           }
-          const worst = Math.max(...[10, 30, 50].map((x) => lum(at(x, label + 12))), ...[1030, 1050, 1070].map((x) => lum(at(x, label + 12))));
+          const against = [14, 20, 26].map((d) => lum(at(left - d, label + 12))).map((l) => (Math.max(l, lum(colour)) + 0.05) / (Math.min(l, lum(colour)) + 0.05));
           return {
             type: (await fetch(image.src)).headers.get('content-type'), size: [image.naturalWidth, image.naturalHeight],
-            label, contrast: (lum(teal) + 0.05) / (worst + 0.05),
+            label, contrast: Math.min(...against),
           };
-        });
+        }, { sunrise: [6, 74, 64], day: [6, 74, 64], dusk: [79, 216, 186], bright: [47, 191, 159] }[photo]);
         const name = (await card.getAttribute('alt')) ?? 'share card';
         expect(found, name).toMatchObject({ type: 'image/png', size: [1080, 1920] });
         expect(found.label, `${name}: its label`).toBeGreaterThan(384);
-        // The design's own skies are 3:1 or better there; a photo is darkened until it's 4.5:1.
-        expect(found.contrast, `${name}: the label against ${photo}`).toBeGreaterThanOrEqual(photo === 'sky' ? 2.9 : 4.4);
+        expect(found.contrast, `${name}: the label against ${photo}`).toBeGreaterThanOrEqual(4.4);
       }
       await checkScreen(page, testInfo, seen, `share-cards-${photo}`, 'Share cards');
     });
@@ -91,13 +90,21 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(picture.width / picture.height).toBeCloseTo(9 / 16, 1);
     await checkScreen(page, testInfo, seen, `share-sheet-${look}`);
 
+    // CARD-NO-PHOTO: the app's three skies, and the one picked last is the one it opens in.
+    await expect(sheet.getByRole('group', { name: 'Card style' }).getByRole('button')).toHaveText(['Sunrise', 'Day', 'Dusk', 'Add your photo']);
+    const sunrise = await card.getAttribute('src');
+    await sheet.getByRole('button', { name: 'Dusk' }).click();
+    await expect(sheet.getByRole('button', { name: 'Dusk' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => card.getAttribute('src')).not.toBe(sunrise);
+    await expect(card).toBeVisible();
+
     // Her photo: it changes the card, and nothing leaves the phone.
     const before = await card.getAttribute('src');
     const sent: string[] = [];
     page.on('request', (r) => { if (/^https?:/.test(r.url())) sent.push(`${r.method()} ${r.url()}`); });
     await sheet.locator('input[type="file"]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGP4/+EEVsQwkBIAOpCCUbuPmzAAAAAASUVORK5CYII=', 'base64') });
-    await expect(sheet.getByRole('button', { name: 'Remove your photo' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Change your photo' })).toBeVisible();
     await expect.poll(() => card.getAttribute('src')).not.toBe(before);
     await page.evaluate(axe);
     expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({

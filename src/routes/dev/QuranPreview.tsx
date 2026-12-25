@@ -60,8 +60,8 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [search] = useSearchParams();
-  // ?place: a member with a saved place, so the home shows "Continue from page 134" as on the board.
-  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 134 } : emptyReaderPlace);
+  // ?place: a member with a saved place, so the home says "You were last on page 597" (?khatm=2 is a khatm just begun).
+  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 597 } : emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);
@@ -76,7 +76,7 @@ export function Component() {
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
-    today: '2026-11-30', start_page: 1, page: 134, today_pages: 0, month_pages: 46, monthly_goal: 60,
+    today: '2026-11-30', start_page: 1, ...(search.has('khatm') ? { page: Number(search.get('khatm')), month_pages: 1 } : { page: 134, month_pages: 46 }), today_pages: 0, monthly_goal: 60,
     focus: 'Surah Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
   });
   const save: QuranWrite = async (action, args) => {

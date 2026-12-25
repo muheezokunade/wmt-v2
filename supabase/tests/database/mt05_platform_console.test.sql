@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(57);
+select plan(59);
 
 insert into auth.users (id, email) select ('05000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt05-' || n || '@example.test' from generate_series(1, 5) n;
 update public.profiles set first_name = 'Synth' || right(id::text, 1), time_zone = 'Africa/Lagos', adult_confirmed_at = now() where id::text like '05000000-%';
@@ -93,7 +93,7 @@ select pg_temp.act_as(1), pg_temp.at('2027-03-07 06:00+00');
 select lives_ok($$ select public.platform_pause_space(pg_temp.sp(), 'Checking a report') $$, 'MT-05: paused');
 select is(pg_temp.row() ->> 'status', 'suspended', 'MT-05: the list says so');
 select is((select actor_id || ' ' || (details ->> 'reason') from public.audit_log where space_id = pg_temp.sp() and action = 'platform.paused'), pg_temp.u(1) || ' Checking a report', 'MT-05: the audit log says who, and why');
-select is((select count(*)::int from public.notifications where space_id = pg_temp.sp() and title = 'Your Space is paused'), 1, 'MT-05: its owner is told, and only its owner');
+select is((select count(*)::int from public.notifications where space_id = pg_temp.sp() and title = 'Your group is paused'), 1, 'MT-05: its owner is told, and only its owner (OWNER-WORDS: "group")');
 select throws_ok($$ select public.platform_pause_space(pg_temp.sp(), 'Again') $$, 'P0001', 'not_open', 'MT-05: it can''t be paused twice');
 select pg_temp.act_as(2, 'aal1');
 select is(public.why_paused(pg_temp.sp()), 'Checking a report', 'MT-05: and can read why');
@@ -119,6 +119,8 @@ select pg_temp.act_as(1), pg_temp.at('2027-03-20 06:00+00');
 select lives_ok($$ select public.platform_open_space(pg_temp.sp(), 'All fine') $$, 'MT-05: opened again');
 select throws_ok($$ select public.platform_open_space(pg_temp.sp(), 'Twice') $$, 'P0001', 'not_paused', 'MT-05: once');
 select is((select min(day) || ' ' || max(day) || ' ' || count(*) from public.free_days where space_id = pg_temp.sp()), '2027-03-07 2027-03-20 14', 'MT-05: the 7th to the 20th are free for everyone');
+select is((select string_agg(distinct reason, ',') from public.free_days where space_id = pg_temp.sp()), 'Group paused', 'OWNER-WORDS: the free days say "Group paused"');
+select is((select count(*)::int from public.notifications where space_id = pg_temp.sp() and title = 'Your group is open again'), 1, 'OWNER-WORDS: and the owner is told "Your group is open again"');
 select is((pg_temp.sub(3)).next_charge_at at time zone 'UTC' || ' ' || (pg_temp.sub(3)).current_period_end at time zone 'UTC', '2027-03-25 09:00:00 2027-03-25 09:00:00', 'MT-05: the paid month is 13 days longer');
 select is((pg_temp.sub(4)).trial_ends_at at time zone 'UTC', '2027-03-24 10:00:00'::timestamp, 'MT-05: so is the trial');
 select is((select due_at at time zone 'UTC' from public.miss_items where owner_id = pg_temp.u(3)), '2027-03-20 08:00:00'::timestamp, 'MT-05: the voice note has the same two hours left');

@@ -114,7 +114,7 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
 export function Landing() {
   const [next] = useUpcoming(1);
   // JOIN-SWITCH: while sign-ups are closed, each scene leads with what someone can do today.
-  const { open } = useJoinOpen();
+  const { open, closed } = useJoinOpen();
   // N-25: someone signed in on this device is a member already, so no scene asks them to join or shows the price.
   const [member] = useState(signedInHere);
   useEffect(() => {
@@ -148,7 +148,7 @@ export function Landing() {
                       className={!open && i === 0 && next ? s.ghost : s.button}
                       to={i === 1 ? '/how-it-works' : '/join/2027'}
                     >
-                      {open || i === 1 ? scene.button : joinSoon()}
+                      {closed && i !== 1 ? joinSoon() : scene.button}
                     </Link>
                   )}
                   {i === 0 ? (open || member) && next && (

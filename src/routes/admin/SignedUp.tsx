@@ -68,6 +68,9 @@ export function SignedUp({ rows, onExport }: { rows: SeasonSignup[]; onExport: (
       <p className={a.summary} role="status">
         {found.length === 0 ? 'No one matches.' : `Showing ${shown.length} of ${found.length}. The export has everyone found.`}
       </p>
+      {filter === 'waiting' && found.length > 0 && (
+        <p className={a.summary}>This goes by email. Someone who signed in with a different one, or is inactive, is still in this list: look for their name in Members.</p>
+      )}
       {shown.length > 0 && (
         <ul className={s.list} aria-label="Sign-ups">
           <li className={w.head} aria-hidden="true"><span>Name</span><span>Email and WhatsApp</span><span>Focus</span><span>Signed up</span></li>

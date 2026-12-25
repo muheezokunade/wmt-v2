@@ -8,6 +8,7 @@ import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
+import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
@@ -24,6 +25,7 @@ import {
   dropGoal,
   monthName,
   monthStart,
+  newGoalMonth,
   saveGoal,
   goalChange,
   goalWindow,
@@ -59,6 +61,7 @@ const WHY: Record<string, string> = {
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
   not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
+  space_paused: 'This group is closed or paused, so nothing can change until it opens again.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
   already_there: 'That action is already on this goal.',
@@ -74,22 +77,34 @@ export function Component() {
   const space = useSpace();
   const auth = useAuth();
   // EXCUSED-2: only sisters see the "Skip on excused days" switch.
-  const sister = useProfile(auth.user?.id ?? null).data?.gender === 'sister';
+  const profile = useProfile(auth.user?.id ?? null).data;
+  const sister = profile?.gender === 'sister';
   const today = new Date();
-  const month = params.get('month') ?? monthStart(today);
+  // A new goal with no month in its address: on the month's last day it's for the next, as its actions start tomorrow.
+  const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
-  const [written, setDraft] = useState<GoalDraft | null>(() => {
-    if (id) return null;
+  const blank = (): GoalDraft => {
     if (template) {
       const { key: _key, ...rest } = template;
       void _key;
       return { ...rest, month, actions: rest.actions.map((a) => ({ ...a })) };
     }
     return { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] };
-  });
+  };
+  // KEEP-GOAL: what they typed and didn't save is here when they come back.
+  const keepAs = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (template ? `new:${template.key}` : 'new')) : null;
+  const [before] = useState(() => (id || !keepAs ? null : keptNewGoal(keepAs, month)));
+  const [restored, setRestored] = useState(before !== null);
+  const [written, setDraft] = useState<GoalDraft | null>(() => (id ? null : before ?? blank()));
+  // Their time zone can arrive after the page opens, and midnight can pass while it's open.
+  if (!id && written && written.month !== month) setDraft({ ...written, month });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const finished = useRef(false);
+  // Only what they changed here is theirs to keep: the goal can also change under an open page, from another phone.
+  const changed = useRef(before !== null);
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
   // N-13: only an action the member opened takes the cursor, not the first one as the screen opens.
   const [tapped, setTapped] = useState(false);
@@ -101,14 +116,41 @@ export function Component() {
   const [timeFor, setTimeFor] = useState<number | null>(null);
   // GOAL-LOOK: the ⋯ menu, which holds Delete.
   const [menu, setMenu] = useState(false);
+  const [asking, setAsking] = useState(false);
   // CHANGE-REQUEST: her requests, shown on each action they're about.
   const changeRequests = useMyActionRequests(space.id, Boolean(id && auth.user));
   const motion = useMotion();
   const tick = useTick();
 
   useEffect(() => {
-    if (existing && !written) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
-  }, [existing, written]);
+    if (!existing || written) return;
+    const kept = keepAs ? keptGoalEdit(keepAs, existing) : null;
+    setRestored(kept !== null);
+    changed.current = kept !== null;
+    setDraft(kept ?? { ...existing, actions: existing.actions.map((a) => ({ ...a })) });
+  }, [existing, written, keepAs]);
+  useEffect(() => {
+    if (!written || !keepAs || finished.current || (id && !existing)) return;
+    if (!changed.current) return;
+    if (sameGoal(written, existing ?? blank())) dropGoalDraft(keepAs);
+    else keepGoalDraft(keepAs, written, existing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- blank() is only the empty page for this address
+  }, [written, existing, keepAs, id]);
+  const forget = () => {
+    finished.current = true;
+    if (keepAs) dropGoalDraft(keepAs);
+  };
+  function startAgain() {
+    changed.current = false;
+    if (keepAs) dropGoalDraft(keepAs);
+    setRestored(false);
+    setProblems([]);
+    setBadAction(null);
+    setTapped(false);
+    setOpenAction(id ? null : 0);
+    setDraft(existing ? { ...existing, actions: existing.actions.map((a) => ({ ...a })) } : blank());
+    heading.current?.focus(); // the button they tapped has gone
+  }
 
   if (id && !written) {
     return (
@@ -148,7 +190,10 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
-  const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
+  const update = (patch: Partial<GoalDraft>) => {
+    changed.current = true;
+    setDraft({ ...draft, ...patch });
+  };
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
       setBadAction(null);
@@ -190,7 +235,8 @@ export function Component() {
         }
         await addGoalActions(draft.id!, added);
       }
-      else await saveGoal(space.id, draft);
+      else await saveGoal(space.id, draft, auth.user?.id);
+      forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
       if (motion) {
@@ -208,13 +254,13 @@ export function Component() {
     }
   }
 
-  // UI-MOTION: with the motion switch on, holding Delete is the confirmation; otherwise the dialog stays.
-  async function onDelete(held = false) {
+  // UI-MOTION: with the motion switch on, holding Delete is the confirmation; otherwise a sheet asks (M-21).
+  async function onDelete() {
     if (!draft?.id) return;
-    if (!held && !window.confirm(`Delete "${draft.title}"? Its daily actions stop tomorrow. Your history stays.`)) return;
     setBusy(true);
     try {
       await dropGoal(draft.id);
+      forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       navigate('/goals', { replace: true });
     } catch (err) {
@@ -237,7 +283,7 @@ export function Component() {
           <BackIcon />
         </button>
         <div className={s.headText}>
-          <h1 className={s.headTitle}>{draft.id ? 'Edit goal' : 'New goal'}</h1>
+          <h1 ref={heading} tabIndex={-1} className={s.headTitle}>{draft.id ? 'Edit goal' : 'New goal'}</h1>
           <p className={s.headSub}>{subline}</p>
         </div>
         {draft.id && (
@@ -248,14 +294,26 @@ export function Component() {
       </header>
       {menu && draft.id && (
         <Sheet title="Goal options" closeLabel="Cancel" onClose={() => setMenu(false)}>
-          <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); void onDelete(motion); }} disabled={busy || !change.allowed}>
+          <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); if (motion) void onDelete(); else setAsking(true); }} disabled={busy || !change.allowed}>
             Delete goal
           </HoldButton>
           <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(win, addFrom !== null)}</p>
         </Sheet>
       )}
+      {asking && draft.id && (
+        <Sheet title={`Delete “${draft.title}”?`} closeLabel="Keep it" onClose={() => setAsking(false)}>
+          <p className={s.help}>Its daily actions stop tomorrow. Your history stays.</p>
+          <Button variant="secondary" block className={s.deleteButton} disabled={busy} onClick={() => { setAsking(false); void onDelete(); }}>Delete goal</Button>
+        </Sheet>
+      )}
 
       <div className={`${s.body} ${s.editorBody}`}>
+        {restored && (
+          <div className={`${s.planNote} ${s.keptNote}`} role="status">
+            <span>We kept what you’d started.</span>
+            <button type="button" onClick={startAgain}>Start again</button>
+          </div>
+        )}
         {locked && (
           <div className={s.setGoal}>
             <p className={s.planNote}>
@@ -632,7 +690,7 @@ export function ActionEditor({
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
     (action.amount ?? 1) > 1 ? `counts as ${action.amount}` : null,
-    action.must ? 'must do' : null,
+    action.must ? 'MUST' : null,
     action.excused ? 'skipped on excused days' : null,
   ].filter(Boolean).join(' · ');
   if (locked) {
@@ -777,7 +835,7 @@ export function ActionEditor({
         <div style={{ marginTop: 8 }}>
           <Toggle
             title="Skip on excused days"
-            subline="On your excused days it won't count for or against your day."
+            subline="Excused days are the days you're excused from prayer. On them, this won't count for or against your day."
             checked={Boolean(action.excused)}
             onChange={(excused) => onChange({ excused })}
             help={EXCUSED_HELP}

@@ -1,0 +1,66 @@
+/* YOU-LOOK: You's cards and menu (the canvas Muheez approved, 22 Dec). Sizes in rem, so larger text grows the rows. */
+.card {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--look-card-border, var(--line));
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: var(--look-card-shadow, none);
+}
+.groupTitle {
+  margin: 24px 0 8px; font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--look-label, var(--accent));
+}
+.row {
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 64px; padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.row:last-child { border-bottom: 0; }
+/* Inside the row: the card cuts off anything outside it. Named with the look, or the look's own ring wins and is cut. */
+.row:focus-visible, :global(html:is([data-look="dawn"], [data-look="dusk"])) .row:focus-visible { outline-offset: -3px; }
+.icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--look-base, var(--chip)); }
+:global(html[data-look="dusk"]) .icon { background: var(--chip); }
+.words { flex: 1; min-width: 0; }
+.title { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.line { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
+.line b { font-weight: 700; color: var(--ink); }
+.line .due { color: var(--danger); }
+.next { flex: none; display: grid; place-items: center; width: 28px; color: var(--ink-muted); }
+
+.count {
+  flex: none; display: grid; place-items: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  background: var(--look-danger-badge, var(--danger)); color: #ffffff; font-size: 0.75rem; font-weight: 700;
+}
+
+/* The buddy's own card. */
+.buddy { margin-top: 12px; }
+.buddy .row { padding-block: 12px; min-height: 72px; }
+.face {
+  flex: none; display: grid; place-items: center; box-sizing: border-box; width: 48px; height: 48px; border-radius: 999px;
+  border: 2.5px solid var(--field-border); background: var(--surface); font-size: 0.875rem; font-weight: 700;
+}
+.face[data-on] { border-color: var(--accent); }
+.face[data-none] { border: 1.5px dashed var(--ink-muted); color: var(--ink-muted); }
+.eyebrow { display: block; font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--look-label, var(--accent)); }
+.buddy .title { font-weight: 700; }
+
+.signOut {
+  display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 20px 0 0; padding: 0 16px;
+  border: 1.5px solid var(--ink); border-radius: var(--radius-button); background: transparent; color: var(--ink);
+  font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+}
+
+/* TABLET, and a small laptop beside its menu: two columns, as wide as each other. With very large text there's no room
+   for both, and they stack again. */
+@media (min-width: 48em) and (max-width: 81.98em) {
+  .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 12px 32px; align-items: start; }
+}
+/* LAPTOP: 408 and 600, beside the menu (the board Muheez approved). */
+@media (min-width: 82em) {
+  .columns { display: grid; grid-template-columns: minmax(0, 408px) minmax(0, 600px); gap: 32px; align-items: start; }
+}
+@media (min-width: 48em) {
+  .columns > div { min-width: 0; }
+  .columns > div > :first-child, .columns > div > :first-child > .groupTitle:first-child { margin-top: 0; }
+  .columns .profile { padding-top: 24px; padding-inline: 16px; }
+}
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

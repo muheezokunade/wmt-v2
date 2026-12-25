@@ -1,18 +1,35 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import s from './Sheet.module.css';
 
 /**
  * A bottom sheet (a centred dialog from 768px): a title, its content and one close button.
  * Escape or a tap outside closes it; focus moves to its title, stays in, and goes back where it was.
+ * Drawn in a portal on document.body (Reviewer, #27, 23 Dec): a page column can be a size container (N-124), and in
+ * browsers that give a size container layout containment a fixed sheet inside it would be placed against the column,
+ * not the screen. React events still bubble through a portal to the page's handlers, so a tap or key in the sheet
+ * stops at its edge, as HowToSheet does; Escape and Tab are handled inside first.
+ * Opened from inside a native modal <dialog> (the ayah sheet), it goes in that dialog instead: outside it, the page is
+ * inert and under the dialog's top layer.
  */
-export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
+function sheetHost(): HTMLElement {
+  const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].filter((d) => {
+    try { return d.matches(':modal'); } catch { return false; }
+  });
+  return open[open.length - 1] ?? document.body;
+}
+
+export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   closeLabel?: string;
+  /** Leaving something behind: this button goes under the closing one, which is then the strong one. */
+  instead?: ReactNode;
 }) {
   const titleId = useId();
+  const [host] = useState(sheetHost);
   const ref = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -35,15 +52,17 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
     e.preventDefault();
     items[next]?.focus();
   }
-  return (
-    <div className={s.backdrop} onClick={onClose}>
+  return createPortal(
+    <div className={s.backdrop} onClick={(e) => { e.stopPropagation(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
       <div ref={ref} className={s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <span className={s.handle} aria-hidden="true" />
         <h2 id={titleId} ref={heading} tabIndex={-1} className={s.title}>{title}</h2>
         <div className={s.body}>{children}</div>
-        <Button variant="secondary" block onClick={onClose}>{closeLabel}</Button>
+        <Button variant={instead ? 'primary' : 'secondary'} block onClick={onClose}>{closeLabel}</Button>
+        {instead && <div className={s.instead}>{instead}</div>}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }

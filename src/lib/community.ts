@@ -3,6 +3,10 @@ import { useAuth } from './auth';
 import { supabase } from './supabase';
 import type { PostKind } from '../components/ui';
 
+/** HIDE: what an owner, admin or moderator can take down, and what they do with it (moderate_message). */
+export type HideWhat = 'post' | 'comment' | 'family';
+export type HideDo = 'hide' | 'show' | 'keep';
+
 export type CommunityAttachment = 'community_voice_note' | 'post_image';
 export type CommunityKind = PostKind | 'announcement';
 export type CommunityPost = {
@@ -22,12 +26,18 @@ export type CommunityPost = {
   reaction_count: number;
   reacted: boolean;
   reply_count: number;
+  /** HIDE: only whoever wrote it still gets a hidden post. */
+  hidden?: boolean;
+  can_hide?: boolean;
 };
 export type CommunityReply = {
   id: string;
   parent_id: string | null;
-  author: string;
-  body: string;
+  /** No name or words: hidden, and kept in place because someone replied to it. */
+  author: string | null;
+  body: string | null;
+  hidden?: boolean;
+  me?: boolean;
 };
 export type CommunityFeed = {
   posts: CommunityPost[];
@@ -37,9 +47,15 @@ export type CommunityFeed = {
 };
 export type PostDetail = { post: CommunityPost; replies: CommunityReply[] };
 export type ReviewPost = {
+  /** A message in a family's private chat, or a post. */
+  what?: 'post' | 'family';
+  family?: string | null;
+  voice?: string | null;
+  seconds?: number | null;
   id: string;
   body: string;
   author: string;
+  author_id?: string;
   anonymous: boolean;
   reasons: string[];
   /** When it was last reported. */
@@ -47,6 +63,7 @@ export type ReviewPost = {
   attachment?: CommunityAttachment | null;
   images?: number;
 };
+export type HiddenMessage = { what: HideWhat; id: string; body: string; /** Null when it was posted anonymously. */ author: string | null; anonymous: boolean; family: string | null; hidden_at: string; can_show: boolean };
 export type CommunityWrite = (
   action: string,
   args: Record<string, unknown>,
@@ -65,6 +82,10 @@ export function communitySession() {
   }
   return newSession;
 }
+
+/** HOURLY-LIMIT: 20 posts, 60 comments and 60 family messages in an hour for each member (database: private.hourly_limit). */
+export const TOO_MANY = 'That’s a lot in one hour. Try again a little later.';
+export const tooMany = (error: unknown) => error instanceof Error && error.message === 'too_many';
 
 export async function communityRpc<T>(
   name: string,
@@ -99,6 +120,7 @@ export function useCommunityWrite(): CommunityWrite {
   return async (action, args) => {
     await communityRpc(action, args);
     await client.invalidateQueries({ queryKey: ['community'] });
+    if (action === 'moderate_message') void client.invalidateQueries({ queryKey: ['admin-counts'] });
     if (action === 'react_community_post')
       void client.invalidateQueries({ queryKey: ['my-day'] });
   };

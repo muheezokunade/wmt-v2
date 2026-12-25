@@ -8,6 +8,7 @@ import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
 import { PinnedPost } from '../feed/PinnedPost';
 import { WallFilter } from '../feed/WallFilter';
 import { CommunityHead } from '../community/CommunityHead';
+import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
 import { VoiceNotes } from '../community/VoiceNotes';
 import type { Family } from '../../lib/families';
@@ -82,6 +83,10 @@ export function Component() {
   };
   const stored = useRef<Blob[]>([]);
   const [hidden, setHidden] = useState(false);
+  const params = new URLSearchParams(window.location.search);
+  // HIDE: ?admin may hide things; ?hidden is what the author of a hidden post and comment sees; ?family a reported family message.
+  const mine = params.has('hidden');
+  const can_hide = params.has('admin');
   const [wall, setWall] = useState('all');
   const write: CommunityWrite = async (action, args) => {
     if (action === 'react_community_post')
@@ -90,7 +95,7 @@ export function Component() {
         reacted: !!args.p_on,
         reaction_count: p.reaction_count + (args.p_on ? 1 : -1),
       }));
-    if (action === 'moderate_community_post') setHidden(true);
+    if (action === 'moderate_message' && screen === 'moderation') setHidden(args.p_do !== 'show');
     if (action === 'create_community_post')
       setPost((p) => ({
         ...p,
@@ -124,6 +129,7 @@ export function Component() {
             hidden
               ? []
               : [
+                  ...(params.has('family') ? [{ what: 'family' as const, id: 'fam', family: 'Ihsan', body: 'A made-up message that isn’t kind.', author: 'Yusuf', anonymous: false, reasons: ['It upset me'], newest: '2026-12-21T10:00:00Z', voice: 'v1', seconds: 24 }] : []),
                   {
                     id: post.id,
                     body: post.body,
@@ -134,13 +140,19 @@ export function Component() {
                   },
                 ]
           }
+          hidden={hidden || params.has('list') ? [
+            { what: 'post', id: post.id, body: post.body, author: null, anonymous: true, family: null, hidden_at: '2026-12-22T10:00:00Z', can_show: true },
+            { what: 'comment', id: 'c9', body: 'A made-up comment.', author: 'Tunde', anonymous: false, family: null, hidden_at: '2026-12-21T10:00:00Z', can_show: true },
+            { what: 'family', id: 'f9', body: '', author: 'Yusuf', anonymous: false, family: 'Ihsan', hidden_at: '2026-12-20T10:00:00Z', can_show: false },
+          ] : []}
+          play={async () => undefined}
           write={write}
           base={base}
         />
       ) : screen === 'post' ? (
         <DetailView
           detail={{
-            post,
+            post: { ...post, can_hide, hidden: params.get('hidden') === 'post' },
             replies: [
               {
                 id: 'reply',
@@ -148,6 +160,11 @@ export function Component() {
                 author: 'Aisha',
                 body: 'What about blocking ten minutes in your calendar?',
               },
+              ...(mine ? [
+                { id: 'r2', parent_id: null, author: 'Yusuf', body: 'A made-up comment that was hidden.', hidden: true, me: true },
+                { id: 'r3', parent_id: null, author: null, body: null, hidden: true },
+                { id: 'r4', parent_id: 'r3', author: 'Halimah', body: 'My reply to it is still here.' },
+              ] : []),
             ],
           }}
           write={write}
@@ -159,14 +176,15 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          {new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
-          <FeedView
+          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
+            pinned={<PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} />}
+            feed={(pinned) => <FeedView
             kind={wall}
-            above={<><PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} /><WallFilter wall={wall} onWall={setWall} /></>}
+            above={<>{pinned}<WallFilter wall={wall} onWall={setWall} /></>}
             me={{ firstName: 'Aisha', initials: 'A' }}
             onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
             feed={{
-              posts: hidden ? [] : [post, named].filter((p) => wall === 'all' || p.kind === wall),
+              posts: hidden ? [] : [{ ...post, can_hide, hidden: mine }, { ...named, can_hide }].filter((p) => wall === 'all' || p.kind === wall),
               more: false,
               can_moderate: true,
               prompt: 'What helped you show up today?',
@@ -176,7 +194,7 @@ export function Component() {
             onPage={() => {}}
             base={base}
             loadMedia={loadMedia}
-          />
+          />} />
           </CommunityHead>
         </>
       )}

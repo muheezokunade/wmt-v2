@@ -397,8 +397,8 @@ select is_empty(
       where id in ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b2') $$,
   'A owner cannot read the profiles of Space B members');
 select ok(
-  exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'),
-  'A owner can read the profile of a Space A member');
+  not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'),
+  'names in Space A come from functions, not from the profile row');
 select is(private.is_member('0000000b-0000-0000-0000-000000000000'), false,
   'is_member(B) is false for A owner');
 select is(private.has_role('0000000b-0000-0000-0000-000000000000',

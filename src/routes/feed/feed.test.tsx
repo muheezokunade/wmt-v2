@@ -14,7 +14,7 @@ it('lets a moderator hide a reported post',async()=>{
   expect(screen.getByText('Personal information')).toBeTruthy();
   expect(screen.getByText('Reported by 1 person')).toBeTruthy();
   await userEvent.click(screen.getByRole('button',{name:'Hide post'}));
-  expect(write).toHaveBeenCalledWith('moderate_community_post',{p_post:'test',p_hide:true});
+  expect(write).toHaveBeenCalledWith('moderate_message',{p_what:'post',p_id:'test',p_do:'hide'});
 });
 
 it('N-49: a reported post says how many people reported it, when, and what they said', () => {

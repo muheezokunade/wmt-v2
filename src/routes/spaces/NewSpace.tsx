@@ -5,7 +5,7 @@ import { Logo } from '../../components/Logo';
 import { Button, FieldError, FieldHelp, Toggle, skyEnd, useThemed } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { naira } from '../../lib/membership';
-import { rememberSpace } from '../../lib/spaces';
+import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { Pills } from './Pills';
 import { createSpace, createSpaceMessage, inviteUrl, LOCK_TIMES, STANDARDS, STARTING_RULES, TRIALS, useCanCreateSpace, type MadeSpace, type SpaceRules } from '../../lib/createSpace';
 import { NotConfigured, Reconnecting, SendToSignIn, Waiting } from '../auth/Gate';
@@ -167,6 +167,15 @@ export function Wizard({ make }: { make: typeof createSpace }) {
   );
 }
 
+/** The way back to where they were (Muheez, 21 Dec): WMT if they're in it, or another of their groups. */
+function BackTo({ made }: { made: string }) {
+  const navigate = useNavigate();
+  const others = (useMySpaces(useAuth().user?.id ?? null).data ?? []).filter((x) => x.id !== made && (!x.status || x.status === 'active'));
+  const back = others.find((x) => x.slug === 'wmt') ?? others[0];
+  if (!back) return null;
+  return <Button block variant="secondary" onClick={() => { rememberSpace(back.id); navigate('/today', { replace: true }); }}>Back to {back.slug === 'wmt' ? 'WMT' : back.name}</Button>;
+}
+
 function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string; heading: React.RefObject<HTMLHeadingElement>; onOpen: () => void }) {
   const link = inviteUrl(made.code);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -193,6 +202,7 @@ function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string;
       {made.charging === 'waiting' && <p className={s.note}>We’ve got the price you asked for. Your group is free until we approve it.</p>}
       <div className={s.spacer} />
       <Button block onClick={onOpen}>Open {name}</Button>
+      <BackTo made={made.space_id} />
     </main></div>
   );
 }

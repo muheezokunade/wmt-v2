@@ -63,7 +63,7 @@ test('G-05: closed, the shop offers nothing, and You’s Coins row opens the bal
   await expect(page.getByText(/isn’t open yet/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'How you earn coins' })).toBeVisible();
   await page.goto('/dev/you');
-  await expect(page.getByRole('link', { name: /^Coins Your balance, what you earned and spent/ })).toHaveAttribute('href', '/you/shop');
+  await expect(page.getByRole('link', { name: /^Coins .*earned and spent/ })).toHaveAttribute('href', '/you/shop');
   await expect(page.getByText('Coin shop')).toHaveCount(0);
 });
 
@@ -74,7 +74,7 @@ test('G-05: redeem a reward, then cancel it', async ({ page }, testInfo) => {
   const seen = watch(page);
   await signIn(page);
   await page.goto('/you');
-  await page.getByRole('link', { name: /Coin shop/ }).click();
+  await page.getByRole('link', { name: /^Coins/ }).click();
   const balance = page.getByRole('region', { name: 'Your coins' });
   const coins = async () => Number(/[\d,]+/.exec((await balance.locator('p').nth(1).textContent()) ?? '')?.[0].replace(/,/g, ''));
   await expect(page.getByRole('button', { name: /^Sample prize: [\d,]+ coins to go$/ })).toBeDisabled();

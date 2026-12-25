@@ -164,8 +164,8 @@ update public.profiles set family_visibility_at = now() where id = '00000000-000
 update public.memberships set family_visibility_at = now()   -- A-02: the consent is per Space
  where user_id = '00000000-0000-0000-0000-0000000000f1' and space_id = '00000000-0000-0000-0000-0000000000a9';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000f4');
-select ok((select count(*) >= 3 from public.goals), 'after consent, the family sees the member''s goals');
-select ok((select count(*) > 0 from public.tasks), 'and their daily actions');
+select is_empty($$ select id from public.goals $$, 'the family''s screens come from functions, not from the goals table');
+select is_empty($$ select id from public.tasks $$, 'nor from the actions table');
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000f3');
