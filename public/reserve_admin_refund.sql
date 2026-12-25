@@ -2,6 +2,7 @@
 -- Can run it: service_role
 -- Migrations that create or patch it:
 --   20270202130000_admin_payments.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.reserve_admin_refund(p_space uuid, p_payment uuid, p_actor uuid, p_reason text)
  RETURNS jsonb
@@ -12,7 +13,7 @@ AS $function$
 declare p public.payments; r public.refunds; v_id uuid := gen_random_uuid();
 begin
   if not exists (select from public.memberships where space_id = p_space and user_id = p_actor
-    and status = 'active' and role in ('owner', 'admin')) then raise exception 'not_allowed' using errcode = '42501'; end if;
+    and status = 'active' and role = 'owner') then /* OWNER-ONLY */ raise exception 'not_allowed' using errcode = '42501'; end if;
   if p_reason is null or length(btrim(p_reason)) not between 3 and 300 then raise exception 'refund_reason_required' using errcode = '22023'; end if;
   select * into p from public.payments where space_id = p_space and id = p_payment for update;
   if not found or p.status <> 'success' or p.recorded_manually or p.paystack_id is null or p.kind <> 'membership'

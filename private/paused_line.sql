@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222450000_true_reminders.sql
+--   20270222600000_ticks_while_checked.sql
 
 CREATE OR REPLACE FUNCTION private.paused_line(p_space uuid, p_user uuid, p_at timestamp with time zone, OUT line text, OUT url text)
  RETURNS record
@@ -25,12 +26,6 @@ begin
     return;
   end if;
   url := '/today/item/' || i.id;
-  -- A WhatsApp note waiting for an admin. If Muheez decides it no longer pauses ticking, private.overdue_items stops returning
-  -- it and these two lines are never reached: nothing else here says it.
-  if i.status <> 'open' then
-    line := 'An admin is checking your voice note. You can tick again once they confirm it.';
-    return;
-  end if;
   line := case i.kind
             when 'donation' then format('Your donation proof for %s is overdue. Upload it to tick again.', v_day)
             when 'buddy_note' then format('Your voice note to %s for %s is overdue. Send it to tick again.',

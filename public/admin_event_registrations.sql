@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221850000_events.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.admin_event_registrations(p_event text)
  RETURNS jsonb
@@ -24,6 +25,6 @@ begin
                'reminder_ok', r.reminder_ok, 'contact_ok', r.contact_ok, 'source', r.source,
                'created_at', r.created_at)
              order by r.created_at desc, r.email)
-        from public.event_registrations r where r.event_key = p_event), '[]'::jsonb));
+        from public.event_registrations r where r.event_key = p_event and private.is_owner(v_space)), '[]'::jsonb)); /* OWNER-ONLY */
 end
 $function$;

@@ -6,6 +6,8 @@
 --   20270221540000_mt05_platform_console.sql
 --   20270222255000_free_days.sql
 --   20270222450000_true_reminders.sql
+--   20270222640000_refund_told.sql
+--   20270222730000_notices_wait.sql
 
 CREATE OR REPLACE FUNCTION private.trial_payments()
  RETURNS integer
@@ -61,14 +63,17 @@ begin
            private.member_time_zone(x.space_id, x.user_id) as tz
       from public.subscriptions x
       join public.member_plans p on p.id = x.plan_id
-     where x.status = 'past_due' and x.grace_ends_at > v_now and x.grace_ends_at <= v_now + interval '14 hours'
+     where x.status = 'past_due' and x.refunded_kobo is null and x.grace_ends_at > v_now and x.grace_ends_at <= v_now + interval '14 hours'
   loop
     continue when (v_now at time zone s.tz)::time < time '09:00';
     perform private.queue_notification(s.space_id, s.user_id, 'system', 'Last day to pay',
       'Pay ' || private.money_text(s.amount_kobo, s.currency) || ' on your Membership page by '
         || lower(to_char(s.grace_ends_at at time zone s.tz, 'FMHH12am'))
-        || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then ' today. If not, today' else ' tomorrow. If not, that day' end
-        || ' is missed and ticking is paused until you pay.',
+        || case when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then ' today. If not, ' else ' tomorrow. If not, ' end
+        || case when not private.counts_on(s.space_id, s.user_id, (s.grace_ends_at at time zone s.tz)::date) then ''
+                when (s.grace_ends_at at time zone s.tz)::date = (v_now at time zone s.tz)::date then 'today is missed and '
+                else 'that day is missed and ' end
+        || 'ticking is paused until you pay.',
       '/you/membership', 'grace-last:' || s.id || ':' || s.grace_ends_at::date, true);
   end loop;
   return v_count;

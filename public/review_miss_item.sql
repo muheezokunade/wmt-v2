@@ -6,6 +6,7 @@
 --   20270221340000_d05_missed_day_gaps.sql
 --   20270221450000_d05c_whatsapp.sql
 --   20270221580000_aud2_03_whatsapp_late.sql
+--   20270222600000_ticks_while_checked.sql
 
 CREATE OR REPLACE FUNCTION public.review_miss_item(p_item uuid, p_accept boolean, p_note text DEFAULT NULL::text)
  RETURNS void
@@ -16,6 +17,7 @@ AS $function$
 declare
   v_user uuid := private.current_user_id();
   v_item public.miss_items;
+  v_until timestamptz;
 begin
   -- F18-03: lock the item, so a bail-out or a second reviewer at the same moment waits and the
   -- status below is checked against what they did.
@@ -33,12 +35,26 @@ begin
       perform private.set_file_retention_from_confirmation(v_item.file_id, now());
     end if;
   else
-    update public.miss_items set status = 'open', submitted_at = null, note = nullif(btrim(p_note), '') where id = p_item;
+    v_until := private.night_until(v_item.space_id, v_item.owner_id, private.rules_now());
+    if v_until <= v_item.due_at then v_until := null; end if;            -- their own deadline is later anyway
+    if v_until is not null then
+      insert into private.deadlines_moved (item_id, moved_at, due_before) values (p_item, private.rules_now(), v_item.due_at)
+      on conflict (item_id, moved_at) do nothing;
+      -- Each "due soon" reminder goes out once: set the old ones aside, so the new deadline gets its own (as for more time, D-20).
+      update public.notifications set dedupe_key = dedupe_key || ':before:' || extract(epoch from v_item.submitted_at)::text
+       where space_id = v_item.space_id and user_id = v_item.owner_id and dedupe_key in ('item:' || p_item || ':6h', 'item:' || p_item || ':2h', 'item:' || p_item || ':1h');
+    end if;
+    update public.miss_items set status = 'open', submitted_at = null, note = nullif(btrim(p_note), ''), due_at = coalesce(v_until, due_at)
+     where id = p_item;
     -- D-05: tell them. Past the deadline this blocks ticking at once, and nothing said so. Not urgent,
     -- so it waits for quiet hours to end. Once per time they're asked; the admin's note stays in the app.
     perform private.queue_notification(v_item.space_id, v_item.owner_id, 'deadline', 'Please send it again',
       case v_item.kind when 'donation' then 'An admin asked you to upload your donation proof again. Open it to see why.'
-                       else 'An admin asked you to redo your voice note. Open it to see why.' end,
+                       else 'An admin asked you to redo your voice note. Open it to see why.' end
+        || case when v_until is not null then (select format(' Send it by %s.', replace(lower(to_char(l, 'FMHH12:MIam')), ':00', '') || to_char(l, ' Dy FMDD Mon'))
+                                                 from (select v_until at time zone private.member_time_zone(v_item.space_id, v_item.owner_id) as l) x)
+                when exists (select 1 from private.overdue_items(v_item.space_id, v_item.owner_id, private.rules_now()) o where o.id = v_item.id)
+                then ' Ticking is paused until you do.' else '' end,
       '/today/item/' || v_item.id, 'item-again:' || v_item.id || ':' || extract(epoch from v_item.submitted_at)::text);
   end if;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)

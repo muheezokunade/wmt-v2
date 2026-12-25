@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222000000_action_requests.sql
+--   20270222690000_big_numbers.sql
 
 CREATE OR REPLACE FUNCTION private.action_after(p_before jsonb, p jsonb)
  RETURNS jsonb
@@ -36,7 +37,7 @@ begin
   end if;
   if jsonb_typeof(v -> 'must') is distinct from 'boolean' then raise exception 'bad_change' using errcode = '22023', detail = 'must'; end if;
   v_amount := (v ->> 'amount')::numeric::integer;
-  if v_amount is null or v_amount not between 1 and 1000 or (v ->> 'amount')::numeric <> v_amount then
+  if v_amount is null or v_amount not between 1 and 1000000 or (v ->> 'amount')::numeric <> v_amount then
     raise exception 'bad_change' using errcode = '22023', detail = 'amount';
   end if;
   return jsonb_build_object(

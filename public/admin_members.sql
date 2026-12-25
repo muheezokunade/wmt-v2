@@ -2,6 +2,8 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20261219090000_admin_members.sql
+--   20270222790000_admin_waiting.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.admin_members(p_space uuid)
  RETURNS jsonb
@@ -11,20 +13,24 @@ CREATE OR REPLACE FUNCTION public.admin_members(p_space uuid)
 AS $function$
 declare
   v_now timestamptz := private.rules_now();
+  v_owner boolean := private.is_owner(p_space);
 begin
   perform private.require_admin(p_space);
   return coalesce((
     select jsonb_agg(row_to_json(x)::jsonb - 'sort_key' order by x.sort_key, x.first_name nulls last)
       from (
-        select m.user_id, p.first_name, p.gender, u.email, m.role, m.status as membership_status,
+        select m.user_id, p.first_name, p.gender, case when v_owner then u.email end as email, m.role, /* OWNER-ONLY */ m.status as membership_status,
                m.created_at as joined_at, p.time_zone,
                f.id as family_id, f.name as family_name,
                b.id as buddy_id, b.first_name as buddy_name,
                r.avg7, r.missed7, blk.blocked, q.quiet_days,
                coalesce(st.xp, 0) as xp, coalesce(st.coins, 0) as coins, coalesce(st.streak, 0) as streak,
                case when m.status = 'active' then private.leave_left(p_space, m.user_id, date_trunc('month', d.today)::date) end as leave_left,
-               sub.status as subscription_status, sub.trial_ends_at, sub.current_period_end, sub.grace_ends_at,
+               sub.status as subscription_status, case when v_owner then sub.trial_ends_at end as trial_ends_at,
+               case when v_owner then sub.current_period_end end as current_period_end,
+               case when v_owner then sub.grace_ends_at end as grace_ends_at,
                exists (select 1 from public.pardon_reviewers pr where pr.space_id = p_space and pr.user_id = m.user_id and pr.active) as pardon_reviewer,
+               private.on_full_pause(p_space, m.user_id) as paused,
                case when m.status <> 'active' then 'inactive'
                     when blk.blocked then 'blocked'
                     when r.missed7 >= 3 then 'at_risk'

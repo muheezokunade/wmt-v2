@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222010000_add_goal_actions.sql
+--   20270222690000_big_numbers.sql
 
 CREATE OR REPLACE FUNCTION public.add_goal_actions(p_goal uuid, p_actions jsonb)
  RETURNS uuid[]
@@ -46,7 +47,7 @@ begin
             coalesce((a ->> 'anchor')::public.time_anchor, 'any_time'),
             nullif(a ->> 'at_time', '')::time,
             coalesce((a ->> 'must')::boolean, false),
-            nullif(a ->> 'amount', '')::smallint,          -- none: 1, by the tasks_amount trigger
+            nullif(a ->> 'amount', '')::integer,          -- none: 1, by the tasks_amount trigger
             private.action_target(a ->> 'target'),
             coalesce((a ->> 'excused')::boolean, false),
             v_start)

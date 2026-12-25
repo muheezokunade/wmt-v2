@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270203092000_year_wrapped.sql
 --   20270221115000_f12_wmt_assumptions.sql
+--   20270222690000_big_numbers.sql
 
 CREATE OR REPLACE FUNCTION public.wrapped(p_space uuid, p_year integer)
  RETURNS jsonb
@@ -38,7 +39,7 @@ begin
   for g in select id, month, target_value from public.goals
             where space_id = p_space and owner_id = v_user and month between v_from and v_to and dropped_from is null loop
     v_goals := v_goals + 1;
-    if coalesce((select p.ticks from public.my_goal_progress(p_space, g.month) p where p.goal_id = g.id), 0) * 100 >= 80 * g.target_value then
+    if coalesce((select p.ticks from public.my_goal_progress(p_space, g.month) p where p.goal_id = g.id), 0)::bigint * 100 >= 80::bigint * g.target_value then
       v_hit := v_hit + 1;
     end if;
   end loop;

@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221460000_mt04_platform_plans.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.space_plan(p_space uuid)
  RETURNS jsonb
@@ -10,7 +11,7 @@ CREATE OR REPLACE FUNCTION public.space_plan(p_space uuid)
  SET search_path TO ''
 AS $function$
 begin
-  if not (private.has_role(p_space, '{owner,admin}') or private.is_platform_operator()) then
+  if not (private.has_role(p_space, '{owner}') or private.is_platform_operator()) then /* OWNER-ONLY */
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   if not private.is_platform_operator() and not exists (select 1 from public.platform_flags where key = 'platform_plans' and enabled) then

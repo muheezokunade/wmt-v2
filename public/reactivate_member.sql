@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222166000_deactivate_member.sql
 --   20270222420000_goals_carry_on.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.reactivate_member(p_space uuid, p_user uuid, p_family uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -19,7 +20,7 @@ declare
   v_days integer;
   v_shift interval;
 begin
-  perform private.require_admin(p_space);
+  perform private.require_owner(p_space); /* OWNER-ONLY */
   select role into v_role from public.memberships where space_id = p_space and user_id = p_user and status = 'deactivated' for update;
   if not found then raise exception 'not_deactivated' using errcode = 'P0001'; end if;
   perform private.may_deactivate(p_space, p_user, v_role);

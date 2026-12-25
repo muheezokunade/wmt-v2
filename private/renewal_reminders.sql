@@ -11,6 +11,7 @@
 --   20270222115000_renewal_once.sql
 --   20270222150000_closed_group_renewals.sql
 --   20270222410000_late_payments.sql
+--   20270222720000_due_day.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_reminders()
  RETURNS integer
@@ -38,11 +39,11 @@ begin
               and s.next_charge_at <= private.rules_now() + interval '36 hours' loop
     v_fee := private.money_text(r.amount_kobo, r.currency);
     if r.by_card then
-      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership renews tomorrow',
+      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership renews on ' || to_char(r.next_charge_at at time zone r.tz, 'FMDay FMDD FMMonth'),
         v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || case when r.card_over then ', but it has expired. Change it in Membership.' else '. To use another card, change it in Membership.' end,
         '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     else
-      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due tomorrow',
+      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due on ' || to_char(r.next_charge_at at time zone r.tz, 'FMDay FMDD FMMonth'),
         'Pay ' || v_fee || ' from Membership to keep ticking.',
         '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     end if;

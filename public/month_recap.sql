@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270128091000_month_review.sql
 --   20270221560000_gwr_weekly_review.sql
+--   20270222690000_big_numbers.sql
 
 CREATE OR REPLACE FUNCTION public.month_recap(p_space uuid, p_month date)
  RETURNS jsonb
@@ -31,7 +32,7 @@ begin
       select jsonb_agg(jsonb_build_object('id', g.id, 'title', g.title, 'pillar', g.pillar, 'target', g.target_value,
                                           'unit', g.target_unit, 'progress', coalesce(p.ticks, 0),
                                           'pct', least(100, floor(coalesce(p.ticks, 0) * 100.0 / g.target_value))::int,
-                                          'hit', coalesce(p.ticks, 0) * 100 >= 80 * g.target_value)
+                                          'hit', coalesce(p.ticks, 0)::bigint * 100 >= 80::bigint * g.target_value)
                        order by g.position)
         from public.goals g
         left join public.my_goal_progress(p_space, v_month) p on p.goal_id = g.id

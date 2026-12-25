@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261212090000_free_days_time_zone.sql
 --   20270220104000_free_day_reclose.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.add_free_day(p_space uuid, p_day date, p_reason text)
  RETURNS void
@@ -11,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.add_free_day(p_space uuid, p_day date, p_reaso
  SET search_path TO ''
 AS $function$
 begin
-  if not private.has_role(p_space, '{owner,admin}') then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if not private.has_role(p_space, '{owner}') then /* OWNER-ONLY */ raise exception 'not_allowed' using errcode = '42501'; end if;
   if p_day < private.space_today(p_space) then raise exception 'day_passed' using errcode = 'P0001'; end if;
   if p_reason is null or char_length(btrim(p_reason)) < 2 then raise exception 'reason_needed' using errcode = 'P0001'; end if;
   insert into public.free_days (space_id, day, reason, created_by)

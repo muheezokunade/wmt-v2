@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222000000_action_requests.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.action_requests_for_admin(p_space uuid)
  RETURNS jsonb
@@ -14,7 +15,7 @@ begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', r.id, 'kind', r.kind, 'status', r.status, 'before', r.before, 'after', r.after,
-             'reason', r.reason, 'note', r.note, 'photo_file_id', r.photo_file_id, 'effective_from', r.effective_from,
+             'reason', r.reason, 'note', r.note, 'photo_file_id', case when private.sees_request_photo(p_space) then r.photo_file_id end, /* OWNER-ONLY */ 'effective_from', r.effective_from,
              'created_at', r.created_at, 'decided_at', r.decided_at,
              'goal', (select g.title from public.goals g where g.id = r.goal_id),
              'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'gender', pr.gender, 'time_zone', pr.time_zone),

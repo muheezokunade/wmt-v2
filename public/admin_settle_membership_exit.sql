@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270202130000_admin_payments.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.admin_settle_membership_exit(p_space uuid, p_exit uuid, p_settlement text, p_note text)
  RETURNS void
@@ -11,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.admin_settle_membership_exit(p_space uuid, p_e
 AS $function$
 declare u uuid := private.current_user_id(); v_amount bigint; v_note text := btrim(p_note);
 begin
-  perform private.require_admin(p_space);
+  perform private.require_owner(p_space); /* OWNER-ONLY */
   if p_settlement is null or p_settlement not in ('collected', 'waived') or v_note is null or length(v_note) not between 3 and 300 then
     raise exception 'exit_settlement_details_required' using errcode = '22023';
   end if;

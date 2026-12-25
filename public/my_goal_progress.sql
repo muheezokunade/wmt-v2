@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270105090000_goal_progress.sql
 --   20270111090000_action_amounts.sql
+--   20270222690000_big_numbers.sql
 
 CREATE OR REPLACE FUNCTION public.my_goal_progress(p_space uuid, p_month date)
  RETURNS TABLE(goal_id uuid, ticks integer)
@@ -17,7 +18,7 @@ begin
   if not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
 
   return query
-    select g.id, coalesce(sum(t.amount) filter (where d.task_id is not null), 0)::integer
+    select g.id, least(coalesce(sum(t.amount) filter (where d.task_id is not null), 0), 2147483647)::integer
       from public.goals g
       left join public.tasks t on t.goal_id = g.id
       left join public.task_days d on d.task_id = t.id and d.done

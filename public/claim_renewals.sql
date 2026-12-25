@@ -8,6 +8,8 @@
 --   20270222115000_renewal_once.sql
 --   20270222150000_closed_group_renewals.sql
 --   20270222166000_deactivate_member.sql
+--   20270222640000_refund_told.sql
+--   20270222730000_notices_wait.sql
 
 CREATE OR REPLACE FUNCTION public.claim_renewals(p_limit integer DEFAULT 20)
  RETURNS TABLE(subscription_id uuid, reference text, amount_kobo bigint, currency text, email text, authorization_code text)
@@ -21,7 +23,7 @@ declare
   v_ref text;
 begin
   for r in
-    select s.id, s.space_id, s.user_id, s.payment_method_id, s.current_period_end, p.id as plan_id, p.amount_kobo, p.currency,
+    select s.id, s.space_id, s.user_id, s.payment_method_id, s.current_period_end, s.refunded_kobo, p.id as plan_id, p.amount_kobo, p.currency,
            m.authorization_code, m.reusable, m.disabled_at, c.email
       from public.subscriptions s
       -- PLANS-01: a move to a longer plan starts with this charge.
@@ -56,9 +58,12 @@ begin
       -- Transfer or USSD payer: the renew link, and the same grace.
       -- PAY-BETA-3 (Reviewer, 19 Dec): one plain notice, with the price and the grace; renewal_missed sends nothing more
       -- for a member with no card (never "didn't go through" when nothing was charged).
-      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due',
-        'Pay ' || private.money_text(r.amount_kobo, r.currency) || ' from Membership within 5 days to keep ticking.',
-        '/you/membership', 'renew-link:' || r.id || ':' || (r.current_period_end at time zone 'Africa/Lagos')::date, true);
+      -- REFUND-TOLD: not to someone who has just had their money back; Membership says what to do if they want to stay.
+      if r.refunded_kobo is null then
+        perform private.queue_notification_by_day(r.space_id, r.user_id, 'system', 'Your membership is due',
+          'Pay ' || private.money_text(r.amount_kobo, r.currency) || ' from Membership within 5 days to keep ticking.',
+          '/you/membership', 'renew-link:' || r.id || ':' || (r.current_period_end at time zone 'Africa/Lagos')::date, true);
+      end if;
       perform private.renewal_missed(r.id, 'no reusable card: renew link sent');
       continue;
     end if;

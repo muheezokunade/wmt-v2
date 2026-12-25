@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221570000_plans01_long_plans.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.admin_membership_due(p_space uuid, p_user uuid)
  RETURNS jsonb
@@ -13,7 +14,7 @@ declare
   v_sub public.subscriptions;
   v_plan public.member_plans;
 begin
-  if not private.has_role(p_space, '{owner,admin}') then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if not private.has_role(p_space, '{owner}') then /* OWNER-ONLY */ raise exception 'not_allowed' using errcode = '42501'; end if;
   select * into v_sub from public.subscriptions where space_id = p_space and user_id = p_user and status not in ('ended', 'cancelled');
   if v_sub.id is not null then
     -- PLANS-01 (Reviewer): switched off, a move already chosen is ignored and her own plan is charged.

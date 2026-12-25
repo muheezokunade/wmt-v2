@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261201130000_spaces_core.sql
 --   20270221121000_f10_admin_mfa.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION private.has_role(p_space_id uuid, p_roles space_role[])
  RETURNS boolean

@@ -3,6 +3,7 @@
 -- Trigger: payments_card_update on payments
 -- Migrations that create or patch it:
 --   20270220110000_update_card.sql
+--   20270222700000_card_change_only.sql
 
 CREATE OR REPLACE FUNCTION private.card_update_applied()
  RETURNS trigger

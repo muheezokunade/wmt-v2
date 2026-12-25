@@ -4,6 +4,7 @@
 --   20270202130000_admin_payments.sql
 --   20270221245000_f18_11_payment_after_cancel.sql
 --   20270221410000_f18_12_duplicate_checkout.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.admin_payment_overview(p_space uuid)
  RETURNS jsonb
@@ -13,7 +14,7 @@ CREATE OR REPLACE FUNCTION public.admin_payment_overview(p_space uuid)
 AS $function$
 declare v_members jsonb; v_payments jsonb; v_exits jsonb;
 begin
-  perform private.require_admin(p_space);
+  perform private.require_owner(p_space); /* OWNER-ONLY */
   select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'name', coalesce(nullif(p.first_name, ''), 'Member'),
     'membership', m.status, 'subscription', s.status, 'paid_until', s.current_period_end, 'next_payment', s.next_charge_at)
     order by p.first_name, m.user_id), '[]') into v_members

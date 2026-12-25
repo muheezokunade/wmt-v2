@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270221720000_notif_123.sql
 --   20270222380000_missed_morning_deadlines.sql
+--   20270222560000_goals_catch_up.sql
 
 CREATE OR REPLACE FUNCTION private.queue_missed_morning(p_space uuid, p_user uuid, p_now timestamp with time zone)
  RETURNS integer

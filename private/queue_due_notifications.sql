@@ -8,6 +8,7 @@
 --   20270221720000_notif_123.sql
 --   20270222420000_goals_carry_on.sql
 --   20270222450000_true_reminders.sql
+--   20270222560000_goals_catch_up.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -32,12 +33,17 @@ declare
   v_need integer;
   v_paused text;
   v_paused_url text;
+  v_started timestamptz := clock_timestamp();
+  v_turn integer;
+  v_failed integer := 0;
 begin
   for m in
     select ms.space_id, ms.user_id from public.memberships ms join private.producer_page('recurring') page on page.source_id = ms.id
       join public.spaces sp on sp.id = ms.space_id and sp.status = 'active'
      where ms.status = 'active'
   loop
+    v_turn := v_queued;
+    begin                                                    -- ONE-TURN-EACH
     v_tz := private.member_time_zone(m.space_id, m.user_id);
     v_local := v_now at time zone v_tz;
     v_day := v_local::date;
@@ -117,15 +123,22 @@ begin
     end if;
     -- G-WR: the weekly review reminder, Sunday at 8pm.
     v_queued := v_queued + private.queue_weekly_review_reminder(m.space_id, m.user_id, v_now);
-    -- GOALS-CARRY: on a month's last day, from noon. One member's error never stops the job for the others.
+    -- NOTIF-1 and NOTIF-3.
+    v_queued := v_queued + private.queue_whatsapp_waiting(m.space_id, m.user_id, v_now) + private.queue_missed_morning(m.space_id, m.user_id, v_now);
+    exception when others then
+      v_queued := v_turn;
+      v_failed := v_failed + 1;
+      raise warning 'reminders_failed %', sqlstate;          -- no name or id: others read the logs
+    end;
+    -- GOALS-CARRY: from noon on a month's last day, or later for someone missed then.
     begin
       v_queued := v_queued + private.carry_month(m.space_id, m.user_id, v_now);
     exception when others then
-      raise warning 'goals_carry_failed %', sqlstate;        -- no name or id: others read the logs
+      v_failed := v_failed + 1;
+      raise warning 'goals_carry_failed %', sqlstate;
     end;
-    -- NOTIF-1 and NOTIF-3.
-    v_queued := v_queued + private.queue_whatsapp_waiting(m.space_id, m.user_id, v_now) + private.queue_missed_morning(m.space_id, m.user_id, v_now);
   end loop;
+  perform public.record_job_run('wmt-queue-notifications', v_started, v_failed = 0, case when v_failed > 0 then 'BATCH_FAILED' end);
   return v_queued;
 end;
 $function$;

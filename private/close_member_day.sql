@@ -8,6 +8,7 @@
 --   20270221220000_a01_day_close_sync.sql
 --   20270222060000_undo_missed_day.sql
 --   20270222167000_rules_first.sql
+--   20270222610000_paused_days_add_nothing.sql
 
 CREATE OR REPLACE FUNCTION private.close_member_day(p_space uuid, p_user uuid, p_day date)
  RETURNS day_status
@@ -113,7 +114,10 @@ begin
   end if;
 
   -- The missed-day items the Space asks for (D-05), or none if the day isn't (or is no longer) missed.
-  perform private.sync_miss_items(p_space, p_user, p_day, v_status = 'missed', v_buddy);
+  -- PAUSED-DAYS: a later day of the same pause asks for nothing.
+  if v_status <> 'missed' or not private.paused_day_adds_nothing(p_space, p_user, p_day, v_blocked) then
+    perform private.sync_miss_items(p_space, p_user, p_day, v_status = 'missed', v_buddy);
+  end if;
 
   perform private.refresh_streak(p_space, p_user);
   return v_status;

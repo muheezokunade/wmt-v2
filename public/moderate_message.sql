@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222470000_hide_messages.sql
+--   20270222810000_delete_my_post.sql
 
 CREATE OR REPLACE FUNCTION public.moderate_message(p_what text, p_id uuid, p_do text)
  RETURNS void
@@ -28,6 +29,10 @@ begin
     select space_id,family_id,author_id,hidden_at into s,f,a,h from public.family_posts where id=p_id and kind='text' for update;
     reported := exists (select 1 from public.family_reports where message_id=p_id);
     v_table := 'family_posts'; v_name := 'family.message';
+  end if;
+  if s is null and p_what in ('post', 'comment') and exists (select 1 from public.audit_log l where l.target_id = p_id
+       and l.action in ('community_post.deleted_by_author', 'community_post.deleted_with_original', 'community_reply.deleted_by_author')) then
+    raise exception 'deleted_by_author' using errcode = 'P0002';
   end if;
   if s is null or not private.may_hide(s,f,reported) then raise exception 'moderator_required' using errcode='42501'; end if;
 

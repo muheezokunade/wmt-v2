@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270221101000_f07_heartbeat.sql
 --   20270221250000_f03_day_close.sql
+--   20270222560000_goals_catch_up.sql
 
 CREATE OR REPLACE FUNCTION private.run_job(p_job text)
  RETURNS void
@@ -14,7 +15,7 @@ declare v_started timestamptz := clock_timestamp(); v_error text;
 begin
   case p_job
     when 'wmt-close-due-days' then perform private.close_due_days(); return;
-    when 'wmt-queue-notifications' then perform private.queue_due_notifications();
+    when 'wmt-queue-notifications' then perform private.queue_due_notifications(); return;
     when 'wmt-expire-extension-requests' then perform private.expire_extension_requests();
     when 'wmt-trial-payments' then perform private.trial_payments();
     when 'wmt-block-lapsed-memberships' then perform private.block_lapsed_memberships();

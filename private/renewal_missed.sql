@@ -4,6 +4,7 @@
 --   20270120090000_renewals.sql
 --   20270221780000_pay_beta_3_due_wording.sql
 --   20270222285000_money_after_stopping.sql
+--   20270222730000_notices_wait.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_missed(p_sub uuid, p_reason text)
  RETURNS void
@@ -29,7 +30,7 @@ begin
   -- PAY-BETA-3: a member with no reusable card was already told by claim_renewals that she is due (with the price);
   -- "didn't go through" is only for a card that was tried and refused.
   if s.failed_attempts = 0 and p_reason not like 'no reusable card%' then
-    perform private.queue_notification(s.space_id, s.user_id, 'system', 'Your membership payment didn''t go through',
+    perform private.queue_notification_by_day(s.space_id, s.user_id, 'system', 'Your membership payment didn''t go through',
       'Renew from Membership within 5 days to keep ticking.', '/you/membership', 'renewal-failed:' || s.id || ':' || v_due::date, true);
   end if;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)

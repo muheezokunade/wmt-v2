@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270221900000_pause_requests.sql
 --   20270221960000_pause_followups.sql
+--   20270222800000_owner_only.sql
 
 CREATE OR REPLACE FUNCTION public.pause_requests_for_admin(p_space uuid)
  RETURNS jsonb
@@ -16,7 +17,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', r.id, 'status', r.status, 'start_day', r.start_day, 'end_day', r.end_day,
              'effective_from', r.effective_from, 'all_actions', r.all_actions, 'reason', r.reason, 'note', r.note,
-             'photo_file_id', r.photo_file_id, 'created_at', r.created_at, 'decided_at', r.decided_at,
+             'photo_file_id', case when private.sees_request_photo(p_space) then r.photo_file_id end, /* OWNER-ONLY */ 'created_at', r.created_at, 'decided_at', r.decided_at,
              'by_admin', r.created_by is distinct from r.user_id,
              'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone),
              'family', (select bf.name from public.buddy_family_members fm
