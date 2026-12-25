@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(48);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('89000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '89000000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -201,6 +201,8 @@ select is((select array[(v ->> 'not_set_up')::int, (v ->> 'no_family')::int] fro
   'FD-26: Admin home: 1 hasn''t finished setting up, and isn''t among those with no family');
 select is((select (m ->> 'set_up')::boolean from got, jsonb_array_elements(v) m where what = 'members' and m ->> 'user_id' = pg_temp.u(2)::text), false,
   'FD-27: Members marks who hasn''t finished');
+select is((select m ->> 'free_from' from got, jsonb_array_elements(v) m where what = 'members' and m ->> 'user_id' = pg_temp.u(1)::text), '2027-01-01',
+  'FD-27b: and shows the owner when someone''s free days start (891000)');
 -- Someone who joins in January: exactly today's behaviour. Joins and accepts on Tue 5 January; Day 1 is the 6th.
 select pg_temp.at('2027-01-05 09:00+00');
 delete from public.memberships where user_id = pg_temp.u(4);

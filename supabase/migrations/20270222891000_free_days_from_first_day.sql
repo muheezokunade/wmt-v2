@@ -56,3 +56,22 @@ begin
   return new;
 end;
 $function$;
+
+-- Admin → Members: the owner sees when someone's free days start, so "Free trial · 13 days left" isn't shown before them.
+drop function if exists pg_temp.patch(regprocedure, text, text);
+create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+declare
+  def text := pg_get_functiondef(p_fn);
+begin
+  if (length(def) - length(replace(def, p_old, ''))) / length(p_old) <> 1 then
+    raise exception 'NEWCOMERS: % has changed; update this migration', p_fn using errcode = 'P0001';
+  end if;
+  execute replace(def, p_old, p_new);
+end $$;
+select pg_temp.patch('public.admin_members(uuid)'::regprocedure,
+  'case when v_owner then sub.trial_ends_at end as trial_ends_at,',
+  'case when v_owner then sub.trial_ends_at end as trial_ends_at, case when v_owner then sub.free_from end as free_from,');
+select pg_temp.patch('public.admin_members(uuid)'::regprocedure,
+  'select s.status, s.trial_ends_at, s.current_period_end, s.grace_ends_at',
+  'select s.status, s.trial_ends_at, s.free_from, s.current_period_end, s.grace_ends_at');
+drop function pg_temp.patch(regprocedure, text, text);

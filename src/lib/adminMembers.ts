@@ -29,6 +29,8 @@ export type AdminMember = {
   leave_left: number | null;
   subscription_status: 'trialing' | 'active' | 'past_due' | 'blocked' | 'paused' | 'cancelled' | 'ended' | null;
   trial_ends_at: string | null;
+  /** NEWCOMERS (891000): the free days start on this day, later than the first tick. Null otherwise. */
+  free_from?: string | null;
   current_period_end: string | null;
   grace_ends_at: string | null;
   pardon_reviewer: boolean;
@@ -86,6 +88,8 @@ const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', 
 export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
   switch (m.subscription_status) {
     case 'trialing': {
+      // NEWCOMERS: a practice tick before the first counted day: the free days haven't started, so no "13 days left".
+      if (m.free_from && Date.parse(`${m.free_from}T00:00:00`) > now) return { short: 'TRIAL', long: `Free trial · starts ${day(`${m.free_from}T12:00:00`)}` };
       const left = m.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(m.trial_ends_at) - now) / 86_400_000)) : null;
       return { short: 'TRIAL', long: left === null ? 'Free trial' : `Free trial · ${left} ${left === 1 ? 'day' : 'days'} left` };
     }
