@@ -155,7 +155,7 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('Yellow')).toBeTruthy();
     expect(screen.getByText('1 of 3 done · locks 11:00pm')).toBeTruthy();
     // TODAY-DONE: what's done folds into one row, closed; below it only what's left, in its group.
-    const fold = screen.getByRole('button', { name: /^1 done · Pray Fajr on time/ });
+    const fold = screen.getByRole('button', { name: /^1 done/, description: /^Pray Fajr on time/ });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('checkbox', { name: /Pray Fajr on time/ })).toBeNull();
     // UI audit finding 21: grouped under headers, no time column.
@@ -196,13 +196,13 @@ describe('Today (D-02)', () => {
   it('TODAY-DONE: everything done is one row; no group is left with nothing in it; nothing done, no row', async () => {
     const all = day();
     const view = open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
-    expect(await screen.findByRole('button', { name: /^3 done · Pray Fajr on time, Read 2 pages of Qur'an and Walk 6,000 steps/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^3 done/, description: /^Pray Fajr on time, Read 2 pages of Qur'an and Walk 6,000 steps/ })).toBeTruthy();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     view.unmount();
     open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: false })) });
     expect(await screen.findAllByRole('checkbox')).toHaveLength(3);
-    expect(screen.queryByRole('button', { name: /^\d+ done ·/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ done/ })).toBeNull();
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
@@ -212,7 +212,7 @@ describe('Today (D-02)', () => {
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
     // TODAY-DONE: it folds into the done row, which says it; a screen reader hears what's left.
-    expect(screen.getByRole('button', { name: /^2 done · Pray Fajr on time and Read 2 pages/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^2 done/, description: /^Pray Fajr on time and Read 2 pages/ })).toBeTruthy();
     expect(screen.getByText("Read 2 pages of Qur'an done, 1 left")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }))); // the next one
     expect(ticks.flushTicks).toHaveBeenCalled();
@@ -641,7 +641,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     expect(screen.getByText('0')).toBeTruthy();
     // Back in its group with the others, the keyboard on it; the done row has gone with nothing in it.
     expect(screen.getByText('Pray Fajr on time not done, 3 left')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^\d+ done ·/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ done/ })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Pray Fajr on time/ })));
   });
 
@@ -933,13 +933,13 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
 
   it('a brand-new member, with no closed day yet, doesn’t see it', async () => {
     withWeek(null);
-    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
+    await screen.findByRole('button', { name: /^\d+ done/, description: /^Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 
   it('a member who joined mid-week doesn’t see that week', async () => {
     withWeek('2027-03-04');
-    await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ });
+    await screen.findByRole('button', { name: /^\d+ done/, description: /^Pray Fajr on time/ });
     expect(screen.queryByRole('link', { name: /Your week is ready/ })).toBeNull();
   });
 

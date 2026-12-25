@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answerSheet, canTick, hasMember, signIn } from './support';
+import { answerSheet, canTick, hasMember, showDone, signIn } from './support';
 
 // D-14 Done when (Dec-36), on real Today for the staging test member: the five prayers are there without
 // the member setting anything up, and ticking Asr moves the ring and folds Asr into the done line.
@@ -29,6 +29,7 @@ test.describe('Today: built-in salah', () => {
       return done === ticked && Number((await hero.innerText()).match(/(\d+)\s*%/)?.[1]) === Math.floor((100 * done) / total!);
     };
     const isTicked = async (on: boolean) => {
+      await showDone(page); // TODAY-DONE: ticked rows are in the done row
       await expect(asr).toHaveAttribute('aria-checked', String(on));
       await expect.poll(ringAgrees).toBe(true);
     };

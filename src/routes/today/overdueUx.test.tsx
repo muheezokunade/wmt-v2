@@ -68,7 +68,7 @@ describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [item]);
-    expect(await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^\d+ done/, description: /^Pray Fajr on time/ })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Ticking is paused' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
