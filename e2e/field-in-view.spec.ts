@@ -150,3 +150,37 @@ test('FIELD-IN-VIEW: a button in the pinned Save bar, on a scrolled page, 390 ×
     expect(await scrolled(page), `Tab to Save goal, ${i + 1}`).toBe(before);
   }
 });
+
+// The split (Reviewer, #830 24 Dec 17:11): the keeper isn't in Today's first download. It loads on the first Tab or the first
+// typing in a box, and the field that got the focus on that first Tab is still kept clear once it has loaded.
+test('FIELD-IN-VIEW: the keeper loads on the first Tab, and that field is kept clear, 390 × 500', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto('/dev/today/close');
+  await page.waitForLoadState('networkidle');
+  const loaded = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /fieldInView-[\w-]+\.js$/.test(e.name)));
+  expect(await loaded(), 'not loaded before any keyboard use').toBe(false);
+  // The control before the gratitude box focused without the keyboard. The first Tab then goes to the box, which the browser
+  // alone leaves under the close's pinned foot (as at 16:15 on 24 Dec).
+  await page.evaluate(() => {
+    const box = document.getElementById('gratitude')!;
+    const all = [...document.querySelectorAll<HTMLElement>('input, textarea, select, button, a[href], [tabindex]:not([tabindex="-1"])')];
+    all[all.indexOf(box) - 1].focus({ preventScroll: true });
+  });
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#gratitude')).toBeFocused();
+  await expect.poll(loaded, { message: 'loaded by the first Tab' }).toBe(true);
+  await page.waitForTimeout(250);
+  expect(await hidden(page)).toBe('');
+});
+
+test('FIELD-IN-VIEW: the keeper loads on the first typing in a box, and the new line stays above the bar, 640 × 360', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('/dev/community/new');
+  await page.waitForLoadState('networkidle');
+  const box = page.locator('textarea').first();
+  await box.click();
+  await page.keyboard.press('End');
+  for (let i = 0; i < 8; i++) { await page.keyboard.type('A line typed here '); await page.keyboard.press('Shift+Enter'); }
+  await page.waitForTimeout(250);
+  expect(await hidden(page)).toBe('');
+});
