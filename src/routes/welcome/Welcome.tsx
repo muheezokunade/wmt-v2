@@ -10,7 +10,7 @@ import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../l
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
-  acceptCovenant, completeOnboarding, finishLater, freeName, type FreeName, giveFamilyConsent, onboardingKey,
+  acceptCovenant, completeOnboarding, finishedJustNow, finishLater, freeName, markFinishedHere, type FreeName, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, useOnboarding, useRulesAccepted, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
@@ -642,7 +642,10 @@ export function Component() {
   // MAN-01: the manifesto comes last, after the consent and the family.
   if (reading) {
     if (onboarding.isPending || consent.isPending || profile.isPending) return <Frame step={6}>{null}</Frame>;
-    if (onboarding.data?.completed_at && !finished) return <Navigate to="/you/manifesto" replace />;
+    if (onboarding.data?.completed_at && !finished) {
+      // Opened afresh just after finishing on this page (SATURDAY): she goes on to Today, not to the read-again page.
+      return <Navigate to={finishedJustNow(space.id, userId) ? (family.data ? '/community/family' : '/today') : '/you/manifesto'} replace />;
+    }
     const at = onboarding.data?.step ?? 1;
     if (at < 6) return <Navigate to={`/welcome/${at}`} replace />;
     if (!consented && !hasFamilyConsent(consent.data, profile.data?.family_visibility_at)) return <Navigate to="/welcome/6" replace />;
@@ -658,6 +661,7 @@ export function Component() {
               onClick={() =>
                 void run(async () => {
                   const doneAt = await completeOnboarding(space.id);
+                  if (userId) markFinishedHere(space.id, userId);
                   // An early read still on its way would put back the day from before she finished.
                   await queryClient.cancelQueries({ queryKey: ['my-tomorrow'] });
                   setFinished(true);
