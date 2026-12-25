@@ -85,7 +85,7 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
   switch (m.subscription_status) {
     case 'trialing': {
       const left = m.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(m.trial_ends_at) - now) / 86_400_000)) : null;
-      return { short: 'TRIAL', long: left === null ? 'Free trial' : `Free trial · ${left} ${left === 1 ? 'day' : 'days'} left` };
+      return { short: 'TRIAL', long: left === null ? 'Free days' : `Free days · ${left} ${left === 1 ? 'day' : 'days'} left` };
     }
     case 'active':
       return { short: 'PAID', long: m.current_period_end ? `Paid · renews ${day(m.current_period_end)}` : 'Paid' };

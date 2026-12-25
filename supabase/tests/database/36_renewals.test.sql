@@ -57,8 +57,8 @@ select is((select status::text from public.subscriptions where id = 'f4000000-00
 -- Refused, retried on day 1, refused again, then paid on day 3.
 select public.renewal_failed((select ref from c1), 'Insufficient Funds');
 select results_eq($$ select status::text, failed_attempts::int, grace_ends_at, next_charge_at from public.subscriptions where id = 'f4000000-0000-4000-8000-0000000000f1' $$,
-  $$ values ('past_due', 1, '2027-03-15 10:00+00'::timestamptz, '2027-03-11 10:00+00'::timestamptz) $$,
-  'refused: past due, 5 days'' grace from the due date, next try on day 1');
+  $$ values ('past_due', 1, '2027-03-15 22:00+00'::timestamptz, '2027-03-11 10:00+00'::timestamptz) $$,
+  'refused: past due until 11pm on the 5th day after the due date (FEE-DEADLINE), next try on day 1');
 select pg_temp.at('2027-03-11 10:30+00');
 select public.renewal_failed((select r from pg_temp.claim() r), 'Insufficient Funds');
 select is((select next_charge_at from public.subscriptions where id = 'f4000000-0000-4000-8000-0000000000f1'), '2027-03-13 10:00+00'::timestamptz,
@@ -71,11 +71,11 @@ select results_eq($$ select status::text, failed_attempts::int, grace_ends_at, c
   $$ values ('active', 0, null::timestamptz, '2027-04-13 10:31+00'::timestamptz) $$, 'active again for a month, grace cleared');
 
 -- The transfer payer doesn't pay: from day 5 ticking is blocked, and the status follows.
-select is((select count(*)::int from private.overdue_items('f4000000-0000-4000-8000-0000000000a1', 'f4000000-0000-4000-8000-0000000000e2', '2027-03-15 09:59+00')), 0,
-  'nothing overdue during the grace');
-select is((select count(*)::int from private.overdue_items('f4000000-0000-4000-8000-0000000000a1', 'f4000000-0000-4000-8000-0000000000e2', '2027-03-15 10:00+00')), 1,
-  'from day 5 the fee is overdue, so ticking is blocked and a day blocked at its lock is missed');
-select pg_temp.at('2027-03-15 11:00+00');
+select is((select count(*)::int from private.overdue_items('f4000000-0000-4000-8000-0000000000a1', 'f4000000-0000-4000-8000-0000000000e2', '2027-03-15 22:00+00')), 0,
+  'nothing overdue during the grace, up to its last day''s close (FEE-DEADLINE)');
+select is((select count(*)::int from private.overdue_items('f4000000-0000-4000-8000-0000000000a1', 'f4000000-0000-4000-8000-0000000000e2', '2027-03-15 22:01+00')), 1,
+  'after the 5th day''s close the fee is overdue, so ticking is blocked and a day blocked at its lock is missed');
+select pg_temp.at('2027-03-15 22:01+00');
 select private.block_lapsed_memberships();
 select is((select status::text from public.subscriptions where id = 'f4000000-0000-4000-8000-0000000000f2'), 'blocked', 'and the membership shows as blocked');
 

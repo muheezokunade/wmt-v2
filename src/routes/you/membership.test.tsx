@@ -248,7 +248,7 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
     open({ subscription: { id: 's2', status: 'trialing', trial_ends_at: inDays(4), current_period_end: null, next_charge_at: null }, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
     const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
-    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your free trial");
+    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your free days");
     expect(within(sheet).queryByText('No refund')).toBeNull();
     // No card saved, so nothing is said about one.
     expect(sheet.textContent).not.toMatch(/card/);

@@ -69,7 +69,7 @@ select private.trial_payments();
 select private.trial_payments();
 select results_eq(
   $$ select title, url from public.notifications where user_id = 'f7000000-0000-4000-8000-0000000000e1' and dedupe_key like 'trial-pay:%' $$,
-  $$ values ('Your free trial ends Thursday 11 March', '/you/membership') $$, 'asked to pay on day 8, once');
+  $$ values ('Your free days end Thursday 11 March', '/you/membership') $$, 'asked to pay on day 8, once');
 select is((pg_temp.sub('f7000000-0000-4000-8000-0000000000e1')).status::text, 'trialing', 'still in the trial');
 
 -- u1 pays on day 8: charged now, and keeps the free days left (FREE-DAYS) ------------------------------------------------------
