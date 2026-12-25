@@ -3,6 +3,12 @@
 -- included, so someone who practised from 28 December had only 6 of their 10 on counted days. A tick before the first
 -- counted day (rules_first.counts_from) now starts them on that day. Nobody else changes: counts_from is null for them,
 -- and greatest() ignores it. The kept free days of someone who paid before their first check-in start the same way.
+-- subscriptions.free_from keeps that day, so before it the screens say "Your 10 days start on Friday 1 January", not
+-- "13 days left" (Reviewer, #830 13:57). It is null for everyone whose free days started at their tick.
+
+alter table public.subscriptions add column if not exists free_from date;
+comment on column public.subscriptions.free_from is 'NEWCOMERS: the free days start on this day, later than the first tick (a practice tick before the first counted day). Null otherwise.';
+
 CREATE OR REPLACE FUNCTION private.start_trial()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -20,7 +26,11 @@ begin
   -- Already has (or had) a membership of any kind: nothing to start.
   if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id) then
     if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.owner_id and free_waits) then
-      perform private.start_kept_free_days(new.space_id, new.owner_id, v_from);   -- FREE-DAYS
+      perform private.start_kept_free_days(new.space_id, new.owner_id, v_from);
+      if v_from > new.day then
+        update public.subscriptions set free_from = v_from
+         where space_id = new.space_id and user_id = new.owner_id and status not in ('cancelled', 'ended');
+      end if;   -- FREE-DAYS
     end if;
     return new;
   end if;
@@ -37,9 +47,9 @@ begin
   select * into v_plan from public.member_plans where space_id = new.space_id and active order by created_at desc limit 1;
   if v_plan.id is null or v_plan.amount_kobo = 0 or v_plan.trial_days = 0 then return new; end if;
 
-  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at)
+  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, free_from)
   values (new.space_id, new.owner_id, v_plan.id, 'trialing',
-          private.lock_at(new.space_id, new.owner_id, v_from + v_plan.trial_days - 1));
+          private.lock_at(new.space_id, new.owner_id, v_from + v_plan.trial_days - 1), nullif(v_from, new.day));
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (new.space_id, new.owner_id, 'subscription.trial_started', 'profiles', new.owner_id,
           jsonb_build_object('first_day', v_from, 'trial_days', v_plan.trial_days));

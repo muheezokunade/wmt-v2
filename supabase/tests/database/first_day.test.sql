@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(42);
+select plan(47);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('89000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '89000000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -118,6 +118,8 @@ select is((select trial_ends_at from public.subscriptions where user_id = pg_tem
   'FD-13: a practice tick starts the free days on the first counted day, so all 10 are counted (1 to 10 January)');
 select is((select details ->> 'first_day' from public.audit_log where action = 'subscription.trial_started' and actor_id = pg_temp.u(1)), '2027-01-01',
   'FD-13b: and the record says they start on 1 January');
+select is((select free_from from public.subscriptions where user_id = pg_temp.u(1)), '2027-01-01'::date,
+  'FD-13c: the membership keeps that day, so the screens can say when the 10 days start');
 select pg_temp.act_as(1);
 insert into got values ('u1 day', public.my_day(pg_temp.s()));
 reset role;
@@ -213,5 +215,13 @@ select pg_temp.act_as(4);
 insert into got values ('u4 jan', public.my_day(pg_temp.s()));
 reset role;
 select is((select v ->> 'first_day' from got where what = 'u4 jan'), '2027-01-06', 'FD-40: Today''s first day is tomorrow, so the usual words');
+-- Their first tick on Day 1 starts the free days that day, as before, and there's no later start to show.
+select pg_temp.at('2027-01-06 19:00+00');
+delete from public.miss_items where owner_id = pg_temp.u(4);   -- from their earlier stay in this file; not what's checked here
+select pg_temp.act_as(4);
+select public.set_task_done((select id from public.tasks where owner_id = pg_temp.u(4) and builtin = 'fajr' and effective_to is null), '2027-01-06', true, gen_random_uuid(), now());
+reset role;
+select is((select array[trial_ends_at::text, coalesce(free_from::text, 'none')] from public.subscriptions where user_id = pg_temp.u(4)),
+  array[private.lock_at(pg_temp.s(), pg_temp.u(4), '2027-01-15')::text, 'none'], 'FD-41: joined in January: free days from their first tick, as before (6 to 15 January)');
 select * from finish();
 rollback;
