@@ -20,7 +20,7 @@ function sheetHost(): HTMLElement {
   return open[open.length - 1] ?? document.body;
 }
 
-export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, aboveKeyboard = false, round = false }: {
+export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, closeRow, aboveKeyboard = false, round = false }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
@@ -34,6 +34,8 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead
   aboveKeyboard?: boolean;
   /** GOAL-TIME (Reviewer, 25 Dec): the goal page's sheets have 18px corners on their buttons and fields. */
   round?: boolean;
+  /** POST-SHEET (Reviewer, 25 Dec): the closing button the same shape as the sheet's rows (18px corners, a shade, no outline). */
+  closeRow?: boolean;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -84,7 +86,9 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead
         <span className={s.handle} aria-hidden="true" />
         <h2 id={titleId} ref={heading} tabIndex={-1} className={s.title}>{title}</h2>
         <div className={s.body}>{children}</div>
-        <Button variant={instead ? 'primary' : 'secondary'} block onClick={onClose}>{closeLabel}</Button>
+        {closeRow
+          ? <button type="button" className={s.closeRow} onClick={onClose}>{closeLabel}</button>
+          : <Button variant={instead ? 'primary' : 'secondary'} block onClick={onClose}>{closeLabel}</Button>}
         {instead && <div className={s.instead}>{instead}</div>}
       </div>
     </div>,

@@ -121,6 +121,8 @@ export function useCommunityWrite(): CommunityWrite {
     await communityRpc(action, args);
     await client.invalidateQueries({ queryKey: ['community'] });
     if (action === 'moderate_message') void client.invalidateQueries({ queryKey: ['admin-counts'] });
+    // DELETE-MY-POST: the notifications that opened it are gone too.
+    if (action === 'delete_my_community_post') void client.invalidateQueries({ queryKey: ['inbox'] });
     if (action === 'react_community_post')
       void client.invalidateQueries({ queryKey: ['my-day'] });
   };
