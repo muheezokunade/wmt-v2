@@ -146,6 +146,7 @@ const FAILURES: Record<string, string> = {
   reason_needed: 'Say why, in a few words. It goes in the audit log.',
   pair_changed: 'Someone has changed their buddies since you opened this. Look at what it says now, then pair them if you still want to.',
   already_in_that_family: "They're already in that family.",
+  member_changed: 'Someone has moved this member since you opened this. Look at where they are now, then try again.',
 };
 
 export function familyMessage(error: unknown): string {

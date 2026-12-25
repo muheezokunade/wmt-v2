@@ -408,7 +408,7 @@ function MemberDetail({
       setNotice(done);
     } catch (err) {
       // Another admin was here first: show the buddies as they are now.
-      if (err instanceof Error && err.message.includes("pair_changed")) await onChanged();
+      if (err instanceof Error && /pair_changed|member_changed/.test(err.message)) await onChanged();
       setError(familyMessage(err));
     } finally {
       setBusy(false);

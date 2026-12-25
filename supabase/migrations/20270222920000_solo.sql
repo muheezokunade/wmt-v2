@@ -142,6 +142,12 @@ begin
   select family_id into v_family from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null;
   if v_family is not null then perform pg_advisory_xact_lock(hashtextextended('family-places:' || v_family, 0)); end if;
   perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || p_space, 0));
+  -- Read again with the locks held (Reviewer, 25 Dec 19:57): another admin may have added or moved them while this waited,
+  -- and then the family locked above is not theirs any more. Refused, so the admin looks at where they are now.
+  if v_family is distinct from (select family_id from public.buddy_family_members
+                                 where space_id = p_space and user_id = p_user and left_on is null) then
+    raise exception 'member_changed' using errcode = 'P0001';
+  end if;
   if not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active') then
     raise exception 'not_a_member' using errcode = 'P0001';
   end if;
@@ -330,9 +336,11 @@ select pg_temp.patch('public.reactivate_member(uuid,uuid,uuid)'::regprocedure,
 -- Adding a solo member to a family ends solo.
 select pg_temp.patch('public.add_family_member(uuid,uuid)'::regprocedure,
   $a$  perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$a$,
-  $b$  update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null; -- SOLO
-  -- SOLO: Families asks no question here, so a buddy pair is kept, and takes this family if the buddy is in it too.
+  $b$  -- SOLO: the group's pairs are locked before the membership row, in the order set_member_solo takes them (Reviewer,
+  -- 25 Dec 19:57): the other way round, two admins on the same member could each wait for the other.
   perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));
+  update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null; -- SOLO
+  -- SOLO: Families asks no question here, so a buddy pair is kept, and takes this family if the buddy is in it too.
   perform private.settle_buddy_pair(v_space, p_user);
   perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$b$);
 
