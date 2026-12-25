@@ -46,6 +46,22 @@ describe('MAIN-ADDRESS: the pages on wemovetomorrow.com', () => {
   });
 
   // Reviewer, 24 Dec: the old app takes sign-ups until its address changes, at 12:00 Lagos on Sunday 27 December.
+  it('MOVED-HERE: an old address opened here goes on with the mark; Join and www. without it (the pages\' own links: above)', () => {
+    const go = (href: string) => {
+      const replace = vi.fn();
+      vi.stubGlobal('location', Object.assign(new URL(href), { assign: vi.fn(), replace }));
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      mainGate(vi.fn());
+      vi.unstubAllGlobals();
+      return replace.mock.calls[0]?.[0] as string | undefined;
+    };
+    expect(go('https://wemovetomorrow.com/dashboard')).toBe('https://app.wemovetomorrow.com/today?wmt_moved=1');
+    expect(go('https://wemovetomorrow.com/login?onboarding=continue')).toBe('https://app.wemovetomorrow.com/signin?wmt_moved=1');
+    expect(go('https://wemovetomorrow.com/forgot-password')).toBe('https://app.wemovetomorrow.com/signin?wmt_moved=1');
+    expect(go('https://wemovetomorrow.com/signup')).toBe('https://app.wemovetomorrow.com/join/2027');
+    expect(go('https://www.wemovetomorrow.com/about')).toBe('https://wemovetomorrow.com/about');
+  });
+
   it('the old app\'s sign-up is offered until its address changes at 12:00 on Sunday 27 December, then never: its address is these pages', () => {
     expect(oldSignUpOpen(Date.parse('2026-12-27T10:59:59Z'))).toBe(true);
     expect(oldSignUpOpen(Date.parse('2026-12-27T11:00:00Z'))).toBe(false);

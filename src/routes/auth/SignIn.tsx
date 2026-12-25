@@ -14,6 +14,7 @@ import { CODE_LENGTH, EMAIL_REFUSED, JOIN_URL, emailResting, holdResendUntil, pe
 import s from './AuthScreen.module.css';
 import { reportError } from '../../lib/monitoring';
 import { WatchHow } from '../../components/HowTo';
+import { movedHere } from '../../lib/movedHere';
 
 /** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
@@ -32,6 +33,8 @@ export function Component() {
   // M-68: say it's an invite, and whether the link works, before she signs in.
   const [inviteCode] = useState(nextInvite);
   const [sentHere] = useState(() => peekNext('') !== '');
+  // MOVED-HERE: sent on from an old address on the main address.
+  const [moved] = useState(movedHere);
   const invite = useQuery({
     queryKey: ['invite-status', inviteCode],
     enabled: Boolean(inviteCode),
@@ -160,6 +163,8 @@ export function Component() {
           ? `Sign in to join ${invite?.status === 'ok' ? invite.name : 'your group'}. New here? Signing in makes your account.`
           : joining
           ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
+          : moved
+          ? `WMT has moved here. Use the same email as before. There’s no password now: use Google, or get your ${CODE_LENGTH}‑digit code by email.`
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={

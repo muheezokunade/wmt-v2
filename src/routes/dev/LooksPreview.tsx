@@ -1,3 +1,4 @@
+import type { JoinDirectFailure } from '../../lib/joinDirect';
 import { lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -237,7 +238,11 @@ function seed(qc: QueryClient, params: URLSearchParams) {
 function AuthStates() {
   const { state } = useParams();
   // #750 review: ?place shows the "save your place first" step, naming the signed-in email.
-  if (state === 'no-space') return <NoSpace failed={new URLSearchParams(window.location.search).has('place') ? 'place_needed' : null} />;
+  // NO-MEMBERSHIP: ?failed=deactivated (or another reason) shows the page after Join was refused.
+  if (state === 'no-space') {
+    const ask = new URLSearchParams(window.location.search);
+    return <NoSpace failed={ask.has('place') ? 'place_needed' : (ask.get('failed') as JoinDirectFailure | null)} />;
+  }
   if (state === 'not-this-space') return <NotThisSpace elsewhere />;
   if (state === 'deleting') return <AccountDeleting />;
   if (state === 'not-configured') return <NotConfigured />;

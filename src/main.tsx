@@ -8,6 +8,7 @@ import { keepFriendCode } from './lib/friendCode';
 import { ignoreSecondTaps } from './lib/secondTap';
 import { askTodayStart } from './lib/startRead';
 import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
+import { keepMovedHere } from './lib/movedHere';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -18,6 +19,8 @@ markMotion();
 keepFriendCode();
 // A double tap answered the sheet its first tap opened.
 ignoreSecondTaps();
+// MOVED-HERE: sent on from an old address on wemovetomorrow.com. Off the address before the router reads it.
+if (!/^(?:www\.)?wemovetomorrow\.com$/i.test(window.location.hostname)) keepMovedHere();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
