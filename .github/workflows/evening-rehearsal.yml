@@ -1,0 +1,122 @@
+name: Evening rehearsal (local)
+# EVENING (Reviewer, #830 25 Dec, 06:11): Goal-Setting Night on 30 December at 8:30pm, rehearsed on a Supabase that lives only
+# in this runner: every migration, sign-ups open, the registration Worker with production's limit, Auth at production's 250
+# emails an hour, and the app built against them.
+#   1. 230 made-up members and guests over 30 real minutes (rehearsal/evening-load.mjs), with the jobs of 19:30 to 20:00 UTC.
+#   2. A member in a real browser at the busiest minutes, and a guest after the event (rehearsal/evening.spec.ts).
+#   3. The database: the slowest statements and what pg_cron ran (rehearsal/evening-db.sql).
+# Made-up addresses on example.test, documentation-range network addresses. No secret, no staging or production.
+on:
+  push:
+    branches: ['c4-evening-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: evening-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PREVIEW_URL: http://127.0.0.1:8788
+  REGISTRATION_URL: http://127.0.0.1:8790
+  EMAIL_PER_HOUR: '250'
+  EVE_MINUTES: '30'
+jobs:
+  evening:
+    name: The evening of 30 December
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Production's email allowance after Friday (250 an hour), for this run only
+        run: |
+          sed -i -E 's/^email_sent = [0-9]+/email_sent = '"$EMAIL_PER_HOUR"'/' supabase/config.toml
+          grep -n '^email_sent' supabase/config.toml
+      - name: Start local Supabase and install the browser
+        run: |
+          npx playwright install --with-deps chromium &
+          browsers=$!
+          timeout 8m supabase start -x studio,imgproxy,vector,logflare,supavisor
+          wait "$browsers"
+          status=$(supabase status -o json)
+          pick() { echo "$status" | jq -r "$1 // empty"; }
+          {
+            echo "SUPABASE_URL=$(pick '.API_URL')"
+            echo "ANON_KEY=$(pick '.ANON_KEY')"
+            echo "SERVICE_KEY=$(pick '.SERVICE_ROLE_KEY')"
+            echo "DB_URL=$(pick '.DB_URL')"
+            echo "MAIL_URL=$(pick '.INBUCKET_URL // .MAILPIT_URL // "http://127.0.0.1:54324"')"
+          } >> "$GITHUB_ENV"
+      - name: Sign-ups open for 2027 (as from Saturday)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select private.put_season_open('2027', true, null);"
+          test "$(psql "$DB_URL" -qAt -c "select public.season_open('2027');")" = t
+      - name: The registration Worker, locally, with production's limit
+        run: |
+          nohup npx --yes wrangler@4 dev --config workers/registration/wrangler.toml --env production \
+            --ip 127.0.0.1 --port 8790 \
+            --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_SERVICE_KEY:$SERVICE_KEY" \
+            --var "ALLOWED_ORIGINS:$PREVIEW_URL" > registration.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$REGISTRATION_URL/v1/health"; then echo; exit 0; fi
+            sleep 2
+          done
+          tail -30 registration.log; echo "::error::The registration Worker didn't come up"; exit 1
+      - name: Build the app against them, and serve it like the Pages preview
+        run: |
+          VITE_SUPABASE_URL="$SUPABASE_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" VITE_WMT_BUILD=staging \
+            VITE_WEBSITE_REGISTRATION_URL="$REGISTRATION_URL" npm run build
+          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > pages.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$PREVIEW_URL/"; then exit 0; fi
+            sleep 2
+          done
+          tail -30 pages.log; echo "::error::The build didn't come up"; exit 1
+      - name: The people (made-up members, families, buddies, registrations, and guests)
+        run: node rehearsal/evening-people.mjs
+      - name: What the app asks for on the event page and Today (recorded once in a browser)
+        run: node rehearsal/evening-record.mjs
+      - name: The evening (230 people over 30 minutes), with a member in a browser at the busiest minutes
+        id: evening
+        continue-on-error: true
+        run: |
+          node rehearsal/evening-load.mjs > load.log 2>&1 &
+          load=$!
+          sleep 90
+          EVE_TAG=minute-1 npx playwright test --config rehearsal/playwright.config.ts || echo "::warning::the walk at minute 1 failed"
+          sleep 420
+          EVE_TAG=minute-10 npx playwright test --config rehearsal/playwright.config.ts || echo "::warning::the walk at minute 10 failed"
+          wait "$load"; status=$?
+          cat load.log
+          exit $status
+      - name: The database during the evening
+        if: always()
+        run: |
+          psql "$DB_URL" -v minutes="$EVE_MINUTES" -f rehearsal/evening-db.sql | tee db.txt
+          { echo; echo '```'; cat db.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: After the event, a guest who wants to join
+        if: always()
+        continue-on-error: true
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -qc "update public.events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where key = 'goal-setting-night-2027';"
+          EVE_WALK=after EVE_TAG=after npx playwright test --config rehearsal/playwright.config.ts
+      - name: The registration Worker's own log (status lines only)
+        if: always()
+        run: grep -E '\[wrangler:info\] (POST|GET|OPTIONS)' registration.log | awk '{print $3, $4, $5, $6}' | sort | uniq -c | sort -rn | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evening-rehearsal-report
+          path: rehearsal/rehearsal-report
+          retention-days: 7
+      - name: The evening went through
+        run: test "${{ steps.evening.outcome }}" = success
