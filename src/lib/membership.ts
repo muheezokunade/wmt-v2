@@ -112,14 +112,16 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
 }
 
 /** NO-FEE (870000): why she pays no fee, if she doesn't: 'staff' (owner or admin), 'no_fee' (the owner made it free), or null.
- * A database without it, or a read that fails, says null: the page is as it was. */
+ * A database without the function says null: the page is as it was. Any other failure throws (Reviewer, #830 08:42): on a bad
+ * line a member made free must never be shown ₦5,000 and Pay, so Membership says it couldn't load and You claims nothing. */
 export async function fetchFeeStatus(spaceId: string): Promise<'staff' | 'no_fee' | null> {
-  try {
-    const { data, error } = await supabase().rpc('my_fee_status', { p_space: spaceId });
-    return error ? null : ((data as { why?: 'staff' | 'no_fee' | null } | null)?.why ?? null);
-  } catch {
-    return null;
+  const { data, error, status } = await supabase().rpc('my_fee_status', { p_space: spaceId });
+  if (error) {
+    const code = (error as { code?: string }).code ?? '';
+    if (code === 'PGRST202' || code === '42883' || status === 404) return null;
+    throw error;
   }
+  return (data as { why?: 'staff' | 'no_fee' | null } | null)?.why ?? null;
 }
 
 export function useFeeStatus(spaceId: string, userId: string | null, enabled = true) {

@@ -104,15 +104,21 @@ declare
 begin
   -- The owner's alone, after the second step (has_role asks for it), like 800000's other owner-only rights.
   if not private.has_role(p_space, '{owner}') then raise exception 'owner_required' using errcode = '42501'; end if;
+  -- One at a time with a checkout or a renewal for this member: A-05's lock first, as the checkout takes it, then the rows.
+  perform pg_advisory_xact_lock(hashtextextended('a05_checkout:' || p_space::text || ':' || p_user::text, 0));
   select role into v_role from public.memberships where space_id = p_space and user_id = p_user and status = 'active' for update;
   if not found then raise exception 'not_a_member' using errcode = 'P0001'; end if;
   if v_role in ('owner', 'admin') then raise exception 'staff' using errcode = 'P0001'; end if;
-  -- One at a time with a checkout or a renewal for this member (A-05's lock), and never under a payment on its way.
-  perform pg_advisory_xact_lock(hashtextextended('a05_checkout:' || p_space::text || ':' || p_user::text, 0));
   perform 1 from public.subscriptions where space_id = p_space and user_id = p_user for update;
+  -- Never under a payment on its way: a card renewal (a day to confirm) or one she started herself (an hour).
   if exists (select 1 from public.payments x
               where x.space_id = p_space and x.user_id = p_user and x.kind = 'membership' and x.status = 'pending'
-                and x.created_at > private.rules_now() - case when x.reference like 'wmt\_r%' then interval '1 day' else interval '1 hour' end) then
+                and x.reference like 'wmt\_r%' and x.created_at > private.rules_now() - interval '1 day') then
+    raise exception 'renewal_pending' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.payments x
+              where x.space_id = p_space and x.user_id = p_user and x.kind = 'membership' and x.status = 'pending'
+                and x.reference not like 'wmt\_r%' and x.created_at > private.rules_now() - interval '1 hour') then
     raise exception 'payment_pending' using errcode = 'P0001';
   end if;
 
@@ -178,7 +184,8 @@ begin
                        then ((v_sub.current_period_end at time zone v_zone) - interval '1 day')::date end,
     'open_request', exists (select 1 from public.extension_requests r where r.space_id = p_space and r.user_id = p_user
                               and r.status = 'pending' and r.subscription_id is not null),
-    'fee_block', coalesce(v_sub.status in ('blocked', 'past_due'), false),
+    -- Only a block stops ticking: in the 5 days' grace (past_due) she can still tick.
+    'fee_block', coalesce(v_sub.status = 'blocked', false),
     'starts_on', v_today,
     'amount_kobo', case when v_plan.amount_kobo > 0 then v_plan.amount_kobo end,
     'grace_until', v_today + 5);
@@ -247,6 +254,17 @@ declare
           '  -- NO-FEE (870000): a member made free never starts a trial (and so is never blocked when one would have ended).
   if private.pays_no_fee(new.space_id, new.owner_id) then return new; end if;
   -- Moved from the old app (MG-01): their membership comes with them, never a new trial.'],
+    -- The checkout asks again once it holds A-05's lock: a checkout already waiting when the fee was taken off stops here.
+    array['public.begin_membership_payment(uuid,uuid,text,uuid)',
+          '  perform pg_advisory_xact_lock(hashtextextended(''a05_checkout:'' || p_space::text || '':'' || p_user::text, 0));',
+          '  perform pg_advisory_xact_lock(hashtextextended(''a05_checkout:'' || p_space::text || '':'' || p_user::text, 0));
+  -- NO-FEE (870000): asked again under the lock, in case the owner took the fee off while this one waited.
+  if private.pays_no_fee(p_space, p_user) then raise exception ''exempt'' using errcode = ''P0001''; end if;'],
+    -- A payment begun before the fee was taken off that's confirmed after it: kept as paid, flagged for a refund by hand,
+    -- no membership started (as F18-11 does after a cancel).
+    array['public.apply_payment_success(text,jsonb)',
+          '    if v_sub.id is null and (v_cancelled.id is not null or private.leaving_for_good(p.user_id)',
+          '    if v_sub.id is null and (v_cancelled.id is not null or private.leaving_for_good(p.user_id) or private.pays_no_fee(p.space_id, p.user_id)'],
     -- Renewals: never claimed for someone who pays no fee (their subscription has ended; this is the second lock).
     array['public.claim_renewals(integer)',
           '       -- PAYMENTS-CHECK: only someone who is in the group.',

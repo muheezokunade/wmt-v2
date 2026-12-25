@@ -47,6 +47,9 @@ export function noFeeMessage(error: unknown): string {
   if (message.includes('reason_needed')) return 'Add a short reason. Only you can read it.';
   if (message.includes('not_a_member')) return 'That member is no longer in this group.';
   if (message.includes('staff')) return 'Owners and admins already have no fee.';
+  // Reviewer, #830 08:42: a card renewal can take a day to confirm, a payment she started an hour.
+  if (message.includes('renewal_pending')) return 'A payment from this member is still being confirmed. Try again later today.';
+  if (message.includes('payment_pending')) return 'A payment from this member is still being confirmed. Try again in an hour.';
   if (/network|fetch|timeout/i.test(message)) return 'No connection. Check your internet and try again.';
   return 'Something went wrong on our side. Nothing was changed. Please try again.';
 }

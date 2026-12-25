@@ -152,6 +152,13 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
   });
 
+  it('NO-FEE: when whether she pays can\'t be read, Membership says it couldn\'t load, never a price and Pay', async () => {
+    vi.mocked(membership.fetchMembership).mockRejectedValue(new Error('Failed to fetch'));
+    renderApp('/you/membership');
+    expect(await screen.findByText(/We couldn.t load your membership/, undefined, { timeout: 8_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+  });
+
   it('NO-FEE: made free after paying, her receipts are still listed', async () => {
     open({ ...ACTIVE, subscription: null, card: null, noFee: true });
     expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();

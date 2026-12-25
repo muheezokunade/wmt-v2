@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(53);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('87000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -26,15 +26,15 @@ end $$;
 select set_config('wmt.test_now', '2027-03-10 09:00+00', true);
 -- The owner (01), an admin (02); members: free with paid time ahead (11), blocked for an unpaid fee (12), never subscribed
 -- (13), one who pays (14), one with a renewal claim on its way (15), one made admin then member again (16), one who leaves (17).
-insert into auth.users (id, email) select pg_temp.u(x), 'nf-' || x || '@example.test' from unnest(array['01','02','11','12','13','14','15','16','17','18','19']) x;
+insert into auth.users (id, email) select pg_temp.u(x), 'nf-' || x || '@example.test' from unnest(array['01','02','11','12','13','14','15','16','17','18','19','20']) x;
 update public.profiles set first_name = 'Made-up ' || right(id::text, 2), time_zone = 'Africa/Lagos'
- where id in (select pg_temp.u(x) from unnest(array['01','02','11','12','13','14','15','16','17','18','19']) x);
+ where id in (select pg_temp.u(x) from unnest(array['01','02','11','12','13','14','15','16','17','18','19','20']) x);
 insert into public.spaces (id, slug, name) values ('87000000-0000-4000-8000-0000000000a0', 'nf-space', 'Made-up group');
 insert into public.space_settings (space_id) values ('87000000-0000-4000-8000-0000000000a0');
 insert into public.memberships (space_id, user_id, role)
 select '87000000-0000-4000-8000-0000000000a0', pg_temp.u(x),
        (case x when '01' then 'owner' when '02' then 'admin' else 'member' end)::public.space_role
-  from unnest(array['01','02','11','12','13','14','15','16','17','18','19']) x;
+  from unnest(array['01','02','11','12','13','14','15','16','17','18','19','20']) x;
 insert into public.member_plans (id, space_id, name, amount_kobo, trial_days)
 values ('87000000-0000-4000-8000-0000000000b1', '87000000-0000-4000-8000-0000000000a0', 'Monthly', 500000, 10);
 insert into public.subscriptions (id, space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, grace_ends_at) values
@@ -57,6 +57,9 @@ insert into public.extension_requests (space_id, user_id, kind, subscription_id,
 values ('87000000-0000-4000-8000-0000000000a0', pg_temp.u('11'), 'renewal', '87000000-0000-4000-8000-0000000000c1', 'A made-up reason.', '2027-03-20 10:00+00');
 insert into public.events (key, space_id, title, starts_at, ends_at)
 values ('nf-event', '87000000-0000-4000-8000-0000000000a0', 'Made-up event', '2027-03-20 19:00+00', '2027-03-20 21:00+00');
+-- 20 started a transfer two hours ago (past the hour a checkout holds); it is confirmed after the fee is taken off.
+insert into public.payments (space_id, user_id, reference, amount_kobo, kind, status, created_at, paystack_id)
+values ('87000000-0000-4000-8000-0000000000a0', pg_temp.u('20'), 'wmt_nf_transfer_made_up', 500000, 'membership', 'pending', '2027-03-10 07:00+00', 870020);
 -- 15's renewal was claimed a minute ago: a payment on its way.
 insert into public.payments (space_id, user_id, reference, amount_kobo, kind, status, created_at)
 values ('87000000-0000-4000-8000-0000000000a0', pg_temp.u('15'), 'wmt_r_nf_made_up', 500000, 'membership', 'pending', '2027-03-10 08:59+00');
@@ -75,16 +78,30 @@ select throws_ok($$ select public.set_fee_free('87000000-0000-4000-8000-00000000
 select is((public.fee_free_detail('87000000-0000-4000-8000-0000000000a0', pg_temp.u('11')) ->> 'paid_until'), '2027-03-19', 'the sheet says paid up to 19 Mar');
 select is((public.fee_free_detail('87000000-0000-4000-8000-0000000000a0', pg_temp.u('11')) ->> 'open_request')::boolean, true, 'and that a request for more time is open');
 select is((public.fee_free_detail('87000000-0000-4000-8000-0000000000a0', pg_temp.u('12')) ->> 'fee_block')::boolean, true, 'and that 12 is blocked for the fee');
+select is((public.fee_free_detail('87000000-0000-4000-8000-0000000000a0', pg_temp.u('18')) ->> 'fee_block')::boolean, false,
+  'in the 5 days'' grace she can still tick: no "ticking starts again" for her');
 
 select lives_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('11'), true, 'Helps run the classes (made up)') $$, 'the owner sets it');
 select lives_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('12'), true, 'Made-up reason two') $$, 'and for the blocked member');
 select lives_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('13'), true, 'Made-up reason three') $$, 'and for one never subscribed');
 select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('18'), true, 'Made-up reason eight');
 select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('19'), true, 'Made-up reason nine');
-select throws_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('15'), true, 'Made-up reason five') $$, 'P0001', 'payment_pending',
-  'never while a renewal is on its way');
+select throws_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('15'), true, 'Made-up reason five') $$, 'P0001', 'renewal_pending',
+  'never while a card renewal is on its way (its own words: later today)');
+select lives_ok($$ select public.set_fee_free('87000000-0000-4000-8000-0000000000a0', pg_temp.u('20'), true, 'Made-up reason twenty') $$,
+  'a transfer started two hours ago doesn''t hold it up');
 select pg_temp.as_postgres();
 
+-- 4. The transfer is confirmed after the fee was taken off, by the real path.
+select is(public.apply_payment_success('wmt_nf_transfer_made_up', jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
+  'id', 870020, 'paid_at', '2027-03-10 09:00+00', 'channel', 'bank_transfer')), 'applied', 'a late transfer is recorded as paid, with nothing failing');
+select is((select count(*)::int from public.subscriptions where user_id = pg_temp.u('20')), 0, 'it starts no membership');
+select is((select count(*)::int from public.audit_log where action = 'payment.after_cancel'
+            and target_id = (select id from public.payments where reference = 'wmt_nf_transfer_made_up')), 1, 'it is flagged for a refund by hand');
+select pg_temp.as_user(pg_temp.u('01'));
+select is((select (x ->> 'after_cancel') || '/' || (x ->> 'refundable') from jsonb_array_elements(public.admin_payment_overview('87000000-0000-4000-8000-0000000000a0') -> 'payments') x
+            where x ->> 'reference' = 'wmt_nf_transfer_made_up'), 'true/true', 'the owner sees it flagged, and can refund it');
+select pg_temp.as_postgres();
 select is((select status::text from public.subscriptions where id = '87000000-0000-4000-8000-0000000000c1'), 'ended', 'the running membership ends');
 select is((select next_charge_at from public.subscriptions where id = '87000000-0000-4000-8000-0000000000c1'), null, 'and is never charged again');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.user_id = pg_temp.u('11')), 0, 'no refund by itself');
@@ -98,7 +115,7 @@ select is((select count(*)::int from private.overdue_items('87000000-0000-4000-8
   'and the grace never turns into a block');
 select throws_ok($$ select public.begin_membership_payment('87000000-0000-4000-8000-0000000000a0', pg_temp.u('11'), 'nf-11@example.test') $$,
   'P0001', 'exempt', 'the checkout answers exempt');
-select is((select count(*)::int from public.audit_log where action = 'membership.no_fee_set' and details = '{}'::jsonb), 5, 'audited, without the reason');
+select is((select count(*)::int from public.audit_log where action = 'membership.no_fee_set' and details = '{}'::jsonb and space_id = '87000000-0000-4000-8000-0000000000a0'), 6, 'audited, without the reason');
 
 -- 3. A first tick doesn't start a trial for someone never subscribed, and the free days line is gone.
 select is(private.newcomer_free_until('87000000-0000-4000-8000-0000000000a0', pg_temp.u('13')), null, 'no free-days line');
