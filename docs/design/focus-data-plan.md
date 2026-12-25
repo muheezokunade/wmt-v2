@@ -12,7 +12,7 @@ Each part is the same thing: a stretch of the Qur'an, on some days, alone or wit
 |---|---|---|
 | `public.quran_readings` | One reading: `space_id`, `owner_id` (null for a family's), `family_id` (family khatm only), `kind` (`night`, `kahf`, `challenge`, `plan`, `family_khatm`, `last_ten`), `from_ayah` and `to_ayah` as ayah numbers 1 to 6236, `starts_on`, `ends_on` (null = every week or night, as for Al-Mulk), `days` (null = every day; Friday for Al-Kahf), `split_by_prayer` (plan only), `moves_khatm` (true only for `plan`), `action_series` (the daily action it ticks), `ended_at` | The owner. Family members see a family khatm through one function (below) |
 | `public.quran_reading_people` | Who reads a shared reading: `reading_id`, `user_id`, `joined_on`, `left_on`, and for a family khatm the juz she took (`from_ayah`, `to_ayah`) | Herself. Others only through the finished-only function |
-| `public.quran_reading_days` (rename: `quran_reading_marks`) | Her progress: `reading_id`, `user_id`, `day`, `upto_ayah` (how far she has read in it), `read_at` (the time, for the timeline), `via` (`reader` or `logged`) | Herself |
+| `public.quran_reading_marks` | Her progress: `reading_id`, `user_id`, `day`, `upto_ayah` (how far she has read in it), `read_at` (the time, for the timeline), `via` (`reader` or `logged`) | Herself |
 | `private.quran_ayahs` | Reference: ayah number → surah, ayah, page, juz, hizb. It's made by a script from the structural metadata the app already ships (`quranFocusMetadata.ts`), never typed, with a test that both agree | Functions only |
 | `private.ramadan_periods` | Already there (1448 to 1452). The countdown and the last ten nights read it | Functions only |
 
