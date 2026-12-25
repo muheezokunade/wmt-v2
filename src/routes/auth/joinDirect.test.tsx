@@ -98,7 +98,7 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     expect(alert.textContent).toBe(
       'No place is saved foramina@example.testSave your place with this email. It takes a minute, and your family needs your WhatsApp number.');
     expect(alert.querySelector('strong')?.textContent).toBe('amina@example.test');
-    expect(screen.queryByText(/There’s no WMT membership/)).toBeNull();
+    expect(screen.queryByText(/There’s no active WMT membership/)).toBeNull();
     const save = screen.getByRole('link', { name: 'Save my place' });
     expect(save.getAttribute('href')).toBe('/join/2027');
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
@@ -135,7 +135,7 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
 
   it('while sign-ups are open: which email has none, what to do, then Join WMT 2027 and Use a different account', async () => {
     renderApp('/today', { spaces: [] });
-    const lead = await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no WMT membership with amina@example.test yet.');
+    const lead = await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.');
     expect(lead.querySelector('strong')?.textContent).toBe('amina@example.test');
     expect(screen.getByText(OPEN)).toBeTruthy();
     expect(screen.queryByText(/^Signed in as/)).toBeNull();
@@ -145,7 +145,7 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
   it('while sign-ups are closed: the same two sentences with when they open, no Join button', async () => {
     open = false;
     renderApp('/today', { spaces: [] });
-    await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no WMT membership with amina@example.test yet.');
+    await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.');
     expect(screen.getByText(/^Already a member\? Sign in with the email you used before\. Sign-ups for WMT 2027 open .+\. If you were sent an invite link, open it to join now\.$/)).toBeTruthy();
     expect(buttons()).toEqual(['Use a different account']);
   });
@@ -174,7 +174,7 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
     expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
   });
 
-  it.each([['removed', 'You can’t rejoin this group.'], ['deactivated', 'Your membership is on hold.']] as const)(
+  it.each([['removed', 'You can’t rejoin this group.'], ['deactivated', 'Your membership is on hold.'], ['season_unavailable', 'Sign-ups aren’t open right now.']] as const)(
     'a %s account keeps its own words', async (reason, words) => {
       const user = userEvent.setup();
       vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError(reason));
@@ -182,7 +182,19 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
       await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
       expect((await screen.findByRole('alert')).textContent).toContain(words);
       expect(view.router.state.location.pathname).toBe('/today');
+      // Refused: the first sentence and the reason, and nothing above it that says to join.
+      expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.')).toBeTruthy();
+      expect(screen.queryByText(/^Already a member\?/)).toBeNull();
     });
+
+  it('a dropped connection is not a refusal: what to do stays', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('network'));
+    renderApp('/today', { spaces: [] });
+    await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('You seem to be offline.');
+    expect(screen.getByText(OPEN)).toBeTruthy();
+  });
 
   it('someone who may start a group still can, after the two buttons', async () => {
     vi.spyOn(createSpace, 'useCanCreateSpace').mockReturnValue({ data: true } as never);

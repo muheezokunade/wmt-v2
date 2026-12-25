@@ -78,6 +78,9 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   // who never had one knows to join. Not while she's being joined from the Join page: she sees "Joining…" as before.
   const email = auth.user?.email ?? null;
   const plain = !asked && !placeNeeded;
+  // Join was refused (removed, switched off, closed…): only the first sentence, the reason and the buttons, so "Join WMT 2027"
+  // isn't said above "you can't join". A dropped connection isn't a refusal.
+  const refused = Boolean(failure) && failure !== 'network' && failure !== 'unknown';
   const already = 'Already a member? Sign in with the email you used before.';
   return (
     <AuthScreen
@@ -87,14 +90,14 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
         placeNeeded
           ? undefined
           : plain
-          ? <>There’s no WMT membership with {email ? <strong className={s.address}>{email}</strong> : 'this account'} yet.</>
+          ? <>There’s no active WMT membership with {email ? <strong className={s.address}>{email}</strong> : 'this account'}.</>
           : open
           ? 'Join WMT 2027 to set your goals and start. If you were sent an invite link, you can open that instead.'
           : `Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`
       }
       footer={<a href="/contact">Contact WMT</a>}
     >
-      {plain ? (
+      {plain && refused ? null : plain ? (
         <p className={s.lead}>
           {open
             ? `${already} New here, or never had a membership? Join WMT 2027. If you were sent an invite link, open that instead.`

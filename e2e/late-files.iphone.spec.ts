@@ -119,7 +119,7 @@ test('signed in with no group yet, the first screen of someone new: "Try again" 
   await expect(page.getByRole('heading', { name: 'Reconnecting…' })).toBeVisible();
   await backAgain(page);
   await expect(page.getByRole('heading', { name: 'Reconnecting…' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use a different account' })).toBeVisible();
 });
 
 test('Today: the tick sheet comes after "Try again", and a tick that was waiting is sent once, not lost', async ({ page: before, browser, contextOptions }) => {
