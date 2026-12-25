@@ -1,6 +1,6 @@
 # Pull request #859
 
-Commit `53123c3a757fc8ccd5b29e604e77593d6a232c9f`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51817184831
+Commit `79e9858ff1be214cedd3f4d71a812912232e6ecc`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51820924422
 
 ## 390 px
 
@@ -446,9 +446,6 @@ Commit `53123c3a757fc8ccd5b29e604e77593d6a232c9f`, run https://github.com/muheez
 - [place-actions-row-dawn](390/place-actions-row-dawn.png)
 - [place-actions-row-dusk](390/place-actions-row-dusk.png)
 - [place-actions-row-plain](390/place-actions-row-plain.png)
-- [place-actions-sheet-dawn](390/place-actions-sheet-dawn.png)
-- [place-actions-sheet-dusk](390/place-actions-sheet-dusk.png)
-- [place-actions-sheet-plain](390/place-actions-sheet-plain.png)
 - [plans-admin-dawn](390/plans-admin-dawn.png)
 - [plans-admin-dusk](390/plans-admin-dusk.png)
 - [plans-admin-plain](390/plans-admin-plain.png)
