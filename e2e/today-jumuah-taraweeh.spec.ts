@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { checkScreen, watch } from './support';
+import { checkScreen, showDone, watch } from './support';
 
 // D-19 (Dec-43): Friday and a Ramadan night on Today, without waiting for the date (sample data, no
 // sign-in). /dev/today?date= shows that day; a Ramadan night's clock is after Isha.
@@ -42,7 +42,7 @@ test('Today on a Ramadan night: Taraweeh is a bonus and leaves the day % unchang
   expect(pct).toMatch(/^\d+%$/);
   await taraweeh.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
-  await page.getByRole('button', { name: /^\d+ done/ }).click(); // TODAY-DONE: done, it's in the done row
+  await showDone(page); // TODAY-DONE: it's done, so it's in the done row
   await expect(taraweeh).toHaveAttribute('aria-checked', 'true');
   await expect(count).toHaveText(before ?? '');
   expect(await ringPct()).toBe(pct);

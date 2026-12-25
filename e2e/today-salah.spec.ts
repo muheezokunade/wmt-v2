@@ -24,12 +24,14 @@ test.describe('Today: built-in salah', () => {
     // figure kept from before the tick: the other specs tick for the same member at the same time.
     const heading = page.getByText(/^\d+ of \d+ done · /);
     const ringAgrees = async () => {
+      // TODAY-DONE: the ticked rows are in the done row, which is there only when something is done.
+      if (await page.getByRole('button', { name: /^\d+ done\b/ }).isVisible()) await showDone(page);
       const [, done, total] = ((await heading.innerText()).match(/^(\d+) of (\d+) done/) ?? []).map(Number);
       const ticked = await page.getByRole('checkbox', { checked: true }).evaluateAll((rows) => rows.filter((r) => !/Taraweeh/.test(r.getAttribute('aria-label') ?? '')).length);
       return done === ticked && Number((await hero.innerText()).match(/(\d+)\s*%/)?.[1]) === Math.floor((100 * done) / total!);
     };
     const isTicked = async (on: boolean) => {
-      await showDone(page); // TODAY-DONE: ticked rows are in the done row
+      if (on) await showDone(page);
       await expect(asr).toHaveAttribute('aria-checked', String(on));
       await expect.poll(ringAgrees).toBe(true);
     };

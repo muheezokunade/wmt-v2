@@ -70,18 +70,19 @@ describe('JOIN-SWITCH: while sign-ups are closed', () => {
     await screen.findByRole('heading', { level: 1, name: 'Sign-ups open on 26 December' });
     answer = true;
     await act(async () => { vi.advanceTimersByTime(20_000); });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you want to change in 2027?' })).toBeTruthy();
   });
 
   it('a page left open since before they closed: the database refuses, and the page says why', async () => {
     answer = true;
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
     join();
+    // LIFE-FIRST: what they want to change first, their details second.
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign-ups open on 26 December' })).toBeTruthy();
   });
@@ -91,7 +92,7 @@ describe('JOIN-SWITCH: open, or no answer', () => {
   it('open: the form, as before', async () => {
     answer = true;
     join();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you want to change in 2027?' })).toBeTruthy();
   });
   it.each([['on the night', '2026-12-30T22:59:00Z', true], ['from midnight in Lagos', '2026-12-30T23:00:00Z', false]])('%s, the form and "Your place is saved" name the Goal-Setting Night or not', async (_when, now, named) => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
@@ -100,12 +101,13 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     vi.mocked(events.useUpcoming).mockReturnValue(named ? [NIGHT] : []);
     vi.stubGlobal('fetch', async (url: string) => (String(url).endsWith('/rpc/season_open') ? Response.json(true) : Response.json({ ok: true })));
     const { container } = join();
+    // LIFE-FIRST: what they want to change first, their details second.
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
     expect(/Goal-Setting Night/.test(container.textContent!)).toBe(named);
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     // The button they tapped is gone, so a screen reader goes on from the heading.
     const saved = await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
@@ -124,11 +126,12 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     vi.stubGlobal('fetch', async (url: string) => (String(url).endsWith('/rpc/season_open') ? Response.json(true) : Response.json({ ok: true })));
     window.sessionStorage.clear();
     join();
+    // LIFE-FIRST: what they want to change first, their details second.
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' Example@Example.test ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
     const open = screen.getByRole('link', { name: 'Open the app' });
@@ -153,7 +156,7 @@ describe('JOIN-SWITCH: open, or no answer', () => {
   it('no connection: the form opens, and the database has the last word', async () => {
     answer = 'offline';
     join();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you want to change in 2027?' })).toBeTruthy();
     expect(screen.queryByText(/26 December/)).toBeNull();
   });
   it('from the 26th it no longer names the day', () => {

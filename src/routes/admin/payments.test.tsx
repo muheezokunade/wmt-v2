@@ -41,12 +41,6 @@ describe('NO-EXIT-CHARGE: what an admin sees agrees with the member’s own page
     expect(m({ trial_ends_at: '2026-12-01T12:00:00Z', current_period_end: '2027-01-12T09:00:00Z' }).long).toBe('Cancelled · access until 11 Jan');
     expect(m({ current_period_end: '2026-12-20T09:00:00Z' }).long).toBe('Membership ended');
   });
-  it('NEWCOMERS: a practice tick before 1 January says when the free days start, not "16 days left"; from that day, as before', () => {
-    const m = (over: object, now = NOW) => membershipLabel({ subscription_status: 'trialing', current_period_end: null, trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01', ...over } as unknown as AdminMember, now);
-    expect(m({})).toEqual({ short: 'TRIAL', long: 'Free trial · starts 1 Jan' });
-    expect(m({}, Date.parse('2027-01-02T10:00:00Z')).long).toBe('Free trial · 9 days left');
-    expect(m({ free_from: null }).long).toBe('Free trial · 19 days left');
-  });
 });
 
 it('allows only the owner to mark a membership paid', async () => {

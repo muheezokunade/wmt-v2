@@ -32,22 +32,22 @@ export async function answerSheet(page: Page, name: string): Promise<void> {
   await button.click();
 }
 
-/** TODAY-DONE: what's done is folded into one row ("7 done", Show); this opens it, if it's there and closed. */
+/** TODAY-DONE: ticked actions fold into one row, "7 done". */
+const doneRow = (page: Page) => page.getByRole('button', { name: /^\d+ done\b/ });
+
+/** Opens that row, so a ticked action can be found. */
 export async function showDone(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  const fold = page.getByRole('button', { name: /^\d+ done/ });
-  if ((await fold.count()) && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await expect(doneRow(page)).toBeVisible();
+  if ((await doneRow(page).getAttribute('aria-expanded')) !== 'true') await doneRow(page).click();
+  await expect(doneRow(page)).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** Waits for Today, brings `action` into view if it's already ticked, and says whether it can be ticked now (not after 11pm Lagos). */
 export async function canTick(page: Page, action: Locator): Promise<boolean> {
   const closed = page.getByRole('region', { name: 'How today closed' });
-  const fold = page.getByRole('button', { name: /^\d+ done/ });
-  await expect(action.or(closed).or(fold).first()).toBeVisible();
+  await expect(action.or(doneRow(page)).or(closed).first()).toBeVisible();
   if (await closed.isVisible()) return false;
-  // TODAY-DONE: a ticked action is in the done row.
   if (!(await action.isVisible())) await showDone(page);
-  await expect(action).toBeVisible();
   return (await action.getAttribute('aria-disabled')) !== 'true' && !(await action.isDisabled());
 }
 

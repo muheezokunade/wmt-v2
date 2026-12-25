@@ -1,5 +1,4 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { laterFirstDay } from '../../lib/firstDay';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { useAdminWho } from '../../app/adminWho';
@@ -81,8 +80,7 @@ export function Component() {
   // The facts on the rows. Each is left out while it loads or if it can't be read: the row still opens its page.
   const userId = auth.user?.id ?? null;
   const zone = day.data?.time_zone ?? 'Africa/Lagos';
-  const mine = useMembershipNow(space.id, userId, !isAdmin);
-  const membership = membershipFact(mine?.subscription, isAdmin, zone, Date.now(), mine?.plan?.trial_days);
+  const membership = membershipFact(useMembershipNow(space.id, userId, !isAdmin)?.subscription, isAdmin, zone);
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
   const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);
@@ -262,7 +260,7 @@ function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | 
       <div className={s.weekHead}>
         <h2>LAST 7 DAYS</h2>
         {/* DAY-ONE: the welcome saves the goals before the rules, and nothing starts until those are accepted. */}
-        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0, later: laterFirstDay(day.first_day, day.day) })}</span>}
+        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0 })}</span>}
       </div>
       {notLoaded(days) && <LoadError what="your last 7 days" reads={[days]} />}
       {day?.day && !notLoaded(days) && (

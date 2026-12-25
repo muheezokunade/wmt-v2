@@ -1,6 +1,4 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { laterFirstDay } from '../../lib/firstDay';
-import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
@@ -71,9 +69,6 @@ export function FamilyPanel() {
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
   const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data));
-  // NEWCOMERS: "before your first day" while it's more than a day away.
-  const firstCounted = useFirstCountedDay(space.id, family.data === null ? auth.user?.id : null);
-  const practise = laterFirstDay(firstCounted.data, new Intl.DateTimeFormat('en-CA').format(new Date()));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
@@ -108,7 +103,7 @@ export function FamilyPanel() {
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
         {space.role === 'owner' || space.role === 'admin' ? (
           <EmptyState art="family" action={<ButtonLink variant="secondary" to="/admin/families">See all families</ButtonLink>}>You&apos;re not in a family.</EmptyState>
-        ) : <EmptyState art="family">We&apos;ll match you with a family {practise ? 'before your first day' : 'within 24 hours'}.</EmptyState>}
+        ) : <EmptyState art="family">We&apos;ll match you with a family within 24 hours.</EmptyState>}
       </section>
     );
   }

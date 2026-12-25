@@ -24,17 +24,6 @@ export function lastPaidDay(from: Date, months: number): Date {
   return end;
 }
 
-/** NEWCOMERS (891000; Reviewer, #830 25 Dec): someone who ticked while practising has free days that start later, on
- *  their first counted day. Until that day, the day ("2027-01-01"); else null. */
-export function waitingFrom(sub: Subscription | null | undefined, now = Date.now()): string | null {
-  return sub?.status === 'trialing' && sub.free_from && Date.parse(`${sub.free_from}T00:00:00`) > now ? sub.free_from : null;
-}
-/** "Friday 1 January". */
-export const dayName = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
-/** "Your 10 days start on Friday 1 January". */
-export const daysStart = (from: string, days: number | null | undefined) => `Your ${days ? `${days} days` : 'free days'} start on ${dayName(from)}`;
-
 type Price = { amount_kobo: number; months: number };
 /** "₦5,000 a month", or "₦13,500 every 3 months". */
 const each = (price: Price) => naira(price.amount_kobo) + (price.months === 1 ? ' a month' : ` every ${price.months} months`);
@@ -63,10 +52,6 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       // MT-05: they were here before the group had a price. Nothing is charged unless they pay.
       if (sub.under_notice && ends) {
         return { word: 'FREE FOR NOW', line: `Free for you until ${longDate(ends)}. ${price ? `After that it is ${each(price)} to stay. ` : ''}You are never charged unless you choose to pay.` };
-      }
-      const from = waitingFrom(sub, now);
-      if (from) {
-        return { word: 'NOT STARTED YET', line: `${daysStart(from, m.plan?.trial_days)}.${price ? ` After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.` : ''}` };
       }
       if (!ends) return { word: 'FREE TRIAL', line: '' };
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
