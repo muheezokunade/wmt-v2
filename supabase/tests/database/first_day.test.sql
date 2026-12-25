@@ -1,5 +1,5 @@
 -- NEWCOMERS (20270222890000; Reviewer, #830 25 Dec 10:12): a sign-up's first counted day is never before the open season's
--- first day. Until then their actions show and take ticks, the free days start at the first tick, and nothing counts: no
+-- first day. Until then their actions show and take ticks, a tick starts the free days from the first counted day (891000), and nothing counts: no
 -- missed day, no item, no pause, no "Still time"/"One hour", not "quiet". Moved, returning and already-counting members are
 -- untouched, and no closed day changes. Made-up people in a group of their own, whose open season 2027 starts on 1 January.
 --   u1 signs up Sat 26 Dec and accepts; u2 signs up and puts the welcome off; u3 moved from the old app; u4 came back, having
@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(41);
+select plan(42);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('89000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '89000000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -114,8 +114,10 @@ select is(pg_temp.asks(2, '2026-12-27'), 0, 'FD-12: the rules not accepted, they
 select pg_temp.act_as(1);
 select public.set_task_done((select id from public.tasks where owner_id = pg_temp.u(1) and builtin = 'fajr' and effective_to is null), '2026-12-27', true, gen_random_uuid(), now());
 reset role;
-select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-05'),
-  'FD-13: the first tick starts the free days, as Join says (27 December to 5 January)');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13: a practice tick starts the free days on the first counted day, so all 10 are counted (1 to 10 January)');
+select is((select details ->> 'first_day' from public.audit_log where action = 'subscription.trial_started' and actor_id = pg_temp.u(1)), '2027-01-01',
+  'FD-13b: and the record says they start on 1 January');
 select pg_temp.act_as(1);
 insert into got values ('u1 day', public.my_day(pg_temp.s()));
 reset role;
