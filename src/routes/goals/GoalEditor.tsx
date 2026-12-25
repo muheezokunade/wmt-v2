@@ -647,11 +647,11 @@ export { ActionCard as ActionEditor } from './ActionCard';
 function WhySheet({ why, onDone, onClose }: { why: string; onDone: (why: string) => void; onClose: () => void }) {
   const [text, setText] = useState(why);
   return (
-    <Sheet title="Why it matters" closeLabel="Cancel" onClose={onClose}>
+    <Sheet title="Why it matters" closeLabel="Cancel" onClose={onClose} aboveKeyboard>
       <label className={s.label} htmlFor="goal-why">What would reaching this goal mean to you?</label>
       <GrowingText id="goal-why" className={s.whyInput} rows={3} maxLength={500} value={text}
         placeholder="This shows when you open the goal, to keep you going on the hard days." onChange={(e) => setText(e.target.value)} />
-      <Button block onClick={() => { onDone(text); onClose(); }}>Done</Button>
+      <div data-foot=""><Button block onClick={() => { onDone(text); onClose(); }}>Done</Button></div>
     </Sheet>
   );
 }
@@ -663,7 +663,7 @@ function TargetSheet({ value, unit, onDone, onClose }: { value: number; unit: st
   const ok = n > 0 && n <= TARGET_TOP && what.trim().length > 0;
   const step = (by: number) => setN((v) => Math.min(TARGET_TOP, Math.max(0, v + by)));
   return (
-    <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose}>
+    <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose} aboveKeyboard>
       <p className={s.help}>A number to aim for by the end of the month. Your days are judged on your daily actions, not on this number.</p>
       <div className={s.targetStep}>
         <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={n <= 0} onClick={() => step(-1)}><span aria-hidden="true">−</span></button>
@@ -673,7 +673,7 @@ function TargetSheet({ value, unit, onDone, onClose }: { value: number; unit: st
       <label className={s.label} htmlFor="target-unit">What are you counting?</label>
       <input id="target-unit" className={s.input} placeholder="prayers on time" value={what} maxLength={40} onChange={(e) => setWhat(e.target.value)} />
       <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>
-      <Button block disabled={!ok} onClick={() => { onDone(n, what); onClose(); }}>Done</Button>
+      <div data-foot=""><Button block disabled={!ok} onClick={() => { onDone(n, what); onClose(); }}>Done</Button></div>
     </Sheet>
   );
 }
