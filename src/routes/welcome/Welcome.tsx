@@ -514,7 +514,7 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers start on your first day too. These are extra.</p>
+        <p className={s.note}>Your five prayers count from your first day too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
