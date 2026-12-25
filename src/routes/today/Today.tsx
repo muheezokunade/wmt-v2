@@ -387,7 +387,8 @@ export function Component() {
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
   const salahParam = typeof window !== 'undefined' && window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get('salah') : null;
-  const salahPreview = salahParam === 'ask' || salahParam === 'on' ? salahParam : null;
+  // ?salah=on|off|blocked: this phone's notifications in the picture (with ?nocity for no place).
+  const salahPreview = salahParam === 'on' || salahParam === 'off' || salahParam === 'blocked' ? salahParam : null;
   const showPlan = () => {
     setOpen(true);
     setWholePlan(true);
@@ -869,10 +870,10 @@ export function Component() {
                 </svg>
                 {chevron(open)}
               </button>
-              {/* SALAH-ALERTS: words and pictures for Muheez first, so only in previews (?salah=ask or ?salah=on). */}
+              {/* SALAH-ALERTS: words and pictures for Muheez first, so only in previews (?salah=on, off or blocked). */}
               {open && salahPreview && (
-                <SalahAlertsCard mode={salahPreview} place={place ? (place.city || 'near you') : undefined}
-                  onLocation={() => undefined} onOff={() => undefined} />
+                <SalahAlertsCard place={place ? (place.city || 'near you') : null} push={salahPreview}
+                  onLocation={() => undefined} onNotifications={() => undefined} onOff={() => undefined} />
               )}
               {open && placeOpen && userId && (
                 <PlaceActionsCard

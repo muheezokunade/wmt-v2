@@ -1,11 +1,14 @@
-/* SALAH-ALERTS: the one-time ask (no place yet) and the one-time line (already has one). The app's own shades, no outline. */
-.card { display: grid; gap: 8px; margin-top: 12px; padding: 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--tint-today); color: var(--ink); }
+/* SALAH-ALERTS: the one-time ask and the one-time line. The app's own shades, no outline, 18px corners like the card. */
+.card { display: grid; gap: 8px; margin-top: 12px; padding: 16px; border-radius: 18px; background: var(--tint-today); color: var(--ink); }
 .title { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; font-weight: 700; }
 .text { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
-.actions { margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.actions > * { min-height: 44px; }
-.secondary { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-button); background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-weight: 600; text-decoration: none; }
+.small { margin: 0; font-size: var(--fs-small, 0.8125rem); line-height: 1.125rem; color: var(--ink-soft); }
+/* One under the other: both read whole at 360 and at large text. */
+.actions { margin-top: 6px; display: grid; gap: 8px; }
+.actions:empty { display: none; }
+.actions > * { min-height: 48px; border-radius: 18px; }
+.secondary { display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font-weight: 600; text-decoration: none; }
 .no { justify-self: center; min-height: 44px; padding: 0 12px; border: none; background: none; color: var(--ink-soft); font: inherit; font-weight: 600; cursor: pointer; }
-.line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radius-button); background: var(--tint-today); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0 0; padding: 10px 14px; border-radius: 18px; background: var(--tint-today); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 .line > span { flex: 1 1 14rem; }
 .link { min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

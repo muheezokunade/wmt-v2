@@ -62,6 +62,8 @@ export function Component() {
   const [push, setPush] = useState<PushState | null>(null);
 
   useEffect(() => {
+    // SALAH-ALERTS preview: drawn as for someone whose notifications are on.
+    if (window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah')) { setPush('on'); return; }
     void pushState().then(setPush).catch(() => setPush('unsupported'));
   }, []);
 

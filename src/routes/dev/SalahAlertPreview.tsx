@@ -1,6 +1,7 @@
 /**
  * SALAH-ALERTS: what the alert looks like on a phone, for Muheez (no sign-in, nothing sent). A plain drawing of a locked phone
- * with one notification; the phone draws the real one itself. ?friday shows Jumu'ah.
+ * with one notification; the phone draws the real one itself. ?friday shows Jumu'ah. The time is written as Today writes it
+ * ("12:58pm"), or on the 24-hour clock for whoever has that set.
  */
 export default function SalahAlertPreview() {
   const friday = new URLSearchParams(window.location.search).has('friday');
@@ -14,7 +15,7 @@ export default function SalahAlertPreview() {
           <span style={{ flex: 1 }}>WMT</span>
           <span>now</span>
         </div>
-        <p style={{ margin: '8px 0 2px', fontSize: 16, fontWeight: 600 }}>{friday ? 'Jumu\u2019ah or Dhuhr' : 'Dhuhr'} · 12:58</p>
+        <p style={{ margin: '8px 0 2px', fontSize: 16, fontWeight: 600 }}>{friday ? 'Jumu\u2019ah or Dhuhr' : 'Dhuhr'} · 12:58pm</p>
         <p style={{ margin: 0, fontSize: 15, opacity: 0.9 }}>Tap to tick it on Today.</p>
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 15, fontWeight: 600 }}>Turn off salah alerts</div>
       </div>
