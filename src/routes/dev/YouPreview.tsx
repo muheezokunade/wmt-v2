@@ -82,13 +82,17 @@ export function YouPreview() {
       ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });
     qc.setQueryData(certificatesKey(USER.id), params.has('zero') ? []
       : [cert('c2', 'streak', '30 days in a row', '2026-11-30T09:00:00Z'), cert('c1', 'belt', 'Yellow belt', '2026-10-12T09:00:00Z')]);
+    // SOLO: You reads the buddy from my_day (as Today does), so the sample's day says who it is: Abdullah, in Ihsan, as the
+    // family below; ?nobuddy and ?support have none.
+    const buddyRow = params.has('nobuddy') || params.has('support') ? null
+      : { user_id: 'u1', first_name: 'Abdullah', family_name: 'Ihsan', same_family: true, pct: 100, must_left: null };
     if (params.has('week') && !params.has('zero')) {
       // A Thursday, so the seven boxes show closed days, today and days to come.
       const day = '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 },
-        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, has_goals: true, plan_month: null,
+        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, buddy: buddyRow, has_goals: true, plan_month: null,
       } satisfies MyDay);
       if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], [{ day: '2026-12-11', status: 'met' }, { day: '2026-12-12', status: 'leave' }, { day: '2026-12-13', status: 'met' }, { day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
@@ -97,7 +101,7 @@ export function YouPreview() {
       const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: params.has('new'), plan_month: null,
+        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, buddy: buddyRow, has_goals: params.has('new'), plan_month: null,
       } satisfies MyDay);
       // B-01: ?weekfail leaves the last 7 days unread, so the card says so and shows no count.
       if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], []);
