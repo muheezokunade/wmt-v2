@@ -1,4 +1,4 @@
--- FEE-DEADLINE (880000): due at 00:00 on 1 January, the fee can be paid until 11pm on Wednesday 6 January, by every path;
+-- FEE-DEADLINE (940000): due at 00:00 on 1 January, the fee can be paid until 11pm on Wednesday 6 January, by every path;
 -- the 6th counts by its ticks and the 7th is the first blocked day; the words name the hour; "Ticking is paused" comes first;
 -- a card charged on a retry is told it worked; "free days". Made-up people only; rolls back.
 begin;
