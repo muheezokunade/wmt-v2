@@ -1,3 +1,4 @@
+-- Renumbered (Reviewer, #830 25 Dec 15:41): first written as 20270222910000; it applies after the fee deadline (940000), so its number is 950000.
 -- FEE-WORDS (Muheez's change of direction, 25 Dec; Reviewer, #830 12:42 and 13:57): the notices about the fee and the
 -- first days lead with what the member gets. "Your 10 days" (the group's own number) "are to see if the WMT community is
 -- where you want to be"; the fee is "an administrative fee … to keep the platform and community running". Amounts and
