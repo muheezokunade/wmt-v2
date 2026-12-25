@@ -4,6 +4,11 @@
  * by itself and every later one is compared with the new Plain. A screen named here must really have changed.
  */
 const AGREED = [
+  { // GOAL-TIME (Muheez approved the page; Reviewer c450): the goal page's rows and sheets, and actions on a page of their own.
+    pr: 877,
+    states: ['long text: editing a goal', 'offline and errors: goal not saved'], // states/run.mjs
+    pages: ['member-goals-new', 'member-goal-edit'], // check.mjs
+  },
   { // COMMUNITY-MOCKUP (Muheez, 22 Dec): the feed's redesign is for Plain too.
     pr: 636,
     states: ['voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post',
