@@ -24,7 +24,7 @@ export type PhotoPost = FeedPost;
 export const kindWord = (kind: string) => (kind === 'rant' ? 'rant' : kind === 'dua' ? 'du’a' : kind === 'wins' ? 'win' : kind === 'deeds' ? 'deed' : 'post');
 
 /** POST-SHEET (Reviewer, #830 25 Dec): one row of the post's choices. */
-function SheetRow({ icon, danger, ...rest }: { icon: ReactNode; danger?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function SheetRow({ icon, danger, ...rest }: { icon: ReactNode; danger?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={`${s.sheetRow} ${danger ? s.sheetDanger : ''}`} {...rest}>
       {icon}<span>{rest.children}</span>

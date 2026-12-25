@@ -29,9 +29,9 @@ import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
-import { FeedCard, type PhotoPost } from './Feed';
+import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
 
@@ -438,8 +438,10 @@ export function DetailView({
         {comments.sheet}
         {deleting && (
           <Sheet title="Delete your comment?" closeLabel="Keep it" onClose={() => setDeleting(null)}>
-            <p>Your comment goes for everyone{detail.replies.some((r) => r.parent_id === deleting.id) ? ', and the replies to it stay' : ''}. You can’t undo this.</p>
-            <Button block variant="danger" onClick={() => void deleteComment(deleting)}>Delete my comment</Button>
+            <p className={s.sheetLead}>Your comment goes for everyone{detail.replies.some((r) => r.parent_id === deleting.id) ? ', and the replies to it stay' : ''}. You can’t undo this.</p>
+            <div className={s.sheetRows}>
+              <SheetRow icon={<TrashIcon />} danger onClick={() => void deleteComment(deleting)}>Delete my comment</SheetRow>
+            </div>
           </Sheet>
         )}
         {!closed && <form ref={row} onSubmit={submit} className={s.write}>
