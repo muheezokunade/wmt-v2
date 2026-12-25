@@ -69,19 +69,12 @@ test('A11Y-TARGET: tabbing through Today never lands on something under the tab 
   expect(hidden).toEqual([]);
 });
 
-test('A11Y-TARGET: "···" can be tapped across 44 px', async ({ page }) => {
+test('A11Y-TARGET: every action on Today is a 44 px target, and there is no ··· beside it (TODAY-DONE)', async ({ page }) => {
   await openToday(page);
-  const more = page.getByRole('button', { name: 'When do you usually do Action 3?' });
-  await more.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  const reach = await more.evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    const hit = (x: number) => document.elementFromPoint(x, box.top + box.height / 2)?.closest('button') === el;
-    let width = 0;
-    for (let x = Math.floor(box.left) - 10; x < box.right + 10; x += 1) if (hit(x + 0.5)) width += 1;
-    return { width, height: box.height };
-  });
-  expect(reach.width).toBeGreaterThanOrEqual(44);
-  expect(reach.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: /^When do you usually do/ })).toHaveCount(0);
+  const heights = await page.getByRole('checkbox').evaluateAll((rows) => rows.map((el) => el.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.filter((h) => h < 44)).toEqual([]);
 });
 
 test('A11Y-TARGET: Keep, Change and Drop are one stop, and the arrow keys choose', async ({ page }) => {
