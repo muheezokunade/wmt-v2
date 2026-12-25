@@ -37,6 +37,8 @@ export function FamilyPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : FAMILY);
+    // NEWCOMERS: ?none&practise, no family yet and a first counted day four days away.
+    qc.setQueryData(['first-counted-day', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('practise') ? '2027-01-01' : null);
     // D-13: today's percentages, one quiet member, and the thread.
     qc.setQueryData(['family-space', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('dayfailed') ? null : {
       id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,

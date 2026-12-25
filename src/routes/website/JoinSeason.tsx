@@ -186,6 +186,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               <div className={s.joinPrice}>
                 <strong>10 days free, then ₦5,000 a month.</strong>
                 <p>Your 10 free days start the first time you tick. Next you’ll choose what to work on.</p>
+                {/* NEWCOMERS (Reviewer, #830 25 Dec): what a missed day costs, by the price. */}
+                <p>Miss a day and you record a 5-minute voice note and give ₦5,000 to charity.</p>
               </div>
             )}
             <form className={s.form} onSubmit={next} noValidate>

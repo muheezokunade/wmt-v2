@@ -191,11 +191,16 @@ export function YouPreview() {
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
+      // NEWCOMERS: ?setup, two new sign-ups who haven't finished setting up (no family, nothing counted yet).
+      ...(params.has('setup') ? [
+        member('n1', 'Habiba', 'sister', { family_id: null, family_name: null, avg7: null, set_up: false, joined_at: ahead(-2) + 'T09:00:00Z', subscription_status: null }),
+        member('n2', 'Sodiq', 'brother', { family_id: null, family_name: null, avg7: null, set_up: false, joined_at: ahead(-1) + 'T09:00:00Z', subscription_status: null }),
+      ] : []),
     ]));
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
-    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
+    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru', 'n1', 'n2']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {
       const many = { total: 59 };
       qc.setQueryData(['recent-posts', SPACE.id, 't'], params.get('posted') === 'hidden' ? { total: 0, sets: [{ id: 'set-1', hidden_at: '2026-12-31T19:05:00Z', ...many }] } : { ...many, sets: [] });
@@ -249,7 +254,9 @@ export function YouPreview() {
       qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
         ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null, noFamily: 0, noBuddy: 0, noBuddyPaused: 0, noBuddyAlone: 0 }
         // ADMIN-WAITING: two who can be paired now, one on a pause and one with nobody to pair with.
-        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null, noFamily: 0, noBuddy: 2, noBuddyPaused: 1, noBuddyAlone: 1 });
+        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null, noFamily: 0, noBuddy: 2, noBuddyPaused: 1, noBuddyAlone: 1,
+            // NEWCOMERS: ?setup, two who put the welcome off.
+            ...(params.has('setup') ? { notSetUp: 2 } : {}) });
     }
     // M-49: Delete my account counts what goes.
     if (window.location.pathname.endsWith('/delete')) {

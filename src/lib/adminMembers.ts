@@ -32,6 +32,8 @@ export type AdminMember = {
   current_period_end: string | null;
   grace_ends_at: string | null;
   pardon_reviewer: boolean;
+  /** NEWCOMERS (890000): false while they haven't finished setting up (the rules not accepted). Undefined before it. */
+  set_up?: boolean;
   status: MemberStatus;
 };
 
@@ -59,7 +61,7 @@ export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpair
  * counted, and nobody is in a group that doesn't use families.
  */
 export const noFamilyCount = (members: AdminMember[], usesFamilies: boolean) => usesFamilies || members.some((m) => m.family_id !== null)
-  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && m.role !== 'owner' && m.role !== 'admin').length : 0;
+  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && m.role !== 'owner' && m.role !== 'admin' && m.set_up !== false).length : 0;
 
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
