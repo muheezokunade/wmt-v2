@@ -26,8 +26,8 @@ As Friday's table, with `c5-friday` in place of `c4-friday`:
 ### 1. The database updates, from 23:00
 
 **Database migrations → `production`**, from `main`, after 23:00, as Friday's step 1. `800000` is the last of them.
-- **`800000` changes the rules on some busy tables** (members, files, payments and others). Each change needs its table to itself for a moment. Like `780000`, it waits up to 2 seconds at a time, lets go and tries again, for up to 60 seconds, so nobody using the app waits behind it. It went in after 4 seconds here while another session held the members table for 5.
-- **If it stops with `P0001`, "a table stayed in use too long; run this update again":** none of its rules changed: they're all changed in one statement, before anything else in it (tried here: `supabase/tests/owner_only_wait_before_800000.sh`). Look at Backups (a running backup holds every table), then run it again, once.
+- **`800000` changes the rules on some busy tables** (members, files, payments and others). Each change needs its table to itself for a moment. Each try waits at most 400 ms for each table and changes every rule at once. If any table is busy, the whole try is undone, so nothing stays held, and it tries again, for up to 60 seconds in all. Here it went in 4.6 seconds after it started, while another session held the members table for 5 (taken half a second before), and members' reads stayed under 1.5 seconds the whole time (`owner_only_wait_before_800000.sh`, check 5; Claude 4, #830 25 Dec).
+- **If it stops with `P0001` after about 60 seconds, "a table stayed in use too long; run this update again":** none of its rules changed: they're all changed in one statement, before anything else in it (tried here: `supabase/tests/owner_only_wait_before_800000.sh`). Look at Backups (a running backup holds every table), then run it again, once.
 
 - **Between this update and the app (a few minutes), an admin still on Thursday's app sees the new rules on the old screens:** Payments shows its "couldn't load" message, Free days opens but adding or removing one is refused, an event shows its count with an empty list, and Members shows no emails. That isn't a fault; step 2 brings the screens that match.
 
@@ -55,7 +55,7 @@ As Friday's table, with `c5-friday` in place of `c4-friday`:
 
 ## If a step fails
 
-- **Step 1 fails with anything but `P0001`:** `800000` goes in whole or not at all, so nothing of it was applied. Stop, and post the error on #830 without any member's name.
+- **Step 1 fails with anything but that `P0001` after about 60 seconds:** `800000` goes in whole or not at all, so nothing of it was applied. Stop, and post the error on #830 without any member's name. **A `P0001` within a second or two, "has changed; update this migration", is a stop too:** a rule it rewrites isn't what it expects. Don't run it again. (Friday's "Which code, in step 1" table says the same, #850.)
 - **The app has to go back to Thursday's version** after `800000` went in: Thursday's app still works for members and the owner. For an admin, Payments shows its "couldn't load" message, Free days opens but adding or removing one is refused, an event shows its count with an empty list, and Members shows no emails. Nothing is wrong in the data, and `800000` stays. Release the app again once it's fixed.
 - **The database has to go back:** not tonight. `800000` only narrows who can read what; leaving it in place is safe. If it must be undone, the Reviewer asks Muheez first.
 
