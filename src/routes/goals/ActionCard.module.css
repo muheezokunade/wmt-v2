@@ -47,9 +47,12 @@ div.row { cursor: default; }
 .lockedLine { margin: 2px 0 0; font-size: 0.875rem; color: var(--ink-muted); }
 /* The closed action: one row. */
 .closed {
-  width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border: none; border-radius: 18px;
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box;
+  width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: none; border-radius: 0;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box;
 }
+/* One shape (Reviewer, 25 Dec): an action is a row of the goal's list, not a box inside it. Lit, the shade reaches the
+   list's edges (it has 14px each side) and its 12px corners. */
+.closed.lit { margin-inline: -14px; width: calc(100% + 28px); padding-inline: 14px; border-radius: 12px; }
 .closedText { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .closedName { font-weight: 600; overflow-wrap: anywhere; }
 .closedLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
@@ -103,6 +106,11 @@ div.row { cursor: default; }
 .pageFoot { margin-top: 22px; }
 .pageFoot > button:first-child { border-radius: 18px; min-height: 54px; }
 .removeLink { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; }
-.lit { animation: lit 1.6s ease-out; }
-@keyframes lit { from { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } to { box-shadow: inset 0 0 0 1px var(--line); } }
-@media (prefers-reduced-motion: reduce) { .lit { animation: none; box-shadow: inset 0 0 0 2px var(--accent); } }
+.lit { animation: lit 1.8s ease-out; }
+/* One shape (Reviewer, 25 Dec): the row itself lights up with a shade, no outline inside the card. */
+@keyframes lit { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lit { animation: none; background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+/* An open action in the goal's list is part of the list's one shape: no card of its own, its request link inside it. */
+.flat { padding: 12px 0 6px; border-radius: 0; background: none; box-shadow: none; }
+.flat + * { margin-top: 0; }
+.extra { margin-top: 6px; }

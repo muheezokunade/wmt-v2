@@ -42,3 +42,6 @@
 .body > [data-stick] { position: sticky; bottom: env(safe-area-inset-bottom, 0px); margin-inline: -20px; padding: 12px 20px 10px; border-top: 1px solid var(--line); background: linear-gradient(var(--surface), var(--surface)), var(--look-base, var(--surface)); box-shadow: 0 env(safe-area-inset-bottom, 0px) 0 var(--look-base, var(--surface)); }
 /* Over the strip that covers the home bar. */
 .body > [data-stick] ~ *, .sheet:has(> .body > [data-stick]) > .body ~ * { position: relative; }
+
+/* GOAL-TIME: rounded like the goal page (18px) — its own buttons and fields, not switches. */
+.round > button, .round .body input, .round .body textarea, .round .body [data-foot] button { border-radius: 18px; }

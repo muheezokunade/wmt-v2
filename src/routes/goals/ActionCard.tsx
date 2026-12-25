@@ -39,7 +39,7 @@ export function ActionRow({ action, note, onOpen, lit = false }: { action: Actio
 }
 
 export function ActionCard({
-  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, onSaveExcused, sister = false, invalid = false, focus = false, locked = false,
+  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, onSaveExcused, flat = false, extra, sister = false, invalid = false, focus = false, locked = false,
   unit = '', saved, stuckUntil, times = null, mustCounts = true,
 }: {
   action: Action;
@@ -70,6 +70,9 @@ export function ActionCard({
   mustCounts?: boolean;
   /** EXCUSED-ANYTIME: on a sister's own saved action in a locked month, "Skip on excused days" saves at once, from today. */
   onSaveExcused?: (on: boolean) => Promise<void>;
+  /** In the goal's list: no card of its own (one shape), with what belongs to it (its request link) inside. */
+  flat?: boolean;
+  extra?: ReactNode;
 }) {
   const [excusedSaid, setExcusedSaid] = useState<string | null>(null);
   const [excusedBusy, setExcusedBusy] = useState(false);
@@ -136,7 +139,7 @@ export function ActionCard({
 
   if (locked) {
     return (
-      <div className={s.card}>
+      <div className={flat ? `${s.card} ${s.flat}` : s.card}>
         <p className={s.lockedName}>{action.title}</p>
         <p className={s.lockedLine}>{oftenWords(action)}</p>
         <div className={s.rows}>{whenRow}</div>
@@ -145,11 +148,12 @@ export function ActionCard({
         {sister && onSaveExcused && (
           <div className={s.field}>
             <Toggle title="Skip on excused days" subline="From today. Days before stay as they are."
-              checked={Boolean(action.excused)} disabled={excusedBusy} help={EXCUSED_HELP}
+              checked={Boolean(action.excused)} disabled={excusedBusy} help={EXCUSED_HELP} helpBeside
               onChange={(excused) => { onChange({ excused }); void saveExcused(excused); }} />
             {excusedSaid && <p className={s.note} role="status">{excusedSaid}</p>}
           </div>
         )}
+        {extra && <div className={s.extra}>{extra}</div>}
         {onDone && <div className={s.foot}><span /><button type="button" className={s.textLink} onClick={onDone}>Done</button></div>}
         {whenSheet}
       </div>
@@ -190,7 +194,7 @@ export function ActionCard({
           </div>
           {sister && (
             <Toggle title="Skip on excused days" subline="On the days you're excused from prayer, this won't count for or against your day."
-              checked={Boolean(action.excused)} onChange={(excused) => onChange({ excused })} help={EXCUSED_HELP} />
+              checked={Boolean(action.excused)} onChange={(excused) => onChange({ excused })} help={EXCUSED_HELP} helpBeside />
           )}
         </div>
       )}
@@ -321,7 +325,7 @@ export function ActionPage({ action, isNew, pillar, unit, sister, times, mustCou
           </div>
           {sister && (
             <Toggle title="Skip on excused days" subline="On the days you're excused from prayer, this won't count for or against your day."
-              checked={Boolean(action.excused)} onChange={(excused) => onChange({ excused })} help={EXCUSED_HELP} />
+              checked={Boolean(action.excused)} onChange={(excused) => onChange({ excused })} help={EXCUSED_HELP} helpBeside />
           )}
         </div>
       )}
@@ -368,7 +372,7 @@ function OftenSheet({ action, onChoose, onClose }: { action: Action; onChoose: (
   const ok = schedule !== 'days' || days.length > 0;
   const choices: Array<{ id: Action['schedule']; label: string }> = [{ id: 'daily', label: 'Every day' }, { id: 'weekdays', label: 'Weekdays' }, { id: 'days', label: 'Choose days' }];
   return (
-    <Sheet title="How often?" closeLabel="Cancel" onClose={onClose}>
+    <Sheet title="How often?" closeLabel="Cancel" onClose={onClose} round>
       <div className={s.choices} role="radiogroup" aria-label="How often">
         {choices.map((c) => (
           <button key={c.id} type="button" role="radio" aria-checked={schedule === c.id} className={s.choice} onClick={() => setSchedule(c.id)}>
@@ -412,7 +416,7 @@ function WhenSheet({ action, times, saveNow, onChoose, onClose }: {
     }
   }
   return (
-    <Sheet title="When will you do it?" closeLabel="Cancel" onClose={onClose}>
+    <Sheet title="When will you do it?" closeLabel="Cancel" onClose={onClose} round>
       <div className={s.kinds} role="radiogroup" aria-label="When">
         <button type="button" role="radio" aria-checked={kind === 'prayer'} className={s.kind} onClick={() => setKind('prayer')}><Moon />After a prayer</button>
         <button type="button" role="radio" aria-checked={kind === 'time'} className={s.kind} onClick={() => setKind('time')}><Clock />At a time</button>

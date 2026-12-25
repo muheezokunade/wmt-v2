@@ -470,6 +470,11 @@ export function Component() {
             <button key={p.id} type="button" role="radio" aria-checked={draft.pillar === p.id} className={s.lifeTile} onClick={() => update({ pillar: p.id })}>
               <span className={s.lifeIcon} aria-hidden="true"><PillarIcon pillar={p.id} /></span>
               <span>{p.label}</span>
+              {draft.pillar === p.id && (
+                <span className={s.lifeTick} aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M20 6 9 17l-5-5" /></svg>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -534,6 +539,8 @@ export function Component() {
             return openAction === index ? (
               <Fragment key={index}>
               <ActionCard
+                flat
+                extra={requestLink}
                 action={action}
                 invalid={badAction === index}
                 focus={tapped}
@@ -569,7 +576,6 @@ export function Component() {
                   setOpenAction(null);
                 }}
               />
-              {requestLink}
               </Fragment>
             ) : (
               <Fragment key={index}>
@@ -734,7 +740,7 @@ export { ActionCard as ActionEditor } from './ActionCard';
 function WhySheet({ why, onDone, onClose }: { why: string; onDone: (why: string) => void; onClose: () => void }) {
   const [text, setText] = useState(why);
   return (
-    <Sheet title="Why it matters" closeLabel="Cancel" onClose={onClose} aboveKeyboard>
+    <Sheet title="Why it matters" closeLabel="Cancel" onClose={onClose} aboveKeyboard round>
       <label className={s.label} htmlFor="goal-why">What would reaching this goal mean to you?</label>
       <GrowingText id="goal-why" className={s.whyInput} rows={3} maxLength={500} value={text}
         placeholder="This shows when you open the goal, to keep you going on the hard days." onChange={(e) => setText(e.target.value)} />
@@ -750,7 +756,7 @@ function TargetSheet({ value, unit, onDone, onClose }: { value: number; unit: st
   const ok = n > 0 && n <= TARGET_TOP && what.trim().length > 0;
   const step = (by: number) => setN((v) => Math.min(TARGET_TOP, Math.max(0, v + by)));
   return (
-    <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose} aboveKeyboard>
+    <Sheet title="Target this month" closeLabel="Cancel" onClose={onClose} aboveKeyboard round>
       <p className={s.help}>A number to aim for by the end of the month. Your days are judged on your daily actions, not on this number.</p>
       <div className={s.targetWrap}><div className={s.targetStep}>
         <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={n <= 0} onClick={() => step(-1)}><span aria-hidden="true">−</span></button>

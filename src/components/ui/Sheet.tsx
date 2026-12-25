@@ -20,7 +20,7 @@ function sheetHost(): HTMLElement {
   return open[open.length - 1] ?? document.body;
 }
 
-export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, aboveKeyboard = false }: {
+export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, aboveKeyboard = false, round = false }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
@@ -32,6 +32,8 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead
    * page doesn't shrink for the keyboard, so the sheet sits on the visible part of the screen (visualViewport) instead.
    */
   aboveKeyboard?: boolean;
+  /** GOAL-TIME (Reviewer, 25 Dec): the goal page's sheets have 18px corners on their buttons and fields. */
+  round?: boolean;
 }) {
   const backdrop = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -77,7 +79,7 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead
   }
   return createPortal(
     <div ref={backdrop} className={s.backdrop} onClick={(e) => { e.stopPropagation(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
-      <div ref={ref} className={s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
+      <div ref={ref} className={round ? `${s.sheet} ${s.round}` : s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <span className={s.handle} aria-hidden="true" />
         <h2 id={titleId} ref={heading} tabIndex={-1} className={s.title}>{title}</h2>

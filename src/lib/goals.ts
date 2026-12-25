@@ -28,7 +28,7 @@ export const ANCHORS: Array<{ id: Anchor; label: string }> = [
   { id: 'any_time', label: 'Any time' },
   { id: 'morning', label: 'Morning' },
   { id: 'after_fajr', label: 'After Fajr' },
-  { id: 'after_zuhr', label: 'After Zuhr' },
+  { id: 'after_zuhr', label: 'After Dhuhr' },
   { id: 'after_asr', label: 'After Asr' },
   { id: 'after_maghrib', label: 'After Maghrib' },
   { id: 'after_isha', label: 'After Isha' },
