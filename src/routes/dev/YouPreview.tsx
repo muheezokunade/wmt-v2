@@ -70,7 +70,7 @@ export function YouPreview() {
     : params.has('member') ? { ...SPACE, role: 'member' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-    qc.setQueryData(profileKey(USER.id), PROFILE);
+    qc.setQueryData(profileKey(USER.id), new URLSearchParams(window.location.search).get('salah') === 'lagos' ? { ...PROFILE, prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 } : PROFILE); // SALAH-ALERTS: ?salah=lagos has a city
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.

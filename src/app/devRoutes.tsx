@@ -30,6 +30,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
   { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
   { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
+  // SALAH-ALERTS: the alert on a locked phone, for Muheez (?friday).
+  { path: '/dev/salah-alert', lazy: async () => ({ Component: (await import('../routes/dev/SalahAlertPreview')).default }) },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   // The error screen (Reviewer, 12 Dec): a screen that always crashes, to see it.

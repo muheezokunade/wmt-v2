@@ -91,6 +91,8 @@ export function Component() {
   /** For a save tried again later: the method she has now, not the one she had then. */
   const methodNow = useRef(3);
   const prayerLocation = usePrayerLocation(userId);
+  const salahPreview = window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah');
+  const [salahOn, setSalahOn] = useState(true);
 
   // Each field follows its own saved value, so a refresh after one is saved never wipes what she's typing in another.
   const mine = profile.data;
@@ -410,6 +412,22 @@ export function Component() {
                         : 'Checking this device…'}
               </p>
             )}
+            {/* SALAH-ALERTS (Reviewer, #830 25 Dec 19:26): one switch for all five, kept in her own notification_settings row
+                (topic 'salah'), which only she can read. Words and pictures for Muheez first, so only in previews (?salah). */}
+            {salahPreview && (() => {
+              const where = prayerLocation.data ? locationLabel(prayerLocation.data) : profile.data?.prayer_city;
+              return (
+                <Toggle
+                  title="Salah alerts"
+                  subline={where
+                    ? `An alert at each prayer time, for ${where}. Your phone's own sound. They come on time, even in quiet hours.`
+                    : 'Add your city or location above, so the times are right.'}
+                  checked={salahOn && Boolean(where)}
+                  disabled={!where}
+                  onChange={setSalahOn}
+                />
+              );
+            })()}
             {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
             {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
             {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (

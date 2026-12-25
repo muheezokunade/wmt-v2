@@ -30,6 +30,7 @@ import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { PlaceActionsCard } from './PlaceActionsCard';
+import { SalahAlertsCard } from './SalahAlertsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
@@ -385,6 +386,8 @@ export function Component() {
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
+  const salahParam = typeof window !== 'undefined' && window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get('salah') : null;
+  const salahPreview = salahParam === 'ask' || salahParam === 'on' ? salahParam : null;
   const showPlan = () => {
     setOpen(true);
     setWholePlan(true);
@@ -866,6 +869,11 @@ export function Component() {
                 </svg>
                 {chevron(open)}
               </button>
+              {/* SALAH-ALERTS: words and pictures for Muheez first, so only in previews (?salah=ask or ?salah=on). */}
+              {open && salahPreview && (
+                <SalahAlertsCard mode={salahPreview} place={place ? (place.city || 'near you') : undefined}
+                  onLocation={() => undefined} onOff={() => undefined} />
+              )}
               {open && placeOpen && userId && (
                 <PlaceActionsCard
                   actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
