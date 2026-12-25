@@ -39,7 +39,7 @@ export function ActionRow({ action, note, onOpen, lit = false }: { action: Actio
 }
 
 export function ActionCard({
-  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, sister = false, invalid = false, focus = false, locked = false,
+  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, onSaveExcused, sister = false, invalid = false, focus = false, locked = false,
   unit = '', saved, stuckUntil, times = null, mustCounts = true,
 }: {
   action: Action;
@@ -68,7 +68,22 @@ export function ActionCard({
   times?: PrayerClock | null;
   /** The group's rule (non_negotiable_miss_is_missed_day): missing a MUST misses the day. */
   mustCounts?: boolean;
+  /** EXCUSED-ANYTIME: on a sister's own saved action in a locked month, "Skip on excused days" saves at once, from today. */
+  onSaveExcused?: (on: boolean) => Promise<void>;
 }) {
+  const [excusedSaid, setExcusedSaid] = useState<string | null>(null);
+  const [excusedBusy, setExcusedBusy] = useState(false);
+  async function saveExcused(on: boolean) {
+    if (!onSaveExcused) return;
+    setExcusedBusy(true);
+    try {
+      await onSaveExcused(on);
+      setExcusedSaid(on ? 'Saved. From today, your excused days set it aside.' : 'Saved. From today, it counts on your excused days too.');
+    } catch {
+      setExcusedSaid("That didn't save. Try again.");
+    }
+    setExcusedBusy(false);
+  }
   const [sheet, setSheet] = useState<'often' | 'when' | null>(null);
   // M-32 and a change request: More is open from the start when there's something in it, or nothing to Done.
   const [more, setMore] = useState(!onDone || Boolean(cleanTarget(action.target)) || (action.amount ?? 1) > 1 || Boolean(action.excused));
@@ -127,6 +142,14 @@ export function ActionCard({
         <div className={s.rows}>{whenRow}</div>
         {whenSaid && <p className={s.note} role="status">{whenSaid}</p>}
         {howMuch}
+        {sister && onSaveExcused && (
+          <div className={s.field}>
+            <Toggle title="Skip on excused days" subline="From today. Days before stay as they are."
+              checked={Boolean(action.excused)} disabled={excusedBusy} help={EXCUSED_HELP}
+              onChange={(excused) => { onChange({ excused }); void saveExcused(excused); }} />
+            {excusedSaid && <p className={s.note} role="status">{excusedSaid}</p>}
+          </div>
+        )}
         {onDone && <div className={s.foot}><span /><button type="button" className={s.textLink} onClick={onDone}>Done</button></div>}
         {whenSheet}
       </div>
