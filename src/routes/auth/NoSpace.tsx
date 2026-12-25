@@ -81,6 +81,8 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   // Join was refused (removed, switched off, closed…): only the first sentence, the reason and the buttons, so "Join WMT 2027"
   // isn't said above "you can't join". A dropped connection isn't a refusal.
   const refused = Boolean(failure) && failure !== 'network' && failure !== 'unknown';
+  // A refusal trying again won't change (removed, switched off, being deleted): no Join button under it (Reviewer, #830 06:12).
+  const final = failure === 'removed' || failure === 'deactivated' || failure === 'deletion_requested';
   const already = 'Already a member? Sign in with the email you used before.';
   return (
     <AuthScreen
@@ -138,7 +140,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
               Use a different account
             </button>
           </>
-        ) : open ? (
+        ) : open && !final ? (
           <button type="button" className={s.button} disabled={busy} onClick={() => void joinNow()}>
             {busy ? 'Joining…' : 'Join WMT 2027'}
           </button>
