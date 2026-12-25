@@ -174,7 +174,7 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
     expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
   });
 
-  it.each([['removed', 'You can’t rejoin this group.'], ['deactivated', 'Your membership is on hold.'], ['season_unavailable', 'Sign-ups aren’t open right now.']] as const)(
+  it.each([['removed', 'You can’t rejoin this group.'], ['deactivated', 'Your membership is on hold.'], ['deletion_requested', 'This account is being deleted'], ['season_unavailable', 'Sign-ups aren’t open right now.']] as const)(
     'a %s account keeps its own words', async (reason, words) => {
       const user = userEvent.setup();
       vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError(reason));
@@ -185,6 +185,8 @@ describe('NO-MEMBERSHIP (Reviewer, #830 25 Dec): signed in with no membership', 
       // Refused: the first sentence and the reason, and nothing above it that says to join.
       expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'There’s no active WMT membership with amina@example.test.')).toBeTruthy();
       expect(screen.queryByText(/^Already a member\?/)).toBeNull();
+      // Trying again won't change removed or switched off: no Join button under it. Closed sign-ups can change.
+      expect(buttons()).toEqual(reason === 'season_unavailable' ? ['Join WMT 2027', 'Use a different account'] : ['Use a different account']);
     });
 
   it('a dropped connection is not a refusal: what to do stays', async () => {
