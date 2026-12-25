@@ -102,7 +102,7 @@ insert into got values ('b1 sees', (select to_jsonb(count(*)) from public.buddy_
 reset role;
 select is((select v -> 'solo' from got where what = 's1 buddy'), 'true'::jsonb, 'SOLO-14: my_buddy says she''s solo');
 select is((select (v -> 'buddy') - 'pct' - 'must_left' from got where what = 's1 buddy'),
-  jsonb_build_object('user_id', pg_temp.u('22'), 'first_name', 'Bola', 'same_family', false, 'family_name', null),
+  jsonb_build_object('user_id', pg_temp.u('22'), 'first_name', 'Bola', 'same_family', false, 'family_name', null, 'day_in_family', false),
   'SOLO-15: her buddy, with no family name: a solo member sees nothing of the buddy''s family');
 select is((select v -> 'buddy' from got where what = 's1 day'), (select v -> 'buddy' from got where what = 's1 buddy'), 'SOLO-16: my_day''s buddy is my_buddy''s, one source');
 select is((select v from got where what = 's1 pairs'), '1'::jsonb, 'SOLO-17: the two members read their own pair row');
@@ -137,6 +137,6 @@ select throws_ok($$ select public.set_member_solo(pg_temp.u('900'), pg_temp.u('1
 select throws_ok($$ select public.pair_buddies(pg_temp.u('900'), pg_temp.u('13'), pg_temp.u('22')) $$, '42501', null, 'SOLO-29: only an admin pairs');
 reset role;
 select ok(not has_function_privilege('anon', 'public.my_buddy(uuid)', 'execute')
-      and not has_function_privilege('authenticated', 'private.buddy_card(uuid,uuid)', 'execute'), 'SOLO-30: nobody signed out, and nobody the inner function');
+      and not has_function_privilege('authenticated', 'private.buddy_card(uuid,uuid,boolean)', 'execute'), 'SOLO-30: nobody signed out, and nobody the inner function');
 select * from finish();
 rollback;

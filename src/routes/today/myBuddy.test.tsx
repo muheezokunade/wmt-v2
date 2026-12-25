@@ -136,6 +136,12 @@ describe('MY-BUDDY: the rules', () => {
     // 860000 on, null means no buddy, even if an old family row still marks one.
     expect(myBuddy({ family: family(true), buddy: null })).toBeNull();
   });
+
+  it('SOLO: a buddy in my own family comes without their day from my_day, which is read from the family instead', () => {
+    const inFamily = { user_id: 'b1', first_name: 'Aisha', family_name: 'Falah', same_family: true, pct: null, must_left: null, day_in_family: true };
+    expect(myBuddy({ family: family(true), buddy: inFamily })).toEqual({ userId: 'b1', firstName: 'Aisha', familyName: 'Falah family', pct: 75, mustLeft: null });
+    expect(myBuddy({ family: null, buddy: inFamily })?.pct).toBeNull();
+  });
 });
 
 describe('MY-BUDDY: You', () => {

@@ -26,7 +26,15 @@ export function fromBuddyRow(row: BuddyRow | null | undefined): Buddy | null {
 /** The primary buddy from my_day: its `buddy` (860000 on), else the family member marked buddy (before it). */
 export function myBuddy(day: Pick<MyDay, 'family' | 'buddy'> | null | undefined): Buddy | null {
   if (!day) return null;
-  if (day.buddy !== undefined) return fromBuddyRow(day.buddy);
+  if (day.buddy !== undefined) {
+    const b = fromBuddyRow(day.buddy);
+    // my_day sends a buddy in my own family without their day: it's already in `family`.
+    if (b && day.buddy?.day_in_family) {
+      const m = day.family?.members.find((x) => x.user_id === b.userId);
+      return { ...b, pct: m?.pct ?? null, mustLeft: m?.must_left ?? null };
+    }
+    return b;
+  }
   const family = day.family;
   if (!family) return null;
   const m = family.members.find((x) => x.buddy && !x.me);

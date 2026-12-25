@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(19);
+select plan(20);
 
 create function pg_temp.u(k text) returns uuid language sql immutable as $$
   select ('86200000-0000-4000-8000-' || lpad(k, 12, '0'))::uuid $$;
@@ -115,5 +115,13 @@ select lives_ok($$ insert into public.buddy_pairs (space_id, family_id, member_a
   'MORE-17: a buddy pair, a support link and an ended pair, as migration.run_steps inserts them');
 select is((select count(*) from public.buddy_pairs where family_id is null and kind = 'support')::int, 0, 'MORE-18: no support link without a family, ever');
 select ok((select convalidated from pg_constraint where conname = 'buddy_pairs_family_unless_buddy'), 'MORE-19: the rule is checked on every row already there');
+-- 7. Today: a buddy in my own family comes without their day, which my_day already has in 'family' (worked out once).
+select pg_temp.act(pg_temp.u('16'));
+insert into got values ('in family', public.my_day(pg_temp.u('900')));
+reset role;
+select ok((select (v -> 'buddy' ->> 'day_in_family')::boolean and v -> 'buddy' -> 'pct' = 'null'::jsonb
+              and exists (select 1 from jsonb_array_elements(v -> 'family' -> 'members') m where m ->> 'user_id' = pg_temp.u('17')::text and m ? 'pct')
+             from got where what = 'in family'),
+  'MORE-20: a buddy in my family: no second copy of their day in ''buddy''; it''s in ''family''');
 select * from finish();
 rollback;

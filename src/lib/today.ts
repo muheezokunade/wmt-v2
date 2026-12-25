@@ -25,7 +25,9 @@ export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_ta
 export type MissedReason = 'overdue' | 'must' | 'under';
 /** SOLO: the buddy as private.buddy_card gives it, the one source for "my buddy" (my_day and my_buddy). */
 export type BuddyRow = { user_id: string; first_name: string | null; family_name: string | null; same_family: boolean; pct: number | null;
-  must_left?: number | null };
+  must_left?: number | null;
+  /** my_day only: the buddy is in my family, so their day (pct, must_left) is in `family`, not here. */
+  day_in_family?: boolean };
 
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null;
   /** FAMILY-MUST: MUST actions still open, only when they're at 80% or more with one open (else null or absent). */

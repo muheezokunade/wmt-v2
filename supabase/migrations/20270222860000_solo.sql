@@ -67,26 +67,42 @@ $$;
 revoke all on function private.buddy_sees_day(uuid, uuid) from public, anon, authenticated;
 
 -- The one source for "my buddy" (my_day's 'buddy' and my_buddy): who, the family's name only when it's also mine, and their day.
-create function private.buddy_card(p_space uuid, p_user uuid)
-returns jsonb language sql stable security definer set search_path = ''
+-- p_family_has_day (my_day only): a buddy in my own family already has their day in my_day's 'family', so it isn't worked out
+-- twice; 'day_in_family' tells the app to read it there (the rehearsal of 25 December: 6 ms a call saved on Today).
+create function private.buddy_card(p_space uuid, p_user uuid, p_family_has_day boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
-  select jsonb_build_object(
-           'user_id', b.id, 'first_name', p.first_name,
-           'same_family', x.same, 'family_name', case when x.same then f.name end,
-           'pct', case when x.sees then (
-                    select case when count(*) = 0 then null else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
-                      from private.tasks_on(p_space, b.id, private.member_date(p_space, b.id)) t
-                      left join public.task_days d on d.task_id = t.id and d.day = private.member_date(p_space, b.id)) end,
-           'must_left', case when x.sees then private.family_must_left(p_space, b.id) end)
-    from (select private.current_buddy(p_space, p_user) as id) b
-    join public.profiles p on p.id = b.id
-    cross join lateral (select private.current_family(b.id, p_space) as theirs, private.current_family(p_user, p_space) as mine) c
-    cross join lateral (select coalesce(c.theirs is not null and c.theirs = c.mine, false) as same,
-                               exists (select 1 from public.memberships m where m.space_id = p_space and m.user_id = b.id and m.status = 'active') as sees) x
-    left join public.buddy_families f on f.id = c.theirs
-   where b.id is not null
+-- PL/pgSQL, not SQL: its plans are kept between calls on a connection, and the buddy's day is worked out only when it's needed
+-- (the rehearsal of 25 December: an SQL function here was planned again on every Today, about 4 ms).
+declare
+  v_buddy uuid := private.current_buddy(p_space, p_user);
+  v_theirs uuid;
+  v_same boolean;
+  v_day date;
+  v_pct int;
+  v_must int;
+begin
+  if v_buddy is null then return null; end if;
+  v_theirs := private.current_family(v_buddy, p_space);
+  v_same := coalesce(v_theirs is not null and v_theirs = private.current_family(p_user, p_space), false);
+  if not (v_same and p_family_has_day)
+     and exists (select 1 from public.memberships m where m.space_id = p_space and m.user_id = v_buddy and m.status = 'active') then
+    v_day := private.member_date(p_space, v_buddy);
+    select case when count(*) = 0 then null else floor(count(*) filter (where d.done) * 100.0 / count(*))::int end
+      into v_pct
+      from private.tasks_on(p_space, v_buddy, v_day) t
+      left join public.task_days d on d.task_id = t.id and d.day = v_day;
+    v_must := private.family_must_left(p_space, v_buddy);
+  end if;
+  return (select jsonb_build_object(
+            'user_id', v_buddy, 'first_name', p.first_name,
+            'same_family', v_same, 'family_name', case when v_same then (select f.name from public.buddy_families f where f.id = v_theirs) end,
+            'day_in_family', v_same and p_family_has_day,
+            'pct', v_pct, 'must_left', v_must)
+            from public.profiles p where p.id = v_buddy);
+end;
 $$;
-revoke all on function private.buddy_card(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.buddy_card(uuid, uuid, boolean) from public, anon, authenticated;
 
 create function public.my_buddy(p_space uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
@@ -109,7 +125,7 @@ select pg_temp.patch('public.my_day(uuid)'::regprocedure,
   $b$    'family', v_family,
     -- SOLO: the buddy wherever they are, and whether she's solo (860000).
     'solo', coalesce((select m.solo_since is not null from public.memberships m where m.space_id = p_space and m.user_id = v_user), false),
-    'buddy', private.buddy_card(p_space, v_user),$b$);
+    'buddy', private.buddy_card(p_space, v_user, true),$b$);
 
 -- 3. Solo: set and undone by an admin. Made solo: out of their family from tomorrow, the pair kept. Undone: waiting for a family
 --    again, the pair kept.
