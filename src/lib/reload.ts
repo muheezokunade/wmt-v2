@@ -53,10 +53,30 @@ export async function askServer(ms = ASK_FOR_MS): Promise<Answer> {
   }
 }
 
-/** Opens a page of the app afresh (this one, unless another is given), if there is something to open it from. Says whether it did. */
-export async function openAfresh(path?: string, open: (path?: string) => void = (to) => (to ? window.location.assign(to) : window.location.reload())): Promise<boolean> {
+/** Opens a page of the app afresh (this one, unless another is given), if there is something to open it from. Says whether it did.
+ *  `fresh` (SAFARI-IMPORT): a stored file is broken, so first drop the service worker and its stored copies, and only when WMT
+ *  answers: with no line, she'd lose the offline app and get nothing back. Only ever on her tap, never by itself (#690). */
+export async function openAfresh(path?: string, open: (path?: string) => void = (to) => (to ? window.location.assign(to) : window.location.reload()),
+  fresh = false, drop: () => Promise<void> = dropStoredCopies): Promise<boolean> {
+  if (fresh) {
+    if ((await askServer()) === 'none') return false;
+    await drop();
+    open(path);
+    return true;
+  }
   // The installed app opens from the phone itself, line or no line.
   if (!navigator.serviceWorker?.controller && (await askServer()) === 'none') return false;
   open(path);
   return true;
+}
+
+/** The service worker and every copy it stored. The next page comes from WMT itself; a new worker installs as on a first visit.
+ *  Kept recordings and the offline queue live in IndexedDB and localStorage, not here, so they stay. */
+export async function dropStoredCopies(): Promise<void> {
+  const give = <T>(work: Promise<T>) => Promise.race([work.catch(() => undefined), new Promise((done) => window.setTimeout(done, 4000))]);
+  await give((async () => {
+    const registrations = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+    await Promise.all(registrations.map((r) => r.unregister()));
+  })());
+  if (typeof caches !== 'undefined') await give((async () => { await Promise.all((await caches.keys()).map((name) => caches.delete(name))); })());
 }

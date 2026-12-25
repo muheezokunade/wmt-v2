@@ -7,7 +7,7 @@ import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
 import { ignoreSecondTaps } from './lib/secondTap';
 import { askTodayStart } from './lib/startRead';
-import { BOOT_FAILED_EVENT, isChunkError } from './lib/newVersion';
+import { BOOT_FAILED_EVENT, isBrokenCopy, isChunkError } from './lib/newVersion';
 import { keepMovedHere } from './lib/movedHere';
 import './styles/base.css';
 
@@ -58,5 +58,5 @@ async function boot() {
 // The launch splash and the recovery screen are index.html's: it takes them away once a screen is up.
 void boot().catch((error: unknown) => {
   console.error('WMT could not start', error);
-  window.dispatchEvent(new CustomEvent(BOOT_FAILED_EVENT, { detail: { update: isChunkError(error) } }));
+  window.dispatchEvent(new CustomEvent(BOOT_FAILED_EVENT, { detail: { update: isChunkError(error), broken: isBrokenCopy(error) } }));
 });

@@ -50,7 +50,7 @@
         const $ = (id) => document.getElementById(id);
         const KEY = 'wmt.reloadedForNewVersion', EVERY = 120000;
         const FILES = 'script[type="module"][src], link[rel="stylesheet"]';
-        let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0;
+        let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0, broken = false;
         // One of the files the page itself names, not one the app asked for later.
         const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
         // The app's "Skip to content" link comes before any page and isn't one.
@@ -138,13 +138,20 @@
           };
           if (kind === 'update' && wait() < Infinity) again = setTimeout(later, Math.max(wait() + 1000, 10000));
         };
+        // SAFARI-IMPORT: a stored file is broken (lib/newVersion.ts isBrokenCopy). The worker would hand back the same copy, so
+        // her tap drops it and its stored copies first, and only when WMT itself answered (lib/reload.ts dropStoredCopies).
+        const dropCopies = () => Promise.race([Promise.all([
+          navigator.serviceWorker?.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))),
+          typeof caches === 'undefined' ? null : caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n)))),
+        ]).catch(() => {}), new Promise((done) => setTimeout(done, 4000))]);
         // Her own tap: a reload whenever the last one was, as long as WMT answers. Otherwise this stays, and says so.
         const tryAgain = async (button) => {
           button.disabled = true;
           button.textContent = 'Trying…';
           await ask();
           if (up) return;
-          if (answered()) { location.reload(); return; }
+          if (broken && answer !== 'none') { await dropCopies(); location.reload(); return; }
+          if (!broken && answered()) { location.reload(); return; }
           button.textContent = 'Try again';
           button.disabled = false;
           said = true;
@@ -161,7 +168,7 @@
           // A crash after the first screen that took everything down with it.
           else if (up && target === window) setTimeout(() => { if (!began()) { up = false; failed = 'crash'; explain(); } });
         }, true);
-        addEventListener('wmt:boot-failed', ({ detail }) => fail(detail.update ? 'update' : 'crash'));
+        addEventListener('wmt:boot-failed', ({ detail }) => { broken = Boolean(detail.broken); fail(detail.update ? 'update' : 'crash'); });
         addEventListener('online', async () => { if (failed && !(await reload()) && !up) explain(); });
         addEventListener('offline', () => { if (failed) explain(); });
         document.addEventListener('click', ({ target }) => { if (target === $('wmt-boot-again')) tryAgain(target); });

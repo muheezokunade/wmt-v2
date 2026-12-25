@@ -61,6 +61,31 @@ describe('NO-SELF-RELOAD', () => {
     expect(server).not.toHaveBeenCalled();
   });
 
+  it('SAFARI-IMPORT: a broken stored copy: Try again drops the stored copies, then opens, only when WMT answers', async () => {
+    const open = vi.fn();
+    const drop = vi.fn(async () => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<script type="module" src="/x.js">')));
+    expect(await openAfresh(undefined, open, true, drop)).toBe(true);
+    expect(drop).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+    expect(drop.mock.invocationCallOrder[0]!).toBeLessThan(open.mock.invocationCallOrder[0]!);
+  });
+
+  it('SAFARI-IMPORT: with no answer from WMT, nothing is dropped: she keeps the offline app', async () => {
+    const open = vi.fn();
+    const drop = vi.fn(async () => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    expect(await openAfresh(undefined, open, true, drop)).toBe(false);
+    expect(drop).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('SAFARI-IMPORT: index.html’s own Try again drops the copies too, only after WMT answered', () => {
+    const html = readFileSync('index.html', 'utf8');
+    expect(html).toContain("if (broken && answer !== 'none') { await dropCopies(); location.reload(); return; }");
+    expect(html).toContain('broken = Boolean(detail.broken)');
+  });
+
   it('a new version only shows the bar', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
