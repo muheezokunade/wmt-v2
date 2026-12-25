@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { canTick as tickable, hasMember, showDone, signIn, watch } from './support';
+import { answerSheet, canTick as tickable, hasMember, showDone, signIn, watch } from './support';
 import { installReaderSamples } from './local/reader';
 
 // G-15 and G-16 acceptance on a PR preview, signed in as the staging e2e member (not /dev).
@@ -43,7 +43,7 @@ async function untickReading(page: Page): Promise<boolean> {
   if (!(await tickable(page, action))) return false;
   if ((await action.getAttribute('aria-checked')) === 'true') {
     await action.click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Yes, uncheck it' }).click();
+    await answerSheet(page, 'Yes, uncheck it');
     await expect(action).toHaveAttribute('aria-checked', 'false');
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
   }

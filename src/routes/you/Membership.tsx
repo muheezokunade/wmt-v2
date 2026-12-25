@@ -297,7 +297,7 @@ export function Component() {
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={`${s.body} ${own.page}`}>
-        <div className={s.heroBleed}>
+        <div className={`${s.heroBleed} ${exempt || free ? '' : own.price}`}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
@@ -414,6 +414,7 @@ export function Component() {
                       <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
                       <span className={own.amount}>{naira(p.amount_kobo)}</span>
                       <span className={own.open}>Receipt</span>
+                      {p.status === 'reversed' && <span className={own.twice}>Refunded</span>}
                       {m.twice?.includes(p.id) && <span className={own.twice}>Paid twice. An admin will refund this one.</span>}
                     </summary>
                     <dl>

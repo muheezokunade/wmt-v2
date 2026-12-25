@@ -74,6 +74,8 @@ export function Component() {
               {totals.length > 0 && (
                 <section aria-labelledby="by-month">
                   <h2 id="by-month" className={s.h2}>By month</h2>
+                  {/* At very large text the four columns are wider than a phone: they scroll in here, not the page. */}
+                  <div className={s.totalsBox} role="group" aria-labelledby="by-month" tabIndex={0}>
                   <table className={s.totals}>
                     <thead><tr><th scope="col">Month</th><th scope="col">XP</th><th scope="col">Coins earned</th><th scope="col">Coins spent</th></tr></thead>
                     <tbody>
@@ -87,6 +89,7 @@ export function Component() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </section>
               )}
 

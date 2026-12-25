@@ -7,9 +7,10 @@ import { LoadError, Button, FieldHelp, GoalRing, Hero, ScreenSkeleton, SubHeader
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthName } from '../../lib/goals';
+import { monthName, withCommas } from '../../lib/goals';
 import { useMustRule } from '../../lib/today';
-import { tooFewDays, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { lateFirstMonth, useMyFirstDay, tooFewDays, count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { isoDate } from '../../lib/goals';
 import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
@@ -33,7 +34,8 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
   const recap = useMonthRecap(space.id, userId, asked);
-  const r = recap.data;
+  const firstDay = useMyFirstDay(space.id, userId ?? undefined);
+  const r = firstDay.isLoading ? undefined : recap.data;
   const [worked, setWorked] = useState('');
   const [fellShort, setFellShort] = useState('');
   const [change, setChange] = useState('');
@@ -85,7 +87,9 @@ export function Component() {
 
   const noDays = r?.days_counted === 0;
   // TEN-DAYS: a perfect first day isn't "0 of 3 goals hit" and three goals "Missed".
-  const early = Boolean(r?.ready && r.days_counted > 0 && tooFewDays(r));
+  const early = Boolean(r?.ready && r.days_counted > 0 && tooFewDays(r))
+    // FIRST-MONTH: nor in the month they joined after the 25th of. Its targets were for the whole month.
+    || Boolean(r && firstDay.isSuccess && lateFirstMonth(month, firstDay.data, isoDate(new Date())));
   const hit = r?.goals.filter((g) => g.hit).length ?? 0;
   if (asked && asked !== param) return <Navigate to={`/goals/review/${asked}`} replace />;
   if (!asked) {
@@ -132,7 +136,7 @@ export function Component() {
                       {g.title}{(g.hit || !early) && <> <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span></>}
                     </span>
                     <span className={s.goalSub}>
-                      {g.progress} of {g.target} {g.unit}
+                      {withCommas(g.progress)} of {withCommas(g.target)} {g.unit}
                     </span>
                   </span>
                 </div>
@@ -179,7 +183,7 @@ export function Component() {
                 variant="secondary"
                 onClick={() =>
                   share(async () => monthCard(month,
-                    { onTrack: r.days_on_track, counted: r.days_counted, perfect: r.perfect_days, hit, goals: r.goals.length },
+                    { onTrack: r.days_on_track, counted: r.days_counted, perfect: r.perfect_days, hit, goals: early ? 0 : r.goals.length },
                     await myDays(space.id, userId, month, lastOfMonth(month))))
                 }
               >

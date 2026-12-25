@@ -48,7 +48,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         // The Opus encoder (~180 KB compressed) loads only when someone records, never at install.
-        globIgnores: ['assets/404.html', 'splash/**', 'img/website/**', '**/*.map', '**/encoderWorker*'],
+        globIgnores: ['assets/404.html', 'og-image.png', 'splash/**', 'img/website/**', '**/*.map', '**/encoderWorker*'],
         navigateFallback: '/index.html',
         // A link to a real file (the .ics calendar invite, a PDF) must reach the file, not the app page.
         navigateFallbackDenylist: [/\/[^/?]+\.[a-z0-9]+$/i],

@@ -87,7 +87,8 @@ const states = [
   ['Payments, with the nightly check', '/admin/payments', async (page) => { await expect(page.getByText(/3 to look at\.|^To sort out/)).toBeVisible(); }],
   ['Payments, a member open with refund and mark paid', '/admin/payments', async (page) => { await press(page, /Halimah/); await unfold(page, 'Mark membership paid'); await unfold(page, 'Refund payment'); }],
   ['Payments, early-exit fee', '/admin/payments', async (page) => { await press(page, /Yusuf/); await unfold(page, 'Record fee collected'); await unfold(page, 'Waive fee'); }],
-  ['Payments, as an admin', '/admin/payments', (page) => press(page, /Halimah/), 'admin'],
+  // OWNER-ONLY (800000): payments are the owner's; an admin is told so. The page as it opens, so main's picture is taken the same way.
+  ['Payments, as an admin', '/admin/payments', async (page) => { await page.waitForTimeout(500); }, 'admin'],
   ['Payments, no match', '/admin/payments', (page) => page.getByLabel('Find a member', { exact: true }).fill('zzz')],
   ['Payments, CSV downloaded', '/admin/payments', async (page) => {
     const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Download CSV')]);

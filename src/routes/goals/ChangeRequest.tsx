@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthStart, useGoals, type Action } from '../../lib/goals';
+import { amountOk, monthStart, useGoals, type Action } from '../../lib/goals';
 import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
@@ -37,7 +37,7 @@ function RequestCard({ r, busy, onCancel }: { r: MyActionRequest; busy: boolean;
     <section className={s.card} aria-label={`${r.kind === 'delete' ? 'Delete' : 'Change'} request: ${STATUS_WORD[r.status]}`}>
       <p className={`${s.tag} ${tone}`}>{STATUS_WORD[r.status].toUpperCase()}</p>
       {r.kind === 'delete' ? (
-        <p className={s.cardText}>Delete “{r.before.title}”</p>
+        <p className={`${s.cardText} ${c.name}`}>Delete “{r.before.title}”</p>
       ) : (
         r.after && <BeforeAfter caption="Your change" rows={changes(r.before, r.after)} />
       )}
@@ -76,6 +76,7 @@ export function Component() {
   const [draft, setDraft] = useState<Action | null>(null);
   const [reason, setReason] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoBox, setPhotoBox] = useState(0); // a new box, so the same photo can be chosen again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function Component() {
   const after = shapeOf(edited);
   const diff = changes(before, after);
   const reasonOk = reason.trim().length >= MIN_REASON;
-  const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2;
+  const ready = !waiting && reasonOk && (kind === 'delete' || diff.length > 0) && after.title.length >= 2 && (kind === 'delete' || amountOk(after));
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: myActionRequestsKey(space.id) });
@@ -112,6 +113,7 @@ export function Component() {
       setNotice('Sent. An admin will look at it, and you’ll see the answer here.');
       setReason('');
       setPhoto(null);
+      setPhotoBox((n) => n + 1);
       setDraft(null);
     } catch (err) {
       setError(changeMessage(err));
@@ -141,7 +143,7 @@ export function Component() {
         <p className={s.help}>
           Goals change in the month-end window. Outside it, ask here: an admin approves or doesn&apos;t, and an approved change starts the next day.
         </p>
-        <h2 className={s.h2}>{action.title}</h2>
+        <h2 className={`${s.h2} ${c.name}`}>{action.title}</h2>
         <dl className={c.summary}>
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
@@ -173,7 +175,7 @@ export function Component() {
                 )}
               </>
             ) : (
-              <p className={s.help}>“{action.title}” stops from the day after it&apos;s approved. Your past days stay as they are.</p>
+              <p className={`${s.help} ${c.name}`}>“{action.title}” stops from the day after it&apos;s approved. Your past days stay as they are.</p>
             )}
 
             <label className={s.h2} htmlFor="change-reason" style={{ display: 'block' }}>Why?</label>
@@ -183,11 +185,18 @@ export function Component() {
               At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
             </p>
 
-            <label className={s.h2} htmlFor="change-photo" style={{ display: 'block' }}>
-              Photo <span className={g.optional}>(optional)</span>
-            </label>
-            <input id="change-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-              aria-describedby="change-photo-help" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+            {/* As on Ask for a pause: the whole button opens the picker, and the photo they chose is named. */}
+            <h2 className={s.h2}>Photo <span className={g.optional}>(optional)</span></h2>
+            <div className={s.fileRow}>
+              <label className={s.fileButton}>
+                {photo ? 'Change the photo' : 'Add a photo'}
+                <input key={photoBox} className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+                  aria-label={photo ? 'Change the photo' : 'Add a photo (optional)'} aria-describedby="change-photo-help" disabled={busy}
+                  onChange={(e) => { const file = e.target.files?.[0]; if (file) setPhoto(file); }} />
+              </label>
+              {photo && <span role="status">{photo.name}</span>}
+              {photo && <button type="button" className={s.link} disabled={busy} onClick={() => { setPhoto(null); setPhotoBox((n) => n + 1); }}>Remove</button>}
+            </div>
             <p id="change-photo-help" className={s.help}>A letter or a rota, if it helps. Only admins see it.</p>
 
             <p className={s.notice}>{CHANGE_PENDING_LINE}</p>

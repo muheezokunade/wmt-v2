@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, Toggle } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
@@ -59,7 +60,9 @@ export function Component() {
           <>
             <div className={s.sectionHead}><h2>Orders to do</h2><span className={s.badge}>{live.length}</span></div>
             {live.length === 0 && <p className={s.empty}>Nothing to pack or send.</p>}
-            {live.map((o) => <OrderCard key={o.id} order={o} collect={isCollected(o, data.delivery)} onMove={async (to) => { await api.moveOrder(o.id, to, ''); await refresh(); }} />)}
+            <StillTaps of={live.map((o) => o.id + o.status).join()}>
+              {live.map((o) => <OrderCard key={o.id} order={o} collect={isCollected(o, data.delivery)} onMove={async (to) => { await api.moveOrder(o.id, to, ''); await refresh(); }} />)}
+            </StillTaps>
 
             <div className={s.sectionHead}><h2>For Educate an Orphan</h2></div>
             <dl className={m.stats}>

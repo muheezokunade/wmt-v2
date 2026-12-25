@@ -25,6 +25,7 @@ import {
 } from "../../lib/adminMembers";
 import {
   familyMessage,
+  familyName,
   familyTitle,
   initials,
   pairsEnded,
@@ -37,6 +38,7 @@ import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import { ROLE_WORD } from "../../lib/memberRole";
 import { MemberRole } from "./MemberRole";
 import { MemberPosts } from "./MemberPosts";
+import { MemberWhatsapp } from "./MemberWhatsapp";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -53,8 +55,8 @@ type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired";
 // lists its members without a buddy first, with Brother/Sister; families in name order.
 const unpaired = isUnpaired;
 function byFamily(a: AdminMember, b: AdminMember): number {
-  const fa = a.family_name ?? "\uffff";
-  const fb = b.family_name ?? "\uffff";
+  const fa = a.family_name ? familyName(a.family_name) : "\uffff";
+  const fb = b.family_name ? familyName(b.family_name) : "\uffff";
   return fa.localeCompare(fb) || Number(unpaired(b)) - Number(unpaired(a)) || (a.gender ?? "~").localeCompare(b.gender ?? "~")
     || (a.first_name ?? "").localeCompare(b.first_name ?? "");
 }
@@ -71,10 +73,10 @@ export function Component() {
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
   const me = useAuth().user?.id;
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
-  // N-119: /admin/members?member=… (from Problems) opens that member.
+  // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
   const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : "all"));
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the member opens below the list: bring it into view.
@@ -137,7 +139,8 @@ export function Component() {
       return false;
     return (
       !q ||
-      [m.first_name, m.email, m.family_name].some((v) =>
+      // OWNER-ONLY: an admin searches by name or family, never by an email, even typed in full.
+      [m.first_name, space.role === "owner" ? m.email : null, m.family_name, m.family_name && familyTitle(m.family_name)].some((v) =>
         v?.toLowerCase().includes(q),
       )
     );
@@ -168,7 +171,7 @@ export function Component() {
           className={s.input}
           type="search"
           aria-label="Search members"
-          placeholder="Name, email or family"
+          placeholder={space.role === "owner" ? "Name, email or family" : "Name or family"}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -226,8 +229,8 @@ export function Component() {
                     </span>
                   </span>
                 </span>
-                <span className={s.itemLine} title={m.family_name ?? undefined}>
-                  {m.family_name ?? "No family"}
+                <span className={s.itemLine} title={m.family_name ? familyName(m.family_name) : undefined}>
+                  {m.family_name ? familyName(m.family_name) : "No family"}
                 </span>
                 <span className={s.memberPct}>
                   {m.avg7 === null ? "—" : `${m.avg7}%`}
@@ -251,7 +254,8 @@ export function Component() {
                 everyone={all}
                 spaceId={space.id}
                 me={current.user_id === me}
-                mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
+                mayDeactivate={space.role === "owner" && current.user_id !== me && current.role !== "owner"}
+                owner={space.role === "owner"}
                 canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
@@ -344,6 +348,7 @@ function MemberDetail({
   spaceId,
   me,
   mayDeactivate,
+  owner,
   canSetRole,
   families,
   onChanged,
@@ -353,8 +358,10 @@ function MemberDetail({
   spaceId: string;
   /** HIDE-ALL: nobody hides everything of their own. */
   me: boolean;
-  /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
+  /** DEACTIVATE, OWNER-ONLY: the owner's to do, never to themselves. */
   mayDeactivate: boolean;
+  /** OWNER-ONLY: the owner sees every email and number; an admin shows one number at a time. */
+  owner: boolean;
   canSetRole: boolean;
   families: Families;
   onChanged: () => Promise<void>;
@@ -366,6 +373,7 @@ function MemberDetail({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const family = families.find((f) => f.id === m.family_id);
+  const to = families.find((f) => f.id === moveTo);
   const buddyOf = new Map(everyone.map((x) => [x.user_id, x.buddy_name ?? (x.buddy_id ? "someone" : null)]));
   const buddyOptions = (family?.members ?? [])
     .filter(
@@ -453,6 +461,7 @@ function MemberDetail({
         <dt>Membership</dt>
         <dd>{membershipLabel(m).long}</dd>
       </dl>
+      {!me && <MemberWhatsapp spaceId={spaceId} userId={m.user_id} name={m.first_name ?? "This member"} owner={owner} />}
 
       {active && (
         <>
@@ -493,7 +502,7 @@ function MemberDetail({
                   value={f.id}
                   disabled={f.members.length >= 10}
                 >
-                  {f.name} ({f.members.length} of 10)
+                  {familyName(f.name)} ({f.members.length} of 10)
                 </option>
               ))}
           </select>
@@ -519,7 +528,7 @@ function MemberDetail({
                     setMoveTo("");
                     setReason("");
                   },
-                  `Moving to ${families.find((f) => f.id === moveTo)?.name ?? "the new family"} from tomorrow.`,
+                  `Moving to ${to ? familyName(to.name) : "the new family"} from tomorrow.`,
                 )
               }
             >

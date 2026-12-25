@@ -6,6 +6,7 @@ import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
 import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
+import { forgetMovedHere } from '../movedHere';
 
 /**
  * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
@@ -19,7 +20,7 @@ export type AuthUser = { id: string; email: string | null };
  * - 'wait': this address asked for a code moments ago; `retryAfter` says how many seconds are left.
  * - 'email-capacity': the project's sign-in email allowance is used up for now (F-06: Supabase Auth's
  *   hourly budget). Google still works.
- * - 'email-refused': the mail service took no more email (Resend Free's 100 a day), so no code was sent. Google works.
+ * - 'email-refused': the mail service took no more email (the free plan's daily allowance: 300 on Brevo), so no code was sent. Google works.
  * - 'rate-limited': too many requests from this connection.
  * - 'captcha': the Turnstile check (F-11) failed or couldn't load, so no code was asked for.
  */
@@ -142,6 +143,18 @@ export async function signInWithGoogleIdToken(token: string, nonce: string): Pro
 export const LEAVE_MS = 5000;
 
 /**
+ * Whether the sign-out under way was chosen. A session that ran out brings the person back to their page; someone who
+ * chose to leave may be handing the phone over, so the next to sign in starts on Today. True until the sign-in page opens.
+ */
+let chosen = false;
+export const leftByChoice = () => chosen;
+/** TEN-MINUTES: a voice note kept on this phone (lib/keptNote) goes with whoever recorded it. */
+function forgetVoiceNotes(): void {
+  try { indexedDB.deleteDatabase('wmt-voice'); } catch { /* nothing is kept here */ }
+}
+export const leavingDone = () => { chosen = false; };
+
+/**
  * Ends the sign-in on this device only (Muheez, 17 Dec: "like Instagram"); other devices stay signed in. If Supabase
  * can't be reached it still ends here: the session is removed, though its record at Supabase stays.
  * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
@@ -158,7 +171,11 @@ export async function signOut(): Promise<void> {
   const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
   try {
     await stopPushHere();
+    chosen = true;
     await supabase().auth.signOut({ scope: 'local' });
+  } catch (error) {
+    chosen = false;
+    throw error;
   } finally {
     window.clearTimeout(enough);
     doneLeaving();
@@ -166,6 +183,7 @@ export async function signOut(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  forgetVoiceNotes();
   setStaySignedIn(true);
 }
 
@@ -181,8 +199,10 @@ export async function signOutEverywhere(): Promise<void> {
   if (leaving) await sendBeforeLeaving(leaving);
   try {
     const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
+    chosen = true;
     const { error } = await supabase().auth.signOut({ scope: 'global' });
     if (error) {
+      chosen = false;
       // If the connection has gone this fails too. Then each device saves itself again when it next opens (keepPushHere).
       await putPushBack();
       throw toSignInError(error);
@@ -192,6 +212,7 @@ export async function signOutEverywhere(): Promise<void> {
   }
   if (leaving && shared) clearDraft(leaving);
   if (leaving) forgetGoalDrafts(leaving);
+  forgetVoiceNotes();
   setStaySignedIn(true);
 }
 
@@ -230,6 +251,7 @@ export function watchUser(callback: (now: SessionNow) => void): () => void {
   }, SLOW_MS);
   const { data } = supabase().auth.onAuthStateChange((_event, session) => {
     window.clearTimeout(slow);
+    if (session) forgetMovedHere();
     callback(toAuthUser(session) ?? (isSignInSaved() ? 'reconnecting' : null));
   });
   return () => {

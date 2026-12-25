@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
+import { SignInError, googleClientId, leavingDone, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
@@ -14,6 +14,7 @@ import { CODE_LENGTH, EMAIL_REFUSED, JOIN_URL, emailResting, holdResendUntil, pe
 import s from './AuthScreen.module.css';
 import { reportError } from '../../lib/monitoring';
 import { WatchHow } from '../../components/HowTo';
+import { movedHere } from '../../lib/movedHere';
 
 /** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
@@ -23,6 +24,7 @@ export function Component() {
   // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
   useEffect(() => clearJoinEmail(), []);
+  useEffect(() => leavingDone(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [failed, setError] = useState<string | null>(null);
   // EMAIL-LIMIT: the mail service refused this address a moment ago. Its button rests; Google is the way in.
@@ -31,6 +33,8 @@ export function Component() {
   // M-68: say it's an invite, and whether the link works, before she signs in.
   const [inviteCode] = useState(nextInvite);
   const [sentHere] = useState(() => peekNext('') !== '');
+  // MOVED-HERE: sent on from an old address on the main address.
+  const [moved] = useState(movedHere);
   const invite = useQuery({
     queryKey: ['invite-status', inviteCode],
     enabled: Boolean(inviteCode),
@@ -159,6 +163,8 @@ export function Component() {
           ? `Sign in to join ${invite?.status === 'ok' ? invite.name : 'your group'}. New here? Signing in makes your account.`
           : joining
           ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
+          : moved
+          ? `WMT has moved here. Use the same email as before. There’s no password now: use Google, or get your ${CODE_LENGTH}‑digit code by email.`
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={

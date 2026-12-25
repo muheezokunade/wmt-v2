@@ -13,7 +13,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 23 December 2026."
+      meta="Last updated 25 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -56,11 +56,19 @@ export function Component() {
       <h2>Who can see what</h2>
       <div className={s.callout}>
         <p>
-          <strong>Your family sees your day.</strong> The members of your family of ten can see your goals, your daily
-          tasks and whether each is done, your MUST actions, your day percentage, your streak and your status. You agree to
-          this on its own screen in your first 10 days, and there is no setting to turn it off. When you leave a family, that family
-          loses access from the next day.
-          Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
+          <strong>Your family sees how your day is going.</strong> The members of your family of ten can see your percentage,
+          how many MUST actions you have left once you&apos;re at 80% or more (never which), if you&apos;re paused, and if you
+          haven&apos;t ticked for a couple of days. They can&apos;t see your goals or your actions. You agree to this on its own screen
+          in your first 10 days, and there is no setting to turn it off. When you leave a family, that family loses access from
+          the next day.
+        </p>
+        <p>
+          Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
+          or pause, and your actions on a day you missed. No other member can.
+        </p>
+        <p>
+          Your payments, your email address and your WhatsApp number are for your group&apos;s owner. Admins see only whether
+          your membership is active, in its free days, unpaid or paused, never amounts or dates.
         </p>
       </div>
       <ul>
@@ -85,11 +93,14 @@ export function Component() {
           or a mentor only if you choose to share an entry.
         </li>
         <li>
-          Authorised WMT administrators can see accountability and membership records where they need to run the community,
-          confirm missed-day items or payments, or support you. Every admin action that changes your records is written to an
-          audit log.
+          Your group&apos;s owner and admins can see accountability records where they need to run the community, confirm
+          missed-day items or support you. Payments and what you pay are your group&apos;s owner&apos;s alone. Every admin action
+          that changes your records is written to a log that the owner can read.
         </li>
-        <li>Your WhatsApp number is visible only to you and authorised administrators who need it to support you.</li>
+        <li>
+          Your WhatsApp number is visible only to you and your group&apos;s owner. An admin can see it one member at a time, when
+          they need to reach you, and each time is recorded for the owner.
+        </li>
       </ul>
 
       <h2>Service providers</h2>
@@ -97,7 +108,7 @@ export function Component() {
       <ul>
         <li>Supabase: database and sign-in (data stored in London, UK).</li>
         <li>Cloudflare: hosting the app, storing files such as voice notes and proofs (Western Europe), and running background jobs.</li>
-        <li>Resend: sending sign-in codes and service emails.</li>
+        <li>Brevo: sending sign-in codes and service emails.</li>
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>

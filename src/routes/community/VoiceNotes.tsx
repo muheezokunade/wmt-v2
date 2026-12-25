@@ -21,7 +21,7 @@ function Player({ note, label }: { note: SpaceVoiceNote; label: string }) {
   const link = useFileLink(asked ? note.id : null);
   return (
     <>
-      <VoiceNotePlayer wide src={link.data ?? null} label={label} seconds={note.seconds} autoPlay busy={link.isFetching && !link.data}
+      <VoiceNotePlayer wide src={link.data ?? null} label={label} seconds={note.seconds} autoPlay onExpired={() => void link.refetch()} busy={link.isFetching && !link.data}
         onNeed={() => (link.isError ? void link.refetch() : setAsked(true))} />
       {link.isError && !link.isFetching && <p className={s.error} role="alert">We couldn&apos;t load this voice note. Check your connection and try again.</p>}
     </>

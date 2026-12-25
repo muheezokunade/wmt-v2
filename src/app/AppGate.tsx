@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { finishingLater, useOnboarding } from '../lib/onboarding';
+import { finishedJustNow, finishingLater, useOnboarding } from '../lib/onboardingState';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { retrySlowReads } from '../lib/slowReads';
 import { useTodayStart } from '../lib/todayStart';
@@ -89,7 +89,7 @@ export function AppGate() {
   }
 
   const inWelcome = location.pathname.startsWith('/welcome');
-  const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at;
+  const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at && !finishedJustNow(space.id, userId);
   if (unfinished && !inWelcome && !location.pathname.startsWith('/goals/new') && !finishingLater(space.id)) {
     return <Navigate to={`/welcome/${onboarding.data?.step ?? 1}`} replace />;
   }

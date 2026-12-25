@@ -116,6 +116,8 @@ function RegisterForm({ event, register, going, onDone }: {
       <div className={e.pair}>{field('firstName')}{field('phone')}</div>
       {field('email')}
       {error && <p className={e.notice} role="alert">{error}</p>}
+      {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
+      <div className={e.robot} data-turnstile-anchor="" />
       <button type="submit" className={s.button} disabled={busy}>{busy ? 'Registering…' : 'Register free'}</button>
       <p className={e.small}>No sign-up or payment. You get the Meet link as soon as you register.</p>
     </form>

@@ -254,7 +254,7 @@ AGREED.push(
       ...['certificates', 'comeback', 'donations', 'goals-archive', 'goals-new', 'goals-review', 'goals-year', 'grace', 'grow', 'learn',
         'missed-note', 'money', 'money-budget', 'money-goals', 'money-plan', 'pause', 'quran-check', 'quran-index', 'quran-revision',
         'close', 'community', 'community-new', 'family', 'family-view', 'seasons-view', 'goals', 'goals-plan', 'goal-edit', 'delete',
-        'membership', 'notifications', 'week', 'welcome-5'].map((page) => `1440 member-${page}`),
+        'membership', 'notifications', 'welcome-5'].map((page) => `1440 member-${page}`),
       // Community, family and seasons on a tablet: one 680px column under a full-width sky (approved boards, 22 Dec).
       '820 member-community', '820 member-community-new', '820 member-family', '820 member-family-view', '820 member-seasons-view',
       // One word, MUST (#807), on Close your day at 820.
@@ -267,8 +267,8 @@ AGREED.push(
       '390 member-notifications', '820 member-notifications',
       // M-49: Delete my account to its approved board (#811).
       '390 member-delete', '820 member-delete',
-      // The weekly story's first card and an empty week (UX-TODAY part 2), and MUST on the welcome's step 5 (#807).
-      '390 member-week', '820 member-week', '390 member-welcome-5', '820 member-welcome-5',
+      // MUST on the welcome's step 5 (#807). Your week is off this list: main has it now, so it matches main (run 51461972737).
+      '390 member-welcome-5', '820 member-welcome-5',
       // Today (DAY-ONE, MUST, the family's MUST, the left menu), You as Muheez approved it (YOU-LOOK, 22 Dec) and Settings (FAMILY-MUST #770, the
       // free name), at every width.
       ...[390, 820, 1440].flatMap((width) => ['today', 'you', 'settings'].map((page) => `${width} member-${page}`)),
@@ -276,6 +276,54 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // c5-friday (#859, Friday 25 Dec): only what differs from main today, each agreed by Muheez (Reviewer, #830 01:48), pictures on #830.
+    pr: 859,
+    admin: [390, 820, 1440].flatMap((width) => [
+      // OWNER-ONLY: an admin's Payments page says only the owner sees payments; the owner's open member shows "Show WhatsApp number".
+      'Payments, as an admin', 'Members, one open', 'Members, long name open',
+      // "Family Falah" reads "Falah family" (423fc36a).
+      'Families',
+      // Why the day was missed, "See what happened", and clearing only some (650000, 660000).
+      'Missed days, to confirm', 'Missed days, note playing', 'Missed days, overdue', 'Missed days, all', 'Missed days, donations',
+    ].map((name) => `${width} ${name}`)).concat([
+      // "Falah family" in the laptop list; OWNER-ONLY: an admin's menu has no Payments and no Free days.
+      '1440 Members', '1440 Extensions, as an admin',
+    ]), // states/admin.mjs
+    pages: [
+      // The family sentence (c8-family-words): settings and welcome step 5.
+      ...[390, 820, 1440].flatMap((width) => ['settings', 'welcome-5'].map((page) => `${width} member-${page}`)),
+      // "See what happened" on Today and on a missed day's item (650000, 660000), and TODAY-BACK: Today as before #789 (Muheez's
+      // choice), pictures on #830.
+      ...[390, 820, 1440].flatMap((width) => ['today', 'missed-note'].map((page) => `${width} member-${page}`)),
+      // Big numbers: the line under the number on New goal (690000).
+      ...[390, 820, 1440].map((width) => `${width} member-goals-new`),
+      // c1-welcome-keeps: the welcome steps' buttons.
+      '390 member-welcome-1', '390 member-welcome-2', '390 member-welcome-3',
+      ...[390, 820, 1440].flatMap((width) => ['welcome-4', 'welcome-6'].map((page) => `${width} member-${page}`)),
+      // The 10-minute recorder keeps room for the waveform.
+      '1440 member-community-new',
+      // c4-no-membership: "There's no active WMT membership with …", and only "Use a different account" after a refusal that won't
+      // change (Muheez's yes, #830 06:12). The sign-in page differs only for someone sent on from an old address (c4-moved-here).
+      'auth-no-space',
+    ], // check.mjs
+    states: [
+      // "See what happened" on the missed day's item, and New goal's failure words.
+      'offline and errors: bail-out refused', 'offline and errors: goal not saved',
+      // The 10-minute recorder (TEN-MINUTES: room for Stop, a smaller timer, "Send opens at 2:00. Recording stops at 10:00."; Claude 4,
+      // #830 02:07), and the donation proof on the item page with "See what happened". The other four voice states are the same
+      // as main again since c4-record-always (Reviewer, #830 03:26).
+      'voice: recording', 'voice: microphone blocked', 'photo: donation proof chosen',
+      // TODAY-BACK: Today as before #789 (Muheez's choice), pictures on #830. With long text it is taller than main's (2111 against
+      // 1285 at 390), the whole page there (Reviewer, #830 07:43).
+      'long text: Today',
+      // c5-tab-bar-laptop: on a laptop the bar above the tab bar stays at the bottom. The sample pages draw the phone's tab bar at
+      // every width, and on main the comment bar measured it and stood 49 px up; members' laptop menu is on the left (#830 03:06).
+      ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
+        'photo that can’t open'].map((state) => `1440 photo: ${state}`),
+    ], // states/run.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

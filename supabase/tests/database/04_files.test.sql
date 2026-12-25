@@ -84,8 +84,8 @@ select throws_ok(
   $$ select pg_temp.worker_upload('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'audio/webm', 20000000, 10::smallint) $$,
   '23514', null, 'files over 10 MB are refused');
 select throws_ok(
-  $$ select pg_temp.worker_upload('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'audio/webm', 1000, 301::smallint) $$,
-  '23514', null, 'voice notes over 5 minutes are refused');
+  $$ select pg_temp.worker_upload('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'audio/webm', 1000, 601::smallint) $$,
+  '23514', null, 'voice notes over 10 minutes are refused (TEN-MINUTES, 780000)');
 select throws_ok(
   $$ select pg_temp.worker_upload('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'text/html', 1000, 10::smallint) $$,
   '23514', null, 'only audio, images and PDF are accepted');

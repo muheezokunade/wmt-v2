@@ -414,16 +414,16 @@ gp() {
     ok "F18-P lock: the same manual payment recorded twice at once: one payment, one month added (to 01 May)"
   else not_ok "F18-P lock: manual payment twice at once: $(run -c "select count(*) from public.payments where reference='f18-cash-$r'") payments, $(sub_state)"; fi
 
-  # p-e. Two admins ask for the same refund at once.
+  # p-e. The owner asks for the same refund twice at once, from two devices (OWNER-ONLY, 800000: refunds are the owner's).
   pay_space
   local pid; pid=$(run -c "select id from public.payments where reference='f18-$r-march'")
-  two_at_once pe "public.reserve_admin_refund('$sp', '$pid', '$D', 'F18 synthetic one')" system "public.reserve_admin_refund('$sp', '$pid', '$O', 'F18 synthetic two')" system '2027-03-10 10:00+00'
+  two_at_once pe "public.reserve_admin_refund('$sp', '$pid', '$O', 'F18 synthetic one')" system "public.reserve_admin_refund('$sp', '$pid', '$O', 'F18 synthetic two')" system '2027-03-10 10:00+00'
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(run -c "select count(*) from public.refunds where payment_id='$pid'")" = 1 ] \
      && [ "$(run -c "select count(*) from public.audit_log where target_id='$pid' and action='payment.refund_requested'")" = 1 ]; then
     ok "F18-P lock: two refund requests for one payment at once: one request, audited once"
   else not_ok "F18-P lock: two refund requests at once: $(run -c "select count(*) from public.refunds where payment_id='$pid'") requests"; fi
 
-  # p-f. Two admins settle the same exit charge at once.
+  # p-f. The owner settles the same exit charge twice at once, from two devices (OWNER-ONLY: settling is the owner's).
   pay_space
   run >/dev/null <<SQL
 begin; select set_config('wmt.test_now','2027-03-20 10:00+00',true) is null;
@@ -434,9 +434,9 @@ SQL
   # Leaving is free since 20270222280000, so a new exit has no charge. An admin still settles a charge from before,
   # so give this one the old ₦5,000 and race that.
   run >/dev/null -c "update public.membership_exits set amount_kobo = 500000 where id = '$ex'"
-  two_at_once pf "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$D" "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$O" '2027-03-20 11:00+00'
+  two_at_once pf "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$O" "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$O" '2027-03-20 11:00+00'
   if [ -n "$ex" ] && [ $one_rc -eq 0 ] && grep -q exit_unavailable <<<"$two_out" && [ "$(run -c "select count(*) from public.audit_log where target_id='$ex' and action='membership.exit_fee_settled'")" = 1 ]; then
-    ok "F18-P lock: one exit charge settled by two admins at once: settled once, the second refused, audited once"
+    ok "F18-P lock: one exit charge settled twice at once: settled once, the second refused, audited once"
   else not_ok "F18-P lock: exit settled twice at once (exit '$ex')"; fi
 
   # p-g. She cancels while a renewal she started is being paid.

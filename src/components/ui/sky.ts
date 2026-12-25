@@ -22,9 +22,9 @@ export function skyEnd(el: HTMLElement | null): void {
     const height = el.getBoundingClientRect().bottom - area.top;
     if (height <= 0) return;
     root.style.setProperty('--look-sky-height', `${Math.round(height)}px`);
-    // The photo is as wide as the page, so how far it moves down depends on that (looks.css). Beside the laptop's menu the
-    // page is wider than its column, and the photo keeps the column's 600px.
-    const width = !carries && page.hasAttribute('data-beside-menu') ? Math.min(area.width, 600) : area.width;
+    // The photo is as wide as the page, so how far it moves down depends on that (looks.css). Where looks.css keeps it at
+    // the column's 600px on a wider page, it says so.
+    const width = !carries && getComputedStyle(page).getPropertyValue('--look-sky-column').trim() === '1' ? Math.min(area.width, 600) : area.width;
     root.style.setProperty('--look-sky-drop', `${Math.max(0, Math.round(width * 0.2667 - 50))}px`);
   };
   measure();

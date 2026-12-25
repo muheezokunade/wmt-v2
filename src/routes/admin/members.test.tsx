@@ -103,6 +103,22 @@ describe('Admin members (A-02)', () => {
     expect(names()).toEqual(['Umar', 'Yusra']);
   });
 
+  // ADMIN-WAITING: Admin home's "Members with no buddy" opens here, on that list.
+  it('opens on No buddy from Admin home', async () => {
+    vi.mocked(adminMembers.useAdminMembers).mockReturnValue({
+      data: [
+        { ...base, user_id: 'p1', first_name: 'Amina', buddy_id: 'p2', buddy_name: 'Bilqis' },
+        { ...base, user_id: 'p2', first_name: 'Bilqis', buddy_id: 'p1', buddy_name: 'Amina' },
+        { ...base, user_id: 'u1', first_name: 'Yusra' },
+      ],
+      isPending: false, isError: false,
+    } as never);
+    renderApp('/admin/members?show=unpaired', asAdmin);
+    await screen.findByText('Yusra');
+    expect(screen.getByRole('button', { name: 'No buddy 1' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('Amina')).toBeNull();
+  });
+
   it('lists active members with counts, filters and search', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);

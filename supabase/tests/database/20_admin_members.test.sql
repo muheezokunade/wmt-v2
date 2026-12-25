@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, email)
 select ('a2000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'a2-' || i || '@example.test'
@@ -82,7 +82,11 @@ select results_eq($$ select r ->> 'status', (r ->> 'quiet_days')::int from pg_te
   $$ values ('quiet', 7) $$, 'no tick for a week is quiet');
 select is(pg_temp.row_of('a2000000-0000-4000-8000-000000000006') ->> 'status', 'inactive', 'who left is inactive');
 select is(pg_temp.row_of('a2000000-0000-4000-8000-000000000007') ->> 'pardon_reviewer', 'true', 'the panel shows');
-select is(pg_temp.row_of('a2000000-0000-4000-8000-000000000003') ->> 'email', 'a2-3@example.test', 'admins see the email, to search by it');
+-- OWNER-ONLY (800000): emails are the owner's.
+select is(pg_temp.row_of('a2000000-0000-4000-8000-000000000003') ->> 'email', null, 'an admin doesn''t see the email (OWNER-ONLY)');
+select pg_temp.act_as('a2000000-0000-4000-8000-000000000001');
+select is(pg_temp.row_of('a2000000-0000-4000-8000-000000000003') ->> 'email', 'a2-3@example.test', 'the owner sees the email, to search by it');
+select pg_temp.act_as('a2000000-0000-4000-8000-000000000002');
 
 -- Moving a member ---------------------------------------------------------------------------------
 select throws_ok($$ select public.move_family_member('a2000000-0000-4000-8000-000000000004', (select id from fam where name = 'falah'), ' ') $$,

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { lostSaves, mayHaveArrived } from './notTwice';
 import { supabase } from './supabase';
+import { newId } from './ticks';
 
 /** Goals and daily actions (D-01, 07 App Spec C1 and C7). Writes go through database functions. */
 
@@ -74,11 +74,13 @@ export type Goal = {
   target_unit: string;
   position: number;
   dropped_from: string | null;
+  /** The goal of the month before that this one carries on. */
+  kept_from?: string | null;
   /** Each action's latest version. */
   actions: Action[];
 };
 
-export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from'> & { id?: string };
+export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'kept_from'> & { id?: string; /** OWN-IDS: a new goal's id, from its first save on. */ new_id?: string };
 
 // Dates -----------------------------------------------------------------------------------
 
@@ -303,7 +305,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   const db = supabase();
   const { data: goals, error } = await db
     .from('goals')
-    .select('id, month, pillar, title, why, target_value, target_unit, position, dropped_from')
+    .select('id, month, pillar, title, why, target_value, target_unit, position, dropped_from, kept_from')
     .eq('space_id', spaceId)
     .eq('owner_id', userId)
     .eq('month', month)
@@ -388,10 +390,10 @@ export function monthPercent(goals: Goal[], ticks: Map<string, number>): number 
   return Math.floor(goals.reduce((sum, g) => sum + goalPercent(ticks.get(g.id) ?? 0, g.target_value), 0) / goals.length);
 }
 
-export function useGoals(spaceId: string | null, userId: string | null, month: string) {
+export function useGoals(spaceId: string | null, userId: string | null, month: string, wanted = true) {
   return useQuery({
     queryKey: goalsKey(spaceId ?? '', userId ?? '', month),
-    enabled: Boolean(spaceId && userId),
+    enabled: Boolean(spaceId && userId) && wanted,
     queryFn: () => fetchGoals(spaceId as string, userId as string, month),
   });
 }
@@ -429,7 +431,11 @@ export type GoalFailure =
   | 'no_days_left'
   | 'invalid'
   | 'space_paused'
-  | 'network';
+  | 'network'
+  /** Our side failed (or answered with something we don't know): nothing was wrong with the goal. */
+  | 'server'
+  /** The sign-in has run out. */
+  | 'not_signed_in';
 
 export class GoalError extends Error {
   readonly reason: GoalFailure;
@@ -446,15 +452,35 @@ function toGoalError(error: { message: string; code?: string }, status: number):
   );
   if (known) return new GoalError(known);
   if (status === 0) return new GoalError('network');
-  return new GoalError('invalid');
+  if (status === 401 || /jwt/i.test(error.message)) return new GoalError('not_signed_in');
+  // Only the database turning down what was typed is "invalid": a check or a value it can't take (22xxx, 23xxx).
+  if (status >= 400 && status < 500 && /^2[23]/.test(error.code ?? '')) return new GoalError('invalid');
+  return new GoalError('server');
 }
 
-/** The titles of the member's goals for a month (onboarding uses it so pressing twice saves nothing twice). */
-export async function myGoalTitles(spaceId: string, userId: string, month: string): Promise<string[]> {
-  const { data, error } = await supabase().from('goals').select('title').eq('space_id', spaceId).eq('owner_id', userId).eq('month', month);
-  if (error) throw error;
-  return (data ?? []).map((goal: { title: string }) => goal.title.trim());
+/**
+ * The months a goal chosen in the welcome steps can be in: the one a new goal is for and, on a month's last day, this one
+ * too, since what was chosen before today is still in it until it carries on at noon.
+ */
+export function startingGoalMonths(timeZone: string | null | undefined): string[] {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date());
+  return [...new Set([`${today.slice(0, 7)}-01`, newGoalMonth(timeZone)])];
 }
+
+/** The titles of the member's goals for those months (onboarding uses it so pressing twice saves nothing twice). */
+export async function myGoalTitles(spaceId: string, userId: string, months: string[]): Promise<string[]> {
+  const { data, error } = await supabase().from('goals').select('title').eq('space_id', spaceId).eq('owner_id', userId).in('month', months);
+  if (error) throw error;
+  return [...new Set((data ?? []).map((goal: { title: string }) => goal.title.trim()))];
+}
+
+/** BIG-NUMBERS: the most a month's target can be, and the most one tick can count as. The database checks the same. */
+export const TARGET_TOP = 100_000_000;
+export const AMOUNT_TOP = 1_000_000;
+/** 500000 as "500,000". */
+export const withCommas = (n: number) => n.toLocaleString('en-GB');
+/** What was typed, as a number. 0 when it isn't a whole one: "2.5" is never 25, and never quietly 2. */
+export const wholeNumber = (typed: string) => (/\.\d/.test(typed) ? 0 : Number(typed.replace(/\D/g, '')));
 
 /** What the database is sent for one action. */
 function actionFields(a: Action) {
@@ -465,7 +491,7 @@ function actionFields(a: Action) {
     anchor: a.anchor,
     at_time: a.anchor === 'at_time' ? a.at_time : '',
     must: a.must,
-    amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
+    amount: Math.min(AMOUNT_TOP, Math.max(1, Math.round(a.amount ?? 1))),
     // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
     ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
     // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
@@ -473,12 +499,13 @@ function actionFields(a: Action) {
   };
 }
 
-/** NOT-TWICE: the same new goal, saved again after an answer that never came, is looked for first. */
-const sameTap = lostSaves();
+/** OWN-IDS: a new goal's own id, given before it's first sent, so the same one sent again is never a second goal. */
+export const withOwnId = (draft: GoalDraft): GoalDraft => (draft.id || draft.new_id ? draft : { ...draft, new_id: newId() });
 
-export async function saveGoal(spaceId: string, draft: GoalDraft, mine?: string): Promise<string> {
+export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
   const payload = {
     id: draft.id ?? '',
+    ...(draft.new_id ? { new_id: draft.new_id } : {}),
     space_id: spaceId,
     month: draft.month,
     pillar: draft.pillar,
@@ -488,22 +515,8 @@ export async function saveGoal(spaceId: string, draft: GoalDraft, mine?: string)
     target_unit: draft.target_unit.trim(),
     actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
-  const same = JSON.stringify(payload);
-  if (mine && !draft.id && sameTap.unsure(same)) {
-    const { data: there, error: down, status: code } = await supabase().from('goals').select('id').eq('space_id', spaceId).eq('owner_id', mine).eq('month', draft.month)
-      .eq('title', payload.title).eq('target_value', payload.target_value).eq('target_unit', payload.target_unit).is('dropped_from', null).limit(1);
-    if (down) throw toGoalError(down, code);
-    if (there?.[0]) {
-      sameTap.settled(same);
-      return there[0].id as string;
-    }
-  }
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
-  sameTap.settled(same);
-  if (error) {
-    if (!draft.id && mayHaveArrived(status)) sameTap.lost(same);
-    throw toGoalError(error, status);
-  }
+  if (error) throw toGoalError(error, status);
   return data as string;
 }
 
@@ -536,14 +549,18 @@ export function draftProblems(draft: GoalDraft): string[] {
   const problems: string[] = [];
   if (draft.title.trim().length < 3) problems.push('Say what you want to achieve.');
   if (!(draft.target_value > 0) || !draft.target_unit.trim()) problems.push('Give it a target you can count, like 150 prayers on time.');
+  if (draft.target_value > TARGET_TOP) problems.push(`Target this month: up to ${withCommas(TARGET_TOP)}.`);
   if (!draft.actions.length) problems.push('Add at least one daily action.');
   return [...problems, ...actionProblems(draft.actions)];
 }
+
+export const amountOk = ({ amount = 1 }: Pick<Action, 'amount'>) => amount >= 1 && amount <= AMOUNT_TOP;
 
 export function actionProblems(actions: Action[]): string[] {
   const problems: string[] = [];
   if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
   if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
   if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
+  if (actions.some((a) => !amountOk(a))) problems.push(`Each tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
   return problems;
 }

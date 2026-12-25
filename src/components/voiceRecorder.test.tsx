@@ -7,12 +7,13 @@ import { VoiceRecorder } from './VoiceRecorder';
 vi.mock('../lib/opus/encoder', async (original) => ({ ...await original<object>(), canEncodeOpus: () => true }));
 
 describe('VoiceRecorder before recording', () => {
-  it('a 5-minute missed-day note: at least 5:00, labelled, no waveform, the audience above the button', () => {
+  it('a 5-minute missed-day note: at least 5:00, labelled, an empty waveform, the audience above the button', () => {
     const { container } = render(<VoiceRecorder targetSeconds={300} minSeconds={300} onSend={vi.fn()} audience="Everyone in WMT can hear this." />);
     expect(screen.getByText('At least 5:00')).toBeTruthy();
     expect(screen.queryByText(/^of /)).toBeNull();
     expect(screen.getByText('Tap to record')).toBeTruthy();
-    expect(container.querySelector('[class*="wave"]')).toBeNull();
+    // The waveform's room is kept, so Record doesn't push Stop down, but nothing is drawn in it yet.
+    expect(container.querySelector('[class*="wave"]')?.children.length).toBe(0);
     const audience = screen.getByText('Everyone in WMT can hear this.');
     const button = screen.getByRole('button', { name: 'Start recording' });
     expect(audience.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

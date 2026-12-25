@@ -65,6 +65,17 @@ describe('Notifications screen (G-20)', () => {
     await waitFor(() => expect(inbox.markRead).toHaveBeenCalledWith());
   });
 
+  it('Mark all read says so when it fails, and the line goes once it works', async () => {
+    const user = userEvent.setup();
+    open();
+    vi.mocked(inbox.markRead).mockRejectedValueOnce(new Error('Failed to fetch'));
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't mark them read. Check your connection and try again.");
+    expect(screen.getAllByLabelText('Unread').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('N-22, N-11, P-10: a row says more on a second line, the missed-day reminder is a voice note, unread is semibold', async () => {
     const user = userEvent.setup();
     const view = open();

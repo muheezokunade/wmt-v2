@@ -47,6 +47,8 @@
 @container (min-width: 900px) {
   .split { grid-template-columns: 400px minmax(360px, 1fr); gap: 24px; align-items: start; }
   .split .itemName, .split .itemLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* WHY-MISSED: why the day was missed is read whole, on two lines if it needs them. */
+  .split .groupHead .itemLine { white-space: normal; overflow: visible; }
   /* A sheet opened from the detail is drawn in here too, and its words must wrap. */
   .split [role='dialog'] :is(.itemName, .itemLine) { white-space: normal; overflow: visible; }
   .split .detail { position: sticky; top: 16px; }
@@ -111,6 +113,9 @@
 .groupHead { display: flex; gap: 12px; align-items: center; margin: 0; padding: 12px 12px 4px; font: inherit; }
 /* CLEAR-OWED: beside the member's name, as its own button; the heading leaves it room. */
 .group:has(> .clearDay) > .groupHead > .itemBody { padding-right: 80px; }
+/* MISSED-DAY-PAGE: under the member's name, in line with it. */
+.seeRow { padding: 0 12px 0 60px; }
+.seeDay { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .clearDay { position: absolute; top: 10px; right: 12px; min-width: 68px; min-height: 44px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .groupItem { padding-left: 60px; border-bottom: none; min-height: 44px; }
 
@@ -151,6 +156,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .item { padding-inline: 8px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .groupItem { padding-left: 56px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .groupHead { padding-inline: 8px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .seeRow { padding-inline: 56px 8px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .memberHead { padding-inline: 8px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .itemOn {
   background: var(--tint-quran);
@@ -234,9 +240,17 @@
 .pickList .check { min-height: 48px; padding: 6px 4px; }
 .pickList .check > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
 .pickList .check > :last-child, .pairRow > :last-child { margin-left: auto; flex: none; max-width: 45%; text-align: right; font-weight: 400; }
+/* Clear: what is owed, then when it's due. The words keep 8rem at least; with less room, on a small phone or at large text, the time goes under them. */
+.pickList .check > .pickWords { flex: 1; max-width: none; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; text-align: left; font-weight: 600; }
+.pickWords > :first-child { flex: 1 1 8rem; min-width: 0; }
+.pickWords > :last-child { flex: none; max-width: 100%; font-weight: 400; }
 .pairRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-weight: 600; }
 .pickFoot { display: grid; gap: 10px; }
-.pickFoot > p { margin: 0; }
+.pickFoot > p, .pickAfter { margin: 0; }
+
+/* The foot of the undo, deactivate and reactivate sheets: the button, and why it failed, stay in view (data-foot, Sheet.module.css). */
+.sheetFoot { margin-top: 14px; }
+.sheetFoot > p { margin: 0 0 10px; }
 
 /* N-109: a family's two buttons, and the forms they open. */
 /* N-110: two or three families across, by the room the page's own column has. No container query: in some browsers it would hold a family's sheet inside the list. */
@@ -254,7 +268,7 @@
 .hiddenSet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
 .hiddenSet p { margin: 0; flex: 1 1 180px; color: var(--ink); }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--ink); }
-.check input { width: 22px; height: 22px; accent-color: var(--ink); }
+.check input { flex: none; width: 22px; height: 22px; accent-color: var(--ink); }
 
 /* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
 .tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }

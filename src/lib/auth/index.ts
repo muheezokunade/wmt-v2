@@ -9,6 +9,8 @@ export {
   currentUser,
   forgetGoogleStart,
   freshAccessToken,
+  leavingDone,
+  leftByChoice,
   sendCode,
   signInWithGoogle,
   signInWithGoogleIdToken,

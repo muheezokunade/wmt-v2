@@ -17,6 +17,8 @@ export function AppShell() {
   const { role } = useSpace();
   // Dec-58: a problem report says which screen the member came from.
   useEffect(() => rememberScreen(pathname), [pathname]);
+  // TEN-MINUTES: a voice note nobody came back for in 7 days is deleted from this phone.
+  useEffect(() => { void import('../lib/keptNote').then((kept) => kept.forgetOldNotes()).catch(() => undefined); }, []);
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
   const adminPage = /^\/(admin(\/|$)|community\/moderation)/.test(pathname);

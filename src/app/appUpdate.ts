@@ -127,6 +127,7 @@ export function watchForWaiting(registration: Registration | null | undefined, h
 
 /** Registers the service worker and keeps it fresh. Production builds only (no worker in dev). */
 export function startAppUpdates(): void {
+  if ('mainAddress' in document.documentElement.dataset) return; // MAIN-ADDRESS: its worker only ends itself.
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
   // A first install also fires controllerchange (clientsClaim); only a swap of workers is an update.

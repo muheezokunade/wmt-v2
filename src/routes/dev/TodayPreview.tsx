@@ -1,3 +1,4 @@
+import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -17,9 +18,11 @@ import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
 import { mySpacesKey } from '../../lib/spaces';
 import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
+import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
-import { prayerLocationKey } from '../../lib/prayerLocation';
+import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
+import { addDays } from '../../lib/excused';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -31,6 +34,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -68,7 +72,7 @@ function sample(): MyDay {
   // 23:00 in Lagos (22:00 UTC) today, unless ?lock=<minutes> or ?locked.
   const lockAt = params.has('locked') ? now - 5 * 60_000 : params.has('lock') ? now + Number(params.get('lock')) * 60_000 : Date.parse(`${day}T22:00:00Z`);
   const task = (id: string, title: string, anchor: MyDay['tasks'][number]['anchor'], at: string | null, done: boolean, must = false) => ({
-    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done,
+    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done: !params.has('nonedone') && (done || params.has('alldone')), // ?alldone: every action done; ?nonedone: none
   });
   return {
     day,
@@ -82,7 +86,7 @@ function sample(): MyDay {
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
         id: `salah-${k}`,
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
-        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: !params.has('nonedone') && (i < 2 || params.has('alldone')), builtin: k,
       })),
       // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
       ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),
@@ -159,8 +163,10 @@ function tomorrowSample() {
 }
 
 function missItems(): MissItem[] {
-  const base = { space_id: SPACE.id, owner_id: USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: 'open' as const, note: null, submitted_at: null };
-  const nineAm = Date.parse(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`);
+  // Yesterday and 9am on Lagos's clock, as the screen reads them: the UTC date is a day behind from midnight to 1am Lagos.
+  const lagosToday = todayIn('Africa/Lagos');
+  const base = { space_id: SPACE.id, owner_id: USER.id, day: addDays(lagosToday, -1), status: 'open' as const, note: null, submitted_at: null };
+  const nineAm = Date.parse(`${lagosToday}T08:00:00Z`);
   return [
     { ...base, id: 'dev-reflection', member_id: USER.id, kind: 'reflection_note', due_at: new Date(nineAm).toISOString(), min_seconds: 300, amount_kobo: null, member: { first_name: 'Muheez', gender: 'brother' } },
     { ...base, id: 'dev-buddy', member_id: 'u1', kind: 'buddy_note', due_at: new Date(nineAm + 86_400_000).toISOString(), min_seconds: 120, amount_kobo: null, member: { first_name: 'Abdullah', gender: 'brother' } },
@@ -198,7 +204,12 @@ export function TodayPreview() {
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
-    qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
+    // FIRST-MONTH: ?first=YYYY-MM-DD is the member's first counted day, with a five-day recap of the month under review
+    // (open ?date= in its last 3 days or the first 3 of the next).
+    const firstDay = new URLSearchParams(window.location.search).get('first');
+    qc.setQueryData(['my-first-day', SPACE.id, USER.id], firstDay);
+    const reviewing = firstDay ? reviewMonthFor(day.day) : null;
+    if (reviewing) qc.setQueryData(monthRecapKey(SPACE.id, USER.id, reviewing), { month: reviewing, ready: day.day > reviewing.slice(0, 8) + '28', days_on_track: 5, days_counted: 5, perfect_days: 5, goals: [], review: null });
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], !new URLSearchParams(window.location.search).has('at'));
     if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
@@ -288,6 +299,7 @@ export function TodayPreview() {
         { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
       ],
     } satisfies SleptOffDay);
+    seedMissedDay(qc, SPACE.id, params); // MISSED-DAY-PAGE
     // M-28: any other day at /dev/today/slept-off/<day> isn't open, as the server says for a closed day.
     const asked = /\/slept-off\/(\d{4}-\d{2}-\d{2})/.exec(window.location.pathname)?.[1];
     if (asked && asked !== missedDay) qc.setQueryData(sleptOffDayKey(SPACE.id, asked), null);

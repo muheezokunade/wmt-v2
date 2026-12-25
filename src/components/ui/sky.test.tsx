@@ -63,7 +63,7 @@ describe('NEW-TODAY: the day as an arc', () => {
     { label: 'Fajr', hour: 5.57, time: '05:34', done: true }, { label: 'Dhuhr', hour: 12.7, time: '12:42', done: true }, { label: 'Asr', hour: 16.05, time: '16:03' },
     { label: 'Maghrib', hour: 18.57, time: '18:34' }, { label: 'Isha', hour: 19.77, time: '19:46' },
   ];
-  const arc = (nowHour: number | null, prayers = PRAYERS) => render(<DayArc startHour={5.5} endHour={23} nowHour={nowHour} figure={53} unit="%" subline="7 of 13 done" closes="11:00pm" prayers={prayers} />);
+  const arc = (nowHour: number | null, prayers = PRAYERS) => render(<DayArc startHour={5.5} endHour={23} nowHour={nowHour} figure={53} unit="%" subline="7 of 13 done" closes="11:00pm" prayers={prayers} tasks={[]} />);
   /** Every label's box, near enough: 12px letters are at most 7px wide. */
   const boxes = (el: HTMLElement) => [...el.querySelectorAll('tspan, text:not(:has(tspan))')].map((t) => {
     const at = (name: string) => Number(t.getAttribute(name));
@@ -73,10 +73,12 @@ describe('NEW-TODAY: the day as an arc', () => {
     return { text: t.textContent, left, right: left + wide, top: at('y') - 10, bottom: at('y') + 1 };
   });
 
-  it('names each prayer with its time, ticks the ones prayed, and says where the day has got to', () => {
-    const { container } = arc(14.5);
-    for (const words of ['Fajr5:34am', 'Dhuhr12:42pm', 'Asr4:03pm', 'Maghrib6:34pm', 'Isha7:46pm', 'Closes11:00pm', 'Now']) expect(container.textContent).toContain(words);
-    expect(container.querySelectorAll('g > path')).toHaveLength(2);
+  it('names each prayer with its time, marks every action, and says when ticking closes (TODAY-BACK: the old dial)', () => {
+    const { container } = render(<DayArc startHour={5.5} endHour={23} nowHour={14.5} figure={53} unit="%" subline="7 of 13 done" closes="11:00pm" prayers={PRAYERS}
+      tasks={[{ hour: 5.6, done: true }, { hour: 6, done: true }, { hour: 13, done: false }, { hour: 21, done: false }]} />);
+    for (const words of ['Fajr5:34am', 'Dhuhr12:42pm', 'Asr4:03pm', 'Maghrib6:34pm', 'Isha7:46pm', 'Lock11:00pm']) expect(container.textContent).toContain(words);
+    // Actions within an hour share one dot: three dots, the first done.
+    expect([...container.querySelectorAll('circle[stroke-width="1.5"]')].map((c) => c.hasAttribute('data-done'))).toEqual([true, false, false]);
   });
 
   it('never prints one label on another, at any minute, in a short winter day or a long summer one', () => {
@@ -121,8 +123,9 @@ describe('NEW-TODAY: the day as an arc', () => {
     expect(nameless).toEqual([]);
   });
 
-  it("leaves out a prayer after closing, and the \"Now\" on tomorrow's arc", () => {
+  it("leaves out a prayer after closing, and the sun on tomorrow's arc", () => {
     const { container } = arc(null, [PRAYERS[0]!, { label: 'Isha', hour: 23.2, time: '23:12' }]);
-    expect(container.textContent).not.toMatch(/Isha|Now/);
+    expect(container.textContent).not.toMatch(/Isha/);
+    expect(container.querySelector('circle[fill="var(--accent)"]')).toBeNull();
   });
 });

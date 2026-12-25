@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Form
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
+import { StillTaps } from '../../components/StillTaps';
 import { Comment, KindIcon } from '../../components/ui/PostCard';
 import { notLoaded } from '../../lib/loaded';
 import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
 import { useGroupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { forgetNote } from '../../lib/keptNote';
 import {
   communityRpc,
   TOO_MANY,
@@ -25,10 +27,11 @@ import {
 import { PostMedia } from './PostMedia';
 import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
+import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
-import { FeedCard, type PhotoPost } from './Feed';
+import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
 
@@ -79,6 +82,10 @@ export function NewPostView({
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [record, setRecord] = useState(false);
+  // TEN-MINUTES: a voice rant stays on this phone until it's posted, or thrown away here.
+  const me = useAuth().user?.id;
+  const kept = me ? `${me} rant` : undefined;
+  const letGo = () => { if (kept) void forgetNote(kept); };
   const [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
   // Dec-54: a Rant holds up to 4 photos. The first goes with the post; the rest are added right after.
   const [photos, setPhotos] = useState<Blob[]>([]);
@@ -97,6 +104,7 @@ export function NewPostView({
   function change(next: CommunityKind) {
     setAsking(null);
     setKind(next);
+    if (voice || record) letGo();
     setVoice(null);
     setPhotos([]);
     setRecord(false);
@@ -146,6 +154,7 @@ export function NewPostView({
           if (!(e instanceof Error && e.message === 'wrong_file')) throw new Error('photos_not_attached');
         }
       }
+      if (rantVoice) letGo();
       navigate(base + '/post/' + id, { replace: true });
     } catch (e) {
       setError(
@@ -267,18 +276,18 @@ export function NewPostView({
                 <>
                   <p className={c.note}>People who know you may recognise your voice.</p>
                   <Suspense fallback={<Skeleton width="100%" height={56} />}>
-                    <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
+                    <VoiceRecorder targetSeconds={60} minSeconds={1} keepAs={kept} keepOnSend onSend={async ({ blob, seconds }) => {
                       setVoice({ blob, seconds });
                       setRecord(false);
                     }} />
                   </Suspense>
-                  <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
+                  <Button variant="soft" onClick={() => { setRecord(false); letGo(); }}>Cancel recording</Button>
                 </>
               )}
               {voice && (
                 <div className={s.actions}>
                   <p>Voice rant attached.</p>
-                  <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
+                  <Button variant="soft" disabled={busy} onClick={() => { setVoice(null); letGo(); }}>Remove attachment</Button>
                 </div>
               )}
             </div>
@@ -368,6 +377,21 @@ export function DetailView({
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // DELETE-MY-POST: your own comment, asked once.
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState<CommunityReply | null>(null);
+  const [gone, setGone] = useState('');
+  async function deleteComment(reply: CommunityReply) {
+    setDeleting(null);
+    setGone('');
+    try {
+      await write('delete_my_community_reply', { p_reply: reply.id });
+      setGone('Your comment was deleted.');
+    } catch (e) {
+      setGone(e instanceof Error && e.message === 'not_allowed' ? 'Your comment was deleted.' : tooMany(e) ? TOO_MANY : 'Couldn’t delete it. Try again.');
+    }
+    box.current?.focus();
+  }
   const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
   const post = useHiding('post', [detail.post], moderate('post'));
   const comments = useHiding('comment', detail.replies, moderate('comment'));
@@ -397,18 +421,29 @@ export function DetailView({
     <TabletColumn>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)} />}
+        {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)}
+          onDeleted={() => navigate(base)} />}
         <section className={s.comments}>
           <h2>{shown ? `${shown} ${shown === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
           {comments.rows.length ? comments.rows.map((reply) => comments.undo(reply.id) ? <div key={reply.id} className={s.goneComment}>{comments.undo(reply.id)}</div> : (
             <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)}
               note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
               onReply={closed || reply.hidden ? undefined : () => answer(reply)}
-              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined} />
+              onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined}
+              onDelete={reply.me && !reply.hidden ? () => setDeleting(reply) : undefined} />
           )) : closed ? null : <p>No comments yet. Yours can be the first.</p>}
         </section>
+        {gone && <p role="status">{gone}</p>}
         {post.sheet}
         {comments.sheet}
+        {deleting && (
+          <Sheet title="Delete your comment?" closeRow closeLabel="Keep it" onClose={() => setDeleting(null)}>
+            <p className={s.sheetLead}>Your comment goes for everyone{detail.replies.some((r) => r.parent_id === deleting.id) ? ', and the replies to it stay' : ''}. You can’t undo this.</p>
+            <div className={s.sheetRows}>
+              <SheetRow icon={<TrashIcon />} danger onClick={() => void deleteComment(deleting)}>Delete my comment</SheetRow>
+            </div>
+          </Sheet>
+        )}
         {!closed && <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
             <div className={s.replyingTo}>
@@ -446,7 +481,7 @@ export function Post() {
       <TabletColumn>
         <SubHeader title="Post" backTo="/community" />
         <div className={s.body}>
-          {query.isError && query.error.message === 'post_unavailable' ? 'This post is unavailable.'
+          {query.isError && query.error.message === 'post_unavailable' ? 'This post isn’t here any more. It may have been removed.'
             : notLoaded(query) ? <LoadError what="this post" reads={[query]} />
               : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
         </div>
@@ -494,13 +529,13 @@ export function ModerationView({
       <div className={s.body}>
         {error && <p role="alert">Couldn’t save the review.</p>}
         {posts.length ? (
-          posts.map((post) => (
+          <StillTaps of={posts.map((post) => post.id).join()}>{posts.map((post) => (
             <article className={s.block} key={post.id}>
               <strong>
                 {post.author}
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
-              {post.what === 'family' && <small>In the {post.family} family’s private chat</small>}
+              {post.what === 'family' && <small>In the {familyShortName(post.family ?? '')} family’s private chat</small>}
               {post.body && <p>{post.body}</p>}
               {post.voice && <VoiceNote from={post.author} seconds={post.seconds ?? 30} onPlay={() => void play(post.voice!).catch(() => setPlayError(post.id))} />}
               {playError === post.id && <p role="alert">That voice note won’t play right now. Try again.</p>}
@@ -530,7 +565,7 @@ export function ModerationView({
                 </Button>
               </div>}
             </article>
-          ))
+          ))}</StillTaps>
         ) : (
           <p>No reports waiting.</p>
         )}
@@ -540,7 +575,7 @@ export function ModerationView({
             {hidden.map((m) => (
               <article className={s.hiddenOwn} key={m.id}>
                 <strong>{m.author ?? 'Anonymous member'}</strong>
-                <small>{m.what === 'family' ? `Message in the ${m.family} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
+                <small>{m.what === 'family' ? `Message in the ${familyShortName(m.family ?? '')} family’s private chat` : m.what === 'comment' ? 'Comment' : 'Post'} · hidden on {reportDay(m.hidden_at)}</small>
                 <p>{m.body || 'Voice note'}</p>
                 {m.can_show ? <div className={s.actions}><Button variant="secondary" disabled={busy} aria-label={`Show again: ${m.author ?? 'Anonymous member'}’s ${m.what === 'family' ? 'message' : m.what}`} onClick={() => void decide(m.what, m.id, 'show')}>Show again</Button></div>
                   : <small>This is yours, so someone else has to decide.</small>}

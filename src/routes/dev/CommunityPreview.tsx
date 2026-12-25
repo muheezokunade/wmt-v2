@@ -117,12 +117,15 @@ export function Component() {
       ) : screen === 'voices' ? (
         <VoiceNotesPreview />
       ) : screen === 'new' ? (
-        <NewPostView space="sample" canModerate save={write} base={base}
-          storeFile={async ({ blob, kind }) => {
-            const n = stored.current.push(blob) - 1;
-            setMedia([...stored.current]);
-            return { id: `${kind}:${n}` };
-          }} />
+        // TEN-MINUTES: signed in, as in the app, so an unposted voice rant is kept on the phone under someone.
+        <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}>
+          <NewPostView space="sample" canModerate save={write} base={base}
+            storeFile={async ({ blob, kind }) => {
+              const n = stored.current.push(blob) - 1;
+              setMedia([...stored.current]);
+              return { id: `${kind}:${n}` };
+            }} />
+        </AuthContext.Provider>
       ) : screen === 'moderation' ? (
         <ModerationView
           posts={
@@ -152,7 +155,8 @@ export function Component() {
       ) : screen === 'post' ? (
         <DetailView
           detail={{
-            post: { ...post, can_hide, hidden: params.get('hidden') === 'post' },
+            // DELETE-MY-POST: ?own is the member's own post, with a comment of theirs.
+            post: { ...post, can_hide, hidden: params.get('hidden') === 'post', me: params.has('own') },
             replies: [
               {
                 id: 'reply',
@@ -160,6 +164,7 @@ export function Component() {
                 author: 'Aisha',
                 body: 'What about blocking ten minutes in your calendar?',
               },
+              ...(params.has('own') ? [{ id: 'r5', parent_id: null, author: 'Aisha', body: 'My own made-up comment, to show Delete.', me: true }] : []),
               ...(mine ? [
                 { id: 'r2', parent_id: null, author: 'Yusuf', body: 'A made-up comment that was hidden.', hidden: true, me: true },
                 { id: 'r3', parent_id: null, author: null, body: null, hidden: true },
@@ -184,7 +189,7 @@ export function Component() {
             me={{ firstName: 'Aisha', initials: 'A' }}
             onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
             feed={{
-              posts: hidden ? [] : [{ ...post, can_hide, hidden: mine }, { ...named, can_hide }].filter((p) => wall === 'all' || p.kind === wall),
+              posts: hidden ? [] : [{ ...post, can_hide, hidden: mine, me: params.has('own') }, { ...named, can_hide }].filter((p) => wall === 'all' || p.kind === wall),
               more: false,
               can_moderate: true,
               prompt: 'What helped you show up today?',

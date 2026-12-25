@@ -1,9 +1,12 @@
 import { handleEvents, isEventRoute } from './events';
 import { allowedOrigin, type Env } from './shared';
+import { robotCheck } from './robot';
 
 export type { Env } from './shared';
 
 const ROUTE = '/v1/register';
+/** TURNSTILE-JOIN: the token read with a registration, kept beside it so it's never sent on to the database. */
+const robotTokens = new WeakMap<object, unknown>();
 const MAX_BODY_BYTES = 4_096;
 
 async function readRegistration(request: Request) {
@@ -30,6 +33,8 @@ async function readRegistration(request: Request) {
     if (typeof season !== 'string' || typeof name !== 'string' || typeof email !== 'string' || typeof phone !== 'string' ||
       !Array.isArray(focus) || focus.some((value) => typeof value !== 'string')) return null;
     const input: Record<string, unknown> = { p_season: season, p_name: name, p_email: email, p_whatsapp: phone, p_focus: focus };
+    // TURNSTILE-JOIN: the page's one-use token travels in the body; it never reaches the database.
+    if (fields.turnstile !== undefined) robotTokens.set(input, fields.turnstile);
     // INVITE-1: a friend's code, when the page carried one. Anything that isn't a code is left out, never refused.
     if (typeof friend === 'string' && /^[A-HJ-NP-Za-hj-np-z2-9]{8}$/.test(friend)) input.p_friend = friend.toUpperCase();
     return input;
@@ -69,6 +74,7 @@ export async function handleRegistration(request: Request, env: Env, send = fetc
     }
     const input = await readRegistration(request);
     if (!input) return reply(400, 'invalid_registration');
+    if (await robotCheck(env, robotTokens.get(input), 'join', address, send) === 'fail') return reply(403, 'robot_check');
     const key = env.SUPABASE_SERVICE_KEY;
     const upstream = await send(`${env.SUPABASE_URL}/rest/v1/rpc/register_website_season`, {
       method: 'POST',
