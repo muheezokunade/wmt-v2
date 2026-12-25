@@ -1,4 +1,4 @@
--- DONATION-DAY (20270222900000; Muheez's yes, #830 25 Dec 12:01): a finished day stays good even if that night's donation
+-- DONATION-DAY (20270222960000, was 900000; Muheez's yes, #830 25 Dec 12:01): a finished day stays good even if that night's donation
 -- proof isn't in; ticking pauses from the next day. Made-up members in a group of their own, which asks only for a donation
 -- after a missed day (no voice notes, so nothing else is due). Mon 4 January is missed; its proof is due 11pm Thu 7 January.
 --   u1 ticks everything on Thursday and sends no proof; u2 ticks nothing on Thursday; u3 sends the proof at 10:30pm on

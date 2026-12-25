@@ -1,3 +1,4 @@
+-- Renumbered from 20270222900000 to 20270222960000 (Reviewer, #830 25 Dec 15:41): it applies after 890000, 891000 and 920000 to 950000, as production gets them.
 -- DONATION-DAY (Muheez's yes, #830 25 Dec 12:01): a finished day stays good even if that night's donation proof isn't in;
 -- ticking pauses from the next day.
 --

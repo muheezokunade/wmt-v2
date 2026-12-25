@@ -100,7 +100,7 @@ select pg_temp.at('2027-04-02 08:00+00'); select pg_temp.pay(5, '{reflection_not
 do $$ begin perform pg_temp.tick(5, '2027-04-02'); end $$; select pg_temp.close(5, '2027-04-02');
 select pg_temp.at('2027-04-03 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-03'); end $$; select pg_temp.close(5, '2027-04-03');
 select pg_temp.at('2027-04-04 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-04'); end $$;
--- DONATION-DAY (900000): the donation's last day counts by its ticks; ticking pauses from the next day.
+-- DONATION-DAY (960000): the donation's last day counts by its ticks; ticking pauses from the next day.
 select is(pg_temp.close(5, '2027-04-04') || ' / ' || pg_temp.asked(5), 'perfect / 1: buddy donation reflection', 'the donation''s last day, ticked, stays good, and asks for nothing more');
 select pg_temp.at('2027-04-05 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-05'); end $$;
 select is(pg_temp.close(5, '2027-04-05') || ' / ' || pg_temp.asked(5), 'missed (paused) / 1: buddy donation reflection', 'the day after is the first paused one: the donation is for the 1st, so it adds nothing');
