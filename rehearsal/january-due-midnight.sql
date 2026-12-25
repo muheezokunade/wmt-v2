@@ -1,4 +1,5 @@
--- JANUARY, again (Reviewer, #830 25 Dec 09:42, item 8): due at 00:00 on the 1st, with 880000; a late payer at 10:50pm on the 6th.
+-- JANUARY, again (Reviewer, #830 25 Dec 09:42, item 8): due at 00:00 on the 1st, with 880000; a late payer at 10:50pm on the 6th;
+-- (10:57) one away from the 2nd to the 9th in her five days, and the refused card refused again at its February charge.
 -- JANUARY (Reviewer, #830 25 Dec 08:56, item 2): the first week of January on tonight's version with 870000, from 31 December
 -- 20:00 to 7 January in Lagos, the clock moved on by the test (wmt.test_now). About 80 made-up members of WMT, of every kind:
 --   card   due 1 Jan, a card saved, renews                  transfer  due 1 Jan, no card; half pay on the 3rd, half never
@@ -20,7 +21,7 @@ truncate rehearsal.kinds, rehearsal.seen, rehearsal.noted;
 -- The kinds, by member number.
 insert into rehearsal.kinds
 select n, case
-  when n = 47 then 'late'
+  when n = 47 then 'late' when n = 45 then 'away'
   when n <= 24 then 'card' when n <= 48 then 'transfer' when n = 49 then 'refused' when n = 50 then 'ahead3' when n = 51 then 'early'
   when n = 52 then 'ask_yes' when n = 53 then 'ask_no' when n = 54 then 'free' when n = 55 then 'admin'
   when n <= 67 then 'paused' when n = 68 then 'newcomer' else 'card' end
@@ -130,7 +131,7 @@ begin
   for c in select * from public.claim_renewals(50) loop
     select k.kind, k.n into v_kind, v_n from public.subscriptions s join rehearsal.people p on p.id = s.user_id join rehearsal.kinds k using (n)
      where s.id = c.subscription_id;
-    if v_kind = 'refused' and p_at < '2027-01-03 00:00+00' then
+    if v_kind = 'refused' and (p_at < '2027-01-03 00:00+00' or p_at >= '2027-01-31 23:00+00') then
       perform public.renewal_failed(c.reference, 'Insufficient Funds');
       insert into rehearsal.seen values (p_at, v_local::date, v_n, v_kind, 'card refused', c.reference);
     else
@@ -156,7 +157,7 @@ begin
   -- 10:00 Lagos: everyone ticks today's actions; a refusal is written down.
   if extract(hour from v_local)::int = 10 and v_min = 0 then
     for r in select p.n, p.id, k.kind, t.id as task from rehearsal.people p join rehearsal.kinds k using (n)
-               cross join lateral private.tasks_on(v_space, p.id, v_local::date) t where t.builtin is null loop
+               cross join lateral private.tasks_on(v_space, p.id, v_local::date) t loop   -- built-in prayers too (someone brought back has them)
       perform set_config('request.jwt.claims', json_build_object('sub', r.id, 'role', 'authenticated', 'aal', 'aal2')::text, false);
       begin
         perform public.set_task_done(r.task, v_local::date, true, gen_random_uuid(), p_at);
@@ -195,6 +196,22 @@ begin
     perform set_config('request.jwt.claims', '', false);
   end if;
 
+  -- Reviewer, #830 10:57: one member without a card, deactivated by the owner on 2 January in her five days, back on the 9th.
+  if p_at in ('2027-01-02 09:00+00', '2027-01-09 09:00+00') then
+    perform set_config('request.jwt.claims', json_build_object('sub', (select id from rehearsal.people where kind = 'owner'), 'role', 'authenticated', 'aal', 'aal2')::text, false);
+    for r in select p.n, p.id, k.kind from rehearsal.people p join rehearsal.kinds k using (n) where k.kind = 'away' loop
+      begin
+        if p_at = '2027-01-02 09:00+00' then perform public.deactivate_member(v_space, r.id, 'A made-up break.');
+        else perform public.reactivate_member(v_space, r.id, null); end if;
+        insert into rehearsal.seen values (p_at, v_local::date, r.n, r.kind, case when p_at = '2027-01-02 09:00+00' then 'deactivated' else 'brought back' end,
+          (select 'deadline ' || to_char(grace_ends_at at time zone 'Africa/Lagos', 'Dy DD Mon HH24:MI') || ', due day ' || to_char(unpaid_since at time zone 'Africa/Lagos', 'Dy DD Mon HH24:MI')
+             from public.subscriptions where user_id = r.id order by created_at desc limit 1));
+      exception when others then
+        insert into rehearsal.seen values (p_at, v_local::date, r.n, r.kind, 'deactivate/back failed', sqlerrm);
+      end;
+    end loop;
+    perform set_config('request.jwt.claims', '', false);
+  end if;
   -- FEE-DEADLINE: 6 Jan 10:50pm Lagos, ten minutes before the deadline, the late payer pays by transfer.
   if p_at = '2027-01-06 21:50+00' then
     for r in select p.n, p.id, k.kind from rehearsal.people p join rehearsal.kinds k using (n) where k.kind = 'late' loop
@@ -222,7 +239,20 @@ end $$;
 do $$
 declare t timestamptz := '2026-12-31 19:00+00';
 begin
-  while t <= '2027-01-08 22:50+00' loop
+  while t <= '2027-01-15 22:50+00' loop
+    perform rehearsal.step(t);
+    t := t + interval '10 minutes';
+  end loop;
+  -- Reviewer, #830 10:57: the card that worked on the 4th is refused again at its next charge, early in February.
+  -- The weeks between aren't run: everyone's actions from 16 January to 3 February are ticked, as history.
+  perform set_config('session_replication_role', 'replica', true);
+  insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  select t.space_id, t.id, t.owner_id, d::date, true, d + interval '9 hours', gen_random_uuid()
+    from public.tasks t join rehearsal.people p on p.id = t.owner_id cross join generate_series(date '2027-01-16', date '2027-02-03', interval '1 day') d
+   where t.space_id = (select id from public.spaces where slug = 'wmt') on conflict do nothing;
+  perform set_config('session_replication_role', 'origin', true);
+  t := '2027-02-03 20:00+00';
+  while t <= '2027-02-10 22:50+00' loop
     perform rehearsal.step(t);
     t := t + interval '10 minutes';
   end loop;
