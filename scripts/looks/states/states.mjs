@@ -15,22 +15,45 @@ const press = (page, name, options) => button(page, name, options).click();
 const S = '/dev/looks-states/';
 const L = '/dev/looks/';
 
-/** Records for `seconds` on the page's own clock, then stops. */
+/**
+ * Records for `seconds`, then stops. Since TEN-MINUTES the recorder counts the sound it has really been given, not the clock, so
+ * the stand-in microphone gives nothing until asked, then exactly `seconds` of tone, quickly (giveSound, below). The page's own
+ * clock is moved on as well, for a recorder that counts by the clock (main).
+ */
 async function record(page, seconds) {
   await press(page, 'Start recording');
   // The encoder loads for real while the page's clock stands still, so nudge the clock until it starts.
   await expect(async () => { await page.clock.runFor(50); await expect(button(page, 'Stop recording')).toBeVisible({ timeout: 100 }); }).toPass({ timeout: 15_000 });
+  await page.evaluate((s) => window.__giveSound?.(s), seconds);
   await page.clock.runFor((seconds - 2) * 1000);
   // To the same second every time, however many nudges the start took.
   const shown = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  for (let i = 0; i < 40 && (await page.getByRole('timer').textContent()) !== shown; i += 1) await page.clock.runFor(100);
+  await expect(async () => { await page.clock.runFor(100); expect(await page.getByRole('timer').textContent()).toBe(shown); }).toPass({ timeout: 20_000 });
 }
 async function recorded(page, seconds) {
   await record(page, seconds);
   await press(page, 'Stop recording');
   await expect(button(page, 'Play your note')).toBeVisible();
 }
-const note = { clock: 'run' };
+/**
+ * The stand-in microphone for a recording: silence that counts for nothing until `window.__giveSound(seconds)`, then exactly that
+ * much tone, about 50 times faster than it would play. Nothing else reads a buffer's samples on these pages.
+ */
+const giveSound = () => {
+  const real = AudioBuffer.prototype.getChannelData;
+  let left = 0;
+  window.__giveSound = (seconds) => { left = Math.round(seconds * new AudioContext().sampleRate); };
+  AudioBuffer.prototype.getChannelData = function (channel) {
+    const data = real.call(this, channel);
+    if (left <= 0) return new Float32Array(0);
+    const n = Math.min(left, data.length * 50);
+    left -= n;
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) out[i] = data[i % data.length];
+    return out;
+  };
+};
+const note = { clock: 'run', init: giveSound };
 // No fades on the printed page, so each picture is taken of the finished page. Same on every side.
 const still = { init: () => document.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style'); style.textContent = '* { transition: none !important; }'; document.head.append(style);
