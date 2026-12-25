@@ -110,7 +110,10 @@ export function YouPreview() {
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(
       membershipKey(SPACE.id, USER.id),
-      params.has('refunded')
+      // NEWCOMERS: ?practise, ticked while practising: the 10 days start on 1 January.
+      params.has('practise')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01', current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
+        : params.has('refunded')
         ? {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(0), next_charge_at: inDays(1), grace_ends_at: inDays(5), refunded_kobo: 500000 },
             plan, card: null,

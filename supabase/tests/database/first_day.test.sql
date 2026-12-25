@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(48);
+select plan(51);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('89000000-0000-4000-8000-0000000000e' || n)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '89000000-0000-4000-8000-0000000000a1'::uuid $$;
@@ -120,6 +120,17 @@ select is((select details ->> 'first_day' from public.audit_log where action = '
   'FD-13b: and the record says they start on 1 January');
 select is((select free_from from public.subscriptions where user_id = pg_temp.u(1)), '2027-01-01'::date,
   'FD-13c: the membership keeps that day, so the screens can say when the 10 days start');
+-- A pause before the 10 days start uses none of them; one that runs into them moves their end by its days from then on.
+insert into public.pauses (id, space_id, user_id, start_day, end_day) values ('89000000-0000-4000-8000-0000000000b1', pg_temp.s(), pg_temp.u(1), '2026-12-29', '2026-12-30');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13d: a pause on 29 and 30 December leaves the 10 days as they are');
+update public.pauses set cancelled_at = now() where id = '89000000-0000-4000-8000-0000000000b1';
+insert into public.pauses (id, space_id, user_id, start_day, end_day) values ('89000000-0000-4000-8000-0000000000b2', pg_temp.s(), pg_temp.u(1), '2026-12-31', '2027-01-02');
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-12'),
+  'FD-13e: 31 December to 2 January moves their end by the two days from 1 January');
+update public.pauses set cancelled_at = now() where id = '89000000-0000-4000-8000-0000000000b2';
+select is((select trial_ends_at from public.subscriptions where user_id = pg_temp.u(1)), private.lock_at(pg_temp.s(), pg_temp.u(1), '2027-01-10'),
+  'FD-13f: and cancelling it moves them back by the same two');
 select pg_temp.act_as(1);
 insert into got values ('u1 day', public.my_day(pg_temp.s()));
 reset role;
