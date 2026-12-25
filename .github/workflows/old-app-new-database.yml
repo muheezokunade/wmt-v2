@@ -1,0 +1,90 @@
+name: Old app on the new database (local)
+# Reviewer, #830 25 Dec 06:56: tonight's release as a member whose app was open before the update. The database updates
+# go out first and the app after, so for a while the app in her hand is today's (`main`) and the database is tonight's
+# (`c5-friday`). This runs `main`'s build and `main`'s own browser tests against a local Supabase with every update of
+# `c5-friday`: Today and a tick, the family page and its thread, the voice note on a missed day, an invite sign-up, and the
+# Join page with the welcome steps (rehearsal/saturday.spec.ts). Made-up members, local only, no secret.
+on:
+  push:
+    branches: ['c5-saturday-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: old-app-new-database-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PROJECT_REF: local
+  E2E_EMAIL: qa-e2e@example.test
+  SIGNUP_TAG: local
+  PREVIEW_URL: http://127.0.0.1:8788
+  REGISTRATION_URL: http://127.0.0.1:8790
+jobs:
+  old-app:
+    name: Today's app, tonight's database
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Tonight's version (its database and test members)
+        uses: actions/checkout@v4
+        with:
+          ref: c5-friday
+          persist-credentials: false
+      - name: Today's app (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: old
+          persist-credentials: false
+      - name: The rehearsal's own files
+        uses: actions/checkout@v4
+        with:
+          path: rehearsal-src
+          persist-credentials: false
+      - uses: ./.github/actions/e2e-local-stack
+      - name: Which versions
+        run: |
+          echo "database and members: c5-friday $(git rev-parse --short HEAD); app: main $(git -C old rev-parse --short HEAD)"
+          echo "update files in c5-friday: $(ls supabase/migrations | wc -l); in main: $(ls old/supabase/migrations | wc -l)"
+      - name: The registration Worker (main's, as it is until the Workers go out after the app)
+        run: |
+          nohup npx --yes wrangler@4 dev --config old/workers/registration/wrangler.toml --env production \
+            --ip 127.0.0.1 --port 8790 \
+            --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_SERVICE_KEY:$SUPABASE_SERVICE_KEY" \
+            --var "ALLOWED_ORIGINS:$PREVIEW_URL" > registration.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$REGISTRATION_URL/v1/health"; then echo; exit 0; fi
+            sleep 2
+          done
+          tail -30 registration.log; exit 1
+      - name: Build today's app against tonight's database, and serve it
+        run: |
+          cd old
+          npm ci --no-audit --no-fund
+          VITE_WEBSITE_REGISTRATION_URL="$REGISTRATION_URL" VITE_LOOKS=true npm run build
+          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > ../pages.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$PREVIEW_URL/"; then echo "Serving main's build"; exit 0; fi
+            sleep 2
+          done
+          tail -30 ../pages.log; exit 1
+      - name: Today's own tests, signed in, against tonight's database
+        id: own
+        continue-on-error: true
+        run: |
+          cp -r e2e/.auth old/e2e/.auth
+          cd old
+          npx playwright test e2e/app.spec.ts e2e/family.spec.ts e2e/signup.spec.ts e2e/long-voice-note.spec.ts e2e/tick-sheet.spec.ts \
+            --project=390 --reporter=list,github
+      - name: Join and the welcome steps in today's app (Chromium 390)
+        id: join
+        continue-on-error: true
+        run: |
+          cp -r rehearsal-src/rehearsal old/rehearsal
+          cd old
+          TAP_PAUSE_MS=1200 npx playwright test --config rehearsal/playwright.config.ts --project=chromium-390 \
+            -g "straight through|with a family"
+      - name: Both passed
+        run: |
+          echo "own=${{ steps.own.outcome }} join=${{ steps.join.outcome }}"
+          test "${{ steps.own.outcome }}" = success && test "${{ steps.join.outcome }}" = success
