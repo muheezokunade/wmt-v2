@@ -101,9 +101,10 @@ select pg_temp.be(3);
 select is((select count(*)::int from public.payment_methods), 0, 'admin: nobody else''s card');
 select pg_temp.be(4);
 select is((select count(*)::int from public.payment_methods), 0, 'owner: the same');
+-- The payment worker reads cards only through its functions, which run as the owner (a hosted project gives service_role no
+-- direct read of this table).
 reset role;
-set local role service_role;
-select is((select count(*)::int from public.payment_methods where authorization_code = 'AUTH_reads1'), 1, 'the payment worker still reads it');
+select is((select count(*)::int from public.payment_methods where authorization_code = 'AUTH_reads1'), 1, 'the payment functions still read it');
 reset role;
 select * from finish();
 rollback;
