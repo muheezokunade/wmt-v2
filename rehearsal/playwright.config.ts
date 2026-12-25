@@ -12,7 +12,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   workers: 2,
   retries: 0,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'rehearsal-report' }]],
+  reporter: [['list'], ['github'], ['html', { open: 'never', outputFolder: 'rehearsal-report' }]],
   use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'en-GB', timezoneId: 'Africa/Lagos' },
   projects: [
     { name: 'chromium-390', use: { ...devices['Desktop Chrome'], ...phone(390) } },

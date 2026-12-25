@@ -50,8 +50,24 @@ async function joinAndSignIn(page: Page, info: TestInfo, email: string) {
   note(info, 'signed in, at Welcome 1');
 }
 
+/** Where she is stuck, if she is: the screen's heading, alerts and buttons, in the log. */
+async function stuck(page: Page, info: TestInfo, want: RegExp) {
+  try {
+    await expect(page).toHaveURL(want, { timeout: 30_000 });
+  } catch (error) {
+    const seen = await page.evaluate(() => ({
+      url: location.pathname,
+      h1: document.querySelector('h1')?.textContent?.trim(),
+      alerts: [...document.querySelectorAll('[role=alert],[role=status]')].map((e) => e.textContent?.trim()).filter(Boolean),
+      buttons: [...document.querySelectorAll('button')].map((b) => `${b.textContent?.trim()}${b.disabled ? ' (off)' : ''}${b.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`).slice(0, 20),
+    }));
+    note(info, `STUCK wanting ${want}: ${JSON.stringify(seen)}`);
+    throw error;
+  }
+}
+
 async function welcome(page: Page, info: TestInfo, n: number) {
-  await expect(page).toHaveURL(new RegExp(`/welcome/${n}$`), { timeout: 30_000 });
+  await stuck(page, info, new RegExp(`/welcome/${n}$`));
   await expect(page.locator('h1').first()).toBeVisible();
   if (n === 1) {
     const name = page.locator('#onb-name');
@@ -62,6 +78,14 @@ async function welcome(page: Page, info: TestInfo, n: number) {
     if (await adult.isVisible()) await adult.check();
     await fits(page, info, 'welcome 1');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    // Saturday's many Aminas: a name someone in WMT already has is refused, with a free one offered.
+    const free = page.getByRole('button', { name: /^Use “/ });
+    if (await free.isVisible({ timeout: 4_000 }).catch(() => false)) {
+      note(info, `Welcome 1: “Amina” is taken; she reads “${(await page.locator('#onb-name-taken').innerText()).trim()}” and taps ${(await free.innerText()).trim()}`);
+      await fits(page, info, 'welcome 1, name taken');
+      await free.click();
+      if (/\/welcome\/1$/.test(page.url())) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
   } else if (n === 2) {
     await page.getByRole('button', { name: 'Fitness', exact: true }).click();
     await fits(page, info, 'welcome 2');
@@ -93,14 +117,14 @@ async function welcome(page: Page, info: TestInfo, n: number) {
 }
 
 async function manifestoAndToday(page: Page, info: TestInfo) {
-  await expect(page).toHaveURL(/\/welcome\/manifesto$/, { timeout: 30_000 });
+  await stuck(page, info, /\/welcome\/manifesto$/);
   await expect(page.getByRole('heading', { level: 1, name: 'The WMT Manifesto' })).toBeVisible();
   const read = page.getByRole('button', { name: "I've read it, Bismillah" });
   await page.getByText('We choose progress over perfection.').scrollIntoViewIfNeeded();
   await read.scrollIntoViewIfNeeded();
   await fits(page, info, 'manifesto');
   await read.click();
-  await expect(page).toHaveURL(/\/(today|community\/family)$/, { timeout: 60_000 });
+  await stuck(page, info, /\/(today|community\/family)$/);
   if (!/\/today$/.test(page.url())) await page.goto('/today');
   await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
   await expect(page.locator('main h1, main h2').first()).toBeVisible({ timeout: 30_000 });
