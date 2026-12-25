@@ -48,12 +48,20 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
       navigate('/today', { replace: true });
     } catch (cause) {
       const reason = cause instanceof JoinDirectError ? cause.reason : 'unknown';
+      // NO-MEMBERSHIP (Reviewer, #830 25 Dec): she tapped Join and has no saved place. The page already named her email, so
+      // the form opens with it, without a refusal in between. From the Join page (byItself) she expected a place: she's told.
+      if (!byItself && reason === 'place_needed') {
+        keepJoinIntent();
+        if (auth.user?.email) keepJoinEmail(auth.user.email);
+        navigate('/join/2027');
+        return;
+      }
       // Closed after all, and she tapped nothing here: the screen already says when they open.
       if (!byItself || reason !== 'season_unavailable') setFailure(reason);
     } finally {
       setBusy(false);
     }
-  }, [navigate, queryClient, userId]);
+  }, [auth.user?.email, navigate, queryClient, userId]);
 
   // Closed when she got here: joined when they open, if she is still on this screen.
   useEffect(() => {
@@ -66,6 +74,11 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   const open = !join.closed || busy;
   // #750 UX pass: when her email has no saved place, that is the whole point of the screen, so it opens with it.
   const placeNeeded = failure === 'place_needed';
+  // NO-MEMBERSHIP: say which email has no membership, so a member signed in with another one knows to change it, and someone
+  // who never had one knows to join. Not while she's being joined from the Join page: she sees "Joining…" as before.
+  const email = auth.user?.email ?? null;
+  const plain = !asked && !placeNeeded;
+  const already = 'Already a member? Sign in with the email you used before.';
   return (
     <AuthScreen
       documentTitle="You're signed in"
@@ -73,13 +86,21 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
       lead={
         placeNeeded
           ? undefined
+          : plain
+          ? <>There’s no WMT membership with {email ? <strong className={s.address}>{email}</strong> : 'this account'} yet.</>
           : open
           ? 'Join WMT 2027 to set your goals and start. If you were sent an invite link, you can open that instead.'
           : `Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`
       }
       footer={<a href="/contact">Contact WMT</a>}
     >
-      {auth.user?.email && !placeNeeded && <p className={s.lead}>Signed in as {auth.user.email}</p>}
+      {plain ? (
+        <p className={s.lead}>
+          {open
+            ? `${already} New here, or never had a membership? Join WMT 2027. If you were sent an invite link, open that instead.`
+            : `${already} Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`}
+        </p>
+      ) : auth.user?.email && !placeNeeded ? <p className={s.lead}>Signed in as {auth.user.email}</p> : null}
       {placeNeeded ? (
         <div role="alert">
           {auth.user?.email ? (
@@ -119,11 +140,6 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
             {busy ? 'Joining…' : 'Join WMT 2027'}
           </button>
         ) : null}
-        {canCreate && (
-          <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => navigate('/spaces/new')}>
-            Start your own group
-          </button>
-        )}
         {!(open && failure === 'place_needed') && (
           <button
             type="button"
@@ -133,7 +149,12 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
               navigate('/signin', { replace: true });
             }}
           >
-            Sign out
+            {plain ? 'Use a different account' : 'Sign out'}
+          </button>
+        )}
+        {canCreate && (
+          <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => navigate('/spaces/new')}>
+            Start your own group
           </button>
         )}
       </div>

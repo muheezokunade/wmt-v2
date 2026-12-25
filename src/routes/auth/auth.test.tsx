@@ -198,10 +198,10 @@ describe('the app gate (F-06)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
   });
 
-  it('asks someone signed in without a Space for an invite link', async () => {
+  it('tells someone signed in without a Space which email has no membership (NO-MEMBERSHIP)', async () => {
     renderApp('/today', { spaces: [] });
     expect(await screen.findByRole('heading', { name: "You're signed in" })).toBeTruthy();
-    expect(screen.getByText(`Signed in as ${TEST_USER.email}`)).toBeTruthy();
+    expect(screen.getByText(TEST_USER.email!).closest('p')?.textContent).toBe(`There’s no WMT membership with ${TEST_USER.email} yet.`);
   });
 
   it('lets a member sign out from You', async () => {
