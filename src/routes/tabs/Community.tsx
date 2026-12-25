@@ -13,6 +13,7 @@ import { owedNote } from '../../lib/buddy';
 import { useMyMissItems } from '../../lib/missed';
 import { useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
+import { Rants } from '../feed/Rants';
 import { WallFilter } from '../feed/WallFilter';
 import { PinnedPost } from '../feed/PinnedPost';
 import { CommunityHead, type CommunityTab } from '../community/CommunityHead';
@@ -25,7 +26,7 @@ const VoiceNotes = lazy(() => import('../community/VoiceNotes').then((m) => ({ d
 const SeasonsTab = lazy(() => import('../seasons/SeasonsTab').then((m) => ({ default: m.SeasonsTab })));
 
 const FAMILY = '/community?tab=family';
-const TABS = ['family', 'voices', 'seasons'];
+const TABS = ['rants', 'family', 'voices', 'seasons'];
 /** Under Feed. Announcements have no filter of their own: the pinned one opens them. Old links keep working. */
 const WALLS = ['all', 'rant', 'dua', 'wins', 'deeds', 'announcement'];
 
@@ -35,12 +36,13 @@ export function Component() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id ?? null;
   const [params, setParams] = useSearchParams();
-  const asked = params.get('tab') ?? '';
+  // RANTS-PAGE: the old Rant filter's links (?tab=rant) open the Rants tab.
+  const asked = params.get('tab') === 'rant' ? 'rants' : params.get('tab') ?? '';
   const tab = (TABS.includes(asked) ? asked : 'feed') as CommunityTab;
   const show = (id: string) => setParams({ tab: id }, { replace: true });
   return (
     <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials}>
-      {tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
+      {tab === 'rants' ? <div className={s.body}><Rants /></div> : tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />
             : tab === 'voices' ? <div className={`${s.body} ${s.voices}`}><VoiceNotes spaceId={space} /></div>

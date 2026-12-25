@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { RantComment } from './RantCard';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNote } from '../../components/ui';
@@ -81,7 +82,11 @@ export function NewPostView({
   );
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [record, setRecord] = useState(false);
+  // RANTS-PAGE: "Let it out" opens a rant straight at the microphone (?start=voice) or the photo picker (?start=photo).
+  const start = kind === 'rant' ? search.get('start') : null;
+  const [record, setRecord] = useState(start === 'voice');
+  // A browser opens a file picker only from a tap, so ?start=photo puts the focus on Add photos, one tap away.
+  useEffect(() => { if (start === 'photo') document.getElementById('post-photo')?.focus(); }, [start]);
   // TEN-MINUTES: a voice rant stays on this phone until it's posted, or thrown away here.
   const me = useAuth().user?.id;
   const kept = me ? `${me} rant` : undefined;
@@ -392,6 +397,16 @@ export function DetailView({
     }
     box.current?.focus();
   }
+  // RANTS-PAGE: a rant's own page uses the Rants page's card and comments; a comment's like is the reader's own.
+  const rant = detail.post.kind === 'rant';
+  async function likeComment(reply: CommunityReply) {
+    setGone('');
+    try {
+      await write('like_community_reply', { p_reply: reply.id, p_like: !reply.liked });
+    } catch (e) {
+      setGone(tooMany(e) ? TOO_MANY : 'Couldn’t save that. Try again.');
+    }
+  }
   const moderate = (p_what: string) => (p_id: string, p_do: string) => write('moderate_message', { p_what, p_id, p_do });
   const post = useHiding('post', [detail.post], moderate('post'));
   const comments = useHiding('comment', detail.replies, moderate('comment'));
@@ -422,10 +437,18 @@ export function DetailView({
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
         {post.undo(detail.post.id) ?? <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} onHide={() => post.ask(detail.post)}
-          onDeleted={() => navigate(base)} />}
+          onDeleted={() => navigate(base)} look={rant ? 'rant' : undefined} />}
         <section className={s.comments}>
           <h2>{shown ? `${shown} ${shown === 1 ? 'comment' : 'comments'}` : 'Comments'}</h2>
           {comments.rows.length ? comments.rows.map((reply) => comments.undo(reply.id) ? <div key={reply.id} className={s.goneComment}>{comments.undo(reply.id)}</div> : (
+            rant ? (
+              <RantComment key={reply.id} reply={reply}
+                note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
+                onLike={reply.hidden ? undefined : () => void likeComment(reply)}
+                onReply={closed || reply.hidden ? undefined : () => answer(reply)}
+                onHide={detail.post.can_hide && !reply.hidden ? () => comments.ask(reply) : undefined}
+                onMore={reply.me && !reply.hidden ? () => setDeleting(reply) : undefined} />
+            ) :
             <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)}
               note={!reply.hidden ? undefined : reply.me ? HIDDEN_WORDS : 'This comment was hidden.'}
               onReply={closed || reply.hidden ? undefined : () => answer(reply)}
