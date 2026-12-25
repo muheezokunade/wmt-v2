@@ -82,31 +82,14 @@ describe('PLACE-ACTIONS: Place your actions', () => {
   });
 });
 
-describe('PLACE-ACTIONS: When do you usually do this?', () => {
-  it('the time on an action opens the sheet; Save sets its time from today', async () => {
-    const user = userEvent.setup();
-    window.localStorage.setItem(`wmt.place-actions.${TEST_USER.id}`, JSON.stringify({ saved: true }));
-    open(day(MOVED));
-    await user.click(await screen.findByRole('button', { name: /^When do you usually do Gym workout\?/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'When do you usually do this?' });
-    expect(within(sheet).getByText(/what counts doesn.t change/)).toBeTruthy();
-    await user.click(within(sheet).getByRole('radio', { name: 'At a time' }));
-    await user.clear(within(sheet).getByLabelText('Time'));
-    await user.type(within(sheet).getByLabelText('Time'), '06:15');
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
-    expect(setActionTime).toHaveBeenCalledWith('t3', 'at_time', '06:15');
-    expect(screen.queryByRole('dialog', { name: 'When do you usually do this?' })).toBeNull();
-  });
-
-  it('a built-in prayer\'s time is only a time', async () => {
+describe('TODAY-DONE: no ··· and no long press on Today (Muheez, #830 25 Dec 16:17); the time is set in Goals', () => {
+  it('no action on Today offers "When do you usually do this?"', async () => {
     open(day(MOVED));
     await screen.findByRole('checkbox', { name: /^Gym workout/ });
-    expect(screen.getByRole('button', { name: /^When do you usually do Gym workout\?/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /do Fajr\?/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^When do you usually do/ })).toBeNull();
   });
 
-  it('a long press on the row opens it too, without ticking', async () => {
-    window.localStorage.setItem(`wmt.place-actions.${TEST_USER.id}`, JSON.stringify({ saved: true }));
+  it('a long press is only a tap: it asks to tick, and opens no time sheet', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       open(day(MOVED));
@@ -116,8 +99,8 @@ describe('PLACE-ACTIONS: When do you usually do this?', () => {
       await act(async () => { vi.advanceTimersByTime(600); });
       fireEvent.pointerUp(row);
       fireEvent.click(row);
-      expect(await screen.findByRole('dialog', { name: 'When do you usually do this?' })).toBeTruthy();
-      expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'When do you usually do this?' })).toBeNull();
+      expect(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

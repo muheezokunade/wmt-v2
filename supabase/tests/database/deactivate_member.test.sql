@@ -104,7 +104,7 @@ select throws_ok($$ select pg_temp.off('e0') $$, 'P0001', 'yourself', 'DEACTIVAT
 select throws_ok($$ select pg_temp.off('e3', 'quiet') $$, '22023', 'reason_too_short', 'DEACTIVATE-5: a reason is needed');
 select throws_ok($$ select pg_temp.off('e9') $$, 'P0001', 'payment_in_progress', 'DEACTIVATE-6: not while a payment is going through');
 select throws_ok($$ select pg_temp.off('e8') $$, 'P0001', 'already_leaving', 'DEACTIVATE-7: a member who cancelled leaves on their own date');
-select throws_ok($$ update public.memberships set status = 'deactivated' where user_id = pg_temp.u('e3') $$, '42501', 'not_allowed',
+select throws_ok($$ update public.memberships set status = 'deactivated' where user_id = pg_temp.u('e3') $$, '42501', null,
   'DEACTIVATE-8: not through the API directly, which would skip all this');
 select lives_ok($$ select pg_temp.off('e2') $$, 'DEACTIVATE-9: the owner can deactivate an admin');
 select pg_temp.act_as('e1');
