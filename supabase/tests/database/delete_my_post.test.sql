@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(28);
+select plan(36);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('delete-my-post:' || p)::uuid $$;
 create function pg_temp.as_(p text) returns void language plpgsql as $$
@@ -38,6 +38,10 @@ insert into public.community_posts (id, space_id, author_id, kind, body, anonymo
   (pg_temp.u('p6'), pg_temp.u('s1'), pg_temp.u('e1'), 'wins', 'Paused member''s', false, null, '{}', null),
   (pg_temp.u('p7'), pg_temp.u('s1'), pg_temp.u('a1'), 'wins', 'Twice', false, null, '{}', null);
 insert into public.community_posts (id, space_id, author_id, kind, body, anonymous, repost_of) values (pg_temp.u('r1'), pg_temp.u('s1'), pg_temp.u('b1'), 'rant', 'A repost', false, pg_temp.u('p1'));
+-- p8 a1's rant, reposted by b1 (r8); the repost is reported and not decided.
+insert into public.community_posts (id, space_id, author_id, kind, body, anonymous, extra_file_ids) values (pg_temp.u('p8'), pg_temp.u('s1'), pg_temp.u('a1'), 'rant', 'Reposted, then reported', true, '{}');
+insert into public.community_posts (id, space_id, author_id, kind, body, anonymous, repost_of) values (pg_temp.u('r8'), pg_temp.u('s1'), pg_temp.u('b1'), 'rant', 'A repost of it', false, pg_temp.u('p8'));
+insert into public.community_reports (post_id, reporter_id, reason) values (pg_temp.u('r8'), pg_temp.u('e1'), 'A made-up reason on the repost');
 insert into public.community_replies (id, post_id, author_id, parent_id, body) values
   (pg_temp.u('c1'), pg_temp.u('p1'), pg_temp.u('b1'), null, 'A comment on the rant'),
   (pg_temp.u('c2'), pg_temp.u('p5'), pg_temp.u('a1'), null, 'a1 on b1''s post'),
@@ -109,6 +113,32 @@ select is((select coalesce(parent_id::text, 'top') from public.community_replies
 select pg_temp.as_('e1');
 select is(public.delete_my_community_post(pg_temp.u('p6')), 'deleted', 'a paused member can delete their own post');
 reset role;
+
+
+-- A report on a repost: the original's deletion waits for it, and nobody can open either meanwhile.
+select pg_temp.as_('a1');
+select is(public.delete_my_community_post(pg_temp.u('p8')), 'kept_for_review', 'a reported repost keeps the original for the review');
+reset role;
+select pg_temp.as_('b1');
+select is(pg_temp.err(format('select public.community_post(%L)', pg_temp.u('p8'))) || ' / ' || pg_temp.err(format('select public.community_post(%L)', pg_temp.u('r8'))),
+  '42501 post_unavailable / 42501 post_unavailable', 'nobody can open the original or the repost');
+reset role;
+select pg_temp.as_('c1');
+select ok((public.community_review_queue(pg_temp.u('s1'))::text) like '%' || pg_temp.u('r8') || '%', 'the admins'' queue still has the reported repost');
+select lives_ok(format('select public.moderate_message(''post'', %L, ''hide'')', pg_temp.u('r8')), 'an admin decides it by hiding it');
+reset role;
+select is((select count(*)::int from public.community_posts where id in (pg_temp.u('p8'), pg_temp.u('r8'))), 0, 'once decided, both are gone');
+-- Undo after that decision: says the author deleted it, not a permission error.
+select pg_temp.as_('c1');
+select is(pg_temp.err(format('select public.moderate_message(''post'', %L, ''show'')', pg_temp.u('r8'))), 'P0002 deleted_by_author', 'Undo afterwards says its author deleted it');
+reset role;
+
+-- The log never carries the person: no actor, and no id of the author in the details.
+select is((select count(*)::int from public.audit_log where action in ('community_post.deleted_by_author', 'community_post.deleted_with_original', 'community_reply.deleted_by_author') and actor_id is not null), 0,
+  'no deletion row in the log has an actor');
+select is((select count(*)::int from public.audit_log where action in ('community_post.deleted_by_author', 'community_reply.deleted_by_author')
+             and (details::text like '%' || pg_temp.u('a1') || '%' or details::text like '%' || pg_temp.u('e1') || '%')), 0,
+  'and no author''s id is in any of their details');
 
 select * from finish();
 rollback;

@@ -12,6 +12,8 @@
 -- Who: only the author, while an active member of the group. Anyone else (another member, an admin, someone in another
 -- group) gets the same answer as for a post that doesn't exist, so nobody learns who wrote an unnamed post.
 -- Twice in a row: the second call finds nothing and gets that same answer; the app treats it as already deleted.
+-- The log (audit_log) never names who deleted it: actor_id is null, and no id of the author is in its details.
+-- An open report on a repost of it counts as one on it: both stay for the review until it's decided.
 -- Coins, XP and counts that came from the post: nothing is taken back (none are given for posting today; reactions count
 -- only while the post exists). Admins still use Hide for other people's posts.
 
@@ -71,6 +73,10 @@ begin
   delete from public.notifications n
    using public.community_posts r
    where r.repost_of = p.id and n.space_id = p.space_id and n.url = '/community/post/' || r.id;
+  -- Reposts that go with it are logged too (no person), so a moderator's Undo on one says its author deleted it.
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  select p.space_id, null, 'community_post.deleted_with_original', 'community_posts', r.id, '{}'::jsonb
+    from public.community_posts r where r.repost_of = p.id;
   -- Comments, likes, saves, reports and reposts go with it (ON DELETE CASCADE).
   delete from public.community_posts where id = p.id;
 end;
@@ -86,16 +92,21 @@ as $$
 declare
   v_user uuid := private.current_user_id();
   p public.community_posts;
+  v_reported boolean;
 begin
   select * into p from public.community_posts where id = p_post and deleted_at is null for update;
   -- One answer for a post that isn't there, one in another group, and someone else's (named or not).
   if p.id is null or v_user is null or p.author_id is distinct from v_user or not private.is_member(p.space_id) then
     raise exception 'not_allowed' using errcode = '42501';
   end if;
+  -- An open report on it, or on a repost of it (deleting it would take the repost and its report too).
+  v_reported := exists (select 1 from public.community_reports r join public.community_posts x on x.id = r.post_id
+                         where (x.id = p.id or x.repost_of = p.id) and r.reviewed_at is null);
+  -- The log never carries the person, named or not: a named-only actor would give the unnamed ones away.
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
-  values (p.space_id, v_user, 'community_post.deleted_by_author', 'community_posts', p.id,
-          jsonb_build_object('kind', p.kind, 'reported', exists (select 1 from public.community_reports r where r.post_id = p.id and r.reviewed_at is null)));
-  if exists (select 1 from public.community_reports r where r.post_id = p.id and r.reviewed_at is null) then
+  values (p.space_id, null, 'community_post.deleted_by_author', 'community_posts', p.id,
+          jsonb_build_object('kind', p.kind, 'reported', v_reported));
+  if v_reported then
     -- Waiting for a decision: gone from every place now, kept for the review.
     update public.community_posts set deleted_at = now() where id = p.id;
     delete from public.notifications
@@ -117,11 +128,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_post uuid;
 begin
-  if new.reviewed_at is not null and old.reviewed_at is null
-     and exists (select 1 from public.community_posts p where p.id = new.post_id and p.deleted_at is not null)
-     and not exists (select 1 from public.community_reports r where r.post_id = new.post_id and r.reviewed_at is null) then
-    perform private.finish_post_deletion(new.post_id);
+  if new.reviewed_at is null or old.reviewed_at is not null then return null; end if;
+  -- The deleted post: the reported one itself, or the original of a reported repost.
+  select coalesce(case when x.deleted_at is not null then x.id end, case when o.deleted_at is not null then o.id end) into v_post
+    from public.community_posts x left join public.community_posts o on o.id = x.repost_of
+   where x.id = new.post_id;
+  if v_post is not null and not exists (
+       select 1 from public.community_reports r join public.community_posts x on x.id = r.post_id
+        where (x.id = v_post or x.repost_of = v_post) and r.reviewed_at is null) then
+    perform private.finish_post_deletion(v_post);
   end if;
   return null;
 end;
@@ -151,9 +169,25 @@ begin
   update public.community_replies set parent_id = r.parent_id where post_id = r.post_id and parent_id = r.id;
   delete from public.community_replies where id = r.id;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
-  values (v_space, v_user, 'community_reply.deleted_by_author', 'community_replies', r.id, jsonb_build_object('post_id', r.post_id));
+  values (v_space, null, 'community_reply.deleted_by_author', 'community_replies', r.id, jsonb_build_object('post_id', r.post_id));
   return 'deleted';
 end;
 $$;
 revoke all on function public.delete_my_community_reply(uuid) from public, anon;
 grant execute on function public.delete_my_community_reply(uuid) to authenticated;
+
+-- 6. A moderator's Hide or Undo on something its author has since deleted says so, not "moderator_required".
+do $$
+declare
+  def text := pg_get_functiondef('public.moderate_message(text,uuid,text)'::regprocedure);
+  a text := '  if s is null or not private.may_hide(s,f,reported) then raise exception ''moderator_required'' using errcode=''42501''; end if;';
+begin
+  if (length(def) - length(replace(def, a, ''))) / length(a) <> 1 then
+    raise exception 'DELETE-MY-POST: public.moderate_message has changed; update this migration';
+  end if;
+  execute replace(def, a, '  if s is null and p_what in (''post'', ''comment'') and exists (select 1 from public.audit_log l where l.target_id = p_id
+       and l.action in (''community_post.deleted_by_author'', ''community_post.deleted_with_original'', ''community_reply.deleted_by_author'')) then
+    raise exception ''deleted_by_author'' using errcode = ''P0002'';
+  end if;
+' || a);
+end $$;
