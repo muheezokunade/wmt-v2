@@ -12,7 +12,7 @@ const lastPaid = (periodEnd: string, timeZone: string, now: number) => short(Mat
 export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), noFee = false): Fact {
   const rest = 'plan and receipts';
   if (exempt) return { fact: 'No fee', rest: 'you help run this group' };
-  // NO-FEE (870000): an ordinary member the owner has made free.
+  // NO-FEE (930000): an ordinary member the owner has made free.
   if (noFee) return { fact: 'No fee', rest: 'set by the owner' };
   switch (sub?.status) {
     case 'active':

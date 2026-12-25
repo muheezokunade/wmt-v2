@@ -88,7 +88,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `move_store_order` (G-05b) | from the order | the same; one step forward at a time, never to paid or refunded | OK |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
-| `set_fee_free` (NO-FEE, 870000) | p_space; the target is active there, row locked after A-05's lock | owner (second step); never an owner or admin; never while a payment is on its way | OK |
+| `set_fee_free` (NO-FEE, 930000) | p_space; the target is active there, row locked after A-05's lock | owner (second step); never an owner or admin; never while a payment is on its way | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
 | `vote_pardon` | from the request | an active panel row; no membership check | R2 |
 | `leave_space` | `is_member`; the row is locked, and it's refused if the date shown has changed | self; never the owner, or their only group | OK (SPACES-EXIT) |

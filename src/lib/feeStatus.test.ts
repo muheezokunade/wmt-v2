@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-// NO-FEE (870000; Reviewer, #830 08:42): a missing function is "nothing to say"; any other failure is a failure, never a fee.
+// NO-FEE (930000; Reviewer, #830 08:42): a missing function is "nothing to say"; any other failure is a failure, never a fee.
 let answer: { data: unknown; error: { code?: string; message: string } | null; status: number } = { data: null, error: null, status: 200 };
 vi.mock('./supabase', () => ({ isSupabaseConfigured: true, supabase: () => ({ rpc: async () => answer }) }));
 beforeEach(() => { answer = { data: null, error: null, status: 200 }; });

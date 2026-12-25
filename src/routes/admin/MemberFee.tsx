@@ -8,7 +8,7 @@ import { noFeeKey, noFeeMessage, setNoFee, useNoFee } from '../../lib/noFee';
 import s from './Admin.module.css';
 
 /**
- * NO-FEE (870000): on the member's sheet. Everyone who opens it sees "No fee" when it's on; only the owner sees the reason
+ * NO-FEE (930000): on the member's sheet. Everyone who opens it sees "No fee" when it's on; only the owner sees the reason
  * and changes it, and the sheet says what it does first.
  */
 export function MemberFee({ member: m, spaceId, owner, onChanged }: { member: AdminMember; spaceId: string; owner: boolean; onChanged: () => Promise<void> }) {

@@ -1,4 +1,4 @@
--- NO-FEE (870000): a member the owner has made free pays no fee and gets no admin right. Made-up people only; rolls back.
+-- NO-FEE (930000): a member the owner has made free pays no fee and gets no admin right. Made-up people only; rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NO-FEE (870000; Reviewer, #830 08:42): the owner takes the fee off while a checkout for the same member is starting, in two
+# NO-FEE (930000; Reviewer, #830 08:42): the owner takes the fee off while a checkout for the same member is starting, in two
 # real sessions, both ways round.
 #   1. The owner's set_fee_free holds its transaction open; a checkout starts meanwhile. It waits on A-05's lock, and once the
 #      owner's change is in it must answer exempt: no pending payment for someone who pays no fee.

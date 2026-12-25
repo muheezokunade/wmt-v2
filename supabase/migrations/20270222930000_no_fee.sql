@@ -1,3 +1,4 @@
+-- Renumbered (Reviewer, #830 25 Dec 15:41): first written as 20270222870000; it applies after Saturday's 890000 and 891000, so its number is 930000.
 -- NO-FEE (Muheez, 25 Dec; Reviewer, #830 07:00 and 07:43): a few members never pay a membership fee, and get no admin right
 -- for it. Until now only owners and admins were free (092000_fee_exempt_roles), decided by role in each place.
 --
@@ -242,23 +243,23 @@ declare
     -- The checkout (begin_membership_payment's newest form).
     array['public.begin_membership_payment(uuid,uuid,text,uuid)',
           'if exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and role in (''owner'', ''admin'')) then',
-          'if private.pays_no_fee(p_space, p_user) then  -- NO-FEE (870000): owners, admins and members made free'],
+          'if private.pays_no_fee(p_space, p_user) then  -- NO-FEE (930000): owners, admins and members made free'],
     -- The free days line before a first check-in.
     array['private.newcomer_free_until(uuid,uuid)',
           '     or not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = ''active'' and role = ''member'') then',
           '     or not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = ''active'' and role = ''member'')
-     or private.pays_no_fee(p_space, p_user) then  -- NO-FEE (870000)'],
+     or private.pays_no_fee(p_space, p_user) then  -- NO-FEE (930000)'],
     -- The trial on a first tick.
     array['private.start_trial()',
           '  -- Moved from the old app (MG-01): their membership comes with them, never a new trial.',
-          '  -- NO-FEE (870000): a member made free never starts a trial (and so is never blocked when one would have ended).
+          '  -- NO-FEE (930000): a member made free never starts a trial (and so is never blocked when one would have ended).
   if private.pays_no_fee(new.space_id, new.owner_id) then return new; end if;
   -- Moved from the old app (MG-01): their membership comes with them, never a new trial.'],
     -- The checkout asks again once it holds A-05's lock: a checkout already waiting when the fee was taken off stops here.
     array['public.begin_membership_payment(uuid,uuid,text,uuid)',
           '  perform pg_advisory_xact_lock(hashtextextended(''a05_checkout:'' || p_space::text || '':'' || p_user::text, 0));',
           '  perform pg_advisory_xact_lock(hashtextextended(''a05_checkout:'' || p_space::text || '':'' || p_user::text, 0));
-  -- NO-FEE (870000): asked again under the lock, in case the owner took the fee off while this one waited.
+  -- NO-FEE (930000): asked again under the lock, in case the owner took the fee off while this one waited.
   if private.pays_no_fee(p_space, p_user) then raise exception ''exempt'' using errcode = ''P0001''; end if;'],
     -- A payment begun before the fee was taken off that's confirmed after it: kept as paid, flagged for a refund by hand,
     -- no membership started (as F18-11 does after a cancel).
@@ -268,7 +269,7 @@ declare
     -- Renewals: never claimed for someone who pays no fee (their subscription has ended; this is the second lock).
     array['public.claim_renewals(integer)',
           '       -- PAYMENTS-CHECK: only someone who is in the group.',
-          '       -- NO-FEE (870000): never for someone who pays no fee.
+          '       -- NO-FEE (930000): never for someone who pays no fee.
        and not private.pays_no_fee(s.space_id, s.user_id)
        -- PAYMENTS-CHECK: only someone who is in the group.'],
     -- Admins see "No fee" (not the reason, not who set it).

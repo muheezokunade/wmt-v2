@@ -35,7 +35,7 @@ export type PaymentRow = {
 };
 export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
-  /** NO-FEE (870000): the owner has made this membership free. She stays an ordinary member. Missing on a database without it. */
+  /** NO-FEE (930000): the owner has made this membership free. She stays an ordinary member. Missing on a database without it. */
   noFee?: boolean;
   /** They had a membership here that has ended: there's no second free trial. */
   ended?: boolean;
@@ -111,7 +111,7 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   };
 }
 
-/** NO-FEE (870000): why she pays no fee, if she doesn't: 'staff' (owner or admin), 'no_fee' (the owner made it free), or null.
+/** NO-FEE (930000): why she pays no fee, if she doesn't: 'staff' (owner or admin), 'no_fee' (the owner made it free), or null.
  * A database without the function says null: the page is as it was. Any other failure throws (Reviewer, #830 08:42): on a bad
  * line a member made free must never be shown ₦5,000 and Pay, so Membership says it couldn't load and You claims nothing. */
 export async function fetchFeeStatus(spaceId: string): Promise<'staff' | 'no_fee' | null> {

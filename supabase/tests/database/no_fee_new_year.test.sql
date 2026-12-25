@@ -1,4 +1,4 @@
--- NO-FEE (870000), 1 January: the evening notice, the due notice and the renewal claim from 31 December to 2 January, for a
+-- NO-FEE (930000), 1 January: the evening notice, the due notice and the renewal claim from 31 December to 2 January, for a
 -- member made free next to one who pays. Made-up people only; rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;

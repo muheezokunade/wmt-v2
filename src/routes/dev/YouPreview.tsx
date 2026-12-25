@@ -134,7 +134,7 @@ export function YouPreview() {
             payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001' }],
           }
         : params.has('nofee')
-        // NO-FEE (870000): the owner has made her membership free.
+        // NO-FEE (930000): the owner has made her membership free.
         ? { subscription: null, plan, card: null, payments: [], noFee: true }
         : { subscription: null, plan, card: null, payments: [] },
     );

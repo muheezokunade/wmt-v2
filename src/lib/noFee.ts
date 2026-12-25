@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 
 /**
- * NO-FEE (Muheez, 25 Dec; update 870000): a few members never pay a membership fee, and get no admin right for it. Only the
+ * NO-FEE (Muheez, 25 Dec; update 930000): a few members never pay a membership fee, and get no admin right for it. Only the
  * owner sets it or undoes it, on the member's sheet, with a short private reason. Admins see "No fee" and nothing else.
  */
 

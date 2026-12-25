@@ -33,7 +33,7 @@ export type AdminMember = {
   grace_ends_at: string | null;
   pardon_reviewer: boolean;
   status: MemberStatus;
-  /** NO-FEE (870000): the owner has made this membership free. The reason is the owner's alone. Missing before 870000. */
+  /** NO-FEE (930000): the owner has made this membership free. The reason is the owner's alone. Missing before 930000. */
   fee_free?: boolean;
 };
 
@@ -84,7 +84,7 @@ const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', 
 
 /** The Membership column (short, capitals) and the detail line. */
 export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
-  // NO-FEE (870000): set by the owner; admins see this and nothing more (no reason, not who set it).
+  // NO-FEE (930000): set by the owner; admins see this and nothing more (no reason, not who set it).
   if (m.fee_free) return { short: 'NO FEE', long: 'No fee' };
   switch (m.subscription_status) {
     case 'trialing': {
