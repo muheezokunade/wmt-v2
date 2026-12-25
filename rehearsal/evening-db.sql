@@ -1,5 +1,11 @@
 -- EVENING: the database during the run. Statements are as Postgres keeps them (with $1, $2 for values), so no member's data.
 \pset footer off
+\echo '### Each function the app called, by name (pg_stat_statements: calls, mean, 95th estimate as mean + 2 sd, slowest)'
+select substring(query from '"public"\."(\w+)"') as function, sum(calls) as calls,
+       round((sum(total_exec_time) / nullif(sum(calls), 0))::numeric, 1) as mean_ms,
+       round(max(mean_exec_time + 2 * stddev_exec_time)::numeric, 1) as p95_ms, round(max(max_exec_time)::numeric, 1) as max_ms
+  from pg_stat_statements where query ~ '"public"\."\w+"' and calls > 0
+ group by 1 order by sum(total_exec_time) desc limit 15;
 \echo '### The slowest statements during the run (pg_stat_statements, top 15 by slowest single run)'
 select calls, round(mean_exec_time::numeric, 1) as mean_ms, round(max_exec_time::numeric, 1) as max_ms,
        left(regexp_replace(query, '\s+', ' ', 'g'), 110) as statement

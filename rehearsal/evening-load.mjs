@@ -122,6 +122,8 @@ async function person(p) {
   await pause(30_000 * scale); // she reads, then plans January
   await addGoal(p, p.n);
   await replay(p, calls.today, 'Today again, after the goal');
+  // Then You, whose card reads my_day (the Reviewer asked for its times, before and after SOLO).
+  await replay(p, [{ method: 'POST', path: '/rest/v1/rpc/my_day', body: JSON.stringify({ p_space: p.space }) }], 'open You (my_day)');
 }
 
 // The jobs of 19:30 to 20:00 UTC, at their minute, from cron.job (the same text pg_cron runs).
