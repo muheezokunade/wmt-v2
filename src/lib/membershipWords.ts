@@ -9,6 +9,14 @@ export { deadlineWords };
 export const longDate = (at: string | number | Date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(at));
 
+/** FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number of free days. */
+export const tenDaysWords = (days?: number | null) => (days ? `${days} days` : 'free days');
+/** "Friday 1 January", in the member's zone. */
+export const dayWords = (at: string | number | Date, timeZone = 'Africa/Lagos') =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(new Date(at));
+/** FEE-WORDS (Reviewer, 25 Dec 13:57): before and during the 10 days the big words are the days, not the money. */
+export type Big = { value: string; unit: string };
+
 /** The last paid day: the next payment is taken the day after it. */
 export const paidUpTo = (periodEnd: string) => longDate(Date.parse(periodEnd) - DAY);
 
@@ -32,19 +40,20 @@ type Price = { amount_kobo: number; months: number };
 const each = (price: Price) => naira(price.amount_kobo) + (price.months === 1 ? ' a month' : ` every ${price.months} months`);
 
 /** M-47, M-54, N-99, N-100: the hero's status in capitals, and the line under the price. */
-export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now(), timeZone = 'Africa/Lagos'): { word: string; line: string } {
+export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now(), timeZone = 'Africa/Lagos'): { word: string; line: string; big?: Big } {
   if (!m) return { word: '…', line: '' };
   const sub = m.subscription;
   if (!sub) {
     if (m.ended || m.payments.length) return { word: 'NOT ACTIVE', line: price ? `To come back, pay the ${naira(price.amount_kobo)} administrative fee. It starts a new month from today.` : 'Pay to start your membership again.' };
     // "New members", because someone who moved here from before doesn't get the free days.
-    return { word: 'NOT STARTED YET', line: !m.plan ? '' : m.plan.trial_days > 0 && price
-      ? `Your first ${m.plan.trial_days} days are to see if the WMT community is where you want to be. They start at your first check-in. After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.`
-      : 'Your membership starts the day you pay.' };
+    return !m.plan ? { word: 'NOT STARTED YET', line: '' } : m.plan.trial_days > 0 && price
+      ? { word: 'NOT STARTED YET', big: { value: String(m.plan.trial_days), unit: ' days' },
+          line: `Your first ${m.plan.trial_days} days are to see if the WMT community is where you want to be. They start at your first check-in. After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.` }
+      : { word: 'NOT STARTED YET', line: 'Your membership starts the day you pay.' };
   }
   const due = price ? naira(price.amount_kobo) : 'payment';
   // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
-  const tenDays = m.plan?.trial_days ? `${m.plan.trial_days} days` : 'first days';
+  const tenDays = tenDaysWords(m.plan?.trial_days);
   switch (sub.status) {
     case 'active':
       // D-20: a renewal given more time is active with its period already over, until the new date.
@@ -59,9 +68,16 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
         return { word: 'FREE FOR NOW', line: `Free for you until ${longDate(ends)}. ${price ? `After that it is ${each(price)} to stay. ` : ''}You are never charged unless you choose to pay.` };
       }
       if (!ends) return { word: `YOUR ${tenDays.toUpperCase()}`, line: '' };
-      const left = Math.ceil((Date.parse(ends) - now) / DAY);
+      const after = price ? ` After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.` : '';
+      // FIRST-DAY: joined before the first day, the 10 days haven't started: never "13 days left".
+      if (sub.free_from && Date.parse(sub.free_from) > now) {
+        return { word: `YOUR ${tenDays.toUpperCase()}`, big: { value: String(m.plan?.trial_days ?? ''), unit: ' days' },
+          line: `Your ${tenDays} start on ${dayWords(sub.free_from, timeZone)}.${after}` };
+      }
+      const left = Math.max(1, Math.ceil((Date.parse(ends) - now) / DAY));
       return {
-        word: left > 1 ? `YOUR ${tenDays.toUpperCase()} · ${left} LEFT` : `YOUR ${tenDays.toUpperCase()} · LAST DAY`,
+        word: `YOUR ${tenDays.toUpperCase()}`,
+        big: left > 1 ? { value: String(left), unit: ' days left' } : { value: 'Last day', unit: '' },
         line: `Your ${tenDays} end on ${longDate(ends)}.${price ? ` If WMT is working for you, stay with us: the administrative fee is ${each(price)}, from that day.` : ''}`,
       };
     }
@@ -112,7 +128,7 @@ export const SENT_ALREADY = 'If you’ve already sent the money, don’t pay aga
 /** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
 export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null, trialDays?: number): string[] {
   const one = price.months === 1;
-  const tenDays = trialDays ? `${trialDays} days` : 'first days';
+  const tenDays = trialDays ? `${trialDays} days` : 'free days';
   // `waiting`: before the first check-in, when their free days would end if they started today.
   const free = !sub && waiting ? waiting : sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
   const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;

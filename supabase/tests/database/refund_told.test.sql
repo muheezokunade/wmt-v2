@@ -64,7 +64,7 @@ select is((pg_temp.sub('c')).refunded_kobo || (pg_temp.sub('c')).status::text, n
 -- A minute later, and on the retries: B is asked to pay as before, A is not.
 select set_config('wmt.test_now', (now() + interval '2 hours 1 minute')::text, true) is null;
 select is((select count(*)::int from public.claim_renewals(50) r where r.email like 'refundtold-%'), 0, 'no card is charged');
-select ok(pg_temp.told('b') like 'Your membership is due / Pay ₦5,000%', 'B is told it is due');
+select ok(pg_temp.told('b') like 'Your membership is due today / ₦5,000 keeps the platform%', 'B is told it is due');
 select set_config('wmt.test_now', (now() + interval '1 day 3 hours')::text, true) is null;
 select is((select count(*)::int from public.claim_renewals(50) r where r.email like 'refundtold-%'), 0, 'nor the next day');
 select ok(pg_temp.told('a') not like '%due%', 'A is not asked to pay');

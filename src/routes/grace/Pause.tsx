@@ -136,7 +136,7 @@ export function Component() {
       <SubHeader title="Request a pause" subline="An admin approves it" backTo="/you/grace" />
       {asking && (
         <Sheet title="Cancel this pause?" closeLabel="Keep it" onClose={() => setAsking(null)}>
-          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays)}</p>
+          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays, membership.data?.plan?.trial_days)}</p>
           <Button block onClick={() => { setAsking(null); void run(asking.cancel, 'Pause cancelled.'); }}>Cancel the pause</Button>
         </Sheet>
       )}
@@ -193,7 +193,7 @@ export function Component() {
         </select>
         <p className={s.help} role="status">
           Your pause ends on {pauseDates(end, end)}. You start again on {pauseDates(addDays(end, 1), addDays(end, 1))}.
-          {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days) : 'Pausing some actions doesn’t change when your fee is due.'}
+          {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days, membership.data?.plan?.trial_days) : 'Pausing some actions doesn’t change when your fee is due.'}
         </p>
 
         <div className={s.helpRow}>

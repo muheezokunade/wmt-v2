@@ -80,7 +80,8 @@ export function Component() {
   // The facts on the rows. Each is left out while it loads or if it can't be read: the row still opens its page.
   const userId = auth.user?.id ?? null;
   const zone = day.data?.time_zone ?? 'Africa/Lagos';
-  const membership = membershipFact(useMembershipNow(space.id, userId, !isAdmin)?.subscription, isAdmin, zone);
+  const now = useMembershipNow(space.id, userId, !isAdmin);
+  const membership = membershipFact(now?.subscription, isAdmin, zone, Date.now(), now?.plan?.trial_days);
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
   const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);

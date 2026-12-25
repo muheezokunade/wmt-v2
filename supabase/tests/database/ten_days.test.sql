@@ -198,9 +198,9 @@ values ('2f200000-0000-4000-8000-0000000000b1', pg_temp.s(), pg_temp.u(6), (sele
 select pg_temp.at('2027-04-12 07:10+00'); select private.trial_payments();
 select is(pg_temp.told(6, 'trial-pay:%'), null, 'day 8, 8am: not yet');
 select pg_temp.at('2027-04-12 08:10+00'); select private.trial_payments();
-select is(split_part(pg_temp.told(6, 'trial-pay:%'), ' |', 1), 'Your free days end Wednesday 14 April', '9am: told');
+select is(split_part(pg_temp.told(6, 'trial-pay:%'), ' |', 1), 'Your free days end Wednesday 14 April', '9am: told (the plan here sets no number of days)');
 select pg_temp.at('2027-04-14 22:10+00'); select private.trial_payments();
-select is(pg_temp.told(6, 'trial-ended:%'), 'Your free days have ended | Pay ₦5,000 on your Membership page by 11pm on Monday 19 April to keep ticking.', 'ended: by when to pay');
+select is(pg_temp.told(6, 'trial-ended:%'), 'Your free days have ended | To stay with us, pay ₦5,000 from Membership by 11pm on Monday 19 April and keep ticking.', 'ended: by when to pay');
 select pg_temp.at('2027-04-18 21:10+00'); select private.trial_payments();
 select is(pg_temp.told(6, 'grace-last:%'), null, 'the evening before the last day: nothing yet');
 select pg_temp.at('2027-04-19 08:10+00'); select private.trial_payments(); select private.trial_payments();

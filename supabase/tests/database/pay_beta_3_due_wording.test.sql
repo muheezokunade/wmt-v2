@@ -43,7 +43,7 @@ select is((select count(*)::int from public.notifications where user_id = '93c00
             and (dedupe_key like 'renew-link:%' or dedupe_key like 'renewal-failed:%')), 1,
   'PAY-BETA-3: the member with no card gets one notification, not two');
 select is(pg_temp.notes('93c00000-0000-4000-8000-0000000000e1'),
-  'Your membership is due | Pay ₦5,000 from Membership by 11pm on Monday 15 March to keep ticking.',
+  'Your membership is due today | ₦5,000 keeps the platform and community running. Pay from Membership by 11pm on Monday 15 March to keep ticking.',
   'PAY-BETA-3: it says she is due, how much, and until when (FEE-DEADLINE)');
 select ok(pg_temp.notes('93c00000-0000-4000-8000-0000000000e1') not like '%didn''t go through%',
   'PAY-BETA-3: never "didn''t go through" when nothing was charged');
@@ -64,7 +64,7 @@ select is((select count(*)::int from public.notifications where user_id = '93c00
 -- A refused card keeps its wording.
 select public.renewal_failed((select ref from c1), 'Insufficient Funds');
 select is(pg_temp.notes('93c00000-0000-4000-8000-0000000000e2'),
-  'Your membership payment didn''t go through | Renew from Membership by 11pm on Monday 15 March to keep ticking.',
+  'This month''s ₦5,000 didn''t go through | Renew from Membership by 11pm on Monday 15 March to keep ticking.',
   'PAY-BETA-3: a refused card still says the payment didn''t go through');
 select is((select status::text from public.subscriptions where id = '93c00000-0000-4000-8000-0000000000f2'), 'past_due',
   'PAY-BETA-3: and she is past due as before');

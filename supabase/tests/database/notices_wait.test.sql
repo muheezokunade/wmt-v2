@@ -39,8 +39,8 @@ select pg_temp.at('2027-01-01 00:01+01');
 create temp table charged as select reference from public.claim_renewals(20) where subscription_id = pg_temp.u('f2');
 select public.renewal_failed((select reference from charged), 'Insufficient Funds');
 select is((pg_temp.due(1)).send_after, '2027-01-01 05:00+01'::timestamptz, 'due at midnight: it waits for 5:00');
-select is((pg_temp.due(1)).title || ' | ' || (pg_temp.due(1)).body, 'Your membership is due | Pay ₦5,000 from Membership by 11pm on Wednesday 6 January to keep ticking.', 'the same words, with the deadline and its hour (FEE-DEADLINE)');
-select is((pg_temp.due(2)).title, 'Your membership payment didn''t go through', 'a refused card is told too');
+select is((pg_temp.due(1)).title || ' | ' || (pg_temp.due(1)).body, 'Your membership is due today | ₦5,000 keeps the platform and community running. Pay from Membership by 11pm on Wednesday 6 January to keep ticking.', 'the same words, with the deadline and its hour (FEE-DEADLINE)');
+select is((pg_temp.due(2)).title, 'This month''s ₦5,000 didn''t go through', 'a refused card is told too');
 select is((pg_temp.due(2)).send_after, '2027-01-01 05:00+01'::timestamptz, 'and it waits for 5:00');
 select is((pg_temp.due(3)).send_after, '2027-01-01 00:01+01'::timestamptz, 'in Toronto it''s 6pm: at once');
 select ok((pg_temp.due(1)).urgent and (pg_temp.due(2)).urgent, 'both stay urgent');
@@ -73,7 +73,7 @@ select is((select count(*)::int from emailed where email in ('wait-m1@example.te
 select pg_temp.at('2027-01-01 10:01+01');
 select count(*) from public.claim_renewals(20);
 select is((pg_temp.due(4)).send_after, '2027-01-01 10:01+01'::timestamptz, 'due in the day: at once, as before');
-select is((select count(*)::int from public.notifications where space_id = pg_temp.u('a1') and title = 'Your membership is due'), 3, 'each is told once');
+select is((select count(*)::int from public.notifications where space_id = pg_temp.u('a1') and title = 'Your membership is due today'), 3, 'each is told once');
 
 -- The last day to pay. Lagos: the grace ends at midnight. Toronto: at 6pm.
 update public.subscriptions set status = 'past_due', grace_ends_at = '2027-01-06 00:00+01' where space_id = pg_temp.u('a1');

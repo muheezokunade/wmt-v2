@@ -179,23 +179,23 @@ export function pauseLength(start: string, end: string): number {
  * What cancelling a pause of all her actions does to her fee, as private.pause_moves_fee does it: an active
  * membership's next charge, or a trial's end, comes back by the pause's length. Nothing else moves.
  */
-export function feeMoveLine(sub: Subscription | null | undefined, days: number): string {
+export function feeMoveLine(sub: Subscription | null | undefined, days: number, trialDays?: number | null): string {
   const trial = sub?.status === 'trialing';
   const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
-  return trial ? ` Your first days end on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
+  return trial ? ` Your ${trialDays ? `${trialDays} days` : 'free days'} end on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
 }
 
 /** What a pause of all her actions does to her fee once an admin approves it: the other way round (private.pause_moves_fee). */
-export function feePausedLine(sub: Subscription | null | undefined, days: number): string {
+export function feePausedLine(sub: Subscription | null | undefined, days: number, trialDays?: number | null): string {
   const trial = sub?.status === 'trialing';
   const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];
-  return trial ? `Your first days would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
+  return trial ? `Your ${trialDays ? `${trialDays} days` : 'free days'} would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
 }
 
 /** The days a pause or a leave day can start on, from one date to another, as "Wed 23 Dec". */

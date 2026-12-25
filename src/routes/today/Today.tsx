@@ -469,7 +469,7 @@ export function Component() {
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
   // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
-  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'first days';
+  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'free days';
   if (sub && feeDue) {
     const graceOver = feeOverdue;
     const by = sub.grace_ends_at ? deadlineWords(sub.grace_ends_at, data.time_zone) : null;
@@ -489,7 +489,8 @@ export function Component() {
           : membership?.card
             ? `This month’s${fee ? ` ${fee}` : ' fee'} didn’t go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
-              `A new month of WMT has started. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
+              // FEE-WORDS (Reviewer, 12:42): a month due keeps its plain words.
+              `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
   }

@@ -9,7 +9,7 @@ const short = (at: string | number, timeZone: string) =>
 const lastPaid = (periodEnd: string, timeZone: string, now: number) => short(Math.max(Date.parse(periodEnd) - 86_400_000, now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
-export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now()): Fact {
+export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null): Fact {
   const rest = 'plan and receipts';
   if (exempt) return { fact: 'No fee', rest: 'you help run this group' };
   switch (sub?.status) {
@@ -21,7 +21,10 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
         : { fact: `Paid to ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
     case 'trialing': {
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
-      return { fact: sub.under_notice ? `Free${until}` : `First days${until}`, rest: 'plan and payments' };
+      // FEE-WORDS: "Your 10 days", from the group's number; FIRST-DAY: not started yet, the day they start.
+      const days = trialDays ? `${trialDays} days` : 'free days';
+      if (!sub.under_notice && sub.free_from && Date.parse(sub.free_from) > now) return { fact: `Your ${days} start ${short(sub.free_from, timeZone)}`, rest: 'plan and payments' };
+      return { fact: sub.under_notice ? `Free${until}` : `Your ${days}${until.replace(/^ to /, ', to ')}`, rest: 'plan and payments' };
     }
     case 'past_due':
     case 'blocked':

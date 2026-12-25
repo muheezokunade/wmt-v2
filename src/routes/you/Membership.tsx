@@ -104,7 +104,7 @@ export function Component() {
   const owed: { months: number; amount_kobo: number } | null =
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   // What the words name is what's paid next: the plan being chosen, else theirs.
-  const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone);
+  const { word, line, big } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, saying first when access ends.
@@ -303,12 +303,14 @@ export function Component() {
             label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
             value={exempt ? <span className={s.heroWords}>You don’t pay for {group}.</span>
               : free ? <span className={s.heroWords}>{group} is free.</span>
+              // FEE-WORDS: the days, not the money, before and during the 10 days; the fee is in the line, once.
+              : big ? big.value
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
-            unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
+            unit={exempt ? undefined : big ? big.unit || undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
             line={exempt ? 'Owners and admins of a group have no membership fee.'
               : free ? 'There’s nothing to pay in this group.'
-              : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
+              : !big && plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
             sky
           >
@@ -447,7 +449,7 @@ export function Component() {
                     <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
                     {onTrial(quote)
-                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : `You're in your ${m?.plan?.trial_days ? `${m.plan.trial_days} days` : 'first days'}`}</span></span></li>
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : `You're in your ${m?.plan?.trial_days ? `${m.plan.trial_days} days` : 'free days'}`}</span></span></li>
                       : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
                   </ul>
                   <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>

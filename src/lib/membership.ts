@@ -21,6 +21,8 @@ export type Subscription = {
   under_notice?: boolean;
   /** REFUND-TOLD: unpaid because this much was refunded in full. Missing on a database without it. */
   refunded_kobo?: number | null;
+  /** FIRST-DAY (891000): the free days start on this day, later than the first tick (joined before 1 January). Null otherwise; missing before 891000. */
+  free_from?: string | null;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = {

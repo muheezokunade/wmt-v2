@@ -742,7 +742,7 @@ describe('A missed renewal (PAY-04)', () => {
       subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z' },
       plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
     });
-    expect(await screen.findByText("Your membership payment didn't go through. Renew by 11pm on Monday 15 March to keep ticking.")).toBeTruthy();
+    expect(await screen.findByText('This month’s ₦5,000 didn’t go through. Renew by 11pm on Monday 15 March to keep ticking.')).toBeTruthy();
   });
 
   it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
@@ -751,7 +751,7 @@ describe('A missed renewal (PAY-04)', () => {
       subscription: { id: 's1', status: 'blocked', trial_ends_at: null, current_period_end: '2027-03-01T10:00:00Z', next_charge_at: null, grace_ends_at: '2027-03-06T10:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText('Ticking is paused until your membership is renewed.')).toBeTruthy();
+    expect(await screen.findByText('Ticking is paused until the ₦5,000 fee is paid.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
@@ -770,7 +770,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('from day 8, asked to pay, with the end date and the fee', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByText('Your free days end Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
+    expect(await screen.findByText('Your 10 days end Fri 12 Mar. If WMT is working for you, stay with us: ₦5,000 a month keeps the platform and community running. Pay now, and your month starts when your 10 days end.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
   });
@@ -795,7 +795,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
       subscription: { id: 's1', status: 'past_due', trial_ends_at: '2027-03-09T22:00:00Z', current_period_end: null, next_charge_at: null, grace_ends_at: '2027-03-14T22:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText('Your free days have ended. Pay ₦5,000 by 11pm on Sunday 14 March to keep ticking.')).toBeTruthy();
+    expect(await screen.findByText('Your 10 days have ended. To stay with us, pay ₦5,000 by 11pm on Sunday 14 March and keep ticking.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 });
