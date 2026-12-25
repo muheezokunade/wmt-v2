@@ -305,9 +305,14 @@ AGREED.push(
     ], // check.mjs
     states: [
       // "See what happened" on the missed day's item, and New goal's failure words.
-      'offline and errors: bail-out refused', '390 offline and errors: goal not saved',
-      // The 10-minute recorder (TEN-MINUTES) and the donation proof on the item page with "See what happened".
-      'voice: microphone blocked', 'voice: recording', 'voice: recorded, ready to send', 'voice: playing it back', 'photo: donation proof chosen',
+      'offline and errors: bail-out refused', 'offline and errors: goal not saved',
+      // The 10-minute recorder (TEN-MINUTES: room for Stop, a smaller timer, "Send opens at 2:00. Recording stops at 10:00."; Claude 4,
+      // #830 02:07), and the donation proof on the item page with "See what happened".
+      'voice: recording', 'voice: recorded, ready to send', 'voice: playing it back', 'voice: uploading', 'voice: upload failed',
+      'voice: microphone blocked', 'photo: donation proof chosen',
+      // On a laptop, New post's bar keeps room for the recorder, so the photo states on New post and in a post move with it.
+      ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
+        'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
   },
 );
