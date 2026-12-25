@@ -69,6 +69,7 @@ echo "main's update files: $total; the same in the join: $same"
 
 The Reviewer chooses between `9f40bc28` and `c4-friday-2` at 15:00 on Friday. `c4-friday-2` adds the 10-minute voice notes, with these differences on the night:
 - **One more update, `780000` (files).** It lets the files table take notes up to 10 minutes. Like `630000` and `690000`, it waits up to 2 seconds at a time for the table and gives up after about 60 seconds with `P0001`, "files stayed in use too long; run this update again". Then: check Backups and run it again, once (the table in step 1).
+- **`800000` (OWNER-ONLY, the last update; [night-order-monday.md](night-order-monday.md)) the same:** after about 60 seconds, `P0001` with "a table stayed in use too long; run this update again" means look at Backups and run it once more. Within a second or two, "has changed; update this migration" (also `P0001`) means stop.
 - **The `files` Worker goes out after the app, by itself.** The last job of Deploy, **Production Workers after the release**, starts **Workers → `production`** at the same commit. Nothing to start by hand.
 - **For those few minutes, a note over 5 minutes is refused** as too long, by the old Worker. The recording stays on the member's phone and can be sent again once the Worker is out. Nothing to do.
 - **The order is the usual one:** `780000` (step 1), then the app (step 2), then the `files` Worker. The new Worker before `780000` would accept a note the database then refuses.
@@ -147,8 +148,8 @@ The log shows only the code and the update's name (LOG-PRIVACY). The full messag
 | Code | Where | What it means | What to do |
 | --- | --- | --- | --- |
 | `40P01`, `55P03` | Any update | A table was in use | Check that nothing is running or waiting for **Backups**, then run Database migrations → `production` again, once |
-| `P0001` | `630000`, `690000` or `780000`, after about 60 seconds | Most likely the tables stayed in use for 60 seconds. The message says "stayed in use too long; run this update again", and the step took over a minute | The same: check Backups, then once more |
-| `P0001` | `630000`, `690000` or `780000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
+| `P0001` | `630000`, `690000`, `780000` or `800000`, after about 60 seconds | Most likely the tables stayed in use for 60 seconds. The message says "stayed in use too long; run this update again", and the step took over a minute | The same: check Backups, then once more |
+| `P0001` | `630000`, `690000`, `780000` or `800000`, within a second or two | The database isn't as the update expects ("not as expected", "has changed") | Stop |
 | `P0001` | Any other update | The same: the database isn't as it expects | Stop |
 | Anything else, or the same again | | | Stop. The builder whose update it is fixes it forward in a new PR. Nothing more that night unless Muheez says so |
 
