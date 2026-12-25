@@ -17,51 +17,51 @@
 | Members, no match | 390 | dawn | ✅ |
 | Members, no match | 390 | dusk | ✅ |
 | Families | 390 | plain (off) | ❌ not identical to main: 1496 pixels, delta 232, box 32,95,242,109; main against itself 0 |
-| Missed days, to confirm | 390 | plain (off) | ❌ not identical to main: 40435 pixels, delta 240, box 16,214,373,581; main against itself 0 |
-| Missed days, note playing | 390 | plain (off) | ❌ not identical to main: 40385 pixels, delta 240, box 16,214,373,581; main against itself 0 |
+| Missed days, to confirm | 390 | plain (off) | ❌ not identical to main: 40427 pixels, delta 240, box 16,214,373,581; main against itself 0 |
+| Missed days, note playing | 390 | plain (off) | ❌ not identical to main: 40377 pixels, delta 240, box 16,214,373,581; main against itself 0 |
 | Families | 390 | plain | ❌ not identical to main: 1496 pixels, delta 232, box 32,95,242,109; main against itself 0 |
-| Missed days, to confirm | 390 | plain | ❌ not identical to main: 40435 pixels, delta 240, box 16,214,373,581; main against itself 0 |
+| Missed days, to confirm | 390 | plain | ❌ not identical to main: 40427 pixels, delta 240, box 16,214,373,581; main against itself 0 |
 | Families | 390 | dawn | ✅ |
 | Missed days, to confirm | 390 | dawn | ✅ |
-| Missed days, note playing | 390 | plain | ❌ not identical to main: 40385 pixels, delta 240, box 16,214,373,581; main against itself 0 |
+| Missed days, note playing | 390 | plain | ❌ not identical to main: 40377 pixels, delta 240, box 16,214,373,581; main against itself 0 |
 | Families | 390 | dusk | ✅ |
 | Missed days, to confirm | 390 | dusk | ✅ |
 | Missed days, note playing | 390 | dawn | ✅ |
 | Missed days, note playing | 390 | dusk | ✅ |
 | Missed days, overdue | 390 | plain (off) | ❌ not identical to main: Infinity pixels, 390x917 against 390x961; main against itself 0 |
 | Missed days, all | 390 | plain (off) | ❌ not identical to main: Infinity pixels, 390x1523 against 390x1735; main against itself 0 |
-| Missed days, donations | 390 | plain (off) | ❌ not identical to main: Infinity pixels, 390x1217 against 390x1367; main against itself 0 |
 | Missed days, overdue | 390 | plain | ❌ not identical to main: Infinity pixels, 390x917 against 390x961; main against itself 0 |
+| Missed days, donations | 390 | plain (off) | ❌ not identical to main: Infinity pixels, 390x1217 against 390x1367; main against itself 0 |
 | Missed days, all | 390 | plain | ❌ not identical to main: Infinity pixels, 390x1523 against 390x1735; main against itself 0 |
 | Missed days, overdue | 390 | dawn | ✅ |
 | Missed days, all | 390 | dawn | ✅ |
-| Missed days, donations | 390 | plain | ❌ not identical to main: Infinity pixels, 390x1217 against 390x1367; main against itself 0 |
 | Missed days, overdue | 390 | dusk | ✅ |
+| Missed days, donations | 390 | plain | ❌ not identical to main: Infinity pixels, 390x1217 against 390x1367; main against itself 0 |
 | Missed days, all | 390 | dusk | ✅ |
 | Missed days, donations | 390 | dawn | ✅ |
-| Missed days, donations | 390 | dusk | ✅ |
 | Free days | 390 | plain (off) | ✅ |
+| Missed days, donations | 390 | dusk | ✅ |
 | Free days, remove asked | 390 | plain (off) | ✅ |
 | Free days | 390 | plain | ✅ |
 | Free days, remove asked | 390 | plain | ✅ |
-| Extensions | 390 | plain (off) | ✅ |
 | Free days | 390 | dawn | ✅ |
+| Extensions | 390 | plain (off) | ✅ |
 | Free days, remove asked | 390 | dawn | ✅ |
-| Extensions | 390 | plain | ✅ |
 | Free days | 390 | dusk | ✅ |
+| Extensions | 390 | plain | ✅ |
 | Free days, remove asked | 390 | dusk | ✅ |
 | Extensions | 390 | dawn | ✅ |
 | Extensions, as an admin | 390 | plain (off) | ✅ |
-| Problems | 390 | plain (off) | ✅ |
 | Extensions | 390 | dusk | ✅ |
+| Problems | 390 | plain (off) | ✅ |
 | Extensions, as an admin | 390 | plain | ✅ |
 | Problems | 390 | plain | ✅ |
 | Extensions, as an admin | 390 | dawn | ✅ |
-| Problems | 390 | dawn | ✅ |
 | Problems, handled | 390 | plain (off) | ✅ |
 | Extensions, as an admin | 390 | dusk | ✅ |
-| Problems | 390 | dusk | ✅ |
+| Problems | 390 | dawn | ✅ |
 | Problems, handled | 390 | plain | ✅ |
+| Problems | 390 | dusk | ✅ |
 | Problems, handled | 390 | dawn | ✅ |
 | Payments, with the nightly check | 390 | plain (off) | ✅ |
 | Problems, handled | 390 | dusk | ✅ |
@@ -104,40 +104,40 @@
 | Payments, Disputes | 390 | plain | ✅ |
 | Payments, Pending or failed | 390 | plain (off) | ✅ |
 | Second step, code asked | 390 | plain (off) | ✅ |
+| Second step, code asked | 390 | plain | ✅ |
 | Payments, Disputes | 390 | dawn | ✅ |
 | Payments, Pending or failed | 390 | plain | ✅ |
-| Second step, code asked | 390 | plain | ✅ |
-| Payments, Disputes | 390 | dusk | ✅ |
 | Second step, code asked | 390 | dawn | ✅ |
+| Payments, Disputes | 390 | dusk | ✅ |
 | Payments, Pending or failed | 390 | dawn | ✅ |
 | Second step, code asked | 390 | dusk | ✅ |
 | Payments, Pending or failed | 390 | dusk | ✅ |
 | Members | 820 | plain (off) | ✅ |
 | Members | 820 | plain | ✅ |
-| Members | 820 | dawn | ✅ |
 | Members, one open | 820 | plain (off) | ❌ not identical to main: Infinity pixels, 820x2374 against 820x2420; main against itself 0 |
-| Members | 820 | dusk | ✅ |
+| Members | 820 | dawn | ✅ |
 | Members, long name open | 820 | plain (off) | ❌ not identical to main: Infinity pixels, 820x2374 against 820x2420; main against itself 0 |
+| Members | 820 | dusk | ✅ |
 | Members, one open | 820 | plain | ❌ not identical to main: Infinity pixels, 820x2374 against 820x2420; main against itself 0 |
-| Members, no match | 820 | plain (off) | ✅ |
 | Members, long name open | 820 | plain | ❌ not identical to main: Infinity pixels, 820x2374 against 820x2420; main against itself 0 |
-| Members, no match | 820 | plain | ✅ |
+| Members, no match | 820 | plain (off) | ✅ |
 | Members, one open | 820 | dawn | ✅ |
 | Members, long name open | 820 | dawn | ✅ |
-| Members, no match | 820 | dawn | ✅ |
+| Members, no match | 820 | plain | ✅ |
 | Members, one open | 820 | dusk | ✅ |
+| Members, no match | 820 | dawn | ✅ |
 | Members, long name open | 820 | dusk | ✅ |
 | Members, no match | 820 | dusk | ✅ |
 | Families | 820 | plain (off) | ❌ not identical to main: 1496 pixels, delta 232, box 143,108,353,122; main against itself 0 |
-| Missed days, to confirm | 820 | plain (off) | ❌ not identical to main: 50926 pixels, delta 240, box 127,196,692,563; main against itself 0 |
-| Missed days, note playing | 820 | plain (off) | ❌ not identical to main: 50876 pixels, delta 240, box 127,196,692,563; main against itself 0 |
+| Missed days, to confirm | 820 | plain (off) | ❌ not identical to main: 50918 pixels, delta 240, box 127,196,692,563; main against itself 0 |
+| Missed days, note playing | 820 | plain (off) | ❌ not identical to main: 50868 pixels, delta 240, box 127,196,692,563; main against itself 0 |
 | Families | 820 | plain | ❌ not identical to main: 1496 pixels, delta 232, box 143,108,353,122; main against itself 0 |
-| Missed days, to confirm | 820 | plain | ❌ not identical to main: 50926 pixels, delta 240, box 127,196,692,563; main against itself 0 |
-| Missed days, note playing | 820 | plain | ❌ not identical to main: 50876 pixels, delta 240, box 127,196,692,563; main against itself 0 |
+| Missed days, to confirm | 820 | plain | ❌ not identical to main: 50918 pixels, delta 240, box 127,196,692,563; main against itself 0 |
 | Families | 820 | dawn | ✅ |
+| Missed days, note playing | 820 | plain | ❌ not identical to main: 50868 pixels, delta 240, box 127,196,692,563; main against itself 0 |
 | Missed days, to confirm | 820 | dawn | ✅ |
-| Missed days, note playing | 820 | dawn | ✅ |
 | Families | 820 | dusk | ✅ |
+| Missed days, note playing | 820 | dawn | ✅ |
 | Missed days, to confirm | 820 | dusk | ✅ |
 | Missed days, note playing | 820 | dusk | ✅ |
 | Missed days, overdue | 820 | plain (off) | ❌ not identical to main: 7853 pixels, delta 232, box 127,521,692,620; main against itself 0 |
@@ -154,75 +154,75 @@
 | Missed days, donations | 820 | dusk | ✅ |
 | Free days | 820 | plain (off) | ✅ |
 | Free days, remove asked | 820 | plain (off) | ✅ |
-| Extensions | 820 | plain (off) | ✅ |
 | Free days | 820 | plain | ✅ |
+| Extensions | 820 | plain (off) | ✅ |
 | Free days, remove asked | 820 | plain | ✅ |
-| Extensions | 820 | plain | ✅ |
 | Free days | 820 | dawn | ✅ |
+| Extensions | 820 | plain | ✅ |
 | Free days, remove asked | 820 | dawn | ✅ |
-| Extensions | 820 | dawn | ✅ |
 | Free days | 820 | dusk | ✅ |
+| Extensions | 820 | dawn | ✅ |
 | Free days, remove asked | 820 | dusk | ✅ |
 | Extensions | 820 | dusk | ✅ |
 | Extensions, as an admin | 820 | plain (off) | ✅ |
 | Problems | 820 | plain (off) | ✅ |
-| Problems, handled | 820 | plain (off) | ✅ |
 | Extensions, as an admin | 820 | plain | ✅ |
+| Problems, handled | 820 | plain (off) | ✅ |
 | Problems | 820 | plain | ✅ |
-| Problems, handled | 820 | plain | ✅ |
 | Extensions, as an admin | 820 | dawn | ✅ |
+| Problems, handled | 820 | plain | ✅ |
 | Problems | 820 | dawn | ✅ |
-| Problems, handled | 820 | dawn | ✅ |
 | Extensions, as an admin | 820 | dusk | ✅ |
+| Problems, handled | 820 | dawn | ✅ |
 | Problems | 820 | dusk | ✅ |
 | Problems, handled | 820 | dusk | ✅ |
 | Payments, with the nightly check | 820 | plain (off) | ✅ |
 | Payments, a member open with refund and mark paid | 820 | plain (off) | ✅ |
-| Payments, early-exit fee | 820 | plain (off) | ✅ |
 | Payments, with the nightly check | 820 | plain | ✅ |
+| Payments, early-exit fee | 820 | plain (off) | ✅ |
 | Payments, a member open with refund and mark paid | 820 | plain | ✅ |
-| Payments, early-exit fee | 820 | plain | ✅ |
 | Payments, with the nightly check | 820 | dawn | ✅ |
+| Payments, early-exit fee | 820 | plain | ✅ |
 | Payments, a member open with refund and mark paid | 820 | dawn | ✅ |
-| Payments, early-exit fee | 820 | dawn | ✅ |
 | Payments, with the nightly check | 820 | dusk | ✅ |
-| Payments, early-exit fee | 820 | dusk | ✅ |
+| Payments, early-exit fee | 820 | dawn | ✅ |
 | Payments, a member open with refund and mark paid | 820 | dusk | ✅ |
+| Payments, early-exit fee | 820 | dusk | ✅ |
+| Payments, as an admin | 820 | plain (off) | ❌ not identical to main: 4759 pixels, delta 232, box 127,88,537,197; main against itself 0 |
 | Payments, no match | 820 | plain (off) | ✅ |
 | Payments, CSV downloaded | 820 | plain (off) | ✅ |
-| Payments, as an admin | 820 | plain (off) | ❌ not identical to main: 4759 pixels, delta 232, box 127,88,537,197; main against itself 0 |
 | Payments, no match | 820 | plain | ✅ |
 | Payments, CSV downloaded | 820 | plain | ✅ |
-| Payments, no match | 820 | dawn | ✅ |
 | Payments, as an admin | 820 | plain | ❌ not identical to main: 4759 pixels, delta 232, box 127,88,537,197; main against itself 0 |
+| Payments, no match | 820 | dawn | ✅ |
 | Payments, CSV downloaded | 820 | dawn | ✅ |
 | Payments, no match | 820 | dusk | ✅ |
-| Payments, CSV downloaded | 820 | dusk | ✅ |
 | Payments, as an admin | 820 | dawn | ✅ |
+| Payments, CSV downloaded | 820 | dusk | ✅ |
 | Payments, as an admin | 820 | dusk | ✅ |
 | Payments, All payments | 820 | plain (off) | ✅ |
 | Payments, Possible duplicates | 820 | plain (off) | ✅ |
 | Payments, All payments | 820 | plain | ✅ |
-| Payments, Possible duplicates | 820 | plain | ✅ |
 | Payments, Refunds | 820 | plain (off) | ✅ |
+| Payments, Possible duplicates | 820 | plain | ✅ |
 | Payments, All payments | 820 | dawn | ✅ |
-| Payments, Possible duplicates | 820 | dawn | ✅ |
 | Payments, Refunds | 820 | plain | ✅ |
+| Payments, Possible duplicates | 820 | dawn | ✅ |
 | Payments, All payments | 820 | dusk | ✅ |
-| Payments, Possible duplicates | 820 | dusk | ✅ |
 | Payments, Refunds | 820 | dawn | ✅ |
+| Payments, Possible duplicates | 820 | dusk | ✅ |
 | Payments, Refunds | 820 | dusk | ✅ |
 | Payments, Disputes | 820 | plain (off) | ✅ |
 | Payments, Pending or failed | 820 | plain (off) | ✅ |
 | Payments, Disputes | 820 | plain | ✅ |
-| Payments, Pending or failed | 820 | plain | ✅ |
 | Second step, code asked | 820 | plain (off) | ✅ |
+| Payments, Pending or failed | 820 | plain | ✅ |
 | Payments, Disputes | 820 | dawn | ✅ |
-| Payments, Pending or failed | 820 | dawn | ✅ |
 | Second step, code asked | 820 | plain | ✅ |
+| Payments, Pending or failed | 820 | dawn | ✅ |
+| Second step, code asked | 820 | dawn | ✅ |
 | Payments, Disputes | 820 | dusk | ✅ |
 | Payments, Pending or failed | 820 | dusk | ✅ |
-| Second step, code asked | 820 | dawn | ✅ |
 | Second step, code asked | 820 | dusk | ✅ |
 | Members | 1440 | plain (off) | ❌ not identical to main: 445 pixels, delta 163, box 828,780,895,788; main against itself 0 |
 | Members, one open | 1440 | plain (off) | ❌ not identical to main: Infinity pixels, 1440x1655 against 1440x1701; main against itself 0 |
@@ -231,43 +231,43 @@
 | Members, one open | 1440 | plain | ❌ not identical to main: Infinity pixels, 1440x1655 against 1440x1701; main against itself 0 |
 | Members | 1440 | dawn | ✅ |
 | Members, long name open | 1440 | plain | ❌ not identical to main: Infinity pixels, 1440x1679 against 1440x1725; main against itself 0 |
-| Members | 1440 | dusk | ✅ |
 | Members, one open | 1440 | dawn | ✅ |
+| Members | 1440 | dusk | ✅ |
 | Members, long name open | 1440 | dawn | ✅ |
 | Members, one open | 1440 | dusk | ✅ |
-| Members, no match | 1440 | plain (off) | ✅ |
 | Members, long name open | 1440 | dusk | ✅ |
+| Members, no match | 1440 | plain (off) | ✅ |
 | Members, no match | 1440 | plain | ✅ |
-| Members, no match | 1440 | dawn | ✅ |
 | Families | 1440 | plain (off) | ❌ not identical to main: 1496 pixels, delta 232, box 296,116,506,130; main against itself 0 |
+| Members, no match | 1440 | dawn | ✅ |
+| Missed days, to confirm | 1440 | plain (off) | ❌ not identical to main: 87496 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Members, no match | 1440 | dusk | ✅ |
-| Missed days, to confirm | 1440 | plain (off) | ❌ not identical to main: 87503 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Families | 1440 | plain | ❌ not identical to main: 1496 pixels, delta 232, box 296,116,506,130; main against itself 0 |
-| Missed days, to confirm | 1440 | plain | ❌ not identical to main: 87503 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
+| Missed days, to confirm | 1440 | plain | ❌ not identical to main: 87496 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Families | 1440 | dawn | ✅ |
-| Missed days, note playing | 1440 | plain (off) | ❌ not identical to main: 87453 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Missed days, to confirm | 1440 | dawn | ✅ |
 | Families | 1440 | dusk | ✅ |
+| Missed days, note playing | 1440 | plain (off) | ❌ not identical to main: 87446 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Missed days, to confirm | 1440 | dusk | ✅ |
-| Missed days, note playing | 1440 | plain | ❌ not identical to main: 87453 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
-| Missed days, note playing | 1440 | dawn | ✅ |
+| Missed days, note playing | 1440 | plain | ❌ not identical to main: 87446 pixels, delta 244, box 280,432,1279,818; main against itself 0 |
 | Missed days, overdue | 1440 | plain (off) | ❌ not identical to main: 7521 pixels, delta 232, box 280,444,679,543; main against itself 0 |
-| Missed days, note playing | 1440 | dusk | ✅ |
+| Missed days, note playing | 1440 | dawn | ✅ |
 | Missed days, all | 1440 | plain (off) | ❌ not identical to main: Infinity pixels, 1440x1085 against 1440x1333; main against itself 0 |
+| Missed days, note playing | 1440 | dusk | ✅ |
 | Missed days, overdue | 1440 | plain | ❌ not identical to main: 7521 pixels, delta 232, box 280,444,679,543; main against itself 0 |
 | Missed days, overdue | 1440 | dawn | ✅ |
 | Missed days, all | 1440 | plain | ❌ not identical to main: Infinity pixels, 1440x1085 against 1440x1333; main against itself 0 |
-| Missed days, donations | 1440 | plain (off) | ❌ not identical to main: Infinity pixels, 1440x900 against 1440x986; main against itself 0 |
 | Missed days, overdue | 1440 | dusk | ✅ |
 | Missed days, all | 1440 | dawn | ✅ |
-| Missed days, donations | 1440 | plain | ❌ not identical to main: Infinity pixels, 1440x900 against 1440x986; main against itself 0 |
+| Missed days, donations | 1440 | plain (off) | ❌ not identical to main: Infinity pixels, 1440x900 against 1440x986; main against itself 0 |
 | Missed days, all | 1440 | dusk | ✅ |
 | Free days | 1440 | plain (off) | ✅ |
-| Missed days, donations | 1440 | dawn | ✅ |
+| Missed days, donations | 1440 | plain | ❌ not identical to main: Infinity pixels, 1440x900 against 1440x986; main against itself 0 |
 | Free days | 1440 | plain | ✅ |
+| Missed days, donations | 1440 | dawn | ✅ |
 | Free days, remove asked | 1440 | plain (off) | ✅ |
-| Missed days, donations | 1440 | dusk | ✅ |
 | Free days | 1440 | dawn | ✅ |
+| Missed days, donations | 1440 | dusk | ✅ |
 | Free days, remove asked | 1440 | plain | ✅ |
 | Free days | 1440 | dusk | ✅ |
 | Free days, remove asked | 1440 | dawn | ✅ |
@@ -278,61 +278,61 @@
 | Extensions | 1440 | dawn | ✅ |
 | Problems | 1440 | plain (off) | ✅ |
 | Extensions | 1440 | dusk | ✅ |
-| Problems | 1440 | plain | ✅ |
 | Extensions, as an admin | 1440 | plain | ❌ not identical to main: 7373 pixels, delta 232, box 28,503,158,899; main against itself 0 |
-| Problems | 1440 | dawn | ✅ |
+| Problems | 1440 | plain | ✅ |
 | Extensions, as an admin | 1440 | dawn | ✅ |
+| Problems | 1440 | dawn | ✅ |
 | Problems, handled | 1440 | plain (off) | ✅ |
-| Problems | 1440 | dusk | ✅ |
 | Extensions, as an admin | 1440 | dusk | ✅ |
+| Problems | 1440 | dusk | ✅ |
 | Problems, handled | 1440 | plain | ✅ |
 | Problems, handled | 1440 | dawn | ✅ |
 | Payments, with the nightly check | 1440 | plain (off) | ✅ |
-| Payments, a member open with refund and mark paid | 1440 | plain (off) | ✅ |
 | Problems, handled | 1440 | dusk | ✅ |
+| Payments, a member open with refund and mark paid | 1440 | plain (off) | ✅ |
 | Payments, with the nightly check | 1440 | plain | ✅ |
 | Payments, a member open with refund and mark paid | 1440 | plain | ✅ |
 | Payments, with the nightly check | 1440 | dawn | ✅ |
-| Payments, a member open with refund and mark paid | 1440 | dawn | ✅ |
 | Payments, early-exit fee | 1440 | plain (off) | ✅ |
 | Payments, with the nightly check | 1440 | dusk | ✅ |
-| Payments, a member open with refund and mark paid | 1440 | dusk | ✅ |
+| Payments, a member open with refund and mark paid | 1440 | dawn | ✅ |
 | Payments, early-exit fee | 1440 | plain | ✅ |
+| Payments, a member open with refund and mark paid | 1440 | dusk | ✅ |
 | Payments, early-exit fee | 1440 | dawn | ✅ |
-| Payments, no match | 1440 | plain (off) | ✅ |
-| Payments, as an admin | 1440 | plain (off) | ❌ not identical to main: 19517 pixels, delta 232, box 16,96,907,899; main against itself 0 |
 | Payments, early-exit fee | 1440 | dusk | ✅ |
+| Payments, as an admin | 1440 | plain (off) | ❌ not identical to main: 19517 pixels, delta 232, box 16,96,907,899; main against itself 0 |
+| Payments, no match | 1440 | plain (off) | ✅ |
 | Payments, no match | 1440 | plain | ✅ |
-| Payments, no match | 1440 | dawn | ✅ |
 | Payments, as an admin | 1440 | plain | ❌ not identical to main: 19517 pixels, delta 232, box 16,96,907,899; main against itself 0 |
 | Payments, CSV downloaded | 1440 | plain (off) | ✅ |
-| Payments, no match | 1440 | dusk | ✅ |
+| Payments, no match | 1440 | dawn | ✅ |
 | Payments, as an admin | 1440 | dawn | ✅ |
 | Payments, CSV downloaded | 1440 | plain | ✅ |
+| Payments, no match | 1440 | dusk | ✅ |
 | Payments, as an admin | 1440 | dusk | ✅ |
 | Payments, CSV downloaded | 1440 | dawn | ✅ |
-| Payments, All payments | 1440 | plain (off) | ✅ |
 | Payments, CSV downloaded | 1440 | dusk | ✅ |
-| Payments, All payments | 1440 | plain | ✅ |
+| Payments, All payments | 1440 | plain (off) | ✅ |
 | Payments, Possible duplicates | 1440 | plain (off) | ✅ |
-| Payments, All payments | 1440 | dawn | ✅ |
+| Payments, All payments | 1440 | plain | ✅ |
 | Payments, Possible duplicates | 1440 | plain | ✅ |
 | Payments, Refunds | 1440 | plain (off) | ✅ |
-| Payments, All payments | 1440 | dusk | ✅ |
+| Payments, All payments | 1440 | dawn | ✅ |
 | Payments, Possible duplicates | 1440 | dawn | ✅ |
 | Payments, Refunds | 1440 | plain | ✅ |
+| Payments, All payments | 1440 | dusk | ✅ |
 | Payments, Possible duplicates | 1440 | dusk | ✅ |
 | Payments, Refunds | 1440 | dawn | ✅ |
 | Payments, Disputes | 1440 | plain (off) | ✅ |
 | Payments, Refunds | 1440 | dusk | ✅ |
-| Payments, Disputes | 1440 | plain | ✅ |
 | Payments, Pending or failed | 1440 | plain (off) | ✅ |
-| Payments, Disputes | 1440 | dawn | ✅ |
-| Second step, code asked | 1440 | plain (off) | ✅ |
+| Payments, Disputes | 1440 | plain | ✅ |
 | Payments, Pending or failed | 1440 | plain | ✅ |
-| Payments, Disputes | 1440 | dusk | ✅ |
-| Second step, code asked | 1440 | plain | ✅ |
+| Second step, code asked | 1440 | plain (off) | ✅ |
+| Payments, Disputes | 1440 | dawn | ✅ |
 | Payments, Pending or failed | 1440 | dawn | ✅ |
-| Second step, code asked | 1440 | dawn | ✅ |
+| Second step, code asked | 1440 | plain | ✅ |
+| Payments, Disputes | 1440 | dusk | ✅ |
 | Payments, Pending or failed | 1440 | dusk | ✅ |
+| Second step, code asked | 1440 | dawn | ✅ |
 | Second step, code asked | 1440 | dusk | ✅ |
