@@ -293,7 +293,8 @@ AGREED.push(
     pages: [
       // The family sentence (c8-family-words): settings and welcome step 5.
       ...[390, 820, 1440].flatMap((width) => ['settings', 'welcome-5'].map((page) => `${width} member-${page}`)),
-      // "See what happened" on Today and on a missed day's item (650000, 660000).
+      // "See what happened" on Today and on a missed day's item (650000, 660000), and TODAY-BACK: Today as before #789 (Muheez's
+      // choice), pictures on #830.
       ...[390, 820, 1440].flatMap((width) => ['today', 'missed-note'].map((page) => `${width} member-${page}`)),
       // Big numbers: the line under the number on New goal (690000).
       ...[390, 820, 1440].map((width) => `${width} member-goals-new`),
