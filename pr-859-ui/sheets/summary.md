@@ -9,7 +9,7 @@
 | member | dawn | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | dawn | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dawn | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
-| member | dawn | missed-day-whatsapp | Sent on WhatsApp? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
+| member | dawn | missed-day-whatsapp | Sent on WhatsApp? | fine | miss_items, space_settings, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
 | member | dawn | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
 | member | dawn | report-problem | Report a problem | fine |  | POST rpc/my_share_cards |
 | member | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_share_cards |
