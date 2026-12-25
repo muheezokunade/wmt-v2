@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { keepKeyboard, useKeyboard } from '../../components/ui/useKeyboard';
 import { RantComment } from './RantCard';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -182,22 +183,32 @@ export function NewPostView({
   const [audience, setAudience] = useState<'space' | 'family'>('space');
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  useAboveTabBar(bar);
+  const page = useRef<HTMLDivElement>(null);
+  useAboveTabBar(page);
+  const keyboard = useKeyboard();
   const words = kind ? prompts[kind] : unpicked;
   // Only a rant holds photos or a voice note, so adding a photo before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
-    <TabletColumn><div className={c.page}>
+    <TabletColumn><div ref={page} className={`${c.page} ${keyboard.up ? c.typing : ''}`}
+      style={{ '--vv-h': `${keyboard.height}px`, '--vv-top': `${keyboard.top}px` } as CSSProperties}>
       <header className={c.head}>
         <button type="button" className={c.back} aria-label="Close" onClick={() => navigate(base)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
         <h1 className={c.title}>New post</h1>
+        {/* KEYBOARD: Post stays at the top, in sight whatever the keyboard covers. */}
+        <button type="submit" form="new-post" className={c.publish} {...keepKeyboard} disabled={busy || preparingPhoto || record || !ready}>
+          {busy ? 'Posting…' : posted.current ? 'Attach photos' : words.publish}
+        </button>
       </header>
+      {error && <p role="alert" className={c.error}>{error}</p>}
       <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
-        <fieldset className={c.types} disabled={preparingPhoto || busy}>
+        {/* KEYBOARD: between Post and the row of tools; only this part can scroll, and only when large text leaves no room. */}
+        <div className={c.middle}>
+        <fieldset className={c.types} disabled={preparingPhoto || busy} {...keepKeyboard}>
           <legend className={s.said}>What kind of post is it?</legend>
           {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
             <label key={x.value} className={`${c.type} ${c[x.value]}`}>
@@ -224,41 +235,6 @@ export function NewPostView({
           />
           {/* Only near the limit, so nobody meets it without warning. */}
           <p className={c.count} aria-live="polite">{text.length > MAX_POST - 100 && `${(MAX_POST - text.length).toLocaleString('en-GB')} characters left`}</p>
-          <div className={c.tools}>
-            {mayAttach && !voice && !record && photos.length < 4 && (
-              <label className={c.tool}>
-              <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
-                aria-label={photoLabel}
-                disabled={preparingPhoto || busy || posted.current}
-                onChange={async (event) => {
-                  const input = event.currentTarget;
-                  const files = Array.from(input.files ?? []);
-                  if (!files.length) return;
-                  setKind('rant');
-                  setPreparingPhoto(true);
-                  setError('');
-                  try {
-                    const room = 4 - photos.length;
-                    const blobs = await Promise.all(files.slice(0, room).map(encodePostPhoto));
-                    setPhotos((list) => [...list, ...blobs].slice(0, 4));
-                    if (files.length > room) setError('A post holds 4 photos. We kept the first ' + room + '.');
-                  } catch {
-                    setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
-                  } finally {
-                    input.value = '';
-                    setPreparingPhoto(false);
-                  }
-                }} />
-                <PhotoIcon size={20} /><span aria-hidden="true">{photos.length ? 'Add another' : 'Add photos'}</span>
-              </label>
-            )}
-            {kind === 'rant' && !voice && !record && photos.length === 0 && (
-              <button type="button" className={c.tool} aria-label="Record a voice rant"
-                disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
-                <MicIcon size={20} /><span aria-hidden="true">Voice rant</span>
-              </button>
-            )}
-          </div>
           {kind === 'rant' && (photos.length > 0 || record || voice) && (
             <div className={c.attached}>
               {photos.length > 0 && (
@@ -298,32 +274,65 @@ export function NewPostView({
             </div>
           )}
         </div>
-        <div className={c.card}>
-          <fieldset className={c.audience}>
-            <legend>Who sees it?</legend>
-            <div>
-              {([['space', `All of ${group}`], ['family', 'My family only']] as const).map(([value, label]) => (
-                <label key={value}><input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} />{label}</label>
-              ))}
-            </div>
-          </fieldset>
-          {canBeAnonymous && (
-            <label className={c.who}>
-              <span>
-                <b>Post without my name</b>
-                <small id="post-name-help">Moderators can see your name if a post is reported.</small>
-              </span>
-              <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post without my name" aria-describedby="post-name-help"
-                checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-            </label>
-          )}
         </div>
-        <p id="post-help" className={c.note}>Be mindful of others, and keep their personal details private.</p>
-        <div ref={bar} className={c.publishBar}>
-          {error && <p role="alert" className={c.error}>{error}</p>}
-          <button type="submit" className={c.publish} disabled={busy || preparingPhoto || record || !ready}>
-            {busy ? 'Posting…' : posted.current ? 'Attach photos' : words.publish}
-          </button>
+        {/* KEYBOARD (Reviewer, #830 25 Dec): photo, voice and who sees it, in one row that sits on the keyboard. A tap on any of
+            them keeps the keyboard up. */}
+        <div ref={bar} className={c.dock}>
+          <p id="post-help" className={c.note}>Be mindful of others, and keep their personal details private.</p>
+          <div className={c.dockRow}>
+            <div className={c.tools}>
+              {mayAttach && !voice && !record && photos.length < 4 && (
+                <label className={c.tool}>
+                <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
+                  aria-label={photoLabel}
+                  disabled={preparingPhoto || busy || posted.current}
+                  onChange={async (event) => {
+                    const input = event.currentTarget;
+                    const files = Array.from(input.files ?? []);
+                    if (!files.length) return;
+                    setKind('rant');
+                    setPreparingPhoto(true);
+                    setError('');
+                    try {
+                      const room = 4 - photos.length;
+                      const blobs = await Promise.all(files.slice(0, room).map(encodePostPhoto));
+                      setPhotos((list) => [...list, ...blobs].slice(0, 4));
+                      if (files.length > room) setError('A post holds 4 photos. We kept the first ' + room + '.');
+                    } catch {
+                      setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
+                    } finally {
+                      input.value = '';
+                      setPreparingPhoto(false);
+                    }
+                  }} />
+                  <PhotoIcon size={20} />
+                </label>
+              )}
+              {kind === 'rant' && !voice && !record && photos.length === 0 && (
+                <button type="button" className={c.tool} {...keepKeyboard} aria-label="Record a voice rant"
+                  disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
+                  <MicIcon size={20} />
+                </button>
+              )}
+            </div>
+            <fieldset className={c.audience} {...keepKeyboard}>
+              <legend className={s.said}>Who sees it?</legend>
+              <div>
+                {([['space', `All of ${group}`, `All of ${group}`], ['family', 'My family only', 'Family']] as const).map(([value, label, short]) => (
+                  <label key={value}><input type="radio" name="audience" value={value} aria-label={label} checked={audience === value} onChange={() => setAudience(value)} />
+                    <span aria-hidden="true">{short}</span></label>
+                ))}
+              </div>
+            </fieldset>
+            {canBeAnonymous && (
+              <label className={c.who} {...keepKeyboard}>
+                <span aria-hidden="true">No name</span>
+                <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post without my name" aria-describedby="post-name-help"
+                  checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+              </label>
+            )}
+          </div>
+          {canBeAnonymous && <p id="post-name-help" className={c.note}>{anonymous ? 'No name shown. ' : ''}Moderators can see your name if a post is reported.</p>}
         </div>
       </form>
       {asking && (
@@ -397,6 +406,8 @@ export function DetailView({
     }
     box.current?.focus();
   }
+  // KEYBOARD: the comment field sits on the keyboard, with Send in sight.
+  const keyboard = useKeyboard();
   // RANTS-PAGE: a rant's own page uses the Rants page's card and comments; a comment's like is the reader's own.
   const rant = detail.post.kind === 'rant';
   async function likeComment(reply: CommunityReply) {
@@ -467,7 +478,8 @@ export function DetailView({
             </div>
           </Sheet>
         )}
-        {!closed && <form ref={row} onSubmit={submit} className={s.write}>
+        {!closed && <form ref={row} onSubmit={submit} className={`${s.write} ${keyboard.up ? s.writeOnKeyboard : ''}`}
+          style={{ '--vv-h': `${keyboard.height}px`, '--vv-top': `${keyboard.top}px` } as CSSProperties}>
           {parent && (
             <div className={s.replyingTo}>
               <span>Replying to {parent.author === 'Anonymous' ? 'Anonymous member' : parent.author}</span>
@@ -480,7 +492,7 @@ export function DetailView({
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
               aria-label={parent ? 'Reply to ' + parent.author : 'Write a comment'}
               placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
-            <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
+            <button type="submit" className={s.send} {...keepKeyboard} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
           </div>
         </form>}
       </div>

@@ -356,3 +356,7 @@ article.block p { margin: 0; }
 .whole { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / 92%); padding: 16px; }
 .whole img { max-width: 100%; max-height: calc(100vh - 96px); object-fit: contain; }
 .wholeClose { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgb(255 255 255 / 92%); color: #111; font: inherit; }
+
+/* KEYBOARD (Reviewer, #830 25 Dec): while a phone's keyboard is up, the comment field sits right on top of it (the bottom of
+   what visualViewport leaves in sight), with Send beside it. */
+.writeOnKeyboard { position: fixed; z-index: 30; inset-inline: 0; bottom: auto; top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh)); transform: translateY(-100%); margin: 0; }
