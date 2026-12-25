@@ -61,3 +61,24 @@ export function finishingLater(spaceId: string): boolean {
     return false;
   }
 }
+
+/**
+ * SATURDAY (rehearsal, #830 25 Dec): "I've read it, Bismillah" has just finished joining on this page. In Safari the gate
+ * could see her onboarding as unfinished for a moment after the tap (the saved answer reaches it a beat after the page has
+ * moved to Today), send her back into the welcome steps, and the manifesto step, opened afresh, took her to the read-again
+ * page. Kept in memory for this page only: a reload reads the database, which by then says she has finished.
+ */
+const finishedHere = new Map<string, number>();
+/** Long enough for the page to settle on Today; after it, the manifesto step is the read-again page as before. */
+const JUST_NOW_MS = 15_000;
+export function markFinishedHere(spaceId: string, userId: string, now = Date.now()): void {
+  finishedHere.set(`${spaceId}:${userId}`, now);
+}
+export function finishedJustNow(spaceId: string, userId: string | null, now = Date.now()): boolean {
+  const at = userId === null ? undefined : finishedHere.get(`${spaceId}:${userId}`);
+  return at !== undefined && now - at < JUST_NOW_MS;
+}
+/** Tests only: each starts with nobody finished. */
+export function forgetFinishedHere(): void {
+  finishedHere.clear();
+}

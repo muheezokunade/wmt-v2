@@ -37,7 +37,7 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
 });
 const device = vi.hoisted(() => ({ zone: 'Africa/Lagos' as string | null }));
 vi.mock('../../lib/deviceZone', () => ({ deviceTimeZone: () => device.zone }));
-beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; });
+beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; db.rpc = null; onb.forgetFinishedHere(); });
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -703,6 +703,23 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/you/manifesto'));
     expect(screen.queryByRole('button', { name: "I've read it, Bismillah" })).toBeNull();
     expect(onb.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('SATURDAY: opened afresh just after finishing on this page, the manifesto step goes on to Today, not the read-again page', async () => {
+    // Safari (rehearsal, #830 25 Dec): the gate saw her as unfinished for a moment after the tap and sent her back here.
+    onb.markFinishedHere(TEST_SPACE.id, TEST_USER.id);
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(onb.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('SATURDAY: the mark lasts 15 seconds, then the manifesto step is the read-again page again', () => {
+    onb.markFinishedHere('s', 'u', 1_000);
+    expect(onb.finishedJustNow('s', 'u', 15_999)).toBe(true);
+    expect(onb.finishedJustNow('s', 'u', 16_000)).toBe(false);
+    expect(onb.finishedJustNow('s', null, 2_000)).toBe(false);
+    expect(onb.finishedJustNow('other', 'u', 2_000)).toBe(false);
   });
 
   it('MAN-01: the manifesto step waits for the steps before it and the family consent', async () => {
