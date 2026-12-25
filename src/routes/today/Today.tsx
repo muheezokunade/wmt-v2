@@ -468,6 +468,8 @@ export function Component() {
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
+  // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
+  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'first days';
   if (sub && feeDue) {
     const graceOver = feeOverdue;
     const by = sub.grace_ends_at ? deadlineWords(sub.grace_ends_at, data.time_zone) : null;
@@ -477,16 +479,17 @@ export function Component() {
       id: 'fee',
       text: graceOver
         ? afterTrial
-          ? 'Ticking is paused until your membership is paid.'
-          : 'Ticking is paused until your membership is renewed.'
+          ? `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
+          : `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
         : afterTrial
-          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free days have ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? sub.under_notice ? `${space.name} isn’t free any more. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+            : `Your ${tenDays} have ended. To stay with us, pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} and keep ticking.`
           : sub.refunded_kobo
             ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
-            ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
+            ? `This month’s${fee ? ` ${fee}` : ' fee'} didn’t go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
-              `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
+              `A new month of WMT has started. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
   }
@@ -498,7 +501,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free days end ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
+        : `Your ${tenDays} end ${shortDate(sub.trial_ends_at)}. If WMT is working for you, stay with us:${fee ? ` ${fee} a month` : ' the fee'} keeps the platform and community running. Pay now, and your month starts when your ${tenDays} end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }

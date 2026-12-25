@@ -329,7 +329,7 @@ export function Component() {
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
             {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
             <div className={own.terms} aria-live="polite">
-              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
+              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
               {unsure && <p className={own.unsure} role="status">{notice}</p>}
@@ -341,7 +341,7 @@ export function Component() {
           </section>
         )}
         {!choosing && canPay && (sub?.status === 'trialing' || m?.freeUntil) && owed && (
-          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
+          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && !unsure && (
@@ -447,7 +447,7 @@ export function Component() {
                     <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
                     {onTrial(quote)
-                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free days"}</span></span></li>
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : `You're in your ${m?.plan?.trial_days ? `${m.plan.trial_days} days` : 'first days'}`}</span></span></li>
                       : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
                   </ul>
                   <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>

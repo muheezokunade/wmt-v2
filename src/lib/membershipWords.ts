@@ -36,13 +36,15 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
   if (!m) return { word: '…', line: '' };
   const sub = m.subscription;
   if (!sub) {
-    if (m.ended || m.payments.length) return { word: 'NOT ACTIVE', line: 'Pay to start your membership again.' };
+    if (m.ended || m.payments.length) return { word: 'NOT ACTIVE', line: price ? `To come back, pay the ${naira(price.amount_kobo)} administrative fee. It starts a new month from today.` : 'Pay to start your membership again.' };
     // "New members", because someone who moved here from before doesn't get the free days.
     return { word: 'NOT STARTED YET', line: !m.plan ? '' : m.plan.trial_days > 0 && price
-      ? `New members get ${m.plan.trial_days} free days, from their first check-in. After that it’s ${each(price)}.`
+      ? `Your first ${m.plan.trial_days} days are to see if the WMT community is where you want to be. They start at your first check-in. After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.`
       : 'Your membership starts the day you pay.' };
   }
   const due = price ? naira(price.amount_kobo) : 'payment';
+  // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
+  const tenDays = m.plan?.trial_days ? `${m.plan.trial_days} days` : 'first days';
   switch (sub.status) {
     case 'active':
       // D-20: a renewal given more time is active with its period already over, until the new date.
@@ -56,28 +58,30 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       if (sub.under_notice && ends) {
         return { word: 'FREE FOR NOW', line: `Free for you until ${longDate(ends)}. ${price ? `After that it is ${each(price)} to stay. ` : ''}You are never charged unless you choose to pay.` };
       }
-      if (!ends) return { word: 'FREE DAYS', line: '' };
+      if (!ends) return { word: `YOUR ${tenDays.toUpperCase()}`, line: '' };
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
       return {
-        word: left > 1 ? `FREE DAYS · ${left} LEFT` : 'FREE DAYS · LAST DAY',
-        line: `Your first payment is due on ${longDate(ends)}, when your free days end.${price ? ` After that it’s ${each(price)}.` : ''}`,
+        word: left > 1 ? `YOUR ${tenDays.toUpperCase()} · ${left} LEFT` : `YOUR ${tenDays.toUpperCase()} · LAST DAY`,
+        line: `Your ${tenDays} end on ${longDate(ends)}.${price ? ` If WMT is working for you, stay with us: the administrative fee is ${each(price)}, from that day.` : ''}`,
       };
     }
     case 'past_due':
     case 'blocked': {
       // PAY-WRONG: a card that was tried and refused is named, so it's clear what to change.
       const old = m.card && cardExpiry(m.card, now);
-      const was = m.refused && m.card?.last4 ? `We couldn’t take your ${due} from your ${cardName(m.card)}${old ? ', which has expired' : ''}.`
-        : sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
-        : sub.trial_ends_at ? `Your free days ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
+      const was = m.refused && m.card?.last4
+        ? old ? `Your ${cardName(m.card)} has expired, so this month’s ${due} didn’t go through.` : `This month’s ${due} didn’t go through on your ${cardName(m.card)}.`
+        : sub.current_period_end ? `Your next month of WMT started on ${longDate(sub.current_period_end)}.`
+        : sub.trial_ends_at ? `Your ${tenDays} ended on ${longDate(sub.trial_ends_at)}. If WMT is working for you, stay with us.` : `Your ${due} is due.`;
       if (sub.refunded_kobo) {
         const back = `Your ${naira(sub.refunded_kobo)} was refunded.`;
-        return sub.status === 'blocked' ? { word: 'OVERDUE', line: `${back} You can’t tick until you pay. Your history stays safe either way.` }
+        return sub.status === 'blocked' ? { word: 'OVERDUE', line: `${back} Ticking is paused until the ${due} fee is paid. Your history and your family stay as they are.` }
           : { word: 'PAYMENT DUE', line: `${back} To keep ticking, pay ${sub.grace_ends_at ? `by ${deadlineWords(sub.grace_ends_at, timeZone)}` : 'now'}.` };
       }
       const again = m.refused && !old && sub.next_charge_at && Date.parse(sub.next_charge_at) > now ? ` We’ll try the card again on ${longDate(sub.next_charge_at)}.` : '';
-      if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} You can’t tick until you pay. Your history stays safe either way.` };
-      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${deadlineWords(sub.grace_ends_at, timeZone)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
+      if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} Ticking is paused until the ${due} fee is paid. Your history and your family stay as they are.` };
+      const pay = m.refused ? 'Pay' : !sub.current_period_end && sub.trial_ends_at ? `Pay the ${due} administrative fee` : `Pay ${due}`;
+      return { word: 'PAYMENT DUE', line: `${was} ${pay} ${sub.grace_ends_at ? `by ${deadlineWords(sub.grace_ends_at, timeZone)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
     }
     case 'paused':
       return { word: 'PAUSED', line: 'Your membership is paused.' };
@@ -106,13 +110,14 @@ export function waitingLine(createdAt: string, timeZone: string, now = Date.now(
 export const SENT_ALREADY = 'If you’ve already sent the money, don’t pay again: this page shows it when it arrives.';
 
 /** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
-export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null): string[] {
+export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date(), waiting: string | null = null, trialDays?: number): string[] {
   const one = price.months === 1;
+  const tenDays = trialDays ? `${trialDays} days` : 'first days';
   // `waiting`: before the first check-in, when their free days would end if they started today.
   const free = !sub && waiting ? waiting : sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
   const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;
   return [
-    ...(free && !sub ? ['You don’t have to pay yet: your free days start at your first check-in. If you pay now, you keep them.'] : free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}. If you pay now, you keep those free days.`] : []),
+    ...(free && !sub ? [`You don’t have to pay yet: your ${tenDays} start at your first check-in. If you pay now, you keep them.`] : free ? [`You don’t have to pay yet: your ${tenDays} run to ${longDate(free)}. If you pay now, you keep them, and your month starts when they end.`] : []),
     `Pay ${naira(price.amount_kobo)} today and your ${bought}.${free && !sub ? ' If your first check-in is after today, both dates move on.' : ''} This payment can’t be refunded if you leave early.`,
   ];
 }
