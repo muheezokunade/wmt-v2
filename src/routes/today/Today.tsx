@@ -53,11 +53,8 @@ const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet)
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
-/** So does the sheet for an action's time, when its time is tapped (openTime). */
-const timeSheet = () => import('../../components/ActionTimeSheet');
 /** Only for someone with no city yet: the link under it works without it. */
 const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
-const ActionTimeSheet = lazy(() => timeSheet().then((m) => ({ default: m.ActionTimeSheet })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
 
@@ -201,6 +198,10 @@ export function Component() {
   const [, setVersion] = useState(0);
   // TODAY-BACK: the list folds under its heading; tomorrow's plan opens from its own.
   const [open, setOpen] = useState(true);
+  // TODAY-DONE (Muheez, #830 25 Dec 16:14): finished actions fold into one row, closed on every visit.
+  const [showDone, setShowDone] = useState(false);
+  const [said, setSaid] = useState('');
+  const doneRef = useRef<HTMLButtonElement>(null);
   const [wholePlan, setWholePlan] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -208,7 +209,6 @@ export function Component() {
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
-  const [timeFor, setTimeFor] = useState<string | null>(null);
   const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -340,10 +340,6 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
-  async function saveTime(taskId: string, anchor: Anchor, atTime: string | null) {
-    await setActionTime(taskId, anchor, atTime);
-    refresh();
-  }
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
     if (userId) savePlaceCard(userId);
@@ -398,7 +394,6 @@ export function Component() {
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
-  const openTime = (id: string) => void timeSheet().then(() => setTimeFor(id), () => setNotice("We couldn't open that. Check your connection and try again."));
   const showPlan = () => {
     setOpen(true);
     setWholePlan(true);
@@ -629,6 +624,7 @@ export function Component() {
     return (
       <TaskRow
         key={t.id}
+        id={t.id}
         title={title}
         note={note}
         target={t.builtin ? undefined : newTarget(t.title, targets.data?.get(t.id))}
@@ -641,7 +637,6 @@ export function Component() {
         locked={locked}
         onTick={() => setConfirm({ id: t.id, done: t.done })}
         onRetry={unsaved.has(t.id) ? flush : undefined}
-        onMore={t.builtin || t.bonus ? undefined : () => openTime(t.id)}
       />
     );
   };
@@ -680,7 +675,16 @@ export function Component() {
   const arcTimes = preview ? tmrPrayers : prayers;
   const allPaused = data.set_aside?.every((t) => t.why === 'paused');
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
-  const groups = groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
+  // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
+  // that isn't saved yet stays where it is (the live page's rule, cbb2893a), so nothing jumps away under the finger.
+  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
+  const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  const openBonus = bonus.filter(isOpen);
+  const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
+  // Prayers are named first, as on the live page.
+  const doneNames = [...finished.filter((t) => t.builtin), ...finished.filter((t) => !t.builtin)].map((t) => nameOf(t, remember).title);
+  const doneLine = doneNames.length > 3 ? `${doneNames.slice(0, 2).join(', ')} and ${doneNames.length - 2} more`
+    : doneNames.length > 1 ? `${doneNames.slice(0, -1).join(', ')} and ${doneNames[doneNames.length - 1]}` : doneNames[0] ?? '';
   // TODAY-BACK: the old list heading.
   const headStatus = locked && !nothingToCount ? 'Locked'
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
@@ -836,6 +840,7 @@ export function Component() {
         )}
 
         <div className={s.list} ref={listRef} tabIndex={-1}>
+          <p className={s.said} role="status">{said}</p>
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
             <>
@@ -888,16 +893,27 @@ export function Component() {
               {open && total === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
               )}
+              {open && finished.length > 0 && (
+                <div className={s.doneBox}>
+                  <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                    <span className={s.doneMark} aria-hidden="true"><Tick /></span>
+                    {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
+                    <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
+                    <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
+                  </button>
+                  {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
+                </div>
+              )}
               {open && groups.map((g) => (
                 <section key={g.key} aria-label={g.label}>
                   <h3 className={s.groupHead}>{g.label}</h3>
                   {g.tasks.map((t) => row(t))}
                 </section>
               ))}
-              {open && bonus.length > 0 && (
+              {open && openBonus.length > 0 && (
                 <section aria-label="Night">
                   <h3 className={s.groupHead}>NIGHT · RAMADAN BONUS</h3>
-                  {bonus.map((t) => row(t))}
+                  {openBonus.map((t) => row(t))}
                   <p id="bonus-note" className={s.bonusNote}>Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.</p>
                 </section>
               )}
@@ -1004,6 +1020,17 @@ export function Component() {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
                   tick(t.id, confirm.done);
+                  // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
+                  // "Asr done, 5 left". Unticked, it goes to the action where it now is.
+                  const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
+                  const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
+                  const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
+                  setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
+                  window.requestAnimationFrame(() => {
+                    const to = confirm.done ? t.id : after?.id;
+                    const el = to ? listRef.current?.querySelector<HTMLElement>(`[data-task="${to}"]`) : null;
+                    (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
+                  });
                 }}
                 onNo={() => setConfirm(null)}
               />
@@ -1011,23 +1038,9 @@ export function Component() {
             );
           })()}
 
-        {timeFor &&
-          (() => {
-            const t = tasks.find((x) => x.id === timeFor);
-            if (!t) return null;
-            return (
-              <Suspense fallback={null}><ActionTimeSheet
-                title={t.title}
-                anchor={t.anchor}
-                atTime={t.at_time}
-                onSave={(anchor, atTime) => saveTime(t.id, anchor, atTime)}
-                onClose={() => setTimeFor(null)}
-              /></Suspense>
-            );
-          })()}
 
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
-        {myBelt.data?.unseen && !confirm && !timeFor && (
+        {myBelt.data?.unseen && !confirm && (
           <Suspense fallback={null}>
             <BeltSheet
               belt={myBelt.data.unseen.belt}
@@ -1058,7 +1071,8 @@ const Lock = () => (
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While ticking is paused it
  *  stays readable (aria-disabled, not disabled) but shows a lock and does nothing. TODAY-BACK: the row as before #789,
  *  struck through in place once done, with the words since (MUST, "Asr time", "or Dhuhr"). */
-function TaskRow({ title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, onMore }: {
+function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry }: {
+  id: string;
   title: string;
   /** "Asr time" on an excused day, "or Dhuhr" on a Friday. */
   note?: string;
@@ -1075,17 +1089,10 @@ function TaskRow({ title, note, target, when, time, done, tags, describedBy, pau
   onTick: () => void;
   /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
   onRetry?: () => Promise<void>;
-  /** PLACE-ACTIONS: "When do you usually do this?" (··· or a long press); not for the built-in prayers. */
-  onMore?: () => void;
 }) {
   const inactive = paused || locked;
   const or = note?.startsWith('or ');
   const name = [or ? `${title} ${note}` : title, or ? null : note, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
-  const press = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
-  const stopPress = () => {
-    if (press.current.timer !== null) window.clearTimeout(press.current.timer);
-    press.current.timer = null;
-  };
   const row = (
     <button
       type="button"
@@ -1094,20 +1101,11 @@ function TaskRow({ title, note, target, when, time, done, tags, describedBy, pau
       aria-label={name}
       aria-describedby={describedBy}
       aria-disabled={inactive || undefined}
+      data-task={id}
       className={`${s.task} ${paused ? s.taskPaused : ''}`}
       onClick={() => {
-        if (press.current.fired) { press.current.fired = false; return; }
         if (!inactive) onTick();
       }}
-      onPointerDown={onMore ? () => {
-        press.current.fired = false;
-        stopPress();
-        press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onMore(); }, 550);
-      } : undefined}
-      onPointerUp={onMore ? stopPress : undefined}
-      onPointerLeave={onMore ? stopPress : undefined}
-      onPointerCancel={onMore ? stopPress : undefined}
-      onContextMenu={onMore ? (e) => e.preventDefault() : undefined}
     >
       <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
         <span className={s.taskName}>{title}</span>
@@ -1118,19 +1116,11 @@ function TaskRow({ title, note, target, when, time, done, tags, describedBy, pau
       <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : paused ? <Lock /> : null}</span>
     </button>
   );
-  // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
+  // TODAY-DONE (Muheez, #830 25 Dec 16:17): no ··· and no long press on Today; the time is set in Goals. Every tick is at the
+  // right edge.
   const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
   return <>
-    <div className={s.taskWrap}>
-      {row}
-      {onMore ? (
-        <button type="button" className={s.taskMore} aria-label={`When do you usually do ${title}? ${when}`} onClick={onMore}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-          </svg>
-        </button>
-      ) : <span className={s.taskSpacer} aria-hidden="true" />}
-    </div>
+    {row}
     {notSaved}
   </>;
 }

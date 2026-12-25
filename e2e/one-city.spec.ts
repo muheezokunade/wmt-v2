@@ -34,11 +34,11 @@ test('Join at 200% text: "Your place is saved" is on the screen after "Save my p
   await page.route('**/rest/v1/rpc/season_open', (route) => route.fulfill({ json: true }));
   await page.goto('/dev/join/2027');
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('First name').fill('Amina');
   await page.getByLabel('WhatsApp number').fill('0801 234 5678');
   await page.getByLabel('Email').fill('amina@example.test');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
   await page.getByRole('button', { name: 'Save my place' }).click();
   const saved = page.getByRole('heading', { level: 1, name: 'Your place is saved' });
   await expect(saved).toBeInViewport({ ratio: 1 });
@@ -50,16 +50,17 @@ test('Join on a short screen: each step opens at its heading, going on and going
   await page.setViewportSize({ width: 390, height: 500 }); // what's left above the keyboard
   await page.route('**/rest/v1/rpc/season_open', (route) => route.fulfill({ json: true }));
   await page.goto('/dev/join/2027');
-  await page.getByLabel('First name').fill('Amina');
-  await page.getByLabel('WhatsApp number').fill('0801 234 5678');
-  await page.getByLabel('Email').fill('amina@example.test');
+  // LIFE-FIRST: the choices first, the details second.
+  await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
   await page.getByRole('button', { name: 'Continue' }).click();
-  const second = page.getByRole('heading', { level: 1, name: 'What do you want to work on?' });
+  const second = page.getByRole('heading', { level: 1, name: 'Save your place' });
   await expect(second).toBeInViewport({ ratio: 1 });
   await expect(second).toBeFocused();
   await page.waitForTimeout(600); // as a person would: a quicker second tap on the same spot is ignored (lib/secondTap.ts)
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  const first = page.getByRole('heading', { level: 1, name: 'Save your place' });
+  const first = page.getByRole('heading', { level: 1, name: 'What do you want to change in 2027?' });
   await expect(first).toBeInViewport({ ratio: 1 });
   await expect(first).toBeFocused();
+  // Back keeps what was chosen.
+  await expect(page.getByRole('checkbox', { name: 'Study' })).toBeChecked();
 });

@@ -42,3 +42,8 @@
 .body > [data-stick] { position: sticky; bottom: env(safe-area-inset-bottom, 0px); margin-inline: -20px; padding: 12px 20px 10px; border-top: 1px solid var(--line); background: linear-gradient(var(--surface), var(--surface)), var(--look-base, var(--surface)); box-shadow: 0 env(safe-area-inset-bottom, 0px) 0 var(--look-base, var(--surface)); }
 /* Over the strip that covers the home bar. */
 .body > [data-stick] ~ *, .sheet:has(> .body > [data-stick]) > .body ~ * { position: relative; }
+
+/* POST-SHEET: a closing button shaped like the rows above it. */
+.closeRow { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border: 0; border-radius: 18px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.closeRow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
