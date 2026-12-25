@@ -10,8 +10,7 @@ import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { buddyOf, useMyFamily } from '../../lib/families';
 import { buddyAction, owedNote, useMyBuddy } from '../../lib/buddy';
-import { todayIn } from '../../lib/seasons';
-import { BuddyCard } from '../today/BuddyCard';
+import { BuddyRow } from '../community/BuddyRow';
 import { useMyMissItems } from '../../lib/missed';
 import { useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
@@ -82,7 +81,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
         ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} buddyId={buddyId} />
         : mine.data?.solo
           // SOLO: no family, so the buddy card stands where the family would, with any voice note owed.
-          ? <BuddyCard buddy={buddy} standard={standard ?? 80} today={todayIn()} asked={false}
+          ? <BuddyRow buddy={buddy} standard={standard ?? 80}
               action={buddy ? buddyAction(buddy, owed.data ?? [], null, Intl.DateTimeFormat().resolvedOptions().timeZone) : null} />
           : <div className={s.noFamily} />}
       pinned={news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}

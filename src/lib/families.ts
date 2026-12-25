@@ -107,15 +107,17 @@ export function useFamiliesAdmin(spaceId: string) {
       const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
       const { data: memberships, error } = await supabase()
         .from('memberships')
-        .select('user_id, created_at, role')
+        .select('user_id, created_at, role, solo_since')
         .eq('space_id', spaceId)
         .eq('status', 'active');
       if (error) throw error;
       const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.created_at as string | null]));
       const running = new Set((memberships ?? []).filter((m) => m.role === 'owner' || m.role === 'admin').map((m) => m.user_id as string));
+      // SOLO: a solo member has no family by choice, so isn't waiting for one: listed apart, never in "not in a family yet".
+      const solo = new Set((memberships ?? []).filter((m) => (m as { solo_since?: string | null }).solo_since).map((m) => m.user_id as string));
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
       const people = await loadPeople(free);
-      const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
+      const outside: FamilyMember[] = [...people.values()].map((p) => ({
         userId: p.id,
         firstName: p.first_name,
         gender: p.gender,
@@ -124,7 +126,8 @@ export function useFamiliesAdmin(spaceId: string) {
       }));
       return {
         families: families.map((f) => ({ ...f, members: f.members.map((m) => ({ ...m, joinedAt: joined.get(m.userId) ?? null })) })),
-        unassigned,
+        unassigned: outside.filter((m) => !solo.has(m.userId)),
+        solo: outside.filter((m) => solo.has(m.userId)),
       };
     },
   });
@@ -161,7 +164,9 @@ async function rpc(name: string, args: Record<string, unknown>) {
 
 export const createFamily = (spaceId: string, name: string) => rpc('create_family', { p_space: spaceId, p_name: name }) as Promise<string>;
 export const addFamilyMember = (familyId: string, userId: string) => rpc('add_family_member', { p_family: familyId, p_user: userId });
-export const removeFamilyMember = (familyId: string, userId: string) => rpc('remove_family_member', { p_family: familyId, p_user: userId });
+/** SOLO: `keepPair` keeps their buddy pair (the admin's choice); by default it ends, as before. */
+export const removeFamilyMember = (familyId: string, userId: string, keepPair = false) =>
+  rpc('remove_family_member', { p_family: familyId, p_user: userId, ...(keepPair ? { p_keep_pair: true } : {}) });
 /** DEC-33: only owners and admins change Brother/Sister; a buddy pair it would make mixed ends. */
 export const setMemberGender = (spaceId: string, userId: string, gender: 'brother' | 'sister') =>
   rpc('set_member_gender', { p_space: spaceId, p_user: userId, p_gender: gender });

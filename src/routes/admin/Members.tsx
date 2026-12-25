@@ -13,6 +13,9 @@ import {
   supportPlanKey,
   useSupportPlan,
   moveFamilyMember,
+  memberOption,
+  pairBuddies,
+  setMemberSolo,
   setPardonReviewer,
   byNeed,
   needsLine,
@@ -230,7 +233,7 @@ export function Component() {
                   </span>
                 </span>
                 <span className={s.itemLine} title={m.family_name ? familyName(m.family_name) : undefined}>
-                  {m.family_name ? familyName(m.family_name) : "No family"}
+                  {m.family_name ? familyName(m.family_name) : m.solo ? "Solo" : "No family"}
                 </span>
                 <span className={s.memberPct}>
                   {m.avg7 === null ? "—" : `${m.avg7}%`}
@@ -369,22 +372,22 @@ function MemberDetail({
   const [moveTo, setMoveTo] = useState("");
   const [reason, setReason] = useState("");
   const [buddy, setBuddy] = useState("");
+  // SOLO: moving them keeps their buddy pair only if the admin says so.
+  const [keepPair, setKeepPair] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const family = families.find((f) => f.id === m.family_id);
   const to = families.find((f) => f.id === moveTo);
   const buddyOf = new Map(everyone.map((x) => [x.user_id, x.buddy_name ?? (x.buddy_id ? "someone" : null)]));
-  const buddyOptions = (family?.members ?? [])
-    .filter(
-      (x) =>
-        x.userId !== m.user_id &&
-        x.gender &&
-        x.gender === m.gender &&
-        x.userId !== m.buddy_id,
-    )
-    // Dec-57: those without a buddy first, so pairing the unpaired takes minutes.
-    .sort((a, b) => Number(Boolean(buddyOf.get(a.userId))) - Number(Boolean(buddyOf.get(b.userId))));
+  // SOLO: a buddy can be anyone of the same kind in the group, in this family, another, or solo. Their own family first, then
+  // (Dec-57) those without a buddy, so pairing the unpaired takes minutes.
+  const buddyOptions = everyone
+    .filter((x) => x.user_id !== m.user_id && x.membership_status === "active" && x.gender && x.gender === m.gender
+      && x.user_id !== m.buddy_id && (x.family_id !== null || x.solo))
+    .map((x) => ({ userId: x.user_id, firstName: x.first_name, familyId: x.family_id, label: memberOption(x, everyone) }))
+    .sort((a, b) => Number(a.familyId !== m.family_id || !m.family_id) - Number(b.familyId !== m.family_id || !m.family_id)
+      || Number(Boolean(buddyOf.get(a.userId))) - Number(Boolean(buddyOf.get(b.userId))));
   const belt = beltFor(m.xp).belt;
   const active = m.membership_status === "active";
 
@@ -419,7 +422,7 @@ function MemberDetail({
               : m.gender === "brother"
                 ? "Brother"
                 : "Not set"}{" "}
-            · {m.family_name ? familyTitle(m.family_name) : "No family"} ·{" "}
+            · {m.family_name ? familyTitle(m.family_name) : m.solo ? "Solo" : "No family"} ·{" "}
             {m.time_zone}
             {m.email ? ` · ${m.email}` : ""}
           </span>
@@ -482,6 +485,22 @@ function MemberDetail({
             />
           </div>
 
+          {/* SOLO (Muheez, 25 Dec): a buddy and no family, by choice. Not counted as waiting for a family. */}
+          <div style={{ marginTop: 8 }}>
+            <Toggle
+              title="Solo: a buddy, no family"
+              subline={m.solo ? "Not waiting for a family. Their buddy sees their day; no family does." : "Takes them out of their family from tomorrow. Their buddy pair stays."}
+              checked={Boolean(m.solo)}
+              disabled={busy}
+              onChange={(on) =>
+                void run(
+                  () => setMemberSolo(spaceId, m.user_id, on),
+                  on ? "Solo from tomorrow. Their buddy pair stays." : "No longer solo: they wait for a family, and keep their buddy.",
+                )
+              }
+            />
+          </div>
+
           <SupportPlanSection member={m} everyone={everyone} spaceId={spaceId} />
 
           <label className={s.label} htmlFor="move-to">
@@ -514,8 +533,13 @@ function MemberDetail({
             maxLength={300}
             onChange={(e) => setReason(e.target.value)}
           />
+          {/* SOLO: one question, as when taking someone out of a family. */}
+          <label className={s.check}>
+            <input type="checkbox" checked={keepPair} onChange={(e) => setKeepPair(e.target.checked)} disabled={!m.buddy_id} />{" "}
+            Keep them as buddies{m.buddy_name ? ` (with ${m.buddy_name})` : ""}
+          </label>
           <p className={s.muted}>
-            They join the new family tomorrow; their buddy pair ends.
+            They join the new family tomorrow. {keepPair ? "Their buddy pair stays." : "Their buddy pair ends."}
           </p>
           <div style={{ marginTop: 8 }}>
             <Button
@@ -524,9 +548,10 @@ function MemberDetail({
               onClick={() =>
                 void run(
                   async () => {
-                    await moveFamilyMember(m.user_id, moveTo, reason.trim());
+                    await moveFamilyMember(m.user_id, moveTo, reason.trim(), keepPair);
                     setMoveTo("");
                     setReason("");
+                    setKeepPair(false);
                   },
                   `Moving to ${to ? familyName(to.name) : "the new family"} from tomorrow.`,
                 )
@@ -543,7 +568,7 @@ function MemberDetail({
             <MemberRole member={m} spaceId={spaceId} onChanged={onChanged} />
           )}
 
-          {family && (
+          {active && (family || m.solo) && (
             <>
               <label className={s.label} htmlFor="buddy">
                 Change buddy
@@ -562,7 +587,7 @@ function MemberDetail({
                   </option>
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
-                      {x.firstName ?? "No name yet"}
+                      {x.label}
                       {buddyOf.get(x.userId) ? ` (buddy: ${buddyOf.get(x.userId)})` : " (no buddy)"}
                     </option>
                   ))}
@@ -572,7 +597,10 @@ function MemberDetail({
                   disabled={busy || !buddy}
                   onClick={() =>
                     void run(async () => {
-                      await setBuddyPair(family.id, m.user_id, buddy, 'buddy', pairsEnded(family, m.user_id, buddy));
+                      // SOLO: in one family, the family's own pair (it keeps its family); anywhere else, a pair across the group.
+                      const other = everyone.find((x) => x.user_id === buddy);
+                      if (family && other?.family_id === family.id) await setBuddyPair(family.id, m.user_id, buddy, 'buddy', pairsEnded(family, m.user_id, buddy));
+                      else await pairBuddies(spaceId, m.user_id, buddy, [m.buddy_id, other?.buddy_id].filter((x): x is string => Boolean(x)));
                       setBuddy("");
                     }, "Buddy changed.")
                   }

@@ -26,6 +26,7 @@ import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
 import { setSampleNumber } from '../../lib/memberWhatsapp';
+import { myBuddyKey } from '../../lib/buddy';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -71,6 +72,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
+    if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
@@ -187,6 +190,10 @@ export function YouPreview() {
       member('z', 'Zainab', 'sister', { avg7: null, quiet_days: 3, status: 'quiet', buddy_id: 'h', buddy_name: 'Halimah' }),
       member('a', 'Aisha', 'sister', { family_id: 'fam-4', family_name: 'Noor', avg7: 86, joined_at: ahead(-3) + 'T09:00:00Z', subscription_status: 'trialing', trial_ends_at: ahead(7) + 'T09:00:00Z' }),
       member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
+      ...(params.has('solo') ? [
+        member('s', 'Safiya', 'sister', { avg7: 72, buddy_id: 'so', buddy_name: 'Sumayyah' }),
+        member('so', 'Sumayyah', 'sister', { family_id: null, family_name: null, solo: true, avg7: 80, buddy_id: 's', buddy_name: 'Safiya' }),
+      ] : []),
       member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88 }),
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
       // DEACTIVATE: someone on a break; her old family has room.
@@ -195,7 +202,7 @@ export function YouPreview() {
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
-    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
+    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru', 's', 'so']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {
       const many = { total: 59 };
       qc.setQueryData(['recent-posts', SPACE.id, 't'], params.get('posted') === 'hidden' ? { total: 0, sets: [{ id: 'set-1', hidden_at: '2026-12-31T19:05:00Z', ...many }] } : { ...many, sets: [] });

@@ -147,7 +147,7 @@ describe('Admin members (A-02)', () => {
     expect(move.hasAttribute('disabled')).toBe(true); // no reason yet
     await user.type(within(detail).getByLabelText('Reason for the move'), 'Closer time zone');
     await user.click(move);
-    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone'));
+    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone', false));
 
     await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
     await user.click(within(detail).getByRole('button', { name: 'Pair' }));

@@ -11,8 +11,7 @@ import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { buddyAction, owedNote, useMyBuddy, type Buddy } from '../../lib/buddy';
-import { BuddyCard } from '../today/BuddyCard';
-import { todayIn } from '../../lib/seasons';
+import { BuddyRow } from './BuddyRow';
 import { useMyMissItems } from '../../lib/missed';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import {
@@ -191,8 +190,13 @@ export function FamilyPanel() {
       <div className={s.col}>
       {/* SOLO: their buddy isn't in this family (another one, or solo): only the buddy's own day, above the family. */}
       {buddyOut && (
-        <BuddyCard buddy={buddyOut} standard={standard ?? 80} today={todayIn(zone ?? undefined)} asked={false}
-          action={buddyAction(buddyOut, owed.data ?? [], null, zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)} />
+        <>
+          <BuddyRow buddy={buddyOut} standard={standard ?? 80}
+            action={dueOnly(buddyAction(buddyOut, owed.data ?? [], null, zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone))} />
+          <div className={s.soloActions}>
+            <Button variant="secondary" disabled={busy} onClick={() => void nudge(buddyOut.userId)}>Check on {buddyOut.firstName}</Button>
+          </div>
+        </>
       )}
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
@@ -291,6 +295,10 @@ export function Component() {
   );
 }
 
+/** SOLO: on this page "Check in" would open this page again: only a voice note owed or sent stays as the card's button; checking on
+ *  them is the button beside it, which sends the check-in. */
+const dueOnly = (a: ReturnType<typeof buddyAction>) => (a.label === 'Check in' ? null : a);
+
 /**
  * SOLO (Muheez, 25 Dec; Reviewer, #830): a member set as solo has a buddy and no family. Here: what that means, the buddy's day
  * and what's due between them (a voice note owed, Check on them), and the voice notes. No family chat, turns or family notes.
@@ -307,7 +315,7 @@ function SoloFamily({ buddy, owed, standard, zone, onNudge }: {
       <p className={s.soloLead}>No family, only your buddy. You see each other&apos;s day, and look out for each other.</p>
       {buddy ? (
         <>
-          <BuddyCard buddy={buddy} standard={standard} today={todayIn(tz)} asked={false} action={buddyAction(buddy, owed, null, tz)} />
+          <BuddyRow buddy={buddy} standard={standard} action={dueOnly(buddyAction(buddy, owed, null, tz))} />
           <div className={s.soloActions}>
             <Button variant="secondary" disabled={busy} onClick={async () => { setBusy(true); setNotice(await onNudge(buddy.userId)); setBusy(false); }}>
               Check on {buddy.firstName}
