@@ -143,3 +143,6 @@
 @keyframes squash-on { 0% { transform: translateX(0) scaleX(1); } 50% { transform: translateX(9px) scaleX(1.35); } 100% { transform: translateX(18px) scaleX(1); } }
 @keyframes squash-off { 0% { transform: translateX(18px) scaleX(1); } 50% { transform: translateX(9px) scaleX(1.35); } 100% { transform: translateX(0) scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .toggle[data-moved]::after { animation: none; } }
+
+/* GOAL-TIME: a title with its (i) on the same line. */
+.toggleTitleLine { display: flex; align-items: center; gap: 2px; margin-block: -10px; }

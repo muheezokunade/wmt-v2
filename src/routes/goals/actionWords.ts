@@ -4,7 +4,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
 /** GOAL-TIME: the words an action is said in, on its row, its sheet and its page. */
 export const PRAYER_TIMES: Array<{ id: Anchor; label: string; key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' }> = [
   { id: 'after_fajr', label: 'After Fajr', key: 'fajr' },
-  { id: 'after_zuhr', label: 'After Zuhr', key: 'dhuhr' },
+  { id: 'after_zuhr', label: 'After Dhuhr', key: 'dhuhr' },
   { id: 'after_asr', label: 'After Asr', key: 'asr' },
   { id: 'after_maghrib', label: 'After Maghrib', key: 'maghrib' },
   { id: 'after_isha', label: 'After Isha', key: 'isha' },
