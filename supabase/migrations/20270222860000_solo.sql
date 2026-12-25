@@ -189,7 +189,12 @@ $$;
 revoke all on function public.pair_buddies(uuid, uuid, uuid, uuid[]) from public, anon;
 grant execute on function public.pair_buddies(uuid, uuid, uuid, uuid[]) to authenticated;
 
--- A pair inside a family (the Families page) also ends the other pair of either person wherever it is: one buddy each.
+-- A pair inside a family (the Families page) also ends the other pair of either person wherever it is: one buddy each. It takes
+-- the group's lock too, the one pair_buddies takes, so two admins pairing the same member at once never make two buddies.
+select pg_temp.patch('public.set_buddy_pair(uuid,uuid,uuid,text,uuid[])'::regprocedure,
+  $a$  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));   -- FAMILY-TURNS$a$,
+  $b$  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));   -- FAMILY-TURNS
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));   -- SOLO: one buddy each, across the group$b$);
 select pg_temp.patch('public.set_buddy_pair(uuid,uuid,uuid,text,uuid[])'::regprocedure,
   $a$where family_id = p_family and kind = 'buddy' and ended_on is null$a$,
   $b$where space_id = v_space and kind = 'buddy' and ended_on is null$b$, 2);
@@ -278,6 +283,12 @@ end;
 $function$;
 revoke all on function public.remove_family_member(uuid, uuid, boolean) from public, anon;
 grant execute on function public.remove_family_member(uuid, uuid, boolean) to authenticated;
+
+-- Brought back into a family: no longer solo.
+select pg_temp.patch('public.reactivate_member(uuid,uuid,uuid)'::regprocedure,
+  $a$    insert into public.buddy_family_members (space_id, family_id, user_id, joined_on) values (p_space, p_family, p_user, v_until + 1);$a$,
+  $b$    insert into public.buddy_family_members (space_id, family_id, user_id, joined_on) values (p_space, p_family, p_user, v_until + 1);
+    update public.memberships set solo_since = null where space_id = p_space and user_id = p_user and solo_since is not null; -- SOLO$b$);
 
 -- Adding a solo member to a family ends solo.
 select pg_temp.patch('public.add_family_member(uuid,uuid)'::regprocedure,
