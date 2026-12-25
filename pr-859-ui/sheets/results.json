@@ -1,6 +1,6 @@
 {
-  "base": "https://c2ab024c.wmt-v2.pages.dev",
-  "at": "2026-12-25T17:12:38.257Z",
+  "base": "https://25c68bd8.wmt-v2.pages.dev",
+  "at": "2026-12-25T17:40:10.699Z",
   "rows": [
     {
       "who": "member",
@@ -23,7 +23,9 @@
       "look": "dawn",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [],
+      "problems": [
+        "could not open it: locator.click: Timeout 30000ms exceeded."
+      ],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -32,9 +34,7 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "dawn",
-      "title": "Uncheck this task?",
-      "file": "member-dawn-tick-untick.png"
+      "shown": "dawn"
     },
     {
       "who": "member",
@@ -225,7 +225,9 @@
       "look": "dusk",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [],
+      "problems": [
+        "could not open it: locator.click: Timeout 30000ms exceeded."
+      ],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -234,9 +236,7 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "dusk",
-      "title": "Uncheck this task?",
-      "file": "member-dusk-tick-untick.png"
+      "shown": "dusk"
     },
     {
       "who": "member",
@@ -427,7 +427,9 @@
       "look": "plain",
       "name": "tick-untick",
       "path": "/today",
-      "problems": [],
+      "problems": [
+        "could not open it: locator.click: Timeout 30000ms exceeded."
+      ],
       "held": [
         "POST rpc/today_start",
         "POST rpc/my_overdue_items"
@@ -436,9 +438,7 @@
         "rpc/my_day"
       ],
       "native": [],
-      "shown": "plain",
-      "title": "Uncheck this task?",
-      "file": "member-plain-tick-untick.png"
+      "shown": "plain"
     },
     {
       "who": "member",
