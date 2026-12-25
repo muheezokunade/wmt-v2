@@ -43,9 +43,7 @@ export function RantsPreview({ screen }: { screen: 'rants' | 'rant' }) {
   if (screen === 'rant') return <DetailView base="/dev/community/rants" write={write} initials="A" loadMedia={load} detail={{ post: posts[0] ?? RANTS[0]!, replies }} />;
   return (
     <CommunityHead tab="rants" onTab={(id) => navigate(id === 'rants' ? '/dev/community/rants' : id === 'feed' ? '/dev/community' : `/dev/${id === 'voices' ? 'community/voices' : id}`)} unread={3} initials="A">
-      <div style={{ padding: '16px var(--page-x) 96px' }}>
-        <RantsView feed={{ posts, more: false, can_moderate: false, prompt: '' }} write={write} page={1} onPage={() => undefined} loadMedia={load} />
-      </div>
+      <RantsView feed={{ posts, more: false, can_moderate: false, prompt: '' }} write={write} page={1} onPage={() => undefined} loadMedia={load} initials="A" />
     </CommunityHead>
   );
 }
