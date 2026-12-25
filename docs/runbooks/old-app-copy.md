@@ -13,10 +13,14 @@
    - It's uploaded to **its own R2 bucket**, `old-app/<UTC time>/old-app-copy.tar.age`, with a `manifest.txt` of counts beside it.
    - That bucket has **no lifecycle rule**, so the nightly backups' 30-day clean-up never reaches it.
 3. **The proof.** The copy is downloaded again, decrypted with `BACKUP_AGE_IDENTITY` and checked byte for byte against the manifest. Then it's restored into a throwaway Supabase database on the runner. It passes only if:
-   - every table has the same row count as the source had;
+   - **the dump itself** holds every table's rows, as many as the source had (this decides, whatever Supabase version the throwaway database is);
+   - every restored table has the same count, or else pg_restore said it couldn't load that table, because the old auth and storage tables are older than the throwaway database's own. Such a table is reported as a warning, and the copy holds all its rows. A difference with no load error fails;
    - every bucket has the same number of files and bytes.
 
-**What the logs show:** counts, sizes, and table and bucket names. Never a row, a file name or a path. pg_restore's own messages can quote a row, so only their number is shown.
+**What the logs show:**
+- **Every command's error text** stays on the runner. The log gets the step, its exit code and how many lines were held back. Anything held back is printed once, encrypted to the Reviewer's certificate, as `scripts/go-live/private-log.sh` does.
+- **The real copy shows counts only:** tables and buckets are numbered, and their names go into the encrypted part.
+- **Practice** shows the made-up names.
 
 **Practice:** every push or pull request that touches it runs the same two scripts on made-up data:
 - a Postgres with made-up members;
@@ -25,40 +29,43 @@
 
 It also checks that the proof fails when one row is missing.
 
-## The access it needs, made for this and removed after
+## The access it needs, made for this and taken back after
 
-Muheez does steps 1, 2 and 4; Muheez or Claude 1 does step 3. Builders never see these values.
+The real copy runs in the **production** environment. That environment already has the old app's read-only login
+(`OLD_APP_DB_URL`), the backups' R2 token (`R2_BACKUPS_*`), and the backups' keys (`vars.BACKUP_AGE_RECIPIENT`,
+`BACKUP_AGE_IDENTITY`). Only three things are added. Builders never see their values.
 
-1. **A temporary read-only login on the OLD project.** In the OLD project's SQL Editor (check the project name first), with a long random password that goes only into GitHub:
+1. **Let the old app's read-only login read everything.** It runs in the OLD project's SQL Editor (check the project name
+   first). Use the role name in `OLD_APP_DB_URL`, the part before the dot in its user:
    ```sql
-   create role wmt_copy login password '<long random password>' bypassrls valid until '2026-12-29';
-   grant pg_read_all_data to wmt_copy;
+   alter role <that role> bypassrls;
+   grant pg_read_all_data to <that role>;
    ```
-   - **`pg_read_all_data`** reads every table in every schema, auth and storage included.
-   - **`bypassrls`** is needed so row-level security doesn't hide rows.
-   - **`valid until`** makes the login stop working on its own even if step 5 is forgotten.
-   - **If Supabase refuses `bypassrls`:** use the project's own `postgres` connection string instead, and reset the database password in step 5.
-   - **The address:** the **session pooler** connection string (Project settings → Database → Connection string → Session pooler), with the user `wmt_copy.<old project ref>`. It goes into the secret `OLD_COPY_DB_URL`.
-2. **A temporary Storage S3 key on the OLD project.**
+   - `pg_read_all_data` reads every table in every schema, auth and storage included.
+   - `bypassrls` stops row-level security hiding rows.
+   - If Supabase refuses `bypassrls`, say so on the board before going further.
+2. **A Storage S3 key on the OLD project** (Muheez).
    - Go to Project settings → Storage → S3 Connection. Turn the connection on, then **New access key** (name it `wmt-copy`).
-   - Put the endpoint, region, key ID and secret into `OLD_COPY_S3_ENDPOINT`, `OLD_COPY_S3_REGION`, `OLD_COPY_S3_KEY_ID` and `OLD_COPY_S3_SECRET`.
-3. **The copy's own bucket in Cloudflare R2.**
+   - Its key ID and secret go into the production secrets `OLD_COPY_S3_KEY_ID` and `OLD_COPY_S3_SECRET`.
+   - The endpoint and region are worked out from `OLD_APP_DB_URL`. Set `OLD_COPY_S3_ENDPOINT` and `OLD_COPY_S3_REGION` only if
+     the run says it can't tell.
+3. **The copy's own bucket in Cloudflare R2** (Muheez or Claude 1).
    - Make a new bucket, `wmt-old-app-copy`, with **no lifecycle rule**.
-   - Make an R2 API token with **Object Read & Write on that bucket only**. Its key ID and secret go into `R2_OLD_COPY_ACCESS_KEY_ID` and `R2_OLD_COPY_SECRET_ACCESS_KEY`.
-   - Set the bucket's name in the variable `OLD_COPY_BUCKET`.
-4. **GitHub.**
-   - Create the environment `old-app-copy` (Settings → Environments). Give it the secrets above, and the same `BACKUP_AGE_IDENTITY` as the backups use.
-   - `vars.BACKUP_AGE_RECIPIENT` and `vars.CLOUDFLARE_ACCOUNT_ID` are the repository's own.
-   - Optional: require Muheez's approval on the environment.
-5. **After a green run** (the same day), remove the access:
-   - In the OLD project's SQL Editor: `drop role wmt_copy;` (or reset the database password, if step 1 used `postgres`).
+   - Add it to what the **existing** backups R2 token may reach (Object Read & Write).
+   - If you give it another name, set the production variable `OLD_COPY_BUCKET` to that name.
+4. **After a green run**, the same day:
+   - In the OLD project's SQL Editor:
+     ```sql
+     alter role <that role> nobypassrls;
+     revoke pg_read_all_data from <that role>;
+     ```
    - Revoke the `wmt-copy` S3 key, and turn the S3 connection off if it was off before.
-   - Delete the `OLD_COPY_*` secrets from the environment.
-   - Keep the R2 bucket and its token's secrets: the copy stays readable with the backups' private key.
+   - Delete `OLD_COPY_S3_KEY_ID` and `OLD_COPY_S3_SECRET`.
+   - Keep the bucket: the copy stays readable with the backups' private key.
 
 ## Running it
 
-1. Actions → **Old app's private copy** → Run workflow, on `main`, target `old-app`.
+1. Actions → **Old app's private copy** → Run workflow, on `main`, target `old-app` (it runs in production, so production's approval applies).
    - It refuses to run if a secret is missing, or if the database address is v2's production project.
 2. **A green run ends with `PROOF: the copy is whole.`** and the key it was kept under. Write that key in the night order.
 3. **A red run keeps nothing new.** Read which table or bucket differs, fix and run again: each run is a new, separate copy.

@@ -7,7 +7,8 @@ name: Old app's private copy
 #
 #   Push or pull request touching it -> practice: the same scripts on made-up data (a Postgres with made-up members, a
 #                                       local S3 store with made-up files, a throwaway key). Nothing real is read or kept.
-#   Run workflow, target old-app     -> the real copy, from main only, with the temporary access in the runbook.
+#   Run workflow, target old-app     -> the real copy, from main only, in the production environment (counts only in
+#                                       the log, no names), with the small access in the runbook.
 #
 # Logs show counts, sizes and table or bucket names only.
 
@@ -119,23 +120,45 @@ jobs:
             echo "::error::The proof passed with a row missing."; exit 1
           fi
           echo "The proof failed with a row missing, as it should."
+      - name: A table the throwaway database can't load is told apart from a loss (counts only, as the real run)
+        env:
+          COPY_QUIET: "1"
+          DEST_S3_ENDPOINT: http://127.0.0.1:9000
+          DEST_S3_REGION: us-east-1
+          DEST_BUCKET: copy-store
+          DEST_S3_KEY_ID: practice
+          DEST_S3_SECRET: practice-secret
+          COPY_KEY: old-app/practice-${{ github.run_id }}
+          RESTORE_DB_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/newer_auth
+        run: |
+          # A database whose auth.users is "newer" (a column the old rows can't fill), as a newer Supabase could be.
+          psql "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres" -XAtq -c "create database newer_auth"
+          psql "$RESTORE_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c "create schema if not exists auth;
+            create table auth.users (id uuid primary key, email text, created_at timestamptz, raw_user_meta_data jsonb, newer text not null);
+            create table auth.keeps_it (user_id uuid references auth.users(id))"
+          AGE_IDENTITY="$(cat "$RUNNER_TEMP/practice-key.txt")" bash scripts/old-copy/proof.sh "$RUNNER_TEMP/work" | tee "$RUNNER_TEMP/quiet.txt"
+          grep -q "the throwaway database couldn't load it" "$RUNNER_TEMP/quiet.txt"
+          if grep -q "made_up\|avatars\|voice-notes" "$RUNNER_TEMP/quiet.txt"; then echo "::error::A name reached the log in quiet mode."; exit 1; fi
+          echo "Told apart, and no names in the log."
 
   old-app:
     name: The old app's copy
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'old-app' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: old-app-copy
+    # Production already holds the old app's read-only login, the backups' R2 token and the backups' key (Reviewer, 12:57).
+    environment: production
     env:
-      SRC_DB_URL: ${{ secrets.OLD_COPY_DB_URL }}
-      SRC_S3_ENDPOINT: ${{ secrets.OLD_COPY_S3_ENDPOINT }}
-      SRC_S3_REGION: ${{ secrets.OLD_COPY_S3_REGION }}
+      COPY_QUIET: "1"
+      SRC_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
       SRC_S3_KEY_ID: ${{ secrets.OLD_COPY_S3_KEY_ID }}
       SRC_S3_SECRET: ${{ secrets.OLD_COPY_S3_SECRET }}
+      SRC_S3_ENDPOINT: ${{ secrets.OLD_COPY_S3_ENDPOINT }}
+      SRC_S3_REGION: ${{ secrets.OLD_COPY_S3_REGION }}
       DEST_S3_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      DEST_BUCKET: ${{ vars.OLD_COPY_BUCKET }}
-      DEST_S3_KEY_ID: ${{ secrets.R2_OLD_COPY_ACCESS_KEY_ID }}
-      DEST_S3_SECRET: ${{ secrets.R2_OLD_COPY_SECRET_ACCESS_KEY }}
+      DEST_BUCKET: ${{ vars.OLD_COPY_BUCKET || 'wmt-old-app-copy' }}
+      DEST_S3_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+      DEST_S3_SECRET: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
       AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
     steps:
       - uses: actions/checkout@v4
@@ -144,7 +167,7 @@ jobs:
           AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
         run: |
           missing=0
-          for v in SRC_DB_URL SRC_S3_ENDPOINT SRC_S3_KEY_ID SRC_S3_SECRET DEST_BUCKET DEST_S3_KEY_ID DEST_S3_SECRET AGE_RECIPIENT AGE_IDENTITY; do
+          for v in SRC_DB_URL SRC_S3_KEY_ID SRC_S3_SECRET DEST_S3_KEY_ID DEST_S3_SECRET AGE_RECIPIENT AGE_IDENTITY; do
             [ -n "${!v}" ] || { echo "::error::$v is not set (docs/runbooks/old-app-copy.md)"; missing=1; }
           done
           case "$SRC_DB_URL" in *hnrqxljywcecfucvtyrh*) echo "::error::That is v2's production project, not the old app."; missing=1;; esac
