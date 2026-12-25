@@ -437,7 +437,7 @@ export function DetailView({
         {post.sheet}
         {comments.sheet}
         {deleting && (
-          <Sheet title="Delete your comment?" closeLabel="Keep it" onClose={() => setDeleting(null)}>
+          <Sheet title="Delete your comment?" closeRow closeLabel="Keep it" onClose={() => setDeleting(null)}>
             <p className={s.sheetLead}>Your comment goes for everyone{detail.replies.some((r) => r.parent_id === deleting.id) ? ', and the replies to it stay' : ''}. You can’t undo this.</p>
             <div className={s.sheetRows}>
               <SheetRow icon={<TrashIcon />} danger onClick={() => void deleteComment(deleting)}>Delete my comment</SheetRow>

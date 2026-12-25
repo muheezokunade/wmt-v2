@@ -176,7 +176,7 @@ export function FeedCard({
         />
       )}
       {sheet === 'choices' && (
-        <Sheet title={post.me ? `Your ${kindWord(post.kind)}` : 'This post'} closeLabel="Close" onClose={() => setSheet(null)}>
+        <Sheet title={post.me ? `Your ${kindWord(post.kind)}` : 'This post'} closeRow closeLabel="Close" onClose={() => setSheet(null)}>
           <div className={s.sheetRows}>
             {post.me ? (
               <>
@@ -212,7 +212,7 @@ export function FeedCard({
         </Sheet>
       )}
       {sheet === 'delete' && (
-        <Sheet title={`Delete your ${kindWord(post.kind)}?`} closeLabel="Keep it" onClose={() => setSheet(null)}>
+        <Sheet title={`Delete your ${kindWord(post.kind)}?`} closeRow closeLabel="Keep it" onClose={() => setSheet(null)}>
           <p className={s.sheetLead}>{whatGoes(post)}</p>
           <div className={s.sheetRows}>
             <SheetRow icon={<TrashIcon />} danger disabled={working} onClick={() => void remove()}>Delete my {kindWord(post.kind)}</SheetRow>
@@ -220,7 +220,7 @@ export function FeedCard({
         </Sheet>
       )}
       {sheet === 'report' && (
-        <Sheet title="Report post" closeLabel="Close" onClose={() => setSheet(null)}>
+        <Sheet title="Report post" closeRow closeLabel="Close" onClose={() => setSheet(null)}>
           <form className={s.sheetForm} onSubmit={sendReport}>
             <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
             <small id={'reason-' + post.id + '-h'}>Only the group's owner, admins and moderators see your report.</small>
