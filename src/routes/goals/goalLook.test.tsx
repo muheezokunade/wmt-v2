@@ -125,7 +125,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     const user = userEvent.setup();
     open('/goals/new');
     expect(await screen.findByText('Big goals begin with small actions.').catch(() => null)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Remove action' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(screen.getByText('Big goals begin with small actions.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Add an action' }));
     expect(screen.getByLabelText('Action')).toBeTruthy();

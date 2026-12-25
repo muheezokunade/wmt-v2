@@ -13,9 +13,8 @@ test('N-02: every dropdown in Plain has its arrow, with room for it', async ({ p
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     await page.locator('details').evaluateAll((all) => all.forEach((el) => el.setAttribute('open', '')));
-    // GOAL-LOOK: an action's time, and its dropdown, are behind "More options".
-    if (path === '/goals/new') await page.getByRole('button', { name: /^More options/ }).first().click();
-    if (path === '/you/settings' || path === '/goals/new') await expect(page.locator('select').first()).toBeAttached();
+    // GOAL-TIME: an action's time is a sheet now, so New goal has no dropdown.
+    if (path === '/you/settings') await expect(page.locator('select').first()).toBeAttached();
     const wrong = await page.locator('select').evaluateAll((all) => all.flatMap((el) => {
       const style = getComputedStyle(el);
       return style.backgroundImage.includes('svg') && style.backgroundRepeat === 'no-repeat' && parseFloat(style.paddingRight) >= 32 ? [] : [el.id || el.className];

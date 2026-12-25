@@ -561,6 +561,6 @@ export function actionProblems(actions: Action[]): string[] {
   if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
   if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
   if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
-  if (actions.some((a) => !amountOk(a))) problems.push(`Each tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
+  if (actions.some((a) => !amountOk(a))) problems.push(`One tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
   return problems;
 }

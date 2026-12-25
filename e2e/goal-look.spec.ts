@@ -29,9 +29,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `goal-new-${look}`, 'New goal');
     await noAxeFailures(page, 'new goal');
     // M-32: the first action asks two things; the rest opens under them.
-    await expect(page.getByLabel('When')).toHaveCount(0);
-    await page.getByRole('button', { name: /^More options/ }).click();
-    await expect(page.getByLabel('When')).toBeVisible();
+    // GOAL-TIME: How often, When (optional) and MUST are rows; More opens how much and what a tick counts as.
+    await expect(page.getByRole('button', { name: /^When \(optional\)/ })).toBeVisible();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'One tick counts as' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `goal-new-more-${look}`, 'New goal');
     await noAxeFailures(page, 'new goal, more options');
 
@@ -160,8 +161,8 @@ for (const [width, text] of [[360, 100], [360, 200], [390, 100]] as const) {
     const target = page.getByRole('textbox', { name: 'Target number' });
     await target.pressSequentially('100000000');
     await expect(target).toHaveValue('100,000,000');
-    await page.getByRole('button', { name: /^More options/ }).click();
-    const tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    const tick = page.getByRole('textbox', { name: 'One tick counts as' });
     await tick.fill('1000000');
     await tick.blur();
     await expect(tick).toHaveValue('1,000,000');
@@ -183,8 +184,8 @@ test('TICK-FIELD: putting a wrong number right leaves its field open, with the c
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/dev/goals/new');
   await page.locator('#action-title').fill('Save a little');
-  await page.getByRole('button', { name: /^More options/ }).click();
-  const tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const tick = page.getByRole('textbox', { name: 'One tick counts as' });
   await tick.fill('10000000');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(tick).toHaveCount(0);
@@ -196,7 +197,7 @@ test('TICK-FIELD: putting a wrong number right leaves its field open, with the c
   await tick.press('Backspace');
   await tick.press('Backspace');
   await expect(tick).toHaveValue('10,000');
-  await page.getByRole('button', { name: /^More options/ }).click(); // and it can still be closed
+  await page.getByRole('button', { name: 'More', exact: true }).click(); // and it can still be closed
   await expect(tick).toHaveCount(0);
 });
 
@@ -215,13 +216,13 @@ for (const [width, height, text] of [[390, 844, 100], [360, 640, 100], [360, 640
         return box!.y >= 0 && box!.y + box!.height <= bar!.y;
       }).toBe(true);
     };
-    const target = page.getByRole('textbox', { name: 'Target number' }), tick = page.getByRole('textbox', { name: 'Each tick counts as' });
+    const target = page.getByRole('textbox', { name: 'Target number' }), tick = page.getByRole('textbox', { name: 'One tick counts as' });
     await here(page.locator('#goal-title'));
     await page.locator('#goal-title').fill('Save for Hajj');
     await target.fill('100000001');
     await page.locator('#target-unit').fill('naira');
     await page.locator('#action-title').fill('Save a little');
-    await page.getByRole('button', { name: /^More options/ }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await tick.fill('1000001');
     await here(target);
     await target.fill('100000000');

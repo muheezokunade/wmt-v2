@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Chip, FieldError, FieldHelp, Sheet, Tag, Toggle } from '../../components/ui';
+import { Button, Chip, FieldHelp, Sheet, Tag, Toggle } from '../../components/ui';
+import { NumberField } from './NumberField';
 import { EXCUSED_HELP } from '../../lib/excused';
-import { AMOUNT_TOP, WEEKDAYS, amountOk, clock, withCommas, wholeNumber, type Action, type Anchor } from '../../lib/goals';
+import { AMOUNT_TOP, WEEKDAYS, amountOk, clock, type Action, type Anchor } from '../../lib/goals';
 import { cleanTarget, TARGET_MAX } from '../../lib/actionTarget';
 import { ActionTimeError } from '../../lib/actionTime';
 import s from './ActionCard.module.css';
@@ -117,6 +118,7 @@ export function ActionCard({
     <div className={s.field}>
       <label className={s.label} htmlFor="action-target">How much each day <span className={s.optional}>(optional)</span></label>
       <input id="action-target" className={s.input} placeholder="e.g. 15-20 mins" value={action.target ?? ''} maxLength={TARGET_MAX}
+        autoFocus={locked && focus}
         onChange={(e) => { onChange({ target: e.target.value }); setTargetSaid(null); }} />
       {onSaveTarget && cleanTarget(action.target) !== savedTarget && (
         <div className={s.saveRow}>
@@ -176,7 +178,7 @@ export function ActionCard({
             <FieldHelp label={<label className={s.label} htmlFor="action-amount">One tick counts as</label>}
               help="How much one tick counts toward your target. If your target is 60 pages and this action is “Read 2 pages”, each tick counts as 2." />
             <div className={s.amount}>
-              <Amount value={action.amount ?? 1} onChange={(amount) => onChange({ amount })} />
+              <NumberField id="action-amount" className={`${s.input} ${s.amountInput}`} top={AMOUNT_TOP} empty={1} value={action.amount ?? 1} onChange={(amount) => onChange({ amount })} />
               <span className={s.amountUnit}>{unit || 'of what you count'}</span>
             </div>
           </div>
@@ -190,7 +192,7 @@ export function ActionCard({
         <div className={s.foot}>
           {onRemove ? <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>Remove</button> : <span />}
           <span className={s.footRight}>
-            <button type="button" className={s.textLink} aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? 'Less' : 'More'}</button>
+            <button type="button" className={s.textLink} aria-expanded={more} onClick={() => setMore((v) => !v)}>More</button>
             <button type="button" className={`${s.textLink} ${s.done}`} onClick={onDone}>Done</button>
           </span>
         </div>
@@ -298,22 +300,6 @@ function WhenSheet({ action, times, saveNow, onChoose, onClose }: {
         <button type="button" className={`${s.textLink} ${s.noTime}`} disabled={busy} onClick={() => void done('any_time', null)}>No set time</button>
       )}
     </Sheet>
-  );
-}
-
-/** One tick counts as: a whole number from 1, typed or with − and +. */
-function Amount({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const shown = typed ?? withCommas(value);
-  const problem = typed !== null && /\.\d/.test(typed) ? 'Whole numbers only' : value > AMOUNT_TOP ? `Up to ${withCommas(AMOUNT_TOP)}` : null;
-  return (
-    <>
-      <input id="action-amount" className={`${s.input} ${s.amountInput}`} inputMode="numeric" autoComplete="off" maxLength={9} value={shown}
-        aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'action-amount-problem' : undefined}
-        onChange={(e) => { const kept = e.target.value.replace(/[^\d.,]/g, ''); setTyped(kept); onChange(wholeNumber(kept)); }}
-        onBlur={() => { if (!value) onChange(1); setTyped(null); }} />
-      <FieldError id="action-amount-problem">{problem}</FieldError>
-    </>
   );
 }
 

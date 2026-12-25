@@ -42,7 +42,7 @@ describe('EXCUSED-2 in the goal editor', () => {
     vi.mocked(goals.saveGoal).mockResolvedValue('goal-1');
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
     const toggle = screen.getByRole('switch', { name: /^Skip on excused days/ });
     expect(toggle.getAttribute('aria-checked') ?? String((toggle as HTMLInputElement).checked)).toMatch(/false/);
     await user.click(toggle);
@@ -58,7 +58,7 @@ describe('EXCUSED-2 in the goal editor', () => {
     const user = userEvent.setup();
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
     await user.click(screen.getByRole('button', { name: 'About Skip on excused days' }));
     expect((await screen.findByRole('dialog', { name: 'Skip on excused days' })).textContent).toContain(EXCUSED_HELP);
   });
@@ -67,8 +67,8 @@ describe('EXCUSED-2 in the goal editor', () => {
     const user = userEvent.setup();
     edit('brother');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    expect(screen.getByRole('switch', { name: /^This is a MUST/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('switch', { name: 'MUST' })).toBeTruthy();
     expect(screen.queryByRole('switch', { name: /^Skip on excused days/ })).toBeNull();
   });
 });

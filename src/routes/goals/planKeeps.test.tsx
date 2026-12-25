@@ -228,14 +228,14 @@ describe('Goals on the 1st with none yet (Medium 9)', () => {
 it('Medium 7: a problem stops being red as soon as it’s put right, and the others stay', async () => {
   const user = visit('/goals/new', { [FEB]: [] });
   await user.type(await screen.findByLabelText('Action'), 'Walk to work');
-  await user.click(screen.getByRole('button', { name: /More options/ }));
-  await user.selectOptions(screen.getByLabelText('When'), 'at_time');
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } });
+  // GOAL-TIME: a time can't be left empty any more (the sheet's Done needs one), so the problem put right is the tick's number.
+  await user.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2000000' } });
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  const time = 'Pick a time for each "At a time" action.', name = 'Say what you want to achieve.';
-  expect(await screen.findByText(time)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:30' } });
-  await waitFor(() => expect(screen.queryByText(time)).toBeNull());
+  const tick = 'One tick counts as: a whole number, up to 1,000,000.', name = 'Say what you want to achieve.';
+  expect(await screen.findByText(tick)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2' } });
+  await waitFor(() => expect(screen.queryByText(tick)).toBeNull());
   expect(screen.getByText(name)).toBeTruthy();
   await user.type(screen.getByLabelText('Your goal'), 'Walk');
   expect(screen.queryByText(name)).toBeNull();

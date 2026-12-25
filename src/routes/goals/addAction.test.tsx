@@ -65,8 +65,8 @@ describe('ADD-ACTION', () => {
     const view = renderApp('/goals/goal-1/edit');
     const pending = { ...GOAL.actions[0]!, id: 't2', title: 'Evening dhikr', target: '20 mins', starts: '2027-02-11' };
     view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [{ ...GOAL, actions: [{ ...GOAL.actions[0]!, starts: '2027-02-01' }, pending] }]);
-    expect(await screen.findByText('20 mins · Daily · any time · Starts Thu 11 Feb')).toBeTruthy();
-    expect(screen.getByText('Daily · any time')).toBeTruthy();
+    expect(await screen.findByText('20 mins · Every day · Starts Thu 11 Feb')).toBeTruthy();
+    expect(screen.getByText('Every day')).toBeTruthy();
     // In the window a changed action is a new version of one that already counts, so nothing is said.
     expect(goals.startsLine(pending, new Date(2027, 1, 28, 13, 0))).toBe('');
   });
@@ -75,8 +75,8 @@ describe('ADD-ACTION', () => {
     open();
     await add('Evening dhikr');
     expect(screen.queryByText(/You can't change or remove this/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^More options/ }));
-    fireEvent.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'MUST' }));
     expect(screen.getByText("You can't change or remove this until noon on Sun 28 Feb.")).toBeTruthy();
   });
 
@@ -117,7 +117,7 @@ describe('ADD-ACTION', () => {
     expect(await screen.findByText('Saved. Today shows it from today.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByText(/isn't saved yet/)).toBeNull();
-    expect(screen.getByText('In the masjid · Daily · any time')).toBeTruthy();
+    expect(screen.getByText('In the masjid · Every day')).toBeTruthy();
   });
 
   it('ADD-ACTION-UI-11: when the window closes on unsaved changes, the goal shows what is set, and keeps the new action', async () => {

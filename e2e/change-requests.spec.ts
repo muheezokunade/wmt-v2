@@ -42,7 +42,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     // Asking: the edit, old and new side by side, the line, and the reason.
     await page.goto('/dev/goals/g1/change/a1');
     await page.getByLabel('Action', { exact: true }).fill('Pray Fajr in the masjid');
-    await page.getByRole('switch', { name: 'This is a MUST' }).click();
+    await page.getByRole('switch', { name: 'MUST', exact: true }).click();
     const table = page.getByRole('table', { name: 'What changes' });
     await expect(table.getByRole('row', { name: /^Action/ })).toContainText('Pray Fajr in the masjid');
     await expect(table.getByRole('row', { name: /^MUST/ })).toContainText('Yes');

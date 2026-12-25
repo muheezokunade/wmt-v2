@@ -185,19 +185,17 @@ describe('Add or edit a goal (D-01)', () => {
     withGoals('/goals/new', { [JAN]: [GOAL] });
     // UI audit finding 13: each explanation is an info button ("About <field>") that opens a sheet.
     expect(await screen.findAllByRole('button', { name: /^About / })).toHaveLength(1); // Target
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
     const buttons = screen.getAllByRole('button', { name: /^About / });
-    expect(buttons).toHaveLength(3); // and Each tick counts as, This is a MUST
+    expect(buttons).toHaveLength(2); // and One tick counts as
     expect(screen.queryByText(/your days are judged on your daily actions/)).toBeNull();
     await user.click(buttons[0]!);
     expect(within(screen.getByRole('dialog')).getByText(/your days are judged on your daily actions/)).toBeTruthy();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    // MUST is explained on its switch itself, not as a second row.
-    expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
-    await user.click(buttons[2]!);
-    expect(screen.getByText(/An action you can't skip\. It shows MUST beside it on Today\./).hidden).toBe(false);
-    expect(screen.getByRole('switch', { name: /^This is a MUST/ })).toBeTruthy();
+    // GOAL-TIME: MUST says what it means on its own row, beside its switch.
+    expect(screen.getByText('Miss it, and the day is missed')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'MUST' })).toBeTruthy();
   });
 
   it('M-35: mid-month a goal reads as set, not as a form, and the first line says why and what still works', async () => {
@@ -218,12 +216,16 @@ describe('Add or edit a goal (D-01)', () => {
     const { setActionTime } = await import('../../lib/actionTime');
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
     const first = GOAL.actions[0]!;
-    await user.click(await screen.findByRole('button', { name: `When do you usually do ${first.title}?` }));
-    const sheet = screen.getByRole('dialog', { name: 'When do you usually do this?' });
-    await user.click(within(sheet).getByRole('radio', { name: 'After Isha' }));
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    // GOAL-TIME: no ··· any more; a tap on the action opens its card, and When saves at once, from today.
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${first.title}`) }));
+    await user.click(screen.getByRole('button', { name: /^When \(optional\)/ }));
+    const sheet = screen.getByRole('dialog', { name: 'When will you do it?' });
+    await user.click(within(sheet).getByRole('radio', { name: 'After a prayer' }));
+    await user.click(within(sheet).getByRole('radio', { name: /^After Isha/ }));
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(setActionTime).toHaveBeenCalledWith(first.id, 'after_isha', null);
-    expect(await screen.findByText(/after Isha/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^When \(optional\)After Isha/ })).toBeTruthy();
+    expect(screen.getByText('Saved. It moves on Today from today.')).toBeTruthy();
     expect(goals.saveGoal).not.toHaveBeenCalled();
   });
 
@@ -345,8 +347,8 @@ describe('action amounts (Dec-41)', () => {
     expect(target.value).toBe('300,000');
     await user.type(screen.getByLabelText('What are you counting?'), 'steps');
     await user.type(screen.getByLabelText('Action'), 'Walk 10,000 steps');
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const tick = screen.getByLabelText<HTMLInputElement>('One tick counts as');
     await user.clear(tick);
     expect(tick.value).toBe(''); // it stayed at 1, so typing 5 made 15
     await user.type(tick, '10000');
@@ -373,14 +375,14 @@ describe('action amounts (Dec-41)', () => {
     expect(document.getElementById(target.getAttribute('aria-describedby')!)?.textContent).toBe('Up to 100,000,000');
     await user.type(screen.getByLabelText('What are you counting?'), 'naira saved');
     await user.type(screen.getByLabelText('Action'), 'Put some away');
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const tick = screen.getByLabelText<HTMLInputElement>('One tick counts as');
     await user.clear(tick);
     await user.type(tick, '1000001');
     expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
     expect(goals.saveGoal).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('Target this month: up to 100,000,000.Each tick counts as: a whole number, up to 1,000,000.');
+    expect(screen.getByRole('alert').textContent).toBe('Target this month: up to 100,000,000.One tick counts as: a whole number, up to 1,000,000.');
 
     await user.clear(tick);
     await user.type(tick, '2.5');
@@ -411,15 +413,15 @@ describe('action amounts (Dec-41)', () => {
     await user.type(screen.getByLabelText('Target number'), '30');
     await user.type(screen.getByLabelText('What are you counting?'), 'walks');
     await user.type(screen.getByLabelText('Action'), 'Walk');
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    await user.clear(screen.getByLabelText('Each tick counts as'));
-    await user.type(screen.getByLabelText('Each tick counts as'), '2000000');
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.clear(screen.getByLabelText('One tick counts as'));
+    await user.type(screen.getByLabelText('One tick counts as'), '2000000');
+    await user.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByText('Up to 1,000,000')).toBeTruthy(); // it can't be closed over
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByLabelText('Each tick counts as')).toBeNull();
+    expect(screen.queryByLabelText('One tick counts as')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save goal' }));
-    expect(screen.getByLabelText<HTMLInputElement>('Each tick counts as').value).toBe('2,000,000');
+    expect(screen.getByLabelText<HTMLInputElement>('One tick counts as').value).toBe('2,000,000');
     expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
     expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).not.toBe('true'); // its name is fine
     window.localStorage.clear();
@@ -430,15 +432,23 @@ describe('action amounts (Dec-41)', () => {
     withGoals('/goals/new', { [JAN]: [] });
     const name = await screen.findByLabelText('Action');
     expect(document.activeElement).not.toBe(name); // N-13: the screen doesn't open with the keyboard over its fifth section
-    expect(screen.queryByLabelText('When')).toBeNull();
+    // GOAL-TIME: How often, When (optional) and MUST are rows; nothing is chosen for When until it's tapped.
+    expect(screen.getByRole('button', { name: /^How oftenEvery day/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^When \(optional\)Add a time/ })).toBeTruthy();
     await user.type(screen.getByLabelText('What are you counting?'), 'pages');
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    expect(screen.getByLabelText('Each tick counts as').parentElement!.textContent).toBe('pages');
-    await user.selectOptions(screen.getByLabelText('When'), 'after_fajr');
-    await user.click(screen.getByRole('switch', { name: /^This is a MUST/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    // Closed again, it still says what was chosen.
-    expect(screen.getByRole('button', { name: /^More options/ }).textContent).toBe('More optionsAfter Fajr · MUST');
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByLabelText('One tick counts as').parentElement!.textContent).toBe('pages');
+    await user.click(screen.getByRole('button', { name: /^When \(optional\)/ }));
+    const sheet = screen.getByRole('dialog', { name: 'When will you do it?' });
+    // Morning and Evening aren't offered any more.
+    expect(within(sheet).queryByRole('radio', { name: /Morning|Evening/ })).toBeNull();
+    await user.click(within(sheet).getByRole('radio', { name: /^After Fajr/ }));
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('switch', { name: 'MUST' }));
+    expect(screen.getByRole('button', { name: /^When \(optional\)After Fajr/ })).toBeTruthy();
+    // Done: the action folds into one row that says what was chosen.
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: /Every day · After Fajr/ }).textContent).toContain('MUST');
     await user.click(screen.getByRole('button', { name: 'Add an action' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Action'));
   });

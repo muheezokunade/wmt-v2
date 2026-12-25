@@ -45,14 +45,14 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: 'Start excused days' })).toHaveCount(0);
 
     await page.goto('/dev/goals/new?sister');
-    await page.getByRole('button', { name: /^More options/ }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await expect(page.getByRole('switch', { name: /^Skip on excused days/ })).toBeVisible();
     await checkScreen(page, testInfo, seen, `excused-goal-${look}`, 'New goal');
     await noAxeFailures(page, 'goal editor for a sister');
 
     await page.goto('/dev/goals/new');
-    await page.getByRole('button', { name: /^More options/ }).click();
-    await expect(page.getByRole('switch', { name: /^This is a MUST/ })).toBeVisible();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('switch', { name: 'MUST', exact: true })).toBeVisible();
     await expect(page.getByRole('switch', { name: /^Skip on excused days/ })).toHaveCount(0);
   });
 }
