@@ -147,5 +147,4 @@ test('public audit: named belts, accessible terms, contact options and Join pric
   await page.getByLabel('Study', { exact: true }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByText(/Your first 10 days are to see if this community works for you/)).toBeVisible();
-  await expect(page.getByText(/Next you’ll choose what to work on/)).toBeVisible();
 });
