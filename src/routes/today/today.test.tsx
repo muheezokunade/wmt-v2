@@ -313,6 +313,8 @@ describe('Today (D-02)', () => {
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
+    // NOTES-ON-WHATSAPP: the missed-day film shows recording in the app, so it's hidden while notes go on WhatsApp.
+    expect(screen.queryByRole('button', { name: /^Watch how/ })).toBeNull();
   });
 
   it('puts the prayers on the arc once a city is set (G-17)', async () => {
