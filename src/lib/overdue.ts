@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
+import { noteVerb } from './missed';
 
 /**
  * OVERDUE-UX (#27, 19 Dec): what is blocking ticking, read from the server by the same rule that refuses
@@ -93,11 +94,11 @@ export function overdueCard(items: OverdueItem[], timeZone: string, paymentsOn: 
   const name = capital(overdueName(item));
   const due = `due ${dueLabel(item.due_at, timeZone)}`;
   if (item.note) {
-    return { text: `${name}, ${due}: an admin asked you to send it again: ${item.note}${more}`, action: { label: item.kind === 'donation' ? 'Donate' : 'Record again', to } };
+    return { text: `${name}, ${due}: an admin asked you to send it again: ${item.note}${more}`, action: { label: item.kind === 'donation' ? 'Donate' : `${noteVerb()} again`, to } };
   }
   return {
     text: `${name}, ${due}. Ticking is paused until it's done.${more}`,
-    action: { label: item.kind === 'donation' ? 'Donate' : 'Record voice note', to },
+    action: { label: item.kind === 'donation' ? 'Donate' : `${noteVerb()} voice note`, to },
   };
 }
 

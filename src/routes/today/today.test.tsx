@@ -308,8 +308,8 @@ describe('Today (D-02)', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
-    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Record it to tick again.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
+    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Send it to tick again.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();

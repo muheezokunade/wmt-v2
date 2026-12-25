@@ -258,7 +258,12 @@ export function TodayPreview() {
       : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
-    for (const item of items) {
+    // NOTES-ON-WHATSAPP: the Space takes notes on WhatsApp (as WMT does); ?nowhatsapp is a Space that doesn't. ?waiting is my
+    // own note, said sent on WhatsApp and waiting for an admin to check it.
+    qc.setQueryData(['miss-notes-whatsapp', SPACE.id], !how.has('nowhatsapp'));
+    for (const plain of items) {
+      const item = how.has('waiting') && plain.id === 'dev-reflection'
+        ? { ...plain, status: 'submitted' as const, submitted_via: 'whatsapp' as const, submitted_at: new Date(Date.now() - 40 * 60_000).toISOString() } : plain;
       qc.setQueryData(['miss-item', item.id], item);
       // AP-04: no request for more time yet. Without this the donation screen asks Supabase about
       // "dev-donation" (not a uuid), gets a 400, and the console error fails e2e/donations.spec.ts.
