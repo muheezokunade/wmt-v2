@@ -22,6 +22,7 @@ The member tests her own memorisation: "finish the ayah", and a list of the word
    - A new button: **"Test yourself"**.
 2. **Finish the ayah:**
    - She sees the start of an ayah from the source: its first few words, about a third of it, never cut mid-word.
+   - **A short ayah of one to three words** (103:1, for example) has no useful third. Instead, the end of the ayah before it shows as the cue, also from the source, and the whole short ayah is hidden. For the first ayah of a surah with no ayah before it in the portion, the surah's name is the cue.
    - The rest is dots, as in Memorise. She recites the rest aloud or in her head.
    - She taps **Show**, and the whole ayah appears.
    - She marks herself with **"I had it"** or **"Not yet"**. Either way, the next ayah follows, in order or shuffled within the portion (her choice).
@@ -52,8 +53,8 @@ A test leaves no row of its own. Only the words to watch and, if she logs it, th
 
 There's no timer, no streak, no leaderboard and no badge. Nothing is shared with a circle, and it never ticks an action or counts for a day.
 
-## To agree before code
+## Agreed (Reviewer, 25 Dec 20:11)
 
-1. **Muheez:** start each ayah with its first third (mine), or let her choose (first word, first third, half)?
-2. **Muheez:** should "Words to watch" go off by itself after three "I had it" in a row (mine), or only when she says so?
+1. Each ayah starts with its first third. Muheez sees it in the pictures.
+2. A word leaves "Words to watch" by itself after three "I had it" in a row, and she's told: "You've had *this word* three times. It's off your list." The word itself comes from the source.
 3. **Pictures** at 360, 390 and 1440, Dawn and Dusk: the start, an ayah shown with a marked word, the end, "Words to watch", and a revision day with its words to watch first.
