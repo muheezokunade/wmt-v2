@@ -1,11 +1,11 @@
 ### Sheets and pop-ups at 390 px on 57775d1b.wmt-v2.pages.dev
 
-36 sheets opened, 3 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
+36 sheets opened, 0 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
 
 | Who | Look | Sheet | Title | To look at | Changed in the browser | Not sent |
 | --- | --- | --- | --- | --- | --- | --- |
 | member | dawn | tick | Are you sure? | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
-| member | dawn | tick-untick |  | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
+| member | dawn | tick-untick | Uncheck this task? | fine | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dawn | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | dawn | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dawn | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
@@ -17,7 +17,7 @@
 | admin | dawn | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes |  |
 | admin | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_share_cards |
 | member | dusk | tick | Are you sure? | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
-| member | dusk | tick-untick |  | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
+| member | dusk | tick-untick | Uncheck this task? | fine | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dusk | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | dusk | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dusk | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
@@ -29,7 +29,7 @@
 | admin | dusk | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes |  |
 | admin | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_share_cards |
 | member | plain | tick | Are you sure? | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
-| member | plain | tick-untick |  | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
+| member | plain | tick-untick | Uncheck this task? | fine | rpc/my_day | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | plain | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | plain | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | plain | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
