@@ -1,5 +1,5 @@
 /* FOCUS part 1 pictures (night and Al-Kahf), for Muheez: the app's own look, shades and 18px corners, no outlines. */
-.page { padding: 8px 16px 32px; display: grid; gap: 14px; max-width: 640px; margin: 0 auto; }
+.page { padding: 8px 16px 32px; display: grid; gap: 14px; align-content: start; max-width: 640px; margin: 0 auto; }
 .label { margin: 10px 0 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--look-section, var(--ink-muted)); }
 .card { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -39,3 +39,12 @@
 .finish p { margin: 0; color: var(--ink-soft); }
 .ticked { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--tint-today); font-size: var(--fs-meta); color: var(--ink); }
 .note { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); }
+/* The tab bar at the bottom, as the app's shell puts it (Reviewer, 22:56). */
+.shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.shell > main { flex: 1; width: 100%; box-sizing: border-box; }
+.dock { position: sticky; bottom: 0; z-index: 2; }
+.arabicText { margin: 0; font-family: var(--font-quran, 'Amiri Quran', serif); font-size: 1.75rem; line-height: 3.1rem; text-align: right; color: var(--ink); }
+.translationText { margin: 0; font-size: var(--fs-body); line-height: 1.5rem; color: var(--ink-soft); }
+.homeCard { display: grid; gap: 6px; }
+.homeHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.homeHead h2 { margin: 0; }

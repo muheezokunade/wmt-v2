@@ -17,6 +17,7 @@ import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
 import { previewFacingPage } from './quranFacingPreview';
+import { FocusOnHome } from './FocusNightPreview';
 import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
 const details: CircleDetails = {
@@ -139,6 +140,8 @@ export function Component() {
     </div>
   );
 
+  // FOCUS part 1 pictures: ?focus=night or ?focus=friday shows the way in on the Qur'an home.
+  const focusOnHome = new URLSearchParams(window.location.search).get('focus');
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
       <TabHeader title="Grow" subline="Qur'an, learning and money" unread={0} />
@@ -147,7 +150,8 @@ export function Component() {
       {section === 'quran' && <div className={s.body}>
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
-          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
+          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))}
+          focus={focusOnHome ? <FocusOnHome friday={focusOnHome === 'friday'} /> : undefined} />
         <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
         <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
           <CircleWorkspace circle={circle}
