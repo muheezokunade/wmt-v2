@@ -1,9 +1,35 @@
 /* New post (approved board, 22 Dec): the kind, the words, who sees it, then one button that stays in reach. */
 .page { min-height: calc(100dvh - 60px); display: flex; flex-direction: column; }
-.head { display: flex; align-items: center; gap: 2px; padding: calc(env(safe-area-inset-top, 0px) + 12px) var(--page-x) 12px calc(var(--page-x) - 10px); }
+/* KEYBOARD (Reviewer, #830 25 Dec): on a phone or tablet the page is exactly the screen that's left above the tab bar, or
+   above the keyboard while it's up (what visualViewport measures, kept in --vv-h and --vv-top). The page never scrolls:
+   the writing box takes what's left between the kinds and the row of tools, and long words scroll inside it. */
+@media (max-width: 1023.98px) {
+  .page { position: fixed; z-index: 6; inset-inline: 0; top: var(--vv-top, 0px); height: calc(var(--vv-h, 100dvh) - var(--tab-bar, 49px)); min-height: 0;
+    max-width: 48rem; margin-inline: auto; overflow: hidden; background: var(--look-base, var(--surface)); overscroll-behavior: none; }
+  .page.typing { z-index: 30; height: var(--vv-h, 100dvh); }
+  .page .form { min-height: 0; padding-bottom: 0; }
+  .page .box { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .page .text { min-height: 3.75rem; overflow-y: auto; }
+}
+.head { flex: none; display: flex; align-items: center; gap: 2px; padding: calc(env(safe-area-inset-top, 0px) + 12px) var(--page-x) 12px calc(var(--page-x) - 10px); }
+.typing .head { padding-top: 8px; padding-bottom: 8px; }
+/* While typing, the kinds are one row that scrolls sideways, so large text can't push the tools under the keyboard. */
+.typing .types { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px; margin: -5px; }
+.typing .type { flex: none; }
+.typing .form { gap: 8px; }
+.typing .text { min-height: 0; }
+.typing .box { flex-shrink: 0; min-height: 3.5rem; padding-block: 10px; }
+.typing .middle > .box { flex: 1 0 3.5rem; }
+.head .publish { flex: none; width: auto; min-height: 44px; margin-inline-start: auto; padding: 0 22px; border-radius: 22px; white-space: nowrap; }
+.head .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .title { margin: 0; font-size: 1.25rem; line-height: 1.625rem; font-weight: 700; }
 .form { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 0 var(--page-x); min-width: 0; }
+.middle { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 1023.98px) {
+  .middle { flex-basis: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: -6px; padding: 6px; }
+}
+.typing .middle { gap: 8px; }
 
 /* N-42: the types in one row, a tap each, in the colours of their tags. */
 .types { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -29,9 +55,10 @@
 .count { margin: 0; color: var(--danger); font-size: var(--fs-meta); font-weight: 700; font-variant-numeric: tabular-nums; }
 .count:empty { display: none; }
 
-.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.tools { display: flex; gap: 6px; }
 .tools:empty { display: none; }
-.tool { position: relative; flex: 1 1 9rem; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: none; color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 700; cursor: pointer; }
+.tool { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 22px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; cursor: pointer; }
 .tool:disabled, .tool:has(.file:disabled) { opacity: .4; cursor: not-allowed; }
 /* The photo field sits inside its label, so the ring is drawn round the whole button. */
 .file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -39,20 +66,16 @@
 .attached { display: grid; gap: 8px; }
 
 .card { display: grid; gap: 6px; padding-bottom: 8px; }
-.audience { min-width: 0; margin: 0; padding: 0 0 8px; border: 0; }
-.audience legend { padding: 0 0 10px; font-size: .9375rem; line-height: 1.25rem; font-weight: 700; }
-.audience > div { display: flex; flex-wrap: wrap; border: 1px solid var(--field-border); border-radius: var(--radius-button); overflow: hidden; }
-.audience label { position: relative; flex: 1 1 8rem; min-height: 46px; display: grid; place-items: center; padding: 0 8px; font-size: .875rem; font-weight: 600; text-align: center; cursor: pointer; }
+.audience { order: 3; flex: 1 1 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.audience > div { display: flex; padding: 3px; border-radius: 22px; background: color-mix(in srgb, currentColor 7%, transparent); }
+.audience label { position: relative; flex: 1 1 auto; min-height: 38px; display: grid; place-items: center; padding: 0 10px; border-radius: 19px; font-size: .8125rem; font-weight: 600; text-align: center; white-space: nowrap; cursor: pointer; }
 .audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .audience label:has(:checked) { background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
 /* In the words' own colour: it shows on the chosen half's dark fill too. */
 .audience label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
 @media (forced-colors: active) { .audience label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
 
-.who { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; }
-.who > span { min-width: 0; display: grid; }
-.who b { font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
-.who small { font-size: .8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.who { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: .8125rem; font-weight: 600; }
 /* A checkbox drawn as a switch: the form still reads it the same way. The track is 32px tall in a 44px tap target. */
 .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 52px; height: var(--tap); margin: 0; border-radius: var(--radius-pill); cursor: pointer; }
 .switch::before { content: ''; position: absolute; inset: 6px 0; border-radius: var(--radius-pill); background: var(--ink-faint); transition: background .15s; }
@@ -71,6 +94,15 @@
 .note { margin: 0; color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; }
 .error { margin: 0; color: var(--danger); }
 
+.dock { flex: none; display: grid; gap: 6px; margin: 0 calc(-1 * var(--page-x)); padding: 8px var(--page-x) 10px; background: var(--look-post, var(--surface)); }
+.dockRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* While typing, only the row: the notes come back when the keyboard goes. */
+.typing .dock > .note { display: none; }
+/* Photos become a small strip inside the box, so they don't push the row down. */
+.typing .attached { grid-auto-flow: column; justify-content: start; }
+.typing .attached ul { display: flex; gap: 6px; }
+.typing .attached li { width: 56px; }
+.typing .attached li > :not(:first-child), .typing .attached > .note { display: none; }
 .publishBar { position: sticky; z-index: 5; bottom: var(--tab-bar, 49px); display: grid; gap: 8px; margin: 8px calc(-1 * var(--page-x)) 0; padding: 12px var(--page-x); background: var(--look-post, var(--surface)); border-top: 1px solid var(--line); }
 /* From 1024px the tabs are a menu on the left, so nothing is under this bar. It's as wide as the cards, on the page's own
    colour rather than a white slab: what scrolls under it is still covered. */
