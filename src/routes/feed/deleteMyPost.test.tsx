@@ -90,7 +90,7 @@ describe('DELETE-MY-POST', () => {
     render(<MemoryRouter><DetailView detail={detail} write={write} /></MemoryRouter>);
     const deletes = screen.getAllByRole('button', { name: 'Delete your comment' });
     expect(deletes).toHaveLength(1);
-    await userEvent.click(deletes[0]);
+    await userEvent.click(deletes[0]!);
     const ask = screen.getByRole('dialog', { name: 'Delete your comment?' });
     expect(ask.textContent).toContain('Your comment goes for everyone, and the replies to it stay. You can’t undo this.');
     await userEvent.click(within(ask).getByRole('button', { name: 'Delete my comment' }));
