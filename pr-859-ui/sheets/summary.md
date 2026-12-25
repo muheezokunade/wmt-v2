@@ -33,7 +33,7 @@
 | member | plain | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | plain | help | The five prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | plain | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
-| member | plain | missed-day-whatsapp | Sent on WhatsApp? | fine | miss_items, space_settings, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
+| member | plain | missed-day-whatsapp | Sent on WhatsApp? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
 | member | plain | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
 | member | plain | report-problem | Report a problem | fine |  | POST rpc/my_share_cards |
 | member | plain | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_share_cards |
