@@ -1,0 +1,437 @@
+[
+  {
+    "line": "1",
+    "printed": "glyphs",
+    "font": "WmtQpc3",
+    "words": [
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc41",
+        "box": [
+          350,
+          100,
+          16,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc42",
+        "box": [
+          316,
+          100,
+          29,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc43",
+        "box": [
+          260,
+          100,
+          51,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc44",
+        "box": [
+          228,
+          100,
+          27,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc45",
+        "box": [
+          187,
+          100,
+          37,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc46",
+        "box": [
+          121,
+          100,
+          61,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc47",
+        "box": [
+          103,
+          100,
+          14,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc48",
+        "box": [
+          85,
+          100,
+          13,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc49",
+        "box": [
+          24,
+          100,
+          56,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "line": "2",
+    "printed": "glyphs",
+    "font": "WmtQpc3",
+    "words": [
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc4a",
+        "box": [
+          355,
+          142,
+          11,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": false,
+        "codes": "fc4b",
+        "box": [
+          307,
+          142,
+          43,
+          42
+        ]
+      },
+      {
+        "key": "2:6",
+        "end": true,
+        "codes": "fc4c",
+        "box": [
+          285,
+          142,
+          18,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc4d",
+        "box": [
+          251,
+          142,
+          30,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc4e",
+        "box": [
+          224,
+          142,
+          22,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc4f",
+        "box": [
+          201,
+          142,
+          19,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc50",
+        "box": [
+          151,
+          142,
+          45,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc51",
+        "box": [
+          119,
+          142,
+          28,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc52 fc53",
+        "box": [
+          58,
+          142,
+          56,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc54",
+        "box": [
+          24,
+          142,
+          30,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "line": "3",
+    "printed": "glyphs",
+    "font": "WmtQpc3",
+    "words": [
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc55",
+        "box": [
+          316,
+          184,
+          50,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc56 fc57",
+        "box": [
+          270,
+          184,
+          40,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc58",
+        "box": [
+          232,
+          184,
+          32,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc59",
+        "box": [
+          186,
+          184,
+          40,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": false,
+        "codes": "fc5a",
+        "box": [
+          129,
+          184,
+          51,
+          42
+        ]
+      },
+      {
+        "key": "2:7",
+        "end": true,
+        "codes": "fc5b",
+        "box": [
+          104,
+          184,
+          19,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc5c",
+        "box": [
+          73,
+          184,
+          24,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc5d",
+        "box": [
+          24,
+          184,
+          44,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "line": "4",
+    "printed": "glyphs",
+    "font": "WmtQpc3",
+    "words": [
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc5e",
+        "box": [
+          349,
+          225,
+          17,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc5f",
+        "box": [
+          312,
+          225,
+          33,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc60",
+        "box": [
+          278,
+          225,
+          29,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc61",
+        "box": [
+          247,
+          225,
+          27,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc62",
+        "box": [
+          200,
+          225,
+          43,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc63",
+        "box": [
+          154,
+          225,
+          41,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc64",
+        "box": [
+          130,
+          225,
+          19,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc65",
+        "box": [
+          104,
+          225,
+          22,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": false,
+        "codes": "fc66",
+        "box": [
+          44,
+          225,
+          56,
+          42
+        ]
+      },
+      {
+        "key": "2:8",
+        "end": true,
+        "codes": "fc67",
+        "box": [
+          24,
+          225,
+          16,
+          42
+        ]
+      }
+    ]
+  }
+]
