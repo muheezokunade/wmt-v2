@@ -10,7 +10,9 @@ import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
-import { owedNote } from '../../lib/buddy';
+import { buddyAction, owedNote, useMyBuddy, type Buddy } from '../../lib/buddy';
+import { BuddyCard } from '../today/BuddyCard';
+import { todayIn } from '../../lib/seasons';
 import { useMyMissItems } from '../../lib/missed';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import {
@@ -68,7 +70,9 @@ export function FamilyPanel() {
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
-  const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data));
+  // SOLO: "my buddy" from the one source: in this family, in another, or a solo pair.
+  const mine = useMyBuddy(space.id, auth.user?.id ?? null);
+  const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data || mine.data?.buddy));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
@@ -97,6 +101,10 @@ export function FamilyPanel() {
 
   if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
   if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
+  if (!family.data && mine.data?.solo) {
+    return <SoloFamily buddy={mine.data.buddy} owed={owed.data ?? []} standard={standard ?? 80} zone={zone}
+      onNudge={async (id) => { try { return NUDGE_WORDS[await nudgeFamilyMember(space.id, id)]; } catch { return 'Something went wrong. Please try again.'; } }} />;
+  }
   if (!family.data) {
     return (
       <section className={s.noFamily}>
@@ -109,7 +117,9 @@ export function FamilyPanel() {
   }
 
   const me = auth.user?.id ?? '';
-  const buddy = buddyOf(family.data, me);
+  const buddy = mine.data ? (family.data.members.find((m) => m.userId === mine.data?.buddy?.userId) ?? null) : buddyOf(family.data, me);
+  // SOLO: a buddy who isn't in this family is shown above it, with their day, never in its list.
+  const buddyOut = mine.data?.buddy && !buddy ? mine.data.buddy : null;
   const count = family.data.members.length;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
@@ -179,6 +189,11 @@ export function FamilyPanel() {
   return (
     <div className={`${s.body} ${s.two}`}>
       <div className={s.col}>
+      {/* SOLO: their buddy isn't in this family (another one, or solo): only the buddy's own day, above the family. */}
+      {buddyOut && (
+        <BuddyCard buddy={buddyOut} standard={standard ?? 80} today={todayIn(zone ?? undefined)} asked={false}
+          action={buddyAction(buddyOut, owed.data ?? [], null, zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)} />
+      )}
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
@@ -273,5 +288,37 @@ export function Component() {
     <CommunityHead tab="family" unread={unread} initials={useMyInitials()} onTab={(id) => navigate('/community?tab=' + (id === 'feed' ? 'all' : id))}>
       <FamilyPanel />
     </CommunityHead>
+  );
+}
+
+/**
+ * SOLO (Muheez, 25 Dec; Reviewer, #830): a member set as solo has a buddy and no family. Here: what that means, the buddy's day
+ * and what's due between them (a voice note owed, Check on them), and the voice notes. No family chat, turns or family notes.
+ */
+function SoloFamily({ buddy, owed, standard, zone, onNudge }: {
+  buddy: Buddy | null; owed: Parameters<typeof owedNote>[0]; standard: number; zone?: string | null; onNudge: (id: string) => Promise<string>;
+}) {
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const tz = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return (
+    <section className={s.body} aria-labelledby="solo-title">
+      <h2 id="solo-title" className={s.soloTitle}>You&apos;re solo</h2>
+      <p className={s.soloLead}>No family, only your buddy. You see each other&apos;s day, and look out for each other.</p>
+      {buddy ? (
+        <>
+          <BuddyCard buddy={buddy} standard={standard} today={todayIn(tz)} asked={false} action={buddyAction(buddy, owed, null, tz)} />
+          <div className={s.soloActions}>
+            <Button variant="secondary" disabled={busy} onClick={async () => { setBusy(true); setNotice(await onNudge(buddy.userId)); setBusy(false); }}>
+              Check on {buddy.firstName}
+            </Button>
+            <ButtonLink variant="secondary" to="/community?tab=voices">Voice notes</ButtonLink>
+          </div>
+          {notice && <p className={s.soloNotice} role="status">{notice}</p>}
+        </>
+      ) : (
+        <EmptyState art="family">We&apos;ll pair you with a buddy. You&apos;ll get a notification when they&apos;re ready.</EmptyState>
+      )}
+    </section>
   );
 }

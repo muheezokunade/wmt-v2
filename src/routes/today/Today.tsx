@@ -163,7 +163,7 @@ export function Component() {
   const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
-  const buddy = myBuddy(query.data?.family);
+  const buddy = myBuddy(query.data);
   const noteForMe = useBuddyNoteForMe(space.id, userId, later ? (buddy?.userId ?? null) : null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
@@ -903,7 +903,8 @@ export function Component() {
         {nextStep}
         </div>
 
-        {!family && tmr?.first_day ? (
+        {/* SOLO: a solo member isn't waiting for a family: only the buddy card. */}
+        {!family && !data.solo && tmr?.first_day ? (
           <section className={`${s.box} ${s.pad} ${s.soon}`} aria-label="Your buddy and family">
             <span className={s.soonIcon} aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>

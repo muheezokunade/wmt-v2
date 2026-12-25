@@ -58,7 +58,7 @@ export function Component() {
 
       <h2>Your family</h2>
       <p>
-        You'll be part of a family of ten. Your family can see your daily percentage and whether you&apos;re keeping up, but not your goals or actions, as the{' '}
+        You'll be part of a family of ten, unless an admin sets you as solo: a buddy and no family. Your family and your buddy can see your daily percentage and whether you&apos;re keeping up, but not your goals or actions, as the{' '}
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.
       </p>
 

@@ -5,6 +5,7 @@ import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../
 import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
+import { useMyBuddy } from '../../lib/buddy';
 import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
@@ -199,6 +200,9 @@ export function Component() {
 
   // A-02: what this Space's Buddy Family sees follows the consent on this Space's membership.
   const sharing = hasFamilyConsent(familyConsent.data, profile.data?.family_visibility_at);
+  // SOLO: a solo member's day is seen by their buddy only; everyone else's by their family and their buddy.
+  const solo = Boolean(useMyBuddy(space.id, userId).data?.solo);
+  const who = solo ? 'Your buddy sees' : 'Your family and your buddy see';
   const zoneNow = profile.data?.time_zone ?? 'Africa/Lagos';
   const zonePending = profile.data?.time_zone_next ?? null;
   const zoneShown = zone || zonePending || zoneNow;
@@ -435,14 +439,14 @@ export function Component() {
           </section>
           {userId && <WhatsappReminders userId={userId} />}
           <section className={s.section} aria-labelledby="privacy-h">
-            <h3 id="privacy-h">Your family</h3>
+            <h3 id="privacy-h">{solo ? 'Your buddy' : 'Your family'}</h3>
             <p className={s.help}>
               {sharing
-                ? 'Your family sees your daily %, and if you’re paused or go quiet, as you agreed when you joined. They don’t see your goals or actions.'
-                : "Your family sees your daily %, and if you’re paused or go quiet. They don’t see your goals or actions."}{' '}
+                ? `${who} your daily %, and if you’re paused or go quiet, as you agreed when you joined. They don’t see your goals or actions.`
+                : `${who} your daily %, and if you’re paused or go quiet. They don’t see your goals or actions.`}{' '}
               {/* FAMILY-MUST: they see the number left beside the %, never which one. */}
               When you’re at 80% or more with a MUST action still open, they also see how many are left, never which.{' '}
-              To leave your family, ask an admin.
+              {solo ? 'To join a family, ask an admin.' : 'To leave your family, ask an admin.'}
             </p>
           </section>
           {cards.on && (
