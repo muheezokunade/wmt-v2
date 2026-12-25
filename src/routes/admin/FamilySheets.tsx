@@ -42,6 +42,8 @@ export function AddMemberSheet({ family, unassigned, busy, onAdd, onClose }: {
             <option value="">Choose a member</option>
             {unassigned.map((m) => <option key={m.userId} value={m.userId}>{option(m)}</option>)}
           </select>
+          {/* SOLO: no question here, so a buddy is kept (add_family_member), wherever they are. */}
+          <p className={s.muted}>Anyone with a buddy keeps them.</p>
           <Button disabled={busy || !who} onClick={() => void add()}>Add</Button>
         </div>
       )}

@@ -137,11 +137,14 @@ declare
   v_family uuid;
 begin
   perform private.require_admin(p_space);
+  -- Locks in one order everywhere: the family's places, then the group's pairs.
+  select family_id into v_family from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null;
+  if v_family is not null then perform pg_advisory_xact_lock(hashtextextended('family-places:' || v_family, 0)); end if;
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || p_space, 0));
   if not exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active') then
     raise exception 'not_a_member' using errcode = 'P0001';
   end if;
   if p_solo then
-    select family_id into v_family from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null;
     -- A place starting tomorrow is undone; a place now ends tomorrow. Their pairs stay, without a family (support links end).
     delete from public.buddy_family_members where space_id = p_space and user_id = p_user and left_on is null and joined_on >= v_tomorrow;
     update public.buddy_family_members set left_on = v_tomorrow where space_id = p_space and user_id = p_user and left_on is null;
@@ -163,6 +166,30 @@ grant execute on function public.set_member_solo(uuid, uuid, boolean) to authent
 
 -- 4. A pair anywhere in the group: each in a family or solo, the same kind, one buddy each. p_was is the buddies the admin was
 --    shown they have now: those pairs end; a pair with anyone else is refused (pair_changed), never ended unseen.
+-- The family two people both have a lasting place in (left_on is null: not the one they leave tomorrow), or none. A buddy
+-- pair has that family and no other (Reviewer, #830 08:12): a pair made with someone leaving keeps no family it shouldn't, and a
+-- kept pair that ends up in one family gets it, so "a pair in one family keeps its family" is always true.
+create function private.shared_place(p_space uuid, p_one uuid, p_two uuid)
+returns uuid language sql stable security definer set search_path = ''
+as $$
+  select a.family_id from public.buddy_family_members a
+    join public.buddy_family_members b on b.family_id = a.family_id and b.user_id = p_two and b.left_on is null
+   where a.space_id = p_space and a.user_id = p_one and a.left_on is null
+   limit 1
+$$;
+revoke all on function private.shared_place(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- After a member's places change: their live buddy pair takes the family they and their buddy share, or none.
+create function private.settle_buddy_pair(p_space uuid, p_user uuid)
+returns void language sql security definer set search_path = ''
+as $$
+  update public.buddy_pairs bp set family_id = x.family_id
+    from (select id, private.shared_place(p_space, member_a, member_b) as family_id from public.buddy_pairs
+           where space_id = p_space and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b)) x
+   where bp.id = x.id and bp.family_id is distinct from x.family_id
+$$;
+revoke all on function private.settle_buddy_pair(uuid, uuid) from public, anon, authenticated;
+
 create function public.pair_buddies(p_space uuid, p_one uuid, p_two uuid, p_was uuid[] default '{}')
 returns uuid language plpgsql security definer set search_path = ''
 as $$
@@ -170,8 +197,6 @@ declare
   v_a uuid := least(p_one, p_two);
   v_b uuid := greatest(p_one, p_two);
   v_today date := private.member_today(least(p_one, p_two));
-  v_fa uuid;
-  v_fb uuid;
   v_id uuid;
 begin
   perform private.require_admin(p_space);
@@ -192,10 +217,8 @@ begin
   end if;
   update public.buddy_pairs set ended_on = v_today
    where space_id = p_space and kind = 'buddy' and ended_on is null and (member_a in (v_a, v_b) or member_b in (v_a, v_b));
-  v_fa := private.current_family(v_a, p_space);
-  v_fb := private.current_family(v_b, p_space);
   insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
-  values (p_space, case when v_fa = v_fb then v_fa end, v_a, v_b, 'buddy', v_today)
+  values (p_space, private.shared_place(p_space, v_a, v_b), v_a, v_b, 'buddy', v_today)
   returning id into v_id;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (p_space, private.current_user_id(), 'buddy_pair.set', 'buddy_pairs', v_id, jsonb_build_object('member_a', v_a, 'member_b', v_b));
@@ -215,7 +238,7 @@ select pg_temp.patch('public.set_buddy_pair(uuid,uuid,uuid,text,uuid[])'::regpro
   $a$where family_id = p_family and kind = 'buddy' and ended_on is null$a$,
   $b$where space_id = v_space and kind = 'buddy' and ended_on is null$b$, 2);
 
--- 5. Moving or taking out: the pair ends unless the admin keeps it. A kept pair is no longer one family's (family_id null).
+-- 5. Moving or taking out: the pair ends unless the admin keeps it, wherever it is. A kept pair has the family both share, or none.
 drop function public.move_family_member(uuid, uuid, text);
 create function public.move_family_member(p_user uuid, p_to uuid, p_reason text, p_keep_pair boolean default false)
 returns void language plpgsql security definer set search_path = ''
@@ -229,6 +252,7 @@ begin
   if v_space is null then raise exception 'family_not_found' using errcode = 'P0001'; end if;
   perform private.require_admin(v_space);
   perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_to, 0));
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));
   if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason_needed' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.memberships where space_id = v_space and user_id = p_user and status = 'active') then
     raise exception 'not_a_member' using errcode = 'P0001';
@@ -246,22 +270,18 @@ begin
      where space_id = v_space and user_id = p_user and left_on is null and joined_on >= v_tomorrow;
     update public.buddy_family_members set left_on = v_tomorrow
      where space_id = v_space and user_id = p_user and left_on is null;
-    if p_keep_pair then
-      -- SOLO: kept, as a pair across families; support links are the family's and end.
-      update public.buddy_pairs set family_id = null
-       where family_id = v_from and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b);
-      update public.buddy_pairs set ended_on = v_tomorrow
-       where family_id = v_from and kind = 'support' and ended_on is null and p_user in (member_a, member_b);
-    else
-      delete from public.buddy_pairs
-       where family_id = v_from and ended_on is null and started_on >= v_tomorrow and p_user in (member_a, member_b);
-      update public.buddy_pairs set ended_on = v_tomorrow
-       where family_id = v_from and ended_on is null and p_user in (member_a, member_b);
-    end if;
   end if;
+  -- SOLO: support links are a family's and end. The buddy pair, wherever it is (in the old family, across families, or a
+  -- solo member's), ends from tomorrow unless the admin keeps it; a kept one takes the family both now share, or none.
+  delete from public.buddy_pairs
+   where space_id = v_space and ended_on is null and started_on >= v_tomorrow and p_user in (member_a, member_b)
+     and (kind = 'support' or not p_keep_pair);
+  update public.buddy_pairs set ended_on = v_tomorrow
+   where space_id = v_space and ended_on is null and p_user in (member_a, member_b) and (kind = 'support' or not p_keep_pair);
 
   insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
   values (v_space, p_to, p_user, v_tomorrow);
+  if p_keep_pair then perform private.settle_buddy_pair(v_space, p_user); end if;
   -- SOLO: joining a family ends solo.
   update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null;
   perform private.family_audit(v_space, 'family.move_member', p_to,
@@ -282,18 +302,18 @@ begin
   select space_id into v_space from public.buddy_families where id = p_family;
   if v_space is null then raise exception 'family_not_found'; end if;
   perform private.require_admin(v_space);
+  perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));
   update public.buddy_family_members set left_on = v_tomorrow
    where family_id = p_family and user_id = p_user and left_on is null;
   if not found then raise exception 'not_in_family'; end if;
-  if p_keep_pair then
-    update public.buddy_pairs set family_id = null
-     where family_id = p_family and kind = 'buddy' and ended_on is null and p_user in (member_a, member_b);
-    update public.buddy_pairs set ended_on = v_tomorrow
-     where family_id = p_family and kind = 'support' and ended_on is null and p_user in (member_a, member_b);
-  else
-    update public.buddy_pairs set ended_on = v_tomorrow
-     where family_id = p_family and ended_on is null and p_user in (member_a, member_b);
-  end if;
+  -- SOLO: as for a move. Support links end; the buddy pair, wherever it is, ends unless kept; kept, it has no family now.
+  delete from public.buddy_pairs
+   where space_id = v_space and ended_on is null and started_on >= v_tomorrow and p_user in (member_a, member_b)
+     and (kind = 'support' or not p_keep_pair);
+  update public.buddy_pairs set ended_on = v_tomorrow
+   where space_id = v_space and ended_on is null and p_user in (member_a, member_b) and (kind = 'support' or not p_keep_pair);
+  if p_keep_pair then perform private.settle_buddy_pair(v_space, p_user); end if;
   perform private.family_audit(v_space, 'family.remove_member', p_family, jsonb_build_object('user_id', p_user, 'kept_pair', p_keep_pair));
 end;
 $function$;
@@ -310,6 +330,9 @@ select pg_temp.patch('public.reactivate_member(uuid,uuid,uuid)'::regprocedure,
 select pg_temp.patch('public.add_family_member(uuid,uuid)'::regprocedure,
   $a$  perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$a$,
   $b$  update public.memberships set solo_since = null where space_id = v_space and user_id = p_user and solo_since is not null; -- SOLO
+  -- SOLO: Families asks no question here, so a buddy pair is kept, and takes this family if the buddy is in it too.
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));
+  perform private.settle_buddy_pair(v_space, p_user);
   perform private.family_audit(v_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user));$b$);
 
 -- 6. Checking on a buddy outside the family: allowed for the current buddy, same limits, stored without a family.

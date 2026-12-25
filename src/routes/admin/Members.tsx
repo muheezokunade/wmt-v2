@@ -372,8 +372,10 @@ function MemberDetail({
   const [moveTo, setMoveTo] = useState("");
   const [reason, setReason] = useState("");
   const [buddy, setBuddy] = useState("");
-  // SOLO: moving them keeps their buddy pair only if the admin says so.
-  const [keepPair, setKeepPair] = useState(false);
+  // SOLO: moving them keeps their buddy pair only if the admin says so. A solo member chose that buddy, so for them it's ticked
+  // to begin with: losing the buddy is the admin's decision, not an oversight (Reviewer, #830 08:12).
+  const keepAtFirst = Boolean(m.solo && m.buddy_id);
+  const [keepPair, setKeepPair] = useState(keepAtFirst);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -551,7 +553,7 @@ function MemberDetail({
                     await moveFamilyMember(m.user_id, moveTo, reason.trim(), keepPair);
                     setMoveTo("");
                     setReason("");
-                    setKeepPair(false);
+                    setKeepPair(keepAtFirst);
                   },
                   `Moving to ${to ? familyName(to.name) : "the new family"} from tomorrow.`,
                 )
