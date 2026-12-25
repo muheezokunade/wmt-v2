@@ -15,6 +15,7 @@ test('Today: a tick goes through the confirm sheet', async ({ page }, testInfo) 
   await expect(action).toHaveAttribute('aria-checked', 'false');
   await action.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
-  // TODAY-BACK: it stays where it was, ticked.
+  // TODAY-DONE: it folds into the done row, and Show finds it there, ticked.
+  await page.getByRole('button', { name: /^\d+ done/ }).click();
   await expect(action).toHaveAttribute('aria-checked', 'true');
 });

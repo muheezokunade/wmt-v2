@@ -881,9 +881,10 @@ export function Component() {
               )}
               {open && finished.length > 0 && (
                 <div className={s.doneBox}>
-                  <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                  <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} aria-label={`${finished.length} done · ${doneLine}`} onClick={() => setShowDone((v) => !v)}>
                     <span className={s.doneMark} aria-hidden="true"><Tick /></span>
-                    <span className={s.doneText}><b>{finished.length} done</b> · {doneLine}</span>
+                    {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
+                    <span className={s.doneText}><b>{finished.length} done</b></span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
                   {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
