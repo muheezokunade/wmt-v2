@@ -69,19 +69,22 @@ export function ActionCard({
   /** The group's rule (non_negotiable_miss_is_missed_day): missing a MUST misses the day. */
   mustCounts?: boolean;
   /** EXCUSED-ANYTIME: on a sister's own saved action in a locked month, "Skip on excused days" saves at once, from today. */
-  onSaveExcused?: (on: boolean) => Promise<void>;
+  onSaveExcused?: (on: boolean) => Promise<'today' | 'tomorrow' | void>;
   /** In the goal's list: no card of its own (one shape), with what belongs to it (its request link) inside. */
   flat?: boolean;
   extra?: ReactNode;
 }) {
   const [excusedSaid, setExcusedSaid] = useState<string | null>(null);
   const [excusedBusy, setExcusedBusy] = useState(false);
+  // Once today has closed, a change counts from tomorrow, and the line under the switch says so.
+  const [excusedFrom, setExcusedFrom] = useState<'today' | 'tomorrow'>('today');
   async function saveExcused(on: boolean) {
     if (!onSaveExcused) return;
     setExcusedBusy(true);
     try {
-      await onSaveExcused(on);
-      setExcusedSaid(on ? 'Saved. From today, your excused days set it aside.' : 'Saved. From today, it counts on your excused days too.');
+      const from = (await onSaveExcused(on)) === 'tomorrow' ? 'tomorrow' : 'today';
+      setExcusedFrom(from);
+      setExcusedSaid(on ? `Saved. From ${from}, your excused days set it aside.` : `Saved. From ${from}, it counts on your excused days too.`);
     } catch {
       setExcusedSaid("That didn't save. Try again.");
     }
@@ -147,7 +150,7 @@ export function ActionCard({
         {howMuch}
         {sister && onSaveExcused && (
           <div className={s.field}>
-            <Toggle title="Skip on excused days" subline="From today. Days before stay as they are."
+            <Toggle title="Skip on excused days" subline={excusedFrom === 'tomorrow' ? 'From tomorrow: today has closed.' : 'From today. Days before stay as they are.'}
               checked={Boolean(action.excused)} disabled={excusedBusy} help={EXCUSED_HELP} helpBeside
               onChange={(excused) => { onChange({ excused }); void saveExcused(excused); }} />
             {excusedSaid && <p className={s.note} role="status">{excusedSaid}</p>}

@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(24);
+select plan(30);
 
 -- Her Lagos clock: Thursday 24 December 2026, mid-morning, inside her excused days (20 to 27 December).
 select set_config('wmt.test_now', '2026-12-24 10:00+01', true);
@@ -21,13 +21,15 @@ select '97e00000-0000-4000-8000-0000000000a1', id, '2026-11-20 08:00+00' from au
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
   ('97e00000-0000-4000-8000-0000000000b1', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '2026-12-01', 'faith', 'Hers', 30, 'days'),
   ('97e00000-0000-4000-8000-0000000000b2', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e2', '2026-12-01', 'faith', 'His', 30, 'days'),
-  ('97e00000-0000-4000-8000-0000000000b3', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e3', '2026-12-01', 'faith', 'Another sister''s', 30, 'days');
+  ('97e00000-0000-4000-8000-0000000000b3', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e3', '2026-12-01', 'faith', 'Another sister''s', 30, 'days'),
+  ('97e00000-0000-4000-8000-0000000000b4', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '2027-01-01', 'faith', 'Hers, January', 30, 'days');
 -- c1: hers, not marked. c2: hers, marked by the month. c3: his. c4: another sister's.
 insert into public.tasks (id, series_id, space_id, owner_id, goal_id, title, schedule, anchor, excused, effective_from) values
   ('97e00000-0000-4000-8000-0000000000c1', '97e00000-0000-4000-8000-0000000000d1', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '97e00000-0000-4000-8000-0000000000b1', 'Read from the Mushaf', 'daily', 'after_fajr', false, '2026-12-01'),
   ('97e00000-0000-4000-8000-0000000000c2', '97e00000-0000-4000-8000-0000000000d2', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '97e00000-0000-4000-8000-0000000000b1', 'Duha', 'daily', 'any_time', true, '2026-12-01'),
   ('97e00000-0000-4000-8000-0000000000c3', '97e00000-0000-4000-8000-0000000000d3', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e2', '97e00000-0000-4000-8000-0000000000b2', 'Walk', 'daily', 'any_time', false, '2026-12-01'),
-  ('97e00000-0000-4000-8000-0000000000c4', '97e00000-0000-4000-8000-0000000000d4', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e3', '97e00000-0000-4000-8000-0000000000b3', 'Hers too', 'daily', 'any_time', false, '2026-12-01');
+  ('97e00000-0000-4000-8000-0000000000c4', '97e00000-0000-4000-8000-0000000000d4', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e3', '97e00000-0000-4000-8000-0000000000b3', 'Hers too', 'daily', 'any_time', false, '2026-12-01'),
+  ('97e00000-0000-4000-8000-0000000000c5', '97e00000-0000-4000-8000-0000000000d5', '97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '97e00000-0000-4000-8000-0000000000b1', 'Salat al-Duha', 'daily', 'any_time', false, '2026-12-01');
 insert into public.excused_periods (user_id, starts_on, ends_on) values ('97e00000-0000-4000-8000-0000000000e1', '2026-12-20', '2026-12-28');
 
 create function pg_temp.act(p_user text) returns void language plpgsql as $$
@@ -44,6 +46,8 @@ create function pg_temp.switches(p_series text) returns text language sql as $$
 $$;
 create temp table got (id uuid);
 grant all on got to authenticated;
+create temp table exported (x jsonb);
+grant all on exported to authenticated;
 
 -- A tick she made earlier today, before switching.
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
@@ -51,7 +55,7 @@ values ('97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000
 
 -- 1. On, from today.
 select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
-select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c1', true), true, 'EXC-ANY-1: she switches it on herself, with no admin');
+select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c1', true), '2026-12-24'::date, 'EXC-ANY-1: she switches it on herself, with no admin, from today');
 reset role;
 select is(pg_temp.switches('97e00000-0000-4000-8000-0000000000d1'), 'on:2026-12-24-', 'EXC-ANY-2: one row, from her today, open');
 select is(pg_temp.aside('97e00000-0000-4000-8000-0000000000c1', '2026-12-24'), 'excused', 'EXC-ANY-3: today it is set aside');
@@ -69,7 +73,7 @@ select ok(exists (select 1 from got where id = '97e00000-0000-4000-8000-00000000
 
 -- 2. Off again the same day: the day's row goes, and the tick counts again.
 select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
-select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c1', false), false, 'EXC-ANY-9: and off again');
+select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c1', false), '2026-12-24'::date, 'EXC-ANY-9: and off again');
 reset role;
 select is(pg_temp.switches('97e00000-0000-4000-8000-0000000000d1'), 'none', 'EXC-ANY-10: a row that started today goes');
 select ok(exists (select 1 from private.tasks_on('97e00000-0000-4000-8000-0000000000a1', '97e00000-0000-4000-8000-0000000000e1', '2026-12-24') where id = '97e00000-0000-4000-8000-0000000000c1'),
@@ -109,6 +113,25 @@ update public.tasks set excused = false where id = '97e00000-0000-4000-8000-0000
 select is(pg_temp.switches('97e00000-0000-4000-8000-0000000000d1'), 'on:2026-12-24-2026-12-25', 'EXC-ANY-18: the window''s mark closes the switch from today');
 select is(pg_temp.aside('97e00000-0000-4000-8000-0000000000c1', '2026-12-24'), 'excused', 'EXC-ANY-19: and leaves the days before as they were');
 
+-- 5b. On, then next month's copy is made in the window without her touching the mark: on in the copy, and only there.
+select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
+select public.set_action_excused('97e00000-0000-4000-8000-0000000000c5', true);
+reset role;
+insert into public.tasks select (private.task_copy(t, '97e00000-0000-4000-8000-0000000000b4', '2027-01-01')).* from public.tasks t
+ where t.id = '97e00000-0000-4000-8000-0000000000c5';
+select is((select excused from public.tasks where series_id = '97e00000-0000-4000-8000-0000000000d5' and effective_from = '2027-01-01'), true,
+  'EXC-ANY-25: next month''s copy, made without touching the mark, has it on');
+select is(pg_temp.switches('97e00000-0000-4000-8000-0000000000d5'), 'on:2026-12-26-2026-12-31', 'EXC-ANY-26: and the switch stops where the copy starts, so it is said once');
+
+-- 5c. After the 11pm lock her date is still the 26th, but the day has closed: the switch starts tomorrow, and the old row
+--     ends today, as the close saw it.
+select set_config('wmt.test_now', '2026-12-26 23:20+01', true);
+select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
+select is(public.set_action_excused('97e00000-0000-4000-8000-0000000000c2', true), '2026-12-27'::date, 'EXC-ANY-27: after the lock it counts from tomorrow');
+reset role;
+select is(coalesce(pg_temp.aside('97e00000-0000-4000-8000-0000000000c2', '2026-12-26'), '-') || ',' || pg_temp.aside('97e00000-0000-4000-8000-0000000000c2', '2026-12-27'),
+  '-,excused', 'EXC-ANY-28: the closed 26th stays as it was counted (off); the 27th is set aside');
+
 -- 6. Only a sister, only her own, only signed in.
 select pg_temp.act('97e00000-0000-4000-8000-0000000000e2');
 select throws_ok($$ select public.set_action_excused('97e00000-0000-4000-8000-0000000000c3', true) $$, '22023', 'excused_not_sister', 'EXC-ANY-20: a brother can''t');
@@ -121,6 +144,15 @@ reset role;
 select ok(not has_table_privilege('authenticated', 'private.excused_switches', 'select'), 'EXC-ANY-22: members can''t read the switches');
 select ok(not has_function_privilege('authenticated', 'private.excused_mark(uuid, boolean, date)', 'execute'), 'EXC-ANY-23: or ask for a mark');
 select ok(not has_function_privilege('anon', 'public.set_action_excused(uuid, boolean)', 'execute'), 'EXC-ANY-24: someone signed out can''t switch');
+
+-- 8. Hers to download, and gone with her account.
+select pg_temp.act('97e00000-0000-4000-8000-0000000000e1');
+insert into exported select public.export_my_data();
+reset role;
+select ok(jsonb_array_length((select x -> 'excused_switches' from exported)) > 0, 'EXC-ANY-29: her switches are in "Download my data"');
+delete from auth.users where id = '97e00000-0000-4000-8000-0000000000e1';
+select is((select count(*)::int from private.excused_switches where user_id = '97e00000-0000-4000-8000-0000000000e1'), 0,
+  'EXC-ANY-30: deleting her account deletes them');
 
 select * from finish();
 rollback;

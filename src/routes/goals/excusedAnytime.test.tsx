@@ -21,6 +21,14 @@ describe('EXCUSED-ANYTIME', () => {
     expect(screen.getByRole('button', { name: /About Skip on excused days/ })).toBeTruthy();
   });
 
+  it('once today has closed, it says from tomorrow', async () => {
+    render(<ActionCard action={ACTION} locked sister onChange={() => undefined} onDone={() => undefined}
+      onSaveExcused={vi.fn().mockResolvedValue('tomorrow')} />);
+    fireEvent.click(screen.getByRole('switch', { name: /^Skip on excused days/ }));
+    expect(await screen.findByText('Saved. From tomorrow, your excused days set it aside.')).toBeTruthy();
+    expect(screen.getByText('From tomorrow: today has closed.')).toBeTruthy();
+  });
+
   it('says when it didn\'t save', async () => {
     render(<ActionCard action={{ ...ACTION, excused: true }} locked sister onChange={() => undefined} onDone={() => undefined}
       onSaveExcused={vi.fn().mockRejectedValue(new Error('network'))} />);

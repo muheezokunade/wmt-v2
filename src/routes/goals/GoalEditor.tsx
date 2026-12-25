@@ -560,9 +560,10 @@ export function Component() {
                 } : undefined}
                 onSaveExcused={draft.id && action.id && sister ? async (on) => {
                   // EXCUSED-ANYTIME: from today, never backwards; nobody else can tell.
-                  await setActionExcused(action.id!, on);
+                  const from = await setActionExcused(action.id!, on);
                   saved(action.id!, { excused: on });
                   void queryClient.invalidateQueries({ queryKey: ['my-day'] });
+                  return from;
                 } : undefined}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
