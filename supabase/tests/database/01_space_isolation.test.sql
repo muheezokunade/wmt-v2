@@ -380,6 +380,7 @@ end $$;
 grant execute on all functions in schema tests to authenticated, anon;
 
 -- a1, owner of Space A ---------------------------------------------------------------
+update public.platform_flags set enabled = true where key = 'owner_settings';
 select tests.act_as('00000000-0000-0000-0000-0000000000a1');
 
 select is_empty(
@@ -416,13 +417,13 @@ select throws_ok(
   $$ update public.space_settings set lock_time = '20:00'
       where space_id = '0000000b-0000-0000-0000-000000000000' $$,
   '42501', null, 'A owner cannot change Space B settings');
-select is_empty(
+select throws_ok(
   $$ update public.memberships set status = 'removed'
-      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
+      where space_id = '0000000b-0000-0000-0000-000000000000' $$, '42501', null,
   'A owner cannot change Space B memberships');
-select is_empty(
+select throws_ok(
   $$ update public.invites set revoked_at = now()
-      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
+      where space_id = '0000000b-0000-0000-0000-000000000000' $$, '42501', null,
   'A owner cannot revoke Space B invites');
 select is_empty(
   $$ update public.profiles set first_name = 'Hacked'
@@ -466,7 +467,7 @@ select ok(
                  and action = 'space_settings.update'),
   'AUD2-07: so no settings change was made or logged');
 select lives_ok(
-  $$ insert into public.invites (space_id) values ('0000000a-0000-0000-0000-000000000000') $$,
+  $$ select public.make_space_invite('0000000a-0000-0000-0000-000000000000', 10, 7) $$,
   'A owner can create a Space A invite');
 
 -- b1, owner of Space B: the same isolation the other way round -----------------------
@@ -528,9 +529,9 @@ select throws_ok(
       where user_id = '00000000-0000-0000-0000-0000000000a2'
         and space_id = '0000000a-0000-0000-0000-000000000000' $$,
   '42501', null, 'an admin cannot make anyone owner');
-select is_empty(
+select throws_ok(
   $$ update public.memberships set status = 'removed'
-      where user_id = '00000000-0000-0000-0000-0000000000a1' returning 1 $$,
+      where user_id = '00000000-0000-0000-0000-0000000000a1' $$, '42501', null,
   'an admin cannot change the owner''s membership');
 select throws_ok(
   $$ update public.space_settings set lock_time = '21:00'
