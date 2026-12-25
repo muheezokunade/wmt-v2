@@ -61,13 +61,13 @@ test('sheets open and close, again and again, without losing a tap', async ({ pa
 });
 
 test('thirteen actions ticked one after another, fast: every tap counts', async ({ page }) => {
-  await page.goto('/dev/today?moved');
+  await page.goto('/dev/today?moved&at=12:00'); // a fixed time, so the day isn't closed when the run is late at night
   const undone = page.getByRole('checkbox', { checked: false });
   const done = page.getByRole('checkbox', { checked: true });
-  await page.getByRole('button', { name: /^2 done/ }).click();
-  await expect(done).toHaveCount(2);
+  await expect(done).toHaveCount(2); // TODAY-BACK: done actions stay in the list
   for (let i = 0; i < 2; i += 1) {
     await done.first().click();
+    await page.waitForTimeout(PERSON); // TODAY-BACK: a row can sit just where the sheet's button comes up (lib/secondTap.ts)
     await page.getByRole('button', { name: 'Yes, uncheck it' }).click();
     await expect(undone).toHaveCount(12 + i);
   }

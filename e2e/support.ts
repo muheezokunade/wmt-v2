@@ -21,20 +21,28 @@ export async function signIn(page: Page, sessionFile: string = SESSION_FILE): Pr
   );
 }
 
-const doneLine = (page: Page) => page.getByRole('button', { name: /^\d+ done\b/ });
-/** Today folds ticked actions into one line, "1 done · Asr". Opens it, so a ticked action can be found. */
+/**
+ * The tick sheet's answer, tapped as a person would. On the old Today an action can sit just where the sheet's button comes
+ * up, and lib/secondTap.ts ignores a second tap on the same spot within 400 ms.
+ */
+export async function answerSheet(page: Page, name: string): Promise<void> {
+  const button = page.getByRole('dialog').getByRole('button', { name });
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(450);
+  await button.click();
+}
+
+/** TODAY-BACK: a ticked action stays in its place in the list, so there's nothing to open. Kept for the tests that call it. */
 export async function showDone(page: Page): Promise<void> {
-  await expect(doneLine(page)).toBeVisible();
-  if ((await doneLine(page).getAttribute('aria-expanded')) !== 'true') await doneLine(page).click();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 }
 
 /** Waits for Today, brings `action` into view if it's already ticked, and says whether it can be ticked now (not after 11pm Lagos). */
 export async function canTick(page: Page, action: Locator): Promise<boolean> {
   const closed = page.getByRole('region', { name: 'How today closed' });
-  await expect(action.or(doneLine(page)).or(closed).first()).toBeVisible();
+  await expect(action.or(closed).first()).toBeVisible();
   if (await closed.isVisible()) return false;
-  if (!(await action.isVisible())) await showDone(page);
-  return !(await action.isDisabled());
+  return (await action.getAttribute('aria-disabled')) !== 'true' && !(await action.isDisabled());
 }
 
 /**

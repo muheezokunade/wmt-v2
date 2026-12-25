@@ -293,7 +293,8 @@ AGREED.push(
     pages: [
       // The family sentence (c8-family-words): settings and welcome step 5.
       ...[390, 820, 1440].flatMap((width) => ['settings', 'welcome-5'].map((page) => `${width} member-${page}`)),
-      // "See what happened" on Today and on a missed day's item (650000, 660000).
+      // "See what happened" on Today and on a missed day's item (650000, 660000), and TODAY-BACK: Today as before #789 (Muheez's
+      // choice), pictures on #830.
       ...[390, 820, 1440].flatMap((width) => ['today', 'missed-note'].map((page) => `${width} member-${page}`)),
       // Big numbers: the line under the number on New goal (690000).
       ...[390, 820, 1440].map((width) => `${width} member-goals-new`),
@@ -302,15 +303,19 @@ AGREED.push(
       ...[390, 820, 1440].flatMap((width) => ['welcome-4', 'welcome-6'].map((page) => `${width} member-${page}`)),
       // The 10-minute recorder keeps room for the waveform.
       '1440 member-community-new',
+      // c4-no-membership: "There's no active WMT membership with …", and only "Use a different account" after a refusal that won't
+      // change (Muheez's yes, #830 06:12). The sign-in page differs only for someone sent on from an old address (c4-moved-here).
+      'auth-no-space',
     ], // check.mjs
     states: [
       // "See what happened" on the missed day's item, and New goal's failure words.
       'offline and errors: bail-out refused', 'offline and errors: goal not saved',
       // The 10-minute recorder (TEN-MINUTES: room for Stop, a smaller timer, "Send opens at 2:00. Recording stops at 10:00."; Claude 4,
-      // #830 02:07), and the donation proof on the item page with "See what happened".
-      'voice: recording', 'voice: recorded, ready to send', 'voice: playing it back', 'voice: uploading', 'voice: upload failed',
-      'voice: microphone blocked', 'photo: donation proof chosen',
-      // On a laptop, New post's bar keeps room for the recorder, so the photo states on New post and in a post move with it.
+      // #830 02:07), and the donation proof on the item page with "See what happened". The other four voice states are the same
+      // as main again since c4-record-always (Reviewer, #830 03:26).
+      'voice: recording', 'voice: microphone blocked', 'photo: donation proof chosen',
+      // c5-tab-bar-laptop: on a laptop the bar above the tab bar stays at the bottom. The sample pages draw the phone's tab bar at
+      // every width, and on main the comment bar measured it and stood 49 px up; members' laptop menu is on the left (#830 03:06).
       ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs

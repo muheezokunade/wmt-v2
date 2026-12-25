@@ -72,7 +72,7 @@ function sample(): MyDay {
   // 23:00 in Lagos (22:00 UTC) today, unless ?lock=<minutes> or ?locked.
   const lockAt = params.has('locked') ? now - 5 * 60_000 : params.has('lock') ? now + Number(params.get('lock')) * 60_000 : Date.parse(`${day}T22:00:00Z`);
   const task = (id: string, title: string, anchor: MyDay['tasks'][number]['anchor'], at: string | null, done: boolean, must = false) => ({
-    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done,
+    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done: done || params.has('alldone'), // ?alldone: every action done
   });
   return {
     day,
@@ -86,7 +86,7 @@ function sample(): MyDay {
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
         id: `salah-${k}`,
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
-        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2 || params.has('alldone'), builtin: k,
       })),
       // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
       ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),

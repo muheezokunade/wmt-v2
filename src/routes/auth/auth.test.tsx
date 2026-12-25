@@ -198,10 +198,10 @@ describe('the app gate (F-06)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
   });
 
-  it('asks someone signed in without a Space for an invite link', async () => {
+  it('tells someone signed in without a Space which email has no membership (NO-MEMBERSHIP)', async () => {
     renderApp('/today', { spaces: [] });
     expect(await screen.findByRole('heading', { name: "You're signed in" })).toBeTruthy();
-    expect(screen.getByText(`Signed in as ${TEST_USER.email}`)).toBeTruthy();
+    expect(screen.getByText(TEST_USER.email!).closest('p')?.textContent).toBe(`There’s no active WMT membership with ${TEST_USER.email}.`);
   });
 
   it('lets a member sign out from You', async () => {
@@ -248,6 +248,42 @@ describe('SIGN-IN (UX audit, 22 Dec)', () => {
     renderApp('/signin', { auth: signedOut });
     expect(await screen.findByText(/^Welcome back\./)).toBeTruthy();
     expect(spaces.inviteStatus).not.toHaveBeenCalled();
+  });
+
+  describe('MOVED-HERE: sent on from an old address on the main address', () => {
+    const MOVED = /^WMT has moved here\. Use the same email as before\. There’s no password now: use Google, or get your 8.digit code by email\.$/;
+    afterEach(() => window.sessionStorage.clear());
+
+    it('sign-in says WMT has moved, the same email, and no password', async () => {
+      window.sessionStorage.setItem('wmt.moved_here', '1');
+      renderApp('/signin', { auth: signedOut });
+      expect(await screen.findByText(MOVED)).toBeTruthy();
+      expect(screen.queryByText(/^Welcome back\./)).toBeNull();
+    });
+
+    it('opened by herself, sign-in is as it is', async () => {
+      renderApp('/signin', { auth: signedOut });
+      expect(await screen.findByText(/^Welcome back\./)).toBeTruthy();
+      expect(screen.queryByText(MOVED)).toBeNull();
+    });
+
+    it('still says it after a wrong email, back from the code screen', async () => {
+      const user = userEvent.setup();
+      window.sessionStorage.setItem('wmt.moved_here', '1');
+      renderApp('/signin', { auth: signedOut });
+      await screen.findByText(MOVED);
+      await user.type(screen.getByLabelText('Email'), 'amina@exmaple.test');
+      await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+      await user.click(await screen.findByRole('link', { name: 'Use a different email' }));
+      expect(await screen.findByText(MOVED)).toBeTruthy();
+    });
+
+    it('Join says nothing about it', async () => {
+      window.sessionStorage.setItem('wmt.moved_here', '1');
+      renderApp('/join/2027', { auth: signedOut });
+      expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+      expect(screen.queryByText(/WMT has moved here/)).toBeNull();
+    });
   });
 
   it('a mistyped email can be corrected from the code screen', async () => {
