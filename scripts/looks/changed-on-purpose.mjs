@@ -314,6 +314,9 @@ AGREED.push(
       // #830 02:07), and the donation proof on the item page with "See what happened". The other four voice states are the same
       // as main again since c4-record-always (Reviewer, #830 03:26).
       'voice: recording', 'voice: microphone blocked', 'photo: donation proof chosen',
+      // TODAY-BACK: Today as before #789 (Muheez's choice), pictures on #830. With long text it is taller than main's (2111 against
+      // 1285 at 390), the whole page there (Reviewer, #830 07:43).
+      'long text: Today',
       // c5-tab-bar-laptop: on a laptop the bar above the tab bar stays at the bottom. The sample pages draw the phone's tab bar at
       // every width, and on main the comment bar measured it and stood 49 px up; members' laptop menu is on the left (#830 03:06).
       ...['1 in a post', '2 in a post', '4 in a post', 'a file that isn’t a photo', 'four photos, before posting', 'one photo, before posting',
