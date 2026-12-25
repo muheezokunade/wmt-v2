@@ -47,7 +47,11 @@ begin
    where not (m.status = 'left'
               and exists (select 1 from migration.id_map x where x.old_table = 'users' and x.old_id = p.id::text and x.new_id = a.id)
               and not exists (select 1 from public.covenant_acceptances c where c.user_id = a.id)
-              and not exists (select 1 from public.subscriptions c where c.user_id = a.id)
+              -- A month paid in the old app gave them a membership in that move: allowed while nothing of theirs is on it.
+              and not exists (select 1 from public.subscriptions c where c.user_id = a.id
+                               and (c.status <> 'active' or c.payment_method_id is not null or c.trial_ends_at is not null))
+              and not exists (select 1 from public.payments c where c.user_id = a.id and c.reference not like 'legacy-%')
+              and not exists (select 1 from public.payment_methods c where c.user_id = a.id)
               and not exists (select 1 from public.pauses c where c.user_id = a.id)
               and migration.v2_from(a.id) is null
               and not exists (select 1 from public.goals g where g.owner_id = a.id
@@ -191,6 +195,8 @@ insert into private.rules_first (space_id, user_id, since) select space_id, uid,
 on conflict (space_id, user_id) do update set since = excluded.since, first_day = null;
 insert into public.pauses (space_id, user_id, start_day, end_day)
 select space_id, uid, current_setting('returning.cutover')::date, current_setting('returning.first_day')::date - 1 from returning_new;
+-- The month they had paid in the old app stays in their payments; its membership makes way for the one from the first day.
+delete from public.subscriptions x using returning_new n where x.user_id = n.uid and x.space_id = n.space_id;
 -- After the pause, which would move the due date on by its own days. No card, so nothing can be charged; paying early adds the
 -- month after. A membership also means no free trial starts with their first tick.
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
