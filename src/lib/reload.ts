@@ -54,13 +54,13 @@ export async function askServer(ms = ASK_FOR_MS): Promise<Answer> {
 }
 
 /** Opens a page of the app afresh (this one, unless another is given), if there is something to open it from. Says whether it did.
- *  `fresh` (SAFARI-IMPORT): a stored file is broken, so first drop the service worker and its stored copies, and only when WMT
- *  answers: with no line, she'd lose the offline app and get nothing back. Only ever on her tap, never by itself (#690). */
+ *  `fresh` (SAFARI-IMPORT): a stored file is broken, so first mend the stored copies (mendStoredCopies), and only when WMT
+ *  answers: with no line, there is nothing to mend them from. Only ever on her tap, never by itself (#690). */
 export async function openAfresh(path?: string, open: (path?: string) => void = (to) => (to ? window.location.assign(to) : window.location.reload()),
-  fresh = false, drop: () => Promise<void> = dropStoredCopies): Promise<boolean> {
+  fresh = false, mend: () => Promise<void> = () => mendStoredCopies()): Promise<boolean> {
   if (fresh) {
     if ((await askServer()) === 'none') return false;
-    await drop();
+    await mend();
     open(path);
     return true;
   }
@@ -70,13 +70,48 @@ export async function openAfresh(path?: string, open: (path?: string) => void = 
   return true;
 }
 
-/** The service worker and every copy it stored. The next page comes from WMT itself; a new worker installs as on a first visit.
- *  Kept recordings and the offline queue live in IndexedDB and localStorage, not here, so they stay. */
-export async function dropStoredCopies(): Promise<void> {
-  const give = <T>(work: Promise<T>) => Promise.race([work.catch(() => undefined), new Promise((done) => window.setTimeout(done, 4000))]);
-  await give((async () => {
-    const registrations = await navigator.serviceWorker?.getRegistrations?.() ?? [];
-    await Promise.all(registrations.map((r) => r.unregister()));
-  })());
-  if (typeof caches !== 'undefined') await give((async () => { await Promise.all((await caches.keys()).map((name) => caches.delete(name))); })());
+/** A copy worth keeping: answered, not a page in its place, and not empty. */
+export async function goodCopy(response: Response): Promise<boolean> {
+  if (!response.ok || (response.headers.get('content-type') ?? '').includes('text/html')) return false;
+  try { return (await response.clone().arrayBuffer()).byteLength > 0; } catch { return false; }
+}
+
+/**
+ * SAFARI-IMPORT (Reviewer, #830 26 Dec): mends the service worker's stored copies of the app's files, keeping the worker (and with
+ * it the phone's push subscription, which nothing would make again). Every stored /assets/ copy is deleted. Then the files this
+ * page asked for are fetched again with `cache: 'reload'`, past the browser's own year-long cache (an empty answer kept there could
+ * be how the bad copy got in), and the deleted copy lets the request past the worker. An answer is stored only if goodCopy says so.
+ * Within `ms`; whatever is left stays deleted and comes from the network when it's next asked for.
+ */
+export async function mendStoredCopies(ms = 8000, asked: () => string[] = pageFiles, store: CacheStorage | undefined = typeof caches === 'undefined' ? undefined : caches): Promise<void> {
+  if (!store) return;
+  const until = Date.now() + ms;
+  const homes = new Map<string, Cache>();
+  for (const name of await store.keys()) {
+    const cache = await store.open(name);
+    for (const request of await cache.keys()) {
+      if (!new URL(request.url).pathname.startsWith('/assets/')) continue;
+      homes.set(request.url, cache);
+      await cache.delete(request);
+    }
+  }
+  for (const url of asked()) {
+    const cache = homes.get(url);
+    if (!cache || Date.now() > until) continue;
+    const late = new AbortController();
+    const timer = window.setTimeout(() => late.abort(), Math.max(0, until - Date.now()));
+    try {
+      const answer = await fetch(url, { cache: 'reload', signal: late.signal });
+      if (await goodCopy(answer)) await cache.put(url, answer);
+    } catch { /* Left deleted: it comes from the network next time. */ } finally {
+      window.clearTimeout(timer);
+    }
+  }
+}
+
+/** The app's own files this page asked for, in the order it asked. */
+function pageFiles(): string[] {
+  const urls = (performance.getEntriesByType?.('resource') ?? []).map((entry) => entry.name)
+    .filter((name) => { try { const url = new URL(name); return url.origin === location.origin && url.pathname.startsWith('/assets/'); } catch { return false; } });
+  return [...new Set(urls)];
 }

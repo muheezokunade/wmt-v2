@@ -138,19 +138,35 @@
           };
           if (kind === 'update' && wait() < Infinity) again = setTimeout(later, Math.max(wait() + 1000, 10000));
         };
-        // SAFARI-IMPORT: a stored file is broken (lib/newVersion.ts isBrokenCopy). The worker would hand back the same copy, so
-        // her tap drops it and its stored copies first, and only when WMT itself answered (lib/reload.ts dropStoredCopies).
-        const dropCopies = () => Promise.race([Promise.all([
-          navigator.serviceWorker?.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))),
-          typeof caches === 'undefined' ? null : caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n)))),
-        ]).catch(() => {}), new Promise((done) => setTimeout(done, 4000))]);
+        // SAFARI-IMPORT: a stored file is broken (lib/newVersion.ts isBrokenCopy). The worker would hand back the same copy, so her
+        // tap mends its stored copies first, keeping the worker (and the push subscription), and only when WMT itself answered:
+        // every stored /assets/ copy goes, and the page's own files come again past the browser's cache, stored only when good
+        // (lib/reload.ts mendStoredCopies, the same steps).
+        const mendCopies = () => Promise.race([(async () => {
+          if (typeof caches === 'undefined') return;
+          const homes = new Map();
+          for (const name of await caches.keys()) {
+            const cache = await caches.open(name);
+            for (const request of await cache.keys()) {
+              if (!new URL(request.url).pathname.startsWith('/assets/')) continue;
+              homes.set(request.url, cache);
+              await cache.delete(request);
+            }
+          }
+          const asked = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => homes.has(n));
+          for (const url of new Set(asked)) {
+            const answer = await fetch(url, { cache: 'reload' }).catch(() => null);
+            if (answer && answer.ok && !(answer.headers.get('content-type') || '').includes('text/html')
+              && (await answer.clone().arrayBuffer()).byteLength > 0) await homes.get(url).put(url, answer);
+          }
+        })().catch(() => {}), new Promise((done) => setTimeout(done, 8000))]);
         // Her own tap: a reload whenever the last one was, as long as WMT answers. Otherwise this stays, and says so.
         const tryAgain = async (button) => {
           button.disabled = true;
           button.textContent = 'Trying…';
           await ask();
           if (up) return;
-          if (broken && answer !== 'none') { await dropCopies(); location.reload(); return; }
+          if (broken && answer !== 'none') { await mendCopies(); location.reload(); return; }
           if (!broken && answered()) { location.reload(); return; }
           button.textContent = 'Try again';
           button.disabled = false;
