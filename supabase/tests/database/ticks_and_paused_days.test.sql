@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(71);
+select plan(72);
 
 create function pg_temp.s() returns uuid language sql immutable as $$ select '52530000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('52530000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -100,7 +100,10 @@ select pg_temp.at('2027-04-02 08:00+00'); select pg_temp.pay(5, '{reflection_not
 do $$ begin perform pg_temp.tick(5, '2027-04-02'); end $$; select pg_temp.close(5, '2027-04-02');
 select pg_temp.at('2027-04-03 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-03'); end $$; select pg_temp.close(5, '2027-04-03');
 select pg_temp.at('2027-04-04 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-04'); end $$;
-select is(pg_temp.close(5, '2027-04-04') || ' / ' || pg_temp.asked(5), 'missed (paused) / 1: buddy donation reflection', 'good days between don''t matter: the donation is for the 1st, so the 4th adds nothing');
+-- DONATION-DAY (900000): the donation's last day counts by its ticks; ticking pauses from the next day.
+select is(pg_temp.close(5, '2027-04-04') || ' / ' || pg_temp.asked(5), 'perfect / 1: buddy donation reflection', 'the donation''s last day, ticked, stays good, and asks for nothing more');
+select pg_temp.at('2027-04-05 08:00+00'); do $$ begin perform pg_temp.tick(5, '2027-04-05'); end $$;
+select is(pg_temp.close(5, '2027-04-05') || ' / ' || pg_temp.asked(5), 'missed (paused) / 1: buddy donation reflection', 'the day after is the first paused one: the donation is for the 1st, so it adds nothing');
 
 -- The buddy never sent their voice note. That stops the buddy's ticking, and they had missed nothing.
 select pg_temp.at('2027-04-02 08:00+00');
