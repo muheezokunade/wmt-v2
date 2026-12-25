@@ -1,0 +1,104 @@
+name: Saturday rehearsal (local)
+# SATURDAY (Reviewer, #830 25 Dec, 03:12): sign-ups open on Saturday morning, rehearsed on a Supabase that lives only in
+# this runner. The local stack (every migration, then supabase/seed.sql) with sign-ups open, the registration Worker run
+# locally with production's limit, and the app built against both.
+#   1. A new member the whole way, in Chromium and WebKit at 390 and 360: straight through by email, and closing the app
+#      halfway and coming back (rehearsal/saturday.spec.ts).
+#   2. The busy hour: 120 made-up people over 20 real minutes (rehearsal/busy-hour.mjs).
+# Made-up addresses on example.test, documentation-range network addresses. No secret, no staging or production.
+on:
+  push:
+    branches: ['c5-saturday-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: saturday-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PREVIEW_URL: http://127.0.0.1:8788
+  REGISTRATION_URL: http://127.0.0.1:8790
+  EMAIL_PER_HOUR: '250'
+jobs:
+  morning:
+    name: Saturday morning
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Production's email allowance after Friday (250 an hour), for this run only
+        run: |
+          sed -i -E 's/^email_sent = [0-9]+/email_sent = '"$EMAIL_PER_HOUR"'/' supabase/config.toml
+          grep -n '^email_sent' supabase/config.toml
+      - name: Start local Supabase and install the browsers
+        run: |
+          npx playwright install --with-deps chromium webkit &
+          browsers=$!
+          timeout 8m supabase start -x studio,imgproxy,vector,logflare,supavisor
+          wait "$browsers"
+          status=$(supabase status -o json)
+          pick() { echo "$status" | jq -r "$1 // empty"; }
+          {
+            echo "SUPABASE_URL=$(pick '.API_URL')"
+            echo "ANON_KEY=$(pick '.ANON_KEY')"
+            echo "SERVICE_KEY=$(pick '.SERVICE_ROLE_KEY')"
+            echo "DB_URL=$(pick '.DB_URL')"
+            echo "MAIL_URL=$(pick '.INBUCKET_URL // .MAILPIT_URL // "http://127.0.0.1:54324"')"
+          } >> "$GITHUB_ENV"
+      - name: Open sign-ups for 2027 (what the owner's switch does on Saturday)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select private.put_season_open('2027', true, null);"
+          test "$(psql "$DB_URL" -qAt -c "select public.season_open('2027');")" = t
+          echo "Sign-ups for 2027 are open on the local database."
+      - name: The registration Worker, locally, with production's limit
+        run: |
+          nohup npx --yes wrangler@4 dev --config workers/registration/wrangler.toml --env production \
+            --ip 127.0.0.1 --port 8790 \
+            --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_SERVICE_KEY:$SERVICE_KEY" \
+            --var "ALLOWED_ORIGINS:$PREVIEW_URL" > registration.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$REGISTRATION_URL/v1/health"; then echo; echo "Registration Worker on :8790"; exit 0; fi
+            sleep 2
+          done
+          tail -30 registration.log; echo "::error::The registration Worker didn't come up"; exit 1
+      - name: Build the app against them, and serve it like the Pages preview
+        run: |
+          VITE_SUPABASE_URL="$SUPABASE_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" VITE_WMT_BUILD=staging \
+            VITE_WEBSITE_REGISTRATION_URL="$REGISTRATION_URL" VITE_LOOKS=true npm run build
+          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > pages.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$PREVIEW_URL/"; then echo "Serving on $PREVIEW_URL"; exit 0; fi
+            sleep 2
+          done
+          tail -30 pages.log; echo "::error::The build didn't come up"; exit 1
+      - name: A new member, the whole way (Chromium and WebKit, 390 and 360)
+        id: walk
+        continue-on-error: true
+        run: npx playwright test --config rehearsal/playwright.config.ts
+      - name: The busy hour (120 people over 20 minutes)
+        id: busy
+        continue-on-error: true
+        run: node rehearsal/busy-hour.mjs
+      - name: The registration Worker's own log (status lines only)
+        if: always()
+        run: grep -E '\[wrangler:info\] (POST|GET|OPTIONS)' registration.log | awk '{print $3, $4, $5, $6}' | sort | uniq -c | sort -rn | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saturday-rehearsal-report
+          path: rehearsal/rehearsal-report
+          retention-days: 7
+      - name: Both parts passed
+        run: |
+          echo "walk=${{ steps.walk.outcome }} busy=${{ steps.busy.outcome }}"
+          test "${{ steps.walk.outcome }}" = success && test "${{ steps.busy.outcome }}" = success
