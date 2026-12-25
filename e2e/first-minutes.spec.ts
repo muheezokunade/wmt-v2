@@ -24,6 +24,12 @@ test('the main button is in view on a phone of 360 by 640, and nothing stays und
         return go && before ? Math.round(before.getBoundingClientRect().bottom - go.getBoundingClientRect().top) : 0;
       });
       expect(under, `${path} in ${look}: covered at the end`).toBeLessThanOrEqual(0);
+      // LIFE-FIRST: Join's second step, "Save my place", fits too.
+      if (path === '/join/2027') {
+        await page.getByRole('checkbox', { name: 'Study' }).check({ force: true });
+        await button.click();
+        await expect(page.getByRole('main').getByRole('button', { name: 'Save my place' }), `Save my place in ${look}`).toBeInViewport({ ratio: 1 });
+      }
     }
   }
 });
