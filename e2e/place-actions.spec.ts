@@ -87,7 +87,7 @@ for (const look of LOOKS) {
       { p_task: 'm7', p_anchor: 'evening', p_at_time: null },
     ]);
     // Today sorts them by her day: Istighfar at Fajr, the gym after Asr, the journal in the evening.
-    const list = page.getByRole('region', { name: "Today's actions" });
+    const list = page.locator('[class*="_list_"]'); // TODAY-BACK: the old list, under its heading
     const order = () => page.getByRole('checkbox').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
     const before = (names: string[], a: string, b: string) => names.findIndex((n) => n.startsWith(a)) < names.findIndex((n) => n.startsWith(b));
     const placed = await order();

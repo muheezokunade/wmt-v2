@@ -54,9 +54,13 @@
   padding: 24px var(--page-x) 8px;
 }
 /* A group's name under the title doesn't move the bell and avatar down. */
-.tabHeader:has(> div:first-child > button[aria-haspopup='dialog']) { align-items: flex-start; }
+.tabHeader:has(> div > button[aria-haspopup='dialog']) { align-items: flex-start; } /* also after Today's logo (TODAY-BACK) */
 .tabHeader > div:first-child { flex: 1 1 9rem; min-width: 0; } /* N-59: the icons stay beside the title on a small phone, in every look */
 .tabHeader > .actions { margin-left: auto; }
+/* TODAY-BACK: Today's logo before the title, in Dawn and Dusk, as before #789. Beside the laptop menu, which has it, it isn't repeated. */
+.logo { flex: none; }
+.logo + div { flex: 1 1 9rem; min-width: 0; }
+:global(#main[data-beside-menu]) .logo { display: none; }
 .title {
   margin: 0;
   font-size: var(--fs-title);

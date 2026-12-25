@@ -1,112 +1,152 @@
 import { useId, type ReactNode } from 'react';
+import { useThemed } from '../../components/ui';
 import { formatHHMM } from '../../lib/time';
 import s from './Today.module.css';
 
 /**
- * The day as an arc (NEW-TODAY, the UX Auditor's boards of 22 Dec): from Fajr to when ticking closes. The line fills as
- * time passes, each prayer sits at its own time with a tick once prayed, and "Now" is where the day has got to.
+ * The day as an arc (canvas Today): from 5am to when ticking closes, the sun at the member's time now,
+ * a dot per action at its hour (actions within an hour share one dot), and the day's
+ * percentage in the middle. Prayer times on the arc come with G-17.
+ * TODAY-BACK (Muheez, 24 Dec): the dial as it was before #789, with its words ("Lock") and the rules since: no lock
+ * time before someone's first day, and no "now" on tomorrow's preview.
  */
 type Props = {
-  /** The five prayers (G-17), when the member has set a city. */
-  prayers?: Array<{ label: string; hour: number; time: string; done?: boolean }>;
+  /** The five prayers on the arc (G-17), when the member has set a city. */
+  prayers?: Array<{ label: string; hour: number; time: string }>;
   startHour: number;
   endHour: number;
-  /** Null when the day isn't running (tomorrow's preview): no "Now", and a dotted line. */
+  /** Null on tomorrow's preview: the day isn't running, so no sun and no line done. */
   nowHour: number | null;
-  /** The big figure and its unit: 53 and "%", 5:35 and "am", or how many actions there are tomorrow. */
+  tasks: Array<{ hour: number; done: boolean }>;
+  /** The big figure: the day's %, or on an empty day tomorrow's Fajr or count. */
   figure: ReactNode;
   unit?: string;
   subline: string;
-  /** None before their first day (RULES-FIRST): nothing closes. */
+  /** When ticking closes; none before someone's first day (RULES-FIRST). */
   closes?: string;
 };
 
-const CX = 179;
-const CY = 176;
-const R = 150;
-type Dot = { x: number; y: number; u: number };
-type Place = { lx: number; ly: number; anchor: 'start' | 'middle' | 'end' };
+
+type Spot = { lx: number; ly: number; anchor: 'start' | 'middle' | 'end' };
 /** Left, right, top, bottom of a label's words, near enough: 12px letters over 11px ones. */
 type Box = [number, number, number, number];
 const wideOf = (name: string, time: string) => Math.max(name.length * 6.6, time.length * 6.2);
-const boxOf = ({ lx, ly, anchor }: Place, name: string, time: string): Box => {
+const boxOf = ({ lx, ly, anchor }: Spot, name: string, time: string): Box => {
   const wide = wideOf(name, time);
   const left = lx - (anchor === 'middle' ? wide / 2 : anchor === 'end' ? wide : 0);
   return [left, left + wide, ly - 10, ly + (time ? 15 : 2)];
 };
+const timeOf = (time: string) => (/^\d\d:\d\d(:\d\d)?$/.test(time) ? formatHHMM(time) : time);
 
-export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit, subline, closes }: Props) {
-  const gradient = useId();
-  const span = Math.max(1, endHour - startHour);
-  const at = (hour: number): Dot => {
-    const u = Math.max(0, Math.min(1, (hour - startHour) / span));
-    return { u, x: CX - R * Math.cos(Math.PI * u), y: CY - R * Math.sin(Math.PI * u) };
-  };
-
-  // Labels go beside their dots, outside the arc, and never on each other: each takes the first of its places that is free.
-  // With none free the dot stays without a name, and the list has the time. A prayer after closing isn't on this arc.
-  const end = at(endHour);
-  const taken: Box[] = closes ? [boxOf({ lx: end.x, ly: end.y + 24, anchor: 'middle' }, 'Closes', closes)] : [];
-  const place = (places: Place[], name: string, time = '') => {
-    const fits = (air: number) => places.find((p) => {
+/**
+ * The prayer-name fixes since #789, on the old dials: each name goes to the first of its places that is free (its old
+ * place first), so no two names print on each other, Isha late still has one, and Maghrib and Isha keep a little air.
+ * With none free the dot stays without a name, and the list has the time. A prayer after closing isn't on the arc.
+ */
+function placeLabels(
+  prayers: Array<{ label: string; hour: number; time: string }>, endHour: number, at: (h: number) => { x: number; y: number; u: number },
+  closes: { x: number; y: number; time: string } | null, first: (x: number, y: number) => Spot, usual: (x: number, y: number, u: number) => Spot,
+) {
+  const taken: Box[] = closes ? [boxOf({ lx: closes.x, ly: closes.y, anchor: 'middle' }, 'Lock', closes.time)] : [];
+  const place = (spots: Spot[], name: string, time: string) => {
+    const fits = (air: number) => spots.find((p) => {
       const box = boxOf(p, name, time);
       return box[1] <= 358 && !taken.some((b) => box[0] < b[1] && b[0] < box[1] && box[2] < b[3] + air && b[2] < box[3] + air);
     });
-    const free = fits(4) ?? fits(0); // a little air between two close prayers where there's room, never a name lost for it
+    const free = fits(4) ?? fits(0);
     if (free) taken.push(boxOf(free, name, time));
     return free;
   };
-  const labels = prayers.filter((q) => q.hour < endHour).map((p, i) => {
-    const dot = at(p.hour);
-    const { x, y, u } = dot;
-    const time = /^\d\d:\d\d/.test(p.time) ? formatHHMM(p.time) : p.time;
-    const above: Place = { lx: x, ly: y - 25, anchor: 'middle' };
-    const left: Place = { lx: x - 12, ly: y - 8, anchor: 'end' };
-    // Near the right-hand edge a name comes up to 2px closer to its dot, and from there it goes inside the arc, so Isha
-    // after 8pm still has one. Inside stops above the line under the big number.
+  return prayers.filter((q) => q.hour < endHour).map((p, i) => {
+    const { x, y, u } = at(p.hour);
+    const time = timeOf(p.time);
+    const above: Spot = { lx: x, ly: y - 25, anchor: 'middle' };
+    const left: Spot = { lx: x - 12, ly: y - 8, anchor: 'end' };
     const beside = Math.max(x + 10, Math.min(x + 12, 357 - wideOf(p.label, time)));
-    const right: Place = { lx: beside, ly: y - 9, anchor: 'start' };
-    const lower: Place = { ...right, ly: y + 1 };
-    const spot = place(i === 0 ? [{ lx: x, ly: y + 24, anchor: 'middle' }, left] : u < 0.25 ? [left] : u < 0.7 ? [above, right, lower] : [right, lower, { ...right, ly: y + 10 }, ...(y < 154 ? [{ lx: x - 14, ly: y - 2, anchor: 'end' as const }] : [])], p.label, time);
-    return { ...dot, name: p.label, time, done: p.done, spot };
+    const right: Spot = { lx: beside, ly: y - 9, anchor: 'start' };
+    const lower: Spot = { ...right, ly: y + 1 };
+    const others: Spot[] = i === 0 ? [left] : u < 0.25 ? [left] : u < 0.7 ? [above, right, lower] : [right, lower, { ...right, ly: y + 10 }, ...(y < 154 ? [{ lx: x - 14, ly: y - 2, anchor: 'end' as const }] : [])];
+    return { x, y, name: p.label, time, spot: place([i === 0 ? first(x, y) : usual(x, y, u), ...others], p.label, time) };
   });
-  // "Now" goes above its dot, or inside the arc when a prayer's name is there. At either end the dot speaks for itself.
-  const now = nowHour === null ? null : at(nowHour);
-  const nowSpot = now && now.u >= 0.08 && now.u <= 0.92
-    ? place([
-        ...(now.u > 0.62 ? [] : [now.u < 0.3 ? { lx: now.x - 12, ly: now.y - 9, anchor: 'end' as const } : { lx: now.x, ly: now.y - 14, anchor: 'middle' as const }]),
-        now.u > 0.62 ? { lx: now.x - 14, ly: now.y + 5, anchor: 'end' } : now.u < 0.3 ? { lx: now.x + 14, ly: now.y + 9, anchor: 'start' } : { lx: now.x, ly: now.y + 24, anchor: 'middle' },
-      ], 'Now')
-    : undefined;
-  const path = (to: Dot) => `M${CX - R} ${CY}A${R} ${R} 0 0 1 ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+}
+
+function LabelText({ x, y, anchor, name, time, className, timeClass }: { x: number; y: number; anchor: Spot['anchor']; name: string; time: string; className?: string; timeClass?: string }) {
+  return (
+    <text textAnchor={anchor} fontSize="11" fill={className ? undefined : 'var(--look-label, var(--ink-muted))'}>
+      <tspan x={x} y={y} className={className} letterSpacing={className ? undefined : '.04em'}>{name}</tspan>
+      {time && <tspan x={x} y={y + 13} className={timeClass}>{time}</tspan>}
+    </text>
+  );
+}
+
+const W = 358;
+const H = 200;
+
+export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figure, unit, subline, closes }: Props) {
+  const gradient = useId();
+  const themed = useThemed();
+  const span = Math.max(1, endHour - startHour);
+  const pos = (h: number) => {
+    const u = Math.max(0, Math.min(1, (h - startHour) / span));
+    return { x: 179 - 165 * Math.cos(Math.PI * u), y: 172 - 150 * Math.sin(Math.PI * u) };
+  };
+  const arc = (h1: number, h2: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= 60; i += 1) {
+      const p = pos(h1 + ((h2 - h1) * i) / 60);
+      pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    }
+    return pts.join(' ');
+  };
+
+  const sorted = [...tasks].sort((a, b) => a.hour - b.hour);
+  const clusters: Array<{ h0: number; list: typeof sorted }> = [];
+  for (const t of sorted) {
+    const last = clusters[clusters.length - 1];
+    if (last && t.hour - last.h0 <= 1) last.list.push(t);
+    else clusters.push({ h0: t.hour, list: [t] });
+  }
+  const sun = nowHour === null ? null : pos(nowHour);
+  const end = pos(endHour);
 
   return (
     <div className={s.arc}>
-      <svg viewBox="0 0 358 216" className={s.arcSvg} aria-hidden="true">
+      {themed ? <LookArc {...{ prayers, startHour, endHour, nowHour, tasks, closes }} /> : <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
         <defs>
-          <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1={CX - R} y1="0" x2={Math.max(60, now?.x ?? 0)} y2="0">
-            <stop offset="35%" className={s.arcFrom} />
-            <stop offset="100%" className={s.arcTo} />
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" className={s.arcTeal} />
+            <stop offset="50%" className={s.arcGold} />
+            <stop offset="100%" className={s.arcOrange} />
           </linearGradient>
         </defs>
-        <path d={path(end)} className={now ? s.arcTrack : `${s.arcTrack} ${s.arcDotted}`} />
-        {now && now.u > 0 && <path d={path(now)} className={s.arcDone} stroke={`url(#${gradient})`} />}
-        <circle cx={end.x} cy={end.y} r="5.5" className={s.arcDot} />
-        {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Closes" time={closes} />}
-        {now && <circle cx={now.x} cy={now.y} r="7.5" className={s.arcNow} />}
-        {nowSpot && <text x={nowSpot.lx} y={nowSpot.ly} textAnchor={nowSpot.anchor} className={s.arcName}>Now</text>}
-        {labels.map((l) => (
-          <g key={l.time + l.name}>
-            {l.done ? (
-              <>
-                <circle cx={l.x} cy={l.y} r="7" className={s.arcPrayed} />
-                <path d={`M${l.x - 3} ${l.y + 0.2}l2 2.1 4-4.4`} className={s.arcTick} />
-              </>
-            ) : <circle cx={l.x} cy={l.y} r="6.5" className={s.arcDot} />}
-            {l.spot && <LabelText x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} />}
-          </g>
-        ))}
-      </svg>
+        <polyline points={arc(startHour, endHour)} fill="none" stroke="var(--line)" strokeWidth="1.5" />
+        {nowHour !== null && <polyline points={arc(startHour, Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" style={{ stroke: `var(--look-arc-enabled, var(--ink))`, ['--look-arc-gradient' as string]: `url("#${gradient}")` }} strokeWidth="2.5" strokeLinecap="round" />}
+        {/* The sun goes under the action dots (D-16 review): a count badge near "now" stays readable. */}
+        {sun && <circle cx={sun.x} cy={sun.y} r="14" fill="var(--accent)" opacity="0.14" />}
+        {sun && <circle cx={sun.x} cy={sun.y} r="8" fill="var(--accent)" />}
+        {clusters.map((c, i) => {
+          const avg = c.list.reduce((n, t) => n + t.hour, 0) / c.list.length;
+          const p = pos(avg);
+          const allDone = c.list.every((t) => t.done);
+          // UI audit finding 21: no unexplained count in the dot; several actions close together
+          // show as one slightly larger dot (the list below names them).
+          const r = c.list.length > 1 ? 7 : 5;
+          return (
+            <g key={i}>
+              {/* A ring in the panel's colour lifts the dot off the sun when they meet. */}
+              <circle cx={p.x} cy={p.y} r={r + 2.5} fill="var(--tint-today)" />
+              <circle cx={p.x} cy={p.y} r={r} data-done={allDone || undefined} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
+            </g>
+          );
+        })}
+        {/* Fajr sits under the start of the arc like "Lock" at its end, low enough to clear the sun and an action marker
+            there (D-16 review); the rest outside the arc. */}
+        {placeLabels(prayers, endHour, (h) => ({ ...pos(h), u: (h - startHour) / span }), closes ? { x: end.x, y: end.y + 22, time: closes } : null,
+          (x, y) => ({ lx: x, ly: y + 32, anchor: 'middle' }),
+          (x, y) => { const dx = x - 179; const dy = y - 172; const len = Math.sqrt(dx * dx + dy * dy) || 1; return { lx: x + (dx / len) * 30, ly: y + (dy / len) * 30 - 6, anchor: 'middle' }; },
+        ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} />)}
+        {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Lock" time={closes} />}
+      </svg>}
       <div className={s.arcCenter}>
         <div className={s.pct}>
           {figure}
@@ -118,11 +158,41 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
   );
 }
 
-function LabelText({ x, y, anchor, name, time }: { x: number; y: number; anchor: 'start' | 'middle' | 'end'; name: string; time: string }) {
+/** The arc in Dawn and Dusk (docs/design/themes/screens): smaller, with the prayers and the lock as dots and the actions as points between them. */
+function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: Pick<Props, 'prayers' | 'startHour' | 'endHour' | 'nowHour' | 'tasks' | 'closes'>) {
+  const gradient = useId();
+  const span = Math.max(1, endHour - startHour);
+  const at = (hour: number) => {
+    const u = Math.max(0, Math.min(1, (hour - startHour) / span));
+    return { u, x: 179 - 140 * Math.cos(Math.PI * u), y: 172 - 140 * Math.sin(Math.PI * u) };
+  };
+  const now = nowHour === null ? null : at(nowHour);
+  const end = at(endHour);
+  // A prayer's own dot stands for its action too.
+  const points = tasks.filter((t) => !prayers.some((p) => Math.abs(p.hour - t.hour) < 0.3));
   return (
-    <text textAnchor={anchor}>
-      <tspan x={x} y={y} className={s.arcName}>{name}</tspan>
-      <tspan x={x} y={y + 13} className={s.arcTime}>{time}</tspan>
-    </text>
+    <svg viewBox="0 0 358 214" className={s.arcLookSvg} aria-hidden="true">
+      <defs>
+        <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="39" y1="0" x2={Math.max(60, now?.x ?? 0)} y2="0">
+          <stop offset="0%" className={s.arcTeal} />
+          <stop offset="60%" className={s.arcGold} />
+          <stop offset="100%" className={s.arcOrange} />
+        </linearGradient>
+      </defs>
+      <path d="M39 172A140 140 0 0 1 319 172" className={now ? s.arcTrack : `${s.arcTrack} ${s.arcDotted}`} />
+      {now && now.u > 0 && <path d={`M39 172A140 140 0 0 1 ${now.x.toFixed(1)} ${now.y.toFixed(1)}`} className={s.arcDone} stroke={`url(#${gradient})`} />}
+      {points.map((t, i) => {
+        const p = at(t.hour);
+        return <circle key={i} cx={p.x} cy={p.y} r="3.5" className={t.done ? s.arcTask : s.arcTaskOpen} data-done={t.done || undefined} />;
+      })}
+      {prayers.filter((p) => p.hour < endHour).map((p) => { const q = at(p.hour); return <circle key={p.label} cx={q.x} cy={q.y} r="6" className={s.arcDot} />; })}
+      <circle cx={end.x} cy={end.y} r="6" className={s.arcDot} />
+      {placeLabels(prayers, endHour, at, closes ? { x: end.x, y: end.y + 24, time: closes } : null,
+        (x, y) => ({ lx: x, ly: y + 24, anchor: 'middle' }),
+        (x, y, u) => (u < 0.25 ? { lx: x + 12, ly: y - 9, anchor: 'start' } : u < 0.7 ? { lx: x, ly: y - 28, anchor: 'middle' } : { lx: x + 11, ly: y - 10, anchor: 'start' }),
+      ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={s.arcName} timeClass={s.arcTime} />)}
+      {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Lock" time={closes} className={s.arcName} timeClass={s.arcTime} />}
+      {now && <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />}
+    </svg>
   );
 }

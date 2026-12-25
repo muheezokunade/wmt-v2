@@ -130,6 +130,8 @@ test('Today: the tick sheet comes after "Try again", and a tick that was waiting
   const sure = (on: Page) => on.getByRole('button', { name: /^Yes, Alhamdulillah$/ });
   await before.getByRole('checkbox', { name: /Read a page/ }).click();
   await expect(sure(before)).toBeVisible();
+  // TODAY-BACK: the action sits where "Yes" comes up, and a quicker second tap on the same spot is ignored (lib/secondTap.ts).
+  await before.waitForTimeout(600);
   down = true;
   await sure(before).click();
   await expect(sure(before)).toHaveCount(0);
@@ -150,6 +152,7 @@ test('Today: the tick sheet comes after "Try again", and a tick that was waiting
   // Where the page wasn't opened afresh, the sheet comes by itself a moment after the line. Asking at once whether it's there
   // was too early on a slow machine: the tap then went to a row under the open sheet, and waited for ever.
   await yes.waitFor({ timeout: 5_000 }).catch(() => box(/Walk a mile/).click({ timeout: 10_000 }));
+  await page.waitForTimeout(600); // TODAY-BACK: "Yes" can come up where the last tap was; a quicker second tap there is ignored (lib/secondTap.ts)
   await yes.click();
   await expect.poll(() => sent.map((tick) => tick.p_task)).toContain('late-two');
   // The same tick may be asked about twice, but always as the same one, so it counts once.
