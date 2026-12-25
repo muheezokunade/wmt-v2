@@ -121,6 +121,16 @@ export function YouPreview() {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: `${inDays(3).slice(0, 10)}T22:00:00Z` },
             plan, card: null, payments: [],
           }
+        // FEE-WORDS: the fee's other states, for pictures.
+        : params.has('trialended')
+        ? { subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: inDays(-1), current_period_end: null, next_charge_at: null, grace_ends_at: `${inDays(4).slice(0, 10)}T22:00:00Z` },
+            plan, card: null, payments: [] }
+        : params.has('refused')
+        ? { subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-1), next_charge_at: inDays(1), grace_ends_at: `${inDays(4).slice(0, 10)}T22:00:00Z`, failed_attempts: 1 },
+            plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, refused: true, payments: [] }
+        : params.has('blocked')
+        ? { subscription: { id: 'sub-1', status: 'blocked', trial_ends_at: null, current_period_end: inDays(-7), next_charge_at: null, grace_ends_at: `${inDays(-2).slice(0, 10)}T22:00:00Z` },
+            plan, card: null, payments: [] }
         : (params.has('plans') || params.has('trial')) && !params.has('paid')
         ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(params.has('trial') ? 7 : 3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
