@@ -130,3 +130,8 @@ export const TrashIcon = (p: IconProps) => (
     <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
   </svg>
 );
+export const TickIcon = (p: IconProps) => (
+  <svg {...base(p)} strokeWidth={2.2}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);

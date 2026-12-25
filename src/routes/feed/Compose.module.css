@@ -14,8 +14,6 @@
 .head { flex: none; display: flex; align-items: center; gap: 2px; padding: calc(env(safe-area-inset-top, 0px) + 12px) var(--page-x) 12px calc(var(--page-x) - 10px); }
 .typing .head { padding-top: 8px; padding-bottom: 8px; }
 /* While typing, the kinds are one row that scrolls sideways, so large text can't push the tools under the keyboard. */
-.typing .types { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px; margin: -5px; }
-.typing .type { flex: none; }
 .typing .form { gap: 8px; }
 .typing .text { min-height: 0; }
 .typing .box { flex-shrink: 0; min-height: 3.5rem; padding-block: 10px; }
@@ -32,12 +30,15 @@
 .typing .middle { gap: 8px; }
 
 /* N-42: the types in one row, a tap each, in the colours of their tags. */
-.types { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.type { position: relative; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: var(--radius-pill); background: var(--type-bg, var(--chip)); color: var(--type-fg, var(--ink)); font-size: .875rem; font-weight: 700; cursor: pointer; }
+/* One line that scrolls sideways, keyboard up or down, so nothing jumps (Announcement included, for admins). */
+.types { flex: none; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; min-width: 0; margin: -5px; padding: 5px; border: 0; }
+.types::-webkit-scrollbar { display: none; }
+.type { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 10px; border-radius: var(--radius-pill); background: var(--type-bg, var(--chip)); color: var(--type-fg, var(--ink)); font-size: .875rem; font-weight: 700; cursor: pointer; }
 .type input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .type svg { width: 18px; height: 18px; flex: none; }
-.type:has(:checked) { box-shadow: 0 0 0 2px var(--look-base, var(--surface)), 0 0 0 4px var(--ink); }
-.type:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 5px; }
+/* The chosen kind: a fuller shade of its own colour (and a tick), no outline. */
+.type:has(:checked) { background: color-mix(in srgb, var(--type-fg, var(--ink)) 22%, var(--type-bg, var(--chip))); }
+.type:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .types:disabled .type { opacity: .45; cursor: not-allowed; }
 @media (forced-colors: active) { .type:has(:checked) { outline: 3px solid Highlight; } }
 .rant { --type-bg: var(--look-tag-rant-bg, var(--tint-money)); --type-fg: var(--look-tag-rant-fg, var(--label-money)); }
@@ -45,13 +46,15 @@
 .wins { --type-bg: var(--look-tag-wins-bg, var(--tint-rewards)); --type-fg: var(--look-tag-wins-fg, var(--label-rewards)); }
 .deeds { --type-bg: var(--look-tag-deeds-bg, var(--tint-learn)); --type-fg: var(--look-tag-deeds-fg, var(--label-learn)); }
 
-.box, .card { min-width: 0; padding: 16px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
+.box, .card { min-width: 0; padding: 16px; border: 0; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
 .box { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .text { flex: 1; width: 100%; min-height: 9rem; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.25rem; line-height: 1.875rem; resize: none; }
 .text::placeholder { color: var(--ink-muted); opacity: 1; }
 .text:focus { outline: none; }
-/* M-08: the ring goes round the whole box, in full ink. */
-.box:has(.text:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Shades, not lines: the box shows focus with a small change of shade (and its cursor). */
+.box { transition: background-color .15s; }
+.box:has(.text:focus) { background: color-mix(in srgb, var(--ink) 4%, var(--look-post, var(--surface))); }
+@media (forced-colors: active) { .box:has(.text:focus) { outline: 2px solid Highlight; } }
 .count { margin: 0; color: var(--danger); font-size: var(--fs-meta); font-weight: 700; font-variant-numeric: tabular-nums; }
 .count:empty { display: none; }
 
@@ -66,14 +69,6 @@
 .attached { display: grid; gap: 8px; }
 
 .card { display: grid; gap: 6px; padding-bottom: 8px; }
-.audience { order: 3; flex: 1 1 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
-.audience > div { display: flex; padding: 3px; border-radius: 22px; background: color-mix(in srgb, currentColor 7%, transparent); }
-.audience label { position: relative; flex: 1 1 auto; min-height: 38px; display: grid; place-items: center; padding: 0 10px; border-radius: 19px; font-size: .8125rem; font-weight: 600; text-align: center; white-space: nowrap; cursor: pointer; }
-.audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.audience label:has(:checked) { background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
-/* In the words' own colour: it shows on the chosen half's dark fill too. */
-.audience label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
-@media (forced-colors: active) { .audience label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
 
 .who { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: .8125rem; font-weight: 600; }
 /* A checkbox drawn as a switch: the form still reads it the same way. The track is 32px tall in a 44px tap target. */
@@ -94,8 +89,9 @@
 .note { margin: 0; color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; }
 .error { margin: 0; color: var(--danger); }
 
-.dock { flex: none; display: grid; gap: 6px; margin: 0 calc(-1 * var(--page-x)); padding: 8px var(--page-x) 10px; background: var(--look-post, var(--surface)); }
-.dockRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dock { flex: none; display: grid; gap: 6px; margin: 0 calc(-1 * var(--page-x)); padding: 8px 12px 10px; background: var(--look-post, var(--surface)); }
+.dockRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dock > .note { padding-inline: calc(var(--page-x) - 12px); }
 /* While typing, only the row: the notes come back when the keyboard goes. */
 .typing .dock > .note { display: none; }
 /* Photos become a small strip inside the box, so they don't push the row down. */
@@ -128,3 +124,24 @@
   .publishBar { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
 }
 .ask { margin: 0 0 16px; }
+
+/* Who sees it: one small button in the row, the choice in a sheet. */
+.audienceButton { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; font-size: .8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.audienceButton:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choices { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.choice { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 0 18px; border-radius: 18px;
+  background: color-mix(in srgb, currentColor 7%, transparent); font-size: 1rem; cursor: pointer; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.choice:has(:checked) { font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Show my name: a small switch in the row, shaded when on, with a tick so it doesn't rest on colour alone. */
+.nameSwitch { flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 22px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; font-size: .8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.nameSwitch[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.nameSwitch .knob { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, currentColor 18%, transparent); }
+.nameSwitch[aria-checked="true"] .knob { background: var(--accent); color: var(--look-primary-ink, #fff); }
+.nameSwitch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* The chosen kind's mark: a tick in a filled circle of the kind's own colour (Deed's own icon is a plain tick). */
+.chosen { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--type-fg, var(--ink)); color: var(--type-bg, var(--surface)); }
+.type .chosen svg { width: 12px; height: 12px; }
