@@ -1,6 +1,6 @@
 // FOCUS part 1 pictures (Reviewer, #830 25 Dec 22:56): the sample ayah and its translation, copied from the source by
 // script, never typed. Quran.com's public API (Quran Foundation's), as the reader's sample pages were; translation 131,
-// the reader's first English one (workers/quran/src/ayah.ts). Writes src/routes/dev/focusNightAyat.ts, which the
+// or 85 where the public API doesn't carry 131, the reader's own order (workers/quran/src/ayah.ts). Writes src/routes/dev/focusNightAyat.ts, which the
 // /dev/focus-night pictures read. Needs a machine that can reach api.quran.com (the builders' workspace can't).
 // Usage: node scripts/quran/fetch-preview-ayat.mjs 32:13
 import { writeFile } from 'node:fs/promises';
@@ -9,10 +9,10 @@ const keys = process.argv.slice(2);
 if (!keys.length || keys.some((k) => !/^\d{1,3}:\d{1,3}$/.test(k))) throw new Error('Give ayah keys, e.g. 32:13');
 const out = {};
 for (const key of keys) {
-  const res = await fetch(`https://api.quran.com/api/v4/verses/by_key/${key}?fields=text_uthmani&translations=131`, { redirect: 'error' });
+  const res = await fetch(`https://api.quran.com/api/v4/verses/by_key/${key}?fields=text_uthmani&translations=131,85`, { redirect: 'error' });
   if (!res.ok) throw new Error(`${key}: HTTP ${res.status}`);
   const { verse } = await res.json();
-  const translation = verse?.translations?.[0];
+  const translation = [131, 85].map((id) => verse?.translations?.find((t) => t.resource_id === id && t.text)).find(Boolean);
   if (!verse?.text_uthmani || !translation?.text) throw new Error(`${key}: no text or translation`);
   out[key] = {
     text: verse.text_uthmani,
