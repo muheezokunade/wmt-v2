@@ -1,0 +1,170 @@
+name: Old app's private copy
+
+# OLD-COPY (Reviewer, #830 25 Dec): a full private copy of the OLD app's Supabase project (database and every stored file),
+# encrypted with age before it leaves the runner, in its own R2 bucket with no lifecycle rule, apart from the nightly
+# backups. Then the proof: read it back, decrypt, restore into a throwaway database, compare counts. Runbook:
+# docs/runbooks/old-app-copy.md.
+#
+#   Push or pull request touching it -> practice: the same scripts on made-up data (a Postgres with made-up members, a
+#                                       local S3 store with made-up files, a throwaway key). Nothing real is read or kept.
+#   Run workflow, target old-app     -> the real copy, from main only, with the temporary access in the runbook.
+#
+# Logs show counts, sizes and table or bucket names only.
+
+on:
+  push:
+    branches: [c5-old-copy]
+    paths: ["scripts/old-copy/**", ".github/workflows/old-app-copy.yml"]
+  pull_request:
+    paths: ["scripts/old-copy/**", ".github/workflows/old-app-copy.yml"]
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [practice, old-app]
+        default: practice
+
+permissions:
+  contents: read
+
+env:
+  AGE_VERSION: 1.2.1
+  SUPABASE_CLI_VERSION: 2.122.1
+
+concurrency:
+  group: old-app-copy-${{ github.event.inputs.target || 'practice' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  practice:
+    name: Practice on made-up data
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'practice'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      source:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: practice
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools (Postgres 17 client, age)
+        run: bash scripts/old-copy/tools.sh
+      - name: A made-up old database
+        run: psql "postgresql://postgres:practice@127.0.0.1:5433/postgres" -XAtq -v ON_ERROR_STOP=1 -f scripts/old-copy/practice-seed.sql
+      - name: A made-up store for the old files and one for the copy (local S3)
+        run: |
+          docker run -d --name s3 -p 9000:9000 -e MINIO_ROOT_USER=practice -e MINIO_ROOT_PASSWORD=practice-secret \
+            minio/minio:RELEASE.2025-04-22T22-12-26Z server /data >/dev/null
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 && break; sleep 1; done
+          export AWS_ACCESS_KEY_ID=practice AWS_SECRET_ACCESS_KEY=practice-secret AWS_DEFAULT_REGION=us-east-1
+          s3() { aws --endpoint-url http://127.0.0.1:9000 "$@"; }
+          for b in avatars post-media voice-notes copy-store; do s3 s3 mb "s3://$b" >/dev/null; done
+          mkdir -p made-up
+          for i in $(seq 1 40); do head -c $((1000 + i * 37)) /dev/urandom > "made-up/a$i.jpg"; s3 s3 cp "made-up/a$i.jpg" "s3://avatars/u$i/a.jpg" --only-show-errors; done
+          for i in $(seq 1 15); do head -c $((5000 + i * 101)) /dev/urandom > "made-up/v$i.webm"; s3 s3 cp "made-up/v$i.webm" "s3://voice-notes/p$i/v.webm" --only-show-errors; done
+          rm -rf made-up
+      - name: A throwaway key
+        run: |
+          age-keygen -o "$RUNNER_TEMP/practice-key.txt" 2>/dev/null
+          echo "AGE_RECIPIENT=$(age-keygen -y "$RUNNER_TEMP/practice-key.txt")" >> "$GITHUB_ENV"
+      - name: Copy
+        env:
+          SRC_DB_URL: postgresql://postgres:practice@127.0.0.1:5433/postgres
+          SRC_S3_ENDPOINT: http://127.0.0.1:9000
+          SRC_S3_KEY_ID: practice
+          SRC_S3_SECRET: practice-secret
+          DEST_S3_ENDPOINT: http://127.0.0.1:9000
+          DEST_S3_REGION: us-east-1
+          DEST_BUCKET: copy-store
+          DEST_S3_KEY_ID: practice
+          DEST_S3_SECRET: practice-secret
+          COPY_KEY: old-app/practice-${{ github.run_id }}
+        run: |
+          # The copy bucket must not list itself as an old bucket: in practice both share one store.
+          export SKIP_BUCKETS=copy-store
+          bash scripts/old-copy/copy.sh "$RUNNER_TEMP/work"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: A throwaway database to restore into
+        run: bash scripts/old-copy/scratch-db.sh
+      - name: Proof
+        env:
+          DEST_S3_ENDPOINT: http://127.0.0.1:9000
+          DEST_S3_REGION: us-east-1
+          DEST_BUCKET: copy-store
+          DEST_S3_KEY_ID: practice
+          DEST_S3_SECRET: practice-secret
+          COPY_KEY: old-app/practice-${{ github.run_id }}
+          RESTORE_DB_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: |
+          AGE_IDENTITY="$(cat "$RUNNER_TEMP/practice-key.txt")" bash scripts/old-copy/proof.sh "$RUNNER_TEMP/work"
+      - name: The proof notices a missing row
+        env:
+          DEST_S3_ENDPOINT: http://127.0.0.1:9000
+          DEST_S3_REGION: us-east-1
+          DEST_BUCKET: copy-store
+          DEST_S3_KEY_ID: practice
+          DEST_S3_SECRET: practice-secret
+          COPY_KEY: old-app/practice-${{ github.run_id }}
+          RESTORE_DB_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: |
+          # The same copy, restored again, with one row taken out after the restore (PROOF_BREAK): it must fail.
+          if AGE_IDENTITY="$(cat "$RUNNER_TEMP/practice-key.txt")" PROOF_BREAK=1 bash scripts/old-copy/proof.sh "$RUNNER_TEMP/work"; then
+            echo "::error::The proof passed with a row missing."; exit 1
+          fi
+          echo "The proof failed with a row missing, as it should."
+
+  old-app:
+    name: The old app's copy
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'old-app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: old-app-copy
+    env:
+      SRC_DB_URL: ${{ secrets.OLD_COPY_DB_URL }}
+      SRC_S3_ENDPOINT: ${{ secrets.OLD_COPY_S3_ENDPOINT }}
+      SRC_S3_REGION: ${{ secrets.OLD_COPY_S3_REGION }}
+      SRC_S3_KEY_ID: ${{ secrets.OLD_COPY_S3_KEY_ID }}
+      SRC_S3_SECRET: ${{ secrets.OLD_COPY_S3_SECRET }}
+      DEST_S3_ENDPOINT: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      DEST_BUCKET: ${{ vars.OLD_COPY_BUCKET }}
+      DEST_S3_KEY_ID: ${{ secrets.R2_OLD_COPY_ACCESS_KEY_ID }}
+      DEST_S3_SECRET: ${{ secrets.R2_OLD_COPY_SECRET_ACCESS_KEY }}
+      AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Everything it needs is set (names only)
+        env:
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+        run: |
+          missing=0
+          for v in SRC_DB_URL SRC_S3_ENDPOINT SRC_S3_KEY_ID SRC_S3_SECRET DEST_BUCKET DEST_S3_KEY_ID DEST_S3_SECRET AGE_RECIPIENT AGE_IDENTITY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (docs/runbooks/old-app-copy.md)"; missing=1; }
+          done
+          case "$SRC_DB_URL" in *hnrqxljywcecfucvtyrh*) echo "::error::That is v2's production project, not the old app."; missing=1;; esac
+          exit "$missing"
+      - name: Tools (Postgres 17 client, age)
+        run: bash scripts/old-copy/tools.sh
+      - name: Copy
+        run: |
+          COPY_KEY="old-app/$(date -u +%Y-%m-%dT%H-%MZ)"; export COPY_KEY
+          echo "COPY_KEY=$COPY_KEY" >> "$GITHUB_ENV"
+          bash scripts/old-copy/copy.sh "$RUNNER_TEMP/work"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: A throwaway database to restore into
+        run: bash scripts/old-copy/scratch-db.sh
+      - name: Proof
+        env:
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          RESTORE_DB_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: |
+          unset SRC_DB_URL SRC_S3_KEY_ID SRC_S3_SECRET
+          bash scripts/old-copy/proof.sh "$RUNNER_TEMP/work"
+          echo "Kept as $COPY_KEY in the copy bucket."
