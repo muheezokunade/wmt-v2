@@ -142,7 +142,7 @@ function PhotoPostCard(p: PostCardProps) {
 }
 
 /** One comment: a small avatar and a grey bubble. The same on the feed and on the post's own page (M-39). */
-export function Comment({ name, text, nested, onReply, onHide, note }: { name: string | null; text: string | null; nested?: boolean; onReply?: () => void; onHide?: () => void; note?: string }) {
+export function Comment({ name, text, nested, onReply, onHide, onDelete, note }: { name: string | null; text: string | null; nested?: boolean; onReply?: () => void; onHide?: () => void; onDelete?: () => void; note?: string }) {
   const anonymous = name === 'Anonymous';
   const who = anonymous ? 'Anonymous member' : name;
   return (
@@ -155,6 +155,8 @@ export function Comment({ name, text, nested, onReply, onHide, note }: { name: s
         <div className={s.replyLinks}>
           {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + who} onClick={onReply}>Reply</button>}
           {onHide && <button type="button" className={s.replyLink} aria-label={`Hide ${who}’s comment`} onClick={onHide}>Hide</button>}
+          {/* DELETE-MY-POST: your own comment. */}
+          {onDelete && <button type="button" className={s.replyLink} aria-label="Delete your comment" aria-haspopup="dialog" onClick={onDelete}>Delete</button>}
         </div>
       </div>
     </div>

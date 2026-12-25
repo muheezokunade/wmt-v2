@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGroupWord } from '../../app/space';
 import { Button, ButtonLink, EmptyState, POST_KINDS, Sheet } from '../../components/ui';
@@ -11,7 +11,7 @@ import {
   type CommunityFeed,
   type CommunityWrite,
 } from '../../lib/community';
-import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon } from '../../components/ui/icons';
+import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
 import type { PostKind } from '../../components/ui';
 import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';
@@ -32,6 +32,16 @@ function SheetRow({ icon, danger, ...rest }: { icon: ReactNode; danger?: boolean
   );
 }
 
+/** DELETE-MY-POST: what goes, naming only what the post has. */
+export function whatGoes(post: Pick<FeedPost, 'attachment' | 'reply_count'>) {
+  const parts = ['Your words'];
+  if (post.attachment === 'post_image') parts.push('photos');
+  if (post.attachment && post.attachment !== 'post_image') parts.push('voice note');
+  if (post.reply_count > 0) parts.push('the comments');
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `${list} go for everyone. You can’t undo this.`;
+}
+
 export function FeedCard({
   post,
   write,
@@ -39,7 +49,10 @@ export function FeedCard({
   loadMedia,
   onComment,
   onHide,
+  onDeleted,
 }: {
+  /** DELETE-MY-POST: on the post's own page, where to go once it's deleted. */
+  onDeleted?: () => void;
   /** HIDE: asks, then hides it. Offered only where the server says they may (can_hide). */
   onHide?: () => void;
   post: PhotoPost;
@@ -52,7 +65,8 @@ export function FeedCard({
   const navigate = useNavigate();
   // POST-SHEET: ⋯ opens the choices in a sheet from the bottom (it used to open a row under the whole post, often below
   // the screen). 'report' is the report form inside the same sheet.
-  const [sheet, setSheet] = useState<null | 'choices' | 'report'>(null);
+  const [sheet, setSheet] = useState<null | 'choices' | 'report' | 'delete'>(null);
+  const block = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
   const to = base + '/post/' + post.id;
@@ -101,6 +115,26 @@ export function FeedCard({
         setNotice('You can copy the link from the post page.');
     }
   }
+  // DELETE-MY-POST: asked once, then gone for everyone. Focus moves to the next post (or the page goes back).
+  async function remove() {
+    setSheet(null);
+    setWorking(true);
+    setNotice('');
+    const next = block.current?.nextElementSibling?.querySelector<HTMLElement>('button, a[href]') ?? null;
+    try {
+      await write('delete_my_community_post', { p_post: post.id });
+    } catch (e) {
+      // Already deleted (a second tap, or a lost answer the first time): it's gone either way.
+      if (!(e instanceof Error && e.message === 'not_allowed')) {
+        setNotice(tooMany(e) ? TOO_MANY : 'Couldn’t delete it. Try again.');
+        setWorking(false);
+        return;
+      }
+    }
+    setWorking(false);
+    if (onDeleted) onDeleted();
+    else next?.focus();
+  }
   const react = () => {
     if (!working && !(post.kind === 'deeds' && post.reacted))
       void submit('react_community_post', { p_on: !post.reacted });
@@ -108,7 +142,7 @@ export function FeedCard({
   if (post.hidden)
     return <article className={s.hiddenOwn}><strong>{HIDDEN_WORDS}</strong><p>{post.body}</p></article>;
   return (
-    <div className={s.block}>
+    <div className={s.block} ref={block}>
       {post.kind === 'announcement' ? (
         <article className={s.prompt}>
           <strong>Announcement · {post.author}</strong>
@@ -151,6 +185,7 @@ export function FeedCard({
                   onClick={() => { setSheet(null); void submit('toggle_post_save', {}, post.saved ? 'Removed from your saved posts.' : 'Saved. Find it in Saved posts.'); }}>
                   {post.saved ? 'Remove from saved' : 'Save'}
                 </SheetRow>
+                <SheetRow icon={<TrashIcon />} danger disabled={working} onClick={() => setSheet('delete')}>Delete my {kindWord(post.kind)}</SheetRow>
               </>
             ) : (
               <>
@@ -173,6 +208,14 @@ export function FeedCard({
                 <SheetRow icon={<FlagIcon />} danger disabled={working} onClick={() => setSheet('report')}>Report post</SheetRow>
               </>
             )}
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'delete' && (
+        <Sheet title={`Delete your ${kindWord(post.kind)}?`} closeLabel="Keep it" onClose={() => setSheet(null)}>
+          <p className={s.sheetLead}>{whatGoes(post)}</p>
+          <div className={s.sheetRows}>
+            <SheetRow icon={<TrashIcon />} danger disabled={working} onClick={() => void remove()}>Delete my {kindWord(post.kind)}</SheetRow>
           </div>
         </Sheet>
       )}
