@@ -1,6 +1,6 @@
 # Pull request #892
 
-Commit `c11a9188c7f66fc7fc552030a449e676bdd202d1`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51893396753
+Commit `06ce7866cbdef43990b9535ad62aa25ff6b6a9e0`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51897445673
 
 ## 390 px
 
@@ -500,6 +500,7 @@ Commit `c11a9188c7f66fc7fc552030a449e676bdd202d1`, run https://github.com/muheez
 - [reactivate-sheet-dusk](390/reactivate-sheet-dusk.png)
 - [reactivate-sheet-plain](390/reactivate-sheet-plain.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
+- [reading-goal-verse](390/reading-goal-verse.png)
 - [refund-steps-dawn](390/refund-steps-dawn.png)
 - [refund-steps-dusk](390/refund-steps-dusk.png)
 - [refund-steps-plain](390/refund-steps-plain.png)
