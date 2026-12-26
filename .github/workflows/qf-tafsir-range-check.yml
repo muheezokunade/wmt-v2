@@ -1,0 +1,29 @@
+name: Quran Foundation tafsir range check (staging, ranges only)
+
+# QURAN-105 (Reviewer, #830 26 Dec): the range and length of Ibn Kathir's passage for 104:1, 104:9, 105:1, 105:5 and 106:1
+# from our own source, on staging's client and the pre-live hosts. Pressed by hand. No text, token or header is printed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Ibn Kathir's range for Al-Humazah and Al-Feel (ranges only)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    env:
+      QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+      QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+      QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Ranges and lengths only
+        run: node scripts/quran/qf-tafsir-range-check.mjs

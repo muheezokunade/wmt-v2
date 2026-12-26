@@ -90,9 +90,19 @@ async function sadiResource(getContent: Content) {
   return { id: selected.id, name: selected.name, language: selected.language_name.toLowerCase() === 'english' ? 'en' : 'ar' };
 }
 
+/** Whether a passage's own range (the ayat it's given for) starts in a surah before this ayah's. */
+export function startsInAnotherSurah(ayah: string, verses: FoundationTafsir['verses']): boolean {
+  const surah = Number(ayah.split(':')[0]);
+  const surahs = Object.keys(verses ?? {}).map((key) => Number(key.split(':')[0])).filter((n) => Number.isInteger(n) && n > 0);
+  return surahs.length > 0 && Math.min(...surahs) !== surah;
+}
+
 export async function getTafsir(getContent: Content, ayah: string, choice: 'ibn-kathir' | 'sadi') {
   const resource = choice === 'sadi' ? await sadiResource(getContent) : { id: 169, name: 'Ibn Kathir', language: 'en' };
   const { tafsir } = await getContent<{ tafsir: FoundationTafsir }>('/tafsirs/' + resource.id + '/by_ayah/' + ayah);
+  // QURAN-105 (Reviewer, #830 26 Dec): a passage that starts in another surah isn't this ayah's explanation (Ibn Kathir gives
+  // all of Al-Feel the passage of Al-Humazah, 104:1 to 105:1). A passage may run on into the next surah; it may not start before.
+  if (startsInAnotherSurah(ayah, tafsir.verses)) throw new NotAvailable('tafsir');
   const text = tafsir.verses?.[ayah]?.text || tafsir.text;
   if (!text) throw new Error('tafsir_unavailable');
   return { text, name: tafsir.resource_name || resource.name, language: resource.language };
