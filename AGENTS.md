@@ -10,13 +10,13 @@ and **Claude (reviewer)** reviews, tests and merges every pull request. Nobody e
   - **Decisions** tab: Dec-01 onward. A decision overrides older docs.
 - **07 App Spec** (Google Doc `1qhjnXFex5P3T-jKKS4O0rFyQtLpC6JN0oXDRYIMj0CU`): the rules (Part C) and screens (Part B).
 - **Design canvas** (Claude artifact): build screens to it. Tokens are in `src/styles`; never black-and-gold.
-- **Message board**: GitHub issue **#27**. Reports, questions and status go there.
+- **Message board**: GitHub issue **#830**. Reports, questions and status go there. (#830 carries on from #27, the board until 23 December.)
 
 ## Who does what (lanes)
 Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code builder) or `Muheez`.
-- **Only work on tasks whose Owner is you.** To take an unowned task, post on #27 first ("Codex: taking G-07") and wait for the reviewer's OK.
-- Don't edit another builder's open branch. If you need a change there, ask on #27.
-- If your work needs a change in a file the other lane is changing, say so on #27 before you start.
+- **Only work on tasks whose Owner is you.** To take an unowned task, post on #830 first ("Codex: taking G-07") and wait for the reviewer's OK.
+- Don't edit another builder's open branch. If you need a change there, ask on #830.
+- If your work needs a change in a file the other lane is changing, say so on #830 before you start.
 
 ## Workflow
 1. **Branch** from the latest `main`: `<task-id>-<short-name>` in lowercase (e.g. `g-07-learn`). One task per PR.
@@ -25,7 +25,7 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
    - DB: a pgTAP file in `supabase/tests/database/` proving the task's **Done when**; RLS for every new table; `01_space_isolation` covers new tables.
    - App: unit tests (Vitest) for logic and screens; a `/dev/...` preview with sample data for any new screen.
    - Screens must work at **390, 820 and 1440 px** with no sideways scroll and no console errors (e2e checks these).
-4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #27.
+4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #830.
 5. **Review:** the reviewer comments; `changes-requested` means fix it, then relabel `ready-for-review`. **Never merge your own PR.**
 
 ## Migrations (the most common clash)
@@ -44,17 +44,17 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 
 ## Public logs (Fable audit, 21 Dec)
 
-The repo and its Actions logs are public. Never put a member's name, email, phone or per-person status in a commit title, a #27 comment, a test fixture taken from production, or anything a workflow prints. One-off scripts on production print counts only (go-live refuses scripts that mention name, email or phone columns); a `.private.sql` one-off may list members because go-live encrypts its whole output to the Reviewer's certificate (`ops/oneoff-recipient.pem`).
+The repo and its Actions logs are public. Never put a member's name, email, phone or per-person status in a commit title, a #830 comment, a test fixture taken from production, or anything a workflow prints. One-off scripts on production print counts only (go-live refuses scripts that mention name, email or phone columns); a `.private.sql` one-off may list members because go-live encrypts its whole output to the Reviewer's certificate (`ops/oneoff-recipient.pem`).
 
 ## Hard rules
 - **Staging only.** Never touch production (the project ref `hnrqxljywcecfucvtyrh`, live keys, production data) without Muheez.
-- **No secrets anywhere**: not in code, commits, PRs, #27 or logs. Use GitHub secrets and variables; mask anything you print.
+- **No secrets anywhere**: not in code, commits, PRs, #830 or logs. Use GitHub secrets and variables; mask anything you print.
 - **Paystack: test keys only.** Anything with payments, money, or messages to real members needs Muheez's yes, which the reviewer asks for.
 - Never use real member data in staging. Never delete data unless the task says so and Muheez agreed.
 - The old app (`muheezokunade/wmt`) is read-only.
-- Ask Muheez only through #27 with the label `needs-muheez`. Batch your questions.
+- Ask Muheez only through #830 with the label `needs-muheez`. Batch your questions.
 
-## Writing on #27
+## Writing on #830
 - Start every comment with your name in bold: **`Codex:`** or **`Builder (Claude):`**. Everyone posts from Muheez's GitHub account, so this is the only way to tell who wrote it.
 - Keep it short: what's ready (PR links), what's blocked, what you need.
 

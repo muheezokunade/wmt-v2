@@ -4,6 +4,8 @@
 
 **Status: updated with Muheez's numbers, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed.
 
+**26 December: the provider is now Brevo.** Since 24 December, Brevo sends the sign-in codes and service emails, on staging and production; Resend is kept as the way back ([record](../runbooks/brevo-steps.md)). The limits below are Brevo's. The waves below were worked out for Resend's 100 a day, so they're cautious now.
+
 ## For 1 January: one invite wave
 
 Muheez expects **about 80 members by 1 January**. About 30 of them sign in during the beta (Falah, Himmah and Sabr, from 20 December). That leaves **about 50 new sign-ins** before 1 January.
@@ -15,12 +17,12 @@ The rest of this page is the plan for when membership grows, kept so the numbers
 
 ## The limits
 
-- **Resend Free: 100 emails a day and 3,000 a month.** Every email the app sends counts: sign-in codes, and later any other mail.
-- **Supabase Auth: 100 emails an hour** (`rate_limit_email_sent`), at least 60 s between codes to one address, and 30 code requests per caller address per 5 minutes.
+- **Brevo Free: 300 emails a day.** Every email the app sends counts: sign-in codes, and later any other mail. Past 300, Brevo holds emails and sends them later, so a code can arrive after it has expired, with no error in the app. The admin home and the watchdog warn from 210 people sent a code in 24 hours ([record](../runbooks/brevo-steps.md#the-limits)).
+- **Supabase Auth: 250 emails an hour** (`rate_limit_email_sent` in [`supabase/auth.json`](../../supabase/auth.json)), at least 60 s between codes to one address, and 30 code requests per caller address per 5 minutes.
 - **Each code user costs about 1.2 emails** (one code, plus a resend for some). Codex's L-02 figure.
 - **A member signs in once.** Sessions don't expire (SESS-01: `sessions_timebox` and `sessions_inactivity_timeout` are 0), so after her first sign-in she needs no more codes on that phone. A new phone or a sign-out needs one more.
 - **Google sign-in sends no email.**
-- **Reminder emails for members with no phone (#389) stay switched off.** If they were on, they would take from the same 100.
+- **Reminder emails for members with no phone (#389) stay switched off.** If they were on, they would take from the same 300.
 
 ## The plan
 
@@ -47,9 +49,8 @@ The beta families (Falah, Himmah and Sabr, 29 members) move on 19–20 December 
 
 ## What would change this
 
-- **Brevo Free (draft, #27 Reviewer 23 Dec).** 300 emails a day. For 30 December, when about 230 people sign in on one day, Muheez moves the SMTP settings to Brevo by Mon 28 Dec, and this draft raises Auth's hourly limit to 250 and the admins' and watchdog's warning to 210 people. It does nothing useful on Resend's 100 a day, so it merges only with Brevo.
-
-- **A paid email plan.** Resend Pro includes 50,000 a month for $20, with no daily cap. That ends the daily limit, but needs Muheez's yes to spend. Auth's 100 an hour then becomes the limit, so it would be raised with it: about 1,200 an hour for a 1,000-person hour with retries, per scale-gates.
+- **Done: Brevo Free (24 December).** 300 emails a day, Auth's hourly limit 250, and the warning from 210 people ([record](../runbooks/brevo-steps.md)).
+- **A paid email plan.** That would end the daily limit, but needs Muheez's yes to spend. Auth's 250 an hour then becomes the limit, so it would be raised with it: about 1,200 an hour for a 1,000-person hour with retries, per scale-gates.
 - **More Google sign-ins.** Every member who uses Google frees 1.2 emails for someone else.
 
 ## Muheez decides
