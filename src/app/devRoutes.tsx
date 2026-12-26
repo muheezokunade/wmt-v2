@@ -31,6 +31,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   // FOCUS-CHALLENGES: the real challenge screens with made-up people and progress. They show with VITE_FOCUS_CHALLENGES on.
   { path: '/dev/challenges/:screen?', lazy: () => import('../routes/dev/ChallengesPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
+  // FOCUS part 3 pictures: a plan to finish the Qur'an, sample data only.
+  { path: '/dev/quran-plan/:screen?', lazy: () => import('../routes/dev/QuranPlanPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },

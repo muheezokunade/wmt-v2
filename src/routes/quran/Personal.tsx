@@ -157,7 +157,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
       {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allaah accept it.'}
         label="Share your khatm" onShare={() => share(khatmCard(khatm.days))} />}
       {sheet}
-      {focus}
+      {/* FOCUS: its cards rise over the foot of the sky, where Last 7 days sits when there are none (Reviewer, 18:00 5). */}
+      {focus && <div className={s.focusSlot}>{focus}</div>}
       {reading && (
         <section id="quran-reading-form" className={s.lookPanel} aria-label="Log today’s pages">
           <QuranForm button="Save pages" save={(data) => save('log_quran_pages', { p_pages: Number(readForm(data, 'pages')) })}>

@@ -1,4 +1,4 @@
-import { juzStarts, mushafAyah } from './quranFocusMetadata';
+import { ayahAtOrdinal, juzStarts, mushafAyah } from './quranFocusMetadata';
 import { SURAH_NAMES } from './surahNames';
 
 // The first ayah on each page of the Mushaf the reader prints (the QCF v2 page fonts), read from Quran.com's words on
@@ -63,6 +63,12 @@ function pageForOrdinal(ordinal: number) {
 }
 
 export const juzPages = juzStarts.map(pageForOrdinal);
+
+/** FOCUS part 3: the first ayah printed on a page of the Mushaf ("6:111" for page 134), from the same table the reader uses. */
+export function firstAyahOfPage(page: number): string | null {
+  const ordinal = pageFirstAyat[page - 1];
+  return ordinal ? ayahAtOrdinal(ordinal)?.key ?? null : null;
+}
 
 export function pageForAyah(input: string): { page: number; ayah: string } | null {
   const match = /^([1-9]\d{0,2}):([1-9]\d{0,2})$/.exec(input.trim());

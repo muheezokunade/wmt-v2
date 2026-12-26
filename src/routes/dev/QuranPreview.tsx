@@ -18,6 +18,7 @@ import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress
 import s from '../quran/Quran.module.css';
 import { previewFacingPage } from './quranFacingPreview';
 import { FocusOnHome } from './FocusNightPreview';
+import { PlanOnHome } from './QuranPlanPreview';
 import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
 const details: CircleDetails = {
@@ -77,7 +78,7 @@ export function Component() {
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
-    today: '2026-11-30', start_page: 1, ...(search.has('khatm') ? { page: Number(search.get('khatm')), month_pages: 1 } : { page: 134, month_pages: 46 }), today_pages: 0, monthly_goal: 60,
+    today: '2026-11-30', start_page: 1, ...(search.has('khatm') ? { page: Number(search.get('khatm')), month_pages: 1 } : search.get('focus') === 'plan' ? { page: 139, month_pages: 51 } : { page: 134, month_pages: 46 }), today_pages: search.get('focus') === 'plan' ? 5 : 0, monthly_goal: 60,
     focus: 'Surah Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
   });
   const save: QuranWrite = async (action, args) => {
@@ -151,7 +152,7 @@ export function Component() {
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
           week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))}
-          focus={focusOnHome ? <FocusOnHome friday={focusOnHome === 'friday'} /> : undefined} />
+          focus={focusOnHome === 'plan' || focusOnHome === 'no-plan' ? <PlanOnHome running={focusOnHome === 'plan'} /> : focusOnHome ? <FocusOnHome friday={focusOnHome === 'friday'} /> : undefined} />
         <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
         <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
           <CircleWorkspace circle={circle}

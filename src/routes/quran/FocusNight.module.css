@@ -19,7 +19,7 @@
 .go > *, .wide > * { width: 100%; min-height: 52px; border-radius: 18px; }
 .photo { position: relative; min-height: 168px; border-radius: 18px; overflow: hidden; display: grid; align-items: end;
   /* c538 3: the app's own evening sky until licensed photos come (no living things in the photos). */
-  background: #141118 image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x) center 66% / cover no-repeat; }
+  background: #141118 image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x) center 60% / cover no-repeat; }
 .photoWords { padding: 18px 16px 14px; background: linear-gradient(to top, rgba(0,0,0,0.72), rgba(0,0,0,0)); color: #fff; }
 .photoWords h2 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
 .photoWords p { margin: 2px 0 0; font-size: var(--fs-meta); opacity: 0.92; }
