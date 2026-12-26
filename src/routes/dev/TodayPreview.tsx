@@ -105,12 +105,17 @@ function sample(): MyDay {
     yesterday: { status: 'met', pct: 88 },
     stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
     week: { on_track: 4, closed: 4 },
-    family: {
+    // SOLO: ?solo, a solo member (no family) with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo.
+    ...(params.has('solo') || params.has('buddyout') ? {
+      solo: params.has('solo'),
+      buddy: params.has('nobuddy') ? null : { user_id: 's1', first_name: 'Sulaiman', family_name: null, same_family: false, pct: 80, must_left: null },
+    } : {}),
+    family: params.has('solo') ? null : {
       id: 'f1',
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90,
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy') && !params.has('buddyout'), pct: 90,
           must_left: params.has('familymust') ? 1 : null }, // FAMILY-MUST: ?familymust
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },

@@ -161,7 +161,7 @@ export function Component() {
   const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
-  const buddy = myBuddy(query.data?.family);
+  const buddy = myBuddy(query.data);
   const noteForMe = useBuddyNoteForMe(space.id, userId, later ? (buddy?.userId ?? null) : null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
@@ -793,7 +793,8 @@ export function Component() {
         </section>
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && (tmr?.first_day || practise) ? (
+        {/* SOLO: a solo member isn't waiting for a family: only the buddy card. NEWCOMERS: or while they practise. */}
+        {!family && !data.solo && (tmr?.first_day || practise) ? (
           <section className={s.familySoon} aria-label="Your buddy and family">
             <h2 className={s.familySoonTitle}>Your buddy and family</h2>
             <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
@@ -1006,7 +1007,7 @@ export function Component() {
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}
-        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} /></Suspense>}
+        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} solo={data.solo} /></Suspense>}
 
         {confirm &&
           (() => {

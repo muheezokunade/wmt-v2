@@ -6,6 +6,8 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
 import { todayIn } from '../../lib/prayerLocation';
+import { myBuddyKey, type MyBuddy } from '../../lib/buddy';
+import { adminMembersKey, type AdminMember } from '../../lib/adminMembers';
 import { shareCardsKey } from '../../lib/shareCards';
 import { DevAdminFrame } from './DevAdminFrame';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
@@ -16,6 +18,8 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
  * /dev/family?dayfailed: the family's day couldn't be loaded.
  * N-110: /dev/family/admin?shell is the laptop admin frame; ?three has a third family.
  * QA-1g: /dev/family?none, the owner with no family of her own.
+ * SOLO: ?solo, a solo member with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo. On
+ * /dev/family/admin, ?solo lists two solo members, one paired with a member of Ihsan.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -36,9 +40,17 @@ const FAMILY: Family = {
 export function FamilyPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-    qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : FAMILY);
+    const ask = new URLSearchParams(window.location.search);
+    const solo = ask.has('solo'), out = ask.has('buddyout');
+    qc.setQueryData(['my-family', SPACE.id, USER.id], ask.has('none') || solo ? null : out ? { ...FAMILY, pairs: FAMILY.pairs.filter((p) => p.a !== 'me') } : FAMILY);
+    // SOLO: "my buddy" from the one source: in the family (Yusuf), or solo (Sulaiman).
+    const mine: MyBuddy = solo
+      ? { solo: true, buddy: ask.has('nobuddy') ? null : { userId: 's1', firstName: 'Sulaiman', familyName: '', pct: 80, mustLeft: null } }
+      : out ? { solo: false, buddy: { userId: 's1', firstName: 'Sulaiman', familyName: '', pct: 60, mustLeft: null } }
+        : { solo: false, buddy: { userId: 'u1', firstName: 'Yusuf', familyName: 'Ihsan family', pct: 80, mustLeft: null } };
+    qc.setQueryData(myBuddyKey(SPACE.id, USER.id), mine);
     // NEWCOMERS: ?none&practise, no family yet and a first counted day four days away.
-    qc.setQueryData(['first-counted-day', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('practise') ? '2027-01-01' : null);
+    qc.setQueryData(['first-counted-day', SPACE.id, USER.id], ask.has('practise') ? '2027-01-01' : null);
     // D-13: today's percentages, one quiet member, and the thread.
     qc.setQueryData(['family-space', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('dayfailed') ? null : {
       id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
@@ -66,7 +78,23 @@ export function FamilyPreview() {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] },
         ...(new URLSearchParams(window.location.search).has('three') ? [{ id: 'fam-3', name: 'Falah', members: [{ userId: 'v1', firstName: 'Khadijah', gender: 'sister' as const }, { userId: 'v2', firstName: 'Umar', gender: 'brother' as const }], pairs: [] }] : [])],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' }],
+      solo: solo ? [{ userId: 's1', firstName: 'Sulaiman', gender: 'brother' }, { userId: 's2', firstName: 'Hauwa', gender: 'sister' }] : [],
     });
+    if (solo) {
+      // SOLO: who is whose buddy across the group: Sulaiman (solo) with Ibrahim (Ihsan); Hauwa (solo) with nobody yet.
+      const row = (id: string, name: string, gender: 'brother' | 'sister', extra: Partial<AdminMember>): AdminMember => ({
+        user_id: id, first_name: name, gender, email: null, role: 'member', membership_status: 'active', joined_at: '2026-12-01T00:00:00Z',
+        time_zone: 'Africa/Lagos', family_id: null, family_name: null, buddy_id: null, buddy_name: null, avg7: null, missed7: 0, blocked: false,
+        quiet_days: 0, xp: 0, coins: 0, streak: 0, leave_left: null, subscription_status: null, trial_ends_at: null, current_period_end: null,
+        grace_ends_at: null, pardon_reviewer: false, status: 'on_track', ...extra,
+      } as AdminMember);
+      qc.setQueryData(adminMembersKey(SPACE.id), [
+        ...FAMILY.members.map((m) => row(m.userId, m.firstName ?? 'Member', m.gender ?? 'brother', { family_id: FAMILY.id, family_name: FAMILY.name,
+          ...(m.userId === 'u4' ? { buddy_id: 's1', buddy_name: 'Sulaiman' } : {}) })),
+        row('s1', 'Sulaiman', 'brother', { solo: true, buddy_id: 'u4', buddy_name: 'Ibrahim' }),
+        row('s2', 'Hauwa', 'sister', { solo: true }),
+      ]);
+    }
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     return qc;
   });

@@ -73,3 +73,9 @@
 .report { display: grid; gap: 10px; }
 .report p { margin: 0; }
 .report textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; }
+
+/* SOLO: a buddy, no family. */
+.soloTitle { margin: 8px 0 0; font-size: 1.5rem; line-height: 2rem; font-weight: 600; color: var(--ink); }
+.soloLead { margin: 4px 0 16px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-soft); }
+.soloActions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.soloNotice { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--ink-muted); }

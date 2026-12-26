@@ -19,6 +19,8 @@ export type AdminMember = {
   family_name: string | null;
   buddy_id: string | null;
   buddy_name: string | null;
+  /** SOLO: an admin set them as solo (a buddy, no family). Undefined before 920000. */
+  solo?: boolean;
   avg7: number | null;
   missed7: number;
   blocked: boolean;
@@ -63,17 +65,19 @@ export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpair
  * counted, and nobody is in a group that doesn't use families.
  */
 export const noFamilyCount = (members: AdminMember[], usesFamilies: boolean) => usesFamilies || members.some((m) => m.family_id !== null)
-  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && m.role !== 'owner' && m.role !== 'admin' && m.set_up !== false).length : 0;
+  // SOLO: a solo member isn't waiting for a family, so isn't counted (the same rule as admin_waiting's no_family).
+  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && !m.solo && m.role !== 'owner' && m.role !== 'admin' && m.set_up !== false).length : 0;
 
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
-  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ? familyName(x.family_name) : 'no family'}`;
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ? familyName(x.family_name) : x.solo ? 'solo' : 'no family'}`;
   const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
   return same && m.email ? `${label(m)} · ${m.email}` : label(m);
 }
 
-export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
-  const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
+/** SOLO: `keepPair` keeps their buddy pair (the admin's choice); by default it ends, as before. */
+export async function moveFamilyMember(userId: string, toFamily: string, reason: string, keepPair = false): Promise<void> {
+  const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason, ...(keepPair ? { p_keep_pair: true } : {}) });
   if (error) throw new Error(error.message);
 }
 
@@ -186,5 +190,20 @@ export async function startSupportPlan(spaceId: string, userId: string, mentorId
 
 export async function endSupportPlan(planId: string): Promise<void> {
   const { error } = await supabase().rpc('end_support_plan', { p_plan: planId });
+  if (error) throw new Error(error.message);
+}
+
+/** SOLO: makes a member solo (out of their family from tomorrow, their buddy pair kept) or undoes it (waiting for a family again,
+ *  any pair kept). The audit log records it. */
+export async function setMemberSolo(spaceId: string, userId: string, solo: boolean): Promise<void> {
+  const { error } = await supabase().rpc('set_member_solo', { p_space: spaceId, p_user: userId, p_solo: solo });
+  if (error) throw new Error(error.message);
+}
+
+/** SOLO: pairs two members of the group as buddies wherever they are (one family, two, or solo). Brother with brother, sister
+ *  with sister, and one buddy each: `was` is the buddies the admin was shown they have now, whose pairs this one ends; a pair
+ *  with anyone else is refused (pair_changed). */
+export async function pairBuddies(spaceId: string, one: string, two: string, was: string[]): Promise<void> {
+  const { error } = await supabase().rpc('pair_buddies', { p_space: spaceId, p_one: one, p_two: two, p_was: was });
   if (error) throw new Error(error.message);
 }
