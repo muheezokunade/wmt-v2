@@ -107,7 +107,9 @@ export function cleaned(text: string): { text: string; private: boolean } {
     if (aboutExcused(words)) words = '';
     else words = parts(words).filter((part) => !HINT.test(flat(part))).join(' ');
   }
-  words = words.replace(/[ \t]+/g, ' ').replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
+  // Only what's left after a private part came out can start in the middle. "If I miss Fajr" keeps its "If".
+  if (hid) words = words.replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '');
+  words = words.replace(/[ \t]+/g, ' ').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
   const nothing = !/[\p{L}\p{N}]/u.test(words.split(LEFT_OUT).join(''));
   return { text: nothing ? '' : words, private: hid };
 }

@@ -81,3 +81,7 @@ describe('COACH: under 18', () => {
 });
 
 it('COACH: every phone can read the patterns: no lookbehind', () => expect(readFileSync('src/lib/coachText.ts', 'utf8')).not.toMatch(/\(\?<[=!]/));
+
+it.each(['When I get home I’m tired', 'If I miss Fajr I feel bad all day', 'So I work nights', 'As a nurse I work shifts', 'While my baby sleeps I can read'])('nothing private, so the first word stays: “%s”', (text) => {
+  expect(cleaned(text)).toEqual({ text, private: false });
+});
