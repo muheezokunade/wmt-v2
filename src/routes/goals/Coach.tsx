@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
@@ -18,9 +18,10 @@ import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { CoachNewActions } from './CoachActions';
+import { BackRow, StartBack } from './CoachBack';
 import { ReportAnswer } from './CoachReport';
 import { PastLines, PastRow } from './CoachPast';
-import { Bubble, CoachIcon, Fact, Sky, areaIcon } from './CoachParts';
+import { Bubble, CoachIcon, Fact, Quiet, Sky, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -50,6 +51,8 @@ export function Component() {
   const about = (state?.session ? state.session.goal : from) ?? null;
   const goals = useGoals(space.id, userId, state?.session?.month ?? month, about !== null);
   const goal = goals.data?.find((x) => x.id === about) ?? null;
+  // COACH-BACK: "It's been a hard week". The open chat is one, or they've just picked it.
+  const back = state?.session ? state.session.back === true : state?.back === true && params.has('back');
   const editor = goal ? `/goals/${goal.id}/edit?month=${goal.month}` : `/goals/new?month=${state?.session?.month ?? month}${out === '/goals/plan' ? '&from=plan' : ''}`;
 
   let body: ReactNode;
@@ -73,7 +76,7 @@ export function Component() {
   else if (about && !goal) body = <GoalGone sessionId={state.session?.id ?? null} onEnded={() => change({ session: null })} />;
   else {
     body = (
-      <Chat goal={goal} key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
+      <Chat goal={goal} hard={back} offerBack={state.back === true} key={state.session?.id ?? (back ? 'back' : 'new')} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
         past={state.past} onPast={(past) => change({ past })} carried={carried} onCarried={setCarried}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
@@ -159,6 +162,7 @@ function WhatIsSent() {
 }
 
 const ASK_FIRST = 'What do you want, and what are your days like?';
+const ASK_BACK = 'What got in the way?';
 const ASK_GOAL = 'What would help, and when are you free?';
 const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended' | 'goal_gone'>, string> = {
   network: 'We couldn’t reach the coach. What you typed is still here.',
@@ -168,8 +172,9 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ goal, userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onYoung, onSession, onSaved }: {
+function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onYoung, onSession, onSaved }: {
   /** COACH-CHANGE: the goal they already have that this chat is about. */ goal: Goal | null;
+  /** COACH-BACK: this chat is "Back on track", and whether it can be offered. */ hard: boolean; offerBack: boolean;
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
   past: boolean | undefined; onPast: (on: boolean) => void; carried: string[]; onCarried: (lines: string[]) => void;
   onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, added?: { title: string; count: number; from: Date }) => void;
@@ -311,7 +316,8 @@ function Chat({ goal, userId, spaceId, month, session, editor, report, past, onP
   }
 
   const own = goal ? 'Add an action myself' : 'Write my own goal';
-  const ask = goal ? ASK_GOAL : ASK_FIRST;
+  const ask = hard ? ASK_BACK : goal ? ASK_GOAL : ASK_FIRST;
+  const name = hard ? 'Back on track' : 'Plan with me';
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
   // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
@@ -319,14 +325,16 @@ function Chat({ goal, userId, spaceId, month, session, editor, report, past, onP
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>
-      {header('Plan with me', () => (talking ? setTalking(false) : navigate('/goals')))}
+      {header(name, () => (talking ? setTalking(false) : navigate('/goals')))}
       <div className={`${g.body} ${s.chat}`}>
         {goal && first && <StartGoal goal={goal} />}
         {goal && !first && <p className={s.pastNote}>About “{goal.title}”</p>}
-        {!goal && first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month}>
+        {hard && first && <StartBack goals={mine} about={included[0] ?? null} onAbout={(id) => setIncluded(id ? [id] : [])} />}
+        {!goal && !hard && first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month}>
+          {offerBack && <BackRow />}
           {past !== undefined && <PastRow spaceId={spaceId} on={past} onChange={onPast} />}
         </Start>}
-        {!goal && first && past && <PastLines lines={shown} left={left} onLeft={setLeft} />}
+        {!goal && !hard && first && past && <PastLines lines={shown} left={left} onLeft={setLeft} />}
         <ol className={s.turns} aria-label="Your chat with the coach">
           {turns.map((turn) => (
             <li key={turn.id}>
@@ -551,17 +559,6 @@ const Contact = () => (
   <div className={s.contact}>
     <a className={buttonClass('primary', true)} href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Message {DISTRESS_CONTACT.who} on WhatsApp</a>
     <a className={buttonClass('secondary', true)} href={DISTRESS_CONTACT.call}>Call {DISTRESS_CONTACT.who}</a>
-  </div>
-);
-
-/** One calm line and two ways to reach a person. The links carry no words, and nothing is sent or kept. */
-const Quiet = () => (
-  <div className={s.person} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
-    <p><span>{QUIET[0]}</span> <span>{QUIET[1]}</span></p>
-    <div>
-      <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-      <a href={DISTRESS_CONTACT.call}>Call</a>
-    </div>
   </div>
 );
 

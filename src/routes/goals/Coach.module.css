@@ -103,6 +103,13 @@
 .step::before { content: ''; position: absolute; left: 17px; top: 42px; bottom: 6px; width: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .step:last-child::before { display: none; }
 .step .icon { border-radius: 50%; }
+/* COACH-BACK: a step on its own, with no line down to the next. */
+.only p { margin-bottom: 0; }
+.only .when { display: block; }
+.ways { display: grid; gap: 10px; }
+.ways .row { margin-top: 0; }
+.look a.row { text-decoration: none; }
+.rest > :first-child { margin-top: 14px; }
 .stepRow { display: grid; grid-template-columns: minmax(0, 1fr) 18px; gap: 12px; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .stepRow > span > span { display: block; }
 .when { font-size: var(--fs-small); line-height: 1.125rem; font-weight: 700; color: var(--look-accent-text, var(--accent)); }

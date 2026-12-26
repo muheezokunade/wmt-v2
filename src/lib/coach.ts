@@ -12,7 +12,7 @@ import type { ReportReason } from './coachReport';
 
 /** COACH: "Plan with me". The database says whether it's open and holds the chat; the coach Worker talks to the model. */
 export type CoachTurn = { id: string; said: string; reply: CoachReply };
-export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null };
+export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null; /** COACH-BACK: it began with "It's been a hard week". */ back?: boolean };
 export type CoachState = {
   open: boolean;
   /** The version of the agreement they accepted and haven't stopped, or null. */
@@ -27,6 +27,8 @@ export type CoachState = {
   past?: boolean;
   /** COACH-CHANGE: whether a chat can be about a goal they already have. Not there when it isn't offered. */
   change?: boolean;
+  /** COACH-BACK: "Back on track" can be started. */
+  back?: boolean;
   session: CoachSession | null;
 };
 export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };

@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { Action } from '../../lib/goals';
 import { dayPart } from '../../lib/coachPlan';
+import { DISTRESS_CONTACT, QUIET } from '../../lib/coachWords';
 import s from './Coach.module.css';
 
 /** COACH, the new look (Muheez, 26 Dec): the pieces its screens share. They load only when the coach is opened. */
@@ -71,3 +72,14 @@ export function Bubble({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** One calm line and two ways to reach a person. The links carry no words, and nothing is sent or kept. */
+export const Quiet = () => (
+  <div className={s.person} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
+    <p><span>{QUIET[0]}</span> <span>{QUIET[1]}</span></p>
+    <div>
+      <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a href={DISTRESS_CONTACT.call}>Call</a>
+    </div>
+  </div>
+);

@@ -11,6 +11,7 @@ import { pastLines } from '../../lib/coachPast';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { SubHeader } from '../../components/ui';
+import { BackRest, BackStep } from '../goals/CoachBack';
 import { ChangeCard, type ChangeStep } from '../goals/CoachChange';
 import g from '../goals/Goals.module.css';
 import s from '../goals/Coach.module.css';
@@ -23,6 +24,7 @@ import s from '../goals/Coach.module.css';
  * ?report has "This answer isn't right" (COACH-REPORT); ?report=offline can't send it.
  * COACH-CHANGE, about a goal they already have: goal, goalchat and goalplan (add ?goal=c1 to the first), goalother?goal=c2 (another chat is open), goalgone?goal=x, and
  * cards (one change to an action they have, not in the app yet).
+ * COACH-BACK, "Back on track": back0 (the way in, on the first screen), back?back (its own first screen), backchat, backstep and backrest (the two ends, on their own for now).
  * ?sister has the "Skip on excused days" switch.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -65,6 +67,20 @@ const GOAL_TURNS: Record<string, CoachTurn[]> = {
 };
 GOAL_TURNS.goalother = GOAL_TURNS.goalchat!;
 
+const BACK_TURNS: CoachTurn[] = [{ id: 'b1', said: 'Work was mad and I stopped after Tuesday.', reply: { kind: 'ask', say: 'That sounds like a lot. Work can take over like that. Is there a quiet moment tomorrow?', choices: ['Before work', 'After Isha', 'Not really'] } }];
+/** COACH-BACK: the two ways it can end. Nothing behind the buttons. */
+function BackEnd({ rest }: { rest: boolean }) {
+  const [client] = useState(() => new QueryClient());
+  const nothing = () => undefined;
+  return (
+    <QueryClientProvider client={client}><div className={`${s.look} ${s.page}`} style={{ maxWidth: 600, marginInline: 'auto' }}>
+      <SubHeader title="Back on track" subline="An AI, not a person. It can be wrong." onBack={nothing} action={{ label: 'About', onClick: nothing }} />
+      {rest ? <BackRest say="I’m so sorry about your father. There’s nothing to plan today. Let people be with you, and take the time you need." onDone={nothing} />
+        : <BackStep step={{ title: 'Read 1 page before work', reason: 'You said mornings are quiet before you leave. One page is enough to begin.', schedule: 'daily', days: null, anchor: 'morning', at_time: null }} canTalk onTalk={nothing} onAdd={nothing} onDone={nothing} />}
+    </div></QueryClientProvider>
+  );
+}
+
 /** COACH-CHANGE: the three ways a change can stand. Nothing behind the buttons. */
 function Cards() {
   const now = { title: 'Read 10 pages', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null } as const;
@@ -96,11 +112,11 @@ function pretend(state: string): CoachApi {
   const reporting = new URLSearchParams(window.location.search).get('report');
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const about = state.startsWith('goal');
-  const session: CoachState['session'] = GOAL_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: GOAL_TURNS[state]!, turns_left: 8 - GOAL_TURNS[state]!.length, goal: 'c1' } : TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
+  const session: CoachState['session'] = state === 'backchat' ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: BACK_TURNS, turns_left: 4, back: true } : GOAL_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: GOAL_TURNS[state]!, turns_left: 8 - GOAL_TURNS[state]!.length, goal: 'c1' } : TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended', past3: 'past_changed' };
   let sent = TURNS[state]?.length ?? 0;
   return {
-    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }), ...(about ? { change: true } : {}) }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }), ...(about ? { change: true } : {}), ...(state.startsWith('back') ? { back: true } : {}) }),
     setPast: () => wait(300),
     past: async () => {
       await wait(300);
@@ -150,6 +166,7 @@ export function CoachPreview() {
     return { api: made, client: qc };
   });
   if (state === 'cards') return <Cards />;
+  if (state === 'backstep' || state === 'backrest') return <BackEnd rest={state === 'backrest'} />;
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
