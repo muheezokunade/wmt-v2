@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
+import { keptPlan } from '../../lib/planDraft';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -15,6 +16,7 @@ import {
   reviewOpens,
   shortDay,
   goalWindow,
+  isoDate,
   monthName,
   monthStart,
   nextMonthStart,
@@ -25,6 +27,7 @@ import {
   startsLine,
   windowSentence,
   type Goal,
+  withCommas,
 } from '../../lib/goals';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
@@ -35,6 +38,7 @@ import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 import { useWeeklyReview, type WeeklyReview } from '../../lib/weeklyReview';
+import { lateFirstMonth, useMyFirstDay } from '../../lib/monthReview';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -102,7 +106,7 @@ export function Component() {
       <div className={s.body}>
         {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
         {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
-        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
+        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth spaceId={space.id} userId={auth.user?.id ?? null} goals={goals.data} ticks={progress.data} loading={loading} today={today} month={month} weekly={weekly.data} cards={cards} share={share} />}
         {/* Design 2 (Muheez, 22 Dec): the year's goals always show; only their share card waits for the cards switch. */}
         {view === '/goals/year' && (
           <>
@@ -131,6 +135,8 @@ function useLate(waiting: boolean): boolean {
 }
 
 function ThisMonth({
+  spaceId,
+  userId,
   goals,
   ticks,
   loading,
@@ -140,6 +146,8 @@ function ThisMonth({
   cards,
   share,
 }: {
+  spaceId: string;
+  userId: string | null;
   goals: Goal[] | undefined;
   ticks: Map<string, number> | undefined;
   loading: boolean;
@@ -154,12 +162,24 @@ function ThisMonth({
   const themed = useThemed();
   const motion = useMotion();
   const name = monthName(month).toUpperCase();
+  // On the last day from noon: is the new month planned, or carried on, already? On the 1st, with no goals yet: did last
+  // month have any to bring?
+  const onThe1st = win.open && win.month === month;
+  const nextGoals = useGoals(spaceId, userId, win.month, win.open && !onThe1st);
+  const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
+  const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
+  // FIRST-MONTH: a month they joined after the 25th of has no "month gone" bar and no review. Until it's known, neither shows,
+  // so a newcomer never sees them come and go; for everyone else they appear a moment later.
+  const firstDay = useMyFirstDay(spaceId, userId ?? undefined);
+  const usual = firstDay.isSuccess ? !lateFirstMonth(month, firstDay.data, isoDate(today)) : !firstDay.isLoading;
 
   // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
   if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
 
   if (!goals?.length) {
-    const planning = win.open && win.month === month;
+    if (lastGoals.isLoading) return <div aria-busy="true" style={{ minHeight: 200, marginTop: 16 }} />;
+    const planning = onThe1st && lastGoals.data?.length !== 0;
     return (
       <div data-sky-end="" ref={skyEnd} >
         {/* TEN-DAYS: on the 1st, last month's goals can still be kept until noon. That comes first. */}
@@ -184,16 +204,16 @@ function ThisMonth({
           label={`${name} · ${left === 0 ? 'LAST DAY' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`}`}
           value={String(monthPct)}
           unit="%"
-          line={<>of the way to this month&apos;s targets<br />{monthGone(today)}% of the month gone</>}
-          progress={themed ? monthPct : undefined}
-          mark={monthGone(today)}
+          line={usual ? <>of the way to this month&apos;s targets<br />{monthGone(today)}% of the month gone</> : <>of the way to this month&apos;s targets</>}
+          progress={themed && usual ? monthPct : undefined}
+          mark={usual ? monthGone(today) : undefined}
           progressLabel="This month's targets"
           large
         >
           {win.open && (
             <ButtonLink to="/goals/plan" block className={s.heroButton}>
-              {/* On the 1st the goals here have carried on already: there's nothing left to plan, only to change. */}
-              {win.month === month ? `See my ${monthName(month)} plan` : `Plan ${monthName(win.month)}`}
+              {/* Confirmed, or carried on already: there's nothing left to plan, only to change. */}
+              {planned ? `See my ${monthName(win.month)} plan` : `Plan ${monthName(win.month)}`}
             </ButtonLink>
           )}
         </Hero>
@@ -213,7 +233,7 @@ function ThisMonth({
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
       <WeeklyCard review={weekly} />
       {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}
-      {left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
+      {!usual ? null : left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
         + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
@@ -273,7 +293,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
             <span className={s.lookOnly}><span className={`${s.legendDot} ${s[`dot_${goal.pillar}`]}`} aria-hidden="true" />{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
-            <span>{ticks} of {goal.target_value} {goal.target_unit}</span>
+            <span>{withCommas(ticks)} of {withCommas(goal.target_value)} {goal.target_unit}</span>
           </span>
         </span>
         <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />

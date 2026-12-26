@@ -38,7 +38,7 @@ describe('plain words (UX audit M-04, M-05, N-04)', () => {
   // Move me is only shown to someone still on the old app, and certificates.ts holds the stored wording it replaces.
   // The Join page says "new" only while sign-ups are closed, beside the link to today's sign-up (JOIN-SWITCH).
   it('M-05: never reminds a member of the old app', () => {
-    expect(saying(/\b(new WMT|old app|new app|original look)\b|, as before/i, ['MoveMe.tsx', 'certificates.ts', 'history.ts', 'JoinSeason.tsx'])).toEqual([]);
+    expect(saying(/\b(new WMT|old app|new app|original look)\b|, as before/i, ['MoveMe.tsx', 'certificates.ts', 'history.ts', 'JoinSeason.tsx', 'Moved.tsx'])).toEqual([]);
   });
 
   it('M-05: a belt or streak from before says its year', async () => {

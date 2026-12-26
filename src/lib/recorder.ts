@@ -1,11 +1,11 @@
 /**
  * Recording settings for voice notes (F-07, 01 Engineering Design 9): Opus at about 24 kbps,
- * so a 5-minute reflection is under 1 MB. Older iPhones without WebM recording fall back to AAC
+ * so a 5-minute reflection is under 1 MB and a full 10 minutes is about 1.8 MB. Older iPhones without WebM recording fall back to AAC
  * in MP4 at the same requested bitrate.
  */
 
 export const VOICE_BITRATE = 24_000;
-export const MAX_VOICE_SECONDS = 300;
+export const MAX_VOICE_SECONDS = 600;
 export const ONE_MB = 1024 * 1024;
 
 const PREFERRED_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4'];

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(16);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000004601', 'payments-owner@example.test'),
@@ -35,10 +35,16 @@ select ok(not has_function_privilege('authenticated','public.reserve_admin_refun
   'A browser cannot reserve a refund directly');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000004602","role":"authenticated"}', true);
-select is(jsonb_array_length(public.admin_payment_overview('00000000-0000-0000-0000-000000004604')->'members'),
-  3, 'Admins can see the membership status list');
+-- OWNER-ONLY (800000): payments are the owner's.
+select throws_ok($$select public.admin_payment_overview('00000000-0000-0000-0000-000000004604')$$,
+  '42501', 'not_allowed', 'An admin cannot see the payment list (OWNER-ONLY)');
 select throws_ok($$select public.admin_mark_membership_paid('00000000-0000-0000-0000-000000004604',
   '00000000-0000-0000-0000-000000004603', 'receipt-fixture')$$, '42501', 'owner_required', 'Ordinary admins cannot mark paid');
+select throws_ok($$select public.admin_settle_membership_exit('00000000-0000-0000-0000-000000004604',
+  '00000000-0000-0000-0000-000000004608', 'collected', 'exit-receipt')$$, '42501', 'not_allowed', 'Nor settle an exit (OWNER-ONLY)');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000004601","role":"authenticated"}', true);
+select is(jsonb_array_length(public.admin_payment_overview('00000000-0000-0000-0000-000000004604')->'members'),
+  3, 'The owner can see the membership status list');
 select public.admin_settle_membership_exit('00000000-0000-0000-0000-000000004604',
   '00000000-0000-0000-0000-000000004608', 'collected', 'exit-receipt');
 select is((select details->>'settlement' from public.audit_log where action = 'membership.exit_fee_settled'),
@@ -48,10 +54,13 @@ set local role service_role;
 select throws_ok($$select public.reserve_admin_refund('00000000-0000-0000-0000-000000004604',
   '00000000-0000-0000-0000-000000004607', '00000000-0000-0000-0000-000000004603', 'Duplicate payment')$$,
   '42501', 'not_allowed', 'The service RPC also checks the authenticated actor’s Space role');
+select throws_ok($$select public.reserve_admin_refund('00000000-0000-0000-0000-000000004604',
+  '00000000-0000-0000-0000-000000004607', '00000000-0000-0000-0000-000000004602', 'Duplicate payment')$$,
+  '42501', 'not_allowed', 'An admin cannot refund (OWNER-ONLY)');
 select set_config('test.admin_refund', (public.reserve_admin_refund('00000000-0000-0000-0000-000000004604',
-  '00000000-0000-0000-0000-000000004607', '00000000-0000-0000-0000-000000004602', 'Duplicate payment')->>'request'), true);
+  '00000000-0000-0000-0000-000000004607', '00000000-0000-0000-0000-000000004601', 'Duplicate payment')->>'request'), true);
 select is(public.reserve_admin_refund('00000000-0000-0000-0000-000000004604', '00000000-0000-0000-0000-000000004607',
-  '00000000-0000-0000-0000-000000004602', 'Duplicate payment')->>'request',
+  '00000000-0000-0000-0000-000000004601', 'Duplicate payment')->>'request',
   current_setting('test.admin_refund'), 'A retry reuses the same provider reference');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000004603","role":"authenticated"}', true);
 set local role authenticated;

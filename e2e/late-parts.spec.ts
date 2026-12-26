@@ -22,7 +22,9 @@ for (const times of [1, 2]) {
     const sheet = page.getByRole('dialog', { name: 'Are you sure?' });
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
-    await expect(action).toHaveCount(0);
+    // TODAY-DONE: done, it folds into the done row; Show finds it there, ticked.
+    await page.getByRole('button', { name: /^\d+ done/ }).click();
+    await expect(action).toHaveAttribute('aria-checked', 'true');
     await noErrorPage(page);
     await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   });

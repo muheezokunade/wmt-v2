@@ -3,7 +3,7 @@ import { hasMember, signIn } from './support';
 
 // UX-SYSTEM, M-07 (UX audit, 22 Dec): controls smaller than 44 by 44. Today's and the month plan's are A11Y-TARGET's
 // (#682), the goal editor's UX-GOALS' (#701), the composer's Community's (#636) and the course form's Learn's (#708).
-const SCREENS = ['/welcome/1', '/welcome/4', '/today/week', '/goals', '/goals/year', '/grow/quran', '/grow/quran/index', '/grow/money/new', '/you/settings'];
+const SCREENS = ['/welcome/1', '/welcome/4', '/today/week', '/goals', '/goals/year', '/grow/quran', '/grow/quran/find', '/grow/money/new', '/you/settings'];
 
 /** Every control under 44px. A link inside a sentence may be the height of its line (WCAG 2.5.8). */
 const small = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('a[href], button, input:not([type=hidden]), select, summary, [role=tab]')].flatMap((el) => {

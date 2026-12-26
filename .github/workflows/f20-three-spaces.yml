@@ -33,7 +33,7 @@ jobs:
           out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
                 -f supabase/tests/database/f20_three_spaces.test.sql 2>&1); rc=$?
           echo "$out"
-          [ $rc -eq 0 ] && grep -qx '1\.\.18' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.19' <<<"$out" && ! grep -q '^not ok' <<<"$out"
   # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database, so a
   # clash with an older test shows up before the PR's staging checks run.
   suite:

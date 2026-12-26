@@ -1,5 +1,6 @@
 import { paidTo } from './adminPayments';
 import { useQuery } from '@tanstack/react-query';
+import { familyName } from './families';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
 
@@ -62,7 +63,7 @@ export const noFamilyCount = (members: AdminMember[], usesFamilies: boolean) => 
 
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
-  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ? familyName(x.family_name) : 'no family'}`;
   const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
   return same && m.email ? `${label(m)} · ${m.email}` : label(m);
 }
@@ -97,6 +98,8 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
     case 'cancelled': {
       // Cancelled keeps their access: to the last paid day, or the day a free trial ends, as their own page says.
       const until = m.current_period_end ?? m.trial_ends_at;
+      // OWNER-ONLY: an admin isn't given the dates, only that it's cancelled.
+      if (!until) return { short: 'CANCELLED', long: 'Cancelled' };
       if (until && Date.parse(until) > now) {
         return { short: 'CANCELLED', long: `Cancelled · access until ${day(m.current_period_end ? paidTo(until, now) : until)}` };
       }

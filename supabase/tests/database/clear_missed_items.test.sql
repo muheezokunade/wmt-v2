@@ -60,7 +60,7 @@ select is(pg_temp.items('a', '2027-03-09'), 'reflection_note void, buddy_note vo
 select is((select count(*)::int from public.miss_items i, private.overdue_items(i.space_id, i.owner_id, '2027-03-14 09:00+00') x where i.member_id = pg_temp.u('a')), 0, 'nothing blocks A or B, now or later');
 select is((select status::text from public.day_results where user_id = pg_temp.u('a') and day = '2027-03-09'), 'missed', 'the day still counts as missed');
 select is((select count(*)::int from public.audit_log where space_id = pg_temp.u('space') and action = 'miss_item.cleared' and actor_id = pg_temp.u('o')), 3, 'each is in the audit log, with who');
-select is((select string_agg(distinct title, ',') || ' ' || count(*) from public.notifications where space_id = pg_temp.u('space') and dedupe_key like 'miss-cleared:%'), 'Cleared by an admin 2', 'A and B are told once each');
+select is((select string_agg(distinct title, ',') || ' ' || count(*) from public.notifications where space_id = pg_temp.u('space') and dedupe_key like 'miss-cleared:%'), 'Cleared by an admin,Voice note cleared for Tue 9 Mar 2', 'A and B are told once each');
 select is(pg_temp.close('a', '2027-03-09'), 'missed', 'the day closes again, still missed');
 select is(pg_temp.items('a', '2027-03-09'), 'reflection_note void, buddy_note void, donation void', 'and asks for nothing again');
 

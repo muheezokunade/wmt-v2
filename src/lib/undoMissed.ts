@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import type { MissedReason } from './today';
 
 /** UNDO-MISS (Muheez, 22 Dec): an admin undoes a day that wrongly counted as missed (database: undo_missed_day). */
 type Person = { id: string; first_name: string | null };
 export type MissedDay = {
   day: string;
   pct: number;
+  /** WHY-MISSED: the close's own reason. */
+  reason?: MissedReason | null;
   /** Something was overdue at the lock, so ticking was blocked. */
   blocked: boolean;
   must_missed: boolean;

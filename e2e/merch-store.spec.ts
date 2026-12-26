@@ -117,6 +117,9 @@ test('G-05b: refused or closed, nothing is lost; shut or offline, it says so', a
   }
   await page.goto('/dev/store?closed');
   await expect(page.getByRole('heading', { name: 'The store isn’t open yet' })).toBeVisible();
+  // Sign-ups are closed here too: their date is said as theirs, never on a button under the store's own words.
+  await expect(page.locator('main').getByText(/^Sign-ups for WMT 2027 open (on 26 December|very soon)\.$/)).toBeVisible();
+  await expect(page.locator('main').getByRole('link')).toHaveText(['Back to home']);
   await page.goto('/dev/store?offline');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await page.goto('/dev/store/order/NOT-AN-ORDER');

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -26,6 +26,7 @@ function codeScreenAfter(sends: number) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.mocked(auth.sendCode).mockResolvedValue();
 });
 afterEach(() => vi.clearAllMocks());
@@ -45,8 +46,7 @@ describe('sign-in email (F-06)', () => {
     renderApp('/signin', { auth: signedOut });
     expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amina@example.test');
     // Read once: it isn't kept for a later sign-in.
-    expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
-    window.localStorage.clear();
+    await waitFor(() => expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull());
   });
 
   it('#750 UX pass: without the wish to join, a kept email isn\'t filled in', async () => {
@@ -64,6 +64,28 @@ describe('sign-in email (F-06)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'We can’t send sign-in emails right now. Continue with Google, or try again in an hour.',
     );
+  });
+
+  // NEWEST-CODE: each new code stops the one before it. When email is slow, the first arrives after the second was asked for,
+  // and "send a new code" would stop the second as well.
+  it('after a second code: says the last one has stopped, and points to the newest email, not to another new code', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.verifyCode).mockRejectedValue(failure('bad-code', 'Token has expired or is invalid'));
+    codeScreenAfter(1);
+    await user.click(await screen.findByRole('button', { name: 'Send it again' }));
+    expect(await screen.findByText('A new code is on its way. Use that one: the last code has stopped working.')).toBeTruthy();
+    await user.type(screen.getByLabelText('8-digit code'), '12345678');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'That code doesn’t work. Only the code in the newest email does, and it can take a few minutes to arrive.',
+    );
+  });
+
+  it('with only one code sent, a refused one is wrong or has expired, as before', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.verifyCode).mockRejectedValue(failure('bad-code', 'Token has expired or is invalid'));
+    codeScreenAfter(1);
+    await user.type(await screen.findByLabelText('8-digit code'), '12345678');
+    expect((await screen.findByRole('alert')).textContent).toBe('That code is wrong or has expired. Check the email, or send a new code.');
   });
 
   it('gives the exact wait when one address asks again too soon, and holds the resend button that long', async () => {

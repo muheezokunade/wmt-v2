@@ -26,6 +26,8 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .backdrop {
   background: color-mix(in srgb, var(--look-on-bright) 55%, transparent);
 }
+/* In Dusk the page behind is as dark as the sheet, so the sheet draws its own edge. A shadow, so nothing inside moves. */
+:global(html[data-look="dusk"]) .sheet { box-shadow: 0 0 0 1px var(--look-glass-line); }
 
 /* PLACE-TOGETHER: a sheet with a long list. What's marked data-foot, and the closing button under it, stay in view at any screen size; the rest scrolls between them and the title. */
 .sheet:has(> .body > [data-foot]) { display: flex; flex-direction: column; overflow: hidden; }
@@ -33,3 +35,15 @@
 .sheet > .handle { align-self: center; }
 .body:has(> [data-foot]) { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 180px; margin-inline: -20px; padding-inline: 20px; }
 .body > [data-foot] { position: sticky; bottom: 0; margin-inline: -20px; padding: 12px 20px 0; border-top: 1px solid var(--line); background: linear-gradient(var(--surface), var(--surface)), var(--look-base, var(--surface)); }
+
+/* CLEAR-SOME: only what's marked data-stick stays in view, at the bottom while there's more under it. The title, the list, the line after it and the closing button all scroll, so at large text on a short phone the list is seen first. */
+.sheet:has(> .body > [data-stick]) { padding-bottom: 0; scroll-padding-bottom: 7rem; }
+.sheet:has(> .body > [data-stick]) > :last-child { margin-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.body > [data-stick] { position: sticky; bottom: env(safe-area-inset-bottom, 0px); margin-inline: -20px; padding: 12px 20px 10px; border-top: 1px solid var(--line); background: linear-gradient(var(--surface), var(--surface)), var(--look-base, var(--surface)); box-shadow: 0 env(safe-area-inset-bottom, 0px) 0 var(--look-base, var(--surface)); }
+/* Over the strip that covers the home bar. */
+.body > [data-stick] ~ *, .sheet:has(> .body > [data-stick]) > .body ~ * { position: relative; }
+
+/* POST-SHEET: a closing button shaped like the rows above it. */
+.closeRow { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border: 0; border-radius: 18px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+.closeRow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

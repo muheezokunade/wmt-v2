@@ -268,7 +268,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
     await user.click(await screen.findByRole('button', { name: /Add a new goal/ }));
     const walk = screen.getByRole('link', { name: /Walk every day/ });
-    expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&template=walk');
+    expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&from=plan&template=walk');
     expect(screen.getByRole('link', { name: 'Write my own' })).toBeTruthy();
     await user.click(walk);
     expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Walk every day');
@@ -315,7 +315,7 @@ describe('goal progress (D-15 follow-up)', () => {
 });
 
 describe('action amounts (Dec-41)', () => {
-  it('sends each action\'s amount (1 when not set, kept between 1 and 1,000)', async () => {
+  it('sends each action\'s amount (1 when not set, kept between 1 and 1,000,000)', async () => {
     vi.mocked(goals.saveGoal).mockClear();
     const real = await vi.importActual<typeof import('../../lib/goals')>('../../lib/goals');
     const rpc = vi.fn().mockResolvedValue({ data: 'g1', error: null, status: 200 });
@@ -326,12 +326,103 @@ describe('action amounts (Dec-41)', () => {
       actions: [
         { title: 'Read 2 pages', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 2 },
         { title: 'Walk', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false },
-        { title: 'Huge', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 5000 },
+        { title: 'Huge', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 5_000_000 },
       ],
     } as never);
     const sent = rpc.mock.calls[0]?.[1] as { p: { actions: Array<{ amount: number }> } };
-    expect(sent.p.actions.map((a) => a.amount)).toEqual([2, 1, 1000]);
+    expect(sent.p.actions.map((a) => a.amount)).toEqual([2, 1, 1_000_000]);
     spy.mockRestore();
+  });
+
+  it('BIG-NUMBERS: a big target and a big tick are kept as typed, with commas, and saved', async () => {
+    vi.mocked(goals.saveGoal).mockClear();
+    vi.mocked(goals.saveGoal).mockResolvedValue('g1');
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.type(await screen.findByLabelText('Your goal'), 'Walk every day');
+    const target = screen.getByLabelText<HTMLInputElement>('Target number');
+    await user.type(target, '300000');
+    expect(target.value).toBe('300,000');
+    await user.type(screen.getByLabelText('What are you counting?'), 'steps');
+    await user.type(screen.getByLabelText('Action'), 'Walk 10,000 steps');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    await user.clear(tick);
+    expect(tick.value).toBe(''); // it stayed at 1, so typing 5 made 15
+    await user.type(tick, '10000');
+    expect(tick.value).toBe('10,000');
+    expect(screen.queryByText(/^Up to/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
+    const sent = vi.mocked(goals.saveGoal).mock.calls[0]![1];
+    expect([sent.target_value, sent.actions[0]!.amount]).toEqual([300_000, 10_000]);
+  });
+
+  it('BIG-NUMBERS: past the top, or with a dot, nothing typed changes: a line says why and it is not saved', async () => {
+    vi.mocked(goals.saveGoal).mockClear();
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.type(await screen.findByLabelText('Your goal'), 'Save for the house');
+    const target = screen.getByLabelText<HTMLInputElement>('Target number');
+    await user.type(target, '100000000');
+    expect(screen.queryByText('Up to 100,000,000')).toBeNull();
+    await user.type(target, '0');
+    expect(target.value).toBe('1,000,000,000');
+    expect(screen.getByText('Up to 100,000,000')).toBeTruthy();
+    expect(target.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(target.getAttribute('aria-describedby')!)?.textContent).toBe('Up to 100,000,000');
+    await user.type(screen.getByLabelText('What are you counting?'), 'naira saved');
+    await user.type(screen.getByLabelText('Action'), 'Put some away');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    const tick = screen.getByLabelText<HTMLInputElement>('Each tick counts as');
+    await user.clear(tick);
+    await user.type(tick, '1000001');
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(goals.saveGoal).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Target this month: up to 100,000,000.Each tick counts as: a whole number, up to 1,000,000.');
+
+    await user.clear(tick);
+    await user.type(tick, '2.5');
+    await user.clear(target);
+    await user.type(target, '2.5');
+    await user.tab();
+    expect([target.value, tick.value]).toEqual(['2.5', '2.5']);
+    expect(screen.getAllByText('Whole numbers only')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(goals.saveGoal).not.toHaveBeenCalled();
+    await user.clear(tick);
+    await user.tab();
+    expect(tick.value).toBe('1'); // left empty, a tick counts as 1
+    await user.clear(tick);
+    await user.type(tick, '0');
+    await user.tab();
+    expect(tick.value).toBe('1');
+    await user.click(screen.getByRole('button', { name: 'Raise the target' }));
+    expect(target.value).toBe('1');
+    expect(screen.queryByText('Whole numbers only')).toBeNull();
+    window.localStorage.clear(); // what was typed is kept for next time (KEEP-GOAL)
+  });
+
+  it('BIG-NUMBERS: a number that can\'t be used, in an action they closed, is in front of them when Save refuses it', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.type(await screen.findByLabelText('Your goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Target number'), '30');
+    await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+    await user.type(screen.getByLabelText('Action'), 'Walk');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await user.clear(screen.getByLabelText('Each tick counts as'));
+    await user.type(screen.getByLabelText('Each tick counts as'), '2000000');
+    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy(); // it can't be closed over
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByLabelText('Each tick counts as')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Each tick counts as').value).toBe('2,000,000');
+    expect(screen.getByText('Up to 1,000,000')).toBeTruthy();
+    expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).not.toBe('true'); // its name is fine
+    window.localStorage.clear();
   });
 
   it('M-32, M-33: a new action asks its name and how often; the rest is under More options, and a tick says what it counts', async () => {

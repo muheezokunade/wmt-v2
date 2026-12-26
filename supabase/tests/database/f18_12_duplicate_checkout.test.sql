@@ -11,7 +11,7 @@ insert into auth.users (id, email)
 select ('f1812000-0000-4000-8000-0000000000' || x)::uuid, 'f18-12-' || x || '@example.test' from unnest(array['a1','a2','a3','a4','a5','a6','d1']) x;
 insert into public.spaces (id, slug, name) values ('f1812000-0000-4000-8000-000000000001', 'f18-12', 'F18-12, disposable');
 insert into public.memberships (space_id, user_id, role)
-select 'f1812000-0000-4000-8000-000000000001', ('f1812000-0000-4000-8000-0000000000' || x)::uuid, (case x when 'd1' then 'admin' else 'member' end)::public.space_role
+select 'f1812000-0000-4000-8000-000000000001', ('f1812000-0000-4000-8000-0000000000' || x)::uuid, (case x when 'd1' then 'owner' else 'member' end)::public.space_role
   from unnest(array['a1','a2','a3','a4','a5','a6','d1']) x;
 insert into public.member_plans (id, space_id, name, amount_kobo) values ('f1812000-0000-4000-8000-000000000002', 'f1812000-0000-4000-8000-000000000001', 'Monthly', 500000);
 -- Each is paid to four days from now.
@@ -121,7 +121,7 @@ select pg_temp.opened('a7', 'f1812-a7-transfer', '30 minutes');
 update public.memberships set role = 'owner' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
 select set_config('request.jwt.claims', json_build_object('sub', 'f1812000-0000-4000-8000-0000000000d1', 'role', 'authenticated')::text, true);
 select public.admin_mark_membership_paid('f1812000-0000-4000-8000-000000000001', 'f1812000-0000-4000-8000-0000000000a7', 'HAND-0001');
-update public.memberships set role = 'admin' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
+update public.memberships set role = 'owner' where user_id = 'f1812000-0000-4000-8000-0000000000d1';
 select is(pg_temp.paid('f1812-a7-transfer', '0'), 'applied', 'LAUNCH-EVENING: the transfer the owner marked paid by hand arrives');
 select is(pg_temp.ahead('a7') || '/' || pg_temp.flags('f1812-a7-transfer'), 'one month, active/payment.duplicate', 'LAUNCH-EVENING: one month, and the admins are shown it');
 select is(pg_temp.mine('a7'), 'none', 'LAUNCH-EVENING: but the member, who paid once, isn''t told they paid twice');

@@ -52,8 +52,8 @@ function UndoSheet({ item, onClose, onDone }: { item: MissedDay; onClose: () => 
       <p id="undo-reason-help" className={s.itemLine}>
         Only admins see it, and it goes in the audit log{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
       </p>
-      {error && <p className={s.errors} role="alert">{error}</p>}
-      <div className={u.action}>
+      <div className={s.sheetFoot} data-foot>
+        {error && <p className={s.errors} role="alert">{error}</p>}
         <Button block disabled={busy || left > 0} onClick={() => void undo()}>{busy ? 'Undoing…' : 'Undo the missed day'}</Button>
       </div>
     </Sheet>

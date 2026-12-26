@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Footer, SiteNav } from './SiteNav';
 import { signedInHere } from '../../lib/auth/storage';
-import { joinSoon, useJoinOpen } from '../../lib/joinOpen';
-import { useUpcoming } from '../../lib/publicEvents';
+import { beforeLaunch, joinSoon, openingDayCame, useJoinOpen } from '../../lib/joinOpen';
+import { NOT_YET, useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
 
 export function BeltProgression() {
@@ -112,11 +112,21 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
 }
 
 export function Landing() {
-  const [next] = useUpcoming(1);
+  const events = useUpcoming(1);
+  const next = events[0];
   // JOIN-SWITCH: while sign-ups are closed, each scene leads with what someone can do today.
   const { open, closed } = useJoinOpen();
   // N-25: someone signed in on this device is a member already, so no scene asks them to join or shows the price.
   const [member] = useState(signedInHere);
+  // HOME-STEADY (#830): on a slow line the answers come after the buttons, and a button that moved put the wrong page under
+  // a thumb. So which of the two is first is settled once, from what's known at the start, and the event's place is kept
+  // until its answer is in. After the Goal-Setting Night there's usually no event, so no place is kept.
+  const [joinFirst] = useState(() => member || open || openingDayCame());
+  const [keepPlace] = useState(() => beforeLaunch());
+  const waiting = keepPlace && events === NOT_YET;
+  const eventButton = next
+    ? <Link className={open || member ? s.ghost : s.button} to={'/events/' + next.key}>{next.title}</Link>
+    : waiting && <span className={s.ghost + ' ' + s.place} aria-hidden="true">Goal-Setting Night</span>;
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
@@ -140,9 +150,9 @@ export function Landing() {
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
-                <div className={s.buttons + ((i === 0 && !next) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
+                <div className={s.buttons + ((i === 0 && !next && !waiting) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
                   {member && scene.mine && <Link className={s.button} to={scene.mine[1]}>{scene.mine[0]}</Link>}
-                  {!member && !open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
+                  {i === 0 && !joinFirst && eventButton}
                   {!(member && scene.mine) && (open || i < 2) && (
                     <Link
                       className={!open && i === 0 && next ? s.ghost : s.button}
@@ -151,11 +161,7 @@ export function Landing() {
                       {closed && i !== 1 ? joinSoon() : scene.button}
                     </Link>
                   )}
-                  {i === 0 ? (open || member) && next && (
-                    <Link className={s.ghost} to={'/events/' + next.key}>
-                      {next.title}
-                    </Link>
-                  ) : (
+                  {i === 0 ? joinFirst && eventButton : (
                     <Link className={s.ghost} to={scene.to}>
                       {scene.other}
                     </Link>
@@ -163,7 +169,7 @@ export function Landing() {
                 </div>
                 {i === 0 && !member && (
                   <small>
-                    10 days free from the first day you tick, then ₦5,000 a month
+                    Take 10 days to see if WMT is where you want to be
                   </small>
                 )}
               </div>

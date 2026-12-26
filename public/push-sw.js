@@ -1,3 +1,21 @@
+/* MAIN-ADDRESS: the old app's worker was wemovetomorrow.com/sw.js, so a phone that has it takes this one in its place. On that address
+   it only ends itself: nothing is kept, whatever the old app left is deleted, and an old app still open loads the new page.
+   First in the file, and it stops the event there, so the app's own worker below it never starts on that address. */
+if (/^(?:www\.)?wemovetomorrow\.com$/i.test(self.location.hostname)) {
+  const only = (run) => (event) => {
+    event.stopImmediatePropagation();
+    if (run) event.waitUntil(run());
+  };
+  self.addEventListener('install', only(() => self.skipWaiting()));
+  self.addEventListener('activate', only(async () => {
+    await Promise.all((await caches.keys()).map((name) => caches.delete(name)));
+    await self.registration.unregister();
+    // Not waited for: a page's request waits until this is done.
+    for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.navigate(page.url).catch(() => undefined);
+  }));
+  self.addEventListener('fetch', only());
+}
+
 /* D-08: web push in the service worker (imported by the generated service worker). */
 self.addEventListener('push', (event) => {
   let data = {};

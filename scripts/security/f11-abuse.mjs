@@ -132,8 +132,8 @@ check(certTally[200] === 20 && certTally[429] === 10,
 let hosted = {};
 try { hosted = JSON.parse(readFileSync(new URL('../../supabase/auth.json', import.meta.url), 'utf8')); } catch { /* missing: the check fails */ }
 check(hosted.rate_limit_otp === 30 && hosted.rate_limit_verify === 30 && hosted.smtp_max_frequency === 60
-  && hosted.rate_limit_email_sent === 100,
-  'auth.json: 30 code requests and 30 code checks per caller in 5 minutes, 60 s per address, 100 emails an hour',
+  && hosted.rate_limit_email_sent === 250,
+  'auth.json: 30 code requests and 30 code checks per caller in 5 minutes, 60 s per address, 250 emails an hour',
   JSON.stringify({ rate_limit_otp: hosted.rate_limit_otp, rate_limit_verify: hosted.rate_limit_verify,
     smtp_max_frequency: hosted.smtp_max_frequency, rate_limit_email_sent: hosted.rate_limit_email_sent }));
 

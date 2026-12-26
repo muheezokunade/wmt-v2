@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
 import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
+import { forgetNote } from '../../lib/keptNote';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import { formatTimeIn } from '../../lib/time';
+import { NO_CONNECTION } from '../../lib/wentWrong';
 import s from './MissItem.module.css';
 
 /**
@@ -41,6 +43,16 @@ const UPLOAD_FAILED: Record<string, string> = {
   paused: 'Uploads are paused for a little while. Your recording is still here; try again later.',
 };
 
+/** A voice note that wasn't sent. The recording is still on the phone whatever went wrong, so the words say so. */
+function voiceFailed(err: unknown): string {
+  const known = err instanceof FileError ? UPLOAD_FAILED[err.reason] : undefined;
+  if (known) return known;
+  const said = missMessage(err);
+  if (said === NO_CONNECTION) return UPLOAD_FAILED.network ?? said;
+  if (said === 'Something went wrong on our side. Please try again.') return 'Something went wrong on our side. Your recording is still here; try again.';
+  return said;
+}
+
 /** The recording messages, for a donation's photo or PDF. */
 const PROOF_UPLOAD_FAILED: Record<string, string> = {
   ...UPLOAD_FAILED,
@@ -51,7 +63,7 @@ const PROOF_UPLOAD_FAILED: Record<string, string> = {
 /** The note that was sent. Recorded before 16 Dec's change, it opens only for who could hear it then. */
 function SentNote({ fileId }: { fileId: string }) {
   const link = useFileLink(fileId);
-  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" />;
+  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" onExpired={() => void link.refetch()} />;
   if (link.isPending) return <Skeleton width={220} height={56} />; // as tall as the player (N-09)
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
@@ -72,7 +84,13 @@ export function Component() {
   const auth = useAuth();
   const profile = useProfile(auth.user?.id ?? null);
   const item = useMissItem(id);
+  // TEN-MINUTES: settled another way (WhatsApp checked, coins, an admin): a note kept on this phone for it goes too.
+  const settledId = item.data && item.data.status !== 'open' && !awaitsCheck(item.data) ? item.data.id : null;
+  const userId = auth.user?.id;
+  useEffect(() => { if (settledId && userId) void forgetNote(`${userId} ${settledId}`); }, [settledId, userId]);
   const [error, setError] = useState<string | null>(null);
+  // The error under "Or pay with coins" is only ever the coins' own: a voice note that failed says so at the recorder.
+  const [coinsFailed, setCoinsFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
   const [asking, setAsking] = useState(false);
@@ -121,7 +139,8 @@ export function Component() {
       const file = await uploadFile({ spaceId: it.space_id, kind: it.kind === 'buddy_note' ? 'buddy_note' : 'reflection_note', blob: recording.blob, seconds: recording.seconds, visibility: 'space' });
       await submitMissItem(it.id, file.id);
     } catch (err) {
-      setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
+      setError(voiceFailed(err));
+      setCoinsFailed(false);
       throw err;
     }
     await done();
@@ -131,6 +150,7 @@ export function Component() {
     if (!proof) return;
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       const blob = await shrinkImage(proof);
       const file = await uploadFile({ spaceId: it.space_id, kind: 'donation_proof', blob });
@@ -145,6 +165,7 @@ export function Component() {
   async function onWhatsapp() {
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       await submitMissItemWhatsapp(it.id);
       setAsking(false);
@@ -160,12 +181,14 @@ export function Component() {
   async function onBail() {
     setBusy(true);
     setError(null);
+    setCoinsFailed(false);
     try {
       await bailOutMissItem(it.id);
       setSpending(false);
       await done();
     } catch (err) {
       setError(missMessage(err));
+      setCoinsFailed(true);
       setBusy(false);
     }
   }
@@ -200,6 +223,9 @@ export function Component() {
             </div>
           </div>
         </div>
+
+        {/* MISSED-DAY-PAGE: my own day, whole: what I left, what I did and when. */}
+        {mine && it.status !== 'void' && <div className={s.see}><ButtonLink variant="secondary" block relative="path" to={`../../missed/${it.day}`}>See what happened</ButtonLink></div>}
 
         {it.note && it.status === 'open' && (
           <p className={s.note} role="status">
@@ -238,9 +264,7 @@ export function Component() {
               <strong>Waiting for admin check</strong>
               <p className={s.help}>
                 You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
-                {it.held ? 'You can keep ticking while your pardon is being decided.'
-                  : overdue ? 'You can tick again once an admin confirms it.'
-                    : `You can tick until ${due}. After that, once an admin confirms it.`}
+                This note doesn&apos;t pause your ticking while an admin checks it.
               </p>
             </div>
             )}
@@ -257,7 +281,8 @@ export function Component() {
             )}
             {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
             <div className={s.recorder}>
-              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
+              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
+                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking || coinsFailed ? null : error} />
             </div>
             {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>
@@ -292,7 +317,7 @@ export function Component() {
             <Button variant="secondary" block disabled={busy || short} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>
-            {error && !asking && !spending && it.kind !== 'donation' && (
+            {error && coinsFailed && !asking && !spending && it.kind !== 'donation' && (
               <p className={s.error} role="alert">
                 {error}
               </p>
@@ -309,8 +334,8 @@ export function Component() {
         )}
         {asking && it.status === 'open' && (
           <Sheet title="Sent on WhatsApp?" closeLabel="Cancel" onClose={() => { setAsking(false); setError(null); }}>
-            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. Until they do, it still
-              counts as owed, and a day that locks before they check stays as it locked.</p>
+            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it. This
+              note doesn&apos;t pause your ticking while they do.</p>
             {error && <p className={s.error} role="alert">{error}</p>}
             <Button block disabled={busy} onClick={() => void onWhatsapp()}>{busy ? 'Saving…' : "Yes, I've sent it"}</Button>
           </Sheet>

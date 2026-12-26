@@ -22,7 +22,7 @@ export type MissItem = {
   status: MissStatus;
   note: string | null;
   submitted_at: string | null;
-  /** D-05c: recorded in the app, or said to be sent in the WhatsApp group, which counts once an admin confirms it. */
+  /** D-05c: recorded in the app, or said to be sent in the WhatsApp group. Either way it counts from then, and an admin checks it. */
   submitted_via?: 'app' | 'whatsapp' | null;
   /** What was sent for it. Whether you may play it is the file's own rule. */
   file_id?: string | null;
@@ -44,7 +44,7 @@ async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissI
   });
 }
 
-/** D-05c: sent on WhatsApp and not checked yet. Until an admin confirms it, it's still owed (private.overdue_items). */
+/** D-05c: sent on WhatsApp and not checked yet. Ticking goes on meanwhile (Muheez, 23 Dec; private.overdue_items). */
 export const awaitsCheck = (i: Pick<MissItem, 'status' | 'submitted_via'>) => i.status === 'submitted' && i.submitted_via === 'whatsapp';
 
 /**
@@ -166,16 +166,17 @@ const pronoun = (g: Gender) => pronouns(g).object;
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
  * item due). Overdue items come first because they stop ticking, unless a pardon is being decided.
+ * `see` is my own missed day, for the page that shows all of it (MISSED-DAY-PAGE); a note to my buddy has none.
  */
-export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean } | null {
+export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean; see?: string | undefined } | null {
   const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
-  // Something to do comes before something to wait for.
-  const waiting = items.find((i) => awaitsCheck(i) && !i.held && Date.parse(i.due_at) <= now);
-  if (waiting && !open.some((i) => Date.parse(i.due_at) <= now && !i.held)) {
-    return { text: 'Waiting for an admin to check your WhatsApp voice note. You can tick again once they confirm it.', label: 'See it', to: `/today/item/${waiting.id}`, blocked: true };
-  }
   const item = open.find((i) => Date.parse(i.due_at) <= now && !i.held) ?? open.find((i) => !i.held) ?? open[0];
   if (!item) return null;
+  const card = missWords(item, timeZone, now);
+  return item.member_id === item.owner_id ? { ...card, see: item.day } : card;
+}
+
+function missWords(item: MissItem, timeZone: string, now: number): { text: string; label: string; to: string; blocked: boolean } {
   const overdue = Date.parse(item.due_at) <= now && !item.held;
   const due = dueText(item.due_at, timeZone, now);
   const to = `/today/item/${item.id}`;

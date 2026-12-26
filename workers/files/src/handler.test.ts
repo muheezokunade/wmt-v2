@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { oggOpusToWebm } from '../../../src/lib/opus/container';
-import { LINK_SECONDS, handle, type Env, type Storage } from './handler';
+import { LINK_SECONDS, MAX_BYTES, handle, type Env, type Storage } from './handler';
 
 const env: Env = {
   SUPABASE_URL: 'https://db.example.test',
@@ -139,7 +139,7 @@ describe('upload', () => {
 
   it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
     const r2 = storage();
-    expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
+    expect((await handle(uploadRequest('member', { seconds: '601' }), env, r2)).status).toBe(400);
     expect((await handle(uploadRequest('member', { body: withHeader(WEBM, 10 * 1024 * 1024 + 1) }), env, r2)).status).toBe(413);
     expect((await handle(uploadRequest('member', { type: 'text/html' }), env, r2)).status).toBe(415);
     expect((await handle(uploadRequest('member', { type: 'image/png' }), env, r2)).status).toBe(415);
@@ -427,6 +427,14 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     expect(JSON.parse(String(created()[1]![1]?.body)).p_seconds).toBe(20);
   });
 
+  it('takes a full 10 minutes (Muheez, 24 Dec), and nothing longer', async () => {
+    const full = oggOpusToWebm(oggOpus(600)).webm;
+    expect((await handle(uploadRequest('member', { body: full, seconds: '600' }), env, storage())).status).toBe(201);
+    expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(600);
+    const longer = oggOpusToWebm(oggOpus(605)).webm;
+    expect((await handle(uploadRequest('member', { body: longer, seconds: '600' }), env, storage())).status).toBe(400);
+  });
+
   it('keeps the app\'s clock when the file is a little shorter: a full 5:00 note measured at 299.4 s still counts', async () => {
     const { webm } = oggOpusToWebm(oggOpus(299.4));
     expect((await handle(uploadRequest('member', { body: webm, seconds: '300' }), env, storage())).status).toBe(201);
@@ -448,6 +456,80 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     const response = await handle(uploadRequest('member', { body, seconds: '30', type: 'audio/mp4' }), env, storage());
     expect(response.status).toBe(201);
     expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(30);
+  });
+
+  // TEN-MINUTES (Claude 5, #830, 24 Dec): an iPhone that records with the browser's own recorder writes MP4 in 1-second parts.
+  // A note brought back after a closed tab is those parts end to end, never finished: its moov says 0 (fragmented MP4), or the
+  // moov that a finished file writes last is missing, and the last part may stop in the middle of a box. The Worker can't read a
+  // length from either, so it takes the app's clock when the size fits, as for the 0 above. A note of 10:00 goes through too.
+  describe('an iPhone MP4 cut off part way', () => {
+    const boxOf = (type: string, body: Uint8Array) => {
+      const out = new Uint8Array(8 + body.length);
+      new DataView(out.buffer).setUint32(0, out.length);
+      out.set([...type].map((c) => c.charCodeAt(0)), 4);
+      out.set(body, 8);
+      return out;
+    };
+    const join = (parts: Uint8Array[]) => {
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) { out.set(p, at); at += p.length; }
+      return out;
+    };
+    const ftyp = boxOf('ftyp', new Uint8Array([0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]));
+    const mvhd = (() => { const body = new Uint8Array(100); new DataView(body.buffer).setUint32(12, 1000); return boxOf('mvhd', body); })(); // duration 0
+    // One second at 64 kbit/s, as a moof and an mdat.
+    const second = () => join([boxOf('moof', new Uint8Array(40)), boxOf('mdat', new Uint8Array(8_000))]);
+    const cut = (seconds: number, withMoov: boolean) => {
+      const parts = [ftyp, ...(withMoov ? [boxOf('moov', join([mvhd, boxOf('mvex', new Uint8Array(32))]))] : [])];
+      for (let i = 0; i < seconds; i++) parts.push(second());
+      const whole = join(parts);
+      return whole.slice(0, whole.length - 3_000); // the last part stops inside its mdat
+    };
+
+    it.each([
+      ['fragmented, its moov saying 0', true, 45],
+      ['with no moov at all', false, 45],
+      ['fragmented, the full 10:00', true, 600],
+    ])('%s: taken at the app\'s clock', async (_, withMoov, seconds) => {
+      const body = cut(seconds, withMoov);
+      const response = await handle(uploadRequest('member', { body, seconds: String(seconds), type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(201);
+      expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(seconds);
+    });
+
+    it('but a cut-off file too small for the length the app says is still refused, and the note stays on the phone', async () => {
+      const body = cut(10, true);
+      const response = await handle(uploadRequest('member', { body, seconds: '600', type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'too_small_for_length' });
+    });
+  });
+
+  // TEN-MINUTES (Reviewer, #830, 24 Dec): an iPhone records MP4 and may not keep to the bitrate asked for. A full 10:00 at 64 kbit/s
+  // (about 4.8 MB) goes through every limit, and so does one at the 128 kbit/s an iPhone may choose (9.6 MB). Its file can run a
+  // fraction past the app's 10:00 (the last buffer, the container): up to a second over is 10 minutes, not refused.
+  it('a 10-minute iPhone note at 64 or 128 kbit/s is taken, even when its file runs a fraction past 10:00', async () => {
+    const iphone = (seconds: number, kbps: number) => {
+      const header = new Uint8Array([0, 0, 0, 0x0c, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+      const moov = new Uint8Array(8 + 8 + 100);
+      const v = new DataView(moov.buffer);
+      v.setUint32(0, moov.length); moov.set([0x6d, 0x6f, 0x6f, 0x76], 4);
+      v.setUint32(8, 108); moov.set([0x6d, 0x76, 0x68, 0x64], 12); v.setUint32(16 + 12, 1000); v.setUint32(16 + 16, Math.round(seconds * 1000));
+      const body = new Uint8Array(Math.round((600 * kbps * 1000) / 8));
+      body.set(header); body.set(moov, header.length);
+      return body;
+    };
+    const cases: Array<[number, number]> = [[600, 64], [600.4, 64], [600.9, 64], [600.3, 128]];
+    for (const [i, [seconds, kbps]] of cases.entries()) {
+      const body = iphone(seconds, kbps);
+      expect(body.byteLength).toBeLessThanOrEqual(MAX_BYTES);
+      const response = await handle(uploadRequest('member', { body, seconds: '600', type: 'audio/mp4' }), env, storage());
+      expect(response.status).toBe(201);
+      expect(JSON.parse(String(created()[i]![1]?.body)).p_seconds).toBe(600);
+    }
+    // More than a second over is still too long.
+    expect((await handle(uploadRequest('member', { body: iphone(602, 64), seconds: '600', type: 'audio/mp4' }), env, storage())).status).toBe(400);
   });
 
   it('removes the record if the bytes don\'t store', async () => {

@@ -35,7 +35,3 @@
 .helpRow { margin: 26px 0 8px; }
 .label.inHelp { margin: 0; }
 h2.inHelp { margin: 0; }
-/* On a wide screen the skyline is as tall as the words above it, so only the sky shows. */
-@media (min-width: 720px) {
-  :global(html[data-look-sky="new-group"] #root)::before { background-position: top center !important; }
-}

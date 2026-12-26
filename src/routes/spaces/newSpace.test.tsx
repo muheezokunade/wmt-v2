@@ -26,7 +26,7 @@ describe('MT-01: who sees it', () => {
   it('closed: no way in from the "no Space" screen, and the page itself says so', async () => {
     answers(false);
     renderApp('/today', { spaces: [] });
-    expect(await screen.findByRole('button', { name: /sign out/i })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Use a different account' })).toBeTruthy();
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('feature_enabled', { p_key: 'create_space', p_space: null }));
     expect(screen.queryByRole('button', { name: 'Start your own group' })).toBeNull();
   });

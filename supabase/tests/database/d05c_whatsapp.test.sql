@@ -5,6 +5,9 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(43);
+-- TICKS-WHILE-CHECKED and PAUSED-DAYS changed two of these rules on 25 Dec. This file keeps to the days before them, which
+-- are still judged as they were: a late tick, an undo or a pardon can count an old day again. ticks_and_paused_days has the new rules.
+update private.rule_dates set starts_at = 'infinity' where rule in ('ticks_while_checked', 'paused_days_add_nothing');
 
 insert into auth.users (id, email) values
   ('d5c00000-0000-4000-8000-0000000000e1', 'd5c-u1@example.test'),

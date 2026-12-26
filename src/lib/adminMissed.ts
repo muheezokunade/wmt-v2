@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { everyRow } from './everyRow';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
-import type { MissKind, MissStatus } from './missed';
+import { naira, type MissKind, type MissStatus } from './missed';
+import { formatDateTimeIn } from './time';
 
 /** The admin missed-day queue (A-01; 07 C5, C21; canvas "Admin console · Missed days"). */
 export type QueueItem = {
@@ -30,6 +32,12 @@ export type Queue = { items: QueueItem[]; blocked3: Array<{ user_id: string; fir
 
 export const queueKey = (spaceId: string) => ['admin-missed', spaceId] as const;
 
+/** The ids go in the web address, which can only be so long, so 100 at a time. A part that can't be read is left out, as before. */
+async function inParts(ids: string[], read: (ids: string[]) => PromiseLike<{ data: unknown[] | null }>): Promise<unknown[]> {
+  const parts = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  return (await Promise.all(parts.map(read))).flatMap((a) => a.data ?? []);
+}
+
 /** Open and submitted items, and those bailed out or confirmed in the last 7 days. */
 export function useMissedQueue(spaceId: string) {
   return useQuery({
@@ -38,27 +46,31 @@ export function useMissedQueue(spaceId: string) {
     queryFn: async (): Promise<Queue> => {
       const db = supabase();
       const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
-      const { data, error } = await db
+      // A week with many missed days is over 1,000 rows, so everything here is read in full (FULL-QUEUE).
+      const rows = await everyRow<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>((from, to) => db
         .from('miss_items')
         .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, bailed_at, confirmed_at, file_id')
         .eq('space_id', spaceId)
         .or(`status.in.(open,submitted),bailed_at.gte.${week},confirmed_at.gte.${week}`)
-        .order('due_at');
-      if (error) throw error;
-      const rows = (data ?? []) as Array<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>;
+        .order('due_at').order('id').range(from, to));
       const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
-      const files = rows.map((r) => r.file_id).filter((f): f is string => Boolean(f));
+      const files = [...new Set(rows.map((r) => r.file_id).filter((f): f is string => Boolean(f)))];
+      const members = [...new Set(rows.map((r) => r.member_id))];
+      const days = [...new Set(rows.map((r) => r.day))];
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
       const [byId, fileRows, results, blocked] = await Promise.all([
         peopleOrNone(people),
-        files.length ? db.from('files').select('id, duration_seconds, mime').in('id', files) : Promise.resolve({ data: [] }),
-        rows.length ? db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId).in('user_id', [...new Set(rows.map((r) => r.member_id))]) : Promise.resolve({ data: [] }),
-        db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since),
+        inParts(files, (ids) => db.from('files').select('id, duration_seconds, mime').in('id', ids)),
+        // Only the days on the list: one item left open for weeks mustn't bring every day since, and a member who moved has months of them.
+        inParts(members, (ids) => everyRow((from, to) => db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId)
+          .in('user_id', ids).in('day', days).order('user_id').order('day').range(from, to)).then((data) => ({ data }), () => ({ data: [] }))),
+        everyRow<{ user_id: string }>((from, to) => db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since)
+          .order('user_id').order('day').range(from, to)).catch(() => []),
       ]);
-      const fileById = new Map(((fileRows.data ?? []) as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
-      const pctOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
+      const fileById = new Map((fileRows as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
+      const pctOf = new Map((results as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
       const blockedDays = new Map<string, number>();
-      for (const b of (blocked.data ?? []) as Array<{ user_id: string }>) blockedDays.set(b.user_id, (blockedDays.get(b.user_id) ?? 0) + 1);
+      for (const b of blocked) blockedDays.set(b.user_id, (blockedDays.get(b.user_id) ?? 0) + 1);
       return {
         items: rows.map((r) => ({
           ...r,
@@ -78,21 +90,50 @@ export async function reviewItem(itemId: string, accept: boolean, note?: string)
   if (error) throw new Error(error.message);
 }
 
-/** CLEAR-OWED: everything one missed day still asks for, sent or not, except the admin's own. */
-export async function clearMissedDay(spaceId: string, memberId: string, day: string): Promise<{ cleared: number; kept_own: number }> {
-  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day });
+/** CLEAR-OWED: what one missed day still asks for, sent or not, except the admin's own. CLEAR-SOME: only `items`, when given. */
+export async function clearMissedDay(spaceId: string, memberId: string, day: string, items?: string[]): Promise<{ cleared: number; kept_own: number }> {
+  const { data, error } = await supabase().rpc('clear_missed_items', { p_space: spaceId, p_member: memberId, p_day: day, ...(items ? { p_items: items } : {}) });
   if (error) throw new Error(error.message);
   return data as { cleared: number; kept_own: number };
 }
 
 /** What Clear would settle: not sent yet, or sent and waiting for an admin. Nobody clears their own. */
 export function clearable(items: QueueItem[], memberId: string, day: string, userId: string | null): QueueItem[] {
-  return items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted') && !isOwnItem(i, userId));
+  return unsettled(items, memberId, day).filter((i) => !isOwnItem(i, userId));
+}
+/** What the day still waits for, the admin's own part too. */
+export const unsettled = (items: QueueItem[], memberId: string, day: string): QueueItem[] =>
+  items.filter((i) => i.member_id === memberId && i.day === day && (i.status === 'open' || i.status === 'submitted'));
+
+/** "Halimah's voice note", "Halimah's ₦5,000 donation", "the buddy voice note from Zainab", or "your own voice note". */
+export function owedWords(i: QueueItem, userId: string | null): string {
+  if (isOwnItem(i, userId)) return i.kind === 'donation' ? `your own ${naira(i.amount_kobo ?? 0)} donation` : i.kind === 'buddy_note' ? 'your own buddy voice note' : 'your own voice note';
+  if (i.kind === 'buddy_note') return `the buddy voice note from ${i.owner.first_name ?? 'their buddy'}`;
+  return `${i.member.first_name ?? 'The member'}’s ${i.kind === 'donation' ? `${naira(i.amount_kobo ?? 0)} donation` : 'voice note'}`;
+}
+
+const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? ''));
+
+/**
+ * CLEAR-SOME: what a missed day still asks for once the rest is cleared, and whether ticking stays paused for it. It speaks
+ * only of that day: something else can pause ticking too. Empty when nothing is left.
+ */
+export function leftWords(left: QueueItem[], userId: string | null, now = Date.now()): string {
+  const owed = left.filter((i) => i.status === 'open');
+  const sent = left.filter((i) => i.status === 'submitted');
+  const late = owed.filter((i) => itemState(i, now) === 'overdue');
+  const who = [...new Set(late.map((i) => (isOwnItem(i, userId) ? 'you' : (i.owner.first_name ?? 'a member'))))];
+  return [
+    owed.length > 0 && `Still owed: ${listed(owed.map((i) => `${owedWords(i, userId)}${late.includes(i) ? '' : `, by ${formatDateTimeIn(new Date(i.due_at), i.owner.time_zone)}`}`))}.`,
+    late.length > 0 ? `Ticking stays paused for ${listed(who)} until ${late.length === 1 ? 'that’s' : 'those are'} done.` : owed.length > 0 && `${owed.length === 1 ? 'It pauses' : 'They pause'} ticking only if late.`,
+    sent.length > 0 && `Still to confirm: ${listed(sent.map((i) => owedWords(i, userId)))}.`,
+  ].filter(Boolean).join(' ');
 }
 
 export function clearErrorMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err ?? '');
   if (message.includes('nothing_owed')) return 'Nothing is owed for that day any more. Close this and look again.';
+  if (message.includes('wrong_items')) return 'That day has changed. Close this and look again.';
   if (message.includes('own_item')) return 'What’s left for that day is yours. Another admin clears it.';
   if (message.includes('not_allowed')) return 'Only the group’s owner and admins can do that.';
   if (message.includes('space_paused')) return 'This group is paused, so nothing can change until it’s back.';

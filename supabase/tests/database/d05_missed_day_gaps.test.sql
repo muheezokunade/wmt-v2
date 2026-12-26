@@ -5,6 +5,8 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(15);
+-- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
+update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';
 
 insert into auth.users (id, email) values
   ('d5b00000-0000-4000-8000-0000000000e1', 'd5b-u1@example.test'),
@@ -93,7 +95,7 @@ select public.review_miss_item((pg_temp.item('d5b00000-0000-4000-8000-0000000000
 reset role;
 select results_eq($$ select title, body, url like '/today/item/%', urgent from public.notifications
     where dedupe_key like 'item-again:%' and user_id = 'd5b00000-0000-4000-8000-0000000000e1' order by body $$,
-  $$ values ('Please send it again', 'An admin asked you to redo your voice note. Open it to see why.', true, false),
+  $$ values ('Please send it again', 'An admin asked you to redo your voice note. Open it to see why. Send it by 9am Fri 12 Mar.', true, false),
             ('Please send it again', 'An admin asked you to upload your donation proof again. Open it to see why.', true, false) $$,
   'D-05: she is told about each item to send again, and where; the confirmed one sends nothing');
 select is((select count(*) from public.notifications where dedupe_key like 'item-again:%' and user_id <> 'd5b00000-0000-4000-8000-0000000000e1' and space_id = 'd5b00000-0000-4000-8000-0000000000a1'), 0::bigint,

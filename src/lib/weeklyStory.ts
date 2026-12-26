@@ -29,26 +29,7 @@ export function useWeeklyStory(spaceId: string, userId: string | undefined, enab
   });
 }
 
-export const firstDayKey = (spaceId: string, userId: string) => ['my-first-day', spaceId, userId] as const;
-
-/**
- * QA-1e: her earliest closed day in this Space (her own day_results, through RLS), or null before her first.
- * A moved member's history counts; a brand-new member has none yet. TEN-DAYS: nor do the days before someone's Day 1,
- * which close with nothing to do.
- */
-export function useMyFirstDay(spaceId: string, userId: string | undefined, enabled = true) {
-  return useQuery({
-    queryKey: firstDayKey(spaceId, userId ?? 'none'),
-    enabled: enabled && Boolean(userId),
-    staleTime: 60 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase().from('day_results').select('day')
-        .eq('space_id', spaceId).eq('user_id', userId as string).neq('status', 'no_tasks').order('day').limit(1).maybeSingle();
-      if (error) throw error;
-      return (data as { day: string } | null)?.day ?? null;
-    },
-  });
-}
+export { firstDayKey, useMyFirstDay } from './monthReview';
 
 /** QA-1e: "Your week is ready" only after a full week as a member: her first closed day is on or before its Monday. */
 export const hadFullWeek = (story: Pick<WeeklyStory, 'week_start'>, firstDay: string | null | undefined) =>

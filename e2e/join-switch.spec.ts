@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 
-// JOIN-SWITCH (Muheez, 22 Dec): sign-ups open at launch, 30 December. ?closed (previews only) shows every page as it is
+// JOIN-SWITCH (Muheez, 22 Dec): sign-ups open on 26 December (Muheez, 24 Dec; was the 29th, and before that launch, 30 December). ?closed (previews only) shows every page as it is
 // until then. Made-up event, no sign-in.
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -32,7 +32,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await check(page, project, `join-closed-${look}`);
 
     await page.goto('/?closed');
-    await expect(page.getByRole('link', { name: /^(Opens 30 Dec(ember)?|Opening soon)$/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /^(Opens 26 Dec(ember)?|Opening soon)$/ }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Join WMT/ })).toHaveCount(0);
     await check(page, project, `home-closed-${look}`);
 

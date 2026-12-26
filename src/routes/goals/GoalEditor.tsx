@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -12,14 +12,17 @@ import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, 
 import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
+  AMOUNT_TOP,
   PILLARS,
   SCHEDULES,
+  TARGET_TOP,
   WEEKDAYS,
   GoalError,
   actionProblems,
   actionWhen,
   addGoalActions,
   addStarts,
+  amountOk,
   GOAL_TEMPLATES,
   draftProblems,
   dropGoal,
@@ -34,13 +37,17 @@ import {
   shortDay,
   startsLine,
   tomorrowOf,
+  wholeNumber,
+  withCommas,
   useGoals,
   windowSentence,
   type Action,
   type Goal,
   type GoalDraft,
+  withOwnId,
 } from '../../lib/goals';
 import s from './Goals.module.css';
+import { useAboveSaveBar } from './useAboveSaveBar';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
 import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
@@ -63,6 +70,8 @@ const WHY: Record<string, string> = {
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   space_paused: 'This group is closed or paused, so nothing can change until it opens again.',
   network: 'No connection. Check your internet and try again.',
+  server: "We couldn't save your goal just now. Everything you typed is still here. Try again.",
+  not_signed_in: 'Your sign-in has run out. Please sign in again, then try.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
   already_there: 'That action is already on this goal.',
   no_days_left: 'This month has no days left. Add it when you plan next month.',
@@ -81,6 +90,10 @@ export function Component() {
   const sister = profile?.gender === 'sister';
   const today = new Date();
   // A new goal with no month in its address: on the month's last day it's for the next, as its actions start tomorrow.
+  // WELCOME-KEEPS: "Write my own" on step 4 of the welcome comes back to step 4, however they leave.
+  // PLAN-KEEPS: a goal added from Plan the month goes back to the plan, which still has to be confirmed.
+  const from = params.get('from');
+  const out = from === 'welcome' ? '/welcome/4' : from === 'plan' ? '/goals/plan' : '/goals';
   const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
@@ -111,6 +124,8 @@ export function Component() {
   const [problems, setProblems] = useState<string[]>([]);
   // The action a problem is about, opened and marked.
   const [badAction, setBadAction] = useState<number | null>(null);
+  // Where a refused Save takes them: the first wrong field on the page. A new object each time, so it works again.
+  const [wrong, setWrong] = useState<{ field: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
   const [timeFor, setTimeFor] = useState<number | null>(null);
@@ -140,7 +155,7 @@ export function Component() {
     finished.current = true;
     if (keepAs) dropGoalDraft(keepAs);
   };
-  function startAgain() {
+  function empty() {
     changed.current = false;
     if (keepAs) dropGoalDraft(keepAs);
     setRestored(false);
@@ -149,8 +164,30 @@ export function Component() {
     setTapped(false);
     setOpenAction(id ? null : 0);
     setDraft(existing ? { ...existing, actions: existing.actions.map((a) => ({ ...a })) } : blank());
+  }
+  function startAgain() {
+    empty();
     heading.current?.focus(); // the button they tapped has gone
   }
+  // OWN-IDS: what was kept did reach us, though its answer was lost. It's in their goals, so this page is for another one.
+  const arrived = before !== null && written === before && Boolean(goals.data?.some((g) => g.id === before.new_id));
+  useEffect(() => {
+    if (arrived) empty();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the goals load
+  }, [arrived]);
+
+  const form = useRef<HTMLDivElement>(null);
+  const bar = useAboveSaveBar(form);
+  useEffect(() => {
+    // Once its action is open and the message has made the Save bar taller, so it stops clear of the bar.
+    const at = document.activeElement;
+    if (wrong) return afterPaint(() => {
+      if (document.activeElement !== at) return; // they've already gone to another field themselves
+      const field = form.current?.querySelector<HTMLElement>(wrong.field);
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView?.({ block: 'center' });
+    });
+  }, [wrong]);
 
   if (id && !written) {
     return (
@@ -190,14 +227,23 @@ export function Component() {
       all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
     void queryClient.invalidateQueries({ queryKey: ['goals'] });
   };
+  const problemsIn = (d: GoalDraft) => (adding ? actionProblems(d.actions.filter((a) => !a.id)) : draftProblems(d));
   const update = (patch: Partial<GoalDraft>) => {
     changed.current = true;
-    setDraft({ ...draft, ...patch });
+    const next = { ...draft, ...patch };
+    // What they've just put right stops being red at once, not at the next Save.
+    if (problems.length) {
+      const was = problemsIn(draft), still = problemsIn(next);
+      setProblems((all) => all.filter((p) => !was.includes(p) || still.includes(p)));
+    }
+    setDraft(next);
   };
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
-      setBadAction(null);
-      setProblems([]);
+      // Marked for having no name, it stays marked until it has one. Marked by a refusal, any change may be the answer.
+      if ([draft.actions[index]?.title, patch.title].some((t) => t && named(t))) setBadAction(null);
+      const ours = problemsIn(draft);
+      setProblems((all) => all.filter((p) => ours.includes(p)));
     }
     update({ actions: draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
   };
@@ -206,15 +252,23 @@ export function Component() {
     setBadAction(index);
     setTapped(true);
     setOpenAction(index);
+    setWrong({ field: '#action-title' });
   };
 
   async function onSave() {
     if (!draft || !(change.allowed || adding)) return;
-    const found = adding ? actionProblems(added) : draftProblems(draft);
+    const found = problemsIn(draft);
     setProblems(found);
     setBadAction(null);
     if (found.length) {
-      mark(draft.actions.findIndex((a) => (!adding || !a.id) && !a.title.trim()));
+      // A name that's missing is marked. A number that can't be used says so itself, so its action only needs to be open.
+      const index = draft.actions.findIndex((a) => (!adding || !a.id) && wrongIn(a));
+      if (index >= 0) {
+        if (!named(draft.actions[index]!.title)) mark(index);
+        else setOpenAction(index);
+      }
+      const field = (!adding && wrongGoal(draft)) || (index >= 0 && wrongIn(draft.actions[index]!));
+      if (field) setWrong({ field });
       return;
     }
     setBusy(true);
@@ -235,7 +289,12 @@ export function Component() {
         }
         await addGoalActions(draft.id!, added);
       }
-      else await saveGoal(space.id, draft, auth.user?.id);
+      else {
+        // OWN-IDS: kept with what they typed, so it's still the same goal after they close the app and come back.
+        const own = withOwnId(draft);
+        setDraft(own);
+        await saveGoal(space.id, own);
+      }
       forget();
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
@@ -243,7 +302,7 @@ export function Component() {
         tick.flash();
         await new Promise((done) => window.setTimeout(done, 450));
       }
-      navigate('/goals', { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
+      navigate(out, { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
       if (err instanceof GoalError && err.reason === 'already_there') {
@@ -279,7 +338,7 @@ export function Component() {
     <>
       {/* GOAL-LOOK (#27, Reviewer 20 Dec): back on the left, ⋯ (Delete) on the right, a 24px title. */}
       <header className={s.editorHead}>
-        <button type="button" className={s.headIcon} aria-label="Back" onClick={() => navigate('/goals')}>
+        <button type="button" className={s.headIcon} aria-label="Back" onClick={() => navigate(out)}>
           <BackIcon />
         </button>
         <div className={s.headText}>
@@ -307,7 +366,7 @@ export function Component() {
         </Sheet>
       )}
 
-      <div className={`${s.body} ${s.editorBody}`}>
+      <div ref={form} className={`${s.body} ${s.editorBody}`}>
         {restored && (
           <div className={`${s.planNote} ${s.keptNote}`} role="status">
             <span>We kept what you’d started.</span>
@@ -324,7 +383,7 @@ export function Component() {
               <dt>Pillar</dt><dd>{PILLARS.find((p) => p.id === draft.pillar)?.label}</dd>
               <dt>Your goal</dt><dd>{draft.title}</dd>
               {draft.why && <><dt>Why it matters</dt><dd>{draft.why}</dd></>}
-              <dt>Target this month</dt><dd>{draft.target_value} {draft.target_unit}</dd>
+              <dt>Target this month</dt><dd>{withCommas(draft.target_value)} {draft.target_unit}</dd>
             </dl>
           </div>
         )}
@@ -376,13 +435,15 @@ export function Component() {
             onClick={() => setTarget(draft.target_value - 1)}>
             <span aria-hidden="true">−</span>
           </button>
-          <input
+          <NumberField
+            key={String(restored)}
+            id="target-number"
             aria-label="Target number"
             className={`${s.input} ${s.targetNumber}`}
-            inputMode="numeric"
             placeholder="0"
-            value={draft.target_value ? String(draft.target_value) : ''}
-            onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
+            top={TARGET_TOP}
+            value={draft.target_value}
+            onChange={(value) => update({ target_value: value })}
           />
           <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
             onClick={() => setTarget(draft.target_value + 1)}>
@@ -524,7 +585,7 @@ export function Component() {
       </div>
 
       {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
-      {(!locked || adding || problems.length > 0) && <div className={s.saveBar} data-save-bar="">
+      {(!locked || adding || problems.length > 0) && <div ref={bar} className={s.saveBar} data-save-bar="">
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
             <ul>
@@ -567,7 +628,51 @@ function GrowingText(props: ComponentProps<'textarea'>) {
   return <textarea ref={ref} {...props} />;
 }
 
-const TARGET_TOP = 100000;
+const named = (title: string) => title.trim().length >= 2; // as actionProblems asks
+const noTime = (a: Action) => a.anchor === 'at_time' && !a.at_time;
+/** The first wrong field of a goal, and of an action, in the order they're on the page (the same rules as draftProblems). */
+const wrongGoal = (d: GoalDraft) => d.title.trim().length < 3 ? '#goal-title'
+  : !(d.target_value > 0) || d.target_value > TARGET_TOP ? '#target-number' : !d.target_unit.trim() ? '#target-unit' : null;
+const wrongIn = (a: Action) => !named(a.title) ? '#action-title'
+  : a.schedule === 'days' && !(a.days ?? []).length ? '[data-days] button' : noTime(a) ? '#action-time' : !amountOk(a) ? '#action-amount' : null;
+/** After the screen has been drawn and measured. */
+function afterPaint(run: () => void) {
+  let next = requestAnimationFrame(() => { next = requestAnimationFrame(run); });
+  return () => cancelAnimationFrame(next);
+}
+
+/**
+ * BIG-NUMBERS: a number of what they count. What's typed stays as it was typed, with its thousands marked, and a line under
+ * the field says when it can't be used. `value` is 0 while there's none, or it isn't a whole number.
+ */
+function NumberField({ id, top, value, onChange, className, empty = 0, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & {
+  id: string; top: number; value: number; onChange: (value: number) => void; /** What an empty field goes back to when it's left. */ empty?: number;
+}) {
+  const [typed, setTyped] = useState('');
+  // Changed from outside (the two buttons, Start again), the number wins over what was typed before.
+  const shown = wholeNumber(typed) === value ? typed : value ? withCommas(value) : '';
+  const grouped = (text: string) => (/^[\d,]*\d[\d,]*$/.test(text) ? withCommas(wholeNumber(text)) : text);
+  const problem = /\.\d/.test(shown) ? 'Whole numbers only' : value > top ? `Up to ${withCommas(top)}` : null;
+  return (
+    <>
+      <input {...props} id={id} className={className} inputMode="numeric" autoComplete="off" maxLength={15} value={shown}
+        aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
+        onChange={(e) => {
+          const { value: text, selectionStart } = e.target;
+          const kept = text.replace(/[^\d.,]/g, '');
+          // Only at the end: rewriting the middle of a number would move where they're typing.
+          setTyped(selectionStart === text.length ? grouped(kept) : kept);
+          onChange(wholeNumber(kept));
+        }}
+        onBlur={() => {
+          const none = !value && !problem;
+          setTyped(none ? '' : grouped(shown));
+          if (none && empty) onChange(empty);
+        }} />
+      <div className={s.numberProblem} role="status"><FieldError id={`${id}-problem`}>{problem}</FieldError></div>
+    </>
+  );
+}
 
 function DotsIcon({ size = 22 }: { size?: number }) {
   return (
@@ -686,10 +791,12 @@ export function ActionEditor({
   // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
   // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
   const [more, setMore] = useState(!onDone);
+  // A number or time that can't be used is never out of sight. Put right, it stays: closing would take the field they're in.
+  if (!more && (!amountOk(action) || noTime(action))) setMore(true);
   const set = [
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
-    (action.amount ?? 1) > 1 ? `counts as ${action.amount}` : null,
+    (action.amount ?? 1) > 1 ? `counts as ${withCommas(action.amount!)}` : null,
     action.must ? 'MUST' : null,
     action.excused ? 'skipped on excused days' : null,
   ].filter(Boolean).join(' · ');
@@ -738,7 +845,7 @@ export function ActionEditor({
         ))}
       </ChipGroup>
       {action.schedule === 'days' && (
-        <div className={s.days} role="group" aria-label="Days">
+        <div className={s.days} role="group" aria-label="Days" data-days="">
           {WEEKDAYS.map((day, d) => {
             const on = (action.days ?? []).includes(d);
             return (
@@ -784,6 +891,7 @@ export function ActionEditor({
       </select>
       {action.anchor === 'at_time' && (
         <input
+          id="action-time"
           aria-label="Time"
           type="time"
           className={s.input}
@@ -806,17 +914,15 @@ export function ActionEditor({
           help={HELP.amount}
         />
         <div className={s.amount}>
-        <input
+        <NumberField
           id="action-amount"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={1000}
           className={s.input}
+          top={AMOUNT_TOP}
+          empty={1}
           value={action.amount ?? 1}
-          onChange={(e) => onChange({ amount: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
+          onChange={(amount) => onChange({ amount })}
         />
-        <span>{unit || 'of what you count'}</span>
+        <span className={s.amountUnit}>{unit || 'of what you count'}</span>
         </div>
       </div>
 

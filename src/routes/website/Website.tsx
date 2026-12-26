@@ -34,13 +34,15 @@ function Upcoming() {
   );
 }
 
-const PRICE = '10 days free from the first day you tick, then ₦5,000 a month.';
+// LIFE-FIRST (Muheez, 25 Dec): Muheez's own words: the 10 days are to see if WMT is where they want to be; the fee is an administrative fee, said once.
+const PRICE = 'Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
     title: 'We Move Tomorrow',
     small: 'About',
-    price: true,
+    // LIFE-FIRST: About has no price.
+    price: false,
     body: (
       <>
         <p>
@@ -113,7 +115,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           <li><strong>Your buddy sends a 2-minute voice note</strong> by 9am too, to check on you.</li>
           <li><strong>You give ₦5,000 to a charity you choose</strong> and upload the proof within 72 hours. It goes to the charity, not to WMT.</li>
         </ol>
-        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. The same goes for your buddy and their note.</p>
+        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. Only the first missed day asks for voice notes and a donation. The same goes for your buddy and their note.</p>
         <h2>If you need a break</h2>
         <p>
           You get one day off a month, called a leave day. Book it before the day comes. If you missed a day for a good

@@ -54,6 +54,13 @@
 .spacer { flex: 1; min-height: 16px; }
 /* M-23: with room to spare, the button follows the step instead of sitting at the bottom of the window. */
 @media (min-width: 768px) { .spacer { flex: none; min-height: 20px; } .main { padding-bottom: 48px; } }
+/* FIRST-MINUTES: on a phone the button is always on the screen, however short it is. It sits on the page's own colour, and
+   what scrolls under it fades out rather than being cut. Not when the phone is on its side: it would cover the step. */
+@media (max-width: 767px) and (min-height: 480px) {
+  .go { position: sticky; bottom: 0; z-index: 1; margin: 0 -20px -20px; padding: 8px 20px max(16px, env(safe-area-inset-bottom)); background: var(--look-base, var(--surface)); }
+  .go::before { content: ''; position: absolute; inset: auto 0 100%; height: 20px; pointer-events: none; background: linear-gradient(0deg, var(--look-base, var(--surface)), transparent); }
+  .main :is(input, select, button, a), .check { scroll-margin-block: 24px 120px; }
+}
 .missing { min-height: 1.25rem; margin: 0 0 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
 /* Off, in every look: a quiet tint with readable words, never brighter than the button that works (N-16). */
 .go .off:disabled { opacity: 1; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink-muted); }
@@ -74,7 +81,7 @@
 .pill:disabled:not(.pillOn) { opacity: 0.5; }
 .pillar { font-weight: 700; color: var(--look-pillar, var(--pillar)); }
 .planFoot { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.875rem; font-weight: 700; }
-.planFoot .link { margin: 0; display: inline-flex; align-items: center; min-height: var(--tap); }
+.planFoot .link { margin: 0; flex: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--tap); }
 /* No single word left on a line of its own. */
 .title { text-wrap: balance; }
 :is(.lead, .note, .ruleText, .joining, .shareRow) { text-wrap: pretty; }

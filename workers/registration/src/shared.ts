@@ -5,6 +5,9 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   ALLOW_PREVIEW_ORIGINS?: string;
   REGISTRATION_LIMIT: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  /** TURNSTILE-JOIN: "on" turns the robot check on (robot.ts); anything else, or no secret, leaves it off. */
+  TURNSTILE_JOIN?: string;
+  TURNSTILE_SECRET?: string;
 }
 
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;

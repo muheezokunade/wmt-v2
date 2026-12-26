@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { DayStatus } from './today';
+import { everyRow } from './everyRow';
 import { supabase } from './supabase';
 
 /**
@@ -30,19 +31,6 @@ export function markOf(status: HistoryStatus, sleptOff: boolean): Mark {
   return 'free'; // free, no_tasks, paused: days that don't count
 }
 
-const PAGE = 1000; // supabase/config.toml max_rows
-
-/** Every row, a page at a time, so a member with years of history isn't cut at 1,000. */
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...(data ?? []));
-    if (!data || data.length < PAGE) return rows;
-  }
-}
-
 export type MyHistory = {
   days: HistoryDay[];
   sleptOff: string[];
@@ -56,7 +44,7 @@ export const historyKey = (spaceId: string, userId: string) => ['my-history', sp
 export const coinHistoryKey = (spaceId: string, userId: string) => ['my-coin-history', spaceId, userId] as const;
 
 async function coinRows(spaceId: string, userId: string) {
-  return all<LedgerRow>((from, to) => supabase().from('coin_ledger').select('amount, key, day, created_at, reason')
+  return everyRow<LedgerRow>((from, to) => supabase().from('coin_ledger').select('amount, key, day, created_at, reason')
     .eq('space_id', spaceId).eq('user_id', userId).order('created_at').order('id').range(from, to));
 }
 
@@ -68,11 +56,11 @@ export function useMyHistory(spaceId: string, userId: string | null) {
       const db = supabase();
       const uid = userId as string;
       const [days, slept, xp, coins, stats] = await Promise.all([
-        all<HistoryDay>((from, to) => db.from('day_results').select('day, status, pct')
+        everyRow<HistoryDay>((from, to) => db.from('day_results').select('day, status, pct')
           .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
-        all<{ day: string }>((from, to) => db.from('slept_off_uses').select('day')
+        everyRow<{ day: string }>((from, to) => db.from('slept_off_uses').select('day')
           .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
-        all<LedgerRow>((from, to) => db.from('xp_ledger').select('amount, key, day, created_at')
+        everyRow<LedgerRow>((from, to) => db.from('xp_ledger').select('amount, key, day, created_at')
           .eq('space_id', spaceId).eq('user_id', uid).order('created_at').order('id').range(from, to)),
         coinRows(spaceId, uid),
         db.from('member_stats').select('streak, best_streak').eq('space_id', spaceId).eq('user_id', uid).maybeSingle(),

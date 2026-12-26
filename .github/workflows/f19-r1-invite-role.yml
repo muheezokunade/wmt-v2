@@ -1,7 +1,7 @@
 name: F19-R1 invite roles
 # F19-R1 (F-19 review, #381): only an owner's invite can make someone an admin, mentor or moderator.
 # Runs supabase/tests/database/f19_r1_invite_role.test.sql on a LOCAL disposable database: on main's
-# schema an admin's invite still makes admins (red); with the migration it can't (green).
+# schema an admin can still make a member's invite (OWNER-ONLY's check, red); with the migrations it can't (green).
 # No staging or production connection, no secrets.
 on:
   pull_request:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   before:
-    name: F19-R1 on main's schema (expect admins to make admins)
+    name: F19-R1 on main's schema (expect admins to still make member invites)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,9 +39,14 @@ jobs:
           out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f pr/supabase/tests/database/f19_r1_invite_role.test.sql)
           printf '%s\n' "$out"
           { echo '### F19-R1 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          grep -qx 'not ok 2 - F19-R1: an admin cannot make an admin invite' <<<"$out"
-          grep -qx "not ok 4 - F19-R1: an admin's old admin invite joins you as a member" <<<"$out"
+          # F19-R1 itself is on main now (2 and 4 pass there). What only this PR adds is OWNER-ONLY (800000): on main an admin
+          # can still make a member's invite, so check 1 fails there, and nothing else does.
+          grep -qx "not ok 1 - F19-R1: an admin can't make invites now, even for members (OWNER-ONLY, 800000)" <<<"$out"
+          grep -qx 'ok 2 - F19-R1: an admin cannot make an admin invite' <<<"$out"
+          grep -qx "ok 4 - F19-R1: an admin's old admin invite joins you as a member" <<<"$out"
           grep -qx 'ok 6 - F19-R1: the owner'"'"'s admin invite still makes an admin' <<<"$out"
+          grep -qx 'not ok 3 - F19-R1: nor can the owner' <<<"$out"
+          [ "$(grep -c '^not ok' <<<"$out")" = 2 ]
   after:
     name: F19-R1 with the migration
     runs-on: ubuntu-latest

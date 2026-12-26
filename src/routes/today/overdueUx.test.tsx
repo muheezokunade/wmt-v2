@@ -44,11 +44,11 @@ function open(owed?: OverdueItem[]) {
 }
 
 describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
-  it('the card names the item and its due time, with one button, and ticking is paused', async () => {
+  it('the card names the item and its due time, with the way back first, and ticking is paused', async () => {
     open([note]);
     const alert = await screen.findByRole('region', { name: 'Ticking is paused' });
     expect(within(alert).getByText("Your voice note for Tue 9 Mar, due 9:00am Wed 10 Mar. Ticking is paused until it's done.")).toBeTruthy();
-    expect(within(alert).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Record voice note', '/today/item/i1']]);
+    expect(within(alert).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Record voice note', '/today/item/i1'], ['See what happened', '/today/missed/2027-03-09']]);
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
   });
@@ -68,7 +68,7 @@ describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [item]);
-    expect(await screen.findByText(/Pray Fajr on time/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^\d+ done · Pray Fajr on time/ })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Ticking is paused' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
@@ -94,7 +94,7 @@ describe('OVERDUE-UX: Today says what is overdue and where to fix it', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
-    expect(await screen.findByText("A tick wasn't saved: your voice note for Tue 9 Mar is overdue. Ticking is paused until it's done.")).toBeTruthy();
+    expect(await screen.findByText("A tick is waiting. Do your voice note for Tue 9 Mar before ticking closes, and it will count.")).toBeTruthy();
     expect(overdue.fetchOverdue).toHaveBeenCalledWith(TEST_SPACE.id);
     // And the card the server named comes up with it.
     expect(await screen.findByRole('region', { name: 'Ticking is paused' })).toBeTruthy();
