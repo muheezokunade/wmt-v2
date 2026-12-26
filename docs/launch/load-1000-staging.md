@@ -36,7 +36,7 @@ The jobs and pages are the same as L-02 phase 2: 1,000 members open Today and ti
   - No real member, Space or row is read or changed. The staging Space and its fixtures aren't touched.
 - **Nothing is sent:**
   - no push subscriptions and no email addresses that can receive mail (`example.test`);
-  - no card, so renewals are only claimed as made-up pending rows, never charged (no Paystack call is ever made: payments are off in staging's made-up Space).
+  - **no saved card and no renewal due:** unlike `load-1000.sql`, the seed makes no subscription with a card. Staging's payments Worker, which claims renewals every minute with Paystack's test keys, so finds nothing of this Space's to claim or charge. Renewal claims stay measured locally (`load-1000.md`).
 - **The clock:** the rules' clock (`wmt.test_now`) is set in each session to 22:30 to 23:30 Lagos on a fixed day, as L-02 does. The real scheduled jobs run on the real clock during the day, so they find nothing of this Space's to close.
 
 ## What it uses of the Free plan
