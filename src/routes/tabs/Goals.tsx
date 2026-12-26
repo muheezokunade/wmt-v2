@@ -30,6 +30,7 @@ import {
   withCommas,
 } from '../../lib/goals';
 import { CardOffer } from '../../components/CardOffer';
+import { CoachOffer } from '../../components/CoachOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
 import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
@@ -190,6 +191,7 @@ function ThisMonth({
             Add a goal
           </ButtonLink>
         </div>
+        <CoachOffer />
       </div>
     );
   }
@@ -238,6 +240,7 @@ function ThisMonth({
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
         + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
       </Link>
+      <CoachOffer />
     </>
   );
 }
