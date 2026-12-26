@@ -1,0 +1,22 @@
+import type { CoachSubject } from './coachPlan';
+
+/**
+ * COACH: every fixed word the member reads that isn't the model's. The agreement has a version: change what is sent, to whom,
+ * or how long it's kept, and the version goes up here and in the database (private.coach_consent_version), so everyone agrees again.
+ */
+export const COACH_VERSION = '2026-12-28';
+
+/** What the coach says when something is for a person. The model only names the subject. */
+export const REFER: Record<CoachSubject, string> = {
+  religion: 'That needs someone with knowledge, so I won’t answer it. Please ask a scholar or an imam you trust. I can still help you plan the small daily steps around it.',
+  health: 'That’s for a doctor or a nurse, so I won’t advise on it. Please ask one before you change anything. I can still help you plan the small daily steps you’ve agreed with them.',
+  law: 'That’s for a lawyer, so I won’t advise on it. I can still help you plan small daily steps for the rest.',
+  money: 'I can’t advise on what to do with your money. Someone you trust who knows money can. I can still help you plan a small habit, like writing down what you spend.',
+  other: 'I can only help you plan goals and small daily actions here. What would you like to work on this month?',
+};
+
+/**
+ * The person to contact when someone is in distress. Muheez chooses them: until then this is empty, the screen shows the gap,
+ * and the coach can't be switched on (coachWords.test.ts, and the Worker refuses to start without one).
+ */
+export const DISTRESS_CONTACT: { who: string; how: string } | null = null;

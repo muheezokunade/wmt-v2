@@ -1,0 +1,50 @@
+# The coach: build plan
+
+One page. "Plan with me" helps a member turn what they want into one goal with up to five small actions.
+
+## What a member does
+1. Opens **Plan with me** from Goals, New goal or Plan the month. (Today isn't touched.)
+2. First time only: reads what is sent, to whom, what isn't, and how to stop. Ticks the box and agrees.
+3. Picks areas, ticks any goal titles they want to include (none ticked at first), and says what they want.
+4. Answers one or two questions at a time, up to eight answers.
+5. Gets a plan: one goal, up to five actions, a reason under each. They change anything, then tap Save.
+
+Nothing is saved without that tap. The ordinary goal editor is one tap away on every screen.
+
+## Who decides what
+| The model | The app | The member |
+| --- | --- | --- |
+| Questions, the goal's name, each action, when it fits, and why | Target, start date, counts, limits, "you already have this" | MUST, any change, and whether to save |
+
+- The model answers in one fixed shape: ask, plan, "this is for a person", or distress. For the last two the member reads words we wrote.
+- Our code checks every reply before it's shown: no links, no Arabic, no ayah or hadith, no rulings, no words about rewards, no number the member didn't say (an action's own name may hold a small amount, like "10 minutes").
+- A plan saves through `saveGoal()`, the goal editor's own save, with its own id. Tapping twice can't make two goals.
+
+## The parts
+| Part | Where | What it does |
+| --- | --- | --- |
+| Screens | `src/routes/goals/Coach.tsx`, `CoachPlan.tsx` | Loaded only when opened |
+| Worker | `workers/coach` | Checks the sign-in, asks the database, calls the model, checks the reply |
+| Database | one migration | Consents, chats, limits, the budget, the switches |
+| Pretend model | `workers/coach` tests, `/dev/coach/:state` | Everything can be tried with no key |
+
+**One turn:** the member's sign-in is checked → one database step checks the flag, the stop switch, consent, whose chat it is and the limits, and sets aside the most the call could cost → the model is called (20 seconds at most) → `stop_reason` is checked, then the shape, then our rules → the real cost replaces what was set aside. Sending the same turn again returns the same answer and uses nothing more.
+
+## Keeping it safe
+- **Off by default**, and one switch stops every call at once. A cap on how many members can join while we try it.
+- Members reach only their own rows, tested with somebody else's chat id. No admin screen or function reads a chat.
+- No words from a chat in Sentry, logs or analytics. Call records hold only counts, time and result.
+- Emails, phone numbers and links are taken out before anything is sent.
+- **Distress:** our own word list first, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
+- Stop is one tap: chats go at once, and only the dates of agreeing and stopping stay. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
+
+## Dates (Lagos)
+| When | What |
+| --- | --- |
+| Sat 26, 21:00 | This page and pictures of every screen |
+| Sun 27, 20:00 | Database, Worker and screens working with made-up members |
+| Mon 28, 20:00 | 150 or more made-up conversations scored; two models compared, quality first |
+| Tue 29, 12:00 | Everything green, ready to review |
+| Wed 30, 23:10 | Release, if Muheez has approved every screen |
+
+If a day slips, "Back on track" is what waits first. It starts only when this is finished and green.

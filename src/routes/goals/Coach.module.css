@@ -1,0 +1,58 @@
+/* COACH: "Plan with me". The words, fields and buttons are the goal editor's own (Goals.module.css); this is the chat. */
+.lead { margin: 20px 0 8px; font-size: 1.25rem; line-height: 1.6875rem; font-weight: 700; letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
+.lead:focus { outline: none; }
+.text { margin: 0 0 14px; font-size: var(--fs-body); line-height: 1.4375rem; color: var(--ink-soft); }
+.under { margin: 6px 0 0; text-align: center; }
+.under > * { justify-content: center; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.facts { margin: 0; padding: 4px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 transparent); }
+.facts dt { padding-top: 12px; font-size: var(--fs-body); line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.facts dd { margin: 2px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.3125rem; color: var(--ink-soft); }
+.facts dd:last-child { border-bottom: 0; }
+[role="dialog"] .facts { margin-bottom: 16px; }
+
+.agree, .include { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink); }
+.agree { margin: 18px 0; }
+.include { align-items: center; min-height: 48px; padding: 6px 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+.include:last-child { border-bottom: 0; }
+.agree input, .include input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+
+/* The whole screen, so the box to type in sits at its foot (AppShell's <main> has 24px under it). */
+.page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; margin-bottom: -24px; }
+.page > header + div { flex: 1; }
+.chat { padding-bottom: 16px; }
+.lead + [role="group"] { margin-top: 14px; }
+.turns { display: grid; gap: 22px; margin: 20px 0 0; padding: 0; list-style: none; }
+.turns:empty { margin: 0; }
+.said { width: fit-content; max-width: 84%; margin: 0 0 18px auto; padding: 10px 14px; box-sizing: border-box; border-radius: 14px 14px 4px 14px; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: var(--fs-body); line-height: 1.375rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.reply { max-width: 92%; }
+.who { display: block; margin-bottom: 4px; font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--ink-muted)); }
+.reply p { margin: 0; font-size: 1.0625rem; line-height: 1.5625rem; color: var(--ink); overflow-wrap: anywhere; }
+.reply .thinking { color: var(--ink-muted); }
+.end { height: 1px; }
+
+.composer form { margin: 0; }
+.ask { display: block; margin-bottom: 8px; font-size: var(--fs-body); line-height: 1.25rem; font-weight: 700; color: var(--ink); }
+.box { display: flex; align-items: flex-end; gap: 8px; }
+.box textarea { flex: 1; min-width: 0; min-height: 0; }
+.box button { flex: none; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.quickOne { min-height: var(--tap); padding: 0 16px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; text-align: start; }
+.quickOne:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.left { margin: 8px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+.note { margin: 0 0 10px; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
+.failed { margin-bottom: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.failed p { margin: 0 0 2px; font-weight: 600; color: var(--danger); }
+.failed a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+.planRow { padding-block: 12px; align-items: flex-start; }
+.reason { display: block; margin-top: 4px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 400; color: var(--ink-soft); }
+.change { flex: none; margin-inline-start: auto; font-size: var(--fs-small); font-weight: 600; color: var(--look-accent-text, var(--accent)); }
+.target { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; }
+.planFoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 10px; }
+
+.ended { padding-top: 12px; }
+.contact { display: grid; gap: 2px; margin: 0 0 14px; padding: 14px 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); color: var(--ink); font-size: var(--fs-body); line-height: 1.375rem; }
+.contact strong { font-size: 1.0625rem; }
+.stopNote { margin: 8px 0 14px; text-align: center; font-size: var(--fs-small); color: var(--ink-muted); }
