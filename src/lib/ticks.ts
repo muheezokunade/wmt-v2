@@ -96,6 +96,15 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
   return out;
 }
 
+/** TICK-WAITING part 2: the actions whose newest tap for this day has waited at least `ms` to reach the server. */
+export function waitingFor(userId: string, day: string, ms: number, now = Date.now()): Set<string> {
+  const newest = new Map<string, PendingTick>();
+  for (const t of read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) {
+    if (t.userId === userId && t.day === day && !isHeld(t)) newest.set(t.taskId, t);
+  }
+  return new Set([...newest.values()].filter((t) => now - Date.parse(t.tickedAt) >= ms).map((t) => t.taskId));
+}
+
 /** Whether this member has any tick, of any day, that the server doesn't have yet. */
 export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
 

@@ -241,3 +241,16 @@ describe('TICK-WAITING part 3: one more try as the page closes', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('TICK-WAITING part 2: which ticks have waited', () => {
+  it('the actions whose newest tap has waited 5 seconds, not newer ones, not held ones, not another day', async () => {
+    const { waitingFor } = await import('./ticks');
+    const at = Date.parse('2027-03-10T12:00:00Z');
+    queueTick({ userId: 'u', taskId: 'old', day: '2027-03-10', done: true }, new Date(at - 6000));
+    queueTick({ userId: 'u', taskId: 'new', day: '2027-03-10', done: true }, new Date(at - 2000));
+    queueTick({ userId: 'u', taskId: 'retapped', day: '2027-03-10', done: true }, new Date(at - 9000));
+    queueTick({ userId: 'u', taskId: 'retapped', day: '2027-03-10', done: false }, new Date(at - 1000));
+    queueTick({ userId: 'u', taskId: 'yesterday', day: '2027-03-09', done: true }, new Date(at - 9000));
+    expect([...waitingFor('u', '2027-03-10', 5000, at)]).toEqual(['old']);
+  });
+});
