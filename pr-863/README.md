@@ -1,6 +1,6 @@
 # Pull request #863
 
-Commit `3de6f3d0de6b299f45b48405dac4f7c2b95f2216`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51807407211
+Commit `49ed33009a5f95c2ebd73f98a487f76db5b6973e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51868247078
 
 ## 390 px
 
@@ -446,9 +446,6 @@ Commit `3de6f3d0de6b299f45b48405dac4f7c2b95f2216`, run https://github.com/muheez
 - [place-actions-row-dawn](390/place-actions-row-dawn.png)
 - [place-actions-row-dusk](390/place-actions-row-dusk.png)
 - [place-actions-row-plain](390/place-actions-row-plain.png)
-- [place-actions-sheet-dawn](390/place-actions-sheet-dawn.png)
-- [place-actions-sheet-dusk](390/place-actions-sheet-dusk.png)
-- [place-actions-sheet-plain](390/place-actions-sheet-plain.png)
 - [plans-admin-dawn](390/plans-admin-dawn.png)
 - [plans-admin-dusk](390/plans-admin-dusk.png)
 - [plans-admin-plain](390/plans-admin-plain.png)
@@ -503,7 +500,6 @@ Commit `3de6f3d0de6b299f45b48405dac4f7c2b95f2216`, run https://github.com/muheez
 - [reactivate-sheet-dusk](390/reactivate-sheet-dusk.png)
 - [reactivate-sheet-plain](390/reactivate-sheet-plain.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
-- [reading-goal-verse](390/reading-goal-verse.png)
 - [refund-steps-dawn](390/refund-steps-dawn.png)
 - [refund-steps-dusk](390/refund-steps-dusk.png)
 - [refund-steps-plain](390/refund-steps-plain.png)
