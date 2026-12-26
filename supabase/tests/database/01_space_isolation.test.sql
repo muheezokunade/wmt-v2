@@ -263,6 +263,10 @@ where r.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_reading_people (reading_id,space_id,user_id,invited_by,joined_on)
 select r.id,r.space_id,r.owner_id,r.owner_id,current_date from public.quran_readings r
 where r.space_id in (select id from pg_temp.fixture_spaces);
+-- RAMADAN: a juz for each owner, on the same reading (rows_in_space needs one row in each Space table).
+insert into public.quran_khatm_juz (reading_id,space_id,user_id,juz,taken_on,upto_page)
+select r.id,r.space_id,r.owner_id,1,current_date,0 from public.quran_readings r
+where r.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)
 select c.id,m.space_id,m.user_id,'active',
   case m.role when 'owner' then 'facilitator' else 'checker' end,current_date
