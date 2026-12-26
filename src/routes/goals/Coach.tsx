@@ -7,18 +7,18 @@ import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
-import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
-import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
+import { BACK_BUILT, CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { coachMonth, stepDay, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
+import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_BACK, privateWords, REFER, REFUSED_CONTACT, STUCK, UNREAD_BACK, unreadWords } from '../../lib/coachWords';
+import { addStarts, goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
-import { LONGEST } from '../../lib/coachShape';
+import { LONGEST, NEW_ACTIONS } from '../../lib/coachShape';
 import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { CoachNewActions } from './CoachActions';
-import { BackRow, StartBack } from './CoachBack';
+import { BackRest, BackRow, BackStep, ChooseGoal, StartBack } from './CoachBack';
 import { ReportAnswer } from './CoachReport';
 import { PastLines, PastRow } from './CoachPast';
 import { Bubble, CoachIcon, Fact, Quiet, Sky, areaIcon } from './CoachParts';
@@ -148,7 +148,7 @@ function WhatIsSent() {
       <dt>You’ll be talking to an AI, not a person</dt>
       <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
-      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}</dd>
+      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}{BACK_BUILT && ' If you tap “It’s been a hard week”, that you did.'}</dd>
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never adds</dt>
@@ -162,7 +162,7 @@ function WhatIsSent() {
 }
 
 const ASK_FIRST = 'What do you want, and what are your days like?';
-const ASK_BACK = 'What got in the way?';
+const ASK_BACK = 'What would help tomorrow?';
 const ASK_GOAL = 'What would help, and when are you free?';
 const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended' | 'goal_gone'>, string> = {
   network: 'We couldn’t reach the coach. What you typed is still here.',
@@ -199,7 +199,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
 
   // COACH-PAST: asked only here, before the first message, and only once they've turned it on.
-  const lines = useQuery({ queryKey: ['coach-past', userId, spaceId], enabled: past === true && !session && !goal, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.past(spaceId) });
+  const lines = useQuery({ queryKey: ['coach-past', userId, spaceId], enabled: past === true && !session && !goal && !hard, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.past(spaceId) });
   const [left, setLeft] = useState<string[]>([]);
   const shown = lines.isError ? null : lines.data;
 
@@ -210,6 +210,14 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const planned = planAt >= 0 ? turns[planAt]!.reply : null;
   const plan: CoachPlan | null = planned?.kind === 'plan' ? planned.plan : null;
   const [back, setBack] = useState(false);
+  // COACH-BACK: the newest step, and the goal they're adding it to.
+  const timeZone = useProfile(userId).data?.time_zone;
+  const stepAt = turns.reduce((at, turn, i) => (turn.reply.kind === 'step' ? i : at), -1);
+  const stepped = turns[stepAt]?.reply;
+  const step = stepped?.kind === 'step' ? stepped : null;
+  const [adding, setAdding] = useState<Goal | 'choose' | null>(null);
+  const takes = mine.filter((x) => addStarts(new Date(), x.month) !== null);
+  const kept = step ? 'Your step' : 'Your plan';
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const count = turns.length;
@@ -228,6 +236,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     setText(value);
     keepWords(userId, value);
   };
+  const asideWords = (hid: boolean) => (hard ? (hid ? PRIVATE_BACK : UNREAD_BACK) : (hid ? privateWords : unreadWords)(monthName(month)));
   async function send(words: string) {
     const said = words.trim();
     if (!said || sending) return;
@@ -243,15 +252,15 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     if (!clean) {
       type('');
       setFailed(null);
-      return setAside((hid ? privateWords : unreadWords)(monthName(month)));
+      return setAside(asideWords(hid));
     }
     const turn = again.current?.text === said ? again.current : { id: newId(), text: said };
     again.current = turn;
     setSending(turn);
     setFailed(null);
-    const going = goal ? [] : session ? carried : past ? (shown ?? []).filter((l) => !left.includes(l)) : [];
+    const going = goal || hard ? [] : session ? carried : past ? (shown ?? []).filter((l) => !left.includes(l)) : [];
     try {
-      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, past: going, ...(goal && !session ? { goalId: goal.id } : {}), text: clean });
+      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, past: going, ...(goal && !session ? { goalId: goal.id } : {}), ...(hard && !session ? { back: true } : {}), text: clean });
       if (answer.session_id) onCarried(going);
       again.current = null;
       type('');
@@ -259,8 +268,8 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
       setBack(false);
       if (answer.reply.kind === 'minor') return await tooYoung();
       if (answer.reply.kind === 'distress') setHurting(true);
-      else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside((answer.reply.kind === 'unread' ? unreadWords : privateWords)(monthName(month)));
-      else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left, ...(goal ? { goal: goal.id } : {}) });
+      else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside(asideWords(answer.reply.kind !== 'unread'));
+      else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left, ...(goal ? { goal: goal.id } : {}), ...(hard ? { back: true } : {}) });
       // Theirs to change and send again.
       if (answer.reply.kind === 'stuck') type(said);
     } catch (error) {
@@ -282,6 +291,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     if (session) await api.finish(session.id, false).catch(() => undefined);
     // COACH-CHANGE: the next one is about the same goal, wherever this one was opened from.
     if (goal) navigate(`/goals/coach?goal=${goal.id}&month=${goal.month}`, { replace: true });
+    else if (hard) navigate('/goals/coach?back', { replace: true });
     onSession(null);
     setHurting(false);
   }
@@ -296,11 +306,26 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
 
-  if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
-  if (failed === 'today') return wrap('Plan with me', <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
-  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
-  if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
+  const name = hard ? 'Back on track' : 'Plan with me';
+  if (hurting || last?.kind === 'distress') return wrap(name, <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
+  if (failed === 'today') return wrap(name, <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
+  if (failed === 'resting') return wrap(name, <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
+  if (failed === 'closed' || failed === 'not_agreed') return wrap(name, <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
   if (failed === 'goal_gone') return wrap('Plan with me', <GoalGone sessionId={null} onEnded={() => undefined} />);
+  if (last?.kind === 'rest' && session) return wrap(name, <BackRest say={last.say} onDone={() => void leave().then(() => navigate('/today'))} report={reportOn(turns[count - 1]!)} />);
+  if (step && session && adding && adding !== 'choose') {
+    return wrap('Your new action', (
+      <CoachNewActions key={adding.id} plan={{ goal: NEW_ACTIONS, why: '', pillar: 'learning', actions: [step.step] }} say="" changed={false} goal={adding} userId={userId} spaceId={spaceId} sessionId={session.id} turn={stepAt + 1}
+        canTalk={false} onTalk={() => undefined} dropLabel="Don’t add it" onDrop={() => setAdding(null)} onAdded={(added, from) => onSaved(adding.month, { title: adding.title, count: added, from })} />
+    ), () => setAdding(null));
+  }
+  if (step && session && (last?.kind === 'step' ? !talking : back)) {
+    return wrap(name, <>
+      <BackStep key={stepAt} step={step.step} day={stepDay(step.on, timeZone)} {...(turns.slice(0, stepAt).some((turn) => turn.reply.kind === 'step') ? { say: step.say } : {})} canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }}
+        {...(takes.length ? { onAdd: () => setAdding(takes.length === 1 ? takes[0]! : 'choose') } : {})} onDone={() => void leave().then(() => navigate('/today'))} report={reportOn(turns[stepAt]!)} />
+      {adding === 'choose' && <ChooseGoal goals={takes} onChoose={setAdding} onClose={() => setAdding(null)} />}
+    </>);
+  }
   if (goal && plan && session && (last?.kind === 'plan' ? !talking : back)) {
     return wrap('Your new actions', (
       <CoachNewActions key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} goal={goal} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
@@ -317,7 +342,6 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
 
   const own = goal ? 'Add an action myself' : 'Write my own goal';
   const ask = hard ? ASK_BACK : goal ? ASK_GOAL : ASK_FIRST;
-  const name = hard ? 'Back on track' : 'Plan with me';
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
   // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
@@ -325,7 +349,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>
-      {header(name, () => (talking ? setTalking(false) : navigate('/goals')))}
+      {header(name, () => (talking ? setTalking(false) : navigate(hard && first ? '/goals/coach' : '/goals')))}
       <div className={`${g.body} ${s.chat}`}>
         {goal && first && <StartGoal goal={goal} />}
         {goal && !first && <p className={s.pastNote}>About “{goal.title}”</p>}
@@ -361,7 +385,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
                 {quick.map((choice) => <button key={choice} type="button" className={s.pick} onClick={() => void send(choice)}>{choice}</button>)}
               </div>
             )}
-            {plan && !talking && <button type="button" className={s.pick} onClick={() => setBack(true)}>See your plan</button>}
+            {(plan || step) && !talking && <button type="button" className={s.pick} onClick={() => setBack(true)}>See your {step ? 'step' : 'plan'}</button>}
             {last?.kind === 'stuck' && !failed && <Link to={editor} className={s.pick}>{goal ? own : 'Write the goal myself'}</Link>}
           </div>
         )}
@@ -371,9 +395,9 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
-            <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : `That’s the end of this chat. Start again and your first message is kept, or ${goal ? 'add an action' : 'write the goal'} yourself.`}</p>
-            {plan && <div className={s.first}><Button block onClick={() => setBack(true)}>See your plan</Button></div>}
-            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n').slice(0, LONGEST))}>Start again</Button>
+            <p className={s.note}>{plan || step ? `That’s the end of this chat. ${kept} is still here.` : `That’s the end of this chat. Start again and your first message is kept, or ${goal ? 'add an action' : 'write the goal'} yourself.`}</p>
+            {(plan || step) && <div className={s.first}><Button block onClick={() => setBack(true)}>See your {step ? 'step' : 'plan'}</Button></div>}
+            <Button block variant={plan || step ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n').slice(0, LONGEST))}>Start again</Button>
             <p className={s.under}><Link to={editor} className={g.textLink}>{own}</Link></p>
           </>
         ) : (
@@ -404,7 +428,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
 const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
   if (reply.kind === 'stuck') return STUCK;
-  return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
+  return 'say' in reply ? reply.say : '';
 };
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 

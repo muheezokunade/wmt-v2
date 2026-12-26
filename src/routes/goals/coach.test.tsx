@@ -392,7 +392,7 @@ it.each(FAILURES.flatMap((reason) => [[reason, 'the first message', open], [reas
 
 /** Every kind of reply, and what it leaves them with. A new kind doesn't compile until it's put here. */
 const ENDS: Record<CoachReply['kind'], 'an answer' | 'the line' | 'its own screen'> = {
-  ask: 'an answer', plan: 'an answer', refer: 'an answer', private: 'an answer', unread: 'an answer', stuck: 'the line', distress: 'its own screen', minor: 'its own screen',
+  ask: 'an answer', plan: 'an answer', step: 'an answer', rest: 'the line', refer: 'an answer', private: 'an answer', unread: 'an answer', stuck: 'the line', distress: 'its own screen', minor: 'its own screen',
 };
 const NO_ANSWER = (Object.keys(ENDS) as Array<CoachReply['kind']>).filter((kind) => ENDS[kind] === 'the line');
 it.each(NO_ANSWER.flatMap((kind) => [[kind, 7], [kind, 0]] as const))('a reply we couldn’t show (%s), with %s answers left: the contact is there', (kind, left) => {
@@ -425,9 +425,10 @@ it('not offered: no way to report anywhere', () => {
 });
 
 it('only what the model wrote can be reported, never our own words or the contact', () => {
-  const there: Record<CoachReply['kind'], boolean> = { ask: true, plan: true, refer: false, stuck: false, private: false, unread: false, minor: false, distress: false };
+  const there: Record<CoachReply['kind'], boolean> = { ask: true, plan: true, step: true, rest: true, refer: false, stuck: false, private: false, unread: false, minor: false, distress: false };
   for (const [kind, can] of Object.entries(there)) {
-    const reply = kind === 'ask' ? ASK : kind === 'plan' ? PLAN : kind === 'refer' ? { kind: 'refer', about: 'religion' } as const : { kind } as CoachReply;
+    const reply = kind === 'ask' ? ASK : kind === 'plan' ? PLAN : kind === 'step' ? { kind, say: 'One small thing.', on: '2027-02-11', step: { title: 'Read 1 page', reason: 'It’s small.', schedule: 'daily', days: null, anchor: 'morning', at_time: null } } as const
+      : kind === 'rest' ? { kind, say: 'I’m sorry.' } as const : kind === 'refer' ? { kind: 'refer', about: 'religion' } as const : { kind } as CoachReply;
     show({ ...talking(reply), report: true });
     expect([kind, Boolean(screen.queryByRole('button', { name: TAP }))]).toEqual([kind, can]);
     cleanup();

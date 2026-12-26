@@ -31,7 +31,7 @@ export type CoachState = {
   back?: boolean;
   session: CoachSession | null;
 };
-export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
+export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-BACK: a new chat is "Back on track". */ back?: boolean; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
@@ -66,6 +66,8 @@ const coachUrl = import.meta.env.VITE_COACH_URL;
 export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 /** COACH-PAST: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_PAST_OFF). The database has its own switch. */
 export const PAST_BUILT = import.meta.env.VITE_COACH_PAST === 'true';
+/** COACH-BACK: the same (COACH_BACK_OFF), because Privacy says what choosing it sends. */
+export const BACK_BUILT = import.meta.env.VITE_COACH_BACK === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
 const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed', 'goal_gone'];
@@ -94,7 +96,7 @@ async function post(path: string, message: unknown): Promise<Response> {
 
 async function ask(turn: CoachAsk): Promise<CoachAnswer> {
   if (!coachUrl) throw new CoachError('closed');
-  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), text: turn.text });
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), ...(turn.back ? { back: true } : {}), text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');
@@ -143,7 +145,7 @@ export function useCoach(userId: string | null) {
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
     queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
-    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined }),
+    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined, back: (BACK_BUILT || api !== live) && state.back === true }),
   });
 }
 

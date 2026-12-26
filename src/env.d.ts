@@ -26,6 +26,7 @@ interface ImportMetaEnv {
   /** COACH: the coach Worker, e.g. https://wmt-coach-staging.<account>.workers.dev. Unset, the coach is closed. */
   readonly VITE_COACH_URL?: string;
   readonly VITE_COACH_REPORT?: string;
+  readonly VITE_COACH_BACK?: string;
   /** Sentry DSN for the app (F-08); a repository variable, set at build time. */
   readonly VITE_SENTRY_DSN?: string;
   /** "staging" for pull request previews, "production" for main. */

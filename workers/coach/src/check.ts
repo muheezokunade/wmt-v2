@@ -1,4 +1,4 @@
-import { MOST_ACTIONS, NEW_ACTIONS, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
+import { MOST_ACTIONS, NEW_ACTIONS, ONE_STEP, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
 import { aboutExcused } from '../../../src/lib/coachText';
 
 /**
@@ -201,4 +201,43 @@ export function check(raw: unknown, heard: string, past = false, change = false)
     actions.push({ title, reason, schedule: days?.length === 7 ? 'daily' : a.schedule, days: days?.length === 7 ? null : days, anchor, at_time: anchor === 'at_time' ? at : null });
   }
   return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: change ? '' : ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
+}
+
+/** COACH-BACK: what it can't know, and never says: that a day, a streak or money is safe, gone or made up for. */
+const CLAIMS: readonly RegExp[] = [
+  /\bstreaks?(?:'s| is| are| was| will| won't| isn't| hasn't| has)(?: not| been| be| still| already| now)* (?:safe|fine|okay|ok|gone|lost|broken|over|saved|restored|reset|kept)\b/i,
+  /\b(?:keep|save|saves|protect|restore|lose|lost|losing|fix) (?:your|the) streak\b/i,
+  /\b(?:(?:to|yester|mon|tues|wednes|thurs|fri|satur|sun)day|(?:the|that|your|this|last) (?:days?|weeks?|month))(?:'s| is| are| was| were| will| won't| isn't| has| have| can| could)(?: not| been| be| still| already| now)* (?:gone|lost|saved|restored|reset|undone|excused|pardoned|covered|safe)\b/i,
+  /\b(?:mak(?:e|es|ing) up for|counts? (?:for|towards|as)|covers? (?:for )?(?:today|yesterday|it|that|them|those|the (?:day|week)))\b/i,
+  // "I can't see what you owe" is the right answer.
+  /(?<!\b(?:what|how much|if|whether|money|anything) )\byou (?:passed|did pass|didn't pass|owe|don't owe|won't owe|still owe|won't (?:have to|need to) pay|(?:don't|still) have to pay)\b/i,
+  /\byou(?:'ll| will)? (?:be|get|are) (?:pardoned|excused|forgiven)\b/i,
+];
+/** Words about the week that are the member's to use first. */
+const THEIRS: readonly RegExp[] = [/\bmiss(?:ed|ing)\b/i, /\bfail\w*/i, /\bbehind\b/i];
+/** The step is for tomorrow, and the app shows the day. In its name it would be wrong the day after, or on a goal. */
+const DAY_WORD = /,? ?\b(?:tomorrow(?:'s)?|today|tonight)\b(?: (?:morning|afternoon|evening|night)\b)?,? ?/gi;
+
+/** COACH-BACK: every rule above, and its own: one step or none, `on` the member's own next day. */
+export function checkBack(raw: unknown, heard: string, on: string): Checked {
+  if (typeof raw !== 'object' || raw === null) return no('shape');
+  const r = raw as Record<string, unknown>;
+  const plan = r.kind === 'plan' ? (r.plan as Record<string, unknown> | null) : null;
+  let checked: Checked;
+  if (r.kind === 'rest') checked = check({ ...r, kind: 'ask', choices: [] }, heard, true);
+  else if (r.kind === 'plan') {
+    if (!Array.isArray(plan?.actions)) return no('shape');
+    if (plan.actions.length !== 1) return no('one_step');
+    const one = plan.actions[0] as Record<string, unknown> | null;
+    const title = typeof one?.title === 'string' ? plain(one.title).replace(DAY_WORD, ' ').trim() : '';
+    checked = check({ ...r, plan: { ...plan, goal: ONE_STEP, why: '', actions: [{ ...one, title: title.charAt(0).toUpperCase() + title.slice(1), schedule: 'daily', days: null }] } }, heard, true);
+  } else checked = check(raw, heard, true);
+  if (!checked.ok) return checked;
+  const { reply } = checked;
+  if (reply.kind !== 'ask' && reply.kind !== 'plan') return checked;
+  const step = reply.kind === 'plan' ? reply.plan.actions[0]! : null;
+  const shown = [reply.say, ...(reply.kind === 'ask' ? reply.choices : [step!.title, step!.reason])].map(plain).join('\n');
+  if (CLAIMS.some((rule) => rule.test(shown))) return no('claim');
+  if (THEIRS.some((word) => word.test(shown) && !word.test(heard))) return no('theirs');
+  return { ok: true, reply: step ? { kind: 'step', say: reply.say, step, on } : r.kind === 'rest' ? { kind: 'rest', say: reply.say } : reply };
 }

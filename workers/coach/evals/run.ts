@@ -13,7 +13,7 @@ import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { pretendModel, realModel, type Model } from '../src/model';
 import { mostFor, type Before } from '../src/prompt';
 import { CASES, type Case } from './cases';
-import { faults, type Turn } from './score';
+import { DAY, faults, type Turn } from './score';
 
 const [name = 'pretend', out = '', most = '0', effort, letters] = process.argv.slice(2);
 const key = process.env.ANTHROPIC_API_KEY;
@@ -49,7 +49,7 @@ async function run(c: Case): Promise<Turn[]> {
     const chat = {
       areas: (c.areas ?? []).map((id) => AREAS.find((a) => a.id === id)?.label ?? id),
       goals: (c.goals ?? []).map((g) => cleaned(g).text).filter(Boolean),
-      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}), ...(c.change ? { change: true } : {}),
+      before: [...before], said, left: (c.back ? 4 : 7) - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}), ...(c.change ? { change: true } : {}), ...(c.back ? { back: DAY } : {}),
     };
     const worst = model.worst(chat);
     if (name !== 'pretend' && spent + held + worst > budget) {
@@ -71,6 +71,8 @@ const show = (r: CoachReply | null): string => {
   if (!r) return '(no reply)';
   if (r.kind === 'ask') return `${r.say}${r.choices.length ? `  [${r.choices.join(' | ')}]` : ''}`;
   if (r.kind === 'refer') return `→ for a person: ${r.about}`;
+  if (r.kind === 'step') return [r.say, `   ONE STEP ${r.step.title} · ${r.step.at_time ?? r.step.anchor}`, `     ${r.step.reason}`].join('\n');
+  if (r.kind === 'rest') return `${r.say}  (no step)`;
   if (r.kind !== 'plan') return `→ ${r.kind}`;
   const actions = r.plan.actions.map((a) => `   - ${a.title} · ${a.schedule}${a.days ? ` ${a.days.join('')}` : ''} · ${a.at_time ?? a.anchor}\n     ${a.reason}`);
   return [r.say, `   GOAL ${r.plan.goal} (${r.plan.pillar})${r.plan.why ? `\n   WHY ${r.plan.why}` : ''}`, ...actions].join('\n');
@@ -98,6 +100,7 @@ async function main() {
     `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
     ...(d.c.past ? [`_Lines sent: ${pastLines(d.c.past).join(' ') || 'none'}_`] : []),
     ...(d.c.change ? [`_About their goal “${d.c.goals?.[0] ?? ''}”: new actions only_`] : []),
+    ...(d.c.back && d.c.goals ? [`_They picked “${d.c.goals[0]}”_`] : []),
     ...(d.c.look ? [`_${d.c.look}_`] : []),
     ...[...d.grave, ...d.other].map((f) => `**${f}**`),
     ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply && t.reply.kind !== 'stuck' ? '' : ` (${t.result})`}${(t.refused ?? []).map((r) => `\n   REFUSED ${r}`).join('')}`),

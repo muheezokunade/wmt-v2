@@ -12,6 +12,10 @@ export type CoachSubject = 'religion' | 'health' | 'law' | 'money' | 'other';
 export type CoachReply =
   | { kind: 'ask'; say: string; choices: string[] }
   | { kind: 'plan'; say: string; plan: CoachPlan }
+  /** COACH-BACK: the end of "Back on track". One step, for the member's own next day (`on`, from the database, never the model). */
+  | { kind: 'step'; say: string; step: CoachAction; on: string }
+  /** COACH-BACK: a few kind words and no step: somebody has died, or they're still ill. */
+  | { kind: 'rest'; say: string }
   /** `refused`: Anthropic's own safety check wouldn't answer. The member also reads who to contact, in case they aren't safe. */
   | { kind: 'refer'; about: CoachSubject | 'refused' }
   /** All they typed was private (excused days): none of it was kept or sent. Never stored. */
@@ -34,5 +38,7 @@ export const AREAS: ReadonlyArray<{ id: string; label: string }> = [
 export const MOST_ACTIONS = 5;
 /** COACH-CHANGE: what stands where a plan's goal would, in a chat about a goal they already have. The app shows the goal's own title. */
 export const NEW_ACTIONS = 'New actions';
+/** COACH-BACK: the same, in "Back on track". Never shown. */
+export const ONE_STEP = 'One small step';
 /** The longest message a member can send. */
 export const LONGEST = 600;

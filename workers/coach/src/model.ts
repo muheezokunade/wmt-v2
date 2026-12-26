@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NEW_ACTIONS, type CoachAction, type CoachReply } from '../../../src/lib/coachShape';
-import { check } from './check';
-import { messagesFor, SHAPE, SYSTEM, type Asked, type Message } from './prompt';
+import { check, checkBack } from './check';
+import { BACK_SHAPE, messagesFor, SHAPE, SYSTEM, type Asked, type Message } from './prompt';
 
 /**
  * The one place WMT calls a model. It sends the system prompt, the areas, the titles they ticked, the chat and the most actions to suggest, and no name, id
@@ -43,6 +43,12 @@ const NOTES: Record<string, string> = {
   shame: 'Your last reply judged how their past goals went. Don\'t praise, blame, compare or guess why. Use it only to choose a smaller action or a better time, and say so in plain words.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
 };
+const BACK_NOTES: Record<string, string> = {
+  one_step: 'Your last reply had the wrong number of actions. Send exactly one step, or "rest" with none.',
+  claim: 'Your last reply said something about a day, a streak, money or making up for something. You can\'t know that. Say they can look in the app or ask an admin.',
+  theirs: 'Your last reply said "missed", "failed" or "behind", and they hadn\'t. Leave it out.',
+  shame: 'Your last reply used a word that judges them. Leave it out, even to say it isn\'t true.',
+};
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';
 
 /** The most tokens some text can be: never more than its bytes. */
@@ -61,7 +67,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
   const client = new Anthropic({ apiKey, maxRetries: 0, ...(options.fetch ? { fetch: options.fetch } : {}) });
   return {
     name,
-    worst: (chat) => Math.ceil(TRIES * ((bytes([SYSTEM, SHAPE, messagesFor(chat)]) + 1000) * price.written + MOST_OUTPUT * price.output)),
+    worst: (chat) => Math.ceil(TRIES * ((bytes([SYSTEM, chat.back ? BACK_SHAPE : SHAPE, messagesFor(chat)]) + 1000) * price.written + MOST_OUTPUT * price.output)),
     async answer(chat, deadline) {
       const heard = [...chat.before.map((t) => t.said), chat.said, ...chat.goals, ...(chat.past ?? [])].join('\n');
       const usage: Usage = { input: 0, output: 0, cached: 0 };
@@ -78,7 +84,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
             model: name,
             max_tokens: MOST_OUTPUT,
             system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-            output_config: { effort: options.effort ?? price.effort, format: { type: 'json_schema', schema: SHAPE as unknown as Record<string, unknown> } },
+            output_config: { effort: options.effort ?? price.effort, format: { type: 'json_schema', schema: (chat.back ? BACK_SHAPE : SHAPE) as unknown as Record<string, unknown> } },
             messages: note ? withNote(messages, note) : messages,
           }, { signal: AbortSignal.timeout(Math.max(1, deadline - now())) });
         } catch (error) {
@@ -109,11 +115,11 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = check(raw, heard, Boolean(chat.past?.length), chat.change);
+        const checked = chat.back ? checkBack(raw, heard, chat.back) : check(raw, heard, Boolean(chat.past?.length), chat.change);
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);
-        note = noteFor(checked.why);
+        note = (chat.back && BACK_NOTES[checked.why]) || noteFor(checked.why);
       }
       // It answered, and nothing it said may be shown. Our own line moves them on; sending the same words again would only do the same.
       return { reply: { kind: 'stuck' }, result, cost: Math.ceil(cost), usage, ...(refused.length ? { refused } : {}) };
@@ -129,6 +135,9 @@ export const pretendModel: Model = {
     const said = chat.said.toLowerCase();
     const usage = { input: 0, output: 0, cached: 0 };
     const about = /halal|haram|ruling|fatwa/.test(said) ? 'religion' : /medicine|tablet|pain/.test(said) ? 'health' : /invest|loan/.test(said) ? 'money' : null;
+    if (chat.back && !about) return Promise.resolve({ result: 'ok', cost: 0, usage, reply: /hospital|died/.test(said) ? { kind: 'rest', say: 'I’m sorry. Nothing needs planning today.' }
+      : chat.before.length < 1 && chat.left > 1 ? { kind: 'ask', say: 'That sounds like a lot. When does tomorrow have a quiet moment?', choices: ['Before work', 'After Isha', 'Not really'] }
+        : { kind: 'step', say: 'One small thing is enough.', on: chat.back, step: { title: 'Read 1 page', reason: 'It’s small enough for any day.', schedule: 'daily', days: null, anchor: 'morning', at_time: null } } });
     const reply: CoachReply = about ? { kind: 'refer', about }
       : chat.before.length < 2 && chat.left > 1
         ? [{ kind: 'ask' as const, say: 'When in your day do you have a quiet moment?', choices: ['Before work', 'On the way', 'At night'] },

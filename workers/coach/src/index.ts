@@ -1,8 +1,9 @@
 /**
  * The coach Worker (COACH): "Plan with me".
  *
- *   POST /v1/turn    { space, session, turn, month, areas, goals, past, goal, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *   POST /v1/turn    { space, session, turn, month, areas, goals, past, goal, back, text }  -> 200 { session_id, said, reply, turns_left } or { error }
  *                                   `goal` (COACH-CHANGE) is the goal they already have that a new chat is about
+ *                                   `back` (COACH-BACK): a new chat is "Back on track"
  *   POST /v1/report  { space, turn, reason, line, answer, version }          -> 200 { result } or { error }  (COACH-REPORT)
  *   GET  /v1/health                                                       -> 200, true or false only
  *
@@ -107,7 +108,7 @@ export function modelFor(env: Env): Model | null {
   return env.COACH_MODEL && env.COACH_MODEL in PRICES && env.ANTHROPIC_API_KEY ? realModel(env.COACH_MODEL, env.ANTHROPIC_API_KEY) : null;
 }
 
-type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; goal: string | null; text: string };
+type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; goal: string | null; back: boolean; text: string };
 function read(body: unknown): Asked | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -118,11 +119,12 @@ function read(body: unknown): Asked | null {
   const past = b.past === undefined ? [] : list(b.past, MOST_LINES);
   if (!id(b.space) || !id(b.turn) || !(b.session === null || id(b.session)) || typeof b.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(b.month)) return null;
   if (!(b.goal === undefined || b.goal === null || id(b.goal))) return null;
+  if (!(b.back === undefined || typeof b.back === 'boolean') || (b.back && b.goal)) return null;
   if (!areas || !past || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
-  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, goal: id(b.goal) ? b.goal : null, text: b.text };
+  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, goal: id(b.goal) ? b.goal : null, back: b.back === true, text: b.text };
 }
 
-type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before; /** COACH-CHANGE: the database says so, not the app. */ change?: boolean };
+type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before; /** COACH-CHANGE: the database says so, not the app. */ change?: boolean; /** COACH-BACK: the same, and the member's own next day. */ back?: string };
 const STATUS: Record<string, number> = { slow: 429, today: 429, resting: 503, closed: 503, not_agreed: 403, ended: 409, goal_gone: 409 };
 
 async function turn(request: Request, env: Env, origin: string | null, pick: (env: Env) => Model | null): Promise<Response> {
@@ -170,6 +172,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     p_goals: asked.goals, p_said: words.text, p_model: model.name, p_reserve: most,
     // Only for a new chat about a goal: without it the call is what it always was.
     ...(asked.goal && !asked.session ? { p_for_goal: asked.goal } : {}),
+    ...(asked.back && !asked.session ? { p_back: true } : {}),
   });
   if (!begun) return json(502, { error: 'server' }, origin);
   if (begun.error) return json(STATUS[begun.error] ?? 502, { error: begun.error }, origin);
@@ -181,7 +184,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     out = await model.answer({
       areas: begun.areas.map((a) => AREAS.get(a) ?? '').filter(Boolean),
       goals: begun.goals.map((g) => cleaned(g).text).filter((g) => g && !distressed(g)),
-      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}), ...(begun.change ? { change: true } : {}),
+      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length && !begun.back ? { past } : {}), ...(begun.back ? { back: begun.back } : {}), ...(begun.change ? { change: true } : {}),
     }, started + TURN_MS - DB_MS);
   } catch {
     out = { reply: null, result: 'failed', cost: null, usage: { input: 0, output: 0, cached: 0 } };

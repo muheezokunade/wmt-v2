@@ -62,6 +62,14 @@ Its own flag. Muheez says when.
 
 **To stop it:** `coach-change-off.sql`, the same way. The way in goes from the goal's page, and an open chat about a goal ends at the next message. Actions already added stay.
 
+## "Back on track"
+Its own flag. Muheez says when. The line on Privacy is in every build that has the coach (the repository variable `COACH_BACK_OFF` set to `true` takes it out), so merge it on the day the flag goes on.
+1. Its database update is live (Migrations, after new actions for a goal).
+2. Run **Workers**, target `production`, only `coach`, and deploy main.
+3. Run **go-live**, step `oneoff`, `coach-back-on.sql`.
+
+**To stop it:** `coach-back-off.sql`, the same way. The way in goes from the coach's first screen, and an open chat of this kind ends at the next message.
+
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
@@ -69,7 +77,7 @@ Its own flag. Muheez says when.
 ## Try the made-up conversations
 Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
-For past goals it's only `coach-past-conversations`: 30 conversations, at most $0.90. Take that off staging's `budget_micros` first, because they share the testing pot. For new actions on a goal it's `coach-change-conversations`: 25 conversations, with the same limit and the same step first.
+For past goals it's only `coach-past-conversations`: 30 conversations, at most $0.90. Take that off staging's `budget_micros` first, because they share the testing pot. For new actions on a goal it's `coach-change-conversations`: 25 conversations, with the same limit and the same step first. For "Back on track" it's `coach-back-conversations`: 45 conversations, at most $1.50, and take that off first too.
 
 ## Walk it from start to end on staging
 Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's database and Worker on staging. The pictures are in the run's artifact, and the made-up members are deleted at the end.

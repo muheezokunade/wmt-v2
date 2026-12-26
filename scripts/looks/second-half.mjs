@@ -40,6 +40,13 @@ export const secondHalf = [
   ['coach-goal-other', '/dev/coach/goalother?goal=c2'],
   ['coach-goal-gone', '/dev/coach/goal?goal=x'],
   ['coach-cards', '/dev/coach/cards'],
+  // "Back on track" (COACH-BACK)
+  ['coach-back-way', '/dev/coach/back0'],
+  ['coach-back-start', '/dev/coach/back?back'],
+  ['coach-back-pick', '/dev/coach/back?back', [['click', 'button', /Is it about one goal/]]],
+  ['coach-back-chat', '/dev/coach/backchat'],
+  ['coach-back-step', '/dev/coach/backstep'],
+  ['coach-back-rest', '/dev/coach/backrest'],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   // The Qur'an home before 23 Dec and after it: main and this branch both come here.

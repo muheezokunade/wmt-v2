@@ -61,6 +61,14 @@ export function dayWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'a
   return `${when} · ${days}`;
 }
 
+/** COACH-BACK: which day the step is for, as the member reads it now: they may open the chat again a day later. Null when it has gone by. */
+export function stepDay(on: string, timeZone: string | null | undefined, now = new Date()): 'tomorrow' | 'today' | null {
+  const day = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(at);
+  const next = new Date(`${day(now)}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return on === next.toISOString().slice(0, 10) ? 'tomorrow' : on === day(now) ? 'today' : null;
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The coach's plan as a goal to edit. Nothing in it is a MUST, whatever came. */

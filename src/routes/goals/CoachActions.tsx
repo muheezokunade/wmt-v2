@@ -26,9 +26,9 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
  * COACH-CHANGE: what the coach suggests for a goal they already have, to change and add. They're added the same way as by hand on the
  * goal's page: from tomorrow, and nothing the goal already has is touched.
  */
-export function CoachNewActions({ plan, say, changed, goal, userId, spaceId, sessionId, turn, canTalk, onTalk, onDrop, onAdded, report }: {
+export function CoachNewActions({ plan, say, changed, goal, userId, spaceId, sessionId, turn, canTalk, onTalk, onDrop, dropLabel = 'Throw it away', onAdded, report }: {
   plan: CoachPlan; say: string; changed: boolean; goal: Goal; userId: string; spaceId: string; sessionId: string; turn: number;
-  canTalk: boolean; onTalk: () => void; onDrop: () => void; onAdded: (count: number, from: Date) => void; report?: ReactNode;
+  canTalk: boolean; onTalk: () => void; onDrop: () => void; dropLabel?: string; onAdded: (count: number, from: Date) => void; report?: ReactNode;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
@@ -93,7 +93,7 @@ export function CoachNewActions({ plan, say, changed, goal, userId, spaceId, ses
       <Button block disabled={busy || !from} progress={busy ? 'busy' : undefined} onClick={() => void add()}>{busy ? 'Adding…' : 'Add to this goal'}</Button>
       {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
       <p className={s.note}>Tap anything to change it. {one ? 'It isn’t a MUST unless you make it one.' : 'None of these is a MUST unless you make it one.'}</p>
-      <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>
+      <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>{dropLabel}</TextButton></p>
       {report}
     </div>
   );

@@ -22,6 +22,10 @@ export const REFUSED_CONTACT = 'If you’re not safe, or you’re thinking of hu
 /** They typed only about excused days. We didn't keep it or send it, and the coach never asks. */
 export const privateWords = (month: string) => `That’s private, so we didn’t keep it or send it. Your plan doesn’t need it. What would you like to work on in ${month}?`;
 
+/** COACH-BACK: the same two, where the question is about tomorrow and never about why. */
+export const PRIVATE_BACK = 'That’s private, so we didn’t keep it or send it. You don’t need to explain. What would help tomorrow?';
+export const UNREAD_BACK = 'I couldn’t read that one. Tell me in words what would help tomorrow.';
+
 /** Nothing in it we could read, such as "." or an emoji. */
 export const unreadWords = (month: string) => `I couldn’t read that one. Tell me in words what you’d like to work on in ${month}.`;
 

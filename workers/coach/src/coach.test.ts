@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, modelFor, type Env } from './index';
 import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, type Outcome } from './model';
-import { CHANGE, messagesFor, mostFor, PAST, SYSTEM } from './prompt';
+import { pastLines } from '../../../src/lib/coachPast';
+import { BACK, CHANGE, messagesFor, mostFor, PAST, SHAPE, SYSTEM } from './prompt';
 
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', SENTRY_ENVIRONMENT: 'staging' };
@@ -371,5 +372,93 @@ describe('COACH-CHANGE: new actions for a goal they already have', () => {
     database.coach_turn_begin = () => ({ ...about, turns_left: 0 });
     const [, answer] = await body(await send({ goal: id(5) }));
     expect(answer).toMatchObject({ reply: { kind: 'plan', plan: { goal: 'New actions', why: '' } } });
+  });
+});
+
+describe('COACH-BACK: "Back on track"', () => {
+  const ok = { reply: { kind: 'ask' as const, say: 'When is tomorrow quiet?', choices: [] }, cost: 5, result: 'ok' };
+  const about = { ...begun, areas: [], goals: ['Read every day'], back: '2027-02-11', turns_left: 4 };
+
+  it('without it the call, and every word the model is told, is exactly what it was', async () => {
+    const seen: Chat[] = [];
+    for (const over of [{}, { back: false }]) await send(over, { model: stub(ok, seen) });
+    for (const call of calls.filter((c) => c.name === 'coach_turn_begin')) expect(call.args).not.toHaveProperty('p_back');
+    expect(seen[0]).not.toHaveProperty('back');
+    expect(messagesFor(seen[0]!).at(-1)!.content).toBe('In a plan, suggest at most one action, unless they have asked for more themselves.');
+    expect(`${SYSTEM}${JSON.stringify(SHAPE)}`).not.toMatch(/Back on track|"rest"/);
+  });
+
+  it('said on the first message only, and the database decides', async () => {
+    database.coach_turn_begin = () => about;
+    const seen: Chat[] = [];
+    const model = stub(ok, seen);
+    await send({ back: true }, { model });
+    await send({ back: true, session: id(3) }, { model });
+    const begins = calls.filter((c) => c.name === 'coach_turn_begin').map((c) => c.args);
+    expect(begins[0]).toMatchObject({ p_back: true });
+    expect(begins[1]).not.toHaveProperty('p_back');
+    expect(seen.map((c) => c.back)).toEqual(['2027-02-11', '2027-02-11']);
+    database.coach_turn_begin = () => begun;
+    await send({ back: true }, { model });
+    expect(seen[2]).not.toHaveProperty('back');
+  });
+
+  it('what is sent: their words, one goal’s name and what kind of chat it is. No day, no count, nothing about past goals', async () => {
+    database.coach_turn_begin = () => about;
+    const facts = [{ what: 'goal', title: 'Walk after work', month: 'November', word: 'hard' }];
+    database.my_coach_past = () => facts;
+    const seen: Chat[] = [];
+    const lines = pastLines(facts);
+    expect(lines).toHaveLength(1);
+    await send({ back: true, past: lines, text: 'Mornings are quiet' }, { model: stub(ok, seen) });
+    expect(seen[0]).not.toHaveProperty('past');
+    const messages = messagesFor(seen[0]!);
+    expect(messages).toEqual([{ role: 'user', content: 'It\'s about my goal "Read every day".\n\nMornings are quiet' }, { role: 'system', content: BACK }]);
+    expect(JSON.stringify(messages)).not.toMatch(/2027|11 actions|at most \w+ actions/);
+  });
+
+  it('the step comes while they can still ask for another', () => {
+    const turn = { said: 'x', reply: ok.reply };
+    const last = (over: Partial<Chat>) => messagesFor({ areas: [], goals: [], before: [], said: 'x', left: 4, most: 1, back: '2027-02-11', ...over }).at(-1)!.content.slice(BACK.length);
+    expect(last({ before: [turn], left: 3 })).toBe('');
+    expect(last({ before: [turn, turn], left: 2 })).toContain('You\'ve asked enough');
+    expect(last({ before: [turn, turn, turn], left: 1 })).toContain('one more answer');
+    expect(last({ before: [turn, turn, turn, turn], left: 0 })).toContain('no more answers');
+    const step = { said: 'x', reply: { kind: 'step' as const, say: 'Small.', on: '2027-02-11', step: { title: 'Read 1 page', reason: 'It’s small.', schedule: 'daily' as const, days: null, anchor: 'morning' as const, at_time: null } } };
+    expect(last({ before: [turn, step], left: 2 })).toBe('');
+    const back = messagesFor({ areas: [], goals: [], before: [step], said: 'Smaller', left: 3, most: 1, back: '2027-02-11' });
+    expect(JSON.parse(back[1]!.content)).toMatchObject({ kind: 'plan', say: 'Small.', plan: { actions: [{ title: 'Read 1 page' }] } });
+    expect(back[1]!.content).not.toContain('2027');
+  });
+
+  it('two steps from the model: asked once more, and the shape has a way to give none', async () => {
+    const action = { title: 'Read 1 page', reason: 'It is small.', schedule: 'daily', days: null, anchor: 'morning', at_time: null };
+    const sent: Array<{ messages: Array<{ content: string }>; output_config: { format: { schema: { properties: { kind: { enum: string[] } } } } } }> = [];
+    const answers = [[action, { ...action, title: 'Walk' }], [action]];
+    const model = realModel('claude-sonnet-5-6', 'k', { fetch: (async (_url: unknown, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)) as (typeof sent)[number]);
+      const text = JSON.stringify({ kind: 'plan', about: null, say: 'Small.', choices: [], plan: { goal: 'One small step', why: '', pillar: 'learning', actions: answers[sent.length - 1] } });
+      return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch });
+    const out = await model.answer({ areas: [], goals: [], before: [], said: 'One thing please', left: 4, most: 1, back: '2027-02-11' }, Date.now() + 16_000);
+    expect(out).toMatchObject({ result: 'ok_second', reply: { kind: 'step', on: '2027-02-11' } });
+    expect(sent[0]!.output_config.format.schema.properties.kind.enum).toContain('rest');
+    expect(sent[1]!.messages.at(-1)!.content).toContain('exactly one step');
+  });
+
+  it('what is set aside covers it, and a chat can’t be this and about a goal', async () => {
+    const model = realModel('claude-sonnet-5-6', 'k');
+    const chat: Chat = { areas: [], goals: ['ẹ'.repeat(130)], before: [], said: 'x', left: 4, most: 1, back: '2027-02-11' };
+    const most: Chat = { areas: [], goals: Array<string>(20).fill('ẹ'.repeat(130)), before: [], said: 'x', left: 0, most: 3 };
+    expect(model.worst(chat)).toBeLessThan(model.worst(most));
+    expect((await send({ back: true, goal: id(5) })).status).toBe(400);
+    expect((await send({ back: 'yes' })).status).toBe(400);
+  });
+
+  it('the pretend coach asks once, then gives one step', async () => {
+    database.coach_turn_begin = () => ({ ...about, before: [{ said: 'x', reply: ok.reply }] });
+    expect((await body(await send({ back: true })))[1]).toMatchObject({ reply: { kind: 'step', on: '2027-02-11' } });
+    database.coach_turn_begin = () => about;
+    expect((await body(await send({ back: true })))[1]).toMatchObject({ reply: { kind: 'ask' } });
   });
 });

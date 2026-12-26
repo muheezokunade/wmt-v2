@@ -76,6 +76,17 @@ On a goal's own page a member can tap "Get ideas from the coach". The chat is ab
 
 **Not built, and waiting for Muheez's yes:** changing an action they already have, because the coach would then be sent the actions' names. Ready for it: the Now / After card (`/dev/coach/cards`), the check on numbers in a new name (`renameFault`), and the conversations to test it with (`LATER` in `workers/coach/evals/cases.ts`). A renamed action keeps its ticks and its Qur'an link: `renamed_action_keeps_history.test.sql`.
 
+## "Back on track" (after new actions)
+On the coach's first screen a member can tap "It's been a hard week". A short chat ends in one small step for tomorrow.
+
+- **Off** until the flag `coach_back` is on. The row is there for everyone who has the coach, always in the same words. The app never offers it because of what their days were like, and sends no notification.
+- **What is sent:** what they type, one goal's name if they pick one, and that it's this kind of chat. Never their days, ticks, streaks, what they owe, excused days or the lines about past goals. The first screen says that the coach can't see their week.
+- **It asks about tomorrow, never why.** At most five answers.
+- **It ends in one step, or in kind words and none** (a death, or they're still ill). `checkBack` in `workers/coach/src/check.ts` refuses two steps, anything about a day, a streak or money being safe, lost or made up for, and "missed", "failed" or "behind" unless they wrote it first.
+- **Tomorrow is the member's own next day**, from the database in their time zone. The model isn't told the date.
+- **The step is on no goal and there's nothing to tick.** Two ways on, both the app's own: Comeback mode, where they pick the actions themselves, and adding the step to a goal with the same `add_goal_actions` as by hand.
+- **To try it:** 45 conversations, group B in `workers/coach/evals/cases.ts` (`coach-back-conversations`, at most $1.50).
+
 ## Dates (Lagos)
 | When | What |
 | --- | --- |

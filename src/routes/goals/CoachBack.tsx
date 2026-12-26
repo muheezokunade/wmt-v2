@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Sheet } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
-import type { CoachAction } from '../../lib/coachPlan';
+import type { CoachAction, stepDay } from '../../lib/coachPlan';
 import { ANCHORS, clock, type Goal } from '../../lib/goals';
 import { Bubble, CoachIcon, Quiet, Sky, partIcon, type CoachIconName } from './CoachParts';
 import g from './Goals.module.css';
@@ -47,25 +47,28 @@ export function StartBack({ goals, about, onAbout }: { goals: Goal[]; about: str
   );
 }
 
-const when = (step: Pick<CoachAction, 'anchor' | 'at_time'>) =>
-  step.anchor === 'any_time' ? 'Tomorrow' : `Tomorrow · ${step.anchor === 'at_time' && step.at_time ? clock(step.at_time) : ANCHORS.find((a) => a.id === step.anchor)?.label ?? ''}`;
+type Day = ReturnType<typeof stepDay>;
+const when = (step: Pick<CoachAction, 'anchor' | 'at_time'>, day: Day) => [
+  day === 'tomorrow' ? 'Tomorrow' : day === 'today' ? 'Today' : '',
+  step.anchor === 'any_time' && day ? '' : step.anchor === 'at_time' && step.at_time ? clock(step.at_time) : ANCHORS.find((a) => a.id === step.anchor)?.label ?? '',
+].filter(Boolean).join(' · ');
 
 /** The end: one step, and nothing added to a goal. Both ways on are the app's own, and theirs to choose. */
-export function BackStep({ step, say, canTalk, onTalk, onAdd, onDone, report }: {
-  step: CoachAction; /** What the coach says about a change they asked for. */ say?: string; canTalk: boolean; onTalk: () => void;
+export function BackStep({ step, day, say, canTalk, onTalk, onAdd, onDone, report }: {
+  step: CoachAction; /** Which day it's for, as they read it now. */ day: Day; /** What the coach says about a change they asked for. */ say?: string; canTalk: boolean; onTalk: () => void;
   /** Not there when no goal of theirs can take an action. */ onAdd?: () => void; onDone: () => void; report?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <div className={`${g.body} ${s.stack}`}>
-      <Sky headingRef={heading} title="One small step"><p>A place to begin tomorrow.</p></Sky>
+      <Sky headingRef={heading} title="One small step"><p>{day ? `A place to begin ${day}.` : 'A place to begin.'}</p></Sky>
       {say && <Bubble><p>{say}</p></Bubble>}
       <div className={s.card}>
         <div className={`${s.step} ${s.only}`}>
           <span className={s.icon}><CoachIcon name={partIcon(step)} /></span>
           <div>
-            <span className={s.when}>{when(step)}</span>
+            <span className={s.when}>{when(step, day)}</span>
             <p className={s.stepName}>{step.title}</p>
             <p className={s.reason}>{step.reason}</p>
           </div>
@@ -96,3 +99,12 @@ export function BackRest({ say, onDone, report }: { say: string; onDone: () => v
     </div>
   );
 }
+
+/** Which goal the step goes on. The next screen shows it before anything is added. */
+export const ChooseGoal = ({ goals, onChoose, onClose }: { goals: Goal[]; onChoose: (goal: Goal) => void; onClose: () => void }) => (
+  <Sheet title="Which goal?" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
+    <div className={s.ways}>
+      {goals.map((x) => <button key={x.id} type="button" className={s.row} onClick={() => onChoose(x)}><Row icon="goal" title={x.title}>{x.actions.length === 1 ? '1 action now' : `${x.actions.length} actions now`}</Row></button>)}
+    </div>
+  </div></Sheet>
+);

@@ -212,6 +212,7 @@ jobs:
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           COACH_REPORT_OFF: ${{ vars.COACH_REPORT_OFF }}
           COACH_PAST_OFF: ${{ vars.COACH_PAST_OFF }}
+          COACH_BACK_OFF: ${{ vars.COACH_BACK_OFF }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -237,6 +238,7 @@ jobs:
             echo "VITE_COACH_URL=https://wmt-coach-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
             echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"
             echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"
+            echo "VITE_COACH_BACK=true" >> "$GITHUB_ENV"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
@@ -249,6 +251,8 @@ jobs:
             # COACH-PAST: how past goals went, and the lines on Privacy that say so, are in every build that has the coach.
             # The repository variable COACH_PAST_OFF set to true takes them out of production. The database flag decides who sees it.
             if [[ "$live" == *",coach,"* && "$COACH_PAST_OFF" != "true" ]]; then echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"; fi
+            # COACH-BACK: "Back on track", and the line on Privacy that says so. COACH_BACK_OFF takes them out of production, the same way.
+            if [[ "$live" == *",coach,"* && "$COACH_BACK_OFF" != "true" ]]; then echo "VITE_COACH_BACK=true" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
