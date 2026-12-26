@@ -77,7 +77,7 @@ declare
   part text[];
 begin
   foreach part slice 1 in array array[
-    ['return jsonb_build_object(''open'',', 'return case when private.coach_change_open(v_user) then ''{"change":true}''::jsonb else ''{}''::jsonb end || jsonb_build_object(''open'','],
+    ['jsonb_build_object(''open'',', 'case when private.coach_change_open(v_user) then ''{"change":true}''::jsonb else ''{}''::jsonb end || jsonb_build_object(''open'','],
     ['''id'', c.id, ''month'', c.month,', '''id'', c.id, ''month'', c.month, ''goal'', c.for_goal,']
   ] loop
     if (length(def) - length(replace(def, part[1], ''))) / length(part[1]) <> 1 then
