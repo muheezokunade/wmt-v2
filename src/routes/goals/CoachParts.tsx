@@ -11,6 +11,7 @@ const PATHS = {
   pen: <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
   send: <path d="M12 19V5M6 11l6-6 6 6" />,
   goal: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /></>,
+  past: <path d="M4.6 9a8 8 0 1 1-.6 4M4 4.5V9h4.5M12 8v4.5l3 2" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>,
   dusk: <path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M5.5 9.5l1.6 1.6M18.5 9.5l-1.6 1.6M7 21h10" />,
   moon: <path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z" />,

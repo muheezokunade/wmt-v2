@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { Button, Sheet, TextButton } from '../../components/ui';
+import { Button, Sheet } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
 import { CoachApiContext } from '../../lib/coach';
 import { PAST_VERSION } from '../../lib/coachPast';
@@ -13,7 +13,7 @@ export function PastRow({ spaceId, on, onChange }: { spaceId: string; on: boolea
   return (
     <>
       <button type="button" className={s.row} onClick={() => setOpened(true)}>
-        <span className={s.icon}><CoachIcon name="dusk" /></span>
+        <span className={s.icon}><CoachIcon name="past" /></span>
         <span><strong>Use how my past goals went</strong><span>{on ? 'On.' : 'Off.'} You see every line before it’s sent.</span></span>
         <ChevronIcon size={18} />
       </button>
@@ -39,7 +39,7 @@ function PastSheet({ spaceId, on, onClose, onDone }: { spaceId: string; on: bool
     }
   }
   return (
-    <Sheet title={on ? 'How your goals went' : 'Let the coach see how your goals went?'} closeLabel="Close" closeRow={on} onClose={onClose}><div className={`${s.look} ${s.stack}`}>
+    <Sheet title={on ? 'How your goals went' : 'Let the coach see how your goals went?'} closeLabel={on ? 'Close' : 'Not now'} closeRow onClose={onClose}><div className={`${s.look} ${s.stack}`}>
       <p className={s.text}>We send Anthropic a few short lines, such as “Read every day” went well in November. They have the goal’s name, and words like went well, about half the time or was hard. Sometimes they say which part of the day goes better, or which weekday is harder.</p>
       <p className={s.text}>You see every line first, and you can leave any of them out.</p>
       <p className={s.text}>We never send numbers or exact dates, excused days, pauses, the prayers you tick, penalties, payments, or anything you wrote in a rant or a reflection.</p>
@@ -51,7 +51,6 @@ function PastSheet({ spaceId, on, onClose, onDone }: { spaceId: string; on: bool
       )}
       {bad && <p className={g.errors} role="alert">That didn’t save. Check your connection and try again.</p>}
       <Button block variant={on ? 'secondary' : undefined} disabled={(!on && !yes) || busy} onClick={() => void change()}>{busy ? 'Saving…' : on ? 'Turn it off' : 'Turn it on'}</Button>
-      {!on && <TextButton onClick={onClose}>Not now</TextButton>}
     </div></Sheet>
   );
 }

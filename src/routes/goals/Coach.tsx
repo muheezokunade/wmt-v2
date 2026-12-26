@@ -137,7 +137,7 @@ function WhatIsSent() {
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never adds</dt>
-      <dd>Your name, email or phone number, your family or buddy, payments, {PAST_BUILT ? 'excused days, or which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
+      <dd>Your name, email or phone number, your family or buddy, payments, {PAST_BUILT ? 'excused days, which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
       <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.</dd>
       <dt>How to stop</dt>

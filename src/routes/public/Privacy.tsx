@@ -128,7 +128,7 @@ export function Component() {
             </li>
             <li>
               <strong>What WMT never adds:</strong> your name, email address or phone number, your family or buddy, payments,{' '}
-              {PAST ? 'excused days, or which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers
+              {PAST ? 'excused days, which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers
               and links we recognise, and what we recognise about excused days. A name you type is sent.
             </li>
             <li>
