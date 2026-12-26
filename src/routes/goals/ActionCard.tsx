@@ -39,7 +39,7 @@ export function ActionRow({ action, note, onOpen, lit = false }: { action: Actio
 }
 
 export function ActionCard({
-  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, flat = false, extra, sister = false, invalid = false, focus = false, locked = false,
+  action, onChange, onDone, onRemove, onSaveTarget, onSaveWhen, onSaveExcused, flat = false, extra, sister = false, invalid = false, focus = false, locked = false,
   unit = '', saved, stuckUntil, times = null, mustCounts = true,
 }: {
   action: Action;
@@ -68,10 +68,28 @@ export function ActionCard({
   times?: PrayerClock | null;
   /** The group's rule (non_negotiable_miss_is_missed_day): missing a MUST misses the day. */
   mustCounts?: boolean;
+  /** EXCUSED-ANYTIME: on a sister's own saved action in a locked month, "Skip on excused days" saves at once, from today. */
+  onSaveExcused?: (on: boolean) => Promise<'today' | 'tomorrow' | void>;
   /** In the goal's list: no card of its own (one shape), with what belongs to it (its request link) inside. */
   flat?: boolean;
   extra?: ReactNode;
 }) {
+  const [excusedSaid, setExcusedSaid] = useState<string | null>(null);
+  const [excusedBusy, setExcusedBusy] = useState(false);
+  // Once today has closed, a change counts from tomorrow, and the line under the switch says so.
+  const [excusedFrom, setExcusedFrom] = useState<'today' | 'tomorrow'>('today');
+  async function saveExcused(on: boolean) {
+    if (!onSaveExcused) return;
+    setExcusedBusy(true);
+    try {
+      const from = (await onSaveExcused(on)) === 'tomorrow' ? 'tomorrow' : 'today';
+      setExcusedFrom(from);
+      setExcusedSaid(on ? `Saved. From ${from}, your excused days set it aside.` : `Saved. From ${from}, it counts on your excused days too.`);
+    } catch (err) {
+      setExcusedSaid(err instanceof Error && err.message.startsWith('This action ends today') ? err.message : "That didn't save. Try again.");
+    }
+    setExcusedBusy(false);
+  }
   const [sheet, setSheet] = useState<'often' | 'when' | null>(null);
   // M-32 and a change request: More is open from the start when there's something in it, or nothing to Done.
   const [more, setMore] = useState(!onDone || Boolean(cleanTarget(action.target)) || (action.amount ?? 1) > 1 || Boolean(action.excused));
@@ -130,6 +148,14 @@ export function ActionCard({
         <div className={s.rows}>{whenRow}</div>
         {whenSaid && <p className={s.note} role="status">{whenSaid}</p>}
         {howMuch}
+        {sister && onSaveExcused && (
+          <div className={s.field}>
+            <Toggle title="Skip on excused days" subline={excusedFrom === 'tomorrow' ? 'From tomorrow: today has closed.' : 'From today. Days before stay as they are.'}
+              checked={Boolean(action.excused)} disabled={excusedBusy} help={EXCUSED_HELP} helpBeside
+              onChange={(excused) => { onChange({ excused }); void saveExcused(excused); }} />
+            {excusedSaid && <p className={s.note} role="status">{excusedSaid}</p>}
+          </div>
+        )}
         {onDone ? (
           <div className={s.foot}>{extra ?? <span />}<button type="button" className={s.textLink} onClick={onDone}>Done</button></div>
         ) : extra && <div className={s.extra}>{extra}</div>}

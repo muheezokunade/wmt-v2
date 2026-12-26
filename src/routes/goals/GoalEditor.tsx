@@ -41,7 +41,7 @@ import {
 } from '../../lib/goals';
 import s from './Goals.module.css';
 import { useAboveSaveBar } from './useAboveSaveBar';
-import { setActionTime } from '../../lib/actionTime';
+import { setActionExcused, setActionTime } from '../../lib/actionTime';
 import { ActionCard, ActionPage, ActionRow, type PrayerClock } from './ActionCard';
 import { NumberField } from './NumberField';
 import { usePrayerTimes } from '../../lib/prayer';
@@ -557,6 +557,13 @@ export function Component() {
                   updateAction(index, { anchor, at_time: atTime });
                   saved(action.id!, { anchor, at_time: atTime });
                   void queryClient.invalidateQueries({ queryKey: ['my-day'] });
+                } : undefined}
+                onSaveExcused={draft.id && action.id && sister ? async (on) => {
+                  // EXCUSED-ANYTIME: from today, never backwards; nobody else can tell.
+                  const from = await setActionExcused(action.id!, on);
+                  saved(action.id!, { excused: on });
+                  void queryClient.invalidateQueries({ queryKey: ['my-day'] });
+                  return from;
                 } : undefined}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
