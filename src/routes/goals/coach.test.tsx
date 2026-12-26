@@ -25,7 +25,7 @@ const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, sessi
 const talking = (reply: CoachReply, turns_left = 7): CoachState => ({ ...open, session: { id: 'c1', month: nextMonthStart(new Date()), turns: [{ id: 't1', said: 'I want to read', reply }], turns_left } });
 
 const api = {
-  state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn(async () => undefined),
+  state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn<(young?: boolean) => Promise<boolean>>(async () => false),
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
 };
@@ -119,9 +119,20 @@ it.each([['their own words', true], ['the model heard it', false]])('under 18, f
   say(typed ? 'I’m 15 and I want to read' : 'after school');
   await screen.findByRole('heading', { name: 'The coach is for adults' });
   expect(api.ask).toHaveBeenCalledTimes(typed ? 0 : 1);
-  expect(api.stop).toHaveBeenCalledTimes(1);
+  expect(api.stop.mock.calls).toEqual([[true]]);
   expect(screen.getByText(/We’ve deleted your chats/)).toBeTruthy();
+  expect(screen.getByText(/you can open the coach and agree again/)).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('under 18, said twice: it stays closed for them, now and on the next visit', async () => {
+  api.stop.mockResolvedValueOnce(true);
+  show(talking(ASK));
+  say('I’m 15 and I want to read');
+  expect(await screen.findByText(/You’ve told us this twice, so the coach stays closed for you/)).toBeTruthy();
+  cleanup();
+  show({ open: false, shut: true, agreed: null, full: false, session: null });
+  expect(screen.getByText(/You’ve told us this twice/)).toBeTruthy();
 });
 
 it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t safe', () => {

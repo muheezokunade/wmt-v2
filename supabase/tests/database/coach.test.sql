@@ -52,7 +52,7 @@ select is((select calls_on from private.coach_settings), false, 'and so is the s
 select is((select budget_period || ' ' || budget_micros || ' ' || max_members from private.coach_settings), 'ever 15000000 35', 'testing: $15 in all, and 35 members');
 select throws_ok('update private.coach_settings set budget_micros = 85000001', '23514', null, 'nobody can set more than $85');
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
-select is(public.my_coach(), '{"open":false,"agreed":null,"full":false,"session":null}'::jsonb, 'a member is told it is closed');
+select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'a member is told it is closed');
 select throws_ok($$ select public.coach_agree('2026-12-28', true) $$, '22023', 'closed', 'and cannot agree to something closed');
 select pg_temp.as_worker();
 select is(pg_temp.send('1', '0001') ->> 'error', 'closed', 'no call while the flag is off');
@@ -226,6 +226,17 @@ select is((select count(*)::int from public.coach_sessions where user_id = 'c0ac
 select isnt((select count(*)::int from public.coach_sessions where user_id = 'c0ac0000-0000-4000-8000-0000000000e1'), 0, 'and nobody else''s');
 select pg_temp.as_worker();
 select is(pg_temp.send('2', '0252') ->> 'error', 'not_agreed', 'nothing more can be sent');
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
+select is(public.coach_stop(true), false, 'the app stopping it as well doesn''t count twice');
+select is(public.my_coach() ->> 'open', 'true', 'our mistake? they can agree again');
+select public.coach_agree('2026-12-28', true);
+select is(public.coach_stop(true), true, 'said a second time: closed for them');
+select is(public.my_coach() - 'session', '{"open": false, "shut": true, "agreed": null, "full": false}'::jsonb, 'they''re told so');
+select throws_ok($$ select public.coach_agree('2026-12-28', true) $$, '22023', 'closed', 'and can''t agree again');
+select pg_temp.as_postgres();
+update public.coach_consents set young = false where user_id = 'c0ac0000-0000-4000-8000-0000000000e2';
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
+select is(public.my_coach() ->> 'open', 'true', 'until somebody has checked');
 
 -- The size of the group ----------------------------------------------------------------------------------------------------------
 select pg_temp.as_postgres();

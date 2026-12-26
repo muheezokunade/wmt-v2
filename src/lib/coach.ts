@@ -16,6 +16,8 @@ export type CoachState = {
   agreed: string | null;
   /** New agreements are paused while the first members try it. */
   full: boolean;
+  /** They said twice that they're under 18: closed for them until somebody checks. */
+  shut?: boolean;
   session: CoachSession | null;
 };
 export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; text: string };
@@ -72,7 +74,8 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 const live = {
   state: () => call<CoachState>('my_coach'),
   agree: (version: string, adult: boolean) => call<void>('coach_agree', { p_version: version, p_adult: adult }),
-  stop: () => call<void>('coach_stop'),
+  /** `young`: they said they're under 18. Answers whether it's now closed for them. */
+  stop: (young = false) => call<boolean>('coach_stop', { p_young: young }),
   /** This chat is over: put away, or its plan saved as this goal. */
   finish: (session: string, saved: boolean) => call<void>('coach_finish', { p_session: session, p_saved: saved }),
   ask,

@@ -31,7 +31,7 @@ export function Component() {
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
   const [saved, setSaved] = useState<{ month: string } | null>(null);
-  const [young, setYoung] = useState<{ deleted: boolean } | null>(null);
+  const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
 
@@ -41,10 +41,11 @@ export function Component() {
 
   let body: ReactNode;
   if (stopped) body = <Stopped editor={editor} />;
-  else if (young) body = <Young deleted={young.deleted} />;
+  else if (young) body = <Young {...young} />;
   else if (saved) body = <Saved month={saved.month} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
+  else if (state.shut) body = <Young deleted shut />;
   else if (!state.open) body = <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>;
   else if (state.agreed !== COACH_VERSION) {
     body = state.full
@@ -54,7 +55,7 @@ export function Component() {
     body = (
       <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
-        onYoung={(deleted) => { keepWords(userId, ''); setYoung({ deleted }); if (deleted) change({ agreed: null, session: null }); }}
+        onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => change({ session })}
         onSaved={(m) => { change({ session: null }); setSaved({ month: m }); }} />
     );
@@ -134,7 +135,7 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
 
 function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
-  onStop: () => void; onYoung: (deleted: boolean) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
+  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -212,7 +213,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   /** Under 18: nothing more is sent, and their agreement and chats go. */
   async function tooYoung() {
     type('');
-    onYoung(await api.stop().then(() => true, () => false));
+    onYoung(await api.stop(true).then((shut) => ({ deleted: true, shut }), () => ({ deleted: false, shut: false })));
   }
   /** Put this chat away. After "Start again" their first message is still there to send or change. */
   async function leave(words = '') {
@@ -393,14 +394,16 @@ function Stopped({ editor }: { editor: string }) {
   );
 }
 
-/** Written by us. They told the coach they're under 18. */
-function Young({ deleted }: { deleted: boolean }) {
+/** Written by us. They told the coach they're under 18. `shut`: for the second time, so it stays closed until somebody checks. */
+function Young({ deleted, shut }: { deleted: boolean; shut: boolean }) {
   return (
     <div className={`${g.body} ${s.ended}`} role="status">
       <h2 className={s.lead}>The coach is for adults</h2>
       <p className={s.text}>You said you’re under 18, so the coach stops here and nothing more is sent. {deleted
-        ? 'We’ve deleted your chats with it.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
-      <p className={s.text}>A parent, or an adult you trust, can help you plan. If we got your age wrong, you can open the coach and agree again.</p>
+        ? 'We’ve deleted your chats with it, and kept only that you told us, and when.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
+      <p className={s.text}>A parent, or an adult you trust, can help you plan. {shut
+        ? 'You’ve told us this twice, so the coach stays closed for you. If we got your age wrong, tell us in You › Settings › Report a problem.'
+        : 'If we got your age wrong, you can open the coach and agree again.'}</p>
       <ButtonLink to="/goals" block>Back to Goals</ButtonLink>
     </div>
   );

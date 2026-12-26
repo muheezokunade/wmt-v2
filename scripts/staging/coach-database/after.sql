@@ -1,0 +1,11 @@
+-- COACH, staging only: run by run.sh after the coach's migration, in the same transaction. Opens it on staging.
+update private.coach_settings set calls_on = true;
+update public.platform_flags set enabled = true where key = 'coach';
+do $$
+begin
+  if not exists (select 1 from private.coach_settings where calls_on) or not exists (select 1 from public.platform_flags where key = 'coach' and enabled) then
+    raise exception 'The switch or the flag didn''t go on';
+  end if;
+end $$;
+notify pgrst, 'reload schema';
+select 'The coach''s database is on staging. The switch and the flag are on.';

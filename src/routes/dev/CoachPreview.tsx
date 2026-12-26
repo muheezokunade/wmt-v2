@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
- * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), distress, last, after (the end, with a plan already made), and what sending
+ * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), distress, shut (said twice they're under 18), last, after (the end, with a plan already made), and what sending
  * then does: offline, slow, today, resting, closed. saved and stopped are reached by saving and by About, Stop.
  * ?sister has the "Skip on excused days" switch.
  */
@@ -54,9 +54,9 @@ function pretend(state: string): CoachApi {
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed' };
   let sent = TURNS[state]?.length ?? 0;
   return {
-    state: async () => ({ open: state !== 'closed', agreed: state === 'agree' || state === 'full' ? null : COACH_VERSION, full: state === 'full', session }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session }),
     agree: () => wait(300),
-    stop: () => wait(300),
+    stop: () => wait(300).then(() => false),
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
     ask: async ({ text }) => {

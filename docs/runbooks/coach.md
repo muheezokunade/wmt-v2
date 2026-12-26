@@ -24,6 +24,19 @@ update public.platform_flags set enabled = true where key = 'coach';
 ## Try the made-up conversations
 Run **Workers**, target `staging`, only `coach-conversations`. It runs both models on `workers/coach/evals/cases.ts` with staging's key, then the distress and under-18 cases again with our own word lists off, so the model is tested alone. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
+## Its database on staging, before the pull request merges
+The coach's update has a high number. If staging recorded it, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, on staging only.
+
+**The Reviewer runs the same with `undo` on staging before the pull request merges.** It takes away everything `apply` made, chats included, and nothing else. The real update then goes through Migrations, with everything off. Both refuse production, and `undo` refuses once the real update is there.
+- `undo` says how many calls were counted and what they cost, because the real update starts counting from nothing. Take that off `budget_micros` on staging, so testing keeps to its limit.
+- If the coach's update changes after `apply`, run `undo`, then `apply`.
+
+## Somebody said twice that they're under 18
+It stays closed for them. After somebody has checked that they're an adult:
+```sql
+update public.coach_consents set young = false where user_id = '<their id>';
+```
+
 ## Look at it, without reading anyone's words
 No screen or function shows a chat. These are counts only.
 ```sql

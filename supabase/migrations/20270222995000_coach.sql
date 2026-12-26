@@ -32,7 +32,9 @@ create table public.coach_consents (
   version     text not null,
   adult       boolean not null check (adult),
   agreed_at   timestamptz not null default now(),
-  stopped_at  timestamptz check (stopped_at >= agreed_at)
+  stopped_at  timestamptz check (stopped_at >= agreed_at),
+  -- It ended because they said they're under 18: this and the date, never the words. Twice, and it stays closed for them.
+  young       boolean not null default false check (not young or stopped_at is not null)
 );
 create unique index coach_consents_one_open on public.coach_consents (user_id) where stopped_at is null;
 create index coach_consents_user on public.coach_consents (user_id);
@@ -117,6 +119,17 @@ as $$
   select (select count(*) from public.coach_consents where stopped_at is null) >= (select max_members from private.coach_settings)
 $$;
 
+-- They said twice that they're under 18. Closed for them until somebody checks (docs/runbooks/coach.md).
+create function private.coach_shut(p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (select count(*) from public.coach_consents where user_id = p_user and young) >= 2
+$$;
+
 -- `agreed` stays filled in when the coach is closed, so Settings can still offer to stop and delete.
 create function public.my_coach()
 returns jsonb
@@ -144,7 +157,7 @@ begin
        and exists (select 1 from public.coach_turns t where t.session_id = c.id and t.reply is not null)
      order by c.created_at desc limit 1;
   end if;
-  return jsonb_build_object('open', private.coach_open_for(v_user), 'agreed', v_agreed,
+  return jsonb_build_object('open', private.coach_open_for(v_user) and not private.coach_shut(v_user), 'shut', private.coach_shut(v_user), 'agreed', v_agreed,
                             'full', v_agreed is null and private.coach_full(), 'session', v_session);
 end;
 $$;
@@ -161,7 +174,7 @@ declare
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if p_adult is not true then raise exception 'adults_only' using errcode = '22023'; end if;
-  if not private.coach_open_for(v_user) then raise exception 'closed' using errcode = '22023'; end if;
+  if not private.coach_open_for(v_user) or private.coach_shut(v_user) then raise exception 'closed' using errcode = '22023'; end if;
   -- One at a time, so the last place can't go to two people.
   select * into v_settings from private.coach_settings for update;
   if p_version is distinct from v_settings.consent_version then raise exception 'old_version' using errcode = '22023'; end if;
@@ -172,9 +185,9 @@ begin
 end;
 $$;
 
--- Works whether the coach is open or not.
-create function public.coach_stop()
-returns void
+-- Works whether the coach is open or not. p_young: they said they're under 18. Answers whether it's now closed for them.
+create function public.coach_stop(p_young boolean default false)
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -182,8 +195,9 @@ as $$
 declare v_user uuid := private.current_user_id();
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
-  update public.coach_consents set stopped_at = now() where user_id = v_user and stopped_at is null;
+  update public.coach_consents set stopped_at = now(), young = coalesce(p_young, false) where user_id = v_user and stopped_at is null;
   delete from public.coach_sessions where user_id = v_user;
+  return private.coach_shut(v_user);
 end;
 $$;
 
@@ -341,7 +355,7 @@ begin
     select * into v_turn from public.coach_turns where id = p_turn and reply is null;
     if not found then return jsonb_build_object('error', 'ended'); end if;
     delete from public.coach_sessions where user_id = v_turn.user_id;
-    update public.coach_consents set stopped_at = now() where user_id = v_turn.user_id and stopped_at is null;
+    update public.coach_consents set stopped_at = now(), young = true where user_id = v_turn.user_id and stopped_at is null;
     return jsonb_build_object('session_id', v_turn.session_id, 'turns_left', 0);
   end if;
 
@@ -411,9 +425,9 @@ begin
     '      (''coach_turns'',           ''user_id = $1''),' || chr(10) || old);
 end $$;
 
-revoke execute on function private.coach_open_for(uuid), private.coach_full(), private.coach_nightly() from public, anon, authenticated, service_role;
-revoke execute on function public.my_coach(), public.coach_agree(text, boolean), public.coach_stop(), public.coach_finish(uuid, boolean) from public, anon;
-grant execute on function public.my_coach(), public.coach_agree(text, boolean), public.coach_stop(), public.coach_finish(uuid, boolean) to authenticated;
+revoke execute on function private.coach_open_for(uuid), private.coach_full(), private.coach_shut(uuid), private.coach_nightly() from public, anon, authenticated, service_role;
+revoke execute on function public.my_coach(), public.coach_agree(text, boolean), public.coach_stop(boolean), public.coach_finish(uuid, boolean) from public, anon;
+grant execute on function public.my_coach(), public.coach_agree(text, boolean), public.coach_stop(boolean), public.coach_finish(uuid, boolean) to authenticated;
 revoke execute on function public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint),
   public.coach_turn_end(uuid, uuid, jsonb, bigint, text, integer, integer, integer, integer), public.coach_ready() from public, anon, authenticated;
 grant execute on function public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint),
