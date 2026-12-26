@@ -1,0 +1,30 @@
+name: Quran Foundation answers by ayah, a look (staging, counts only)
+
+# KNOW-A-SURAH (Reviewer, #830 26 Dec 17:51): how many published questions each ayah of surahs 103, 108 and 112 has, in
+# which languages, of which types, and whether an author or source is named. Pressed by hand, staging's client, pre-live
+# hosts. It never prints a question's or an answer's text, a token, a header or an id, and keeps nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: Answers by ayah for 103, 108 and 112 (counts only)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    env:
+      QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+      QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+      QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Look, and print counts only
+        run: node scripts/quran/qf-answers-check.mjs
