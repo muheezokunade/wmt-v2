@@ -1,10 +1,10 @@
--- QURAN-PLAN (Focus part 3): a plan to finish the Qur'an. Made-up people in their own group, in UTC, from Thursday
+-- QURAN-PLAN (Focus part 3): a plan to finish the Qur'an. Made-up members in their own group, in UTC, from Thursday
 -- 7 January 2027; Ramadan 1448 expected Monday 8 February to Monday 8 March (29 days). Rolls back.
--- The plan never writes a page: every check on her khatm place is that it moves only by her own reading.
+-- The plan never writes a page: every check on the member's khatm place is that it moves only by their own reading.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(39);
+select plan(53);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('quran-plan:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -22,17 +22,29 @@ create function pg_temp.ticked(p_day date) returns boolean language sql security
   select coalesce((select done from public.task_days where task_id = pg_temp.u('t1') and day = p_day), false) $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
-insert into auth.users (id, email) values (pg_temp.u('e1'), 'qp-1@example.test'), (pg_temp.u('e2'), 'qp-2@example.test');
+insert into auth.users (id, email) values (pg_temp.u('e1'), 'qp-1@example.test'), (pg_temp.u('e2'), 'qp-2@example.test'), (pg_temp.u('e3'), 'qp-3@example.test');
 insert into public.spaces (id, slug, name) values (pg_temp.u('a0'), 'quran-plan-test', 'Quran plan test');
 insert into public.space_settings (space_id, default_time_zone, use_member_time_zone) values (pg_temp.u('a0'), 'UTC', false)
   on conflict (space_id) do update set default_time_zone = 'UTC', use_member_time_zone = false;
-insert into public.memberships (space_id, user_id, created_at) values (pg_temp.u('a0'), pg_temp.u('e1'), '2026-12-01'), (pg_temp.u('a0'), pg_temp.u('e2'), '2026-12-01');
+insert into public.memberships (space_id, user_id, created_at) values (pg_temp.u('a0'), pg_temp.u('e1'), '2026-12-01'), (pg_temp.u('a0'), pg_temp.u('e2'), '2026-12-01'), (pg_temp.u('a0'), pg_temp.u('e3'), '2026-12-01');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
-  (pg_temp.u('g1'), pg_temp.u('a0'), pg_temp.u('e1'), '2027-01-01', 'faith', 'Closer to the Qur''an', 600, 'pages');
+  (pg_temp.u('g1'), pg_temp.u('a0'), pg_temp.u('e1'), '2027-01-01', 'faith', 'Closer to the Qur''an', 600, 'pages'),
+  (pg_temp.u('g3'), pg_temp.u('a0'), pg_temp.u('e3'), '2027-01-01', 'faith', 'Closer to the Qur''an', 600, 'pages');
 insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, effective_from) values
-  (pg_temp.u('t1'), pg_temp.u('a0'), pg_temp.u('e1'), pg_temp.u('g1'), pg_temp.u('s1'), 'Read the Qur''an', '2027-01-01');
+  (pg_temp.u('t1'), pg_temp.u('a0'), pg_temp.u('e1'), pg_temp.u('g1'), pg_temp.u('s1'), 'Read the Qur''an', '2027-01-01'),
+  (pg_temp.u('t3'), pg_temp.u('a0'), pg_temp.u('e3'), pg_temp.u('g3'), pg_temp.u('s3'), 'Read the Qur''an', '2027-01-01');
 -- 133 pages read in December: her khatm place is page 134, with 471 left.
-insert into public.quran_reading_days (space_id, user_id, day, pages) values (pg_temp.u('a0'), pg_temp.u('e1'), '2026-12-20', 133);
+insert into public.quran_reading_days (space_id, user_id, day, pages) values (pg_temp.u('a0'), pg_temp.u('e1'), '2026-12-20', 133), (pg_temp.u('a0'), pg_temp.u('e3'), '2026-12-20', 133);
+create function pg_temp.ticked3(p_day date) returns boolean language sql security definer as $$
+  select coalesce((select done from public.task_days where task_id = pg_temp.u('t3') and day = p_day), false) $$;
+create function pg_temp.reset3() returns void language sql security definer as $$
+  delete from public.excused_periods where user_id = pg_temp.u('e3');
+  update public.quran_readings set ended_at = now() where owner_id = pg_temp.u('e3') and ended_at is null;
+  delete from public.quran_reading_days where user_id = pg_temp.u('e3') and day > '2026-12-20';
+  delete from public.task_days where task_id = pg_temp.u('t3') $$;
+create function pg_temp.excuse3(p_from date, p_to date) returns void language sql security definer as $$
+  insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.u('e3'), p_from, p_to) $$;
+grant execute on all functions in schema pg_temp to authenticated;
 
 -- Thursday 7 January, before Ramadan -------------------------------------------------------------------------------
 select pg_temp.at('2027-01-07T08:00:00Z');
@@ -111,9 +123,9 @@ select is((select pg_temp.place() || '|' || pg_temp.pages('e1') || '|' || pg_tem
 reset role;
 insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.u('e1'), '2027-01-09', '2027-01-10');
 select pg_temp.act_as('e1');
-select is(pg_temp.plan() -> 'plan' ->> 'last_day', '2027-02-05', 'QP-27: an excused day ahead: the end doesn''t move yet');
+select is(pg_temp.plan() -> 'plan' ->> 'last_day', '2027-02-06', 'QP-27: an excused day ahead: In 30 days ends a day later straight away, so the days stay even');
 select pg_temp.at('2027-01-11T08:00:00Z');
-select is(pg_temp.plan() -> 'plan' ->> 'last_day', '2027-02-06', 'QP-28: once it has passed, In 30 days ends a day later');
+select is(pg_temp.plan() -> 'plan' ->> 'last_day', '2027-02-06', 'QP-28: and still once it has passed, not twice');
 select lives_ok($$ select public.change_quran_plan_finish(pg_temp.u('a0'), '2027-01-31') $$, 'QP-29: she changes the finish day');
 select is((select (j -> 'plan' ->> 'finish') || '|' || (j -> 'plan' ->> 'last_day') || '|' || (j -> 'plan' ->> 'share') || '|' || pg_temp.place() from (select pg_temp.plan() j) x),
   'date|2027-01-31|22|162', 'QP-30: by 31 January: 443 over 21 days, 22 a day, and her place unchanged');
@@ -150,6 +162,75 @@ reset role;
 select throws_ok($$ insert into public.quran_readings (space_id, owner_id, kind, from_ayah, to_ayah, starts_on, plan_from_page, plan_from_total, plan_finish, ends_on, moves_khatm)
   values (pg_temp.u('a0'), pg_temp.u('e2'), 'night', 1, 7, '2027-01-12', 1, 0, 'days', '2027-02-10', true) $$, '23514', null,
   'QP-39: only a plan moves the khatm place');
+
+-- The Reviewer's seven cases (19:43), each from page 134 with 471 left, for a second member -------------------------
+-- 1. In 30 days with excused days ahead stays even: the end moves by all of them at once.
+select pg_temp.at('2027-01-07T08:00:00Z');
+select pg_temp.act_as('e3');
+select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
+select pg_temp.excuse3('2027-01-08', '2027-01-15');
+select is((select (j -> 'plan' ->> 'share') || '|' || (j -> 'plan' ->> 'last_day') from (select pg_temp.plan() j) x), '16|2027-02-12',
+  'QP-40: started 7 January, excused 8 to 14: still 16 a day, and the end moves by seven at once (excused days inside the plan)');
+select pg_temp.reset3();
+select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
+select pg_temp.excuse3('2027-02-03', '2027-02-10');
+select is((select (j -> 'plan' ->> 'share') || '|' || (j -> 'plan' ->> 'last_day') from (select pg_temp.plan() j) x), '16|2027-02-12',
+  'QP-41: excused days across the end (3 to 9 February): the end moves past them too, and the days stay even');
+-- 6. An excused day itself has no pages; reading still counts.
+select pg_temp.at('2027-02-04T08:00:00Z');
+select is((select (j -> 'plan' ->> 'excused') || '|' || coalesce(j -> 'plan' ->> 'share', '-') || '|' || coalesce(jsonb_typeof(j -> 'plan' -> 'parts'), 'null')
+             from (select pg_temp.plan() j) x), 'true|-|null', 'QP-42: an excused day waits quietly: no pages and no parts');
+select public.log_quran_pages(pg_temp.u('a0'), 4);
+select is((pg_temp.plan() -> 'plan' ->> 'read')::int, 4, 'QP-43: if they read anyway, it counts');
+select ok(not pg_temp.ticked3('2027-02-04'), 'QP-44: and nothing is ticked on an excused day');
+-- 2. After the finish day: over, no pages, no tick.
+select pg_temp.at('2027-02-20T08:00:00Z');
+select is((select (j -> 'plan' ->> 'over') || '|' || coalesce(j -> 'plan' ->> 'share', '-') from (select pg_temp.plan() j) x), 'true|-',
+  'QP-45: after the finish day it''s over, with no pages for today');
+select public.log_quran_pages(pg_temp.u('a0'), 10);
+select ok(not pg_temp.ticked3('2027-02-20'), 'QP-46: and no tick');
+-- …and "heavy" before that: a day's pages more than twice what was planned.
+select pg_temp.reset3();
+select pg_temp.at('2027-01-07T08:00:00Z');
+select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
+select pg_temp.at('2027-01-30T08:00:00Z');
+select is((select (j -> 'plan' ->> 'heavy') || '|' || (j -> 'plan' ->> 'share') || '|' || (j -> 'plan' ->> 'planned') from (select pg_temp.plan() j) x), 'true|68|16',
+  'QP-47: nothing read for three weeks: 68 a day against 16 planned, so the screen can offer a later finish day');
+-- 3. Finishing ends the plan by itself: tick that day only, and another starts without Stop.
+select pg_temp.reset3();
+select pg_temp.at('2027-01-07T08:00:00Z');
+select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
+select public.log_quran_pages(pg_temp.u('a0'), 471);
+select is((select (j -> 'plan' ->> 'finished') || '|' || (j -> 'plan' ->> 'finished_on') || '|' || pg_temp.ticked3('2027-01-07') from (select pg_temp.plan() j) x), 'true|2027-01-07|true',
+  'QP-48: all 471 read on the 7th: finished, and ticked that day');
+select pg_temp.at('2027-01-09T08:00:00Z');
+select public.log_quran_pages(pg_temp.u('a0'), 1);
+select ok(not pg_temp.ticked3('2027-01-09'), 'QP-49: a page two days later doesn''t tick "Read the Qur''an" for the finished plan');
+select lives_ok($$ select public.start_quran_plan(pg_temp.u('a0'), 'days') $$, 'QP-50: another plan starts without Stop');
+-- 4. Started during Ramadan: counted from the day it began.
+select pg_temp.reset3();
+select pg_temp.at('2027-02-18T08:00:00Z');
+select public.start_quran_plan(pg_temp.u('a0'), 'ramadan') is not null;
+select is((select (j -> 'plan' ->> 'day_no') || '|' || (j -> 'plan' ->> 'days') || '|' || (j -> 'plan' ->> 'share') || '|' || (j -> 'plan' ->> 'planned') from (select pg_temp.plan() j) x),
+  '1|19|25|25', 'QP-51: begun on 18 February: Day 1 of 19, 25 a day, and nothing says "instead of 17"');
+-- 5. The starting page changed by hand while a plan runs: left and pages from where the member is now.
+select pg_temp.reset3();
+select pg_temp.at('2027-01-07T08:00:00Z');
+select public.start_quran_plan(pg_temp.u('a0'), 'days') is not null;
+select public.save_quran_profile(pg_temp.u('a0'), 300, 60, '', 'ayat', 30);
+select is((select (j -> 'plan' ->> 'left') || '|' || (j -> 'plan' ->> 'share') from (select pg_temp.plan() j) x),
+  (604 - pg_temp.place() + 1) || '|' || ceil((604 - pg_temp.place() + 1) / 30.0)::int, 'QP-52: left and today''s pages both from the new place');
+-- 7. A refused tick never loses pages.
+select pg_temp.reset3();
+reset role;
+create function pg_temp.refuse() returns trigger language plpgsql as $$ begin raise exception 'refused for the test'; end $$;
+create trigger refuse_ticks before insert or update on public.task_days for each row execute function pg_temp.refuse();
+select pg_temp.act_as('e3');
+select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
+select public.log_quran_pages(pg_temp.u('a0'), 20);
+select is(pg_temp.pages('e3'), 153::bigint, 'QP-53: the tick was refused, and the 20 pages are still saved');
+reset role;
+drop trigger refuse_ticks on public.task_days;
 
 select * from finish();
 rollback;
