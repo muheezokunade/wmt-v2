@@ -27,8 +27,10 @@ export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: stri
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
-/** `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `today` and `month` are the member's limits, `slow` the minute's, `resting` the whole coach's budget. */
-export type CoachFailure = 'network' | 'server' | 'not_signed_in' | 'slow' | 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended' | 'past_changed';
+/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
+ * Each one's screen has the quiet line with the contact, and coach.test.tsx goes through this list to check. */
+export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed'] as const;
+export type CoachFailure = (typeof FAILURES)[number];
 export class CoachError extends Error {
   readonly reason: CoachFailure;
   constructor(reason: CoachFailure) {

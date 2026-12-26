@@ -14,7 +14,7 @@ import { profileKey } from '../../lib/you';
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
  * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), stuck (our check refused two answers), distress, shut (said twice they're under 18), last, after (the end, with a plan already made), and what sending
- * then does: offline, past_changed (past3), slow, today, resting, closed. saved and stopped are reached by saving and by About, Stop.
+ * then does: offline, server, past_changed (past3), slow, today, resting, off, ended. saved and stopped are reached by saving and by About, Stop.
  * COACH-PAST: past0 (the switch, off), past (on, with lines), past1 (on, not enough yet), past2 (the lines wouldn't load), past3 (a line changed before it was sent).
  * ?sister has the "Skip on excused days" switch.
  */
@@ -59,7 +59,7 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
 function pretend(state: string): CoachApi {
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
-  const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', past3: 'past_changed' };
+  const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended', past3: 'past_changed' };
   let sent = TURNS[state]?.length ?? 0;
   return {
     state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}) }),
