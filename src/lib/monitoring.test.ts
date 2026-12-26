@@ -22,6 +22,11 @@ describe('error reporting (F-08)', () => {
     expect(isChunkErrorReport(firefox)).toBe(true);
   });
 
+  it('SAFARI-IMPORT: a broken stored copy is still reported, since why it breaks isn’t known yet', () => {
+    expect(isChunkErrorReport({}, { originalException: new SyntaxError("Importing binding name 't' is not found.") })).toBe(false);
+    expect(isChunkErrorReport({ exception: { values: [{ value: "The requested module './a.js' does not provide an export named 'r'" }] } })).toBe(false);
+  });
+
   it('WMT-V2-APP-4: every other error is still reported', () => {
     expect(isChunkErrorReport({}, { originalException: new Error('Cannot read properties of undefined') })).toBe(false);
     expect(isChunkErrorReport({ exception: { values: [{ value: 'NetworkError when attempting to fetch resource.' }] } })).toBe(false);

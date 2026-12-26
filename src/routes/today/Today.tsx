@@ -10,7 +10,7 @@ import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/closedToday';
-import { missCard, useMyMissItems } from '../../lib/missed';
+import { missCard, useMyMissItems, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
@@ -41,6 +41,7 @@ import s from './Today.module.css';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
+import { repeatsTitle } from '../../lib/repeatsTitle';
 
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
 // below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
@@ -83,7 +84,7 @@ const nameOf = (t: DayTask, remember: boolean): { title: string; note?: string }
   return t.title === "Jumu'ah or Dhuhr" ? { title: "Jumu'ah", note: 'or Dhuhr' } : { title: t.title };
 };
 /** P-09: "10 pages" under "Read 10 pages" says it twice. */
-const newTarget = (title: string, target?: string) => (target && title.toLowerCase().includes(target.toLowerCase()) ? undefined : target);
+const newTarget = (title: string, target?: string) => (target && repeatsTitle(title, target) ? undefined : target);
 const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
@@ -125,6 +126,8 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
+/** NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec): the missed-day film shows a note recorded in the app, so it's hidden while notes go on WhatsApp. */
+const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '04-missed-a-day' : undefined);
 type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
 
 export function Component() {
@@ -380,6 +383,15 @@ export function Component() {
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
   // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing closes.
   const noFirstDay = Boolean(data.rules_first) && total === 0;
+  // NEWCOMERS: their first counted day is more than a day away (the season's first day): they practise until then. As in
+  // lib/firstDay.ts, written here so Today takes no shared chunk for it (the 212 KB limit).
+  const nextDay = new Date(`${data.day}T12:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const practise = data.first_day && data.first_day > nextDay.toISOString().slice(0, 10)
+    ? new Date(`${data.first_day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : null;
+  const practiseLine = (on: string) => `Your first day is ${on}. Until then, practise: nothing counts against you.`;
+  // NEWCOMERS (Reviewer, #830 25 Dec): any day before the first counted one, the eve included, says so, not "4 more for 80%" or "Lock".
+  const practiceDay = Boolean(data.first_day && data.first_day > data.day);
   const preview =
     total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
@@ -410,11 +422,13 @@ export function Component() {
   if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
+  else if (practiceDay && total > 0) subline = 'of today · Practice day';
   else if (locked && !nothingToCount) {
     // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
     const r = closedAs?.status;
-    subline = r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
-      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
+    // P-08: the coins are said once, in "Today counted" under the dial, with how many they now have.
+    subline = r === 'perfect' ? 'Perfect day · +20 XP'
+      : r === 'met' ? 'The day counted · +10 XP'
         : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct)
           : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (noFirstDay) subline = 'Nothing counts yet.';
@@ -449,9 +463,9 @@ export function Component() {
   // MISSED-DAY-PAGE: my own missed day, whole: what I left, what I did and when. Not for a buddy's note or the fee.
   const owedDay = owed?.[0] && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0].day : undefined;
   if (owedCard) {
-    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
+    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : missedFilm() });
   }
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: '04-missed-a-day' });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: missedFilm() });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
@@ -499,7 +513,7 @@ export function Component() {
   // RULES-FIRST: or, if they put the welcome off before the rules, when Day 1 comes.
   const welcoming = Boolean(data.rules_first || (preview && tmr?.first_day && (!locked || nothingToCount)));
   const withWelcome = welcoming ? cards.length : Infinity;
-  if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
+  if (!locked && !practiceDay && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
       text: sc.met
@@ -574,8 +588,11 @@ export function Component() {
   const urgent = Boolean(card && blocked && wayBack(card));
   const buddyDue = buddy && buddyAction(buddy, due, noteForMe.data ?? null, data.time_zone, now);
   const isMiss = card?.id.startsWith('miss:');
+  // B-02 (UX audit; Reviewer, #830 26 Dec 09:30): a missed day's deadline goes where the overdue card goes, above Today's
+  // actions, with the same words and buttons. Once only: it's no longer at the bottom.
+  const missUp = Boolean(isMiss && !urgent);
   const nextStep = card && !urgent && (
-    <section className={s.card} aria-label="Next step">
+    <section className={missUp ? `${s.card} ${s.cardUp}` : s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
       <div className={s.cardActions}>
         {card.action?.to ? (
@@ -682,7 +699,7 @@ export function Component() {
         : sc.met ? 'On track'
           : mustOnly ? 'MUST open'
             : `${sc.need} to go`;
-  const listSub = `${done} of ${total} done · ${locked ? `locked at ${lockLabel}`
+  const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
     : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
       : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
   const chevron = (turned: boolean) => (
@@ -726,7 +743,7 @@ export function Component() {
             figure={preview ? preview.length : (closedAs?.pct ?? sc.pct)}
             unit={preview ? undefined : '%'}
             subline={subline}
-            closes={total === 0 ? undefined : lockLabel}
+            closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -743,17 +760,21 @@ export function Component() {
           )}
           {data.rules_first ? (
             <div className={s.welcome}>
-              <p className={s.welcomeText}>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
+              <p className={s.welcomeText}>{practise ? practiseLine(practise) : 'Your first day starts the day after you accept the rules. Until then, nothing counts against you.'}</p>
               <ButtonLink block to={`/welcome/${onboarding.data?.step ?? 1}`}>Finish setting up</ButtonLink>
             </div>
           ) : welcoming && preview ? (
             <div className={s.welcome}>
-              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
-              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
+              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}.{practise ? '' : ' You start tomorrow.'}</h2>
+              <p className={s.welcomeText}>{practise ? `${practiseLine(practise)} Practice starts tomorrow.` : `${preview.length} action${preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.`}</p>
               {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
               {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
               <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
               <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
+            </div>
+          ) : practise ? (
+            <div className={s.welcome}>
+              <p className={s.welcomeText}>{practiseLine(practise)}</p>
             </div>
           ) : (
             <div className={s.stats}>
@@ -777,10 +798,10 @@ export function Component() {
         </section>
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && tmr?.first_day ? (
+        {!family && (tmr?.first_day || practise) ? (
           <section className={s.familySoon} aria-label="Your buddy and family">
             <h2 className={s.familySoonTitle}>Your buddy and family</h2>
-            <p className={s.familySoonText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+            <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
           </section>
         ) : (
           <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
@@ -811,6 +832,8 @@ export function Component() {
           </section>
         )}
 
+        {missUp && nextStep}
+
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
         {closedAs && total > 0 && (
           <section className={s.closed} aria-label="How today closed">
@@ -819,7 +842,8 @@ export function Component() {
             {closedAs.status !== 'missed' && <p className={s.closedTitle}>Day {data.stats.streak} in a row, alhamdulillah</p>}
             {closedAs.status !== 'missed' && (
               <p className={s.closedText}>
-                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}.
+                {/* P-08: what a coin is for, in Leave and grace's words, said once here and not on the dial. */}
+                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}, to cover a voice note or a donation you owe.
               </p>
             )}
           </section>
@@ -975,9 +999,15 @@ export function Component() {
                     quietAfter: QUIET_DAYS,
                     mustLeft: m.me ? myMustLeft : m.must_left,
                   });
+                  // N-26: after the lock my own face says how the day ended, not "not yet" (the others close at their own lock).
+                  const ended = m.me && locked && !nothingToCount
+                    ? (closedAs ? (closedAs.status === 'missed' ? { status: 'missed' as const } : { status: 'onTrack' as const, word: closedAs.status === 'perfect' ? 'perfect day' : 'counted' })
+                      : { status, word: 'locked' })
+                    : null;
                   return (
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
-                    <StoryCircle key={m.user_id} size="sm" me={m.me && status !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)} status={status} />
+                    <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined} />
                   );
                 })}
               </span>
@@ -985,8 +1015,8 @@ export function Component() {
           )}
         </div>
 
-        {/* The one card that can wait: a missed day, a fee, a review. */}
-        {nextStep}
+        {/* The one card that can wait: a fee, a review (a missed day is above the list, B-02). */}
+        {!missUp && nextStep}
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}

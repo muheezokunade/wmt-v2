@@ -182,7 +182,15 @@ export function TodayPreview() {
     const first = closedAsMissed(sample());
     // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
     const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
-    const day = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    const plain = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    // NEWCOMERS: ?practise, a sign-up whose first counted day is 1 January (the season's first day; four days on after it), with no family yet.
+    const practise = new URLSearchParams(window.location.search).has('practise');
+    const fourOn = new Date(`${plain.day}T12:00:00Z`);
+    fourOn.setUTCDate(fourOn.getUTCDate() + 4);
+    // ?firstday: the same newcomer on their first counted day (today): the usual words again by themselves.
+    const firstToday = new URLSearchParams(window.location.search).has('firstday');
+    const day = practise ? { ...plain, first_day: plain.day < '2026-12-31' ? '2027-01-01' : fourOn.toISOString().slice(0, 10), family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } }
+      : firstToday ? { ...plain, first_day: plain.day, family: null, yesterday: { status: 'no_tasks' as const, pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : plain;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
     const two = new URLSearchParams(window.location.search).has('groups');
@@ -258,7 +266,12 @@ export function TodayPreview() {
       : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
-    for (const item of items) {
+    // NOTES-ON-WHATSAPP: the Space takes notes on WhatsApp (as WMT does); ?nowhatsapp is a Space that doesn't. ?waiting is my
+    // own note, said sent on WhatsApp and waiting for an admin to check it.
+    qc.setQueryData(['miss-notes-whatsapp', SPACE.id], !how.has('nowhatsapp'));
+    for (const plain of items) {
+      const item = how.has('waiting') && plain.id === 'dev-reflection'
+        ? { ...plain, status: 'submitted' as const, submitted_via: 'whatsapp' as const, submitted_at: new Date(Date.now() - 40 * 60_000).toISOString() } : plain;
       qc.setQueryData(['miss-item', item.id], item);
       // AP-04: no request for more time yet. Without this the donation screen asks Supabase about
       // "dev-donation" (not a uuid), gets a 400, and the console error fails e2e/donations.spec.ts.

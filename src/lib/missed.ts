@@ -102,6 +102,10 @@ export function useMissItem(id: string | undefined) {
   });
 }
 
+// NOTES-ON-WHATSAPP: the switch is in ./missNotes (its own file, so overdue.ts can read it without an import cycle).
+import { noteVerb } from './missNotes';
+export { RECORD_MISS_NOTES, noteVerb } from './missNotes';
+
 /** Whether this Space lets members send their notes in the WhatsApp group (space_settings.miss_notes_whatsapp). */
 export function useWhatsappNotes(spaceId: string | undefined) {
   return useQuery({
@@ -177,15 +181,16 @@ export function missCard(items: MissItem[], timeZone: string, now = Date.now()):
 }
 
 function missWords(item: MissItem, timeZone: string, now: number): { text: string; label: string; to: string; blocked: boolean } {
+  const verb = noteVerb();
   const overdue = Date.parse(item.due_at) <= now && !item.held;
   const due = dueText(item.due_at, timeZone, now);
   const to = `/today/item/${item.id}`;
   const name = item.member?.first_name ?? 'Your buddy';
   if (item.held) {
-    return { text: 'Your pardon is being decided. You can keep ticking until then.', label: item.kind === 'donation' ? 'Upload proof' : 'Record voice note', to, blocked: false };
+    return { text: 'Your pardon is being decided. You can keep ticking until then.', label: item.kind === 'donation' ? 'Upload proof' : `${verb} voice note`, to, blocked: false };
   }
   if (item.note) {
-    return { text: `An admin asked you to send it again: ${item.note}`, label: item.kind === 'donation' ? 'Upload proof' : 'Record again', to, blocked: overdue };
+    return { text: `An admin asked you to send it again: ${item.note}`, label: item.kind === 'donation' ? 'Upload proof' : `${verb} again`, to, blocked: overdue };
   }
   if (item.kind === 'donation') {
     return overdue
@@ -194,12 +199,12 @@ function missWords(item: MissItem, timeZone: string, now: number): { text: strin
   }
   if (item.kind === 'buddy_note') {
     return overdue
-      ? { text: `Your voice note to ${name} for ${dayLabel(item.day)} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
-      : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+      ? { text: `Your voice note to ${name} for ${dayLabel(item.day)} is overdue. Send it to tick again.`, label: `${verb} voice note`, to, blocked: true }
+      : { text: `${name} missed ${missedWhen(item.day, timeZone, now)}. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: `${verb} voice note`, to, blocked: false };
   }
   return overdue
-    ? { text: `Your voice note for ${dayLabel(item.day)} is overdue. Record it to tick again.`, label: 'Record voice note', to, blocked: true }
-    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+    ? { text: `Your voice note for ${dayLabel(item.day)} is overdue. ${verb} it to tick again.`, label: `${verb} voice note`, to, blocked: true }
+    : { text: `You missed ${missedWhen(item.day, timeZone, now)}. ${verb} your voice note by ${due}.`, label: `${verb} voice note`, to, blocked: false };
 }
 
 /** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */

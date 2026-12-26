@@ -9,3 +9,11 @@ ul li.head { display: none; }
   ul li.row > span { min-width: 0; overflow-wrap: anywhere; }
   .more { width: auto; min-width: 160px; }
 }
+
+/* UNFINISHED-SIGN-UPS: where each one stopped, and the owner's two ways to reach them (a shade, no outline). */
+.stage { display: block; margin-top: 2px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--look-label, var(--ink-muted)); }
+.reach { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.reachLink { flex: 1 1 8rem; }
+@media (min-width: 1024px) {
+  .reachLink { flex: 0 0 auto; padding-inline: 16px; }
+}

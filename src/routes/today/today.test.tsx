@@ -251,7 +251,7 @@ describe('Today (D-02)', () => {
     const closed = open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
     closed.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: false, tasks: day().tasks });
     const card = await screen.findByRole('region', { name: 'How today closed' });
-    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins.");
+    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins, to cover a voice note or a donation you owe.");
     // TODAY-BACK: the list stays, closed: what wasn't done is there, unticked, and nothing can be ticked.
     expect(screen.getAllByRole('checkbox').every((c) => c.getAttribute('aria-disabled') === 'true')).toBe(true);
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-checked')).toBe('false');
@@ -308,11 +308,52 @@ describe('Today (D-02)', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
-    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Record it to tick again.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
+    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Send it to tick again.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
+    // NOTES-ON-WHATSAPP: the missed-day film shows recording in the app, so it's hidden while notes go on WhatsApp.
+    expect(screen.queryByRole('button', { name: /^Watch how/ })).toBeNull();
+  });
+
+  it('B-02: my missed day with its deadline is above Today\'s actions, where the overdue card goes, and only there', async () => {
+    const view = open(day());
+    const due: MissItem = {
+      id: 'i2', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: '2027-03-09', kind: 'reflection_note',
+      due_at: '2027-03-11T08:00:00Z', min_seconds: 300, amount_kobo: null, status: 'open', note: null, submitted_at: null,
+      member: { first_name: 'Amina', gender: 'sister' },
+    };
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [due]);
+    const card = await screen.findByRole('region', { name: 'Next step' });
+    expect(card.textContent).toMatch(/^You missed yesterday\./);
+    expect(screen.getAllByText(/^You missed yesterday\./)).toHaveLength(1);
+    const list = screen.getByRole('button', { name: /Today.s actions/ });
+    expect(card.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Later' })).toBeTruthy();
+  });
+
+  it('N-26: after the lock my own face says how the day ended, not "not yet"', async () => {
+    const view = open(day({ result: { status: 'met', pct: 80 } as never }, '2027-03-10T22:05:00Z'));
+    let row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, on track, counted');
+    expect(within(row).getByText('counted')).toBeTruthy();
+    view.unmount();
+    const missed = open(day({ result: { status: 'missed', pct: 33, reason: 'under' } as never }, '2027-03-10T22:05:00Z'));
+    row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, missed');
+    missed.unmount();
+    // Locked, before the result comes: not "not yet" either.
+    open(day({}, '2027-03-10T22:05:00Z'));
+    row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, not yet, locked');
+    expect(within(row).getByText('locked')).toBeTruthy();
+  });
+
+  it('P-08: after the lock the dial no longer says "+1 coin"; the card under it says what coins are for', async () => {
+    open(day({ result: { status: 'met', pct: 80 } as never }, '2027-03-10T22:05:00Z'));
+    expect(await screen.findByText('The day counted · +10 XP')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'How today closed' }).textContent).toMatch(/to cover a voice note or a donation you owe\.$/);
   });
 
   it('puts the prayers on the arc once a city is set (G-17)', async () => {
@@ -554,6 +595,15 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     withCity(wednesday, '2027-03-10');
     expect(await screen.findByText('Dhuhr')).toBeTruthy();
     expect(screen.queryByText("Jumu'ah")).toBeNull();
+  });
+
+  it('NEWCOMERS: a practice day says so, not "2 more for 80%", "Lock" or "locks in 20 min" (Reviewer, #830 25 Dec)', async () => {
+    open(day({ first_day: '2027-03-12' }, '2027-03-10T21:40:00Z'));   // 22:40 in Lagos, 20 minutes before the lock
+    expect(await screen.findByText('of today · Practice day')).toBeTruthy();
+    expect(screen.queryByText('of today · 2 more for 80%')).toBeNull();
+    expect(screen.getByText(/1 of 3 done · practice day/)).toBeTruthy();
+    expect(screen.queryByText(/Your actions lock in/)).toBeNull();
+    expect(screen.queryByText('Lock')).toBeNull();
   });
 
   it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {

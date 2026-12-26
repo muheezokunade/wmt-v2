@@ -68,24 +68,27 @@ describe('MY-BUDDY: Today', () => {
   });
 
   it('MY-BUDDY-2: a voice note owed to the buddy is the action due now', async () => {
-    today(family(true), [owed]);
+    const at = family(true)!;
+    today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90 } : m)) }, [owed]);
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     expect(within(card).getByText(/^Send Aisha a voice note by \d+:\d\d[ap]m (today|tomorrow|\w+ \d+ \w+)\.$/)).toBeTruthy();
     // M-14: red words where a good day's % sits, and asked for once.
     expect(within(card).getByRole('link', { name: /Aisha/ }).textContent).toMatch(/^AIAishaMissed yesterday/);
     expect(within(card).getByText('Missed yesterday').className).toMatch(/subMissed/);
-    expect(screen.getAllByRole('link', { name: 'Record voice note' })).toHaveLength(1);
-    expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
+    expect(screen.getAllByRole('link', { name: 'Send voice note' })).toHaveLength(1);
+    // M-14 (Reviewer, #830 26 Dec): at 90% the % still isn't green on the day after their miss.
+    expect(within(card).getByText(/^\d+%$/).closest('[data-tone]')?.getAttribute('data-tone') ?? null).not.toBe('good');
+    expect(within(card).getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/n1');
   });
 
   const mine: MissItem = { ...owed, id: 'own', member_id: TEST_USER.id, kind: 'reflection_note', member: { first_name: 'Amina', gender: 'sister' } };
   it.each([['theirs first', [owed, mine]], ['mine first', [mine, owed]]])('when we both missed, my own day has its card and theirs is on their card (%s)', async (_, items) => {
     today(family(true), items);
     const card = await screen.findByRole('region', { name: 'Your buddy' });
-    expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
+    expect(within(card).getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/n1');
     const next = screen.getByRole('region', { name: 'Next step' });
-    expect(within(next).getByText(/^You missed yesterday\. Record your voice note by/)).toBeTruthy();
-    const record = within(next).getByRole('link', { name: 'Record voice note' });
+    expect(within(next).getByText(/^You missed yesterday\. Send your voice note by/)).toBeTruthy();
+    const record = within(next).getByRole('link', { name: 'Send voice note' });
     expect(record.getAttribute('href')).toBe('/today/item/own');
     expect(record.className).toMatch(/secondary/); // TODAY-BACK: the old outlined button
   });
@@ -94,8 +97,8 @@ describe('MY-BUDDY: Today', () => {
     today(family(true), [{ ...owed, day: '2027-03-01', due_at: '2020-01-01T08:00:00Z' }]);
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     expect(within(card).getByText('Missed Mon 1 Mar')).toBeTruthy();
-    expect(within(card).queryByRole('link', { name: 'Record voice note' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: 'Record voice note' })).toHaveLength(1);
+    expect(within(card).queryByRole('link', { name: 'Send voice note' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Send voice note' })).toHaveLength(1);
     expect(within(screen.getByRole('region', { name: 'Ticking is paused' })).getByText(/overdue/)).toBeTruthy();
   });
 
@@ -124,7 +127,7 @@ describe('MY-BUDDY: the rules', () => {
     expect(buddy).toEqual({ userId: 'b1', firstName: 'Aisha', familyName: 'Falah family', pct: 75 });
     const late = { ...owed, due_at: '2027-03-10T08:00:00Z' };
     expect(buddyAction(buddy, [late], heard, 'Africa/Lagos', Date.parse('2027-03-10T09:00:00Z')))
-      .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Record voice note', to: '/today/item/n1', missed: '2027-03-09' });
+      .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Send voice note', to: '/today/item/n1', missed: '2027-03-09' });
     // A note owed to someone else in the family isn't the buddy's.
     expect(buddyAction(buddy, [{ ...owed, member_id: 'm2' }], null, 'Africa/Lagos').label).toBe('Check in');
   });

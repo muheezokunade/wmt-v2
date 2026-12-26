@@ -49,7 +49,7 @@ import { ScreenSkeleton } from '../../components/ui';
  * (DEC-18). Families are built on /admin/families and free days on /admin/free-days.
  */
 
-type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired";
+type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "setup";
 
 // Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
 // lists its members without a buddy first, with Brother/Sister; families in name order.
@@ -75,7 +75,8 @@ export function Component() {
   const me = useAuth().user?.id;
   // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
   const [params] = useSearchParams();
-  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : "all"));
+  // NEWCOMERS: ?show=setup (from Admin home) opens on those who haven't finished setting up.
+  const [filter, setFilter] = useState<Filter>(() => (params.get("show") === "unpaired" ? "unpaired" : params.get("show") === "setup" ? "setup" : "all"));
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,7 @@ export function Component() {
       ),
       inactive: c((m) => m.status === "inactive"),
       unpaired: c(unpaired),
+      setup: c((m) => m.status !== "inactive" && m.set_up === false),
     };
   }, [all]);
 
@@ -134,7 +136,9 @@ export function Component() {
           ? m.status === "inactive" || m.subscription_status !== "trialing"
           : filter === "unpaired"
             ? !unpaired(m)
-            : m.status !== filter
+            : filter === "setup"
+              ? m.status === "inactive" || m.set_up !== false
+              : m.status !== filter
     )
       return false;
     return (
@@ -156,6 +160,7 @@ export function Component() {
     ["quiet", "Quiet", counts.quiet],
     ["trial", "On trial", counts.trial],
     ["unpaired", "No buddy", counts.unpaired],
+    ...(counts.setup || filter === "setup" ? [["setup", "Not set up", counts.setup] as [Filter, string, number]] : []),
     ["inactive", "Inactive", counts.inactive],
   ];
 
