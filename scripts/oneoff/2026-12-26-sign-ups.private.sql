@@ -8,6 +8,11 @@ set local statement_timeout = '30s';
 select public.season_open('2027') as open_now;
 select a.action, to_char(a.created_at at time zone 'Africa/Lagos', 'Dy HH24:MI:SS') as at from public.audit_log a
  where a.action in ('season.opened', 'season.closed') order by a.created_at desc limit 6;
+\echo 'All places saved so far, by day'
+select (r.created_at at time zone 'Africa/Lagos')::date as day, count(*) from public.website_registrations r group by 1 order by 1;
+\echo 'Today''s new accounts whose place was saved earlier'
+select u.email, to_char(r.created_at at time zone 'Africa/Lagos', 'Dy DD Mon HH24:MI') as place_saved from auth.users u join public.website_registrations r on lower(r.email) = lower(u.email)
+ where u.created_at >= '2026-12-26 00:00+01' order by r.created_at;
 \echo 'Places saved on the Join form'
 select to_char(r.created_at at time zone 'Africa/Lagos', 'Dy HH24:MI') as at, r.first_name, r.email, r.whatsapp,
        exists (select 1 from auth.users u where lower(u.email) = lower(r.email)) as has_account
