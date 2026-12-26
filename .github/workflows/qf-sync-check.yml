@@ -1,0 +1,29 @@
+name: Quran Foundation Content Sync check (staging, status only)
+
+# QURAN-OFFLINE (Reviewer, #830 26 Dec 15:02 and 15:15): does our own staging client get an answer from Content Sync
+# (/content/api/v4/resources/sync)? Pressed by hand, staging only, against Quran Foundation's pre-live hosts.
+# It prints only HTTP status codes and, on a refusal, the error's name (letters and _ only). It never prints a token, a
+# header, an id or any of a reply's text. Nothing is kept and nothing is changed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Content Sync answers our staging client? (status only)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    env:
+      QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+      QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+      QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Ask once, print the status
+        run: node scripts/quran/qf-sync-check.mjs
