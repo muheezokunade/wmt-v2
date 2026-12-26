@@ -18,10 +18,10 @@ for (const look of LOOKS) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
 
-    test(`P-27: "Record voice note" stays on one line on a small phone (${look})`, async ({ page }) => {
+    test(`P-27: "Send voice note" stays on one line on a small phone (${look})`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 700 });
       await page.goto('/dev/today?due&slept');
-      const lines = await page.getByRole('link', { name: 'Record voice note' }).evaluate((x) => {
+      const lines = await page.getByRole('link', { name: 'Send voice note' }).evaluate((x) => {
         const range = document.createRange();
         range.selectNodeContents(x);
         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
