@@ -6,7 +6,7 @@
 --   * Times come from Aladhan, as on Today, so the alert and the arc show the same minute. They are kept by place
 --     (the app's place key: a city or a rounded position, with the method), never by person, in private.prayer_days.
 --     The notify Worker fetches what private.prayer_wanted asks for. Missing a day, the last times from the 3 days before
---     are used, as Today does; with none, nothing is queued. Nothing is guessed.
+--     are used, 2 minutes later for each day of age so an alert is never early; with none, nothing is queued.
 --   * Queued from the 15-minute reminders sweep, each at its prayer's exact time (send_after), with the dedupe key
 --     salah:<day>:<prayer>. Every one comes at its time, inside quiet hours too, and neither counts towards the daily
 --     limit nor is stopped by it. Only for a prayer that has its built-in action that day, and in one Space only.
@@ -182,13 +182,14 @@ begin
       ('fajr', 'Fajr', v_times.fajr), ('dhuhr', case when extract(isodow from v_day) = 5 then 'Jumu’ah or Dhuhr' else 'Dhuhr' end, v_times.dhuhr),
       ('asr', 'Asr', v_times.asr), ('maghrib', 'Maghrib', v_times.maghrib), ('isha', 'Isha', v_times.isha)) as x (key, label, at)
   loop
-    v_at := (v_day + v_prayer.at) at time zone v_times.tz;
+    -- An older day's times are never early (Reviewer, 27 Dec 00:11): 2 minutes later for each day of age, up to 3.
+    v_at := (v_day + v_prayer.at) at time zone v_times.tz + make_interval(mins => 2 * (v_day - v_times.day));
     continue when v_at < p_now - interval '5 minutes';
     continue when not exists (select 1 from private.tasks_on(p_space, p_user, v_day) t where t.builtin = v_prayer.key);
     continue when not private.salah_may_send(p_space, p_user, v_day, v_prayer.key);
     insert into public.notifications (space_id, user_id, kind, title, body, url, dedupe_key, urgent, send_after, push_status, topic)
     values (p_space, p_user, 'salah',
-            v_prayer.label || ' · ' || to_char(v_at at time zone v_tz, 'FMHH12:MIam'),
+            v_prayer.label || ' · ' || to_char(((v_day + v_prayer.at) at time zone v_times.tz) at time zone v_tz, 'FMHH12:MIam'),  -- the prayer's own minute
             'Tap to tick it on Today.', '/today', 'salah:' || v_day || ':' || v_prayer.key, false, v_at, 'queued', 'salah')
     on conflict (space_id, user_id, dedupe_key) do nothing;
     v_count := v_count + 1;

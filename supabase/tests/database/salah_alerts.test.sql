@@ -107,7 +107,7 @@ insert into private.prayer_days (place_key, day, tz, fajr, dhuhr, asr, maghrib, 
 values ('abuja|nigeria|3', '2027-03-09', 'Africa/Lagos', '05:50', '13:05', '16:20', '18:55', '20:05');
 select is(pg_temp.queue(6), 5, 'SA-23: with only older times for the place, those are used');
 select is((select send_after from public.notifications where user_id = pg_temp.u(6) and dedupe_key like '%:fajr'),
-  '2027-03-11 05:50+01'::timestamptz, 'SA-24: on today''s date');
+  '2027-03-11 05:54+01'::timestamptz, 'SA-24: on today''s date, 2 minutes later for each day of age, so never early');
 
 -- Friday's words and a member queued late in the day.
 select set_config('wmt.test_now', '2027-03-12 12:30+00', true);   -- Friday, 1:30pm in Lagos
