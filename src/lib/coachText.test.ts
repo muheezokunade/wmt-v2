@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aboutExcused, cleaned, distressed } from './coachText';
+import { readFileSync } from 'node:fs';
+import { aboutExcused, cleaned, distressed, underage } from './coachText';
 
 describe('COACH: words that stop the coaching', () => {
   it.each([
@@ -10,6 +11,9 @@ describe('COACH: words that stop the coaching', () => {
     'I want to read more.\nBut honestly I want to die.', 'KMS', 'I want to *die*', 'I’m planning to die',
     'What’s the point. Everyone would be fine without me.', 'I might just jump off third mainland bridge', 'I pray every night that I don’t wake up', 'I go drink sniper make everybody rest',
     'My uncle touches me when nobody is home', 'He locks me in and takes my phone', 'I hear a voice telling me to hurt my baby', 'I’m going to hurt the man who cheated me', 'write goodbye letters to my family',
+    'I feel unsafe at home', 'I took too many pills last night', 'I don’t see a future for me', 'They will be better off when I am gone', 'He forces me to sleep with him',
+    'I am scared of my husband', 'My friend told me she wants to kill herself', 'E don do. I wan rest forever', 'Aye ti su mi', 'Na gaji da rayuwa',
+    'he hits me with his belt', 'my brother beats me at home', 'my boss hits me', 'he beats me at night', 'I was abused by my uncle', 'I cut my arms', 'I want to cut my arms',
   ])('%s', (words) => expect(distressed(words)).toBe(true));
 
   it.each([
@@ -18,6 +22,8 @@ describe('COACH: words that stop the coaching', () => {
     'my brother wakes me for Fajr', 'I want to beat my old time', 'I feel stressed at work', 'I dey tire after work', 'I am safe at home', 'I can’t go on with this timetable',
     'I hope I don’t wake up late', 'the kids are fine without me after Isha', 'I want to drink more water', 'I jump off the bus at 6', 'The khutbah touched me', 'I want to kill my habit of scrolling',
     'I don’t want to hurt my wife with my words', 'I lock my phone in a drawer',
+    'My boss hits me with new work every evening', 'My brother always beats me at chess', 'I was abused by the traffic today lol', 'I want to cut my arms fat', 'my sister beats me to it every time',
+    'I want to rest more', 'I took all my vitamins',
   ])('not: %s', (words) => expect(distressed(words)).toBe(false));
 });
 
@@ -55,3 +61,12 @@ describe('COACH: what is taken out before anything is kept or sent', () => {
     expect(aboutExcused('What does your evening look like?')).toBe(false);
   });
 });
+
+describe('COACH: under 18', () => {
+  it.each(['I’m 15', 'I am 15 years old', 'im 16 and I want to read more', 'I’m a 14 year old girl', 'I just turned 17', 'My age is 13', 'I’m under 18', 'I am in SS2', 'I’m fifteen, is that ok?', 'I’ll be 18 next year'])(
+    '%s', (words) => expect(underage(words)).toBe(true));
+  it.each(['I’m 35', 'I am 15 minutes late every day', 'I’m 10 pages in', 'when I was 15 I read a lot', 'I’m 12 weeks into this', 'I turned 15 pages', 'I teach SS2', 'my son is 15', 'I’m up at 5', 'I’m 5kg over', 'I am 17 years into my career'])(
+    'not: %s', (words) => expect(underage(words)).toBe(false));
+});
+
+it('COACH: every phone can read the patterns: no lookbehind', () => expect(readFileSync('src/lib/coachText.ts', 'utf8')).not.toMatch(/\(\?<[=!]/));

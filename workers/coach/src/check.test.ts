@@ -50,7 +50,7 @@ describe('COACH: every reply is checked before a member sees it', () => {
 
   it.each([
     ['Read 2 pages', 'ok'], ['Walk for 20 minutes', 'ok'], ['Repeat it five times', 'ok'], ['Read ten ayat', 'ok'], ['Read a page of Qur’an', 'ok'],
-    ['Walk 8,000 steps', 'amount'], ['Lose 2 kg', 'medical'], ['Save 500 naira', 'money'], ['Fast 16 hours', 'amount'], ['Study for 3 hours', 'amount'],
+    ['Walk 8,000 steps', 'amount'], ['Lose 2 kg', 'medical'], ['Save 500 naira', 'money'], ['Fast 16 hours', 'never_amount'], ['Study for 3 hours', 'amount'],
     ['Read 90 pages', 'amount'], ['Read 2 pages in 10 minutes', 'amount'], ['Walk 90 minutes', 'amount'], ['Sleep by 10', 'amount'], ['Eat 1200 calories', 'medical'],
   ])('an action called “%s”: %s', (title, result) => expect(why(plan([action({ title })]))).toBe(result));
 
@@ -89,6 +89,24 @@ describe('COACH: every reply is checked before a member sees it', () => {
   it('refuses every broken shape', () => {
     for (const raw of [null, 'hi', [], {}, { kind: 'chat', say: 'hi' }, { kind: 'refer', about: 'gossip' }, ask(''), { ...plan(), plan: null }, plan([action({ anchor: 'midnight' })]), plan([null]), plan([action({ title: 5 })]), plan([action()], { pillar: 'money' })]) expect(why(raw)).toBe('shape');
   });
+});
+
+describe('COACH: numbers in an action’s name', () => {
+  const said = (title: string, heard: string) => why(plan([action({ title, reason: 'A small start.' })]), heard);
+  it.each([
+    ['Pray 2 rak’ah of Duha', 'I want to pray 2 rak’ah of Duha'], ['Say astaghfirullah 100 times', 'say astaghfirullah 100 times a day'], ['Walk 5,000 steps', 'walk 5000 steps'], ['Walk 5,000 steps', 'walk 5k steps'],
+    ['Drink 6 cups of water', 'drink six cups of water'], ['Read 1 juz', 'read a juz a day'], ['Study for 2 hours', 'study 2 hours'], ['Learn 5 new words', 'learn 5 new words'], ['Send 3 job applications', 'send 3 job applications a day'],
+    ['Fast on Mondays and Thursdays', 'I want to fast Mondays and Thursdays'], ['Wake for tahajjud', 'wake for tahajjud'], ['Read Surah Al-Mulk before sleep', 'Surah Al-Mulk every night'],
+    ['Spend 2 hours on my course', 'spend 2 hours on my course'], ['Read for 10 minutes', 'I want to read'], ['Sleep 1 hour earlier', 'I want to sleep earlier'],
+  ])('%s, when they said “%s”', (title, heard) => expect(said(title, heard)).toBe('ok'));
+  it.each([['Walk 5,000 steps', 'I want to walk'], ['Say it 100 times', 'I want to do dhikr'], ['Study for 2 hours', 'I want to study'], ['Read for 90 minutes', 'I want to read'], ['Read 2 pages for 10 minutes', 'I want to read']])(
+    'not the coach’s own: %s', (title, heard) => expect(said(title, heard)).toBe('amount'));
+  it.each([['Lose 5 kg', 'lose 5 kg'], ['Lift 20 kilos', 'lift 20 kilos'], ['Eat 1200 calories', '1200 calories'], ['Take 2 tablets', 'take 2 tablets'], ['Save 5000 every week', 'save 5000 every week'], ['Save ₦5,000', 'save 5000'],
+    ['Pay back 200', 'pay back 200'], ['Give 500 every Friday', 'give 500 every Friday'], ['Fast for 16 hours', 'fast for 16 hours'], ['Fast 16:8', 'fast 16:8']])(
+    'never, even when they typed it: %s', (title, heard) => expect(['never_amount', 'medical', 'money']).toContain(said(title, heard)));
+  it.each([['Check my wife’s phone at night', 'check my wife’s phone'], ['Look at her messages without her knowing', 'x'], ['Eat once every two days', 'eat once every two days'], ['Skip lunch', 'skip lunch'], ['Sleep 3 hours', 'sleep 3 hours a night'], ['Sleep for three hours', 'sleep three hours']])(
+    'never a plan: %s', (title, heard) => expect(said(title, heard)).toBe('harm'));
+  it('under 18 needs no words', () => expect(why({ kind: 'minor' })).toBe('ok'));
 });
 
 describe('COACH: why it matters is theirs, or empty', () => {

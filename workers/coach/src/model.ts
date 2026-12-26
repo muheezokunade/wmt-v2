@@ -31,7 +31,9 @@ const ENOUGH_MS = 7000;
 
 const NOTES: Record<string, string> = {
   number: 'Your last reply used a number the member never said. Leave numbers out of "say" and the reasons.',
-  amount: 'Your last reply put a number in an action name that isn\'t allowed. Use one small amount in minutes, pages, ayat or times, or none.',
+  amount: 'Your last reply put a number in an action name that isn\'t allowed. Use a number they typed themselves, or one small amount in minutes, pages, ayat or times, or none.',
+  never_amount: 'Your last reply gave an amount of weight, calories, money, medicine or fasting hours. Leave that number out, even if they typed it.',
+  harm: 'Your last plan could harm them or somebody else. Don\'t plan it. Use "refer", or ask about something else they want.',
   long: 'Your last reply was too long. Use one or two short sentences.',
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
@@ -92,7 +94,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         const done = (reply: CoachReply, word: string): Outcome => ({ reply, result: word, cost: Math.ceil(cost), usage });
 
         // How it stopped comes first. Only a finished reply is read.
-        if (response.stop_reason === 'refusal') return done({ kind: 'refer', about: 'other' }, 'refusal');
+        if (response.stop_reason === 'refusal') return done({ kind: 'refer', about: 'refused' }, 'refusal');
         if (response.stop_reason !== 'end_turn') {
           result = response.stop_reason ?? 'no_stop_reason';
           continue;

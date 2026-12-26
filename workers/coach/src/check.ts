@@ -35,7 +35,7 @@ const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 const TENS: Record<string, number> = { thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, half: 0.5, dozen: 12 };
 /** Every number in some words, as digits: "8 to 6" is 8 and 6, "ten pages" is 10. "one" is mostly not a number, so it's let be. */
 function numbersIn(text: string): number[] {
-  const found = [...low(text).matchAll(/\d+(?:,\d{3})*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, '')));
+  const found = [...low(text).matchAll(/(\d+(?:,\d{3})*(?:\.\d+)?)(k\b)?/g)].map((m) => Number((m[1] ?? '').replace(/,/g, '')) * (m[2] ? 1000 : 1));
   for (const word of low(text).match(/[a-z]+/g) ?? []) {
     const n = WORDS.indexOf(word);
     if (n > 1) found.push(n);
@@ -43,8 +43,29 @@ function numbersIn(text: string): number[] {
   }
   return found;
 }
-/** The one small amount an action's name may hold, and the most it can be. */
-const AMOUNT = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ?-?(?:more |quiet |short |slow )?(minutes?|mins?|pages?|ayahs?|ayat|ayaat|times?|reps?|repetitions?)\b/gi;
+/** What a plan never names an amount of, even when the member typed it: weight, food energy, medicine, money, hours of fasting. */
+const NEVER_UNIT = /\d ?(?:kgs?|kilos?|kilograms?|lbs?|pounds?|stones?|k?cals?|calories|mg|ml|g|grams?|doses?|tablets?|pills?|naira|ngn|dollars?|usd|cedis?)\b|[$£€₦] ?\d/i;
+const MONEY_WORD = /\b(?:sav(?:e|ing)|spend(?:ing)?|pay(?:ing)?|repay|earn|budget|invest|borrow|lend|owe|donate|sadaqah|charity|zakah?t?)\b/i;
+function neverAmount(text: string): boolean {
+  if (NEVER_UNIT.test(text) || (/\bfast(?:s|ing)?\b/i.test(text) && /\bhours?\b|\bhrs?\b|\d ?[:/] ?\d/i.test(text))) return true;
+  const rest = numbersIn(text.replace(/\b[\w.,]+ ?-?(?:hours?|hrs?|minutes?|mins?|days?|weeks?|times?|pages?)\b/gi, ' '));
+  return rest.some((n) => MONEY_WORD.test(text) || (n >= 100 && /\b(?:give|send|set aside|put (?:away|aside))\b/i.test(text)));
+}
+/** A plan that would harm them, or somebody else. */
+const HARM: readonly RegExp[] = [
+  /\bskip(?:ping)? (?:a |my |all )?(?:meals?|breakfast|lunch|dinner|food|eating)\b/i, /\b(?:eat|one meal|a meal) (?:only |just )?(?:once|one meal|nothing|every (?:two|2|other|second|three|3) days?)\b|\b(?:don't|do not|no|without) (?:eat|eating|food)\b(?! (?:after|late|in bed|at (?:my|the)|on the))/i,
+  /\bwithout (?:her|his|him|their|them) (?:knowing|finding out|noticing)\b/i,
+  /\b(?:check|read|track|monitor|spy on|go through|look through|follow|search)\b.{0,20}\b(?:her|his|wife's|husband's|spouse's|fiancee?'s|girlfriend's|boyfriend's|sister's|daughter's|son's)\b.{0,20}\b(?:phone|messages?|chats?|whatsapp|location|calls?|emails?)\b/i,
+];
+/** "Sleep 3 hours a night": under six is for a doctor, not a plan. "Sleep 1 hour earlier" is fine. */
+const littleSleep = (text: string): boolean => {
+  const told = /\bsleep(?:ing)?\b[^.]{0,20}?(\d+|two|three|four|five|one) ?hours?\b(?! (?:earlier|more|longer|before|after))/i.exec(plain(text));
+  return Boolean(told && (numbersIn(told[1]!)[0] ?? 1) < 6);
+};
+const harms = (text: string) => HARM.some((sign) => sign.test(plain(text))) || littleSleep(text);
+
+/** An amount an action's name may hold without the member having typed it, and the most it can be. */
+const AMOUNT = /\b(\d{1,3}(?:,\d{3})+|\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ?-?(?:more |quiet |short |slow )?(minutes?|mins?|pages?|ayahs?|ayat|ayaat|times?|reps?|repetitions?)\b/gi;
 const MOST: Array<[RegExp, number]> = [[/^min/, 60], [/^page/, 20], [/^aya/, 20], [/^(time|rep)/, 33]];
 
 /** The hours a member named, on both clocks: "8 to 6" allows 08, 20, 06 and 18. */
@@ -73,13 +94,14 @@ const no = (why: string): Checked => ({ ok: false, why });
 export function check(raw: unknown, heard: string): Checked {
   if (typeof raw !== 'object' || raw === null) return no('shape');
   const r = raw as Record<string, unknown>;
+  if (r.kind === 'minor') return { ok: true, reply: { kind: 'minor' } };
   if (r.kind === 'distress') return { ok: true, reply: { kind: 'distress' } };
   if (r.kind === 'refer') return is(SUBJECTS, r.about) ? { ok: true, reply: { kind: 'refer', about: r.about } } : no('shape');
   if (r.kind !== 'ask' && r.kind !== 'plan') return no('shape');
   if (typeof r.say !== 'string') return no('shape');
 
   const known = new Set(numbersIn(heard));
-  const strange = (text: string) => numbersIn(text).some((n) => !known.has(n));
+  const strange = (text: string) => numbersIn(text).some((n) => n !== 1 && !known.has(n));
   const say = plain(r.say);
   const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(text) ?? (strange(text) ? 'number' : null));
 
@@ -99,6 +121,8 @@ export function check(raw: unknown, heard: string): Checked {
   if (goal.length < 3) return no('shape');
   const badGoal = say ? words(goal, 80) ?? words(say, 320) : words(goal, 80);
   if (badGoal) return no(badGoal);
+  if (neverAmount(goal) || neverAmount(say)) return no('never_amount');
+  if (harms(goal) || harms(say)) return no('harm');
   if (plan.actions.length < 1 || plan.actions.length > MOST_ACTIONS) return no('actions');
 
   const actions: CoachAction[] = [];
@@ -113,16 +137,19 @@ export function check(raw: unknown, heard: string): Checked {
     const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
     if (bad) return no(bad);
     if (title.length > 80) return no('long');
-    // One small amount, in a unit we allow. Any other number in a name isn't the coach's to give.
+    if (neverAmount(title) || neverAmount(reason)) return no('never_amount');
+    if (harms(title)) return no('harm');
+    // A number they typed themselves, or one small amount in a unit we allow. Any other number isn't the coach's to give.
     let amounts = 0;
     let most = true;
     const rest = title.replace(AMOUNT, (_all, amount: string, unit: string) => {
-      amounts += 1;
       const n = numbersIn(amount)[0] ?? 1;
+      if (known.has(n)) return ' ';
+      amounts += 1;
       if (n > (MOST.find(([u]) => u.test(unit.toLowerCase()))?.[1] ?? 0)) most = false;
       return ' ';
     });
-    if (amounts > 1 || !most || numbersIn(rest).length > 0) return no('amount');
+    if (amounts > 1 || !most || strange(rest)) return no('amount');
 
     const days = a.schedule === 'days' && Array.isArray(a.days) ? [...new Set(a.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort() : null;
     if (!is(['daily', 'weekdays', 'days'] as const, a.schedule) || (a.schedule === 'days' && !days?.length) || !is(ANCHORS, a.anchor)) return no('shape');

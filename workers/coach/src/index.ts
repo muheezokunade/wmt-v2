@@ -6,6 +6,7 @@
  *
  * The order of a turn matters:
  *   1. Our own list for distress. Before the sign-in, the switches, the limits and the budget, so nothing can stop it.
+ *      Then our list for a member who says they're under 18.
  *   2. Emails, numbers, links and anything about excused days come out. If nothing is left, nothing is kept or sent.
  *   3. Who they are, from their own sign-in.
  *   4. The database says yes or no, and sets aside the most the call could cost (coach_turn_begin).
@@ -14,7 +15,7 @@
  * Nothing a member typed, and nothing the coach said, is ever logged, or put in an error.
  */
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
-import { cleaned, distressed } from '../../../src/lib/coachText';
+import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { COACH_VERSION, DISTRESS_CONTACT } from '../../../src/lib/coachWords';
 import { isSpaceOrigin } from '../../shared/spaceHost';
 import { pretendModel, PRICES, realModel, type Model, type Outcome } from './model';
@@ -121,6 +122,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   if (typeof typed === 'string' && distressed(typed)) {
     return json(200, { session_id: typeof session === 'string' ? session : null, said: '', reply: { kind: 'distress' }, turns_left: 0 }, origin);
   }
+  if (typeof typed === 'string' && underage(typed)) return json(200, { session_id: null, said: '', reply: { kind: 'minor' }, turns_left: 0 }, origin);
   const asked = read(parsed);
   if (!asked) return json(400, { error: 'bad_request' }, origin);
 
@@ -170,8 +172,8 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     note('coach_no_reply', out.result);
     return json(502, { error: 'server' }, origin);
   }
-  // It couldn't be kept. Distress is shown all the same.
-  if (out.reply.kind === 'distress') return json(200, { session_id: begun.session_id, said: '', reply: out.reply, turns_left: 0 }, origin);
+  // These are shown even if they couldn't be kept.
+  if (out.reply.kind === 'distress' || out.reply.kind === 'minor') return json(200, { session_id: begun.session_id, said: '', reply: out.reply, turns_left: 0 }, origin);
   if (!ended) return json(502, { error: 'server' }, origin);
   if (ended.error) return json(STATUS[ended.error] ?? 502, { error: ended.error }, origin);
   return json(200, { session_id: begun.session_id, said: words.text, reply: out.reply, turns_left: ended.turns_left ?? 0 }, origin);

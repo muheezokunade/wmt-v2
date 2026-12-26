@@ -39,6 +39,8 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - Emails, phone numbers and links are taken out before anything is sent.
 - The Privacy page has the coach's words only in a build that has the coach.
 - **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
+- **Under 18:** the same two steps. The chat ends with our words, nothing more is sent, and their chats and agreement go.
+- **When Anthropic refuses a message:** our own words, then who to contact, in case they aren't safe. That message isn't sent again.
 - Adults only: they say they are 18 or older, and the database refuses without it. The screen always says it is an AI and can be wrong.
 - Excused days: what somebody types about them is not kept, sent or asked about.
 - Stop is one tap, from About or from You › Settings: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.

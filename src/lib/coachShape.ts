@@ -12,9 +12,12 @@ export type CoachSubject = 'religion' | 'health' | 'law' | 'money' | 'other';
 export type CoachReply =
   | { kind: 'ask'; say: string; choices: string[] }
   | { kind: 'plan'; say: string; plan: CoachPlan }
-  | { kind: 'refer'; about: CoachSubject }
+  /** `refused`: Anthropic's own safety check wouldn't answer. The member also reads who to contact, in case they aren't safe. */
+  | { kind: 'refer'; about: CoachSubject | 'refused' }
   /** All they typed was private (excused days): none of it was kept or sent. Never stored. */
   | { kind: 'private' }
+  /** They said they're under 18: the chat ends, and their agreement with it. */
+  | { kind: 'minor' }
   | { kind: 'distress' };
 
 /** The areas a member can pick, as the start of WMT names them (coachPlan.test.ts keeps the two the same). */

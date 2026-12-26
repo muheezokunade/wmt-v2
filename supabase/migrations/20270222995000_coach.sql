@@ -336,6 +336,15 @@ begin
     return '{}'::jsonb;
   end if;
 
+  -- They said they're under 18: the chats and the agreement go, and nothing they typed stays.
+  if p_reply ->> 'kind' = 'minor' then
+    select * into v_turn from public.coach_turns where id = p_turn and reply is null;
+    if not found then return jsonb_build_object('error', 'ended'); end if;
+    delete from public.coach_sessions where user_id = v_turn.user_id;
+    update public.coach_consents set stopped_at = now() where user_id = v_turn.user_id and stopped_at is null;
+    return jsonb_build_object('session_id', v_turn.session_id, 'turns_left', 0);
+  end if;
+
   update public.coach_turns set reply = p_reply, said = case when p_reply ->> 'kind' = 'distress' then '' else said end
    where id = p_turn and reply is null returning * into v_turn;
   -- They stopped, or deleted their account, while the coach was answering.

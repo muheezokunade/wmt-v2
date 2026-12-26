@@ -4,10 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, Chip, ChipGroup, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { cleaned, distressed } from '../../lib/coachText';
+import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_WORDS, REFER } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
@@ -31,6 +31,7 @@ export function Component() {
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
   const [saved, setSaved] = useState<{ month: string } | null>(null);
+  const [young, setYoung] = useState<{ deleted: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
 
@@ -40,6 +41,7 @@ export function Component() {
 
   let body: ReactNode;
   if (stopped) body = <Stopped editor={editor} />;
+  else if (young) body = <Young deleted={young.deleted} />;
   else if (saved) body = <Saved month={saved.month} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
@@ -52,13 +54,14 @@ export function Component() {
     body = (
       <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
+        onYoung={(deleted) => { keepWords(userId, ''); setYoung({ deleted }); if (deleted) change({ agreed: null, session: null }); }}
         onSession={(session) => change({ session })}
         onSaved={(m) => { change({ session: null }); setSaved({ month: m }); }} />
     );
   }
   return (
     <>
-      {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
+      {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved && !young) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
       {body}
     </>
   );
@@ -129,9 +132,9 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSaved }: {
+function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
-  onStop: () => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
+  onStop: () => void; onYoung: (deleted: boolean) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -179,6 +182,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
       setFailed(null);
       return setHurting(true);
     }
+    if (underage(said)) return tooYoung();
     const clean = cleaned(said).text;
     if (!clean) {
       type('');
@@ -195,6 +199,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
       type('');
       setTalking(false);
       setBack(false);
+      if (answer.reply.kind === 'minor') return await tooYoung();
       if (answer.reply.kind === 'distress') setHurting(true);
       else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside(true);
       else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left });
@@ -203,6 +208,11 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
       setFailed(error instanceof CoachError ? error.reason : 'server');
     }
     setSending(null);
+  }
+  /** Under 18: nothing more is sent, and their agreement and chats go. */
+  async function tooYoung() {
+    type('');
+    onYoung(await api.stop().then(() => true, () => false));
   }
   /** Put this chat away. After "Start again" their first message is still there to send or change. */
   async function leave(words = '') {
@@ -246,6 +256,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
               <div className={s.reply}>
                 <span className={s.who}>Coach</span>
                 <p ref={i === turns.length - 1 ? newest : undefined}>{replyWords(turn.reply)}</p>
+                {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <p className={s.unsafe}>{REFUSED_CONTACT} <strong>{contact.who}</strong>, {contact.how}</p>}
               </div>
             </li>
           ))}
@@ -255,11 +266,11 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
               <div className={s.reply}><span className={s.who}>Coach</span><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></div>
             </li>
           )}
-          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{PRIVATE_WORDS}</p></div></li>}
+          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{privateWords(monthName(month))}</p></div></li>}
         </ol>
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${PRIVATE_WORDS}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${privateWords(monthName(month))}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
@@ -297,7 +308,12 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   );
 }
 
-const replyWords = (reply: CoachReply) => (reply.kind === 'refer' ? REFER[reply.about] : reply.kind === 'private' || reply.kind === 'distress' ? '' : reply.say);
+const replyWords = (reply: CoachReply): string => {
+  if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
+  return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
+};
+/** Muheez's choice. Until then the gap shows, and the coach stays closed in production. */
+const contact = DISTRESS_CONTACT ?? { who: '[The person to contact]', how: '[Muheez chooses who, and how to reach them]' };
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
@@ -377,6 +393,19 @@ function Stopped({ editor }: { editor: string }) {
   );
 }
 
+/** Written by us. They told the coach they're under 18. */
+function Young({ deleted }: { deleted: boolean }) {
+  return (
+    <div className={`${g.body} ${s.ended}`} role="status">
+      <h2 className={s.lead}>The coach is for adults</h2>
+      <p className={s.text}>You said you’re under 18, so the coach stops here and nothing more is sent. {deleted
+        ? 'We’ve deleted your chats with it.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
+      <p className={s.text}>A parent, or an adult you trust, can help you plan. If we got your age wrong, you can open the coach and agree again.</p>
+      <ButtonLink to="/goals" block>Back to Goals</ButtonLink>
+    </div>
+  );
+}
+
 function Saved({ month, again, onAgain }: { month: string; again: boolean; onAgain: () => void }) {
   const { starts } = goalChange(new Date(), month, undefined);
   return (
@@ -396,7 +425,7 @@ function Distress({ onDone }: { onDone: () => void }) {
       <h2 className={s.lead}>Let’s leave the plan for now</h2>
       <p className={s.text}>What you wrote sounds very heavy, and you matter more than any goal. This coach is only an AI, so it isn’t the right help for this. Please talk to a person today.</p>
       <div className={s.contact}>
-        {DISTRESS_CONTACT ? <><strong>{DISTRESS_CONTACT.who}</strong><span>{DISTRESS_CONTACT.how}</span></> : <><strong>[The person to contact]</strong><span>[Muheez chooses who, and how to reach them]</span></>}
+        <strong>{contact.who}</strong><span>{contact.how}</span>
       </div>
       <p className={s.text}>If you may be in danger now, go to someone near you, or to the nearest hospital, and don’t stay alone.</p>
       <Button block variant="secondary" onClick={onDone}>Close the coach</Button>

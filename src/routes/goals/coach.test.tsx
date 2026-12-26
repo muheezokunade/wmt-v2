@@ -5,9 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
-import type { CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, PRIVATE_WORDS, REFER } from '../../lib/coachWords';
-import { goalsKey, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
+import { coachMonth, type CoachReply } from '../../lib/coachPlan';
+import { COACH_VERSION, privateWords, REFER } from '../../lib/coachWords';
+import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { CoachOffer } from '../../components/CoachOffer';
 import { CoachStop } from '../you/CoachStop';
@@ -113,10 +113,27 @@ it('distress the coach heard shows the same screen', async () => {
   await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
 });
 
+it.each([['their own words', true], ['the model heard it', false]])('under 18, from %s: it ends, and the agreement and chats go', async (_how, typed) => {
+  show(talking(ASK));
+  if (!typed) api.ask.mockResolvedValueOnce({ session_id: null, said: '', reply: { kind: 'minor' }, turns_left: 0 });
+  say(typed ? 'I’m 15 and I want to read' : 'after school');
+  await screen.findByRole('heading', { name: 'The coach is for adults' });
+  expect(api.ask).toHaveBeenCalledTimes(typed ? 0 : 1);
+  expect(api.stop).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/We’ve deleted your chats/)).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t safe', () => {
+  show(talking({ kind: 'refer', about: 'refused' }));
+  expect(screen.getAllByText(REFER.other).length).toBeGreaterThan(0);
+  expect(screen.getByText(/If you’re not safe, or you’re thinking of hurting yourself, please contact:/)).toBeTruthy();
+});
+
 it('excused days: not sent, not shown back, and only the rest goes', async () => {
   show(open);
   say('I’m on my period');
-  expect(screen.getByText(PRIVATE_WORDS)).toBeTruthy();
+  expect(screen.getByText(privateWords(monthName(coachMonth('Africa/Lagos'))))).toBeTruthy();
   expect(api.ask).not.toHaveBeenCalled();
   expect(document.body.textContent).not.toContain('period');
   say('I’m on my period, but I want to read');

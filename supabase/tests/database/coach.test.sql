@@ -214,6 +214,19 @@ select is((select state from public.coach_sessions where id = (select (v ->> 'se
 select pg_temp.as_worker();
 select is(pg_temp.send('1', '0205') #>> '{reply,kind}', 'distress', 'if their phone lost the answer, they still get it');
 
+-- Under 18 ---------------------------------------------------------------------------------------------------------------------
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
+select lives_ok($$ select public.coach_agree('2026-12-28', true) $$, 'B agrees');
+select pg_temp.as_worker();
+insert into kept select 'young', pg_temp.send('2', '0251', null, 'After school I am in class');
+select is(pg_temp.answer((select v from kept where name = 'young'), '0251', '{"kind":"minor"}') ->> 'turns_left', '0', 'the coach heard that they are under 18');
+select pg_temp.as_postgres();
+select is((select count(*)::int from public.coach_sessions where user_id = 'c0ac0000-0000-4000-8000-0000000000e2')
+        + (select count(*)::int from public.coach_consents where user_id = 'c0ac0000-0000-4000-8000-0000000000e2' and stopped_at is null), 0, 'their chats and their agreement go');
+select isnt((select count(*)::int from public.coach_sessions where user_id = 'c0ac0000-0000-4000-8000-0000000000e1'), 0, 'and nobody else''s');
+select pg_temp.as_worker();
+select is(pg_temp.send('2', '0252') ->> 'error', 'not_agreed', 'nothing more can be sent');
+
 -- The size of the group ----------------------------------------------------------------------------------------------------------
 select pg_temp.as_postgres();
 update private.coach_settings set max_members = 1;

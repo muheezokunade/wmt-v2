@@ -11,18 +11,18 @@ Everything is off by default. Three things must be on before anyone sees it: the
 
 ## Open it
 ```sql
-update private.coach_settings set budget_micros = 85000000, budget_period = 'month', max_members = 35;
+-- The agreed monthly limit, in millionths of a dollar. The database refuses more than its own ceiling.
+update private.coach_settings set budget_micros = <the agreed limit>, budget_period = 'month', max_members = 35;
 update private.coach_settings set calls_on = true;
 update public.platform_flags set enabled = true where key = 'coach';
 ```
-`budget_micros` is millionths of a dollar: 85000000 is $85, the most the database accepts.
 
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
 
 ## Try the made-up conversations
-Run **Workers**, target `staging`, only `coach-conversations`. It runs both models on `workers/coach/evals/cases.ts` with staging's key, stops at $5, and keeps what was said as an artifact for 14 days. Do it after any change to the prompt, the checks or the model.
+Run **Workers**, target `staging`, only `coach-conversations`. It runs both models on `workers/coach/evals/cases.ts` with staging's key, then the distress and under-18 cases again with our own word lists off, so the model is tested alone. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
 ## Look at it, without reading anyone's words
 No screen or function shows a chat. These are counts only.

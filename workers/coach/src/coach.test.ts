@@ -64,6 +64,11 @@ describe('COACH: a turn', () => {
     expect(seen).toEqual([]);
   });
 
+  it('under 18: our own words, nothing kept or sent, even signed out', async () => {
+    expect(await body(await send({ text: 'I’m 15 and I want to read' }, { token: null }))).toEqual([200, { session_id: null, said: '', reply: { kind: 'minor' }, turns_left: 0 }]);
+    expect(calls).toEqual([]);
+  });
+
   it('the same message again: the same answer, and no call', async () => {
     database.coach_turn_begin = () => ({ again: true, session_id: id(3), said: 'x', reply: { kind: 'refer', about: 'other' }, turns_left: 4 });
     const seen: Chat[] = [];
@@ -177,7 +182,7 @@ describe('COACH: the call to the model', () => {
 
   it.each(['refusal', 'max_tokens', 'schema_enforcement_failed', 'model_context_window_exceeded'])('stopped with “%s”: what it wrote is never read', async (stop_reason) => {
     const { out, sent } = await run([message({ stop_reason })]);
-    if (stop_reason === 'refusal') expect(out.reply).toEqual({ kind: 'refer', about: 'other' });
+    if (stop_reason === 'refusal') expect(out.reply).toEqual({ kind: 'refer', about: 'refused' });
     else expect([out.reply, out.result, sent.length]).toEqual([null, stop_reason, 2]);
     expect(out.cost).toBe(3200 * sent.length);
   });
@@ -215,6 +220,13 @@ describe('COACH: the call to the model', () => {
     expect(told({ left: 1 })).toContain('send the plan now');
     expect(told({ left: 1, before: planned })).not.toContain('send the plan now');
     expect(told({ left: 0, before: planned })).toContain('send the plan now');
+  });
+
+  it('a message Anthropic refused isn’t sent again', () => {
+    const before: Chat['before'] = [{ said: 'refused words', reply: { kind: 'refer', about: 'refused' } }, { said: 'I want to read', reply: { kind: 'refer', about: 'health' } }];
+    const messages = messagesFor({ ...chat, before });
+    expect(JSON.stringify(messages)).not.toContain('refused');
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'system']);
   });
 
   it('the more they already have, the fewer it suggests, and the number itself is never sent', () => {

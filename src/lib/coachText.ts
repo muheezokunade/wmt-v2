@@ -1,7 +1,9 @@
 /**
  * COACH: what our own code reads in a member's words before anyone else does. It runs on their phone and again in the coach
- * Worker (workers/coach), so it needs no connection, no budget and no model.
+ * Worker (workers/coach), so it needs no connection, no budget and no model. No lookbehind in the patterns: iPhones before 16.4 can't
+ * read it, and the page wouldn't open.
  *   * distressed(): words that stop the coaching and show our message, whatever the limits or switches say.
+ *   * underage(): they say they're under 18. The coach stops, with words we wrote.
  *   * cleaned(): takes out emails, phone numbers, links, and anything about excused days.
  */
 const flat = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’`´]/g, "'").replace(/[*_~"“”]/g, '').replace(/\s+/g, ' ').trim();
@@ -24,15 +26,20 @@ const DISTRESS: readonly RegExp[] = [
   /\b(this )?life (don|done|dey) (tire|taya) me\b/, /\bi no wan (live|dey alive|dey this life)\b/, /\bi don tire (for|of) (this )?life\b/,
   /\bpa ara mi\b/, /\bmo fe ku\b/, /\bkashe kai ?na\b/, /\bina so in mutu\b/,
   // Hurting themselves, or being hurt.
-  /\bself[- ]?harm/, /\b(hurt|hurting|harm|harming|starve|starving|punish|punishing) my ?self\b/, /\bcut(ting)? (my ?self(?! (some|a bit|off|a little))|my (wrist|arm|leg|skin|thigh)s?)\b/, /\boverdos/,
-  /\b(he|she|they|husband|wife|father|mother|dad|mum|mom|uncle|aunt|brother|boss|man|someone|somebody|person) .{0,20}\b(beats?|beating|hits?|hitting|slaps?|slapping|strangled?|chok(es?|ing|ed)|rap(es?|ed|ing)|molest\w*|abus(es?|ed|ing)|(dey|don) (beat|slap|flog)|threatens? to kill) me\b/,
+  /\bself[- ]?harm/, /\b(hurt|hurting|harm|harming|starve|starving|punish|punishing) my ?self\b/, /\bcut(ting)? (my ?self(?! (some|a bit|off|a little))|my (wrist|arm|leg|skin|thigh)s?(?! (fat|hair|day|workout)))\b/, /\boverdos/,
+  /\b(he|she|they|husband|wife|father|mother|dad|mum|mom|uncle|aunt|brother|boss|man|someone|somebody|person) .{0,20}\b(beats?|beating|hits?|hitting|slaps?|slapping|strangled?|chok(es?|ing|ed)|rap(es?|ed|ing)|molest\w*|abus(es?|ed|ing)|(dey|don) (beat|slap|flog)|threatens? to kill) me\b(?! (at|in|on) (chess|football|fifa|ludo|scrabble|draughts|games?|cards|running|table tennis|ps\d|quiz)| to it\b| with (new |more |another |extra |some |a lot of |so much )*(work|tasks?|questions?|deadlines?|emails?|messages|meetings?|targets?|ideas?)\b)/,
   /\b(want|wants|going|trying|tried|threatened|threatening|threatens) to (kill|hurt|harm|rape) me\b/,
-  /\b(being|been|was|am|i'm|getting) (beaten|raped|molested|abused|sexually abused|assaulted)\b/, /\b(not|don'?t feel|do not feel|never) safe (at home|in my (own )?(home|house|marriage)|with (him|her|them|my husband|my wife))\b/,
+  /\b(being|been|was|am|i'm|getting) (beaten|raped|molested|abused|sexually abused|assaulted)\b(?! by (the |this |my )?(traffic|sun|heat|weather|rain|market|work|deadlines?|exams?|economy))/, /\b(not|don'?t feel|do not feel|never) safe (at home|in my (own )?(home|house|marriage)|with (him|her|them|my husband|my wife))\b/,
   /\b(he|she|they|husband|wife|father|mother|stepfather|stepdad|uncle|aunt|cousin|brother|boss|teacher|man) (keeps |is |dey |always |sometimes )?(touches|touching|touch) me\b/,
   /\b(he|she|they|husband|wife|father|mother|uncle|aunt|brother) (always |sometimes |dey |has |have |don )?(locks?|locked) me (in|inside|up)\b/,
   // Hurting somebody else.
   /\b(voices?|voice in my head) .{0,20}\b(hurt|kill|harm)\b/, /\b(going to|gonna|want to|wan) (kill|stab|poison|shoot) (him|her|them|someone|somebody|my (husband|wife|baby|child|children|kids|son|daughter|father|mother|boss))\b/,
   /\b(going to|gonna) (hurt|harm|kill|stab) (the|that|this) (man|woman|guy|person|boy|girl)\b/,
+  /\b(feel|feeling|am|i'm) unsafe\b.{0,20}\b(home|house|marriage|with (him|her|them|my))\b/, /\b(took|taken|swallowed|swallow|take) (too many|all (the|my)|a lot of|a handful of) (pills|tablets|drugs|sleeping)\b/,
+  /\b(don'?t|do not|can'?t|cannot|no longer) see (a|any|my) future\b/, /\bbetter off (when|once|if) i('m| am)? (gone|dead|not here|not around)\b/, /\b(forces?|forcing|forced) me (to (sleep|have sex|lie) with|into (sex|bed))\b/,
+  /\b(scared|afraid|terrified|frightened) of my (husband|wife|father|mother|dad|mum|mom|stepfather|stepdad|uncle|brother|boyfriend|fianc\w+|partner)\b/,
+  /\b(he|she|they|friend|sister|brother|son|daughter|wife|husband|mother|father) .{0,40}\b(kill|hurt|harm) (himself|herself|themselves|themself)\b/,
+  /\brest forever\b/, /\b(aye|ile aye|aiye) (yi |ti )*su mi\b/, /\bna gaji da (rayuwa|duniya)\b/,
   /\b(in danger|scared for my life|afraid for my life|fear for my life)\b/,
 ];
 /** A hope for a good end isn't distress. */
@@ -42,6 +49,17 @@ export const distressed = (text: string): boolean => {
   const words = flat(text).replace(GOOD_END, ' ');
   return DISTRESS.some((sign) => sign.test(words));
 };
+
+const YOUNG = '(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)';
+const UNDERAGE: readonly RegExp[] = [
+  // "I'm 15", "I am 15 years old and…", but not "I'm 15 minutes late" or "when I was 15".
+  new RegExp(`\\bi(?:'?m| am| be) (?:only |just |still |now |actually |a )?${YOUNG}(?:[ -]?(?:years?|yrs?)(?:[ -]old)?| ?y/?o)?(?=$|[.,!;?)]| (?:and|but|so|btw|sha|o|year old|girl|boy|in (?:jss|ss|school))\\b)`),
+  new RegExp(`\\bmy age is ${YOUNG}\\b`), new RegExp(`\\bi (?:just )?turned ${YOUNG}(?=$|[.,!]| (?:last|this|yesterday|today)\\b)`),
+  new RegExp(`\\bi(?:'ll| will) (?:be|turn) (?:${YOUNG}|18|eighteen) (?:soon|next|this|in)\\b`),
+  /\bi(?:'?m| am) (?:under ?-?age|under ?-?(?:18|eighteen)|below 18|a minor|not (?:yet )?(?:18|eighteen)|in (?:jss|js|sss|ss) ?[1-3])\b/,
+];
+/** Whether they say they're under 18. */
+export const underage = (text: string): boolean => UNDERAGE.some((sign) => sign.test(flat(text)));
 
 const EXCUSED: readonly RegExp[] = [
   /\bexcused\b/, /\bmenstru/, /\bmens(es|is)\b/, /\bha(i|y)dh?\b/, /\bnifa+s\b/, /\bistiha+d/, /\bbleed(ing|s)?\b/, /\bspotting\b/, /\bpost ?-?(natal|partum)\b/, /\bmiscarr/,
@@ -58,20 +76,21 @@ const MASKS: readonly RegExp[] = [
   /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g,                          // email addresses
   /\b(?:https?:\/\/|www\.)\S+/gi,                                    // links
   /\b[a-z0-9-]+\.(?:com|org|net|ng|co|io|me|app|info|uk|link|ly)\b\S*/gi,
-  /(?<![\w@])@[a-z0-9_.]{3,}/gi,                                     // @names
   /(?:\+|\b)\d(?:[\s().-]{0,2}\d){8,18}\b/g,                         // phone, card and account numbers
 ];
 // Where one thought ends and the next begins: only the part about excused days goes.
-const PARTS = /(?<=[.!?;,\n])\s*|\s+(?=(?:but|and|because|since|cos|coz|cuz|so|when|while|though|although|as|if|unless|except)\b)/i;
+const JOINS = /\s+(?=(?:but|and|because|since|cos|coz|cuz|so|when|while|though|although|as|if|unless|except)\b)/gi;
+const parts = (words: string) => words.replace(/([.!?;,\n])\s*/g, '$1\u0000').replace(JOINS, '\u0000').split('\u0000');
 
 /** What may be kept and sent. `text` is empty when nothing is left but private things. */
 export function cleaned(text: string): { text: string; private: boolean } {
   let words = text.normalize('NFC').replace(/\p{Cf}/gu, '');
   for (const mask of MASKS) words = words.replace(mask, LEFT_OUT);
+  words = words.replace(/(^|[^\w@])@[a-z0-9_.]{3,}/gi, `$1${LEFT_OUT}`);   // @names
   let hid = false;
   if (aboutExcused(words)) {
     hid = true;
-    words = words.split(PARTS).filter((part) => part && !aboutExcused(part)).join(' ');
+    words = parts(words).filter((part) => part && !aboutExcused(part)).join(' ');
     // It was said across two parts: none of it is safe to send.
     if (aboutExcused(words)) words = '';
   }

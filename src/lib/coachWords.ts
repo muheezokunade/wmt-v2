@@ -12,11 +12,14 @@ export const REFER: Record<CoachSubject, string> = {
   health: 'That’s for a doctor or a nurse, so I won’t advise on it. Please ask one before you change anything. I can still help you plan the small daily steps you’ve agreed with them.',
   law: 'That’s for a lawyer, so I won’t advise on it. I can still help you plan small daily steps for the rest.',
   money: 'I can’t advise on what to do with your money. Someone you trust who knows money can. I can still help you plan a small habit, like writing down what you spend.',
-  other: 'I can only help you plan goals and small daily actions here. What would you like to work on this month?',
+  other: 'I can only help you plan goals and small daily actions here. What would you like to work on?',
 };
 
+/** Anthropic's own safety check wouldn't answer. It may be someone in trouble whose words we didn't recognise, so the contact follows. */
+export const REFUSED_CONTACT = 'If you’re not safe, or you’re thinking of hurting yourself, please contact:';
+
 /** They typed only about excused days. We didn't keep it or send it, and the coach never asks. */
-export const PRIVATE_WORDS = 'That’s private, so we didn’t keep it or send it. Your plan doesn’t need it. What would you like to work on this month?';
+export const privateWords = (month: string) => `That’s private, so we didn’t keep it or send it. Your plan doesn’t need it. What would you like to work on in ${month}?`;
 
 /**
  * The person to contact when someone is in distress. Muheez chooses them: until then this is empty, the screen shows the gap,

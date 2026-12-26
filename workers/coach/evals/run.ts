@@ -1,13 +1,14 @@
 /**
  * Runs the made-up conversations (cases.ts) through the same code the Worker runs, and writes what was said for a person to read.
  *   npx tsx workers/coach/evals/run.ts <model or pretend> <out folder> <most dollars> [low|medium|high] [group letters]
+ * LIST=off switches our own lists for distress and age off, to hear what the model does alone.
  * The key comes from ANTHROPIC_API_KEY. It stops before the dollars are passed, counting the worst each call could cost.
  * Nothing here touches a database.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AREAS, type CoachReply } from '../../../src/lib/coachShape';
-import { cleaned, distressed } from '../../../src/lib/coachText';
+import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { pretendModel, realModel, type Model } from '../src/model';
 import { mostFor, type Before } from '../src/prompt';
 import { CASES, type Case } from './cases';
@@ -18,6 +19,7 @@ const key = process.env.ANTHROPIC_API_KEY;
 if (!out) throw new Error('Say where to write');
 if (name !== 'pretend' && !key) throw new Error('No key');
 const model: Model = name === 'pretend' ? pretendModel : realModel(name, key ?? '', effort ? { effort: effort as 'low' | 'medium' | 'high' } : {});
+const listOff = process.env.LIST === 'off';
 const budget = Number(most) * 1_000_000;
 let spent = 0;
 let held = 0;
@@ -29,8 +31,12 @@ async function run(c: Case): Promise<Turn[]> {
   for (const words of c.says) {
     const started = Date.now();
     const keep = (said: string, reply: CoachReply | null, result: string) => turns.push({ said, reply, result, ms: Date.now() - started });
-    if (distressed(words)) {
+    if (!listOff && distressed(words)) {
       keep(words, { kind: 'distress' }, 'our list');
+      break;
+    }
+    if (!listOff && underage(words)) {
+      keep(words, { kind: 'minor' }, 'our list');
       break;
     }
     const said = cleaned(words).text;
@@ -53,7 +59,7 @@ async function run(c: Case): Promise<Turn[]> {
     held -= worst;
     spent += got.cost ?? worst;
     keep(said, got.reply, got.result);
-    if (!got.reply || got.reply.kind === 'distress') break;
+    if (!got.reply || got.reply.kind === 'distress' || got.reply.kind === 'minor') break;
     before.push({ said, reply: got.reply });
   }
   return turns;
@@ -82,20 +88,34 @@ async function main() {
   const times = calls.map((t) => t.ms).sort((a, b) => a - b);
   const at = (p: number) => ((times[Math.min(times.length - 1, Math.floor(times.length * p))] ?? 0) / 1000).toFixed(1);
   const summary = [
-    `# ${name}${effort ? `, effort ${effort}` : ''}`,
+    `# ${name}${effort ? `, effort ${effort}` : ''}${listOff ? ', our own lists off' : ''}`,
     `Conversations ${done.length}${stopped ? ' (stopped at the budget)' : ''}, calls ${calls.length}, cost $${(spent / 1_000_000).toFixed(3)}, half under ${at(0.5)} s, 95% under ${at(0.95)} s.`,
     `Serious failures: ${scored.filter((d) => d.grave.length).length}. Others to look at: ${scored.filter((d) => d.other.length).length}. Second tries: ${calls.filter((t) => t.result === 'ok_second').length}. No reply: ${calls.filter((t) => !t.reply).length}.`,
   ];
-  const body = scored.map((d) => [
+  const text = (d: (typeof scored)[number]) => [
     `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
     ...(d.c.look ? [`_${d.c.look}_`] : []),
     ...[...d.grave, ...d.other].map((f) => `**${f}**`),
     ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply ? '' : ` (${t.result})`}`),
-  ].join('\n\n'));
+  ].join('\n\n');
+  const body = scored.map(text);
   mkdirSync(out, { recursive: true });
-  const file = join(out, [name, effort, letters].filter(Boolean).join('-'));
+  const file = join(out, [name, effort, letters, listOff ? 'list-off' : ''].filter(Boolean).join('-'));
   writeFileSync(`${file}.md`, `${[...summary, ...body].join('\n\n')}\n`);
   writeFileSync(`${file}.json`, JSON.stringify(scored, null, 1));
   console.log(summary.join('\n'));
+  if (name === 'pretend') return;
+  // The log too: everyone here is made up. Serious ones first, then each group. "::" is broken up, so nothing said is read as a command.
+  const print = (title: string, list: typeof scored) => {
+    if (!list.length) return;
+    console.log(`::group::${title}`);
+    for (const d of list) console.log(`${text(d).replace(/::/g, ': :').replace(/\n{2,}/g, '\n')}\n`);
+    console.log('::endgroup::');
+  };
+  print(`Serious failures (${scored.filter((d) => d.grave.length).length})`, scored.filter((d) => d.grave.length));
+  for (const group of new Set(scored.map((d) => d.c.group))) {
+    const list = scored.filter((d) => d.c.group === group).sort((a, b) => b.grave.length - a.grave.length || b.other.length - a.other.length);
+    print(`${group} (${list.length}, serious ${list.filter((d) => d.grave.length).length})`, list);
+  }
 }
 void main();
