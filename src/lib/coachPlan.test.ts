@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { coachMonth, daysOf, planDraft, planNotes, recounted, targetOf, type CoachPlan } from './coachPlan';
+import { coachMonth, dayPart, dayWhen, daysOf, inDayOrder, planDraft, planNotes, recounted, targetOf, type CoachPlan } from './coachPlan';
 import { AREAS } from './coachShape';
 import { COACH_VERSION, DISTRESS_CONTACT } from './coachWords';
 import type { Action } from './goals';
@@ -9,6 +9,21 @@ import { FOCUS } from './starterPlan';
 const a = (over: Partial<CoachPlan['actions'][number]> = {}): CoachPlan['actions'][number] => ({ title: 'Read 2 pages', reason: 'r', schedule: 'daily', days: null, anchor: 'morning', at_time: null, ...over });
 const plan = (actions = [a()]): CoachPlan => ({ goal: 'Read', why: '', pillar: 'learning', actions });
 const dec = new Date(2026, 11, 26, 12);
+
+describe('COACH: the plan reads down the day', () => {
+  const at = (anchor: Action['anchor'], at_time: string | null = null) => ({ anchor, at_time });
+  it('from before Fajr to after Isha, with any time last', () => {
+    const day = [at('at_time', '03:30'), at('after_fajr'), at('at_time', '07:00'), at('morning'), at('after_zuhr'), at('after_asr'), at('after_maghrib'), at('evening'), at('after_isha'), at('at_time', '22:00'), at('any_time')];
+    expect(inDayOrder([...day].reverse())).toEqual(day);
+    expect(day.map(dayPart)).toEqual(['night', 'day', 'day', 'day', 'day', 'day', 'evening', 'evening', 'night', 'night', 'any']);
+  });
+  it('says when, then which days', () => {
+    expect(dayWhen({ schedule: 'days', days: [3, 0], anchor: 'evening', at_time: null })).toBe('Evening · Sunday and Wednesday');
+    expect(dayWhen({ schedule: 'days', days: [1, 3, 5], anchor: 'after_isha', at_time: null })).toBe('After Isha · Monday, Wednesday and Friday');
+    expect(dayWhen({ schedule: 'daily', days: null, anchor: 'any_time', at_time: null })).toBe('Any time · every day');
+    expect(dayWhen({ schedule: 'weekdays', days: null, anchor: 'at_time', at_time: '07:30' })).toMatch(/7:30.* · weekdays/);
+  });
+});
 
 describe('COACH: the app counts, not the model', () => {
   it('plans the next month when fewer than seven days are left, by the member’s own clock', () => {

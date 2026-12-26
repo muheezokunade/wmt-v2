@@ -22,6 +22,12 @@ export const secondHalf = [
   ['welcome-6-long', L + 'welcome/6?family&long'],
   ['welcome-6-waiting', L + 'welcome/6?family&state=empty'],
   ['not-found-menu', '/not-a-real-looks-route', [['click', 'button', 'Menu']], 390],
+  // The coach: words on the sky card, and everything after it
+  ...['agree', 'start', 'chat', 'plan', 'refused', 'stuck', 'distress', 'shut', 'closed', 'full', 'last', 'after'].map((s) => ['coach-' + s, '/dev/coach/' + s]),
+  ['coach-goal', '/dev/coach/plan', [['click', 'button', /^Change your goal/]]],
+  ['coach-target', '/dev/coach/plan', [['click', 'button', /Change the target/]]],
+  ['coach-read-all', '/dev/coach/agree', [['click', 'button', 'Read all of it']]],
+  ['coach-saved', '/dev/coach/plan', [['click', 'button', /^Save to/]]],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   // The Qur'an home before 23 Dec and after it: main and this branch both come here.

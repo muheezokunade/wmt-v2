@@ -1,13 +1,14 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, Tag, TextButton } from '../../components/ui';
+import { Button, Sheet, Tag, TextButton } from '../../components/ui';
+import { ChevronIcon, PlusIcon } from '../../components/ui/icons';
 import { CoachApiContext } from '../../lib/coach';
-import { MOST_ACTIONS, planDraft, planNotes, recounted, type CoachPlan, type PlanDraft } from '../../lib/coachPlan';
+import { MOST_ACTIONS, dayWhen, inDayOrder, planDraft, planNotes, recounted, type CoachPlan, type PlanDraft } from '../../lib/coachPlan';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptNewGoal } from '../../lib/goalDrafts';
-import { TARGET_TOP, GoalError, actionWhen, draftProblems, goalChange, monthName, shortDay, wholeNumber, withCommas, withOwnId, type Action, type GoalDraft } from '../../lib/goals';
+import { TARGET_TOP, GoalError, draftProblems, goalChange, monthName, shortDay, wholeNumber, withCommas, withOwnId, type Action, type GoalDraft } from '../../lib/goals';
 import { useProfile } from '../../lib/you';
 import { ActionEditor } from './GoalEditor';
-import { useAboveSaveBar } from './useAboveSaveBar';
+import { Bubble, CoachIcon, Sky, partIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -23,8 +24,8 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
  * COACH: the plan, to change and save. It's an ordinary goal from here on: each action opens in the goal editor's own
  * fields, the target is counted by the app, and it saves with the goal editor's own save. Nothing is saved without the tap.
  */
-export function CoachPlanEditor({ plan, say, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
-  plan: CoachPlan; say: string; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
+export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
+  plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
   already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void;
 }) {
   const api = useContext(CoachApiContext);
@@ -36,8 +37,7 @@ export function CoachPlanEditor({ plan, say, month, userId, spaceId, sessionId, 
   const [open, setOpen] = useState<number | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const form = useRef<HTMLDivElement>(null);
-  const bar = useAboveSaveBar(form);
+  const [sheet, setSheet] = useState<'goal' | 'target' | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
 
@@ -71,68 +71,82 @@ export function CoachPlanEditor({ plan, say, month, userId, spaceId, sessionId, 
     }
   }
 
+  const inMonth = monthName(month);
   return (
-    <>
-      <div ref={form} className={`${g.body} ${g.editorBody}`}>
-        <h2 ref={heading} tabIndex={-1} className={s.lead}>{say}</h2>
-        <p className={s.text}>These are only suggestions. Tap an action to change it.</p>
+    <div className={`${g.body} ${s.stack}`}>
+      <Sky headingRef={heading} title={draft.title.trim() || 'Give your goal a name'} onChange={{ label: 'Change your goal and why it matters', open: () => setSheet('goal') }}>
+        <p className={s.whyLine}>{draft.why?.trim() ? `“${draft.why.trim()}”` : 'Tap to say why it matters to you.'}</p>
+      </Sky>
+      {changed && say && <Bubble><p>{say}</p></Bubble>}
 
-        <label className={g.capsLabel} htmlFor="coach-goal">Your goal</label>
-        <input id="coach-goal" className={g.input} value={draft.title} maxLength={120} onChange={(e) => update({ ...draft, title: e.target.value })} />
-
-        <label className={g.capsLabel} htmlFor="coach-why">Why it matters</label>
-        <p className={g.help}>{plan.why && draft.why === plan.why ? 'In your own words, from this chat. Change it or clear it.' : 'What would reaching this goal mean to you?'}</p>
-        <textarea id="coach-why" className={`${g.input} ${s.why}`} rows={2} maxLength={500} value={draft.why ?? ''} placeholder="You can leave this empty."
-          onChange={(e) => update({ ...draft, why: e.target.value })} />
-
-        <span className={g.capsLabel}>Daily actions</span>
-        <div className={g.actionsCard}>
-          {draft.actions.length === 0 && <div className={g.actionsEmpty}><p>Add at least one action.</p></div>}
+      <h3 className={s.label}>Your day</h3>
+      <div className={s.card}>
+        {draft.actions.length === 0 && <p className={s.note}>Add at least one action.</p>}
+        <ol className={s.steps}>
           {draft.actions.map((action, index) => (open === index ? (
-            <ActionEditor key={index} action={action} focus unit={draft.target_unit.trim()} sister={sister}
-              onChange={(patch: Partial<Action>) => setActions(draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)))}
-              onDone={() => setOpen(null)}
-              onRemove={() => { setActions(draft.actions.filter((_, i) => i !== index)); setOpen(null); }} />
+            <li key={index} className={s.editing}>
+              <ActionEditor action={action} focus unit={draft.target_unit.trim()} sister={sister}
+                onChange={(patch: Partial<Action>) => setActions(draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)))}
+                onDone={() => { setActions(inDayOrder(draft.actions)); setOpen(null); }}
+                onRemove={() => { setActions(draft.actions.filter((_, i) => i !== index)); setOpen(null); }} />
+            </li>
           ) : (
-            <div key={index} className={g.actionRowWrap}>
-              <button type="button" className={`${g.actionRow} ${s.planRow}`} onClick={() => setOpen(index)}>
+            <li key={index} className={s.step}>
+              <span className={s.icon}><CoachIcon name={partIcon(action)} /></span>
+              <button type="button" className={s.stepRow} onClick={() => setOpen(index)}>
                 <span>
-                  <span className={g.actionName}>{action.title || 'New action'}</span>
-                  <span className={g.when}>{actionWhen(action)}</span>
+                  <span className={s.when}>{dayWhen(action)}</span>
+                  <span className={s.stepName}>{action.title || 'New action'}{action.must && <> <Tag kind="must" /></>}</span>
                   {action.reason && <span className={s.reason}>{action.reason}</span>}
                 </span>
-                {action.must ? <Tag kind="must" /> : <span className={s.change}>Change</span>}
+                <ChevronIcon size={18} />
               </button>
-            </div>
+            </li>
           )))}
-        </div>
+        </ol>
         {draft.actions.length < MOST_ACTIONS && (
-          <button type="button" className={g.addAction} onClick={() => {
+          <button type="button" className={s.soft} onClick={() => {
             setOpen(draft.actions.length);
             setActions([...draft.actions, { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 1 }]);
-          }}>Add an action</button>
+          }}><PlusIcon size={22} />Add an action</button>
         )}
-        {notes.map((note) => <p key={note} className={g.planNote}>{note}</p>)}
-
-        <FieldHelp label={<label className={g.capsLabel} htmlFor="coach-target">Target for {monthName(month)}</label>}
-          help="The app counts the days your actions fall on this month. Each one you tick moves you towards it. Your days are judged on your actions, not on this number." />
-        <div className={s.target}>
-          <input id="coach-target" className={g.input} inputMode="numeric" autoComplete="off" maxLength={15} value={draft.target_value ? withCommas(draft.target_value) : ''}
-            onChange={(e) => update({ ...draft, ownTarget: true, target_value: Math.min(TARGET_TOP, wholeNumber(e.target.value)) })} />
-          <input aria-label="What you’re counting" className={g.input} maxLength={40} value={draft.target_unit} onChange={(e) => update({ ...draft, target_unit: e.target.value })} />
-        </div>
-        <p className={g.example}>{draft.ownTarget ? 'Your own target.' : 'The app counted this from the days your actions fall on.'}</p>
-
-        <div className={g.windowCard}><p>It starts on {shortDay(starts)}. None of these is a MUST unless you make it one.</p></div>
-        <div className={s.planFoot}>
-          {canTalk && <TextButton onClick={onTalk}>Ask the coach to change it</TextButton>}
-          <TextButton onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton>
-        </div>
       </div>
-      <div ref={bar} className={g.saveBar} data-save-bar="">
-        {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-        <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${monthName(month)}`}</Button>
+      {notes.map((note) => <p key={note} className={s.note}>{note}</p>)}
+
+      <div className={s.two}>
+        <button type="button" className={s.cell} onClick={() => setSheet('target')}>
+          <strong>{draft.target_value ? withCommas(draft.target_value) : 'No target'}</strong><span>{draft.ownTarget ? `${draft.target_unit.trim()} in ${inMonth}` : `actions to tick in ${inMonth}`}</span><span className={s.hidden}>Change the target</span>
+        </button>
+        <div className={s.cell}><strong>{shortDay(starts).replace(',', '')}</strong><span>the day it starts</span></div>
       </div>
-    </>
+
+      {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+      <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
+      {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
+      <p className={s.note}>Tap anything to change it. None of these is a MUST unless you make it one.</p>
+      <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>
+
+      {sheet === 'goal' && (
+        <Sheet title="Change your goal" closeLabel="Done" closeRow onClose={() => setSheet(null)}><div className={s.look}>
+          <label className={g.capsLabel} htmlFor="coach-goal">Your goal</label>
+          <input id="coach-goal" className={g.input} value={draft.title} maxLength={120} onChange={(e) => update({ ...draft, title: e.target.value })} />
+          <label className={g.capsLabel} htmlFor="coach-why">Why it matters</label>
+          <p className={g.help}>{plan.why && draft.why === plan.why ? 'In your own words, from this chat. Change it or clear it.' : 'What would reaching this goal mean to you?'}</p>
+          <textarea id="coach-why" className={`${g.input} ${s.why}`} rows={3} maxLength={500} value={draft.why ?? ''} placeholder="You can leave this empty."
+            onChange={(e) => update({ ...draft, why: e.target.value })} />
+        </div></Sheet>
+      )}
+      {sheet === 'target' && (
+        <Sheet title="Change the target" closeLabel="Done" closeRow onClose={() => setSheet(null)}><div className={s.look}>
+          <p className={s.text}>The app counts the days your actions fall on this month. Each one you tick moves you towards it. Your days are judged on your actions, not on this number.</p>
+          <div className={s.target}>
+            <input aria-label={`Target for ${inMonth}`} className={g.input} inputMode="numeric" autoComplete="off" maxLength={15} value={draft.target_value ? withCommas(draft.target_value) : ''}
+              onChange={(e) => update({ ...draft, ownTarget: true, target_value: Math.min(TARGET_TOP, wholeNumber(e.target.value)) })} />
+            <input aria-label="What you’re counting" className={g.input} maxLength={40} value={draft.target_unit} onChange={(e) => update({ ...draft, ownTarget: true, target_unit: e.target.value })} />
+          </div>
+          <p className={g.example}>{draft.ownTarget ? 'Your own target.' : 'The app counted this from the days your actions fall on.'}</p>
+        </div></Sheet>
+      )}
+    </div>
   );
 }

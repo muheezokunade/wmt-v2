@@ -43,7 +43,7 @@ function show(state: CoachState, screenOf = <Coach />) {
       <MemoryRouter initialEntries={['/goals/coach']}><Routes><Route path="/goals/coach" element={screenOf} /><Route path="*" element={<p>elsewhere</p>} /></Routes></MemoryRouter>
     </CoachApiContext.Provider></SpaceContext.Provider></AuthContext.Provider></QueryClientProvider>);
 }
-const say = (words: string) => { fireEvent.change(screen.getByRole('textbox'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: /^(Send|Try again)$/ })); };
+const say = (words: string) => { fireEvent.change(screen.getByRole('textbox'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })); };
 
 it('the card is there only when the coach is open and has room', () => {
   for (const [state, there] of [[open, true], [{ ...open, open: false }, false], [{ ...open, agreed: null, full: true }, false]] as const) {
@@ -57,7 +57,12 @@ it('nothing is sent before they say they are 18 and agree', async () => {
   show({ ...open, agreed: null });
   const start = screen.getByRole('button', { name: 'Agree and start' }) as HTMLButtonElement;
   const [adult, yes] = screen.getAllByRole('checkbox');
-  expect(screen.getByText(/talking to an AI, not a person/)).toBeTruthy();
+  expect([adult, yes].map((tick) => (tick as HTMLInputElement).checked)).toEqual([false, false]);
+  expect(screen.getByText('It’s an AI, not a person')).toBeTruthy();
+  // The whole of it is one tap away, before they agree.
+  fireEvent.click(screen.getByRole('button', { name: 'Read all of it' }));
+  expect(within(screen.getByRole('dialog')).getByText('What WMT never adds')).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
   fireEvent.click(yes!);
   expect(start.disabled).toBe(true);
   fireEvent.click(adult!);
@@ -189,6 +194,51 @@ it('a plan: saved only on their tap, through the goal editor’s save, with no M
   await waitFor(() => expect(api.finish).toHaveBeenCalledWith('c1', true));
 });
 
+it('the plan: the goal, why, target and each action open when tapped, in the order of the day', async () => {
+  show(talking({ ...PLAN, plan: { ...PLAN.plan, actions: [...PLAN.plan.actions].reverse() } } as CoachReply, 5));
+  const steps = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+  expect(steps()[0]).toContain('Morning · every day');
+  expect(steps()[1]).toContain('After Isha · every day');
+  fireEvent.click(screen.getByRole('button', { name: 'Change your goal and why it matters' }));
+  fireEvent.change(screen.getByLabelText('Your goal'), { target: { value: 'Read at dawn' } });
+  fireEvent.change(screen.getByLabelText('Why it matters'), { target: { value: 'For calm' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.getByRole('heading', { name: 'Read at dawn' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Change the target/ }));
+  fireEvent.change(screen.getByLabelText(/^Target for/), { target: { value: '40' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+  fireEvent.change(screen.getByDisplayValue('Read 2 pages'), { target: { value: 'Read 3 pages' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+  expect(api.save.mock.calls[0]![1]).toMatchObject({ title: 'Read at dawn', why: 'For calm', target_value: 40, actions: [{ title: 'Read 3 pages' }, { title: 'Phone away' }] });
+});
+
+it('Throw it away is still there, and what the coach says about a change is shown', async () => {
+  const state = talking(PLAN, 5);
+  state.session!.turns.push({ id: 't2', said: 'make it later', reply: { ...PLAN, say: 'I moved it to the evening.' } as CoachReply });
+  show(state);
+  expect(screen.getByText('I moved it to the evening.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Throw it away' }));
+  expect(await screen.findByRole('textbox')).toBeTruthy();
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it('areas and the goals they choose to include are sent, and the box keeps its name', async () => {
+  show(open);
+  fireEvent.click(screen.getByRole('button', { name: 'Study' }));
+  expect(screen.getByRole('button', { name: 'Study' }).getAttribute('aria-pressed')).toBe('true');
+  say('I want to read');
+  expect(screen.getByLabelText(/What do you want, and what are your days like|Your answer/)).toBeTruthy();
+  await waitFor(() => expect(api.ask.mock.calls[0]![0]).toMatchObject({ areas: ['study'] }));
+});
+
+it('distress has no picture behind it', async () => {
+  show(talking({ kind: 'distress' }));
+  expect(document.querySelector('[class*="sky"]')).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
 it('the last answer is used: start again keeps their first message, ready to send', async () => {
   show(talking(ASK, 0));
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -204,7 +254,7 @@ it.each([0, 3])('a plan is never lost when they ask something else after it (%s 
   state.session!.turns.push({ id: 't2', said: 'is music haram?', reply: { kind: 'refer', about: 'religion' } });
   show(state);
   fireEvent.click(screen.getByRole('button', { name: 'See your plan' }));
-  expect((screen.getByLabelText('Your goal') as HTMLInputElement).value).toBe('Read more');
+  expect(screen.getByRole('heading', { name: 'Read more' })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^Save/ })).toBeTruthy();
 });
 

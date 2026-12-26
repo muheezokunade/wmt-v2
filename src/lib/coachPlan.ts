@@ -1,4 +1,4 @@
-import { goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
+import { ANCHORS, clock, goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
 import { MOST_ACTIONS, type CoachPlan } from './coachShape';
 
 export { MOST_ACTIONS, type CoachAction, type CoachPlan, type CoachReply, type CoachSubject } from './coachShape';
@@ -37,11 +37,35 @@ export function daysOf(action: Pick<Action, 'schedule' | 'days'>, month: string,
 export const targetOf = (actions: Action[], month: string, now = new Date()): number =>
   actions.reduce((sum, a) => sum + daysOf(a, month, now) * (a.amount ?? 1), 0);
 
+/** Where in the day an action falls, in minutes: the plan reads from morning to night. Prayer times are rough, only for the order. */
+const AT: Record<Exclude<Action['anchor'], 'at_time'>, number> = { after_fajr: 330, morning: 480, after_zuhr: 790, after_asr: 970, after_maghrib: 1130, evening: 1170, after_isha: 1210, any_time: 1440 };
+const minute = (a: Pick<Action, 'anchor' | 'at_time'>): number => {
+  if (a.anchor !== 'at_time') return AT[a.anchor];
+  const [h = 0, m = 0] = (a.at_time ?? '').split(':').map(Number);
+  return a.at_time ? h * 60 + m : AT.any_time;
+};
+export const inDayOrder = <T extends Pick<Action, 'anchor' | 'at_time'>>(actions: T[]): T[] =>
+  actions.map((a, i) => ({ a, i })).sort((x, y) => minute(x.a) - minute(y.a) || x.i - y.i).map(({ a }) => a);
+export function dayPart(action: Pick<Action, 'anchor' | 'at_time'>): 'day' | 'evening' | 'night' | 'any' {
+  const at = minute(action);
+  if (at === AT.any_time) return 'any';
+  return at < 300 || at >= 1200 ? 'night' : at < 1080 ? 'day' : 'evening';
+}
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** “Evening · Sunday and Wednesday”: when first, as the plan is read down the day. */
+export function dayWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'at_time'>): string {
+  const names = [...(action.days ?? [])].sort((a, b) => a - b).map((d) => DAYS[d]);
+  const days = action.schedule === 'daily' ? 'every day' : action.schedule === 'weekdays' ? 'weekdays' : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'some days';
+  const when = action.anchor === 'at_time' && action.at_time ? clock(action.at_time) : ANCHORS.find((a) => a.id === action.anchor)?.label ?? '';
+  return `${when} · ${days}`;
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The coach's plan as a goal to edit. Nothing in it is a MUST, whatever came. */
 export function planDraft(plan: CoachPlan, month: string, now = new Date()): PlanDraft {
-  const actions: PlanAction[] = plan.actions.slice(0, MOST_ACTIONS).map((a) => ({
+  const actions: PlanAction[] = inDayOrder(plan.actions.slice(0, MOST_ACTIONS)).map((a) => ({
     title: a.title, reason: a.reason, schedule: a.schedule, days: a.schedule === 'days' ? a.days : null,
     anchor: a.anchor, at_time: a.anchor === 'at_time' ? a.at_time : null, must: false, amount: 1,
   }));

@@ -1,7 +1,8 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Chip, ChipGroup, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
+import { Button, ButtonLink, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
@@ -15,6 +16,7 @@ import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
+import { Bubble, CoachIcon, Fact, Sky, areaIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -61,10 +63,10 @@ export function Component() {
     );
   }
   return (
-    <>
+    <div className={s.look}>
       {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved && !young) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
       {body}
-    </>
+    </div>
   );
 }
 
@@ -75,6 +77,7 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
   const [yes, setYes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
+  const [all, setAll] = useState(false);
   async function agree() {
     setBusy(true);
     setBad(false);
@@ -87,22 +90,32 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
     }
   }
   return (
-    <div className={g.body}>
-      <h2 className={s.lead}>Say what you want. The coach helps you turn it into small daily actions.</h2>
-      <p className={s.text}>It asks a few questions about your days, then suggests a few actions. You change what you like. Nothing is saved until you tap Save.</p>
-      <h3 className={g.capsLabel}>Before you start</h3>
-      <WhatIsSent />
-      <label className={s.agree}>
-        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-        <span>I’m 18 or older.</span>
-      </label>
-      <label className={s.agree}>
-        <input type="checkbox" checked={yes} onChange={(e) => setYes(e.target.checked)} />
-        <span>I agree that what I type here, including anything I say about my religion or my health, is sent to Anthropic outside Nigeria.</span>
-      </label>
+    <div className={`${g.body} ${s.stack}`}>
+      <Sky title="Say what you want. Leave with a plan."><p>The coach asks about your days, then suggests small actions. You decide what to keep.</p></Sky>
+      <h3 className={s.label}>Before you start</h3>
+      <div className={s.card}>
+        <ul className={s.shortFacts}>
+          <Fact icon="spark" title="It’s an AI, not a person">It can be wrong. It gives no religious rulings, and no medical, legal or money advice.</Fact>
+          <Fact icon="out" title="What you type goes to Anthropic">Their AI writes the replies, outside Nigeria. They delete it within 30 days, or up to 2 years if their safety checks flag it.</Fact>
+          <Fact icon="lock" title="In WMT, only you see it">Admins can’t open it in the app. We delete each chat after 30 days, or at once when you tap Stop.</Fact>
+          <Fact icon="pen" title="Leave out names and health details">We take out the emails, phone numbers and links we recognise. A name you type is sent.</Fact>
+        </ul>
+        <button type="button" className={s.more} onClick={() => setAll(true)}>Read all of it</button>
+      </div>
+      <div className={s.card}>
+        <label className={s.agree}>
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+          <span>I’m 18 or older.</span>
+        </label>
+        <label className={s.agree}>
+          <input type="checkbox" checked={yes} onChange={(e) => setYes(e.target.checked)} />
+          <span>I agree that what I type here, including anything I say about my religion or my health, is sent to Anthropic outside Nigeria.</span>
+        </label>
+      </div>
       {bad && <p className={g.errors} role="alert">That didn’t save. Check your connection and try again.</p>}
       <Button block disabled={!adult || !yes || busy} progress={busy ? 'busy' : undefined} onClick={() => void agree()}>{busy ? 'Starting…' : 'Agree and start'}</Button>
       <p className={s.under}><Link to={editor} className={g.textLink}>No thanks, I’ll write my own goal</Link></p>
+      {all && <Sheet title="What is sent, and to whom" closeLabel="Close" closeRow onClose={() => setAll(false)}><div className={s.look}><WhatIsSent /></div></Sheet>}
     </div>
   );
 }
@@ -126,6 +139,7 @@ function WhatIsSent() {
   );
 }
 
+const ASK_FIRST = 'What do you want, and what are your days like?';
 const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended'>, string> = {
   network: 'We couldn’t reach the coach. What you typed is still here.',
   server: 'The coach couldn’t answer that. What you typed is still here.',
@@ -163,8 +177,15 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   const plan: CoachPlan | null = planned?.kind === 'plan' ? planned.plan : null;
   const [back, setBack] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const newest = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const count = turns.length;
+  // The box grows with what they type (or with its own question, in large text), up to a third of the screen.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  });
   useEffect(() => {
     if (count || sending || aside) end.current?.scrollIntoView?.({ block: 'end' });
   }, [count, sending, aside]);
@@ -238,7 +259,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
   if (plan && session && (last?.kind === 'plan' ? !talking : back)) {
     return wrap('Your plan', (
-      <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
+      <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
         canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} />
     ));
@@ -253,24 +274,34 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
       <div className={`${g.body} ${s.chat}`}>
         {first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month} />}
         <ol className={s.turns} aria-label="Your chat with the coach">
-          {turns.map((turn, i) => (
+          {turns.map((turn) => (
             <li key={turn.id}>
               <p className={s.said}><span className={s.hidden}>You: </span>{turn.said}</p>
-              <div className={s.reply}>
-                <span className={s.who}>Coach</span>
-                <p ref={i === turns.length - 1 ? newest : undefined}>{replyWords(turn.reply)}</p>
+              <Bubble>
+                <p>{replyWords(turn.reply)}</p>
                 {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <p className={s.unsafe}>{REFUSED_CONTACT} <strong>{contact.who}</strong>, {contact.how}</p>}
-              </div>
+              </Bubble>
             </li>
           ))}
           {sending && (
             <li>
               <p className={s.said}><span className={s.hidden}>You: </span>{sending.text}</p>
-              <div className={s.reply}><span className={s.who}>Coach</span><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></div>
+              <Bubble><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></Bubble>
             </li>
           )}
-          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{aside}</p></div></li>}
+          {aside && <li><Bubble><p>{aside}</p></Bubble></li>}
         </ol>
+        {!over && !sending && (
+          <div className={s.picks}>
+            {quick.length > 0 && (
+              <div role="group" aria-label="Quick answers">
+                {quick.map((choice) => <button key={choice} type="button" className={s.pick} onClick={() => void send(choice)}>{choice}</button>)}
+              </div>
+            )}
+            {plan && !talking && <button type="button" className={s.pick} onClick={() => setBack(true)}>See your plan</button>}
+            {last?.kind === 'stuck' && !failed && <Link to={editor} className={s.pick}>Write the goal myself</Link>}
+          </div>
+        )}
         <div ref={end} className={s.end} />
       </div>
       <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
@@ -287,21 +318,15 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
             {failed && (
               <div className={s.failed} role="alert">
                 <p>{FAILED[failed as keyof typeof FAILED] ?? FAILED.server}</p>
-                <Link to={editor} className={g.inlineLink}>Write the goal myself</Link>
+                <TextButton disabled={!text.trim()} onClick={() => void send(text)}>Try again</TextButton>
+                <Link to={editor} className={g.textLink}>Write the goal myself</Link>
               </div>
             )}
-            {plan && !talking && !sending && <p className={s.toPlan}><TextButton onClick={() => setBack(true)}>See your plan</TextButton></p>}
-            {last?.kind === 'stuck' && !sending && !failed && <p className={s.toPlan}><Link to={editor} className={g.textLink}>Write the goal myself</Link></p>}
-            {quick.length > 0 && (
-              <div className={s.quick} role="group" aria-label="Quick answers">
-                {quick.map((choice) => <button key={choice} type="button" className={s.quickOne} onClick={() => void send(choice)}>{choice}</button>)}
-              </div>
-            )}
-            <label className={first ? s.ask : s.hidden} htmlFor="coach-words">{first ? 'What do you want, and what are your days like?' : 'Your answer'}</label>
+            <label className={s.hidden} htmlFor="coach-words">{first ? ASK_FIRST : 'Your answer'}</label>
             <div className={s.box}>
-              <textarea id="coach-words" className={g.input} rows={first ? 3 : 2} maxLength={LONGEST} value={sending ? '' : text} disabled={Boolean(sending)}
-                placeholder={first ? 'e.g. I want to read more. I work 8 to 6 and I’m tired at night.' : 'Type your answer'} onChange={(e) => type(e.target.value)} />
-              <Button type="submit" disabled={!text.trim() || Boolean(sending)}>{failed ? 'Try again' : 'Send'}</Button>
+              <textarea ref={box} id="coach-words" rows={first ? 2 : 1} maxLength={LONGEST} value={sending ? '' : text} disabled={Boolean(sending)}
+                placeholder={first ? ASK_FIRST : quick.length > 0 ? 'Or type your answer' : 'Type your answer'} onChange={(e) => type(e.target.value)} />
+              <button type="submit" className={s.send} aria-label="Send" disabled={!text.trim() || Boolean(sending)}><CoachIcon name="send" /></button>
             </div>
             {session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
@@ -324,18 +349,25 @@ const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth()
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
   areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string;
 }) {
+  const [telling, setTelling] = useState(false);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   return (
     <>
       <h2 className={s.lead}>What would you like to work on in {monthName(month)}?</h2>
-      <ChipGroup label="Areas">
-        {FOCUS.map((f) => <Chip key={f.id} selected={areas.includes(f.id)} onClick={() => onAreas(flip(areas, f.id))}>{f.label}</Chip>)}
-      </ChipGroup>
+      <div className={s.areas} role="group" aria-label="Areas">
+        {FOCUS.map((f) => <button key={f.id} type="button" className={s.area} aria-pressed={areas.includes(f.id)} onClick={() => onAreas(flip(areas, f.id))}><CoachIcon name={areaIcon(f.id)} />{f.label}</button>)}
+      </div>
       {goals.length > 0 && (
-        <>
-          <h3 className={g.capsLabel}>Tell the coach about these goals?</h3>
-          <p className={g.help}>Only the titles you tick are sent. It helps the coach not to repeat them.</p>
-          <div className={g.actionsCard}>
+        <button type="button" className={s.row} onClick={() => setTelling(true)}>
+          <span className={s.icon}><CoachIcon name="goal" /></span>
+          <span><strong>Goals I already have</strong><span>{included.length ? `The coach will be told about ${included.length}.` : 'Optional. Tell the coach, so it won’t repeat them.'}</span></span>
+          <ChevronIcon size={18} />
+        </button>
+      )}
+      {telling && (
+        <Sheet title="Goals I already have" closeLabel="Done" closeRow onClose={() => setTelling(false)}><div className={s.look}>
+          <p className={s.text}>Only the titles you tick are sent. It helps the coach not to repeat them.</p>
+          <div className={s.titles}>
             {goals.map((goal) => (
               <label key={goal.id} className={s.include}>
                 <input type="checkbox" checked={included.includes(goal.id)} onChange={() => onIncluded(flip(included, goal.id))} />
@@ -343,7 +375,7 @@ function Start({ areas, onAreas, goals, included, onIncluded, month }: {
               </label>
             ))}
           </div>
-        </>
+        </div></Sheet>
       )}
     </>
   );
@@ -365,70 +397,67 @@ function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => v
     }
   }
   return (
-    <Sheet title="About the coach" closeLabel="Close" onClose={onClose}>
+    <Sheet title="About the coach" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
       {bad && <p className={g.errors} role="alert">That didn’t go through, so nothing was deleted. Check your connection and try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
       <WhatIsSent />
-    </Sheet>
+    </div></Sheet>
   );
+}
+
+/** An ending: the title and first words on the sky, then the ways on. */
+function End({ title, lead, quiet = false, children }: { title: string; lead: ReactNode; quiet?: boolean; children: ReactNode }) {
+  return <div className={`${g.body} ${s.stack}`} role={quiet ? undefined : 'status'}><Sky title={title}><p>{lead}</p></Sky>{children}</div>;
 }
 
 /** Any way the coach can't go on: always with the ordinary goal editor one tap away. */
-function Ended({ title, editor, children }: { title: string; editor: string; children: ReactNode }) {
-  return (
-    <div className={`${g.body} ${s.ended}`}>
-      <h2 className={s.lead}>{title}</h2>
-      <p className={s.text}>{children}</p>
-      <ButtonLink to={editor} block>Write my own goal</ButtonLink>
-      <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
-    </div>
-  );
-}
+const Ended = ({ title, editor, children }: { title: string; editor: string; children: ReactNode }) => (
+  <End title={title} lead={children} quiet>
+    <ButtonLink to={editor} block>Write my own goal</ButtonLink>
+    <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
+  </End>
+);
 
-function Stopped({ editor }: { editor: string }) {
-  return (
-    <div className={`${g.body} ${s.ended}`} role="status">
-      <h2 className={s.lead}>You’ve stopped the coach</h2>
-      <p className={s.text}>We’ve deleted your chats, and nothing more is sent. Copies in our encrypted backups go within 30 days. Goals you saved are still yours.</p>
-      <p className={s.text}>Anthropic deletes its copy within 30 days too, unless its safety checks flagged it. If you come back, we’ll ask you to agree again.</p>
-      <ButtonLink to={editor} block>Write my own goal</ButtonLink>
-      <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
-    </div>
-  );
-}
+const Stopped = ({ editor }: { editor: string }) => (
+  <End title="You’ve stopped the coach" lead="We’ve deleted your chats, and nothing more is sent.">
+    <ul className={`${s.card} ${s.shortFacts}`}>
+      <Fact icon="lock" title="In WMT">Copies in our encrypted backups go within 30 days. Goals you saved are still yours.</Fact>
+      <Fact icon="out" title="At Anthropic">Anthropic deletes its copy within 30 days too, unless its safety checks flagged it.</Fact>
+      <Fact icon="spark" title="If you come back">We’ll ask you to agree again.</Fact>
+    </ul>
+    <ButtonLink to={editor} block>Write my own goal</ButtonLink>
+    <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
+  </End>
+);
 
 /** Written by us. They told the coach they're under 18. `shut`: for the second time, so it stays closed until somebody checks. */
-function Young({ deleted, shut }: { deleted: boolean; shut: boolean }) {
-  return (
-    <div className={`${g.body} ${s.ended}`} role="status">
-      <h2 className={s.lead}>The coach is for adults</h2>
-      <p className={s.text}>You said you’re under 18, so the coach stops here and nothing more is sent. {deleted
-        ? 'We’ve deleted your chats with it, and kept only that you told us, and when.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
-      <p className={s.text}>A parent, or an adult you trust, can help you plan. {shut
+const Young = ({ deleted, shut }: { deleted: boolean; shut: boolean }) => (
+  <End title="The coach is for adults" lead="You said you’re under 18, so the coach stops here and nothing more is sent.">
+    <div className={`${s.card} ${s.plain}`}>
+      <p>{deleted ? 'We’ve deleted your chats with it, and kept only that you told us, and when.' : 'We couldn’t delete your chats just now. Go to You › Settings and tap Stop and delete my chats.'}</p>
+      <p>A parent, or an adult you trust, can help you plan. {shut
         ? 'You’ve told us this twice, so the coach stays closed for you. If we got your age wrong, tell us in You › Settings › Report a problem.'
         : 'If we got your age wrong, you can open the coach and agree again.'}</p>
-      <ButtonLink to="/goals" block>Back to Goals</ButtonLink>
     </div>
-  );
-}
+    <ButtonLink to="/goals" block>Back to Goals</ButtonLink>
+  </End>
+);
 
 function Saved({ month, again, onAgain }: { month: string; again: boolean; onAgain: () => void }) {
   const { starts } = goalChange(new Date(), month, undefined);
   return (
-    <div className={`${g.body} ${s.ended}`} role="status">
-      <h2 className={s.lead}>Saved to {monthName(month)}, in shaa Allaah</h2>
-      <p className={s.text}>It starts on {shortDay(starts)}. You’ll tick these actions on Today, like any other.</p>
+    <End title={`Saved to ${monthName(month)}, in shaa Allaah`} lead={`It starts on ${shortDay(starts)}. You’ll tick these actions on Today, like any other.`}>
       <ButtonLink to="/goals" block>See my goals</ButtonLink>
       {again && <p className={s.under}><TextButton onClick={onAgain}>Plan another goal</TextButton></p>}
-    </div>
+    </End>
   );
 }
 
-/** Written by us, never the model. The person to contact is Muheez's choice: until then the gap shows, and the coach stays off. */
+/** Written by us, never the model: plain and calm, with no picture. The person to contact is Muheez's choice: until then the gap shows, and the coach stays off. */
 function Distress({ onDone }: { onDone: () => void }) {
   return (
-    <div className={`${g.body} ${s.ended}`} role="alert">
+    <div className={`${g.body} ${s.stack}`} role="alert">
       <h2 className={s.lead}>Let’s leave the plan for now</h2>
       <p className={s.text}>What you wrote sounds very heavy, and you matter more than any goal. This coach is only an AI, so it isn’t the right help for this. Please talk to a person today.</p>
       <div className={s.contact}>
