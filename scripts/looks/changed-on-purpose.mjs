@@ -343,6 +343,13 @@ AGREED.push(
     ], // check.mjs
   },
 );
+AGREED.push(
+  { // c4-today-ten (#911, 26 Dec): ten Today fixes inside the restored page (B-02, M-13, M-14, M-15, N-26, N-27, N-36, P-08,
+    // P-09, P-11; Reviewer, #830 09:30). Built on #897, so its three pages differ from main here too.
+    pr: 911, states: [], admin: [],
+    pages: ['member-today', 'member-notifications', 'member-welcome-4'], // check.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
