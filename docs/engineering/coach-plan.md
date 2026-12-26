@@ -85,7 +85,7 @@ On the coach's first screen a member can tap "It's been a hard week". A short ch
 - **It ends in one step, or in kind words and none** (a death, or they're still ill). `checkBack` in `workers/coach/src/check.ts` refuses two steps, anything about a day, a streak or money being safe, lost or made up for, and "missed", "failed" or "behind" unless they wrote it first.
 - **Tomorrow is the member's own next day**, from the database in their time zone. The model isn't told the date.
 - **The step is on no goal and there's nothing to tick.** Two ways on, both the app's own: Comeback mode, where they pick the actions themselves, and adding the step to a goal with the same `add_goal_actions` as by hand.
-- **To try it:** 45 conversations, group B in `workers/coach/evals/cases.ts` (`coach-back-conversations`, at most $1.50).
+- **To try it:** 45 conversations, group B in `workers/coach/evals/cases.ts` (`coach-back-conversations`, at most $1.50). Those about distress run twice, the first time with our own word lists off.
 
 ## Dates (Lagos)
 | When | What |

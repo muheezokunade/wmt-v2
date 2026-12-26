@@ -80,7 +80,7 @@ export function BackStep({ step, day, say, canTalk, onTalk, onAdd, onDone, repor
       <h3 className={s.label}>If it would help</h3>
       <div className={s.ways}>
         <Link to="/you/grace/comeback" className={s.row}><Row icon="goal" title="Put up to three actions first">Comeback mode, for three days. Everything else still counts as normal.</Row></Link>
-        {onAdd && <button type="button" className={s.row} onClick={onAdd}><Row icon="pen" title="Add this step to a goal">It becomes one more action to tick.</Row></button>}
+        {onAdd && <button type="button" className={s.row} onClick={onAdd}><Row icon="pen" title="Add this step to a goal">It becomes an action for every day.</Row></button>}
       </div>
       {report}
     </div>
