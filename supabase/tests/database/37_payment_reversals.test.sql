@@ -34,8 +34,8 @@ select is(public.apply_payment_reversal('p8-u1-march', 'refund', 500000, 9001), 
 select results_eq($$ select p.status::text, r.status, r.amount_kobo from public.payments p join public.refunds r on r.payment_id = p.id where p.reference = 'p8-u1-march' $$,
   $$ values ('reversed', 'processed', 500000::bigint) $$, 'the payment is reversed, with its refund');
 select results_eq($$ select status::text, current_period_end, grace_ends_at from public.subscriptions where id = 'f8000000-0000-4000-8000-0000000000f1' $$,
-  $$ values ('past_due', '2027-03-10 10:00+00'::timestamptz, '2027-03-15 10:00+00'::timestamptz) $$,
-  'the month is taken back: past due now, with the usual 5 days'' grace to pay again');
+  $$ values ('past_due', '2027-03-10 10:00+00'::timestamptz, '2027-03-15 22:00+00'::timestamptz) $$,
+  'the month is taken back: past due now, until 11pm on the 5th day (FEE-DEADLINE), to pay again');
 select is(public.apply_payment_reversal('p8-u1-march', 'refund', 500000, 9001), 'already', 'the same refund twice changes nothing');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.reference = 'p8-u1-march'), 1, 'one refund row');
 

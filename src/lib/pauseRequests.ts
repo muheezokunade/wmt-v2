@@ -185,7 +185,7 @@ export function feeMoveLine(sub: Subscription | null | undefined, days: number):
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
-  return trial ? ` Your free trial ends on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
+  return trial ? ` Your free days end on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
 }
 
 /** What a pause of all her actions does to her fee once an admin approves it: the other way round (private.pause_moves_fee). */
@@ -195,7 +195,7 @@ export function feePausedLine(sub: Subscription | null | undefined, days: number
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];
-  return trial ? `Your free trial would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
+  return trial ? `Your free days would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
 }
 
 /** The days a pause or a leave day can start on, from one date to another, as "Wed 23 Dec". */

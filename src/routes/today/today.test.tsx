@@ -751,11 +751,11 @@ describe('A missed renewal (PAY-04)', () => {
   it('during the grace: a Renew card, and ticking still works', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z' },
       plan, card: null, payments: [],
     });
     // PAY-BETA-3: no saved card (moved from the old app, or pays by transfer): nothing was charged, so it's due.
-    expect(await screen.findByText('Your membership is due. Pay ₦5,000 by Mon 15 Mar to keep ticking.')).toBeTruthy();
+    expect(await screen.findByText('Your membership is due. Pay ₦5,000 by 11pm on Monday 15 March to keep ticking.')).toBeTruthy();
     expect(screen.queryByText(/didn't go through/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
@@ -764,10 +764,10 @@ describe('A missed renewal (PAY-04)', () => {
   it('REFUND-TOLD: after a full refund, says that, even with the card still saved', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z', refunded_kobo: 500000 },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z', refunded_kobo: 500000 },
       plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
     });
-    expect(await screen.findByText('Your ₦5,000 was refunded. To keep ticking, pay by Mon 15 Mar.')).toBeTruthy();
+    expect(await screen.findByText('Your ₦5,000 was refunded. To keep ticking, pay by 11pm on Monday 15 March.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.queryByText(/didn't go through|is due/)).toBeNull();
   });
@@ -775,10 +775,10 @@ describe('A missed renewal (PAY-04)', () => {
   it('during the grace, with a saved card that was refused: the payment didn\'t go through', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z' },
       plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
     });
-    expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
+    expect(await screen.findByText("Your membership payment didn't go through. Renew by 11pm on Monday 15 March to keep ticking.")).toBeTruthy();
   });
 
   it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
@@ -806,7 +806,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('from day 8, asked to pay, with the end date and the fee', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
+    expect(await screen.findByText('Your free days end Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
   });
@@ -815,7 +815,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-16T22:00:00Z'), plan, card: null, payments: [] });
     expect(await screen.findByRole('checkbox', { name: /Read 2 pages/ })).toBeTruthy();
-    expect(screen.queryByText(/Your free trial ends/)).toBeNull();
+    expect(screen.queryByText(/Your free days end/)).toBeNull();
   });
 
   it('MT-05: a Space that was free gets a price: told from the start of the notice, not only its last days', async () => {
@@ -831,7 +831,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
       subscription: { id: 's1', status: 'past_due', trial_ends_at: '2027-03-09T22:00:00Z', current_period_end: null, next_charge_at: null, grace_ends_at: '2027-03-14T22:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText('Your free trial has ended. Pay ₦5,000 by Sun 14 Mar to keep ticking.')).toBeTruthy();
+    expect(await screen.findByText('Your free days have ended. Pay ₦5,000 by 11pm on Sunday 14 March to keep ticking.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 });

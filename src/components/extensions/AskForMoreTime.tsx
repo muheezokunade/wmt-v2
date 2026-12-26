@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp } from '../ui';
 import { extensionMessage, myExtensionKey, requestExtension, useMyExtension, type ExtensionKind } from '../../lib/extensions';
+import { deadlineWords } from '../../lib/deadlineWords';
 import s from './AskForMoreTime.module.css';
 
 const day = (at: string, timeZone: string) =>
@@ -61,8 +62,8 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided, in
   const note = r?.note ? ` “${r.note}”` : '';
   const status = !r || r.status === 'closed' ? null
     : r.status === 'pending' ? 'You asked for more time. The owner will answer before the deadline.'
-    : r.status === 'approved' ? `More time given: ${before ? 'now due' : 'it was due'} ${day(r.new_due_at!, timeZone)}.${note}`
-    : r.status === 'declined' ? `Your request for more time was declined. ${before ? 'Still due' : 'It was due'} ${day(r.deadline, timeZone)}.${note}`
+    : r.status === 'approved' ? `More time given: ${before ? 'now due' : 'it was due'} ${kind === 'renewal' ? `by ${deadlineWords(r.new_due_at!, timeZone)}` : day(r.new_due_at!, timeZone)}.${note}`
+    : r.status === 'declined' ? `Your request for more time was declined. ${before ? 'Still due' : 'It was due'} ${kind === 'renewal' ? `by ${deadlineWords(r.deadline, timeZone)}` : day(r.deadline, timeZone)}.${note}`
     : 'No answer came before the deadline, so it stood.';
   // Not before we know whether she's asked already. If that can't load, she can still ask: the server checks.
   const canAsk = before && !latest.isPending && r?.status !== 'pending';
