@@ -8,7 +8,7 @@ import { SAMPLE_CARDS, SAMPLE_PERSON, askedForCards } from './shareCardSamples';
 import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
-import { sharePreviewAyat } from './quranSharePreviewText';
+import { sharePreviewAyat, sharePreviewSource } from './quranSharePreviewText';
 import { Memorise } from '../quran/Memorise';
 import { MushafReader } from '../quran/Reader';
 import { practicePortion } from '../../lib/quranMemorise';
@@ -101,7 +101,7 @@ export function Component() {
     };
     return <>
       <SubHeader title="Share card preview" backTo="/dev/quran" />
-      <p>Arabic for the long-ayah samples is from <a href="https://tanzil.net/">Tanzil</a>. Translations are sample labels.</p>
+      <p>Arabic for the long-ayah samples is from <a href={sharePreviewSource.url}>{sharePreviewSource.name}</a>, copied by script. Translations are sample labels.</p>
       {showShare && <AyahSheet ayah={ayah} arabic={arabic} language="en" load={loadShare}
         saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
     </>;
@@ -136,7 +136,7 @@ export function Component() {
             savedAyahs={[{ ayah_key: "1:2", page: 1 }]} />
           : <CircleChecks circle={circle} details={details} user="0" save={save} readerTo="/dev/quran/read" />}
       </div>
-      <BottomNav />
+      <BottomNav at="/grow" />
     </div>
   );
 
@@ -158,7 +158,7 @@ export function Component() {
             details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>
       </div>}
-      <BottomNav />
+      <BottomNav at="/grow" />
     </div>
   );
 }
