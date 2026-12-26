@@ -30,7 +30,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingFrom, waitingLine } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -105,9 +105,7 @@ export function Component() {
   const owed: { months: number; amount_kobo: number } | null =
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   // What the words name is what's paid next: the plan being chosen, else theirs.
-  const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
-  // NEWCOMERS (Reviewer, #830 25 Dec): before their 10 days start, "10 days" is the big words, not the price.
-  const tenDays = !exempt && waitingFrom(m?.subscription) && m?.plan?.trial_days ? m.plan.trial_days : null;
+  const { word, line, big } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, saying first when access ends.
@@ -306,13 +304,14 @@ export function Component() {
             label={exempt ? 'NO FEE FOR YOU' : free ? 'NO FEE' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
             value={exempt ? <span className={s.heroWords}>You don’t pay for {group}.</span>
               : free ? <span className={s.heroWords}>{group} is free.</span>
-              : tenDays ? String(tenDays)
+              // FEE-WORDS: the days, not the money, before and during the 10 days; the fee is in the line, once.
+              : big ? big.value
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
-            unit={exempt ? undefined : tenDays ? ' days' : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
+            unit={exempt ? undefined : big ? big.unit || undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
             line={exempt ? (staff ? 'Owners and admins of a group have no membership fee.' : 'The owner has made your membership free. You do everything every member does.')
               : free ? 'There’s nothing to pay in this group.'
-              : !tenDays && plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
+              : !big && plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
             sky
           >
@@ -333,7 +332,7 @@ export function Component() {
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
             {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
             <div className={own.terms} aria-live="polite">
-              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}
+              {firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}
             </div>
             <div className={`${s.actions} ${s.payChoice}`}>
               {unsure && <p className={own.unsure} role="status">{notice}</p>}
@@ -345,7 +344,7 @@ export function Component() {
           </section>
         )}
         {!choosing && canPay && (sub?.status === 'trialing' || m?.freeUntil) && owed && (
-          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil).map((words) => <p key={words}>{words}</p>)}</div>
+          <div className={own.terms}>{firstPaymentTerms(owed, sub ?? null, undefined, m?.freeUntil, m?.plan?.trial_days).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && !unsure && (
@@ -453,7 +452,7 @@ export function Component() {
                     <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
                     {onTrial(quote)
-                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free trial"}</span></span></li>
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : `You're in your ${m?.plan?.trial_days ? `${m.plan.trial_days} days` : 'free days'}`}</span></span></li>
                       : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
                   </ul>
                   <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>

@@ -34,7 +34,7 @@ select private.run_job('wmt-trial-payments');
 select is((select ok from private.job_runs where job = 'wmt-trial-payments' order by id desc limit 1), true,
   'F-07 trial payments: a trial whose account was removed doesn''t make the job fail');
 select is((select count(*)::int from public.notifications
-            where user_id = 'f0700000-0000-4000-8000-0000000000e1' and title like 'Your free trial ends%'), 1,
+            where user_id = 'f0700000-0000-4000-8000-0000000000e1' and title like 'Your 10 days end%'), 1,
   'F-07 trial payments: the member on trial still gets the reminder');
 select is((select status::text from public.subscriptions where id = 'f0700000-0000-4000-8000-0000000000c2'), 'past_due',
   'F-07 trial payments: the trial with no account still ends, like any other trial');

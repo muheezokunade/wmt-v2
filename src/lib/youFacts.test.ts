@@ -12,7 +12,10 @@ describe('the facts on You (YOU-LOOK)', () => {
     expect(fact({ current_period_end: '2027-01-13T23:30:00Z' }).fact).toBe('Paid to 13 Jan');
     expect(fact({ current_period_end: '2026-12-22T15:00:00Z' }).fact).toBe('Paid to 22 Dec'); // ends later today: never a day that has passed
     expect(fact({ current_period_end: '2026-12-20T09:00:00Z', next_charge_at: '2026-12-28T09:00:00Z' })).toMatchObject({ fact: 'Payment due 28 Dec', due: true });
-    expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free trial to 31 Dec');
+    expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Your free days, to 31 Dec');
+    // FEE-WORDS: the group's number of days; FIRST-DAY: not started yet, the day they start.
+    expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-22T12:00:00Z'), 10).fact).toBe('Your 10 days, to 31 Dec');
+    expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2026-12-31T23:00:00Z', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-28T12:00:00Z'), 10).fact).toBe('Your 10 days start 1 Jan');
     expect(fact({ status: 'trialing', under_notice: true, trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free to 31 Dec');
     // NEWCOMERS: a practice tick before 1 January: when the 10 days start; from that day, as before.
     expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', NOW, 10).fact).toBe('Your 10 days start 1 Jan');
