@@ -14,7 +14,13 @@ function placeLost(): boolean {
 export function Failure({ children, className, id, as = 'p' }: { children: ReactNode; className?: string | undefined; id?: string; as?: 'p' | 'div' }) {
   const ref = useRef<HTMLParagraphElement & HTMLDivElement>(null);
   const words = typeof children === 'string' ? children : null;
-  useEffect(() => { if (placeLost()) ref.current?.focus({ preventScroll: false }); }, [words]);
+  useEffect(() => {
+    if (!placeLost() || !ref.current) return;
+    // Brought into view only if it's off the screen, and the same way in every browser: Safari's own scroll on focus moves
+    // a message that's already in view (Safari engine, "cancelling: couldn't cancel", #918).
+    ref.current.focus({ preventScroll: true });
+    ref.current.scrollIntoView?.({ block: 'nearest' });
+  }, [words]);
   const Tag = as;
   return <Tag ref={ref} id={id} className={className} role="alert" tabIndex={-1} style={{ outline: 'none' }}>{children}</Tag>;
 }

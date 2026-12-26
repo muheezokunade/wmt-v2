@@ -3,7 +3,7 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Failure } from './Failure';
 
 function Form({ fail }: { fail: () => string }) {
@@ -56,4 +56,15 @@ it('where the screen already put the keyboard on purpose (a refused Save, on the
   rerender(<><input aria-label="Title" /><Failure as="div"><ul><li>Give it a title.</li></ul></Failure></>);
   expect(screen.getByRole('alert').tagName).toBe('DIV');
   expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' }));
+});
+
+it('is brought into view only as far as needed, not by the browser’s own scroll on focus', async () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  const scroll = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  render(<Failure>Not sent.</Failure>);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  focus.mockRestore();
 });
