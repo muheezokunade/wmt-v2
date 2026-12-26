@@ -80,13 +80,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('link', { name: /^How-to videos/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Watch: managing members/ })).toHaveCount(0);
 
-    // A contextual link: the missed-day card opens "Missed a day".
+    // NOTES-ON-WHATSAPP: the missed-day card has no film while notes go on WhatsApp (the film shows recording in the app).
     await page.goto('/dev/today?overdue&at=12:00');
-    await page.getByRole('button', { name: /^Watch how \(43s\)$/ }).first().click();
-    await expectPlayer(page, 'Missed a day', '04-missed-a-day');
-    await page.waitForTimeout(450); // TODAY-BACK: Close comes up where "Watch how" was, and a quicker second tap there is ignored (lib/secondTap.ts)
-    await page.getByRole('dialog', { name: 'Missed a day' }).getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Send voice note' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Watch how \(43s\)$/ })).toHaveCount(0);
     expect(seen.pageErrors).toEqual([]);
   });
 }

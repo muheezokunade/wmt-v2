@@ -79,12 +79,12 @@ const attach = async (page, count) => {
 
 export const areas = {
   voice: [
-    ['recording', L + 'missed/buddy', { ...note, steps: (page) => record(page, 70) }],
-    ['recorded, ready to send', L + 'missed/buddy', { ...note, steps: (page) => recorded(page, 130) }],
-    ['playing it back', L + 'missed/buddy', { ...note, steps: async (page) => { await recorded(page, 130); await press(page, 'Play your note'); await expect(button(page, 'Pause')).toBeVisible(); } }],
-    ['uploading', L + 'missed/buddy', { ...note, api: { '/v1/files': 'hang' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await expect(button(page, 'Sending…')).toBeVisible(); } }],
-    ['upload failed', L + 'missed/buddy', { ...note, api: { '/v1/files': 'offline' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await alertSays(page, 'Your recording is still here'); } }],
-    ['microphone blocked', L + 'missed/buddy', { steps: async (page) => {
+    ['recording', L + 'missed/buddy?nowhatsapp', { ...note, steps: (page) => record(page, 70) }],
+    ['recorded, ready to send', L + 'missed/buddy?nowhatsapp', { ...note, steps: (page) => recorded(page, 130) }],
+    ['playing it back', L + 'missed/buddy?nowhatsapp', { ...note, steps: async (page) => { await recorded(page, 130); await press(page, 'Play your note'); await expect(button(page, 'Pause')).toBeVisible(); } }],
+    ['uploading', L + 'missed/buddy?nowhatsapp', { ...note, api: { '/v1/files': 'hang' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await expect(button(page, 'Sending…')).toBeVisible(); } }],
+    ['upload failed', L + 'missed/buddy?nowhatsapp', { ...note, api: { '/v1/files': 'offline' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await alertSays(page, 'Your recording is still here'); } }],
+    ['microphone blocked', L + 'missed/buddy?nowhatsapp', { steps: async (page) => {
       await page.evaluate(() => { MediaDevices.prototype.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
       await press(page, 'Start recording'); await alertSays(page, 'WMT needs your microphone');
     } }],

@@ -41,7 +41,7 @@ for (const [name, storage] of Object.entries(STORAGE)) {
     if (storage) await page.addInitScript(storage);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto('/dev/looks/missed/note');
+    await page.goto('/dev/looks/missed/note?nowhatsapp'); // NOTES-ON-WHATSAPP: where the recorder still shows
     await tapRecord(page);
     expect(errors).toEqual([]);
   });
