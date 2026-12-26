@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as membership from '../../lib/membership';
@@ -52,7 +52,8 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.fetchMembership).mockResolvedValue(WAITING);
     open(WAITING);
     expect(await screen.findByText(/^You started a payment (today|yesterday) at .* don’t pay again/)).toBeTruthy();
-    expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open');
+    // The line shows first and Paystack is asked just after, in the effect (Reviewer, #830 26 Dec: main went red once here).
+    await waitFor(() => expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open'));
     // They may not have sent it, so Pay stays, but the line is read first and Pay is the lighter button.
     const pay = screen.getByRole('button', { name: 'Pay ₦5,000' });
     const line = screen.getByText(/^You started a payment/);
