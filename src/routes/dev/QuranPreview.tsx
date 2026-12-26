@@ -18,6 +18,7 @@ import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress
 import s from '../quran/Quran.module.css';
 import { previewFacingPage } from './quranFacingPreview';
 import { FocusOnHome } from './FocusNightPreview';
+import { PlanOnHome } from './QuranPlanPreview';
 import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
 const details: CircleDetails = {
@@ -151,7 +152,7 @@ export function Component() {
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
           week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))}
-          focus={focusOnHome ? <FocusOnHome friday={focusOnHome === 'friday'} /> : undefined} />
+          focus={focusOnHome === 'plan' || focusOnHome === 'no-plan' ? <PlanOnHome running={focusOnHome === 'plan'} /> : focusOnHome ? <FocusOnHome friday={focusOnHome === 'friday'} /> : undefined} />
         <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
         <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
           <CircleWorkspace circle={circle}
