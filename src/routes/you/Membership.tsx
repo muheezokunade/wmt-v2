@@ -55,7 +55,7 @@ const FAILURE: Record<string, string> = {
   not_signed_in: 'Your sign-in has expired. Sign in again, then pay.',
   not_allowed: "You're not an active member of this group, so there's nothing to pay here.",
   already_paid: "You're already paid up for more than a week. Nothing to pay now.",
-  exempt: "Owners and admins of a group don't pay a membership fee.",
+  exempt: "You don't pay a membership fee here, so there's nothing to pay.",
   paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
   checkout_open: 'Your payment is already opening. Finish it in the Paystack window, or try again in two minutes. Nothing extra was charged.',
   renewal_pending: "Your card renewal is being charged right now, so there's nothing to pay here. Check back in a few minutes.",
@@ -87,8 +87,9 @@ export function Component() {
   const m = membership.data;
   const group = groupWord(space);
   const refetch = membership.refetch;
-  // Dec-46: owners and admins never get a trial or a membership fee.
-  const exempt = space.role === 'owner' || space.role === 'admin';
+  // Dec-46: owners and admins never get a trial or a membership fee. NO-FEE: nor does a member the owner has made free.
+  const staff = space.role === 'owner' || space.role === 'admin';
+  const exempt = staff || Boolean(m?.noFee);
   // A group that charges nothing has no plan: say so, instead of a price that never comes.
   const free = !exempt && Boolean(m) && !m!.plan && !m!.subscription;
   // PLANS-01: switched off (long_plans), this page is exactly as it was.
@@ -286,7 +287,7 @@ export function Component() {
   const unsure = Boolean(notice) && canPay && Boolean(m?.plan && owed) && ['idle', 'closed', 'slow'].includes(phase);
 
   // Never "Not paid yet", "No card" or "No payments" when we couldn't read them.
-  if (!exempt && notLoaded(membership)) {
+  if (!staff && notLoaded(membership)) {
     return (
       <>
         <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
@@ -309,7 +310,7 @@ export function Component() {
               : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
             unit={exempt ? undefined : tenDays ? ' days' : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
               : m?.plan ? ' a month' : undefined}
-            line={exempt ? 'Owners and admins of a group have no membership fee.'
+            line={exempt ? (staff ? 'Owners and admins of a group have no membership fee.' : 'The owner has made your membership free. You do everything every member does.')
               : free ? 'There’s nothing to pay in this group.'
               : !tenDays && plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
@@ -381,7 +382,8 @@ export function Component() {
             onDecided={() => void membership.refetch()} />
         )}
 
-        {!(free && !m?.card) && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
+        {/* NO-FEE: nothing to pay, so no card to add (a saved one is never charged again). */}
+        {!(free && !m?.card) && !m?.noFee && <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
           {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
@@ -406,7 +408,8 @@ export function Component() {
           </>}
         </section>}
 
-        {!(free && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
+        {/* NO-FEE: someone made free with no receipts has nothing to list; with receipts, they stay. */}
+        {!((free || m?.noFee) && !m?.payments.length) && <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>

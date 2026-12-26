@@ -47,6 +47,10 @@ describe('NO-EXIT-CHARGE: what an admin sees agrees with the member’s own page
     expect(m({}, Date.parse('2027-01-02T10:00:00Z')).long).toBe('Free trial · 9 days left');
     expect(m({ free_from: null }).long).toBe('Free trial · 19 days left');
   });
+  it('NO-FEE: a member the owner made free reads "No fee" in Members, whatever her old subscription says', () => {
+    const m = membershipLabel({ subscription_status: 'ended', current_period_end: null, trial_ends_at: null, fee_free: true } as unknown as AdminMember, NOW);
+    expect(m).toEqual({ short: 'NO FEE', long: 'No fee' });
+  });
 });
 
 it('allows only the owner to mark a membership paid', async () => {
