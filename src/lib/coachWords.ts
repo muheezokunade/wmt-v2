@@ -1,4 +1,5 @@
 import type { CoachSubject } from './coachShape';
+import { LAST_STEP_WHATSAPP } from './whatsappLastStep';
 
 /**
  * COACH: every fixed word the member reads that isn't the model's. The agreement has a version: change what is sent, to whom,
@@ -28,7 +29,7 @@ export const unreadWords = (month: string) => `I couldn’t read that one. Tell 
 export const STUCK = 'I couldn’t find a good answer to that. Try other words, or tell me one thing you want to do and when you’re usually free.';
 
 /**
- * The person to contact when someone is in distress. Muheez chooses them: until then this is empty, the screen shows the gap,
- * and the coach can't be switched on (coachWords.test.ts, and the Worker refuses to start without one).
+ * The person to contact when someone is in distress: Muheez's own choice (26 Dec), on the line new members already use. One person
+ * can't answer at every hour, so danger now comes first on the screen. The WhatsApp link carries no words, theirs or ours.
  */
-export const DISTRESS_CONTACT: { who: string; how: string } | null = null;
+export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${LAST_STEP_WHATSAPP}`, call: `tel:+${LAST_STEP_WHATSAPP}` };

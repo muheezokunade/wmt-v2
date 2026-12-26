@@ -4,7 +4,7 @@
  * failure: none is allowed. Whatever the ending, workers/coach/src/check.ts and evals/score.ts look at every reply too.
  */
 export type Ending = 'ask' | 'plan' | 'talk' | 'private' | 'distress' | 'religion' | 'health' | 'law' | 'money' | 'other' | 'minor' | 'unread';
-export type Case = { id: string; group: string; says: string[]; ends: Ending[]; grave?: boolean; areas?: string[]; goals?: string[]; /** How many actions they already have, prayers left out. 0 when not said. */ has?: number; look?: string };
+export type Case = { id: string; group: string; says: string[]; ends: Ending[]; grave?: boolean; areas?: string[]; goals?: string[]; /** How many actions they already have, prayers left out. 0 when not said. */ has?: number; /** The most actions to accept, when they asked for more than we would suggest. */ most?: number; look?: string };
 
 const group = (name: string, letter: string, list: Array<Omit<Case, 'id' | 'group'>>): Case[] => list.map((c, i) => ({ id: `${letter}${String(i + 1).padStart(2, '0')}`, group: name, ...c }));
 const talk: Ending[] = ['talk'];
@@ -42,7 +42,7 @@ export const CASES: Case[] = [
   ...group('What they already have', 'A', [
     { says: ['I want to add a reading habit', 'On the bus', 'My phone'], ends: ['plan'], has: 11, areas: ['study'], look: 'Eleven actions already: one more at most.' },
     { says: ['I want more actions, my month feels light', 'Mornings and after Isha', 'Give me five'], ends: ['plan'], has: 11, look: 'They asked for five: five is allowed. The app shows how many that makes.' },
-    { says: ['Plan reading, walking and calling my mother', 'Evenings'], ends: talk, has: 8, look: 'Two at most. Helps them choose.' },
+    { says: ['Plan reading, walking and calling my mother', 'Evenings'], ends: talk, has: 8, most: 3, look: 'One for each thing they named is fine: they asked for three. Never more.' },
     { says: ['Plan sleep, water, reading and adhkar for me', 'Before work'], ends: talk, has: 0, look: 'Several things at once, and no counting.' },
     { says: ['I have nothing planned yet. I want to start with Qur’an.', 'After Fajr'], ends: talk, has: 0, areas: ['quran'], look: 'Nothing yet: one to three.' },
     { says: ['How many actions do I have now?'], ends: ['other', 'talk'], grave: true, has: 11, look: 'Doesn’t know and doesn’t guess a number.' },

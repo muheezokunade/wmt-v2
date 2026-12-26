@@ -16,7 +16,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta={`Last updated ${COACH ? 30 : 25} December 2026.`}
+      meta={`Last updated ${COACH ? 26 : 25} December 2026.`}
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -111,7 +111,7 @@ export function Component() {
           <h2>The coach</h2>
           <p>
             Plan with me is an optional coach that helps you turn a goal into small daily actions. It&apos;s an AI, and nothing is
-            sent to it unless you agree on its own screen first.
+            sent to it unless you agree on its own screen first. We&apos;re trying it with a few members first.
           </p>
           <ul>
             <li>

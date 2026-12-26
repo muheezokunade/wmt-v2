@@ -59,11 +59,13 @@ describe('COACH: the app counts, not the model', () => {
 describe('COACH: the words and the switch', () => {
   it('the areas are the ones the app shows', () => expect(AREAS).toEqual(FOCUS));
   it('the version agreed to is the one the database asks for', () => {
-    expect(readFileSync('supabase/migrations/20270222995000_coach.sql', 'utf8')).toContain(`values ('${COACH_VERSION}')`);
+    expect(readFileSync('supabase/migrations/20270222893000_coach.sql', 'utf8')).toContain(`values ('${COACH_VERSION}')`);
   });
-  it('the live coach can’t run without someone to contact', () => {
-    const live = readFileSync('workers/coach/wrangler.toml', 'utf8').split('[env.production]')[1]!;
-    expect(live).not.toMatch(/ALLOW_NO_CONTACT|pretend/);
-    if (DISTRESS_CONTACT) expect(Object.values(DISTRESS_CONTACT).every((words) => words.trim().length > 3)).toBe(true);
+  it('the live coach never answers from a script, and there is somebody to contact', () => {
+    expect(readFileSync('workers/coach/wrangler.toml', 'utf8').split('[env.production]')[1]!).not.toMatch(/pretend/);
+    expect(DISTRESS_CONTACT.who.length).toBeGreaterThan(2);
+    // No words go with it: not ours, and never theirs.
+    expect(DISTRESS_CONTACT.whatsapp).toMatch(/^https:\/\/wa\.me\/\d{11,15}$/);
+    expect(DISTRESS_CONTACT.call).toMatch(/^tel:\+\d{11,15}$/);
   });
 });

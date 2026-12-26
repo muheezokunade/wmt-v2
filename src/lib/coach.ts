@@ -89,7 +89,12 @@ export const coachKey = (userId: string) => ['coach', userId] as const;
 /** Asked only on Goals, New goal, Plan the month and Settings: never on Today. A failure reads as closed. */
 export function useCoach(userId: string | null) {
   const api = useContext(CoachApiContext);
-  return useQuery({ queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state() });
+  // A build without the coach's address never offers it, whatever the database says. Settings can still stop and delete.
+  const built = api !== live || Boolean(coachUrl);
+  return useQuery({
+    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
+    select: (state) => (built ? state : { ...state, open: false }),
+  });
 }
 
 // What they've typed and not sent, kept like a goal draft: on this phone, their own, gone when they sign out.

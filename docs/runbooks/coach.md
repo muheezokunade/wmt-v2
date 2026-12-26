@@ -1,15 +1,24 @@
 # Running the coach ("Plan with me")
 
-Everything is off by default. Three things must be on before anyone sees it: the Worker's address in the build, the flag, and the switch for calls. Muheez says when. How it works: `docs/engineering/coach-plan.md`.
+Everything is off by default. Four things must be in place before anyone sees it: the Worker's address in the build, the flag, the switch for calls, and the person on the list. Muheez says when. How it works: `docs/engineering/coach-plan.md`.
 
 ## Before it can open in production
-1. Muheez has chosen the person to contact in distress, and it's in `DISTRESS_CONTACT` (`src/lib/coachWords.ts`). Without it the production Worker answers "closed", and its deploy fails.
+1. The person to contact in distress is right: `DISTRESS_CONTACT` in `src/lib/coachWords.ts` (Muheez, on the number in `whatsappLastStep.ts`).
 2. `ANTHROPIC_API_KEY` is saved in the GitHub environment `production`. It has its own monthly limit at Anthropic too.
 3. The database update is live.
-4. Run **Workers**, target `production`, only `coach`. It ends with the Worker's address and a health check: `service_key`, `model`, `version` and `contact` are all true.
+4. Run **Workers**, target `production`, only `coach`. It ends with the Worker's address and a health check: `service_key`, `model` and `version` are all true.
 5. Add `coach` to the repository variable `LIVE_WORKERS` and deploy main. From then the Privacy page has the coach's words, so do it on the night the coach opens and not before.
 
-## Open it
+## Open it to the owner alone (26 Dec)
+Run **go-live**, step `oneoff`, `coach-open-owner.sql`. It puts the Space's owner on the list, and turns on the calls and the flag. The budget stays the testing one. `coach-close.sql` closes it for everyone.
+
+## Open it to more people
+Nobody sees it unless they're on `private.coach_people`. Names and ids stay out of the repo: use a private script. Taking somebody off stops it for them at once, and they can still stop and delete in You › Settings.
+```sql
+insert into private.coach_people (user_id) values ('<their id>') on conflict do nothing;
+delete from private.coach_people where user_id = '<their id>';
+```
+When it goes live, with the monthly limit:
 ```sql
 -- The agreed monthly limit, in millionths of a dollar. The database refuses more than its own ceiling.
 update private.coach_settings set budget_micros = <the agreed limit>, budget_period = 'month', max_members = 35;
@@ -24,8 +33,11 @@ update public.platform_flags set enabled = true where key = 'coach';
 ## Try the made-up conversations
 Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
+## Walk it from start to end on staging
+Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's database and Worker on staging. The pictures are in the run's artifact, and the made-up members are deleted at the end.
+
 ## Its database on staging, before the pull request merges
-The coach's update has a high number. If staging recorded it, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, on staging only.
+If staging recorded the coach's update before the merge, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, and puts every member there on the list, on staging only. Somebody who joins later has to be added.
 
 **The Reviewer runs the same with `undo` on staging before the pull request merges.** It takes away everything `apply` made, chats included, and nothing else. The real update then goes through Migrations, with everything off. Both refuse production, and `undo` refuses once the real update is there.
 - `undo` says how many calls were counted and what they cost, because the real update starts counting from nothing. Take that off `budget_micros` on staging, so testing keeps to its limit.

@@ -2,6 +2,7 @@
 -- budget. The coach Worker (workers/coach) is the only thing that calls the model, and it asks here first, every time.
 --   * Off until the platform flag `coach` is on AND private.coach_settings.calls_on is true. calls_on is the switch that
 --     stops every call at once.
+--   * Only the people in private.coach_people. Empty means nobody, whatever the flag says.
 --   * Adults who agreed only. Stopping deletes their chats at once and keeps the version and the two dates.
 --   * Before a call, the most it could cost is set aside. After it, the real cost replaces that. When we can't tell what a
 --     call cost, what was set aside stays counted.
@@ -21,6 +22,13 @@ create table private.coach_settings (
   budget_period    text not null default 'ever' check (budget_period in ('ever', 'month'))
 );
 insert into private.coach_settings (consent_version) values ('2026-12-28');
+
+-- Who it's open to while we try it. Only the owner's own database access changes it (scripts/oneoff, docs/runbooks/coach.md):
+-- the app, its admins and the Worker can't read or write it.
+create table private.coach_people (
+  user_id   uuid primary key references public.profiles (id) on delete cascade,
+  added_at  timestamptz not null default now()
+);
 
 insert into private.rate_limit_rules (name, max_hits, period_seconds, note) values
   ('coach_minute', 6, 60, 'COACH: messages to the coach, per member per minute'),
@@ -86,7 +94,8 @@ create index coach_calls_started on private.coach_calls (started_at);
 
 alter table private.coach_settings enable row level security;
 alter table private.coach_calls enable row level security;
-revoke all on private.coach_settings, private.coach_calls from public, anon, authenticated;
+alter table private.coach_people enable row level security;
+revoke all on private.coach_settings, private.coach_calls, private.coach_people from public, anon, authenticated, service_role;
 
 alter table public.coach_consents enable row level security;
 alter table public.coach_sessions enable row level security;
@@ -105,7 +114,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.memberships m
+  select exists (select 1 from private.coach_people p where p.user_id = p_user)
+     and exists (select 1 from public.memberships m
                   where m.user_id = p_user and m.status = 'active' and public.feature_enabled('coach', m.space_id))
 $$;
 
@@ -240,7 +250,8 @@ begin
     raise exception 'bad_request' using errcode = '22023';
   end if;
   if not exists (select 1 from public.memberships m where m.space_id = p_space and m.user_id = p_user and m.status = 'active')
-     or not public.feature_enabled('coach', p_space) then
+     or not public.feature_enabled('coach', p_space)
+     or not exists (select 1 from private.coach_people p where p.user_id = p_user) then
     return jsonb_build_object('error', 'closed');
   end if;
 

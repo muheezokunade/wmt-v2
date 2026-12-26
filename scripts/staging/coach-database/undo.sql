@@ -46,6 +46,7 @@ drop function public.my_coach(), public.coach_agree(text, boolean), public.coach
   public.coach_turn_end(uuid, uuid, jsonb, bigint, text, integer, integer, integer, integer),
   public.coach_ready(), private.coach_open_for(uuid), private.coach_full(), private.coach_shut(uuid), private.coach_nightly();
 drop table public.coach_turns, public.coach_sessions, public.coach_consents, private.coach_calls, private.coach_settings;
+drop table if exists private.coach_people;   -- the first copy on staging (26 Dec, 16:40) didn't have it
 delete from private.rate_limit_rules where name in ('coach_minute', 'coach_day');
 
 -- The flag, and its name in the two lists of allowed flags. The names added since stay.

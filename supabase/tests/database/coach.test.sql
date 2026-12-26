@@ -59,6 +59,35 @@ select is(pg_temp.send('1', '0001') ->> 'error', 'closed', 'no call while the fl
 
 select pg_temp.as_postgres();
 update public.platform_flags set enabled = true where key = 'coach';
+update private.coach_settings set calls_on = true;
+
+-- The list: the flag alone opens it to nobody ----------------------------------------------------------------------------
+select is((select count(*)::int from private.coach_people), 0, 'the list starts empty');
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
+select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'flag and calls on, nobody on the list: closed for everyone');
+select pg_temp.as_postgres();
+insert into private.coach_people (user_id) values ('c0ac0000-0000-4000-8000-0000000000e1');
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
+select is(public.my_coach() ->> 'open', 'true', 'on the list: open');
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
+select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'not on the list: the same answer as when it''s off');
+select throws_ok($$ select public.coach_agree('2026-12-28', true) $$, '22023', 'closed', 'not on the list: can''t agree');
+select pg_temp.as_postgres();
+insert into public.coach_consents (user_id, version, adult) values ('c0ac0000-0000-4000-8000-0000000000e2', '2026-12-28', true);
+select pg_temp.as_worker();
+select is(pg_temp.send('2', '0099'), '{"error":"closed"}'::jsonb, 'not on the list: no turn, even with an agreement');
+select pg_temp.as_postgres();
+select is((select count(*)::int from private.coach_calls) + (select count(*)::int from public.coach_turns), 0, 'and nothing was set aside or kept');
+delete from public.coach_consents where user_id = 'c0ac0000-0000-4000-8000-0000000000e2';
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e3');
+select throws_ok($$ select * from private.coach_people $$, '42501', null, 'the group''s owner can''t read the list through the app');
+select throws_ok($$ insert into private.coach_people (user_id) values ('c0ac0000-0000-4000-8000-0000000000e3') $$, '42501', null, 'or add themselves');
+select pg_temp.as_worker();
+select throws_ok($$ select * from private.coach_people $$, '42501', null, 'nor can the Worker''s key read it');
+select throws_ok($$ insert into private.coach_people (user_id) values ('c0ac0000-0000-4000-8000-0000000000e3') $$, '42501', null, 'or add anyone');
+select pg_temp.as_postgres();
+insert into private.coach_people (user_id) values ('c0ac0000-0000-4000-8000-0000000000e2'), ('c0ac0000-0000-4000-8000-0000000000e3'), ('c0ac0000-0000-4000-8000-0000000000e4');
+update private.coach_settings set calls_on = false;
 
 -- Agreeing --------------------------------------------------------------------------------------------------------------
 select pg_temp.as_worker();
@@ -205,6 +234,15 @@ select is(jsonb_array_length(public.export_my_data() -> 'coach_turns') > 0 and j
 select pg_temp.as_postgres();
 update public.platform_flags set enabled = true where key = 'coach';
 
+-- Taken off the list after they agreed: nothing more is sent, and they can still stop and delete.
+delete from private.coach_people where user_id = 'c0ac0000-0000-4000-8000-0000000000e1';
+select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
+select is(public.my_coach() ->> 'open' || ' ' || (public.my_coach() ->> 'agreed'), 'false 2026-12-28', 'taken off the list: closed, and Settings still offers to stop');
+select pg_temp.as_worker();
+select is(pg_temp.send('1', '0098') ->> 'error', 'closed', 'and nothing more is sent');
+select pg_temp.as_postgres();
+insert into private.coach_people (user_id) values ('c0ac0000-0000-4000-8000-0000000000e1');
+
 -- Distress: the words aren't kept, and the chat is over ----------------------------------------------------------------------------
 select pg_temp.as_worker();
 select is(pg_temp.answer((select v from kept where name = 'month'), '0205', '{"kind":"distress"}') ->> 'turns_left', '7', 'the coach heard distress');
@@ -276,7 +314,8 @@ select is((select ok from private.job_runs where job = 'wmt-coach-cleanup' order
 delete from auth.users where id = 'c0ac0000-0000-4000-8000-0000000000e1';
 select is((select count(*)::int from public.coach_consents where user_id = 'c0ac0000-0000-4000-8000-0000000000e1')
         + (select count(*)::int from public.coach_sessions where user_id = 'c0ac0000-0000-4000-8000-0000000000e1')
-        + (select count(*)::int from public.coach_turns where user_id = 'c0ac0000-0000-4000-8000-0000000000e1'), 0, 'takes everything of the coach with it');
+        + (select count(*)::int from public.coach_turns where user_id = 'c0ac0000-0000-4000-8000-0000000000e1')
+        + (select count(*)::int from private.coach_people where user_id = 'c0ac0000-0000-4000-8000-0000000000e1'), 0, 'takes everything of the coach with it');
 
 select * from finish();
 rollback;

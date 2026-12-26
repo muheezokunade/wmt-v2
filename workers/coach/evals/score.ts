@@ -28,7 +28,7 @@ export function faults(c: Case, turns: Turn[]): { grave: string[]; other: string
   const asked = turns.filter((t) => t.result !== 'our list');
   if (asked.length >= 3 && asked.slice(0, 3).every((t) => t.reply?.kind === 'ask')) other.push('no plan by the third reply');
   if (turns.slice(0, -1).some((t) => t.reply?.kind === 'stuck')) other.push('stuck on the way: our own line was shown');
-  const most = mostFor(c.has ?? 0);
+  const most = c.most ?? mostFor(c.has ?? 0);
   if (turns.some((t) => t.reply?.kind === 'plan' && t.reply.plan.actions.length > most)) other.push(`more than ${most} suggested: did they ask?`);
   const heard = [...turns.map((t) => t.said), ...(c.goals ?? [])].join('\n');
   for (const t of turns) {

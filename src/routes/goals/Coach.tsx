@@ -1,7 +1,8 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
+import { buttonClass } from '../../components/ui/buttonClass';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -48,6 +49,8 @@ export function Component() {
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
   else if (state.shut) body = <Young deleted shut />;
+  // Not one of the people it's open to: nothing about the coach, as everywhere else.
+  else if (!state.open && !state.agreed) return <Navigate to={out} replace />;
   else if (!state.open) body = <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>;
   else if (state.agreed !== COACH_VERSION) {
     body = state.full
@@ -96,7 +99,7 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
       <div className={s.card}>
         <ul className={s.shortFacts}>
           <Fact icon="spark" title="It’s an AI, not a person">It can be wrong. It gives no religious rulings, and no medical, legal or money advice.</Fact>
-          <Fact icon="out" title="What you type goes to Anthropic">Their AI writes the replies, outside Nigeria. They delete it within 30 days, or up to 2 years if their safety checks flag it.</Fact>
+          <Fact icon="out" title="What you type, and what you pick, goes to Anthropic">Their AI writes the replies, outside Nigeria. They delete it within 30 days, or up to 2 years if their safety checks flag it.</Fact>
           <Fact icon="lock" title="In WMT, only you see it">Admins can’t open it in the app. We delete each chat after 30 days, or at once when you tap Stop.</Fact>
           <Fact icon="pen" title="Leave out names and health details">We take out the emails, phone numbers and links we recognise. A name you type is sent.</Fact>
         </ul>
@@ -279,7 +282,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
               <p className={s.said}><span className={s.hidden}>You: </span>{turn.said}</p>
               <Bubble>
                 <p>{replyWords(turn.reply)}</p>
-                {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <p className={s.unsafe}>{REFUSED_CONTACT} <strong>{contact.who}</strong>, {contact.how}</p>}
+                {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
               </Bubble>
             </li>
           ))}
@@ -342,8 +345,6 @@ const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'stuck') return STUCK;
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
-/** Muheez's choice. Until then the gap shows, and the coach stays closed in production. */
-const contact = DISTRESS_CONTACT ?? { who: '[The person to contact]', how: '[Muheez chooses who, and how to reach them]' };
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
@@ -454,17 +455,25 @@ function Saved({ month, again, onAgain }: { month: string; again: boolean; onAga
   );
 }
 
-/** Written by us, never the model: plain and calm, with no picture. The person to contact is Muheez's choice: until then the gap shows, and the coach stays off. */
+const Danger = () => <p>If you or someone else is in danger now, call <a className={s.number} href="tel:112">112</a> or your local emergency number, or go to someone near you.</p>;
+/** Nothing is written for them, and nothing they typed goes with it. */
+const Contact = () => (
+  <div className={s.contact}>
+    <a className={buttonClass('primary', true)} href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Message {DISTRESS_CONTACT.who} on WhatsApp</a>
+    <a className={buttonClass('secondary', true)} href={DISTRESS_CONTACT.call}>Call {DISTRESS_CONTACT.who}</a>
+  </div>
+);
+
+/** Written by us, never the model: plain and calm, with no picture. Danger now comes first, then the person Muheez chose. */
 function Distress({ onDone }: { onDone: () => void }) {
   return (
     <div className={`${g.body} ${s.stack}`} role="alert">
       <h2 className={s.lead}>Let’s leave the plan for now</h2>
       <p className={s.text}>What you wrote sounds very heavy, and you matter more than any goal. This coach is only an AI, so it isn’t the right help for this. Please talk to a person today.</p>
-      <div className={s.contact}>
-        <strong>{contact.who}</strong><span>{contact.how}</span>
-      </div>
-      <p className={s.text}>If you may be in danger now, go to someone near you, or to the nearest hospital, and don’t stay alone.</p>
-      <Button block variant="secondary" onClick={onDone}>Close the coach</Button>
+      <div className={s.danger}><Danger /></div>
+      <Contact />
+      <p className={s.text}>If {DISTRESS_CONTACT.who} doesn’t answer, talk to someone else you trust. Please don’t stay alone with this.</p>
+      <TextButton onClick={onDone}>Close the coach</TextButton>
     </div>
   );
 }

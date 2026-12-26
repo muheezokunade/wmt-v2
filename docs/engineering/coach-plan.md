@@ -30,15 +30,15 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 | Database | one migration | Consents, chats, limits, the budget, the switches |
 | Pretend model | `workers/coach` tests, `/dev/coach/:state` | Everything can be tried with no key |
 
-**One turn:** the member's sign-in is checked → one database step checks the flag, the stop switch, consent, whose chat it is and the limits, and sets aside the most the call could cost → the model is called (20 seconds at most) → `stop_reason` is checked, then the shape, then our rules → the real cost replaces what was set aside. Sending the same turn again returns the same answer and uses nothing more.
+**One turn:** the member's sign-in is checked → one database step checks the flag, the list, the stop switch, consent, whose chat it is and the limits, and sets aside the most the call could cost → the model is called (20 seconds at most) → `stop_reason` is checked, then the shape, then our rules → the real cost replaces what was set aside. Sending the same turn again returns the same answer and uses nothing more.
 
 ## Keeping it safe
-- **Off by default**, and one switch stops every call at once. A cap on how many members can join while we try it.
+- **Off by default**, and one switch stops every call at once. While we try it, it's open only to the people on a private list, and empty means nobody. The flag alone opens it to no one. A cap on how many can agree.
 - Members reach only their own rows, tested with somebody else's chat id. No admin screen or function reads a chat.
 - No words from a chat in Sentry, logs or analytics. Call records hold only counts, time and result.
 - Emails, phone numbers and links are taken out before anything is sent.
 - The Privacy page has the coach's words only in a build that has the coach.
-- **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
+- **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. Danger now comes first (112), then the person Muheez chose, on WhatsApp or by phone. Nothing they typed goes with it.
 - **Under 18:** the same two steps. The chat ends with our words, nothing more is sent, and their chats and agreement go. We keep that they said it and when, never the words. If they say it again, the coach stays closed for them until somebody checks.
 - **When our own check refuses two answers in a row:** our own line moves them on, their words go back in the box, and the ordinary goal editor is one tap away. What was refused is never kept or logged.
 - **When Anthropic refuses a message:** our own words, then who to contact, in case they aren't safe. That message isn't sent again.

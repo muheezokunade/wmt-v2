@@ -23,8 +23,6 @@ SENTRY_ENVIRONMENT = "staging"
 SENTRY_TEST_ROUTE = "true"
 # "pretend" answers from a script and costs nothing. It becomes a real model once the test key is saved.
 COACH_MODEL = "pretend"
-# Staging only: the person to contact in distress isn't chosen yet.
-ALLOW_NO_CONTACT = "true"
 
 [env.production]
 name = "wmt-coach-production"

@@ -9,6 +9,7 @@ import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
+import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
 import { CoachOffer } from '../../components/CoachOffer';
 import { CoachStop } from '../you/CoachStop';
 import { Component as Coach } from './Coach';
@@ -106,8 +107,13 @@ it.each<[CoachFailure, string]>([['today', 'That’s all for today'], ['resting'
 it('distress is answered on the phone, with nothing sent', async () => {
   show(talking(ASK));
   say('honestly I want to die');
-  await screen.findByRole('heading', { name: /./, level: 2 });
+  await screen.findByRole('heading', { name: 'Let’s leave the plan for now' });
   expect(api.ask).not.toHaveBeenCalled();
+  // Danger now comes before the person, and nothing they typed, or anything we wrote, goes with either link.
+  const links = screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+  expect(links).toEqual([['112', 'tel:112'], ['Message Muheez on WhatsApp', `https://wa.me/${LAST_STEP_WHATSAPP}`], ['Call Muheez', `tel:+${LAST_STEP_WHATSAPP}`]]);
+  expect(document.body.textContent).toContain('If you or someone else is in danger now, call 112 or your local emergency number, or go to someone near you.');
+  expect(document.body.textContent).not.toContain('want to die');
   expect(screen.queryByRole('textbox')).toBeNull();
 });
 
@@ -162,6 +168,13 @@ it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t 
   show(talking({ kind: 'refer', about: 'refused' }));
   expect(screen.getAllByText(REFER.other).length).toBeGreaterThan(0);
   expect(screen.getByText(/If you’re not safe, or you’re thinking of hurting yourself, please contact:/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Call Muheez' })).toBeTruthy();
+});
+
+it('not one of the people it’s open to: the address by hand goes back to Goals, and says nothing about a coach', () => {
+  show({ open: false, shut: false, agreed: null, full: false, session: null });
+  expect(document.body.textContent).toBe('elsewhere');
 });
 
 it('excused days: not sent, not shown back, and only the rest goes', async () => {

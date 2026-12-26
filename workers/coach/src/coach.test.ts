@@ -5,7 +5,7 @@ import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, ty
 import { messagesFor, mostFor, SYSTEM } from './prompt';
 
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', ALLOW_NO_CONTACT: 'true', SENTRY_ENVIRONMENT: 'staging' };
+const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', SENTRY_ENVIRONMENT: 'staging' };
 const asked = { space: id(1), session: null as string | null, turn: id(2), month: '2027-01-01', areas: ['study'], goals: [], text: 'I want to read more' };
 const send = (over: Record<string, unknown> = {}, more: { env?: Partial<Env>; model?: Model | null; token?: string | null } = {}) =>
   handle(new Request('https://coach.test/v1/turn', { method: 'POST', headers: { Origin: 'https://app.test', ...(more.token === null ? {} : { Authorization: `Bearer ${more.token ?? 'good'}` }) }, body: JSON.stringify({ ...asked, ...over }) }),
@@ -136,9 +136,8 @@ describe('COACH: distress and private things', () => {
 });
 
 describe('COACH: when it may run at all', () => {
-  it('needs the person to contact, except on staging', () => {
+  it('answers from a script on staging only', () => {
     expect(modelFor(env)).toBe(pretendModel);
-    expect(modelFor({ ...env, ALLOW_NO_CONTACT: undefined })).toBeNull();
     expect(modelFor({ ...env, SENTRY_ENVIRONMENT: 'production' })).toBeNull();
   });
   it('needs a model we know the price of, and its key', () => {
@@ -148,7 +147,7 @@ describe('COACH: when it may run at all', () => {
   });
   it('health says true or false and nothing else', async () => {
     const [, h] = await body(await handle(new Request('https://coach.test/v1/health'), env));
-    expect(h).toEqual({ ok: true, service_key: true, model: true, pretend: true, contact: false, calls_on: true, version: true });
+    expect(h).toEqual({ ok: true, service_key: true, model: true, pretend: true, calls_on: true, version: true });
   });
   it('only WMT’s own addresses may call it from a browser', async () => {
     expect((await send()).headers.get('Access-Control-Allow-Origin')).toBe('https://app.test');

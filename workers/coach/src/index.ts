@@ -16,7 +16,7 @@
  */
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
-import { COACH_VERSION, DISTRESS_CONTACT } from '../../../src/lib/coachWords';
+import { COACH_VERSION } from '../../../src/lib/coachWords';
 import { isSpaceOrigin } from '../../shared/spaceHost';
 import { pretendModel, PRICES, realModel, type Model, type Outcome } from './model';
 import { mostFor, type Before } from './prompt';
@@ -31,8 +31,6 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   ALLOW_PREVIEW_ORIGINS?: string;
   ALLOW_SPACE_ORIGINS?: string;
-  /** Staging only: run before Muheez has chosen the person to contact in distress. */
-  ALLOW_NO_CONTACT?: string;
   SENTRY_DSN?: string;
   SENTRY_ENVIRONMENT?: string;
 }
@@ -86,7 +84,7 @@ async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Pr
 
 /** The model to use, or null when this Worker isn't set up to answer. */
 export function modelFor(env: Env): Model | null {
-  if (!env.SUPABASE_SERVICE_KEY || (!DISTRESS_CONTACT && !(env.ALLOW_NO_CONTACT === 'true' && env.SENTRY_ENVIRONMENT !== 'production'))) return null;
+  if (!env.SUPABASE_SERVICE_KEY) return null;
   if (env.COACH_MODEL === 'pretend') return env.SENTRY_ENVIRONMENT === 'production' ? null : pretendModel;
   return env.COACH_MODEL && env.COACH_MODEL in PRICES && env.ANTHROPIC_API_KEY ? realModel(env.COACH_MODEL, env.ANTHROPIC_API_KEY) : null;
 }
@@ -184,7 +182,7 @@ async function health(env: Env, origin: string | null): Promise<Response> {
   const ready = env.SUPABASE_SERVICE_KEY ? await rpc<{ calls_on: boolean; consent_version: string }>(env, 'coach_ready', {}) : null;
   return json(200, {
     ok: true, service_key: ready !== null, model: Boolean(modelFor(env)), pretend: env.COACH_MODEL === 'pretend',
-    contact: DISTRESS_CONTACT !== null, calls_on: ready?.calls_on ?? false, version: ready?.consent_version === COACH_VERSION,
+    calls_on: ready?.calls_on ?? false, version: ready?.consent_version === COACH_VERSION,
   }, origin);
 }
 

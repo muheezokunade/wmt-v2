@@ -466,7 +466,7 @@ jobs:
             if echo "$health" | jq -e '.service_key == true and .model == true and .version == true' >/dev/null 2>&1; then echo "$health"; echo "::notice::The coach is at ${url}"; exit 0; fi
             sleep 5
           done
-          echo "::error::${url}/v1/health isn't ready (last: ${health:-none}). It needs its database update, its keys and the person to contact."; exit 1
+          echo "::error::${url}/v1/health isn't ready (last: ${health:-none}). It needs its database update and its keys."; exit 1
 
   # COACH: its database on staging before the pull request merges (scripts/staging/coach-database). It isn't recorded as a
   # migration, so `supabase db push` can still apply lower numbers. Undo it before the merge: docs/runbooks/coach.md.

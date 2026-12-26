@@ -72,7 +72,7 @@
 .bubble { position: relative; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 12px 15px; border-radius: 18px 18px 18px 6px; background: var(--shade); box-shadow: inset 0 0 0 1px var(--edge), var(--lift); color: var(--ink); }
 .bubble p { margin: 0; font-size: 1.0625rem; line-height: 1.5rem; overflow-wrap: anywhere; }
 .bubble .thinking { color: var(--ink-muted); }
-.bubble .unsafe { margin-top: 8px; }
+.bubble .unsafe { display: grid; gap: 10px; margin-top: 10px; }
 .picks, .picks > div { display: grid; gap: 8px; }
 .picks { margin: 14px 0 0 42px; }
 .picks:empty { display: none; }
@@ -119,6 +119,7 @@ button.cell { position: relative; cursor: pointer; }
 .target { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; }
 .look :is(.area, .row, .pick, .stepRow, .soft, .cell, .more, .send):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.contact { display: grid; gap: 2px; padding: 16px; border-radius: 18px; background: var(--shade); box-shadow: inset 0 0 0 2px var(--accent); color: var(--ink); font-size: var(--fs-body); line-height: 1.375rem; }
-.contact strong { font-size: 1.0625rem; }
+.danger { padding: 16px; border-radius: 18px; background: var(--shade); box-shadow: inset 0 0 0 2px var(--accent); color: var(--ink); font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; }
+.number { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.contact { display: grid; gap: 10px; }
 .stopNote { margin: 8px 0 14px; text-align: center; font-size: var(--fs-small); color: var(--ink-muted); }
