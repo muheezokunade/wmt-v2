@@ -380,6 +380,15 @@ export function Component() {
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
   // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing closes.
   const noFirstDay = Boolean(data.rules_first) && total === 0;
+  // NEWCOMERS: their first counted day is more than a day away (the season's first day): they practise until then. As in
+  // lib/firstDay.ts, written here so Today takes no shared chunk for it (the 212 KB limit).
+  const nextDay = new Date(`${data.day}T12:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const practise = data.first_day && data.first_day > nextDay.toISOString().slice(0, 10)
+    ? new Date(`${data.first_day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : null;
+  const practiseLine = (on: string) => `Your first day is ${on}. Until then, practise: nothing counts against you.`;
+  // NEWCOMERS (Reviewer, #830 25 Dec): any day before the first counted one, the eve included, says so, not "4 more for 80%" or "Lock".
+  const practiceDay = Boolean(data.first_day && data.first_day > data.day);
   const preview =
     total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
@@ -410,6 +419,7 @@ export function Component() {
   if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
+  else if (practiceDay && total > 0) subline = 'of today · Practice day';
   else if (locked && !nothingToCount) {
     // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
     const r = closedAs?.status;
@@ -499,7 +509,7 @@ export function Component() {
   // RULES-FIRST: or, if they put the welcome off before the rules, when Day 1 comes.
   const welcoming = Boolean(data.rules_first || (preview && tmr?.first_day && (!locked || nothingToCount)));
   const withWelcome = welcoming ? cards.length : Infinity;
-  if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
+  if (!locked && !practiceDay && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
       text: sc.met
@@ -682,7 +692,7 @@ export function Component() {
         : sc.met ? 'On track'
           : mustOnly ? 'MUST open'
             : `${sc.need} to go`;
-  const listSub = `${done} of ${total} done · ${locked ? `locked at ${lockLabel}`
+  const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
     : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
       : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
   const chevron = (turned: boolean) => (
@@ -726,7 +736,7 @@ export function Component() {
             figure={preview ? preview.length : (closedAs?.pct ?? sc.pct)}
             unit={preview ? undefined : '%'}
             subline={subline}
-            closes={total === 0 ? undefined : lockLabel}
+            closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -743,17 +753,21 @@ export function Component() {
           )}
           {data.rules_first ? (
             <div className={s.welcome}>
-              <p className={s.welcomeText}>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
+              <p className={s.welcomeText}>{practise ? practiseLine(practise) : 'Your first day starts the day after you accept the rules. Until then, nothing counts against you.'}</p>
               <ButtonLink block to={`/welcome/${onboarding.data?.step ?? 1}`}>Finish setting up</ButtonLink>
             </div>
           ) : welcoming && preview ? (
             <div className={s.welcome}>
-              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
-              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.</p>
+              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}.{practise ? '' : ' You start tomorrow.'}</h2>
+              <p className={s.welcomeText}>{practise ? `${practiseLine(practise)} Practice starts tomorrow.` : `${preview.length} action${preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick today.`}</p>
               {/* They put the last steps off after accepting the rules: the card further down waits behind this box. */}
               {onboarding.data && !onboarding.data.completed_at && <ButtonLink block to={`/welcome/${onboarding.data.step}`}>Finish setting up</ButtonLink>}
               <Button block variant={onboarding.data && !onboarding.data.completed_at ? 'secondary' : 'primary'} onClick={showPlan}>See tomorrow&apos;s plan</Button>
               <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
+            </div>
+          ) : practise ? (
+            <div className={s.welcome}>
+              <p className={s.welcomeText}>{practiseLine(practise)}</p>
             </div>
           ) : (
             <div className={s.stats}>
@@ -777,10 +791,10 @@ export function Component() {
         </section>
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && tmr?.first_day ? (
+        {!family && (tmr?.first_day || practise) ? (
           <section className={s.familySoon} aria-label="Your buddy and family">
             <h2 className={s.familySoonTitle}>Your buddy and family</h2>
-            <p className={s.familySoonText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+            <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
           </section>
         ) : (
           <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}

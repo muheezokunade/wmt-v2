@@ -56,6 +56,8 @@ export type MyDay = {
   bonus?: DayTask[];
   /** RULES-FIRST: signed up but hasn't accepted the rules, so no day counts yet. */
   rules_first?: boolean;
+  /** NEWCOMERS: a sign-up's first counted day (never before the season's first day); null or absent for everyone else. */
+  first_day?: string | null;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
