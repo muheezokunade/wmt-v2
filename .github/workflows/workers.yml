@@ -379,8 +379,9 @@ jobs:
           fi
 
   # COACH: "Plan with me" (workers/coach). Tests on every run. Deployed to staging from main, or by hand from a branch (only:
-  # coach); to production only by hand or by deploy.yml, like the files Worker. The model's key is ANTHROPIC_API_KEY in that
-  # GitHub Environment and goes to this Worker alone. Without a key, staging answers from a script and production isn't deployed.
+  # coach). To production only when somebody picks target production and only: coach, or once "coach" is in LIVE_WORKERS: the run
+  # deploy.yml starts after every deploy of main leaves it alone until then. The model's key is ANTHROPIC_API_KEY in that GitHub
+  # Environment and goes to this Worker alone. Without a key, staging answers from a script and production isn't deployed.
   coach:
     name: The coach (${{ matrix.target }})
     if: inputs.only != 'coach-conversations'
@@ -427,7 +428,12 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ inputs.only }}
+          LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
         run: |
+          if [ "$TARGET" = "production" ] && [ "$ONLY" != "coach" ] && [[ ",${LIVE_WORKERS// /}," != *",coach,"* ]]; then
+            echo "::notice::The coach isn't open in production yet, so it isn't deployed."; exit 0
+          fi
           live=false; if [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then live=true; fi
           if [ -z "$PROJECT_REF" ] || { [ "$TARGET" = "production" ] && [ "$live" = "false" ]; } || { [ "$TARGET" != "production" ] && [ "$live" = "true" ]; }; then
             echo "::error::The ${TARGET} environment points at the wrong database."; exit 1
