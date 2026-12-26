@@ -27,11 +27,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await expect(page.getByText(/voice note · (?:was )?due (today|tomorrow|\w{3} \d+ \w{3}), \d/)).toBeVisible();
+    // NOTES-ON-WHATSAPP: what to cover, then "I sent it on WhatsApp", and no recorder.
     const prompts = await page.getByRole('heading', { name: 'Five things to cover' }).boundingBox();
-    const record = await page.getByRole('button', { name: 'Start recording' }).boundingBox();
-    expect(prompts!.y).toBeLessThan(record!.y);
-    await expect(page.getByText('At least 5:00')).toBeVisible();
-    await expect(page.getByText('Tap to record')).toBeVisible();
+    const sent = await page.getByRole('button', { name: 'I sent it on WhatsApp' }).boundingBox();
+    expect(prompts!.y).toBeLessThan(sent!.y);
+    await expect(page.getByRole('button', { name: 'Start recording' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Or pay with coins' })).toContainText(/You have \d+/);
     await checkScreen(page, testInfo, seen, `ux-today-note-${look}`, 'Voice note');
     await noAxeFailures(page, 'note');

@@ -13,7 +13,7 @@ describe('OVERDUE-UX: the card names the item and its due time', () => {
   it('my voice note', () => {
     expect(overdueCard([item()], tz, true)).toEqual({
       text: "Your voice note for Thu 17 Dec, due 9:00am Fri 18 Dec. Ticking is paused until it's done.",
-      action: { label: 'Record voice note', to: '/today/item/i1' },
+      action: { label: 'Send voice note', to: '/today/item/i1' },
     });
   });
 
@@ -32,7 +32,7 @@ describe('OVERDUE-UX: the card names the item and its due time', () => {
   it('asked to send it again: the admin’s words', () => {
     expect(overdueCard([item({ note: 'It cut off.' })], tz, true)).toEqual({
       text: 'Your voice note for Thu 17 Dec, due 9:00am Fri 18 Dec: an admin asked you to send it again: It cut off.',
-      action: { label: 'Record again', to: '/today/item/i1' },
+      action: { label: 'Send again', to: '/today/item/i1' },
     });
   });
 
