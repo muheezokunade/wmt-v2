@@ -15,6 +15,7 @@ import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
 import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
+import { deadlineWords } from '../../lib/deadlineWords';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
@@ -453,7 +454,8 @@ export function Component() {
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
-  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
+  // FEE-DEADLINE: overdue after the deadline (the close of its day), not at it.
+  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) < now)));
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
@@ -473,24 +475,28 @@ export function Component() {
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
+  // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
+  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'free days';
   if (sub && feeDue) {
     const graceOver = feeOverdue;
-    const by = sub.grace_ends_at ? shortDate(sub.grace_ends_at) : null;
+    const by = sub.grace_ends_at ? deadlineWords(sub.grace_ends_at, data.time_zone) : null;
     // PAY-07: a trial that ended unpaid has never had a paid month.
     const afterTrial = !sub.current_period_end;
     cards.push({
       id: 'fee',
       text: graceOver
         ? afterTrial
-          ? 'Ticking is paused until your membership is paid.'
-          : 'Ticking is paused until your membership is renewed.'
+          ? `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
+          : `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
         : afterTrial
-          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? sub.under_notice ? `${space.name} isn’t free any more. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+            : `Your ${tenDays} have ended. To stay with us, pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} and keep ticking.`
           : sub.refunded_kobo
             ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
-            ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
+            ? `This month’s${fee ? ` ${fee}` : ' fee'} didn’t go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
+              // FEE-WORDS (Reviewer, 12:42): a month due keeps its plain words.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
@@ -503,7 +509,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
+        : `Your ${tenDays} end ${shortDate(sub.trial_ends_at)}. If WMT is working for you, stay with us:${fee ? ` ${fee} a month` : ' the fee'} keeps the platform and community running. Pay now, and your month starts when your ${tenDays} end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }

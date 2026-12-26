@@ -604,14 +604,15 @@ export function Component() {
     if (!r) return <Frame step={5} onBack={back}>{null}</Frame>;
     const lock = clockLabel(r.lockTime);
     const owed = [
-      r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
-      r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
+      // FEE-WORDS (Reviewer, 25 Dec 12:42): what they do, not what they owe, and where the money goes.
+      r.reflectionMinutes > 0 && <>record <b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
+      r.pledgeKobo > 0 && <>give <b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
     const list: Array<[string, ReactNode]> = [
       [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
       [`Under ${r.standard}%? That’s a missed day.`,
         owed.length
-          ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
+          ? <>You {owed[0]}{owed[1] && <>, and {owed[1]}</>}.{r.pledgeKobo > 0 && ' It goes to the charity, not to WMT.'} If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
       [solo ? 'Your buddy sees your day.' : 'Your family and your buddy see your day.',
         <>They see your daily %, never your goals or actions. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],

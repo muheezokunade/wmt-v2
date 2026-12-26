@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="Last updated 26 December 2026."
+      meta="Last updated 28 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -64,15 +64,15 @@ export function Component() {
 
       <h2>Membership and payment</h2>
       <ul>
-        <li>WMT membership is ₦5,000 a month. It is an administrative fee and is separate from donations.</li>
-        <li>Your first 10 days are free from your first check-in. No card is needed to start; from day 8 you'll be asked to pay.</li>
+        <li>After your first 10 days, WMT has an administrative fee of ₦5,000 a month to keep the platform and community running. It is separate from donations.</li>
+        <li>Your first 10 days are to see if the WMT community is where you want to be. They start at your first check-in, and no card is needed. From day 8 we'll ask whether you want to stay.</li>
         <li>
           Where WMT offers them, you can choose a 3, 6 or 12-month plan instead of paying monthly. It&apos;s one payment, at the
           price shown before you pay, and covers that many months. If you&apos;re already paying monthly, you move to it from your
           next payment: nothing is charged early.
         </li>
-        <li>Your first month starts the day you pay or, if you pay before or during your free days, when they end. It then renews on the same date each month. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
-        <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
+        <li>Your first month starts the day you pay or, if you pay before or during your 10 days, when they end. It then renews on the same date each month. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
+        <li>If a renewal doesn't go through, we try again 1 and 3 days later. You can pay until 11pm on the 5th day after it was due; after that, ticking pauses until the fee is paid.</li>
         <li>
           Every day on which ticking is paused, whether by an overdue item or an unpaid fee, counts as a missed day. If an
           overdue item paused it, only the first missed day asks for voice notes and a donation. The days after it, while ticking

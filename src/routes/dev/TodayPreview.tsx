@@ -37,6 +37,7 @@ import { addDays } from '../../lib/excused';
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
+ * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
  * GOAL-REF: with ?moved, three of them show a daily target.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
@@ -213,7 +214,19 @@ export function TodayPreview() {
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
-    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), (new URLSearchParams(window.location.search).has('trialend') ? {
+      // FEE-WORDS: ?trialend is the last days of the 10; ?trialended is the 10 days over, unpaid.
+      subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z`, current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('trialended') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: new Date(Date.now() - 86_400_000).toISOString(), current_period_end: null, next_charge_at: null,
+                      grace_ends_at: `${new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('feedue') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                      next_charge_at: null, grace_ends_at: `${new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : { subscription: null, plan: null, card: null, payments: [] }) as Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);

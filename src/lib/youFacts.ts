@@ -27,7 +27,9 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
         return { fact: `Your ${trialDays ? `${trialDays} days` : 'free days'} start ${short(`${sub.free_from}T12:00:00Z`, 'UTC')}`, rest: 'plan and payments' };
       }
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
-      return { fact: sub.under_notice ? `Free${until}` : `Free trial${until}`, rest: 'plan and payments' };
+      // FEE-WORDS: "Your 10 days", from the group's number; FIRST-DAY: not started yet, the day they start.
+      const days = trialDays ? `${trialDays} days` : 'free days';
+      return { fact: sub.under_notice ? `Free${until}` : `Your ${days}${until.replace(/^ to /, ', to ')}`, rest: 'plan and payments' };
     }
     case 'past_due':
     case 'blocked':

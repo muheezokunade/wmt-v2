@@ -140,7 +140,7 @@ describe('Leave and grace (D-06)', () => {
   it('M-20: what a pause does to the fee, and which days are offered', () => {
     const sub = (status: string) => ({ status, next_charge_at: '2027-01-10T08:00:00Z', trial_ends_at: '2027-01-05T08:00:00Z' }) as Parameters<typeof feePausedLine>[0];
     expect(feePausedLine(sub('active'), 7)).toBe('Your next fee would move from Sun 10 Jan to Sun 17 Jan.');
-    expect(feePausedLine(sub('trialing'), 7)).toBe('Your free trial would end on Tue 12 Jan instead of Tue 5 Jan.');
+    expect(feePausedLine(sub('trialing'), 7)).toBe('Your free days would end on Tue 12 Jan instead of Tue 5 Jan.');
     // NEWCOMERS: before their 10 days start (1 January), only a pause's days from then on move their end.
     const waits = { status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2099-01-01' } as Parameters<typeof feePausedLine>[0];
     expect(feePausedLine(waits, 2, { start: '2098-12-29', end: '2098-12-30', trialDays: 10 })).toBe('Your 10 days still start on Thursday 1 January.');

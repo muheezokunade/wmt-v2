@@ -97,9 +97,9 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
   switch (m.subscription_status) {
     case 'trialing': {
       // NEWCOMERS: a practice tick before the first counted day: the free days haven't started, so no "13 days left".
-      if (m.free_from && Date.parse(`${m.free_from}T00:00:00`) > now) return { short: 'TRIAL', long: `Free trial · starts ${day(`${m.free_from}T12:00:00`)}` };
+      if (m.free_from && Date.parse(`${m.free_from}T00:00:00`) > now) return { short: 'TRIAL', long: `Free days · start ${day(`${m.free_from}T12:00:00`)}` };
       const left = m.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(m.trial_ends_at) - now) / 86_400_000)) : null;
-      return { short: 'TRIAL', long: left === null ? 'Free trial' : `Free trial · ${left} ${left === 1 ? 'day' : 'days'} left` };
+      return { short: 'TRIAL', long: left === null ? 'Free days' : `Free days · ${left} ${left === 1 ? 'day' : 'days'} left` };
     }
     case 'active':
       return { short: 'PAID', long: m.current_period_end ? `Paid · renews ${day(m.current_period_end)}` : 'Paid' };

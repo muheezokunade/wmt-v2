@@ -108,13 +108,13 @@ select is((select string_agg(pg_temp.close(6, d::date), ', ') from generate_seri
   'missed (paused), missed (paused), missed (paused)', 'a buddy who doesn''t send their voice note loses the days too');
 select is(pg_temp.asked(6), '2: buddy donation reflection', 'their first missed day is asked for, and the ones after it aren''t');
 
--- The fee, and a pause and leave inside it.
+-- The fee, and a pause and leave inside it. FEE-DEADLINE: the deadline is the 31st's close, so the 1st is the first day blocked.
 insert into public.member_plans (id, space_id, name, amount_kobo)
 select gen_random_uuid(), pg_temp.s(), 'Membership', 500000 where not exists (select 1 from public.member_plans where space_id = pg_temp.s());
 insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, grace_ends_at)
-select pg_temp.s(), pg_temp.u(7), (select id from public.member_plans where space_id = pg_temp.s() limit 1), 'blocked', '2027-03-28 23:00+00', '2027-04-01 23:00+00'
+select pg_temp.s(), pg_temp.u(7), (select id from public.member_plans where space_id = pg_temp.s() limit 1), 'blocked', '2027-03-28 23:00+00', '2027-03-31 23:00+00'
 on conflict do nothing;
-update public.subscriptions set status = 'blocked', grace_ends_at = '2027-04-01 23:00+00' where space_id = pg_temp.s() and user_id = pg_temp.u(7);
+update public.subscriptions set status = 'blocked', grace_ends_at = '2027-03-31 23:00+00' where space_id = pg_temp.s() and user_id = pg_temp.u(7);
 insert into public.leave_days (space_id, user_id, day, status) values (pg_temp.s(), pg_temp.u(7), '2027-04-03', 'booked');
 insert into public.pauses (space_id, user_id, start_day, end_day) values (pg_temp.s(), pg_temp.u(7), '2027-04-05', '2027-04-07');
 select is((select string_agg(pg_temp.close(7, d::date), ', ') from generate_series('2027-04-01'::date, '2027-04-08', '1 day') d),
