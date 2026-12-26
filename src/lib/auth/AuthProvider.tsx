@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
 import { flushEntries } from '../journalQueue';
+import { TICKS_KEY } from '../ticksKey';
 import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
 import { dropPushHere, keepPushHere } from '../pushOff';
@@ -60,6 +61,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sendWaiting();
     window.addEventListener('online', sendWaiting);
     return () => window.removeEventListener('online', sendWaiting);
+  }, [state.status, userId]);
+
+  // TICK-WAITING (#830, c568): ticks still waiting go when the app opens on any page and when the connection is back, not
+  // only on Today. lib/ticks loads only when something waits, so no page's first load grows. Today sends its own (and keeps
+  // its screen in step as each one goes), so it's left to Today there.
+  useEffect(() => {
+    if (state.status !== 'signed-in' || !userId) return undefined;
+    const sendTicks = () => {
+      if (/^\/(dev\/)?today(\/|$)/.test(window.location.pathname)) return;
+      try {
+        if (!window.localStorage.getItem(TICKS_KEY)) return;
+      } catch {
+        return;
+      }
+      void import('../ticks').then(({ flushTicks }) => flushTicks(userId)).catch(() => undefined);
+    };
+    sendTicks();
+    window.addEventListener('online', sendTicks);
+    return () => window.removeEventListener('online', sendTicks);
   }, [state.status, userId]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;

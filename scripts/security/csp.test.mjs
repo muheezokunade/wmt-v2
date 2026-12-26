@@ -8,7 +8,7 @@ const html = readFileSync('index.html', 'utf8');
 const sub = 'https://wmt-registration-production.a-long-account-name.workers.dev';
 const env = {
   VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', VITE_FILES_URL: sub, VITE_PAYMENTS_URL: sub.replace('registration', 'payments'),
-  VITE_QURAN_READER_URL: sub.replace('registration', 'quran'), VITE_NOTIFY_URL: sub.replace('registration', 'notify'),
+  VITE_QURAN_READER_URL: sub.replace('registration', 'quran'), VITE_NOTIFY_URL: sub.replace('registration', 'notify'), VITE_COACH_URL: sub.replace('registration', 'coach'),
   VITE_WEBSITE_REGISTRATION_URL: sub, VITE_SENTRY_DSN: 'https://0123456789abcdef0123456789abcdef@o4500000000000000.ingest.de.sentry.io/4500000000000000',
 };
 const rules = (text) => Object.fromEntries(text.split('; ').map((rule) => [rule.split(' ')[0], rule.split(' ').slice(1)]));
@@ -34,7 +34,7 @@ describe('AUD-07 Content-Security-Policy', () => {
 
   it('lets the app reach this build’s Supabase, Workers and Sentry, and drops the key from the Sentry address', () => {
     expect(rules(policy)['connect-src']).toEqual(expect.arrayContaining([env.VITE_SUPABASE_URL, 'wss://abcdefghijklmnopqrst.supabase.co',
-      env.VITE_FILES_URL, env.VITE_PAYMENTS_URL, env.VITE_QURAN_READER_URL, env.VITE_NOTIFY_URL, 'https://o4500000000000000.ingest.de.sentry.io']));
+      env.VITE_FILES_URL, env.VITE_PAYMENTS_URL, env.VITE_QURAN_READER_URL, env.VITE_NOTIFY_URL, env.VITE_COACH_URL, 'https://o4500000000000000.ingest.de.sentry.io']));
     expect(policy).not.toContain('0123456789abcdef');
   });
 

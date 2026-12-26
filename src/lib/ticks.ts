@@ -1,4 +1,5 @@
 import { savedAccessToken } from './auth/storage';
+import { TICKS_KEY } from './ticksKey';
 import { supabase } from './supabase';
 
 /**
@@ -19,7 +20,7 @@ import { supabase } from './supabase';
  */
 export type PendingTick = { id: string; userId: string; taskId: string; day: string; done: boolean; tickedAt: string; spaceId?: string; held?: boolean };
 
-const KEY = 'wmt.pending-ticks.v1';
+const KEY = TICKS_KEY;
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
 
 /** Ticks the phone couldn't store. */
@@ -107,6 +108,8 @@ export function waitingFor(userId: string, day: string, ms: number, now = Date.n
 
 /** Whether this member has any tick, of any day, that the server doesn't have yet. */
 export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
+/** The same, without the ones held because something is overdue: those wait for that, not for the connection. */
+export const waitingToSend = (userId: string): boolean => read().some((t) => t.userId === userId && !isHeld(t));
 
 /** The actions with a tap for this day that is only in memory: not on the phone, and not yet taken by the server. */
 export function unsavedFor(userId: string, day: string): Set<string> {
@@ -152,6 +155,20 @@ const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allow
  */
 let sending: Promise<unknown> = Promise.resolve();
 
+/**
+ * TICK-LIMIT: how long one tick waits for an answer. Without a limit, a request that never answers (a phone moving between Wi-Fi
+ * and mobile data) held back every tick after it until the app was opened again. The tick stays queued and is sent again; if the
+ * first one did arrive, the server knows its mutation id and counts it once.
+ */
+export const TICK_LIMIT_MS = 15_000;
+
+function answered<T>(request: PromiseLike<T>): Promise<T> {
+  return new Promise<T>((give, fail) => {
+    const timer = setTimeout(() => fail(new Error('no_answer')), TICK_LIMIT_MS);
+    request.then((value) => { clearTimeout(timer); give(value); }, (error: unknown) => { clearTimeout(timer); fail(error); });
+  });
+}
+
 export function flushTicks(userId: string, now = Date.now(), onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const run = sending.then(() => send(userId, now, onSent));
   sending = run.catch(() => undefined);
@@ -180,7 +197,9 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
     const key = heldActions.has(action) ? `held ${tick.spaceId ?? ''}` : action;
     lines.set(key, [...(lines.get(key) ?? []), tick]);
   }
-  const one = async (tick: PendingTick): Promise<'next' | 'stop'> => {
+  // 'next': on to this line's next tick. 'line': no answer in time (TICK-LIMIT), so this action's later taps wait behind this
+  // one for the next try, and the other lines go on. 'stop': no connection, so everything not yet sent waits.
+  const one = async (tick: PendingTick): Promise<'next' | 'line' | 'stop'> => {
     const held = isHeld(tick);
     if (now - Date.parse(tick.tickedAt) > FOURTEEN_DAYS) {
       result.refused.push({ tick, reason: 'day_locked' });
@@ -189,18 +208,20 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
     } else {
       let error: { message: string } | null;
       try {
-        ({ error } = await supabase().rpc('set_task_done', {
+        ({ error } = await answered(supabase().rpc('set_task_done', {
           p_task: tick.taskId,
           p_day: tick.day,
           p_done: tick.done,
           p_mutation: tick.id,
           p_ticked_at: tick.tickedAt,
-        }));
+        })));
       } catch (err) {
         error = { message: err instanceof Error ? err.message : 'offline' };
       }
       if (error) {
         const reason = REFUSALS.find((r) => error.message.includes(r));
+        // TICK-LIMIT (#830, c568): one stuck request holds back only its own action; it stays queued and goes again next try.
+        if (error.message === 'no_answer') return 'line';
         if (!reason) {
           // A connection problem: this tick and everything not yet sent wait for the next try.
           result.offline = true;
@@ -230,7 +251,9 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
       for (const tick of line) {
         if (result.offline) return;
         // A tick held in an earlier line of this group waits too, as before.
-        if ((await one(tick)) === 'stop') return;
+        const next = await one(tick);
+        if (next === 'stop') return;
+        if (next === 'line') break;
       }
     }
   };
