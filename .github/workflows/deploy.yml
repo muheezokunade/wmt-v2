@@ -196,8 +196,8 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$FOCUS_NIGHT_OFF" = "true" ]; then focus_night=false; else focus_night=true; fi
           echo "VITE_FOCUS_NIGHT=${focus_night}" >> "$GITHUB_ENV"
           echo "Focus night: ${focus_night}"
-          # FOCUS-CHALLENGES: Qur'an challenges, the same way, with their own variable FOCUS_CHALLENGES_ON, so either can
-          # go out without the other.
+          # FOCUS-CHALLENGES: Qur'an challenges are on in previews and off in production until the repository variable
+          # FOCUS_CHALLENGES_ON is set to true, with their own variable so either part can go out without the other.
           if [ "$TARGET" = "production" ] && [ "$FOCUS_CHALLENGES_ON" != "true" ]; then focus_challenges=false; else focus_challenges=true; fi
           echo "VITE_FOCUS_CHALLENGES=${focus_challenges}" >> "$GITHUB_ENV"
           echo "Focus challenges: ${focus_challenges}"

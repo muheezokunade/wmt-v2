@@ -11,7 +11,8 @@ import {
 import { notLoaded } from '../../lib/loaded';
 import { ayahAtOrdinal } from '../../lib/quranFocusMetadata';
 import { ReaderText } from './ReaderText';
-import { Photo, Play, Tick, useAyahPage } from './FocusNight';
+import { Photo, Play, Tick } from './FocusNight';
+import { useAyahPage } from './focusAyah';
 import q from './Quran.module.css';
 import s from './FocusNight.module.css';
 import c from './Challenges.module.css';
@@ -91,7 +92,6 @@ export function Choose({ data, open = null, openWith }: { data: QuranChallenges;
           <li key={item.id}>
             <button type="button" className={c.photoChoice} data-chosen={chosen?.id === item.id ? '' : undefined}
               aria-haspopup="dialog" onClick={() => setChosen(item)}>
-              <span className={c.photoTag}>Photo to come</span>
               <span className={c.photoChoiceWords}>
                 <span className={c.photoChoiceName}>{item.name}</span>
                 <span className={c.photoChoiceLine}>{choiceLine(item)}</span>
