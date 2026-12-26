@@ -1,6 +1,6 @@
 # Pull request #908
 
-Commit `0527c6cc9815805754247e380e88a198ccb8712b`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51926219658
+Commit `042fe944dd65e24480120e23079a5a231b33db5c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51983020798
 
 ## 390 px
 
@@ -200,6 +200,9 @@ Commit `0527c6cc9815805754247e380e88a198ccb8712b`, run https://github.com/muheez
 - [first-night-2320-closed](390/first-night-2320-closed.png)
 - [first-night-2320](390/first-night-2320.png)
 - [first-night-830pm](390/first-night-830pm.png)
+- [free-days-before-dawn](390/free-days-before-dawn.png)
+- [free-days-before-dusk](390/free-days-before-dusk.png)
+- [free-days-before-plain](390/free-days-before-plain.png)
 - [giving-offer-dawn](390/giving-offer-dawn.png)
 - [giving-offer-dusk](390/giving-offer-dusk.png)
 - [giving-offer-plain](390/giving-offer-plain.png)
@@ -871,6 +874,9 @@ Commit `0527c6cc9815805754247e380e88a198ccb8712b`, run https://github.com/muheez
 - [first-night-2320-closed](820/first-night-2320-closed.png)
 - [first-night-2320](820/first-night-2320.png)
 - [first-night-830pm](820/first-night-830pm.png)
+- [free-days-before-dawn](820/free-days-before-dawn.png)
+- [free-days-before-dusk](820/free-days-before-dusk.png)
+- [free-days-before-plain](820/free-days-before-plain.png)
 - [giving-offer-dawn](820/giving-offer-dawn.png)
 - [giving-offer-dusk](820/giving-offer-dusk.png)
 - [giving-offer-plain](820/giving-offer-plain.png)
@@ -1441,6 +1447,9 @@ Commit `0527c6cc9815805754247e380e88a198ccb8712b`, run https://github.com/muheez
 - [first-night-2320-closed](1440/first-night-2320-closed.png)
 - [first-night-2320](1440/first-night-2320.png)
 - [first-night-830pm](1440/first-night-830pm.png)
+- [free-days-before-dawn](1440/free-days-before-dawn.png)
+- [free-days-before-dusk](1440/free-days-before-dusk.png)
+- [free-days-before-plain](1440/free-days-before-plain.png)
 - [giving-offer-dawn](1440/giving-offer-dawn.png)
 - [giving-offer-dusk](1440/giving-offer-dusk.png)
 - [giving-offer-plain](1440/giving-offer-plain.png)
