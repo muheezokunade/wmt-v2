@@ -121,7 +121,7 @@ function authorization(endpoint: string, keys: VapidKeys) {
 
 /** Sends one push. Returns the push service's HTTP status (201 created; 404/410 the device is gone). */
 export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean,
-  sink?: { fetch(request: Request): Promise<Response> }): Promise<number> {
+  sink?: { fetch(request: Request): Promise<Response> }, ttl?: number): Promise<number> {
   const body = await encryptPayload(payload, device);
   const init: RequestInit = {
     method: 'POST',
@@ -130,7 +130,8 @@ export async function sendPush(device: Device, payload: string, keys: VapidKeys,
       Authorization: await authorization(device.endpoint, keys),
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
-      TTL: urgent ? '3600' : '43200',
+      // SALAH-ALERTS: a salah alert passes its own shorter life (sender.ts SALAH_TTL).
+      TTL: String(ttl ?? (urgent ? 3600 : 43200)),
       Urgency: urgent ? 'high' : 'normal',
     },
     body,

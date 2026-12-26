@@ -9,6 +9,7 @@ import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
+import { SALAH_TOPIC, useSalahAlertsFlag } from '../../lib/salahAlerts';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
@@ -63,6 +64,8 @@ export function Component() {
   const [push, setPush] = useState<PushState | null>(null);
 
   useEffect(() => {
+    // SALAH-ALERTS preview: drawn as for someone whose notifications are on.
+    if (window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah')) { setPush('on'); return; }
     void pushState().then(setPush).catch(() => setPush('unsupported'));
   }, []);
 
@@ -92,6 +95,24 @@ export function Component() {
   /** For a save tried again later: the method she has now, not the one she had then. */
   const methodNow = useRef(3);
   const prayerLocation = usePrayerLocation(userId);
+  // SALAH-ALERTS: one switch for all five (their own notification_settings row, topic 'salah'), once the flag is on.
+  // "Turn off salah alerts" on an alert opens /you/settings?salah=off: off at once, and said here.
+  const salahPreview = window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah');
+  const salahFlag = useSalahAlertsFlag(salahPreview ? null : space.id);
+  const salahShown = salahPreview || salahFlag.data === true;
+  const salahOffAsked = useRef(new URLSearchParams(window.location.search).get('salah') === 'off');
+  useEffect(() => {
+    if (!salahOffAsked.current || !userId || salahPreview) return;
+    salahOffAsked.current = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('salah');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    setTopic.mutate({ topic: SALAH_TOPIC, on: false }, {
+      onSuccess: () => setNote('salah', { text: 'Salah alerts are off. You can turn them on again here.' }),
+      onError: () => setNote('salah', { text: "We couldn't turn salah alerts off. Please try again.", bad: true }),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Each field follows its own saved value, so a refresh after one is saved never wipes what she's typing in another.
   const mine = profile.data;
@@ -411,6 +432,22 @@ export function Component() {
                         : 'Checking this device…'}
               </p>
             )}
+            {/* SALAH-ALERTS (Reviewer, #830 25 Dec 19:26): one switch for all five, as Muheez saw it. */}
+            {push !== 'not-configured' && salahShown && (() => {
+              const where = prayerLocation.data ? locationLabel(prayerLocation.data) : profile.data?.prayer_city;
+              return (
+                <Toggle
+                  title="Salah alerts"
+                  subline={where
+                    ? `An alert at each prayer time, for ${where}. Your phone's own sound. They come on time, even in quiet hours.`
+                    : 'Add your city or location above, so the times are right.'}
+                  checked={!topicsOff.data?.has(SALAH_TOPIC) && Boolean(where)}
+                  disabled={!where || (!salahPreview && (!topicsOff.data || setTopic.isPending))}
+                  onChange={(on) => setTopic.mutate({ topic: SALAH_TOPIC, on }, { onSuccess: () => setNote('salah'), onError: () => setNote('salah', { text: "We couldn't save that. Please try again.", bad: true }) })}
+                />
+              );
+            })()}
+            {say('salah')}
             {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
             {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
             {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (

@@ -30,6 +30,8 @@ import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { PlaceActionsCard } from './PlaceActionsCard';
+import { useSalahAlertsFlag } from '../../lib/salahAlerts';
+import type { PushState } from '../../lib/push';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
@@ -55,6 +57,8 @@ const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet)
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
 /** Only for someone with no city yet: the link under it works without it. */
+// SALAH-ALERTS: loaded only once the salah_alerts flag is on.
+const SalahAlertsToday = lazy(() => import('./SalahAlertsToday'));
 const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
@@ -180,6 +184,11 @@ export function Component() {
   // G-17: the member's prayer times for the day, when they've set a city. SALAH-LOC: or chosen "Use my location".
   const place = usePrayerPlace(profile.data, userId);
   const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
+  // SALAH-ALERTS: the card, once the flag is on and only where the Space has built-in salah. In previews, ?salah=on, off or
+  // blocked draws it for that phone (with ?nocity for no place), whatever the flag.
+  const salahFlag = useSalahAlertsFlag(later ? space.id : null);
+  const salahParam = typeof window !== 'undefined' && window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get('salah') : null;
+  const salahPreview: PushState | null = salahParam === 'on' || salahParam === 'off' || salahParam === 'blocked' ? salahParam : null;
   // G-17 (audit, 6 Dec): on the member's own clock, which the arc uses.
   const pt = prayerTimes.data && query.data ? inZone(prayerTimes.data, query.data.time_zone) : prayerTimes.data;
   const zoneMismatch = prayerTimes.data?.tz && query.data && prayerTimes.data.tz !== query.data.time_zone ? prayerTimes.data.tz : null;
@@ -890,6 +899,12 @@ export function Component() {
                 </svg>
                 {chevron(open)}
               </button>
+              {open && userId && (salahPreview || (salahFlag.data && tasks.some((t) => t.builtin))) && (
+                <Suspense fallback={null}>
+                  <SalahAlertsToday userId={userId} place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3}
+                    day={data.day} test={salahPreview ?? undefined} />
+                </Suspense>
+              )}
               {open && placeOpen && userId && (
                 <PlaceActionsCard
                   actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}

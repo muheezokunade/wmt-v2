@@ -4,6 +4,7 @@ import { sendPush } from './webpush';
 import { handleTestPush, type TestEnv } from './testPush';
 import { DRAIN_PATH, everyMinute, handleDrain, type DrainEnv } from './extraRuns';
 import { recordRun } from '../../shared/jobRun';
+import { fetchWantedTimes } from './prayerTimes';
 
 // The two Workers runtime types this file uses (no @cloudflare/workers-types in this repo).
 type ScheduledEvent = { cron: string; scheduledTime: number };
@@ -21,6 +22,10 @@ export default {
     ctx.waitUntil(work);
     // Two runs in a row that fail, or none for 5 minutes, and the watchdog says so.
     ctx.waitUntil(work.then(() => true, () => false).then((ok) => recordRun(env, 'notify_sender', started, ok)));
+    // SALAH-ALERTS: after the sending, as it can wait a minute: the prayer times the database asked for (places only).
+    ctx.waitUntil(work.catch(() => undefined).then(() => fetchWantedTimes(env))
+      .then((p) => { if (p.wanted > 0) console.log(`notify prayer times: ${p.saved} saved, ${p.failed} to try again`); })
+      .catch((err) => console.error(`notify prayer times: ${err instanceof Error ? err.message : 'failed'}`)));
   },
   // D-08: POST /v1/test sends the member a test lock reminder now (Settings → Notifications).
   // F-02 step 2: POST /v1/drain is an extra run, called only through this Worker's own binding.

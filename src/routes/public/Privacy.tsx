@@ -154,7 +154,8 @@ export function Component() {
         {COACH && <li>Anthropic: the coach&apos;s replies, only if you agree to use it (outside Nigeria).</li>}
         <li>
           Aladhan: prayer times. We send the city you type and your calculation method or, if you tap Use my location, your
-          position rounded on your phone to about 1 km (two decimal places), never your exact position.
+          position rounded on your phone to about 1 km (two decimal places), never your exact position. For salah alerts,
+          our server asks Aladhan for the same place’s times, without saying who they are for.
         </li>
       </ul>
 

@@ -16,7 +16,11 @@ export interface Env {
   SEND_ENABLED?: string;
 }
 
-export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[] };
+/** kind: 'salah' for a salah alert (SALAH-ALERTS), which lives 20 minutes and offers "Turn off salah alerts". */
+export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[]; kind?: string };
+
+/** SALAH-ALERTS: a salah alert that can't reach the phone within 20 minutes is never shown late (Reviewer, #830 25 Dec 19:26). */
+export const SALAH_TTL = 1200;
 export type Push = typeof sendPush;
 
 // New-style secret keys go in apikey only; a legacy service_role JWT in both headers.
@@ -73,14 +77,15 @@ export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthet
       result.full = true;
       break;
     }
-    const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id });
+    const salah = n.kind === 'salah';
+    const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id, ...(salah ? { kind: 'salah' } : {}) });
     const gone: string[] = [];
     let delivered = false;
     let error: string | null = null;
     for (const device of n.devices) {
       result.requests += 1;
       try {
-        const status = await push(device, payload, keys, n.urgent);
+        const status = salah ? await push(device, payload, keys, true, undefined, SALAH_TTL) : await push(device, payload, keys, n.urgent);
         if (status === 404 || status === 410) gone.push(device.endpoint);
         else if (status >= 200 && status < 300) delivered = true;
         else error = `HTTP ${status}`;
