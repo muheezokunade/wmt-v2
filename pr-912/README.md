@@ -1,6 +1,6 @@
 # Pull request #912
 
-Commit `65fc2ad7a74b64052eaaa944f828a2a8f0d35415`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51936174684
+Commit `a3b441b466412ea15096cf2071761934e71a5e2c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51939419483
 
 ## 390 px
 
@@ -536,6 +536,9 @@ Commit `65fc2ad7a74b64052eaaa944f828a2a8f0d35415`, run https://github.com/muheez
 - [sign-ups-ask-dawn](390/sign-ups-ask-dawn.png)
 - [sign-ups-ask-dusk](390/sign-ups-ask-dusk.png)
 - [sign-ups-ask-plain](390/sign-ups-ask-plain.png)
+- [signed-up-dawn](390/signed-up-dawn.png)
+- [signed-up-dusk](390/signed-up-dusk.png)
+- [signed-up-plain](390/signed-up-plain.png)
 - [signin-code](390/signin-code.png)
 - [slept-off-admin-dawn](390/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](390/slept-off-admin-dusk.png)
@@ -1153,6 +1156,9 @@ Commit `65fc2ad7a74b64052eaaa944f828a2a8f0d35415`, run https://github.com/muheez
 - [sign-ups-ask-dawn](820/sign-ups-ask-dawn.png)
 - [sign-ups-ask-dusk](820/sign-ups-ask-dusk.png)
 - [sign-ups-ask-plain](820/sign-ups-ask-plain.png)
+- [signed-up-dawn](820/signed-up-dawn.png)
+- [signed-up-dusk](820/signed-up-dusk.png)
+- [signed-up-plain](820/signed-up-plain.png)
 - [signin-code](820/signin-code.png)
 - [slept-off-admin-dawn](820/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](820/slept-off-admin-dusk.png)
@@ -1750,6 +1756,9 @@ Commit `65fc2ad7a74b64052eaaa944f828a2a8f0d35415`, run https://github.com/muheez
 - [sign-ups-ask-dawn](1440/sign-ups-ask-dawn.png)
 - [sign-ups-ask-dusk](1440/sign-ups-ask-dusk.png)
 - [sign-ups-ask-plain](1440/sign-ups-ask-plain.png)
+- [signed-up-dawn](1440/signed-up-dawn.png)
+- [signed-up-dusk](1440/signed-up-dusk.png)
+- [signed-up-plain](1440/signed-up-plain.png)
 - [signin-code](1440/signin-code.png)
 - [slept-off-admin-dawn](1440/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](1440/slept-off-admin-dusk.png)
