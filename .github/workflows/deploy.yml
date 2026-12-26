@@ -233,12 +233,15 @@ jobs:
             echo "VITE_NOTIFY_URL=https://wmt-notify-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
             # COACH: "Plan with me". The database keeps it closed until it's turned on.
             echo "VITE_COACH_URL=https://wmt-coach-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",notify,"* ]]; then echo "VITE_NOTIFY_URL=https://wmt-notify-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",coach,"* ]]; then echo "VITE_COACH_URL=https://wmt-coach-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            # COACH-REPORT: "This answer isn't right", and the lines on Privacy that say so.
+            if [[ "$live" == *",coach,"* && "$live" == *",coach-report,"* ]]; then echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then

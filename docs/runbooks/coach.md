@@ -29,6 +29,19 @@ update private.coach_settings set calls_on = true;
 update public.platform_flags set enabled = true where key = 'coach';
 ```
 
+## "This answer isn't right"
+A member can tell the group's owner that an answer was wrong. It has its own flag, and doesn't use the model or the budget. Muheez says when.
+1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`.
+2. Run **Workers**, target `production`, only `coach`.
+3. Add `coach-report` to `LIVE_WORKERS`, beside `coach`, and deploy main. The Privacy page has its words from then.
+4. `update public.platform_flags set enabled = true where key = 'coach_report';`
+
+The owner reads them in Admin → Problems, under "Coach answers". Admins don't see that part or its count. The owner's page never says who sent one, so please don't look it up in the database. The owner's evening notice counts them with the other problems, with no words.
+
+**To stop it:** the same line with `false`. The button goes, and nothing more can be sent. The owner's part goes with it, so read what's there first: it's still deleted after 30 days, and shows again only if this is turned back on in time.
+
+**When more than a few people have the coach:** take "Only a few people have the coach for now…" off the sheet (`src/routes/goals/CoachReport.tsx`).
+
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
