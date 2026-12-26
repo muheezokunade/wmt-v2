@@ -71,7 +71,7 @@ select pg_temp.settle((select reference from r6));
 select pg_temp.at('2027-03-20 09:00+00');
 select public.apply_payment_reversal((select reference from r6), 'refund', 500000, 92);
 select results_eq($$ select status::text, grace_ends_at, trial_ends_at from pg_temp.sub(6) $$,
-  $$ values ('past_due', '2027-03-25 09:00+00'::timestamptz, null::timestamptz) $$, 'refunded after the free days: past due, with the usual 5 days');
+  $$ values ('past_due', '2027-03-25 22:00+00'::timestamptz, null::timestamptz) $$, 'refunded after the free days: past due, until 11pm on the 5th day (FEE-DEADLINE)');
 
 select pg_temp.at('2027-03-05 09:00+00');
 create temp table r7 as select pg_temp.checkout(7) as reference;

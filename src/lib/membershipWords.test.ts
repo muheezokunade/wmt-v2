@@ -16,9 +16,9 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   });
   it('in the trial: the days left, the date the first payment is due, and what follows', () => {
     expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
-      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
+      .toBe('FREE DAYS · 10 LEFT | Your first payment is due on 1 January 2027, when your free days end. After that it’s ₦5,000 a month.');
     expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
-      .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
+      .toContain('FREE DAYS · LAST DAY | Your first payment is due on 22 December 2026, when your free days end. After that it’s ₦13,500 every 3 months');
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
       .toBe('FREE FOR NOW | Free for you until 15 January 2027. After that it is ₦3,000 a month to stay. You are never charged unless you choose to pay.');
   });
@@ -29,15 +29,15 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   });
   it('REFUND-TOLD: when it was refunded in full, says so rather than that it is due', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-22T10:00:00Z', grace_ends_at: '2026-12-27T10:00:00Z', refunded_kobo: 5000000 })))
-      .toBe('PAYMENT DUE | Your ₦50,000 was refunded. To keep ticking, pay by 27 December 2026.');
+      .toBe('PAYMENT DUE | Your ₦50,000 was refunded. To keep ticking, pay by 11am on Sunday 27 December.');
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z', refunded_kobo: 500000 })))
       .toBe('OVERDUE | Your ₦5,000 was refunded. You can’t tick until you pay. Your history stays safe either way.');
   });
   it('when a payment is late: what was due, by when, and what stops', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z' })))
-      .toBe('PAYMENT DUE | Your ₦5,000 was due on 21 December 2026. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | Your ₦5,000 was due on 21 December 2026. Pay by 11am on Saturday 26 December to keep ticking. Your history stays safe either way.');
     expect(said(has({ status: 'past_due', trial_ends_at: '2026-12-20T10:00:00Z', grace_ends_at: '2026-12-25T10:00:00Z' })))
-      .toContain('Your free trial ended on 20 December 2026, and your first ₦5,000 is due. Pay by 25 December 2026');
+      .toContain('Your free days ended on 20 December 2026, and your first ₦5,000 is due. Pay by 11am on Friday 25 December');
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z' })))
       .toBe('OVERDUE | Your ₦5,000 was due on 10 December 2026. You can’t tick until you pay. Your history stays safe either way.');
   });
@@ -45,9 +45,9 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
     const card = { card_brand: 'visa', last4: '4081', channel: 'card', exp_month: 11, exp_year: 2026 };
     const late = has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z', next_charge_at: '2026-12-24T10:00:00Z' });
     expect(said({ ...late, card, refused: true }))
-      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081, which has expired. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081, which has expired. Pay by 11am on Saturday 26 December to keep ticking. Your history stays safe either way.');
     expect(said({ ...late, card: { ...card, exp_month: 12 }, refused: true }))
-      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081. Pay by 26 December 2026 to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081. Pay by 11am on Saturday 26 December to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
     // A new card since: it wasn't the one refused.
     expect(said({ ...late, card, refused: false })).toContain('Your ₦5,000 was due on 21 December 2026.');
     expect([cardExpiry(card, NOW), cardExpiry(card, Date.parse('2026-11-30T20:00:00Z')), cardExpiry({ ...card, exp_month: null }, NOW)]).toEqual(['November 2026', null, null]);

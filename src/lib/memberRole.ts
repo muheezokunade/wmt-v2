@@ -33,7 +33,7 @@ export function roleEffects(m: Pick<AdminMember, 'first_name' | 'role' | 'subscr
     // Dec-46: an admin's membership ended, and nothing restarts one but a payment (or a first trial).
     if (m.role === 'admin') out.push(m.subscription_status
       ? 'The fee doesn’t restart by itself. Ask them to pay on You › Membership.'
-      : 'They pay as a member from now on, after a free trial if your group has one.');
+      : 'They pay as a member from now on, after free days if your group has them.');
     else out.push('The membership fee doesn’t change.');
   }
   out.push('WMT doesn’t send a message about this, so tell them yourself.');

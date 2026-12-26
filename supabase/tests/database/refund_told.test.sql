@@ -68,7 +68,8 @@ select ok(pg_temp.told('b') like 'Your membership is due / Pay ₦5,000%', 'B is
 select set_config('wmt.test_now', (now() + interval '1 day 3 hours')::text, true) is null;
 select is((select count(*)::int from public.claim_renewals(50) r where r.email like 'refundtold-%'), 0, 'nor the next day');
 select ok(pg_temp.told('a') not like '%due%', 'A is not asked to pay');
-select is((pg_temp.sub('a')).grace_ends_at, now() + interval '5 days 2 hours', 'and still has the 5 days');
+select is((pg_temp.sub('a')).grace_ends_at, private.fee_deadline((pg_temp.sub('a')).space_id, (pg_temp.sub('a')).user_id, now() + interval '2 hours'),
+  'and still has to 11pm on the 5th day (FEE-DEADLINE)');
 select is((pg_temp.sub('a')).refunded_kobo, 500000::bigint, 'the retries do not lose it');
 select set_config('wmt.test_now', (date_trunc('day', now()) + interval '5 days 12 hours')::text, true) is null;
 update public.subscriptions set grace_ends_at = private.rules_now() + interval '3 hours' where space_id = '92e00000-0000-4000-8000-000000000001' and status = 'past_due';
