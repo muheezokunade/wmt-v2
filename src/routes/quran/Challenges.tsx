@@ -309,8 +309,8 @@ export function Running({ challenge: ch }: { challenge: MyChallenge }) {
           <section className={c.confirm} aria-label="Leave this challenge">
             <p>Leave {ch.name}? What you&apos;ve read stays yours.{ch.with !== 'alone' ? ' Nobody is told.' : ''}</p>
             <div className={c.actions}>
-              <button type="button" className={s.soft} onClick={() => setAsking(false)}>Keep reading</button>
-              <button type="button" className={s.soft} disabled={leave.isPending} onClick={() => void out()}>Leave</button>
+              <button type="button" className={`${s.soft} ${c.confirmButton}`} onClick={() => setAsking(false)}>Keep reading</button>
+              <button type="button" className={`${s.soft} ${c.confirmButton}`} disabled={leave.isPending} onClick={() => void out()}>Leave</button>
             </div>
           </section>
         )}
