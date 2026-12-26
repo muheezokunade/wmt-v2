@@ -2,7 +2,7 @@
  * Safari's engine: every route and state in Dawn and Dusk at 390 and 820 in WebKit, with Chromium beside it. A problem
  * counts only when Chromium doesn't have it; one that WebKit also shows on main is marked "main too".
  */
-import { blind, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { blind, launch, open, origins, painted, report, save, shoot, sideways, stayAtTop, widths } from './harness.mjs';
 import { listedElsewhere, runSteps, secondHalf } from '../second-half.mjs';
 import { areas } from './states.mjs';
 import sharp from 'sharp';
@@ -29,8 +29,8 @@ async function capture(engine, item, look, width, origin = origins.on) {
   const { ctx, page, errors } = await open(engines[engine], { origin, pathname: item.pathname, look, width, ...(item.pathname.includes('/read') ? { init: still } : item.pathname === '/signin/code' ? { init: emailed } : {}), ...item.options });
   try {
     if (item.steps) await item.steps(page);
-    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
-    await page.waitForTimeout(150);
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await stayAtTop(page);
     const facts = await page.evaluate(() => {
       const app = document.querySelector('[data-wmt-app-main]') ?? document.getElementById('root');
       const nav = document.querySelector('nav[aria-label="Main"]');
