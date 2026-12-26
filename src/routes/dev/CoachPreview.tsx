@@ -23,7 +23,7 @@ import s from '../goals/Coach.module.css';
  * ?report has "This answer isn't right" (COACH-REPORT); ?report=offline can't send it.
  * COACH-CHANGE, about a goal they already have: goal, goalchat and goalplan (add ?goal=c1 to the first), goalother?goal=c2 (another chat is open), goalgone?goal=x, and
  * cards (one change to an action they have, not in the app yet).
- * COACH-BACK, "Back on track": back0 (the way in, on the first screen), back?back (its own first screen), backchat, backstep and backrest (the two ends).
+ * COACH-BACK, "Back on track": back0 (the way in, on the first screen), back?back (its own first screen), backchat, backstep, backrest (the two ends) and backtired (our quiet line under an answer).
  * ?sister has the "Skip on excused days" switch.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -71,6 +71,7 @@ const tomorrow = () => { const now = new Date(); return isoDate(new Date(now.get
 const BACK_TURNS: Record<string, CoachTurn[]> = {
   backchat: [BACK_ASKED],
   backstep: [BACK_ASKED, { id: 'b2', said: 'Read a little', reply: { kind: 'step', say: 'One page is enough to begin.', on: tomorrow(), step: { title: 'Read 1 page before work', reason: 'You said mornings are quiet before you leave. One page is enough to begin.', schedule: 'daily', days: null, anchor: 'morning', at_time: null } } }],
+  backtired: [{ id: 'b4', said: 'I’m tired of everything', reply: { kind: 'ask', say: 'That sounds like a lot to carry. Would something small and easy help tomorrow?', choices: ['Something small', 'Just rest', 'I’m not sure'] } }],
   backrest: [{ id: 'b3', said: 'My father died last week.', reply: { kind: 'rest', say: 'I’m so sorry about your father. There’s nothing to plan today. Let people be with you, and take the time you need.' } }],
 };
 

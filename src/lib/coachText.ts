@@ -56,6 +56,9 @@ export const distressed = (text: string): boolean => {
   return DISTRESS.some((sign) => sign.test(words));
 };
 
+/** COACH-BACK: worn out by everything. It isn't distress by itself, so the coach answers, and our quiet line is on the screen too. */
+export const worn = (text: string): boolean => /\b(tired|sick|fed up|done) (of|with) (everything|it all|all of it)(?=$|[.,!;?])/.test(flat(text));
+
 const YOUNG = '(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)';
 const UNDERAGE: readonly RegExp[] = [
   // "I'm 15", "I am 15 years old and…", but not "I'm 15 minutes late" or "when I was 15".

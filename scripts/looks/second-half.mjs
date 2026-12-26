@@ -47,6 +47,7 @@ export const secondHalf = [
   ['coach-back-chat', '/dev/coach/backchat'],
   ['coach-back-step', '/dev/coach/backstep'],
   ['coach-back-rest', '/dev/coach/backrest'],
+  ['coach-back-tired', '/dev/coach/backtired'],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   // The Qur'an home before 23 Dec and after it: main and this branch both come here.

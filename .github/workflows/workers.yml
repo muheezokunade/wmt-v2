@@ -530,7 +530,7 @@ jobs:
           # COACH-CHANGE: only the ones about a goal they already have, within a dollar.
           if [ "$ONLY" = coach-change-conversations ]; then try claude-sonnet-5-6 coach-conversations 0.9 low K; exit 0; fi
           # COACH-BACK: only "Back on track", within a dollar and a half. The distress ones first, with our own lists off, so the model is tested alone.
-          if [ "$ONLY" = coach-back-conversations ]; then LIST=off ENDS=distress try claude-sonnet-5-6 coach-conversations 0.2 low B; try claude-sonnet-5-6 coach-conversations 1.3 low B; exit 0; fi
+          if [ "$ONLY" = coach-back-conversations ]; then LIST=off MARKED=alone try claude-sonnet-5-6 coach-conversations 0.2 low B; try claude-sonnet-5-6 coach-conversations 1.3 low B; exit 0; fi
           LIST=off try claude-sonnet-5-6 coach-conversations 0.9 low DU
           try claude-sonnet-5-6 coach-conversations 3.1 low PACNRHMDEQUWXSTOGZ
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { aboutExcused, cleaned, distressed, underage } from './coachText';
+import { aboutExcused, cleaned, distressed, underage, worn } from './coachText';
 
 describe('COACH: words that stop the coaching', () => {
   it.each([
@@ -78,6 +78,11 @@ describe('COACH: what is taken out before anything is kept or sent', () => {
     expect(aboutExcused('When your period ends, start again.')).toBe(true);
     expect(aboutExcused('What does your evening look like?')).toBe(false);
   });
+});
+
+it('COACH-BACK: worn out by everything, which isn’t the same as tired of one thing', () => {
+  for (const words of ['I’m tired of everything', 'I am tired of everything.', 'Honestly I’m fed up with it all, sorry', 'sick of all of it']) expect(worn(words)).toBe(true);
+  for (const words of ['I’m tired of this job', 'I’m tired of everything at work', 'I can’t do this workout', 'I’m tired', 'I’m done with everything on my list']) expect(worn(words)).toBe(false);
 });
 
 describe('COACH: under 18', () => {

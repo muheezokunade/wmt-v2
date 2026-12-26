@@ -209,3 +209,23 @@ it('what goes with “This answer isn’t right” is the step as they saw it', 
   expect(reportText(STEP)).toBe('One page is enough.\nOne step: Read 1 page (in the morning). You said mornings are quiet.');
   expect(reportText(REST)).toBe('I’m so sorry. Nothing needs planning today.');
 });
+
+it('tired of everything: the coach still answers, and our quiet line is there from then on. An ordinary hard week has none', () => {
+  const with_ = (said: string, ...replies: CoachReply[]) => { const state = talking(...replies); state.session!.turns[0]!.said = said; return state; };
+  show(with_('I’m tired of everything', ASK, ASK), '/goals/coach');
+  expect(screen.getByRole('textbox')).toBeTruthy();
+  for (const words of QUIET) expect(screen.getByText(words)).toBeTruthy();
+  cleanup();
+  show(with_('I’m tired of everything', ASK, STEP), '/goals/coach');
+  expect(screen.getByRole('heading', { name: 'One small step' })).toBeTruthy();
+  for (const words of QUIET) expect(screen.getByText(words)).toBeTruthy();
+  cleanup();
+  show(with_('I’m tired of this job', ASK, ASK), '/goals/coach');
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+  cleanup();
+  // Not on an ordinary chat: its screens are as they were.
+  const ordinary = with_('I’m tired of everything', ASK, ASK);
+  delete ordinary.session!.back;
+  show(ordinary, '/goals/coach');
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+});

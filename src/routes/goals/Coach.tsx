@@ -6,7 +6,7 @@ import { buttonClass } from '../../components/ui/buttonClass';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { cleaned, distressed, underage } from '../../lib/coachText';
+import { cleaned, distressed, underage, worn } from '../../lib/coachText';
 import { BACK_BUILT, CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, stepDay, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_BACK, privateWords, REFER, REFUSED_CONTACT, STUCK, UNREAD_BACK, unreadWords } from '../../lib/coachWords';
@@ -205,6 +205,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
 
   const turns = session?.turns ?? [];
   const last = turns[turns.length - 1]?.reply;
+  const heavy = hard && turns.some((turn) => worn(turn.said));
   // The newest plan, even when they went on to ask something else: it's never lost.
   const planAt = turns.reduce((at, turn, i) => (turn.reply.kind === 'plan' ? i : at), -1);
   const planned = planAt >= 0 ? turns[planAt]!.reply : null;
@@ -321,7 +322,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   }
   if (step && session && (last?.kind === 'step' ? !talking : back)) {
     return wrap(name, <>
-      <BackStep key={stepAt} step={step.step} day={stepDay(step.on, timeZone)} {...(turns.slice(0, stepAt).some((turn) => turn.reply.kind === 'step') ? { say: step.say } : {})} canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }}
+      <BackStep key={stepAt} heavy={heavy} step={step.step} day={stepDay(step.on, timeZone)} {...(turns.slice(0, stepAt).some((turn) => turn.reply.kind === 'step') ? { say: step.say } : {})} canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }}
         {...(takes.length ? { onAdd: () => setAdding(takes.length === 1 ? takes[0]! : 'choose') } : {})} onDone={() => void leave().then(() => navigate('/today'))} report={reportOn(turns[stepAt]!)} />
       {adding === 'choose' && <ChooseGoal goals={takes} onChoose={setAdding} onClose={() => setAdding(null)} />}
     </>);
@@ -344,8 +345,8 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const ask = hard ? ASK_BACK : goal ? ASK_GOAL : ASK_FIRST;
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
-  // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
-  const unanswered = !sending && (Boolean(failed) || last?.kind === 'stuck');
+  // They wrote, and the coach had no answer, or it's been too much for them. The same line as on Ended, in the same place: the foot of the screen.
+  const unanswered = !sending && (Boolean(failed) || last?.kind === 'stuck' || heavy);
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>

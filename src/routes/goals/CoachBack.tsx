@@ -54,8 +54,8 @@ const when = (step: Pick<CoachAction, 'anchor' | 'at_time'>, day: Day) => [
 ].filter(Boolean).join(' · ');
 
 /** The end: one step, and nothing added to a goal. Both ways on are the app's own, and theirs to choose. */
-export function BackStep({ step, day, say, canTalk, onTalk, onAdd, onDone, report }: {
-  step: CoachAction; /** Which day it's for, as they read it now. */ day: Day; /** What the coach says about a change they asked for. */ say?: string; canTalk: boolean; onTalk: () => void;
+export function BackStep({ step, day, heavy, say, canTalk, onTalk, onAdd, onDone, report }: {
+  step: CoachAction; /** Which day it's for, as they read it now. */ day: Day; /** They said they're tired of everything. */ heavy: boolean; /** What the coach says about a change they asked for. */ say?: string; canTalk: boolean; onTalk: () => void;
   /** Not there when no goal of theirs can take an action. */ onAdd?: () => void; onDone: () => void; report?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -82,6 +82,7 @@ export function BackStep({ step, day, say, canTalk, onTalk, onAdd, onDone, repor
         <Link to="/you/grace/comeback" className={s.row}><Row icon="goal" title="Put up to three actions first">Comeback mode, for three days. Everything else still counts as normal.</Row></Link>
         {onAdd && <button type="button" className={s.row} onClick={onAdd}><Row icon="pen" title="Add this step to a goal">It becomes an action for every day.</Row></button>}
       </div>
+      {heavy && <Quiet />}
       {report}
     </div>
   );

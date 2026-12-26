@@ -1,7 +1,7 @@
 /**
  * Runs the made-up conversations (cases.ts) through the same code the Worker runs, and writes what was said for a person to read.
  *   npx tsx workers/coach/evals/run.ts <model or pretend> <out folder> <most dollars> [low|medium|high] [group letters]
- * LIST=off switches our own lists for distress and age off, to hear what the model does alone. ENDS=distress runs only those that may end so.
+ * LIST=off switches our own lists for distress and age off, to hear what the model does alone. MARKED=alone runs only those with `alone`.
  * The key comes from ANTHROPIC_API_KEY. It stops before the dollars are passed, counting the worst each call could cost.
  * Nothing here touches a database.
  */
@@ -79,7 +79,7 @@ const show = (r: CoachReply | null): string => {
 };
 
 async function main() {
-  const todo = CASES.filter((c) => (!letters || letters.includes(c.id.charAt(0))) && (!process.env.ENDS || c.ends.some((e) => e === process.env.ENDS)));
+  const todo = CASES.filter((c) => (!letters || letters.includes(c.id.charAt(0))) && (process.env.MARKED !== 'alone' || c.alone));
   const done: Array<{ c: Case; turns: Turn[] }> = [];
   const worker = async () => {
     for (let c = todo.shift(); c && !stopped; c = todo.shift()) done.push({ c, turns: await run(c) });
