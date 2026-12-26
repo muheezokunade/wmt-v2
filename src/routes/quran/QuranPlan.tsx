@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, LoadError, SubHeader, Toggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -118,12 +118,12 @@ export function Choose({ data }: { data: QuranPlanState }) {
 }
 const daysTo = (from: string, to: string) => Math.max(1, Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1);
 
-export function Running({ data, plan }: { data: QuranPlanState; plan: Plan }) {
+export function Running({ data, plan, askStop = false }: { data: QuranPlanState; plan: Plan; askStop?: boolean }) {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
   const navigate = useNavigate();
   const stop = useStopPlan(space, user);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(askStop);
   const share = plan.share ?? 0;
   const read = plan.read ?? 0;
   const from = plan.from ?? data.page;
@@ -131,7 +131,7 @@ export function Running({ data, plan }: { data: QuranPlanState; plan: Plan }) {
   return <>
     <SubHeader title="Finish the Qur'an" subline={subline(plan.finish)} backTo="/grow/quran" />
     <main className={s.page}>
-      {plan.day_no !== undefined && <span className={s.capsule}>Day {Math.min(plan.day_no, plan.days)} of {plan.days}</span>}
+      {plan.day_no !== undefined && !plan.over && <span className={s.capsule}>Day {Math.min(plan.day_no, plan.days)} of {plan.days}</span>}
 
       {plan.over ? (
         <section className={c.private} aria-labelledby="over-h">
@@ -191,9 +191,9 @@ export function Running({ data, plan }: { data: QuranPlanState; plan: Plan }) {
         <p className={c.kicker} id="where-h">Your khatm</p>
         <p className={c.personName} style={{ margin: 0 }}>Page {data.page} of 604</p>
         <div className={s.bar} aria-hidden="true"><span style={{ width: `${Math.round((data.page / 604) * 100)}%` }} /></div>
-        <p className={s.meta}>{data.left} pages left · by {longDay(plan.last_day)}</p>
+        <p className={s.meta}>{data.left} pages left{plan.over ? '' : ` · by ${longDay(plan.last_day)}`}</p>
       </section>
-      {plan.action && data.action_title && <p className={s.note}>Ticks &ldquo;{data.action_title}&rdquo; on Today when today&apos;s pages are read.</p>}
+      {plan.action && data.action_title && !plan.excused && !plan.over && <p className={s.note}>Ticks &ldquo;{data.action_title}&rdquo; on Today when today&apos;s pages are read.</p>}
       <div className={s.wide}>
         {plan.over || plan.heavy
           ? <Button onClick={() => navigate('/grow/quran/plan/change')}>Change the finish day</Button>
@@ -205,8 +205,8 @@ export function Running({ data, plan }: { data: QuranPlanState; plan: Plan }) {
           <section className={c.confirm} aria-label="Stop this plan">
             <p>Stop the plan? Your khatm place stays where it is.</p>
             <div className={c.actions}>
-              <button type="button" className={s.soft} onClick={() => setAsking(false)}>Keep going</button>
-              <button type="button" className={s.soft} disabled={stop.isPending} onClick={() => void stop.mutateAsync(undefined).then(() => navigate('/grow/quran', { replace: true }))}>Stop</button>
+              <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setAsking(false)}>Keep going</button>
+              <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={stop.isPending} onClick={() => void stop.mutateAsync(undefined).then(() => navigate('/grow/quran', { replace: true }))}>Stop</button>
             </div>
           </section>
         )}
@@ -302,7 +302,7 @@ export function Finished({ plan }: { plan: Plan }) {
       <Photo title="The Qur'an, finished" line={`${longDay(plan.starts_on)} to ${longDay(plan.finished_on ?? plan.last_day)}`} />
       <p className={s.label}>What next</p>
       <div className={s.wide}><ButtonLink to="/grow/quran/plan?another">Start another khatm</ButtonLink></div>
-      <div className={s.wide}><ButtonLink variant="secondary" to="/grow/quran">Back to the Qur&apos;an</ButtonLink></div>
+      <div className={s.wide}><Link className={`${s.soft} ${p.wideSoft} ${p.softLink}`} to="/grow/quran">Back to the Qur&apos;an</Link></div>
       <p className={s.note}>Your khatm place goes back to page 1 when you start again.</p>
     </main>
   </>;
@@ -331,7 +331,7 @@ export function PlanCard({ data }: { data: QuranPlanState }) {
     <section className={`${q.lookPanel} ${s.homeCard}`} aria-labelledby="home-plan">
       <div className={s.homeHead}>
         <h2 id="home-plan">{subline(x.finish)}</h2>
-        <span className={s.capsule}>{x.waiting ? 'Starts on 1 Ramadan' : x.day_no !== undefined ? `Day ${Math.min(x.day_no, x.days)} of ${x.days}` : ''}</span>
+        {!x.over && <span className={s.capsule}>{x.waiting ? 'Starts on 1 Ramadan' : x.day_no !== undefined ? `Day ${Math.min(x.day_no, x.days)} of ${x.days}` : ''}</span>}
       </div>
       {!x.waiting && !x.over && !x.excused && <>
         <p className={s.meta}>Today: pages {x.from} to {(x.from ?? 0) + share - 1} · {read} of {share} read</p>

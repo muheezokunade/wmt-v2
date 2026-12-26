@@ -4,7 +4,9 @@ import { useParams } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { planKey, type QuranPlan, type QuranPlanState } from '../../lib/quranPlan';
+import { BottomNav } from '../../components/ui';
 import { Change, Choose, Finished, PlanCard, Running, Waits } from '../quran/QuranPlan';
+import f from './FocusNightPreview.module.css';
 
 /**
  * /dev/plan (QURAN-PLAN): the real plan screens with made-up progress, no sign-in, nothing saved. Thursday 7 January
@@ -15,6 +17,7 @@ import { Change, Choose, Finished, PlanCard, Running, Waits } from '../quran/Qur
  *   /dev/plan/excused     An excused day: no pages        /dev/plan/over       The finish day has passed
  *   /dev/plan/change      Change the finish day           /dev/plan/waits      Before 1 Ramadan
  *   /dev/plan/finished    Finished                        /dev/plan/home       The way in (?running)
+ *   /dev/plan/stop        The plan with "Stop the plan?" open
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -38,7 +41,7 @@ function plan(screen: string): QuranPlan | null {
 
 function sample(screen: string): QuranPlanState {
   const home = new URLSearchParams(window.location.search);
-  const p = screen === 'choose' || (screen === 'home' && !home.has('running')) ? null : plan(screen === 'home' ? 'today' : screen === 'change' ? 'today' : screen);
+  const p = screen === 'choose' || (screen === 'home' && !home.has('running')) ? null : plan(screen === 'home' || screen === 'change' || screen === 'stop' ? 'today' : screen);
   return { day: '2027-01-07', page: p?.page ?? 134, left: p?.left ?? 471, ramadan: RAMADAN, plan: p, action_title: "Read the Qur'an" };
 }
 
@@ -55,12 +58,16 @@ export function Component() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
+          {/* The real page sits in the app's shell, with its tab bar; the preview draws the bar the same way. */}
+          <div className={f.shell}>
           {screen === 'home' ? <div style={{ padding: 16, display: 'grid', gap: 14, maxWidth: 640, margin: '0 auto' }}><PlanCard data={data} /></div>
             : !x ? <Choose data={data} />
               : screen === 'change' ? <Change data={data} plan={x} />
                 : x.finished ? <Finished plan={x} />
                   : x.waiting ? <Waits data={data} plan={x} />
-                    : <Running data={data} plan={x} />}
+                    : <Running data={data} plan={x} askStop={screen === 'stop'} />}
+          {screen !== 'home' && <div className={f.dock}><BottomNav at="/grow" /></div>}
+          </div>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

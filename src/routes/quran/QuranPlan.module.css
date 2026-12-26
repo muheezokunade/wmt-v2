@@ -5,3 +5,4 @@
 .toggleCard :global([class*='toggleRow']) { border-bottom: none; padding-block: 0; }
 .wideSoft { width: 100%; min-height: 48px; border-radius: 18px; }
 .date { min-height: 48px; border-radius: 14px; border: none; padding: 0 12px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: inherit; width: 100%; box-sizing: border-box; }
+.softLink { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; color: var(--ink); font-weight: 600; }
