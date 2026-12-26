@@ -10,6 +10,11 @@ if (!id || !secret) {
   process.exit(1);
 }
 
+// Content Sync has its own scope, which new server apps hold by default but must ask for (quran/qf-api-docs, contracts/content-scopes).
+// Apps that hold the older "content" ask for that alone.
+const base = scope || 'content.quran.read content.audio.read content.metadata.read content.translations.read content.tafsirs.read';
+const ask = base.split(' ').includes('content') ? base : `${base} content.sync.read`;
+
 /** A fixed word from an error answer (invalid_scope, insufficient_scope…), or "" if there isn't one. */
 const errorName = (body) => {
   for (const key of ['error', 'type', 'code']) {
@@ -24,7 +29,7 @@ const words = async (response) => errorName(await response.json().catch(() => ({
 const token = await fetch(OAUTH, {
   method: 'POST',
   headers: { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-  body: new URLSearchParams({ grant_type: 'client_credentials', scope: scope || 'content.quran.read content.audio.read content.metadata.read content.translations.read content.tafsirs.read' }),
+  body: new URLSearchParams({ grant_type: 'client_credentials', scope: ask }),
   signal: AbortSignal.timeout(10_000),
 });
 if (!token.ok) {
