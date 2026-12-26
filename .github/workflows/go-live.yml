@@ -22,7 +22,7 @@ name: Go live (production)
 #   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
 #                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
 #                  accounts, then the real one, all or nothing. Before 29 December.
-#   rest           move named deactivated old accounts with real records, as members who have left: scripts/migration/rest-move.sql.
+#   rest           move named deactivated old accounts with real records, switched off (an admin can reactivate them): scripts/migration/rest-move.sql.
 #                  Without "apply": a dry run with every check, then undone. With it: the dry run, the accounts (no email),
 #                  then the real one, all or nothing. Daytime only (06:00 to 22:30 Lagos). Muheez sees the list first.
 #
@@ -402,7 +402,7 @@ jobs:
           echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."
 
       # ---- rest ------------------------------------------------------------------------------
-      - name: Move the rest (deactivated old accounts with real records), as members who have left
+      - name: Move the rest (deactivated old accounts with real records), switched off
         if: inputs.step == 'rest'
         env:
           OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
@@ -434,4 +434,4 @@ jobs:
           rm -f ./*.csv
           echo "4. The real one"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f rest-move.sql
-          echo "::notice::Moved ${BASH_REMATCH[1]} listed old accounts (less any left out) as members who have left."
+          echo "::notice::Moved ${BASH_REMATCH[1]} listed old accounts (less any left out), switched off."

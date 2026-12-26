@@ -1,5 +1,5 @@
--- REST-MOVE (Muheez, 26 Dec; Reviewer, #830 06:26): the old app's deactivated accounts that have real records come across,
--- as members who have left. Moves only the old accounts whose md5(id) is given, all or nothing: everything after the emails
+-- REST-MOVE (Muheez, 26 Dec; Reviewer, #830 06:26 and 07:12): the old app's deactivated accounts that have real records
+-- come across switched off ('deactivated', as Admin's Deactivate leaves someone), so an admin can reactivate them later. Moves only the old accounts whose md5(id) is given, all or nothing: everything after the emails
 -- step is one transaction, and any check that fails undoes all of it. Counts only in the output, never a name or an email.
 --
 --   -v ids='md5,md5,…'      md5 of each old user id (the list Muheez has seen)
@@ -10,8 +10,9 @@
 --                           has a life here, so its person is left out and counted, never merged
 --   -v apply=yes            anything else: does it all, checks it all, then undoes it (the dry run, the default)
 --
--- How they come in: 'left', as migration.run already brings a deactivated account, a member, in no family and no buddy
--- pair, with their history, ticks, coins and belt, goals as past goals, and the months they paid. Nothing owed, asked or
+-- How they come in: migration.run brings a deactivated account in as 'left'; then it's switched off, with a
+-- member_deactivations row from the move day (no family, no membership to freeze, a plain reason). A member, in no family
+-- and no buddy pair, with their history, ticks, coins and belt, goals as past goals, and the months they paid. Nothing owed, asked or
 -- running comes, and nothing is sent: no email (create-accounts.mjs sends none), no notice, no fee due.
 -- Daytime only: refused between 22:30 and 06:00 Lagos, so it never meets the nightly close or the go-live window.
 -- Needs a fresh load-export.sql first, in the same run: it edits those loaded copies, never the old app.
@@ -71,7 +72,9 @@ select :'step' = 'emails' as rest_emails \gset
 \endif
 select set_config('rest.apply', :'apply', false) as d \gset rest_
 
-begin;
+-- Repeatable read: members tick in the daytime, and the before-and-after compare must see one snapshot of everyone else,
+-- or someone's tick between the two counts would read as a change and undo the run.
+begin isolation level repeatable read;
 delete from rest_people where left_out;
 alter table rest_people add uid uuid;
 -- A dry run makes the missing accounts itself, only inside this transaction, so it leaves none behind.
@@ -100,6 +103,9 @@ create function pg_temp.rest_others() returns jsonb language sql as $$
     'messages', (select count(*) from public.notifications) + (select count(*) from public.whatsapp_messages))
 $$;
 create temp table rest_before on commit drop as select pg_temp.rest_others() as j;
+\if :{?pause}
+  select pg_sleep(:pause);   -- tests only: room for another session to tick here
+\endif
 
 -- 1. The loaded copy, for these people only. The old app isn't touched, and every load replaces it.
 update migration.old_users u set is_active = false, is_admin = false from rest_people p where p.id = u.id;
@@ -138,7 +144,7 @@ select format('select migration.run_records(%L, %L)', email, :'rest_cutover') fr
 select migration.report_checkin_gaps_for(array(select id from rest_people), :'rest_cutover');
 \o
 
--- 3. As people who have left.
+-- 3. Switched off, as Admin's Deactivate leaves someone.
 create temp table rest_new on commit drop as
 select p.id as old_id, m.new_id as uid, s.id as space_id, p.last_tick
   from rest_people p join migration.id_map m on m.old_table = 'users' and m.old_id = p.id::text
@@ -149,8 +155,12 @@ update public.goals g set dropped_from = :'rest_cutover'::date from rest_new n
 -- The months they paid stay in their payments; nothing runs on to fall due.
 update public.subscriptions x set status = 'ended' from rest_new n
  where x.user_id = n.uid and x.space_id = n.space_id and x.status not in ('cancelled', 'ended');
--- If they come back, the whole Welcome, first goals and the rules included (join_membership then starts rules-first).
+-- If they come back, the whole Welcome, first goals and the rules included.
 update public.onboarding o set from_old_app = false from rest_new n where o.user_id = n.uid and o.space_id = n.space_id;
+update public.memberships m set status = 'deactivated', role = 'member' from rest_new n
+ where m.user_id = n.uid and m.space_id = n.space_id and m.status = 'left';
+insert into public.member_deactivations (space_id, user_id, reason, deactivated_by, deactivated_at, from_day, family_id, subscription_id, subscription_status)
+select space_id, uid, 'Came over from the old app, switched off', null, private.rules_now(), :'rest_cutover'::date, null, null, null from rest_new;
 
 -- 4. Every check, or nothing stays.
 do $$
@@ -163,7 +173,8 @@ begin
   for r in
     select * from (values
       ('not moved', (select v_expect - count(*) from rest_new)),
-      ('not a member who has left', (select v_expect - count(*) from rest_new n join public.memberships m on m.user_id = n.uid and m.space_id = n.space_id and m.status = 'left' and m.role = 'member')),
+      ('not switched off as a member', (select v_expect - count(*) from rest_new n join public.memberships m on m.user_id = n.uid and m.space_id = n.space_id and m.status = 'deactivated' and m.role = 'member')),
+      ('no switched-off record from today', (select v_expect - count(*) from rest_new n join public.member_deactivations x on x.space_id = n.space_id and x.user_id = n.uid and x.reactivated_at is null and x.from_day = v_cut and x.family_id is null and x.subscription_id is null)),
       ('a membership anywhere else', (select count(*) from rest_new n join public.memberships m on m.user_id = n.uid and m.space_id <> n.space_id)),
       ('in a family', (select count(*) from rest_new n join public.buddy_family_members f on f.user_id = n.uid)),
       ('in a pair', (select count(*) from rest_new n join public.buddy_pairs b on n.uid in (b.member_a, b.member_b))),
@@ -189,7 +200,7 @@ begin
 end $$;
 \echo 'Every check passes. What came (counts only):'
 insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
-select space_id, null, 'migration.rest_move', 'memberships', uid, jsonb_build_object('as', 'left') from rest_new;
+select space_id, null, 'migration.rest_move', 'memberships', uid, jsonb_build_object('as', 'deactivated') from rest_new;
 select count(*) as members,
        (select count(*) from public.task_days d join rest_new n on n.uid = d.owner_id) as ticks,
        (select count(*) from public.goals g join rest_new n on n.uid = g.owner_id) as past_goals,

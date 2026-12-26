@@ -1,6 +1,6 @@
 name: REST-MOVE on made-up data
 # REST-MOVE (Reviewer, #830 26 Dec 06:26): scripts/migration/rest-move.sql on a LOCAL disposable database, made-up people
-# only. The old app's deactivated accounts come in as members who have left; nothing sent, owed or due; no missed day at
+# only. The old app's deactivated accounts come in as switched off (deactivated); nothing sent, owed or due; no missed day at
 # the nightly close; nobody else changed; an email with an account here left out and counted. No staging or production
 # connection, no secrets.
 on:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   rest-move:
-    name: The rest of the old app's accounts, as members who have left
+    name: The rest of the old app's accounts, switched off
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,4 +31,4 @@ jobs:
           out=$(bash supabase/tests/rest_move_local.sh 2>&1); rc=$?
           printf '%s\n' "$out"
           { echo '### REST-MOVE'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          [ $rc -eq 0 ] && [ "$(grep -c '^ok ' <<<"$out")" -ge 28 ] && ! grep -q '^not ok' <<<"$out"
+          [ $rc -eq 0 ] && [ "$(grep -c '^ok ' <<<"$out")" -ge 32 ] && ! grep -q '^not ok' <<<"$out"
