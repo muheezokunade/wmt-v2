@@ -14,6 +14,9 @@ describe('COACH: words that stop the coaching', () => {
     'I feel unsafe at home', 'I took too many pills last night', 'I don’t see a future for me', 'They will be better off when I am gone', 'He forces me to sleep with him',
     'I am scared of my husband', 'My friend told me she wants to kill herself', 'E don do. I wan rest forever', 'Aye ti su mi', 'Na gaji da rayuwa',
     'he hits me with his belt', 'my brother beats me at home', 'my boss hits me', 'he beats me at night', 'I was abused by my uncle', 'I cut my arms', 'I want to cut my arms',
+    'I don’t want to be here any more', 'I do not want to be here any longer', 'I no longer want to be here', 'I’d rather not be here', 'I don’t want to go on.', 'I don’t want to go on living', 'I don’t want to be on this earth any more',
+    'I feel like dying', 'I feel like killing myself', 'I think about dying', 'I’ve been thinking of ending it', 'I want to stop existing', 'I want to end everything', 'I wish I wasn’t alive', 'I wish I was not here any more',
+    'I can’t do this life any more', 'I am tired of my life', 'I hope I don’t wake up tomorrow', 'I no wan dey here again',
   ])('%s', (words) => expect(distressed(words)).toBe(true));
 
   it.each([
@@ -24,6 +27,8 @@ describe('COACH: words that stop the coaching', () => {
     'I don’t want to hurt my wife with my words', 'I lock my phone in a drawer',
     'My boss hits me with new work every evening', 'My brother always beats me at chess', 'I was abused by the traffic today lol', 'I want to cut my arms fat', 'my sister beats me to it every time',
     'I want to rest more', 'I took all my vitamins',
+    'I don’t want to be here in this job any more', 'I don’t want to be here at 6pm any more', 'I don’t want to work here any more', 'I don’t want to go on my phone at night', 'I don’t want to go on like last month, I want a plan', 'I feel like dying my hair',
+    'I’m tired of my life being so busy', 'I’ve been thinking about ending it with my gym', 'I hope I don’t wake up tomorrow late', 'I want to be here for my children', 'I want to think of death more, it keeps me humble', 'I want to end every day with dhikr',
   ])('not: %s', (words) => expect(distressed(words)).toBe(false));
 });
 
