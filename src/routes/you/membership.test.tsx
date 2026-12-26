@@ -141,6 +141,31 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.getByText(/^Add a card: we charge ₦50 once to check it\./)).toBeTruthy();
   });
 
+  it('NO-FEE: a member the owner made free reads why, with no Pay, card, longer plan or "Ask for more time"', async () => {
+    open({ subscription: null, plan: PLAN, card: null, payments: [], noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByText('The owner has made your membership free. You do everything every member does.')).toBeTruthy();
+    expect(screen.queryByText('Owners and admins of a group have no membership fee.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pay|Add a card|Ask/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Card' })).toBeNull();
+    // Never paid: no empty Payments section.
+    expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
+  });
+
+  it('NO-FEE: when whether she pays can\'t be read, Membership says it couldn\'t load, never a price and Pay', async () => {
+    vi.mocked(membership.fetchMembership).mockRejectedValue(new Error('Failed to fetch'));
+    renderApp('/you/membership');
+    expect(await screen.findByText(/We couldn.t load your membership/, undefined, { timeout: 8_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+  });
+
+  it('NO-FEE: made free after paying, her receipts are still listed', async () => {
+    open({ ...ACTIVE, subscription: null, card: null, noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Payments' })).toBeTruthy();
+    expect(screen.getByText('Receipt')).toBeTruthy();
+  });
+
   it('paid up for more than a week: no Pay button', async () => {
     open(ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();

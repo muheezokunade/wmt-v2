@@ -39,6 +39,8 @@ export type AdminMember = {
   /** NEWCOMERS (890000): false while they haven't finished setting up (the rules not accepted). Undefined before it. */
   set_up?: boolean;
   status: MemberStatus;
+  /** NO-FEE (930000): the owner has made this membership free. The reason is the owner's alone. Missing before 930000. */
+  fee_free?: boolean;
 };
 
 export const adminMembersKey = (spaceId: string) => ['admin-members', spaceId] as const;
@@ -90,6 +92,8 @@ const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', 
 
 /** The Membership column (short, capitals) and the detail line. */
 export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
+  // NO-FEE (930000): set by the owner; admins see this and nothing more (no reason, not who set it).
+  if (m.fee_free) return { short: 'NO FEE', long: 'No fee' };
   switch (m.subscription_status) {
     case 'trialing': {
       // NEWCOMERS: a practice tick before the first counted day: the free days haven't started, so no "13 days left".
