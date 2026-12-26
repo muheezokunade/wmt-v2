@@ -114,8 +114,8 @@ export function Component() {
       range={practice} load={readerPreview}
       after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
   }
-  // RECITE-TO part 1, on made-up people: /dev/quran/recite, recite-new, recite-mine, recite-toyou (?checker), recite-answered,
-  // recite-removed, recite-notheard. ?none: nobody to recite to.
+  // RECITE-TO part 1, on made-up people: /dev/quran/recite, recite-new (?chosen, ?fail, ?none), recite-toyou (?buddy, ?voice),
+  // recite-mine, recite-answered, recite-removed, recite-notheard.
   if (screen?.startsWith('recite')) {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const listeners: Listener[] = search.has('none') ? [] : [
@@ -131,20 +131,21 @@ export function Component() {
       { id: 'notheard', mine: true, other: 'Abdullah', listener: 'buddy', portion: { surah: 112, from: 1, to: 4 }, sent_at: ago(24 * 3), seconds: 40, status: 'withdrawn' },
     ];
     const sound = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-    const one = (id: string) => items.find((i) => i.id === id)!;
+    // ?fail: the send fails, so the recording stays on the phone.
+    const send = async () => { if (search.has('fail')) throw new Error('offline'); };
     const page = (title: string, body: React.ReactNode) => (
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <SubHeader title={title} subline="Qur’an" backTo="/dev/quran/recite" />
         {body}
-        <BottomNav />
+        <BottomNav at="/grow" />
       </div>
     );
-    if (screen === 'recite-new') return page('Record a recitation', <ReciteNew listeners={listeners} onSend={async () => undefined} />);
-    if (screen === 'recite' ) return page('Recite to someone', <ReciteList items={items} newTo="/dev/quran/recite-new" openTo={(id) => `/dev/quran/recite-${id}`} />);
-    const id = screen.slice('recite-'.length);
-    const item = one(id) ?? one('toyou');
-    return page(item.mine ? 'Your recitation' : 'A recitation for you', <RecitationPage item={item} src={sound} answerSrc={sound} readerTo="/dev/quran/read" againTo="/dev/quran/recite-new"
-      onAnswer={async () => undefined} onDelete={async () => undefined} />);
+    if (screen === 'recite-new') return page('Record a recitation', <ReciteNew listeners={listeners} chosen={search.has('chosen') ? 'b' : undefined}
+      onSend={send} doneTo="/dev/quran/recite" circlesTo="/dev/quran#quran-circle" />);
+    if (screen === 'recite') return page('Recite to someone', <ReciteList items={items} newTo="/dev/quran/recite-new" openTo={(id) => `/dev/quran/recite-${id}`} />);
+    const item = items.find((i) => i.id === screen.slice('recite-'.length)) ?? items[0]!;
+    return page(item.mine ? 'Your recitation' : 'A recitation for you', <RecitationPage item={item} src={sound} answerSrc={sound} readerTo="/dev/quran/read"
+      againTo="/dev/quran/recite-new" voiceOpen={search.has('voice')} onAnswer={send} onDelete={async () => undefined} />);
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"

@@ -35,42 +35,62 @@ it('lists what waits for her apart from what she sent', () => {
   expect(screen.getByRole('heading', { name: '1 waiting for you' })).toBeTruthy();
   expect(screen.getByRole('link', { name: /Al-Mulk 1 to 10/ }).getAttribute('href')).toBe('/r/r');
   expect(screen.getByRole('link', { name: /An-Naba 1 to 16.*To Abdullah/ })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Recite to someone' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Record a recitation' }).getAttribute('href')).toBe('/new');
 });
 
 it('asks who listens before it records, and says when there is no one', async () => {
-  show(<ReciteNew listeners={[{ id: 'b', first_name: 'Abdullah', role: 'buddy' }, { id: 'c', first_name: 'Yusuf', role: 'checker', circle: 'Ihsan circle' }]} onSend={vi.fn()} />);
+  show(<ReciteNew listeners={[{ id: 'b', first_name: 'Abdullah', role: 'buddy' }, { id: 'c', first_name: 'Yusuf', role: 'checker', circle: 'Ihsan circle' }]} onSend={vi.fn()} doneTo="/list" circlesTo="/circles" />);
   expect(screen.getByText('Choose who listens first.')).toBeTruthy();
   await userEvent.click(screen.getByRole('radio', { name: /Yusuf/ }));
   expect(screen.queryByText('Choose who listens first.')).toBeNull();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Surah' }), '112');
   expect(screen.getAllByRole('option', { name: /^\d$/ }).length).toBe(8);
-  expect(screen.getByText('Al-Ikhlas 1 to 4')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Record Al-Ikhlas 1 to 4' })).toBeTruthy();
   cleanup();
-  show(<ReciteNew listeners={[]} onSend={vi.fn()} />);
+  show(<ReciteNew listeners={[]} onSend={vi.fn()} doneTo="/list" circlesTo="/circles" />);
   expect(screen.getByText(/There’s no one to recite to yet/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Find a Qur’an circle' }).getAttribute('href')).toBe('/circles');
 });
 
-it('lets a checker rate, a buddy answer by voice only, and never shows the words of the portion', async () => {
+it('lets a checker rate with one Send, a buddy answer by voice only, and never shows the words of the portion', async () => {
   const onAnswer = vi.fn(async () => undefined);
   show(<RecitationPage now={NOW} item={base} src="x" readerTo="/read" onAnswer={onAnswer} />);
   expect(screen.getByRole('link', { name: 'Follow along in the reader' }).getAttribute('href')).toMatch(/^\/read\?page=\d+&ayah=67%3A1$/);
-  expect(screen.getByRole('button', { name: 'Send rating' })).toHaveProperty('disabled', true);
+  expect(screen.getAllByRole('button', { name: /^Send/ })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
+  // The voice answer waits behind one row until she asks for it.
+  expect(screen.queryByRole('button', { name: 'Start recording' })).toBeNull();
+  expect(screen.getByRole('button', { name: /Add a voice answer.*Optional/ })).toBeTruthy();
   await userEvent.click(screen.getByRole('radio', { name: 'Manageable' }));
   await userEvent.type(screen.getByRole('textbox'), 'Go over ayah 9');
-  await userEvent.click(screen.getByRole('button', { name: 'Send rating' }));
-  expect(onAnswer).toHaveBeenCalledWith({ rating: 2, feedback: 'Go over ayah 9' });
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(onAnswer).toHaveBeenCalledWith({ rating: 2, feedback: 'Go over ayah 9', recording: undefined });
   expect(screen.getByRole('status').textContent).toBe('Sent. Bilal will see it.');
   cleanup();
+  show(<RecitationPage now={NOW} item={base} src="x" readerTo="/read" onAnswer={onAnswer} />);
+  await userEvent.click(screen.getByRole('button', { name: /Add a voice answer/ }));
+  expect(screen.getAllByRole('button', { name: /^Send/ })).toHaveLength(1);
+  cleanup();
   show(<RecitationPage now={NOW} item={{ ...base, listener: 'buddy' }} src="x" readerTo="/read" onAnswer={onAnswer} />);
-  expect(screen.queryByRole('button', { name: 'Send rating' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Manageable' })).toBeNull();
   expect(screen.getByText('Answer with your voice, up to 2 minutes.')).toBeTruthy();
+});
+
+it('keeps a failed answer on the page and says so', async () => {
+  show(<RecitationPage now={NOW} item={base} src="x" readerTo="/read" onAnswer={async () => { throw new Error('offline'); }} />);
+  await userEvent.click(screen.getByRole('radio', { name: 'Strong · passed' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.getByRole('alert').textContent).toBe('Your answer wasn’t sent. Try again.');
+  expect(screen.getByRole('radio', { name: 'Strong · passed' })).toHaveProperty('checked', true);
 });
 
 it('keeps the written answer once the recording is removed, and offers sending it again when not heard', () => {
   show(<RecitationPage now={NOW} src={null} readerTo="/read" againTo="/new"
     item={{ ...base, mine: true, other: 'Yusuf', status: 'removed', answer: { rating: 3, feedback: 'Well done.', seconds: 30, at: base.sent_at } }} />);
-  expect(screen.getAllByText('Recording removed after 30 days').length).toBeGreaterThan(0);
+  // Said once, in the box; the line above says only who and when.
+  expect(screen.getAllByText('Recording removed after 30 days')).toHaveLength(1);
+  expect(screen.getByText(/^To Yusuf · \d+ \w+$/)).toBeTruthy();
   expect(screen.getByText('Strong · passed')).toBeTruthy();
   expect(screen.getByText('Well done.')).toBeTruthy();
   expect(screen.getByText('Voice answer removed after 30 days')).toBeTruthy();
