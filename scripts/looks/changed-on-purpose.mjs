@@ -330,6 +330,19 @@ AGREED.push(
     pages: ['member-today', 'member-notifications'], // check.mjs
   },
 );
+AGREED.push(
+  { // c4-saturday (#894, Saturday 26 Dec): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
+    pr: 894, states: [], admin: [],
+    pages: [
+      // Today: #869 NEWCOMERS (the practice day's words) and #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film).
+      'member-today',
+      // Notifications: #881, the owed note's "Record" reads "Send".
+      'member-notifications',
+      // Welcome 4: #869, "Nothing starts until you finish." under "Save and finish later", and "count from your first day".
+      'member-welcome-4',
+    ], // check.mjs
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
