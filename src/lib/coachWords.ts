@@ -38,4 +38,4 @@ export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${LAST
  * On every screen where the coach couldn't answer. Our own list hears plain words of distress before anything is sent; words that could
  * mean something else are left to the model, and these are the screens where the model wasn't there. So it's always the same line.
  */
-export const QUIET = `Going through something hard? You can talk to ${DISTRESS_CONTACT.who}.`;
+export const QUIET = ['Going through something hard?', `You can talk to ${DISTRESS_CONTACT.who}.`] as const;

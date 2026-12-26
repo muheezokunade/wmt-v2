@@ -297,7 +297,7 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
 
 // The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
 const quiet = () => {
-  expect(screen.getAllByText(QUIET)).toHaveLength(1);
+  for (const words of QUIET) expect(screen.getAllByText(words)).toHaveLength(1);
   const line = within(screen.getByRole('group', { name: `Talk to ${DISTRESS_CONTACT.who}` }));
   expect(line.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(DISTRESS_CONTACT.whatsapp);
   expect(line.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe(DISTRESS_CONTACT.call);
@@ -305,10 +305,10 @@ const quiet = () => {
 };
 it.each(FAILURES.flatMap((reason) => [[reason, 'the first message', open], [reason, 'later on', talking(ASK)]] as const))('no answer (%s), %s: the contact is there', async (reason, _, state) => {
   show(state);
-  expect(screen.queryByText(QUIET)).toBeNull();
+  expect(screen.queryByText(QUIET[0])).toBeNull();
   api.ask.mockRejectedValueOnce(new CoachError(reason));
   say('I’m going to end it');
-  await screen.findByText(QUIET);
+  await screen.findByText(QUIET[0]);
   quiet();
 });
 
@@ -327,5 +327,5 @@ it.each([['closed', { ...open, open: false }], ['full', { ...open, agreed: null,
 });
 it('an ordinary chat doesn’t have it', () => {
   show(talking(ASK));
-  expect(screen.queryByText(QUIET)).toBeNull();
+  expect(screen.queryByText(QUIET[0])).toBeNull();
 });
