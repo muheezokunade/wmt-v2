@@ -1,0 +1,49 @@
+name: Robot check on Join, staging proof (made-up person)
+
+# TURNSTILE-JOIN (Reviewer, #830 26 Dec 17:41): before the staging registration Worker is told to ask for the robot check,
+# prove the app side and then the Worker side, against STAGING only, with a made-up person:
+#   1. a sign-up on a preview sends `turnstile` with its request;
+#   2. it saves;
+#   3. a request to /v1/register without a token gets 403 robot_check (only once the Worker asks; until then it says so).
+# Pressed by hand. Prints statuses and error names only, never a token or a reply's text. If Cloudflare asks this automatic
+# browser to prove itself, it says so and stops: the check is never weakened to get past it (test by hand instead).
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "A pull request preview on staging, built with JOIN_TURNSTILE on (https://<name>.wmt-v2.pages.dev)"
+        required: true
+        type: string
+      step:
+        description: "app: steps 1 and 2 only. worker: step 3 only (after the Worker asks). all: every step."
+        required: true
+        default: app
+        type: choice
+        options: [app, worker, all]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Robot check on Join (staging, made-up person)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    env:
+      PREVIEW_URL: ${{ inputs.preview_url }}
+      STEP: ${{ inputs.step }}
+      REGISTRATION_URL: ${{ vars.VITE_WEBSITE_REGISTRATION_URL }}
+      RUN_TAG: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Prove it (statuses only)
+        run: node scripts/security/turnstile-join-proof.mjs
