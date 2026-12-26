@@ -4,7 +4,7 @@
  *
  * For 390 and 1440 px, in Chromium and in Safari's engine (WebKit), a new made-up member each time:
  *   finds the offer on Goals, ticks both boxes and agrees; chats with the coach until there's a plan (two messages or more);
- *   changes one action, saves, and opens the goal in its month; stops, and the chats are gone from the database; agrees again,
+ *   changes one action, saves, and opens the goal in its month; asks about a goal they already have and adds what it suggests; stops, and the chats are gone from the database; agrees again,
  *   types a line of distress and gets our screen, with the right contact and nothing sent.
  * Then two others: one who isn't on the list sees nothing and gets nothing, by the screens or by asking directly, and one who
  * is on it sees none of anybody else's chat.
@@ -237,6 +237,43 @@ async function walk(browser, who, width, member) {
       await page.getByText(TITLE).first().waitFor({ timeout: 20_000 });
       await picture('6-goal-in-its-month');
     });
+    if (changes) await on('new actions for a goal they already have: only those are added, and its own actions are not sent or touched', async () => {
+      const own = ask(`select id from public.goals where owner_id = '${member.id}' and title = 'Walk every day'`);
+      const before = () => ask(`select coalesce(json_agg(to_jsonb(t) order by t.id), '[]') from public.tasks t where t.goal_id = '${own}' and t.created_at < '${from}'`);
+      const from = ask('select now()');
+      const [was, goalWas] = [before(), ask(`select to_jsonb(g) from public.goals g where g.id = '${own}'`)];
+      const names = ask(`select title from public.tasks where goal_id = '${own}'`).split('\n').filter((title) => title !== 'Walk every day');
+      await page.goto('/goals');
+      await page.getByRole('link', { name: /Plan with me/ }).waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: /Walk every day/ }).click();
+      await page.getByRole('link', { name: 'Edit goal' }).click();
+      await page.getByRole('link', { name: /Get ideas from the coach/ }).click();
+      await page.getByRole('heading', { name: /^What would help with/ }).waitFor();
+      await picture('6b-about-a-goal');
+      const sent = seen.turnBodies.length;
+      const ready = page.getByRole('button', { name: 'Add to this goal' });
+      for (const words of ['I want something small for the weekend.', 'Saturday morning.', 'Just make the plan please.', 'Make the plan now please.']) {
+        if (await ready.isVisible()) break;
+        await box().fill(words);
+        await page.getByRole('button', { name: 'Send' }).click();
+        await page.getByText('Thinking').waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
+        await page.waitForFunction(() => ![...document.querySelectorAll('p')].some((p) => p.textContent.startsWith('Thinking')), null, { timeout: 40_000 });
+        must(!(await page.getByRole('alert').isVisible()), 'a message got no answer');
+      }
+      must(await ready.isVisible(), 'no plan');
+      const bodies = seen.turnBodies.slice(sent);
+      must(JSON.parse(bodies[0]).goal === own && bodies.slice(1).every((b) => !('goal' in JSON.parse(b))), 'the goal was not named once, on the first message');
+      must(!names.some((title) => bodies.some((b) => b.includes(title))), 'an action’s name was sent');
+      must(ask(`select count(*) from public.coach_sessions where user_id = '${member.id}' and for_goal = '${own}'`) === '1', 'the chat is not about the goal');
+      must(before() === was && ask(`select count(*) from public.tasks where goal_id = '${own}' and created_at >= '${from}'`) === '0', 'something was added before the tap');
+      await picture('6c-new-actions');
+      await ready.click();
+      await page.getByRole('heading', { name: /^Added/ }).waitFor({ timeout: 20_000 });
+      await picture('6d-added');
+      const [added, early, musts] = ask(`select count(*), count(*) filter (where effective_from <= (now() at time zone 'Africa/Lagos')::date), count(*) filter (where must) from public.tasks where goal_id = '${own}' and created_at >= '${from}'`).split('|');
+      must(Number(added) >= 1 && early === '0' && musts === '0', 'the new actions are missing, start too early, or are a MUST');
+      must(before() === was && ask(`select to_jsonb(g) from public.goals g where g.id = '${own}'`) === goalWas, 'the goal or an action it had was changed');
+    });
     await on('Stop: the chats are gone, and the goal stays', async () => {
       must(count('coach_turns', member.id) >= 2, 'there was no chat to delete');
       await page.goto('/you/settings');
@@ -335,6 +372,8 @@ async function others(browser) {
 
 // COACH-REPORT has its own switch: while it's off, or not there yet, the walk goes on without it.
 const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
+// COACH-CHANGE too. On a month's last day a new action has no day left to start on, so there's no way in.
+const changes = ask(`select enabled and extract(day from (now() at time zone 'Africa/Lagos')::date + 1) <> 1 from public.platform_flags where key = 'coach_change'`) === 't';
 const failed = [];
 let nth = 0;
 // Anybody a cancelled run left behind goes first. Runs take turns (the workflow's queue), so none is in use.

@@ -105,7 +105,7 @@ it('nothing is added before they tap, and only new actions go: not one of theirs
   expect(add).not.toHaveBeenCalled();
   press('Add to this goal');
   await screen.findByRole('heading', { name: 'Added, in shaa Allaah' });
-  expect(screen.getByText(/“Read every day” has 2 new actions. They start on Thu 11 Feb/)).toBeTruthy();
+  expect(screen.getByText(/“Read every day” has 2 new actions. They start on Thu 11 Feb\./)).toBeTruthy();
   const [goal, sent] = add.mock.calls[0]!;
   expect(goal).toBe('g1');
   expect(sent.map((a) => [a.id, a.title, a.must])).toEqual([[undefined, 'Read with tea', false], [undefined, 'Choose a book', false]]);

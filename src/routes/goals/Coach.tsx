@@ -537,7 +537,7 @@ function Saved({ month, added, again, onAgain }: { month: string; added?: { titl
   const { starts } = goalChange(new Date(), month, undefined);
   return (
     <End title={added ? 'Added, in shaa Allaah' : `Saved to ${monthName(month)}, in shaa Allaah`}
-      lead={added ? `“${added.title}” has ${added.count === 1 ? 'a new action. It starts' : `${added.count} new actions. They start`} on ${shortDay(added.from)}, and you’ll tick ${added.count === 1 ? 'it' : 'them'} on Today.`
+      lead={added ? `“${added.title}” has ${added.count === 1 ? 'a new action. It starts' : `${added.count} new actions. They start`} on ${shortDay(added.from)}.`
         : `It starts on ${shortDay(starts)}. You’ll tick these actions on Today, like any other.`}>
       <ButtonLink to="/goals" block>See my goals</ButtonLink>
       {again && <p className={s.under}><TextButton onClick={onAgain}>Plan another goal</TextButton></p>}
