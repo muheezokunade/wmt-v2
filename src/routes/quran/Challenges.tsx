@@ -11,7 +11,7 @@ import {
 import { notLoaded } from '../../lib/loaded';
 import { ayahAtOrdinal } from '../../lib/quranFocusMetadata';
 import { ReaderText } from './ReaderText';
-import { Photo, Play, Tick } from './FocusNight';
+import { Photo, Play, Tick, type FocusPhoto } from './FocusNight';
 import { useAyahPage } from './focusAyah';
 import q from './Quran.module.css';
 import s from './FocusNight.module.css';
@@ -61,6 +61,9 @@ function Icon({ name }: { name: 'person' | 'people' | 'family' | 'salaam' | 'loc
   return <svg {...p}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16" /></svg>;
 }
 
+/** Each challenge's licensed photo (public/img/focus/CREDITS.md); a challenge an admin adds later shows the evening sky. */
+const PHOTOS: Record<string, FocusPhoto> = { 'al-baqarah': 'grass', 'al-mulk-nightly': 'moon', 'juz-amma': 'crescent', 'a-page-a-day': 'sun' };
+
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 function Face({ name, tone }: { name: string; tone: number }) {
   return <span className={c.face} data-tone={tone % 3 + 1} aria-hidden="true">{initials(name)}</span>;
@@ -91,7 +94,7 @@ export function Choose({ data, open = null, openWith }: { data: QuranChallenges;
       <ul className={c.list} aria-label="Challenges">
         {data.choices.map((item) => (
           <li key={item.id}>
-            <button type="button" className={c.photoChoice} data-chosen={chosen?.id === item.id ? '' : undefined}
+            <button type="button" className={c.photoChoice} data-photo={PHOTOS[item.slug]} data-chosen={chosen?.id === item.id ? '' : undefined}
               aria-haspopup="dialog" onClick={() => setChosen(item)}>
               <span className={c.photoChoiceWords}>
                 <span className={c.photoChoiceName}>{item.name}</span>
@@ -329,7 +332,7 @@ export function Finished({ challenge: ch }: { challenge: MyChallenge }) {
   return <>
     <SubHeader title={ch.name} subline={withWords(ch)} backTo="/grow/quran" />
     <main className={s.page}>
-      <Photo title={`${ch.name}, finished`} line={dayRange(ch.starts_on, ch.finished_on!)} />
+      <Photo photo={PHOTOS[ch.slug]} title={`${ch.name}, finished`} line={dayRange(ch.starts_on, ch.finished_on!)} />
       {together.length > 0 && (
         <section className={c.people} aria-label="Together">
           {together.map((p, i) => (

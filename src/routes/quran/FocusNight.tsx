@@ -62,10 +62,11 @@ export function Tick({ size = 16 }: { size?: number }) {
 export function Play() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
 }
-/** A photo comes later, with a checked licence and no living things; until then a plain placeholder. */
-export function Photo({ title, line }: { title: string; line: string }) {
+/** The licensed photo for each reading (public/img/focus/CREDITS.md), under the 60% to 0% shade; the evening sky if none. */
+export type FocusPhoto = 'moon' | 'cave' | 'grass' | 'crescent' | 'sun';
+export function Photo({ title, line, photo }: { title: string; line: string; photo?: FocusPhoto }) {
   return (
-    <div className={s.photo} role="img" aria-label={`${title}. ${line}`}>
+    <div className={s.photo} data-photo={photo} role="img" aria-label={`${title}. ${line}`}>
       <div className={s.photoWords}><h2>{title}</h2><p>{line}</p></div>
     </div>
   );
@@ -101,7 +102,7 @@ export function Tonight({ data }: { data: Night }) {
     <SubHeader title="Tonight" subline={dayTitle(data.day)} backTo="/grow/quran" />
     <main className={s.page}>
       {data.night.length > 0 && <>
-        <Photo title="Before you sleep" line={`${listInWords(data.night)}, about ${pages} pages`} />
+        <Photo photo="moon" title="Before you sleep" line={`${listInWords(data.night)}, about ${pages} pages`} />
         <p className={s.label}>Tonight&apos;s recitation</p>
         <section className={s.card} aria-label="Tonight's recitation">
           <ol className={s.timeline}>
@@ -211,7 +212,7 @@ export function Friday({ data }: { data: Night }) {
     <SubHeader title="Friday" subline={dayTitle(data.day)} backTo="/grow/quran" />
     <main className={s.page}>
       {kahf ? <>
-        <Photo title="Al-Kahf" line={`${ayat(ayatIn(kahf))}, about ${kahf.pages} pages`} />
+        <Photo photo="cave" title="Al-Kahf" line={`${ayat(ayatIn(kahf))}, about ${kahf.pages} pages`} />
         {data.friday ? <span className={s.capsule}>Today is Friday</span> : <p className={s.note}>Al-Kahf is read on Fridays.</p>}
         {data.friday && <section className={s.card} aria-label="Al-Kahf">
           <ol className={s.timeline}>
@@ -275,7 +276,7 @@ export function Settings({ data, first = false }: { data: Night; first?: boolean
   return <>
     <SubHeader title="Tonight" subline={first ? 'Before you sleep' : 'Change'} backTo="/grow/quran" />
     <main className={s.page}>
-      {first && <Photo title="Before you sleep" line="Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, one ayah at a time" />}
+      {first && <Photo photo="moon" title="Before you sleep" line="Al-Mulk, As-Sajdah and the last two ayat of Al-Baqarah, one ayah at a time" />}
       <form className={s.card} onSubmit={(event) => void submit(event)}>
         <label className={s.check}>
           <input type="checkbox" name="night" defaultChecked={first || data.night.length > 0} />

@@ -59,3 +59,10 @@
 /* 200% text at 360 px: nothing pushes the page wider than the phone (the select's longest action included). */
 .page > *, .card > *, .check > span { min-width: 0; }
 .check span, .field span { overflow-wrap: anywhere; }
+/* The licensed photos (public/img/focus/CREDITS.md), each placed so its subject sits above the words. */
+.photo[data-photo] { background-size: cover; background-repeat: no-repeat; }
+.photo[data-photo='moon'] { background-image: image-set(url('/img/focus/moon-1x.webp') 1x, url('/img/focus/moon-2x.webp') 2x); background-position: center 35%; }
+.photo[data-photo='cave'] { background-image: image-set(url('/img/focus/cave-1x.webp') 1x, url('/img/focus/cave-2x.webp') 2x); background-position: center 30%; }
+.photo[data-photo='grass'] { background-image: image-set(url('/img/focus/grass-1x.webp') 1x, url('/img/focus/grass-2x.webp') 2x); background-position: center 60%; }
+.photo[data-photo='crescent'] { background-image: image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x); background-position: center 40%; }
+.photo[data-photo='sun'] { background-image: image-set(url('/img/focus/sun-1x.webp') 1x, url('/img/focus/sun-2x.webp') 2x); background-position: center 30%; }

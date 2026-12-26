@@ -68,3 +68,9 @@
 .confirm { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
 .confirm p { margin: 0; }
 .status { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); text-align: center; }
+/* The licensed photos (public/img/focus/CREDITS.md), as on Focus night's cards. */
+.photoChoice[data-photo] { background-size: cover; background-repeat: no-repeat; }
+.photoChoice[data-photo='grass'] { background-image: image-set(url('/img/focus/grass-1x.webp') 1x, url('/img/focus/grass-2x.webp') 2x); background-position: center 60%; }
+.photoChoice[data-photo='moon'] { background-image: image-set(url('/img/focus/moon-1x.webp') 1x, url('/img/focus/moon-2x.webp') 2x); background-position: center 35%; }
+.photoChoice[data-photo='crescent'] { background-image: image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x); background-position: center 40%; }
+.photoChoice[data-photo='sun'] { background-image: image-set(url('/img/focus/sun-1x.webp') 1x, url('/img/focus/sun-2x.webp') 2x); background-position: center 30%; }
