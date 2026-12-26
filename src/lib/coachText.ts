@@ -100,6 +100,7 @@ export function cleaned(text: string): { text: string; private: boolean } {
   for (const mask of MASKS) words = words.replace(mask, LEFT_OUT);
   words = words.replace(/(^|[^\w@])@[a-z0-9_.]{3,}/gi, `$1${LEFT_OUT}`);   // @names
   let hid = false;
+  const opening = parts(words)[0];
   if (aboutExcused(words)) {
     hid = true;
     words = parts(words).filter((part) => part && !aboutExcused(part)).join(' ');
@@ -107,8 +108,8 @@ export function cleaned(text: string): { text: string; private: boolean } {
     if (aboutExcused(words)) words = '';
     else words = parts(words).filter((part) => !HINT.test(flat(part))).join(' ');
   }
-  // Only what's left after a private part came out can start in the middle. "If I miss Fajr" keeps its "If".
-  if (hid) words = words.replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '');
+  // With its opening taken out, what's left starts in the middle, and "so…" would point at it. Their own opening stays as typed.
+  if (parts(words)[0] !== opening) words = words.replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '');
   words = words.replace(/[ \t]+/g, ' ').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
   const nothing = !/[\p{L}\p{N}]/u.test(words.split(LEFT_OUT).join(''));
   return { text: nothing ? '' : words, private: hid };
