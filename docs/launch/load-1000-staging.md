@@ -91,6 +91,7 @@ The same lines as L-02 phase 2, on #830:
 
 - **The production machine:** production is Pro, and staging is Free's shared CPU, so staging should be slower. A pass on staging is a pass with room. A fail would need reading before it's called a production problem.
 - **Phones' networks, the Workers, sending notices and charging cards.**
+- **Dead rows between runs (autovacuum):** locally, with autovacuum on at Postgres's defaults (every minute, a table once a fifth of it is dead rows), it cleared the deleted members within a minute of each teardown. Three runs, 26 Dec: the slowest close call was 19.7 s, 19.8 s and 21.0 s, and the size went 39, 58, 47, then 59 MB, so neither kept climbing. The earlier 4 s was the first run on a database that had never held made-up rows, so the jump was not only dead rows. Production closes every night with the same autovacuum, so it shouldn't build up there either. Staging's own autovacuum settings are not read from here: the run prints them before seeding.
 
 ## What I'd build, after your read
 
