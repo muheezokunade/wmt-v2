@@ -58,7 +58,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
   const navigate = useNavigate();
   return (
     <div className={s.page}>
-      <header className={s.head}>
+      <header className={laterNote ? `${s.head} ${s.withNote}` : s.head}>
         <button type="button" className={s.back} aria-label="Back" disabled={!onBack} onClick={onBack}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
