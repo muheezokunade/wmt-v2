@@ -236,7 +236,12 @@ begin
      limit 1;
     if v_task is not null and v_now < private.lock_at(p_space, u, v_day)
        and not exists (select 1 from private.overdue_items(p_space, u, v_now)) then
-      perform public.set_task_done(v_task, v_day, true, gen_random_uuid());
+      -- A refused tick must never lose the member's reading: it's caught here, inside the save (Reviewer, 26 Dec 19:43 7).
+      begin
+        perform public.set_task_done(v_task, v_day, true, gen_random_uuid());
+      exception when others then
+        raise warning 'focus_night_tick_failed %', sqlstate;
+      end;
     end if;
   end if;
   return public.my_focus_night(p_space);
