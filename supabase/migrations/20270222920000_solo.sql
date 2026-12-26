@@ -24,8 +24,9 @@ begin
   execute replace(def, p_old, p_new);
 end $$;
 
--- 1. The tables, all in one try. Each try waits at most 400ms for a table; if one is busy the whole try is undone and nothing
---    stays held, then it tries again. After 60 seconds in all it stops with P0001, nothing changed. Running it again is safe.
+-- 1. The tables, all together and before anything else (docs/engineering/busy-tables.md): it waits at most 2 seconds for the
+--    first, holding nothing, and asks for the others with nowait. If one is busy the whole try is undone and nothing stays
+--    held, then it tries again. After 60 seconds in all it stops with P0001, nothing changed. Running it again is safe.
 do $$
 declare
   v_before text := current_setting('lock_timeout');
@@ -33,7 +34,10 @@ declare
 begin
   loop
     begin
-      perform set_config('lock_timeout', '400ms', true);
+      perform set_config('lock_timeout', '2s', true);              -- everyone who asks after this waits behind it
+      lock table public.memberships in access exclusive mode;
+      lock table public.buddy_pairs in access exclusive mode nowait;
+      lock table public.family_nudges in access exclusive mode nowait;
       alter table public.memberships add column if not exists solo_since date;
       alter table public.buddy_pairs alter column family_id drop not null;
       if not exists (select 1 from pg_constraint where conname = 'buddy_pairs_family_unless_buddy') then
