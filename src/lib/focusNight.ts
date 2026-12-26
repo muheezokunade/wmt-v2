@@ -8,7 +8,7 @@ import { myDayKey } from './today';
  * FOCUS-NIGHT (Focus part 1; Reviewer, #830 26 Dec 15:00): tonight's recitation (Al-Mulk, As-Sajdah, the last two ayat
  * of Al-Baqarah) and Friday's Al-Kahf, read one ayah at a time. Readings hold ayah numbers (1 to 6236), never words: the
  * text comes from the source, as the reader shows it. They never move her khatm place (c434).
- * Behind VITE_FOCUS_NIGHT: on in previews, off in production until the repository variable FOCUS_NIGHT_ON is true.
+ * Behind VITE_FOCUS_NIGHT: on in previews and production, unless the repository variable FOCUS_NIGHT_OFF is true.
  */
 export const focusNightEnabled = import.meta.env.VITE_FOCUS_NIGHT === 'true';
 
