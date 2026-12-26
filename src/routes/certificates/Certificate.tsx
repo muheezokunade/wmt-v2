@@ -68,7 +68,15 @@ function CertificatePicture({ c, firstName, children }: { c: Certificate; firstN
     let gone = false;
     let made: string | null = null;
     renderCertificate(c, firstName)
-      .then((blob) => { if (!gone) { made = URL.createObjectURL(blob); setUrl(made); } })
+      .then(async (blob) => {
+        if (gone) return;
+        made = URL.createObjectURL(blob);
+        // The text version stays until the picture can be painted; its frame used to show empty for a moment.
+        const ready = new Image();
+        ready.src = made;
+        await ready.decode?.();
+        if (!gone) setUrl(made);
+      })
       .catch(() => undefined);
     return () => { gone = true; if (made) URL.revokeObjectURL(made); setUrl(null); };
   }, [c, firstName]);

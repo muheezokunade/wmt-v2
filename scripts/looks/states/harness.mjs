@@ -151,6 +151,12 @@ export async function shoot(page, { fullPage = true } = {}) {
   // A screen that crashes the same way everywhere would otherwise count as identical.
   if (await page.getByText('Unexpected Application Error!').count()) throw new Error('the screen crashed: ' + await page.locator('h3').first().textContent());
   await sameHost(page);
+  // A picture's frame can be on the page a moment before the picture is: an empty certificate failed Safari on 22 Dec.
+  // One that never comes (blocked here, or still loading after 3 seconds) is photographed as it is.
+  await page.evaluate(() => Promise.race([
+    Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && i.getClientRects().length).map((i) => i.decode().catch(() => null))),
+    new Promise((done) => { setTimeout(done, 3000); }),
+  ]));
   // A whole page is taken from the top: opening a row scrolls to it, and the fixed bottom bar is drawn wherever that ended.
   // Until it stays there: the row's own scroll can come after its data.
   if (fullPage) for (let still = 0, i = 0; still < 3 && i < 30; i += 1) {
