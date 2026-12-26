@@ -264,7 +264,7 @@ function DecidedPause({ r }: { r: AdminPauseRequest }) {
     .filter(Boolean).join(' · ');
   const start = r.effective_from ?? r.start_day;
   // END-PAUSE: an approved pause that hasn't ended, by the member's own today (the server says it).
-  const ending = r.status === 'approved' && r.ending && r.end_day >= r.ending.today ? r.ending : null;
+  const ending = r.status === 'approved' && r.ending && r.end_day > r.ending.today ? r.ending : null;
   const started = Boolean(ending && start <= ending.today);
   async function end() {
     setBusy(true);
