@@ -41,6 +41,7 @@ import s from './Today.module.css';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
+import { repeatsTitle } from '../../lib/repeatsTitle';
 
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
 // below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
@@ -83,7 +84,7 @@ const nameOf = (t: DayTask, remember: boolean): { title: string; note?: string }
   return t.title === "Jumu'ah or Dhuhr" ? { title: "Jumu'ah", note: 'or Dhuhr' } : { title: t.title };
 };
 /** P-09: "10 pages" under "Read 10 pages" says it twice. */
-const newTarget = (title: string, target?: string) => (target && title.toLowerCase().includes(target.toLowerCase()) ? undefined : target);
+const newTarget = (title: string, target?: string) => (target && repeatsTitle(title, target) ? undefined : target);
 const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
@@ -425,8 +426,9 @@ export function Component() {
   else if (locked && !nothingToCount) {
     // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
     const r = closedAs?.status;
-    subline = r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
-      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
+    // P-08: the coins are said once, in "Today counted" under the dial, with how many they now have.
+    subline = r === 'perfect' ? 'Perfect day · +20 XP'
+      : r === 'met' ? 'The day counted · +10 XP'
         : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct)
           : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (noFirstDay) subline = 'Nothing counts yet.';
@@ -586,8 +588,11 @@ export function Component() {
   const urgent = Boolean(card && blocked && wayBack(card));
   const buddyDue = buddy && buddyAction(buddy, due, noteForMe.data ?? null, data.time_zone, now);
   const isMiss = card?.id.startsWith('miss:');
+  // B-02 (UX audit; Reviewer, #830 26 Dec 09:30): a missed day's deadline goes where the overdue card goes, above Today's
+  // actions, with the same words and buttons. Once only: it's no longer at the bottom.
+  const missUp = Boolean(isMiss && !urgent);
   const nextStep = card && !urgent && (
-    <section className={s.card} aria-label="Next step">
+    <section className={missUp ? `${s.card} ${s.cardUp}` : s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
       <div className={s.cardActions}>
         {card.action?.to ? (
@@ -827,6 +832,8 @@ export function Component() {
           </section>
         )}
 
+        {missUp && nextStep}
+
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
         {closedAs && total > 0 && (
           <section className={s.closed} aria-label="How today closed">
@@ -835,7 +842,8 @@ export function Component() {
             {closedAs.status !== 'missed' && <p className={s.closedTitle}>Day {data.stats.streak} in a row, alhamdulillah</p>}
             {closedAs.status !== 'missed' && (
               <p className={s.closedText}>
-                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}.
+                {/* P-08: what a coin is for, in Leave and grace's words, said once here and not on the dial. */}
+                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}, to cover a voice note or a donation you owe.
               </p>
             )}
           </section>
@@ -991,9 +999,15 @@ export function Component() {
                     quietAfter: QUIET_DAYS,
                     mustLeft: m.me ? myMustLeft : m.must_left,
                   });
+                  // N-26: after the lock my own face says how the day ended, not "not yet" (the others close at their own lock).
+                  const ended = m.me && locked && !nothingToCount
+                    ? (closedAs ? (closedAs.status === 'missed' ? { status: 'missed' as const } : { status: 'onTrack' as const, word: closedAs.status === 'perfect' ? 'perfect day' : 'counted' })
+                      : { status, word: 'locked' })
+                    : null;
                   return (
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
-                    <StoryCircle key={m.user_id} size="sm" me={m.me && status !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)} status={status} />
+                    <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined} />
                   );
                 })}
               </span>
@@ -1001,8 +1015,8 @@ export function Component() {
           )}
         </div>
 
-        {/* The one card that can wait: a missed day, a fee, a review. */}
-        {nextStep}
+        {/* The one card that can wait: a fee, a review (a missed day is above the list, B-02). */}
+        {!missUp && nextStep}
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}

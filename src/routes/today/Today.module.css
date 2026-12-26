@@ -11,7 +11,7 @@
 /* 43% of the arc's height is 24% of its width (200 / 358). */
 .arcCenter { grid-area: 1 / 1; align-self: start; padding-top: 24%; text-align: center; }
 .pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; }
-.pctUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
+.pctUnit { font-size: min(1.75rem, .47em); font-weight: 400; letter-spacing: 0; } /* M-15: at 200% text the % grows with its number, no more */
 .arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
 .stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
 /* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
@@ -47,6 +47,8 @@
 /* Ticking paused (an overdue item or the fee): the rows say so instead of looking live. */
 .taskPaused .taskTitle, .taskPaused .taskWhen { color: var(--ink-muted); }
 .taskPaused .check { opacity: 0.4; color: var(--ink); }
+/* N-36 (UX audit): a done row keeps its tick while ticking is paused, in Plain as in Dawn and Dusk. */
+.taskPaused .checkOn { opacity: 1; color: var(--surface); }
 .lock { display: block; }
 
 .taskWhen { width: 56px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
@@ -148,6 +150,8 @@
 .arcTaskOpen { fill: var(--ink); opacity: .45; }
 .arcNow { fill: var(--look-orange, var(--ink)); stroke: var(--surface); stroke-width: 2.5; }
 .arcName { fill: var(--ink); font-weight: 700; }
+/* P-11: the small word by the orange dot. */
+.arcNowLabel { fill: var(--look-on-sky-muted, var(--ink-muted)); font-size: 10px; font-weight: 600; }
 .arcTime { fill: var(--look-on-sky-muted, var(--ink-muted)); font-size: 11px; font-weight: 400; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list {
   background: var(--surface);
@@ -264,6 +268,8 @@
 
 /* The one card (C2), and the cards it opens. */
 .card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+/* B-02: a missed day's card above the list, where the overdue alert sits. */
+.cardUp { margin-top: 16px; }
 .cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cardActions > * { padding-inline: 8px; text-align: center; }
@@ -312,3 +318,25 @@
 .doneRows { padding: 0 12px; border-radius: 0 0 18px 18px; background: var(--surface); }
 .doneRows .task:last-child { border-bottom: none; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+
+/* M-13 (UX audit; Reviewer, #830 26 Dec 09:30): on a phone, the first open action shows on the first screen (390 × 844).
+   Only gaps get smaller: nothing is removed or moved, the dial keeps its size, and every tap target stays 44px or more. */
+@media (max-width: 599px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .hero { padding-top: 8px; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) { --look-skyline: 6rem; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats { margin-top: 8px; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div { padding: .375rem .25rem; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 6px; }
+  .hero { padding-top: 24px; padding-bottom: 16px; }
+  .list { margin-top: 16px; }
+  .listHead { min-height: 52px; padding: 6px 0; }
+  .doneBox { margin: 6px 0 2px; }
+  .groupHead { padding-top: 8px; padding-bottom: 4px; }
+}
+
+/* N-27 (UX audit): five faces fit at 390 (the strip shows five at most). On a narrower phone, or with large text, the
+   strip scrolls sideways and the face at the edge peeks in. */
+@media (max-width: 599px) {
+  .circles { gap: 6px; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
+  .circles::-webkit-scrollbar { display: none; }
+}

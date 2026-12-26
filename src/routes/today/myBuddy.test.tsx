@@ -68,13 +68,16 @@ describe('MY-BUDDY: Today', () => {
   });
 
   it('MY-BUDDY-2: a voice note owed to the buddy is the action due now', async () => {
-    today(family(true), [owed]);
+    const at = family(true)!;
+    today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90 } : m)) }, [owed]);
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     expect(within(card).getByText(/^Send Aisha a voice note by \d+:\d\d[ap]m (today|tomorrow|\w+ \d+ \w+)\.$/)).toBeTruthy();
     // M-14: red words where a good day's % sits, and asked for once.
     expect(within(card).getByRole('link', { name: /Aisha/ }).textContent).toMatch(/^AIAishaMissed yesterday/);
     expect(within(card).getByText('Missed yesterday').className).toMatch(/subMissed/);
     expect(screen.getAllByRole('link', { name: 'Send voice note' })).toHaveLength(1);
+    // M-14 (Reviewer, #830 26 Dec): at 90% the % still isn't green on the day after their miss.
+    expect(within(card).getByText(/^\d+%$/).closest('[data-tone]')?.getAttribute('data-tone') ?? null).not.toBe('good');
     expect(within(card).getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/n1');
   });
 
