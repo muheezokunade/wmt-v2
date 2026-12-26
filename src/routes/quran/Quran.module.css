@@ -298,3 +298,6 @@
 }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }
+/* FOCUS: the Focus cards take the week card's place under the sky: right after the hero they ride up over its foot. */
+.focusSlot { display: grid; gap: 14px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero + .focusSlot { position: relative; margin-top: -80px; }

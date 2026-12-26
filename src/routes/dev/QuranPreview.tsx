@@ -78,7 +78,7 @@ export function Component() {
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
-    today: '2026-11-30', start_page: 1, ...(search.has('khatm') ? { page: Number(search.get('khatm')), month_pages: 1 } : { page: 134, month_pages: 46 }), today_pages: 0, monthly_goal: 60,
+    today: '2026-11-30', start_page: 1, ...(search.has('khatm') ? { page: Number(search.get('khatm')), month_pages: 1 } : search.get('focus') === 'plan' ? { page: 139, month_pages: 51 } : { page: 134, month_pages: 46 }), today_pages: search.get('focus') === 'plan' ? 5 : 0, monthly_goal: 60,
     focus: 'Surah Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
   });
   const save: QuranWrite = async (action, args) => {
