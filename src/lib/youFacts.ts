@@ -27,7 +27,6 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
       // FEE-WORDS: "Your 10 days", from the group's number; FIRST-DAY: not started yet, the day they start.
       const days = trialDays ? `${trialDays} days` : 'free days';
-      if (!sub.under_notice && sub.free_from && Date.parse(sub.free_from) > now) return { fact: `Your ${days} start ${short(sub.free_from, timeZone)}`, rest: 'plan and payments' };
       return { fact: sub.under_notice ? `Free${until}` : `Your ${days}${until.replace(/^ to /, ', to ')}`, rest: 'plan and payments' };
     }
     case 'past_due':
