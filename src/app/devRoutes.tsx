@@ -19,6 +19,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/signed-up', lazy: () => import('../routes/dev/SignedUpPreview') }, // ADMIN-SIGNUPS (?none for an empty list)
   { path: '/dev/inactive', lazy: () => import('../routes/dev/InactivePreview') }, // DEACTIVATE
+  { path: '/dev/reactivate', lazy: () => import('../routes/dev/ReactivatePreview') }, // REACTIVATE-FEE (?waiting: rules still waiting)
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },

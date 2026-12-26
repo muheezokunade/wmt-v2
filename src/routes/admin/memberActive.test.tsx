@@ -39,7 +39,7 @@ beforeEach(() => {
   list([base, away]);
   vi.mocked(deactivate.deactivateMember).mockResolvedValue();
   vi.mocked(deactivate.reactivateMember).mockResolvedValue();
-  vi.mocked(deactivate.useDeactivation).mockReturnValue({ isLoading: false, isError: false, data: { reason: 'Asked for a break.', deactivated_at: '2027-03-11T10:00:00Z', family_id: 'f1', by: { first_name: 'Muheez' } } } as never);
+  vi.mocked(deactivate.useDeactivation).mockReturnValue({ isLoading: false, isError: false, data: { reason: 'Asked for a break.', deactivated_at: '2027-03-11T10:00:00Z', family_id: 'f1', by: { first_name: 'Muheez' }, rules_waiting: false } } as never);
 });
 afterEach(() => vi.clearAllMocks());
 const as = (role: 'owner' | 'admin') => ({ spaces: [{ ...TEST_SPACE, role }] });
@@ -111,6 +111,18 @@ describe('DEACTIVATE: Admin › Members', () => {
     expect(within(sheet).getByRole<HTMLInputElement>('checkbox', { name: 'Back into Ihsan (9 of 10)' }).checked).toBe(true);
     await user.click(within(sheet).getByRole('button', { name: 'Reactivate' }));
     expect(deactivate.reactivateMember).toHaveBeenCalledWith(TEST_SPACE.id, 'r', 'f1');
+  });
+
+  it('for someone whose rules are still waiting, days count from the day after they accept them', async () => {
+    vi.mocked(deactivate.useDeactivation).mockReturnValue({ isLoading: false, isError: false, data: { reason: 'Came over from the old app, switched off', deactivated_at: '2027-01-02T10:00:00Z', family_id: null, by: null, rules_waiting: true } } as never);
+    const user = userEvent.setup();
+    renderApp('/admin/members', as('owner'));
+    await user.click(await screen.findByRole('button', { name: 'Inactive 1' }));
+    await user.click(screen.getByRole('button', { name: /Ruqayyah/ }));
+    await user.click(screen.getByRole('button', { name: 'Reactivate Ruqayyah' }));
+    const sheet = screen.getByRole('dialog', { name: 'Bring Ruqayyah back?' });
+    expect(sheet.textContent).toContain('Ruqayyah can use WMT straight away. Days count from the day after Ruqayyah accepts the rules.');
+    expect(sheet.textContent).not.toContain('days count from tomorrow');
   });
 
   it('without the old family, says they come back with none and where to add them', async () => {

@@ -17,12 +17,20 @@ const load = async () => {
 };
 
 it('names the admin who did it through people(), and still shows the reason when the name can’t be read', async () => {
+  let people: unknown = { data: [{ id: 'admin-1', first_name: 'Shukrah', gender: null, time_zone: null }], error: null };
+  rpc.mockImplementation(async (fn: string) => (fn === 'people' ? people : { data: false, error: null }));
   row.data = { reason: 'Asked for a break', deactivated_at: '2027-03-01T09:00:00Z', family_id: null, deactivated_by: 'admin-1' };
-  rpc.mockResolvedValueOnce({ data: [{ id: 'admin-1', first_name: 'Shukrah', gender: null, time_zone: null }], error: null });
-  expect(await load()).toMatchObject({ reason: 'Asked for a break', by: { first_name: 'Shukrah' } });
+  expect(await load()).toMatchObject({ reason: 'Asked for a break', by: { first_name: 'Shukrah' }, rules_waiting: false });
   expect(rpc).toHaveBeenCalledWith('people', { p_ids: ['admin-1'] });
-  rpc.mockResolvedValueOnce({ data: null, error: new Error('down') });
+  people = { data: null, error: new Error('down') };
   expect(await load()).toMatchObject({ reason: 'Asked for a break', by: null });
   row.data = null;
   expect(await load()).toBeNull();
+});
+
+it('says whether their rules are still waiting (REACTIVATE-FEE), for the Reactivate sheet', async () => {
+  rpc.mockImplementation(async (fn: string) => (fn === 'rules_waiting' ? { data: true, error: null } : { data: [], error: null }));
+  row.data = { reason: 'Came over from the old app, switched off', deactivated_at: '2027-01-02T10:00:00Z', family_id: null, deactivated_by: null };
+  expect(await load()).toMatchObject({ by: null, rules_waiting: true });
+  expect(rpc).toHaveBeenCalledWith('rules_waiting', { p_space: 's', p_user: 'u' });
 });

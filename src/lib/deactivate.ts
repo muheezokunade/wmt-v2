@@ -3,7 +3,8 @@ import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 
 /** DEACTIVATE (Muheez, 22 Dec): an admin deactivates a member who is taking a break, and brings them back (database: deactivate_member). */
-export type Deactivation = { reason: string; deactivated_at: string; family_id: string | null; by: { first_name: string | null } | null };
+/** rules_waiting: they haven't accepted the group's rules yet, so their days count only from the day after they do. */
+export type Deactivation = { reason: string; deactivated_at: string; family_id: string | null; by: { first_name: string | null } | null; rules_waiting: boolean };
 export type InactiveSpace = { id: string; slug: string; name: string };
 
 export const MIN_DEACTIVATE_REASON = 10;
@@ -18,10 +19,15 @@ export function useDeactivation(spaceId: string, userId: string) {
         .select('reason, deactivated_at, family_id, deactivated_by')
         .eq('space_id', spaceId).eq('user_id', userId).is('reactivated_at', null).maybeSingle();
       if (error) throw error;
-      const row = data as (Omit<Deactivation, 'by'> & { deactivated_by: string | null }) | null;
+      const row = data as (Omit<Deactivation, 'by' | 'rules_waiting'> & { deactivated_by: string | null }) | null;
       if (!row) return null;
-      const by = row.deactivated_by ? (await peopleOrNone([row.deactivated_by])).get(row.deactivated_by) : undefined;
-      return { reason: row.reason, deactivated_at: row.deactivated_at, family_id: row.family_id, by: by ? { first_name: by.first_name } : null };
+      const [people, waiting] = await Promise.all([
+        row.deactivated_by ? peopleOrNone([row.deactivated_by]) : Promise.resolve(undefined),
+        supabase().rpc('rules_waiting', { p_space: spaceId, p_user: userId }),
+      ]);
+      if (waiting.error) throw waiting.error;
+      const by = row.deactivated_by ? people?.get(row.deactivated_by) : undefined;
+      return { reason: row.reason, deactivated_at: row.deactivated_at, family_id: row.family_id, by: by ? { first_name: by.first_name } : null, rules_waiting: waiting.data === true };
     },
   });
 }
