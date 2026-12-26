@@ -1,3 +1,4 @@
+import { noFeeKey } from '../../lib/noFee';
 import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
@@ -132,6 +133,9 @@ export function YouPreview() {
             card: { card_brand: 'visa', last4: '4081', channel: 'card' },
             payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001' }],
           }
+        : params.has('nofee')
+        // NO-FEE (930000): the owner has made her membership free.
+        ? { subscription: null, plan, card: null, payments: [], noFee: true }
         : { subscription: null, plan, card: null, payments: [] },
     );
     if (params.has('plans')) {
@@ -181,7 +185,8 @@ export function YouPreview() {
     const asAdmin = (rows: Array<Record<string, unknown>>) => params.has('admin')
       ? rows.map((r) => ({ ...r, email: null, trial_ends_at: null, current_period_end: null, grace_ends_at: null })) : rows;
     qc.setQueryData(['admin-members', SPACE.id], asAdmin([
-      member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
+      // NO-FEE: ?nofee, Halimah's membership is free; ?nofee=paid, and she had paid ahead.
+      member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab', fee_free: params.get('nofee') === 'on' }),
       member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
       member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
       member('z', 'Zainab', 'sister', { avg7: null, quiet_days: 3, status: 'quiet', buddy_id: 'h', buddy_name: 'Halimah' }),
@@ -192,6 +197,16 @@ export function YouPreview() {
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]));
+    if (params.has('nofee')) qc.setQueryData(['fee-status', SPACE.id, USER.id], 'no_fee');
+    // NO-FEE: what the owner reads on Halimah's sheet (?nofee=on, ?nofee=paid; ?nofee alone, the ordinary sheet).
+    if (params.has('nofee')) {
+      const on = params.get('nofee') === 'on';
+      qc.setQueryData(noFeeKey(SPACE.id, 'h'), {
+        on, since: on ? ahead(-6) : null, reason: on ? 'Helps the sisters’ circle with its classes' : null,
+        paid_until: params.get('nofee') === 'paid' ? ahead(19) : null, open_request: params.get('nofee') === 'paid', fee_block: false,
+        starts_on: ahead(0), amount_kobo: 500000, grace_until: ahead(5),
+      });
+    }
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).

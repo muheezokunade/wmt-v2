@@ -9,9 +9,11 @@ const short = (at: string | number, timeZone: string) =>
 const lastPaid = (periodEnd: string, timeZone: string, now: number) => short(Math.max(Date.parse(periodEnd) - 86_400_000, now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
-export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now()): Fact {
+export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), noFee = false): Fact {
   const rest = 'plan and receipts';
   if (exempt) return { fact: 'No fee', rest: 'you help run this group' };
+  // NO-FEE (930000): an ordinary member the owner has made free.
+  if (noFee) return { fact: 'No fee', rest: 'set by the owner' };
   switch (sub?.status) {
     case 'active':
       if (!sub.current_period_end) return { fact: 'Active', rest };
