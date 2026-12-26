@@ -451,7 +451,7 @@ function OtherChat({ about, sessionId, onCarryOn, onEnded }: { about: string | n
   return (
     <End title="You have another chat open" lead={about ? `It’s about “${about}”.` : 'It’s about a new goal.'} quiet>
       <Button block onClick={onCarryOn}>Carry on with that one</Button>
-      <Button block variant="secondary" disabled={busy} onClick={() => { setBusy(true); void api.finish(sessionId, false).catch(() => undefined).then(onEnded); }}>Close it and start this one</Button>
+      <button type="button" className={s.soft} disabled={busy} onClick={() => { setBusy(true); void api.finish(sessionId, false).catch(() => undefined).then(onEnded); }}>Close it and start this one</button>
       <p className={s.note}>Closing it also closes any plan in it that you haven’t saved.</p>
     </End>
   );

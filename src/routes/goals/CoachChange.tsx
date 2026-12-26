@@ -28,7 +28,7 @@ export function ChangeCard({ now, after, reason, step, starts, onTake, onLeave }
       </dl>
       {step !== 'waiting' && <p>{reason}</p>}
       <p className={s.keeps}>{step === 'now' ? `It changes from ${starts ?? 'tomorrow'}. What you’ve ticked stays.` : 'Until an admin says yes, your action stays as it is now. What you’ve ticked stays too.'}</p>
-      {step === 'waiting' ? <Button block variant="secondary" onClick={onTake}>See your request</Button> : (
+      {step === 'waiting' ? <button type="button" className={s.soft} onClick={onTake}>See your request</button> : (
         <>
           <Button block onClick={onTake}>{step === 'now' ? 'Change it' : 'Write my request'}</Button>
           <p className={s.under}><TextButton className={s.quiet} onClick={onLeave}>Leave it as it is</TextButton></p>
