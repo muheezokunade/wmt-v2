@@ -19,7 +19,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, waitingToSend, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -312,6 +312,14 @@ export function Component() {
   useEffect(() => {
     if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
   }, [dayReadAt, flush, userId]);
+  // TICK-LIMIT: and every 20 seconds by itself, because on a bad line that read may not get through either.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const id = window.setInterval(() => {
+      if (!flushing.current && document.visibilityState === 'visible' && waitingToSend(userId)) void flush();
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [flush, userId]);
 
   useEffect(() => {
     if (data) setHidden(laterIds(data.day));
