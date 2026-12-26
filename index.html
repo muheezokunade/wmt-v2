@@ -50,7 +50,7 @@
         const $ = (id) => document.getElementById(id);
         const KEY = 'wmt.reloadedForNewVersion', EVERY = 120000;
         const FILES = 'script[type="module"][src], link[rel="stylesheet"]';
-        let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0;
+        let up = false, failed = '', said = false, answer = '', again, page, unstyled = 0, broken = false;
         // One of the files the page itself names, not one the app asked for later.
         const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
         // The app's "Skip to content" link comes before any page and isn't one.
@@ -138,13 +138,39 @@
           };
           if (kind === 'update' && wait() < Infinity) again = setTimeout(later, Math.max(wait() + 1000, 10000));
         };
+        // SAFARI-IMPORT: a stored file is broken (lib/newVersion.ts isBrokenCopy). The worker would hand back the same copy, so her
+        // tap mends its stored copies first, keeping the worker (and the push subscription), and only when WMT itself answered:
+        // this page's files and any bad copy go, and the page's own files come again past the browser's cache, stored only when good
+        // (lib/reload.ts mendStoredCopies, the same steps).
+        const mendCopies = () => Promise.race([(async () => {
+          if (typeof caches === 'undefined') return;
+          // Deleted: this page's own files and any stored copy that is empty or a page; good copies stay (her offline app).
+          const good = async (r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html') && (await r.clone().arrayBuffer()).byteLength > 0;
+          const asked = new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => new URL(n).pathname.startsWith('/assets/')));
+          const homes = new Map();
+          for (const name of await caches.keys()) {
+            const cache = await caches.open(name);
+            for (const request of await cache.keys()) {
+              if (!new URL(request.url).pathname.startsWith('/assets/')) continue;
+              if (!asked.has(request.url)) { const copy = await cache.match(request); if (copy && await good(copy)) continue; }
+              homes.set(request.url, cache);
+              await cache.delete(request);
+            }
+          }
+          for (const url of asked) {
+            if (!homes.has(url)) continue;
+            const answer = await fetch(url, { cache: 'reload' }).catch(() => null);
+            if (answer && await good(answer)) await homes.get(url).put(url, answer);
+          }
+        })().catch(() => {}), new Promise((done) => setTimeout(done, 8000))]);
         // Her own tap: a reload whenever the last one was, as long as WMT answers. Otherwise this stays, and says so.
         const tryAgain = async (button) => {
           button.disabled = true;
           button.textContent = 'Trying…';
           await ask();
           if (up) return;
-          if (answered()) { location.reload(); return; }
+          if (broken && answer !== 'none') { await mendCopies(); location.reload(); return; }
+          if (!broken && answered()) { location.reload(); return; }
           button.textContent = 'Try again';
           button.disabled = false;
           said = true;
@@ -161,7 +187,7 @@
           // A crash after the first screen that took everything down with it.
           else if (up && target === window) setTimeout(() => { if (!began()) { up = false; failed = 'crash'; explain(); } });
         }, true);
-        addEventListener('wmt:boot-failed', ({ detail }) => fail(detail.update ? 'update' : 'crash'));
+        addEventListener('wmt:boot-failed', ({ detail }) => { broken = Boolean(detail.broken); fail(detail.update ? 'update' : 'crash'); });
         addEventListener('online', async () => { if (failed && !(await reload()) && !up) explain(); });
         addEventListener('offline', () => { if (failed) explain(); });
         document.addEventListener('click', ({ target }) => { if (target === $('wmt-boot-again')) tryAgain(target); });

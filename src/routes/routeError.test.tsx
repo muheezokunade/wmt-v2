@@ -68,6 +68,20 @@ describe('the error screen (Reviewer, 12 Dec)', () => {
     expect(isChunkError(new TypeError('Failed to fetch'))).toBe(false);
   });
 
+  // SAFARI-IMPORT (Sentry WMT-V2-APP-D): the family page crashed on a stored file that came empty.
+  it('a broken stored file: "This page didn’t load", and Try again opens it from WMT itself, never by itself', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = (): never => { throw new SyntaxError("Importing binding name 't' is not found."); };
+    vi.mocked(askServer).mockResolvedValue('same');
+    vi.mocked(openAfresh).mockResolvedValue(true);
+    show(<Broken />);
+    expect(screen.getByRole('heading', { name: 'This page didn’t load' })).toBeTruthy();
+    expect(screen.queryByText(/Sorry, something went wrong/)).toBeNull();
+    expect(openAfresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(openAfresh).toHaveBeenLastCalledWith(undefined, undefined, true));
+  });
+
   // #27, 23 Dec: on a dead line the app reloaded itself into the browser's error page, and spoke of a new version.
   it('a screen that did not come: her line or a new version, and it never reloads by itself', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

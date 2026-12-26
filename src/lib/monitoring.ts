@@ -9,7 +9,7 @@
  */
 
 import { appRelease } from './release';
-import { isChunkError, isChunkErrorMessage } from './newVersion';
+import { isBrokenCopy, isBrokenCopyMessage, isChunkError, isChunkErrorMessage } from './newVersion';
 
 type SentryModule = typeof import('./monitoringSdk');
 
@@ -29,8 +29,11 @@ export function isChunkErrorReport(
   event: { exception?: { values?: { value?: string }[] } },
   hint?: { originalException?: unknown },
 ): boolean {
+  // SAFARI-IMPORT: a broken copy is still reported: its cause isn't known yet.
+  const values = event.exception?.values ?? [];
+  if (isBrokenCopy(hint?.originalException) || values.some((exception) => isBrokenCopyMessage(exception.value))) return false;
   if (isChunkError(hint?.originalException)) return true;
-  return (event.exception?.values ?? []).some((exception) => isChunkErrorMessage(exception.value));
+  return values.some((exception) => isChunkErrorMessage(exception.value));
 }
 
 type ReportEvent = { exception?: { values?: { type?: string; value?: string; stacktrace?: { frames?: { filename?: string }[] } }[] } };
