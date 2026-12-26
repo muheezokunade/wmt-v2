@@ -1,0 +1,118 @@
+/* GOAL-TIME (Muheez, #830 25 Dec): an action as rows with icon tiles, 18 px corners, shades and no lines. */
+.card { padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.label { display: block; margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
+.optional { font-weight: 400; }
+.input {
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0.65rem 0.85rem; border: none; border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface)); color: var(--ink); font: inherit; font-size: max(1rem, 16px);
+}
+.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--danger, #b3261e); }
+.rows { display: grid; gap: 8px; margin-top: 12px; }
+.row {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: none; border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box;
+}
+div.row { cursor: default; }
+.row:focus-visible, .closed:focus-visible, .choice:focus-visible, .kind:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.row[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--danger, #b3261e); }
+.mustOn { background: color-mix(in srgb, #f2c230 22%, var(--surface)); }
+.tile {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent);
+}
+.rowText { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rowLabel { font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); }
+.rowValue { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; overflow-wrap: anywhere; }
+.rowAdd { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.rowAdd svg { width: 16px; height: 16px; }
+.chevron { flex: none; color: var(--ink-muted); display: grid; }
+.note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.problem { margin: 8px 0 0; font-size: 0.8125rem; color: var(--danger, #b3261e); }
+.more { display: grid; gap: 14px; margin-top: 14px; }
+.field { display: block; }
+.saveRow { margin-top: 8px; }
+/* BIG-NUMBERS: 1,000,000 shows whole, at any text size (ch grows with the text). */
+.amount { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+.amountInput { width: calc(9ch + 32px); min-width: 96px; text-align: center; }
+.amountUnit { grid-column: 2; grid-row: 1; color: var(--ink-muted); font-size: 0.9375rem; }
+.amount > div { grid-column: 1 / -1; grid-row: 2; }
+.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.footRight { display: inline-flex; gap: 18px; }
+.textLink { min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.textLink:disabled { opacity: 0.5; }
+.danger { color: var(--danger, #b3261e); }
+.done { color: var(--accent); }
+.lockedName { margin: 0; font-weight: 600; }
+.lockedLine { margin: 2px 0 0; font-size: 0.875rem; color: var(--ink-muted); }
+/* The closed action: one row. */
+.closed {
+  width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: none; border-radius: 0;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-sizing: border-box;
+}
+/* One shape (Reviewer, 25 Dec): an action is a row of the goal's list, not a box inside it. Lit, the shade reaches the
+   list's edges (it has 14px each side) and its 12px corners. */
+.closed.lit { margin-inline: -14px; width: calc(100% + 28px); padding-inline: 14px; border-radius: 12px; }
+.closedText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.closedName { font-weight: 600; overflow-wrap: anywhere; }
+.closedLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+/* Sheets */
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.kind {
+  min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface)); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.kind[aria-checked='true'] { background: var(--accent); color: var(--look-primary-ink, #fff); } /* Dusk: dark ink on its light mint */
+.choices { display: grid; gap: 6px; margin-bottom: 12px; }
+.choice {
+  width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: none; border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.choice[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.choiceIcon { display: grid; color: var(--accent); }
+.choiceLabel { flex: 1; }
+.choiceTime { color: var(--ink-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.radio { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-muted); box-sizing: border-box; }
+.choice[aria-checked='true'] .radio { box-shadow: inset 0 0 0 6px var(--accent); }
+.choice > span:first-child:not(.choiceIcon) { flex: 1; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.timeField { display: block; margin-bottom: 12px; }
+.noTime { display: block; width: 100%; margin-top: 6px; text-align: center; color: var(--ink-muted); }
+/* "Add an action", a page of its own. */
+.page { padding: 0 16px 120px; max-width: 640px; margin: 0 auto; }
+.pageHead { display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0 -8px 8px; }
+.back { width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 14px; background: transparent; color: var(--ink); cursor: pointer; }
+.back:focus-visible { outline: 2px solid currentColor; }
+.pageTitle { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; }
+.pageLabel { display: block; margin: 22px 0 8px; font-size: 1.0625rem; line-height: 1.5rem; font-weight: 700; color: var(--ink); }
+.ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.ideasLabel { width: 100%; font-size: 0.8125rem; color: var(--ink-muted); }
+.idea {
+  min-height: 44px; padding: 8px 14px; border: none; border-radius: 18px; background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+}
+.idea:focus-visible, .moreLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.moreLink { min-height: 44px; margin-top: 8px; padding: 0 4px; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.preview {
+  display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 14px; border-radius: 18px; background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.previewText { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.previewName { font-size: 0.9375rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+.previewMust { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
+.previewLine { font-size: 0.8125rem; color: var(--ink-muted); }
+.previewCheck { width: 22px; height: 22px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-muted); }
+.sentence { margin: 10px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft, var(--ink-muted)); }
+.pageFoot { margin-top: 22px; }
+.pageFoot > button:first-child { border-radius: 18px; min-height: 54px; }
+.removeLink { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; }
+.lit { animation: lit 1.8s ease-out; }
+/* One shape (Reviewer, 25 Dec): the row itself lights up with a shade, no outline inside the card. */
+@keyframes lit { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lit { animation: none; background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+/* An open action in the goal's list is part of the list's one shape: no card of its own, its request link inside it. */
+.flat { padding: 12px 0 6px; border-radius: 0; background: none; box-shadow: none; }
+.flat + * { margin-top: 0; }
+.extra { margin-top: 6px; }
+/* Its request link and Done share the card's last line, with no line of their own. */
+.foot > :first-child:not(:last-child) { border: 0; padding: 0; }

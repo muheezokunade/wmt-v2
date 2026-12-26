@@ -20,16 +20,41 @@ function sheetHost(): HTMLElement {
   return open[open.length - 1] ?? document.body;
 }
 
-export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, closeRow }: {
+export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead, closeRow, aboveKeyboard = false, round = false }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   closeLabel?: string;
   /** Leaving something behind: this button goes under the closing one, which is then the strong one. */
   instead?: ReactNode;
+  /**
+   * GOAL-TIME (Reviewer, #830 25 Dec 17:39): a sheet with a field keeps Done in sight above the keyboard. On an iPhone the
+   * page doesn't shrink for the keyboard, so the sheet sits on the visible part of the screen (visualViewport) instead.
+   */
+  aboveKeyboard?: boolean;
+  /** GOAL-TIME (Reviewer, 25 Dec): the goal page's sheets have 18px corners on their buttons and fields. */
+  round?: boolean;
   /** POST-SHEET (Reviewer, 25 Dec): the closing button the same shape as the sheet's rows (18px corners, a shade, no outline). */
   closeRow?: boolean;
 }) {
+  const backdrop = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!aboveKeyboard || !vv) return;
+    const fit = () => {
+      const el = backdrop.current;
+      if (!el) return;
+      // Only when something covers the bottom (the keyboard): otherwise the sheet stays as it always is.
+      const covered = window.innerHeight - vv.height > 80;
+      el.style.top = covered ? `${vv.offsetTop}px` : '';
+      el.style.height = covered ? `${vv.height}px` : '';
+      el.style.bottom = covered ? 'auto' : '';
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }, [aboveKeyboard]);
   const titleId = useId();
   const [host] = useState(sheetHost);
   const ref = useRef<HTMLDivElement>(null);
@@ -55,8 +80,8 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it', instead
     items[next]?.focus();
   }
   return createPortal(
-    <div className={s.backdrop} onClick={(e) => { e.stopPropagation(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
-      <div ref={ref} className={s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
+    <div ref={backdrop} className={s.backdrop} onClick={(e) => { e.stopPropagation(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
+      <div ref={ref} className={round ? `${s.sheet} ${s.round}` : s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <span className={s.handle} aria-hidden="true" />
         <h2 id={titleId} ref={heading} tabIndex={-1} className={s.title}>{title}</h2>

@@ -28,7 +28,7 @@ export const ANCHORS: Array<{ id: Anchor; label: string }> = [
   { id: 'any_time', label: 'Any time' },
   { id: 'morning', label: 'Morning' },
   { id: 'after_fajr', label: 'After Fajr' },
-  { id: 'after_zuhr', label: 'After Zuhr' },
+  { id: 'after_zuhr', label: 'After Dhuhr' },
   { id: 'after_asr', label: 'After Asr' },
   { id: 'after_maghrib', label: 'After Maghrib' },
   { id: 'after_isha', label: 'After Isha' },
@@ -262,7 +262,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
 
 // Labels ----------------------------------------------------------------------------------
 
-function clock(time: string): string {
+export function clock(time: string): string {
   const [h = 0, m = 0] = time.split(':').map(Number);
   const suffix = h >= 12 ? 'pm' : 'am';
   const hour = h % 12 === 0 ? 12 : h % 12;
@@ -561,6 +561,6 @@ export function actionProblems(actions: Action[]): string[] {
   if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
   if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
   if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
-  if (actions.some((a) => !amountOk(a))) problems.push(`Each tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
+  if (actions.some((a) => !amountOk(a))) problems.push(`One tick counts as: a whole number, up to ${withCommas(AMOUNT_TOP)}.`);
   return problems;
 }

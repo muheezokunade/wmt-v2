@@ -29,6 +29,11 @@ const GOAL: goals.Goal = {
   actions: [{ id: 't2', title: 'Read from the Mushaf', schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false, excused: false }],
 };
 
+/** GOAL-TIME: on the action's page, More may already be open when the action has more set. */
+async function openMore(user: ReturnType<typeof userEvent.setup>) {
+  const more = screen.getByRole('button', { name: 'More' });
+  if (more.getAttribute('aria-expanded') !== 'true') await user.click(more);
+}
 function edit(gender: 'sister' | 'brother') {
   const view = renderApp('/goals/goal-1/edit');
   view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [GOAL]);
@@ -42,10 +47,12 @@ describe('EXCUSED-2 in the goal editor', () => {
     vi.mocked(goals.saveGoal).mockResolvedValue('goal-1');
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await openMore(user);
     const toggle = screen.getByRole('switch', { name: /^Skip on excused days/ });
     expect(toggle.getAttribute('aria-checked') ?? String((toggle as HTMLInputElement).checked)).toMatch(/false/);
     await user.click(toggle);
+    // GOAL-TIME: the action's own page saves it to the goal, and the goal saves from its page.
+    await user.click(screen.getByRole('button', { name: 'Save this action' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].actions[0]).toMatchObject({ id: 't2', excused: true });
@@ -58,7 +65,7 @@ describe('EXCUSED-2 in the goal editor', () => {
     const user = userEvent.setup();
     edit('sister');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
+    await openMore(user);
     await user.click(screen.getByRole('button', { name: 'About Skip on excused days' }));
     expect((await screen.findByRole('dialog', { name: 'Skip on excused days' })).textContent).toContain(EXCUSED_HELP);
   });
@@ -67,8 +74,8 @@ describe('EXCUSED-2 in the goal editor', () => {
     const user = userEvent.setup();
     edit('brother');
     await user.click(await screen.findByRole('button', { name: /^Read from the Mushaf/ }));
-    await user.click(screen.getByRole('button', { name: /^More options/ }));
-    expect(screen.getByRole('switch', { name: /^This is a MUST/ })).toBeTruthy();
+    await openMore(user);
+    expect(screen.getByRole('switch', { name: 'MUST' })).toBeTruthy();
     expect(screen.queryByRole('switch', { name: /^Skip on excused days/ })).toBeNull();
   });
 });

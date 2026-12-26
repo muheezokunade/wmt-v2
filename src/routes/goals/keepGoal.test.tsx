@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forgetGoalDrafts } from '../../lib/goalDrafts';
 import * as goals from '../../lib/goals';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/goals')>()), saveGoal: vi.fn(), dropGoal: vi.fn() }));
@@ -25,7 +26,7 @@ function visit(path: string, { goal = GOAL, space = TEST_SPACE }: { goal?: goals
   leave = () => { view.unmount(); leave = () => undefined; };
   return userEvent.setup();
 }
-const title = async () => (await screen.findByLabelText<HTMLTextAreaElement>('Your goal'));
+const title = async () => (await screen.findByLabelText<HTMLTextAreaElement>('What do you want to achieve?'));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -37,14 +38,18 @@ afterEach(() => { leave = () => undefined; vi.useRealTimers(); vi.clearAllMocks(
 it('a new goal is still there, says so in one line, and Start again empties it', async () => {
   let user = visit('/goals/new');
   await user.type(await title(), 'Finish Juz Amma');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
-  await user.type(screen.getByLabelText('Action'), 'Memorise 3 ayat');
+  await user.type(screen.getByLabelText('What are you counting?'), 'surahs');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Memorise 3 ayat');
   expect(screen.queryByText(KEPT)).toBeNull();
 
   user = visit('/goals/new');
   expect((await title()).value).toBe('Finish Juz Amma');
-  expect(screen.getByLabelText<HTMLInputElement>('Target number').value).toBe('30');
-  expect(screen.getByLabelText<HTMLInputElement>('Action').value).toBe('Memorise 3 ayat');
+  expect(screen.getByRole('button', { name: /^Target this month30 surahs/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Memorise 3 ayat/ })).toBeTruthy();
   await user.click(within(screen.getByText(KEPT).parentElement!).getByRole('button', { name: 'Start again' }));
   expect((await title()).value).toBe('');
   expect(screen.queryByText(KEPT)).toBeNull();
@@ -66,9 +71,12 @@ it('only looking, or only touching the pillar, keeps nothing', async () => {
 it('saving it lets it go; a save that fails keeps it', async () => {
   let user = visit('/goals/new');
   await user.type(await title(), 'Walk every day');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('network'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   expect(await screen.findByText('No connection. Check your internet and try again.')).toBeTruthy();
@@ -77,7 +85,7 @@ it('saving it lets it go; a save that fails keeps it', async () => {
   expect((await title()).value).toBe('Walk every day');
   vi.mocked(goals.saveGoal).mockResolvedValueOnce('g9');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  await waitFor(() => expect(screen.queryByLabelText('Your goal')).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText('What do you want to achieve?')).toBeNull());
   // OWN-IDS: it's the same goal, even after the app was closed, so what did reach us isn't saved twice.
   const [first, second] = vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].new_id);
   expect(first).toMatch(/^[0-9a-f-]{36}$/);
@@ -90,9 +98,12 @@ it('saving it lets it go; a save that fails keeps it', async () => {
 it('a save that fails on our side says so, not that the goal was refused', async () => {
   const user = visit('/goals/new');
   await user.type(await title(), 'Walk every day');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('server'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   expect(await screen.findByText("We couldn't save your goal just now. Everything you typed is still here. Try again.")).toBeTruthy();
@@ -103,14 +114,17 @@ it('a save that fails on our side says so, not that the goal was refused', async
 it('one that did reach us is not offered again: the page is empty for another', async () => {
   const user = visit('/goals/new');
   await user.type(await title(), 'Walk every day');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'walks');
-  await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Walk 20 minutes');
   vi.mocked(goals.saveGoal).mockRejectedValueOnce(new goals.GoalError('network'));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   await screen.findByText('No connection. Check your internet and try again.');
   visit('/goals/new', { goal: { ...GOAL, id: vi.mocked(goals.saveGoal).mock.calls[0]![1].new_id!, title: 'Walk every day' } });
-  await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>('Your goal').value).toBe(''));
+  await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>('What do you want to achieve?').value).toBe(''));
   expect(screen.queryByText(KEPT)).toBeNull();
 });
 
@@ -121,9 +135,12 @@ it('begun on the 31st and finished on the 1st, it goes in the new month', async 
   vi.setSystemTime(new Date(2027, 1, 1, 0, 10));
   user = visit('/goals/new');
   expect((await title()).value).toBe('Read daily');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '28');
   await user.type(screen.getByLabelText('What are you counting?'), 'pages');
-  await user.type(screen.getByLabelText('Action'), 'Read a page');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Read a page');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
   await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
   expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].month).toBe(FEB);

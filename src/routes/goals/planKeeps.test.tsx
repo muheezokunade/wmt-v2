@@ -9,6 +9,7 @@ import * as goals from '../../lib/goals';
 import { keepPlan, keptPlan } from '../../lib/planDraft';
 import * as requests from '../../lib/actionRequests';
 import { myDayKey } from '../../lib/today';
+import { addActionOnPage } from '../../test/goalPage';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/goals', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/goals')>()), saveGoal: vi.fn(), confirmMonthPlan: vi.fn() }));
@@ -227,51 +228,70 @@ describe('Goals on the 1st with none yet (Medium 9)', () => {
 
 it('Medium 7: a problem stops being red as soon as it’s put right, and the others stay', async () => {
   const user = visit('/goals/new', { [FEB]: [] });
-  await user.type(await screen.findByLabelText('Action'), 'Walk to work');
-  await user.click(screen.getByRole('button', { name: /More options/ }));
-  await user.selectOptions(screen.getByLabelText('When'), 'at_time');
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } });
+  // GOAL-TIME: a number that can't be used is kept when she goes back from the action's page, and Save brings it back.
+  await user.click(await screen.findByRole('button', { name: 'Add an action' }));
+  await user.type(screen.getByLabelText('What will you do?'), 'Walk to work');
+  await user.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2000000' } });
+  await user.click(screen.getByRole('button', { name: 'Back to the goal' }));
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  const time = 'Pick a time for each "At a time" action.', name = 'Say what you want to achieve.';
-  expect(await screen.findByText(time)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:30' } });
-  await waitFor(() => expect(screen.queryByText(time)).toBeNull());
-  expect(screen.getByText(name)).toBeTruthy();
-  await user.type(screen.getByLabelText('Your goal'), 'Walk');
+  const tick = 'One tick counts as: a whole number, up to 1,000,000.', name = 'Say what you want to achieve.';
+  expect(await screen.findByText(tick)).toBeTruthy();
+  // Said in the list by Save and beside the goal's field, which comes first.
+  expect(screen.getAllByText(name)).toHaveLength(2);
+  await user.type(screen.getByLabelText('What do you want to achieve?'), 'Walk');
   expect(screen.queryByText(name)).toBeNull();
+  expect(screen.getByText(tick)).toBeTruthy();
+  // Its target put right too, Save opens the action on the number, and putting it right takes the line away.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
+  await user.type(screen.getByLabelText('Target number'), '30');
+  await user.type(screen.getByLabelText('What are you counting?'), 'walks');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await user.click(screen.getByRole('button', { name: 'Save goal' }));
+  expect(await screen.findByText('Up to 1,000,000')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('One tick counts as')));
+  fireEvent.change(screen.getByLabelText('One tick counts as'), { target: { value: '2' } });
+  await waitFor(() => expect(screen.queryByText('Up to 1,000,000')).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Save this action' }));
+  expect(screen.queryByText(tick)).toBeNull();
 });
 
-it('one letter in the marked action takes away no problem that is still there, and the mark goes with the name', async () => {
+it('a goal with no action says so, and an action with a name takes that away', async () => {
   const user = visit('/goals/new', { [FEB]: [] });
   await user.click(await screen.findByRole('button', { name: 'Save goal' }));
   const said = () => [...document.querySelectorAll('[data-save-bar] li')].map((li) => li.textContent);
-  expect(said()).toHaveLength(3);
-  const action = () => screen.getByLabelText('Action');
-  await user.type(action(), 'W');
-  expect(said()).toHaveLength(3);
-  expect(action().getAttribute('aria-invalid')).toBe('true');
-  await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  expect(action().getAttribute('aria-invalid')).toBe('true'); // one letter isn't a name, and Save says which action
-  await user.type(action(), 'alk');
+  expect(said()).toEqual(['Say what you want to achieve.', 'Give it a target you can count, like 150 prayers on time.', 'Add at least one daily action.']);
+  await user.click(screen.getByRole('button', { name: 'Add an action' }));
+  await user.type(screen.getByLabelText('What will you do?'), 'W');
+  await user.click(screen.getByRole('button', { name: 'Add this action' }));
+  // One letter isn't a name: the page says so and stays.
+  expect(screen.getByRole('alert').textContent).toBe("Write what you'll do, or pick an idea.");
+  expect(screen.getByLabelText('What will you do?').getAttribute('aria-invalid')).toBe('true');
+  await user.type(screen.getByLabelText('What will you do?'), 'alk');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Add this action' }));
   expect(said()).toEqual(['Say what you want to achieve.', 'Give it a target you can count, like 150 prayers on time.']);
-  expect(action().getAttribute('aria-invalid')).toBeNull();
 });
 
-it('a refusal about an action goes as soon as that action changes', async () => {
+it('the same action twice is said on its page, and goes as soon as it changes', async () => {
   const user = visit('/goals/new', { [FEB]: [] });
-  vi.mocked(goals.saveGoal).mockRejectedValue(new goals.GoalError('already_there'));
-  await user.type(await screen.findByLabelText('Your goal'), 'Walk more');
+  await user.type(await screen.findByLabelText('What do you want to achieve?'), 'Walk more');
+  // GOAL-TIME: the target is set in its own sheet.
+  await user.click(screen.getByRole('button', { name: /^Target this month/ }));
   await user.type(screen.getByLabelText('Target number'), '30');
   await user.type(screen.getByLabelText('What are you counting?'), 'days');
-  await user.type(screen.getByLabelText('Action'), 'Walk');
-  await user.click(screen.getByRole('button', { name: /Add another action|Add an action/ }));
-  await user.type(screen.getByLabelText('Action'), 'Walk');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+  await addActionOnPage(user, 'Walk');
+  await addActionOnPage(user, 'Walk');
+  expect(screen.getByRole('alert').textContent).toBe('That action is already on this goal.');
+  expect(screen.getByLabelText('What will you do?').getAttribute('aria-invalid')).toBe('true');
+  await user.type(screen.getByLabelText('What will you do?'), ' home');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Add this action' }));
+  vi.mocked(goals.saveGoal).mockResolvedValue('g1');
   await user.click(screen.getByRole('button', { name: 'Save goal' }));
-  await waitFor(() => expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).toBe('true'));
-  expect(document.querySelectorAll('[data-save-bar] li')).toHaveLength(1);
-  await user.type(screen.getByLabelText('Action'), ' home');
-  expect(document.querySelector('[data-save-bar] li')).toBeNull();
-  expect(screen.getByLabelText('Action').getAttribute('aria-invalid')).toBeNull();
+  await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledOnce());
+  expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].actions.map((a) => a.title)).toEqual(['Walk', 'Walk home']);
 });
 
 it('Medium 8: the photo for a change request opens from its own button, is named, and can be taken off', async () => {

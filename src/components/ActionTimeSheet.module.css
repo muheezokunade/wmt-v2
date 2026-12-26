@@ -1,8 +1,0 @@
-/* PLACE-ACTIONS: the "When do you usually do this?" sheet. */
-.action { margin: 0 0 12px; color: var(--ink); font-weight: 600; }
-.time {
-  margin-top: 10px; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit;
-}
-.note { margin: 12px 0; font-size: var(--fs-meta); color: var(--ink-soft); }
-.problem { margin: 0 0 10px; color: var(--danger); }

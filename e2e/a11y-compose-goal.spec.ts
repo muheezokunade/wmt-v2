@@ -24,7 +24,7 @@ test('A11Y-COMPOSE-3: "Add a photo" shows the focus ring all the way round its b
 test('A11Y-COMPOSE-4: in high contrast the chosen pillar looks different from the rest', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/dev/goals/new');
-  const radios = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+  const radios = page.getByRole('radiogroup', { name: 'Part of life' }).getByRole('radio');
   await expect(radios).toHaveCount(4);
   await radios.first().click();
   await expect(radios.first()).toHaveAttribute('aria-checked', 'true');

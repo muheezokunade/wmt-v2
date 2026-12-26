@@ -77,7 +77,7 @@ describe('CHANGE-REQUEST: asking', () => {
     open('/goals/g1/change/t1?month=2027-03-01');
     await user.clear(await screen.findByLabelText('Action', { selector: 'input' }));
     await user.type(screen.getByLabelText('Action', { selector: 'input' }), 'Read 3 pages');
-    await user.click(screen.getByRole('switch', { name: 'This is a MUST' }));
+    await user.click(screen.getByRole('switch', { name: 'MUST' }));
     const table = screen.getByRole('table', { name: 'What changes' });
     expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['ActionRead 2 pagesRead 3 pages', 'MUSTYesNo']);
     expect(screen.getByText(requests.CHANGE_PENDING_LINE)).toBeTruthy();
