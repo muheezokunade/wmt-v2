@@ -51,18 +51,18 @@ function Ramadan() {
           <p className={c.kicker}>Your plan</p>
           <h2 id="plan-h" className={c.todayTitle}>Finish the Qur&apos;an this Ramadan</h2>
           <p className={s.meta}>From page 134 · about 17 pages a day</p>
-          <div className={s.go}><Button variant="secondary">Make a plan</Button></div>
+          <div className={s.go}><Soft>Make a plan</Soft></div>
         </section>
         <section className={c.today} aria-labelledby="fam-h">
           <p className={c.kicker}>With Falah</p>
           <h2 id="fam-h" className={c.todayTitle}>A khatm together</h2>
           <p className={s.meta}>30 juz shared between you. Each of you takes one or more.</p>
-          <div className={s.go}><Button variant="secondary">Open the family khatm</Button></div>
+          <div className={s.go}><Soft>Open the family khatm</Soft></div>
         </section>
         <section className={c.today} aria-labelledby="nights-h">
           <p className={c.kicker}>Expected from Saturday 27 February</p>
           <h2 id="nights-h" className={c.todayTitle}>The last ten nights</h2>
-          <p className={s.meta}>Tonight&apos;s recitation each night, and Al-Qadr</p>
+          <p className={s.meta}>Tonight&apos;s recitation each night, then your khatm</p>
         </section>
         <p className={s.note}>The dates follow the moon: if Ramadan starts a day earlier or later, everything here moves with it.</p>
       </main>
@@ -165,35 +165,48 @@ function Nights() {
         <span className={s.capsule}>Night 23</span>
         <section className={c.today} aria-labelledby="t-h">
           <p className={c.kicker}>Tonight</p>
-          <h2 id="t-h" className={c.todayTitle}>Al-Qadr, then tonight&apos;s recitation</h2>
-          <p className={s.meta}>Al-Qadr · Al-Mulk · As-Sajdah · the last two ayat of Al-Baqarah</p>
-          <div className={s.go}><Button>Start Al-Qadr</Button></div>
+          <h2 id="t-h" className={c.todayTitle}>Tonight&apos;s recitation</h2>
+          <p className={s.meta}>Al-Mulk · As-Sajdah · the last two ayat of Al-Baqarah</p>
+          <div className={s.go}><Button>Start Al-Mulk</Button></div>
         </section>
+        <section className={c.today} aria-labelledby="k-h">
+          <p className={c.kicker}>Then</p>
+          <h2 id="k-h" className={c.todayTitle}>Carry on with your khatm</h2>
+          <p className={s.meta}>Juz {MINE} with Falah · pages {AT} to {M.to}</p>
+          <div className={s.go}><Soft>Continue at page {AT}</Soft></div>
+        </section>
+        <p className={s.label}>The ten nights</p>
+        <p className={s.meta} style={{ margin: 0 }}>The odd nights are marked.</p>
         <ol className={c.days7} aria-label="The ten nights">
           {nights.map((n) => (
             <li key={n} className={c.day} data-state={n < 23 ? 'done' : n === 23 ? 'today' : 'later'}>
               <span className={c.dayMark}>{n < 23 ? <Check /> : n}</span>
-              <span className={c.dayWords}><span className={c.dayName}>{n === 23 ? 'Tonight' : `Night ${n}`}</span>{n % 2 === 1 && <span className={s.meta}>An odd night</span>}</span>
+              <span className={c.dayWords} style={{ gridAutoFlow: 'column', justifyContent: 'start', alignItems: 'center', gap: 8 }}>
+                <span className={c.dayName}>{n === 23 ? 'Tonight' : `Night ${n}`}</span>
+                {n % 2 === 1 && <span role="img" aria-label="an odd night" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', display: 'inline-block' }} />}
+              </span>
             </li>
           ))}
         </ol>
-        <p className={s.note}>A night missed is just a night: nothing goes back to the start.</p>
+        <p className={s.note}>If you miss a night, carry on with the next one.</p>
       </main>
     </Screen>
   );
 }
 
 function Together() {
+  // The family's 30, then those who read, in alphabetical order: no counts, so no ranking and no last place.
   return (
     <Screen>
       <SubHeader title="A khatm together" subline="With Falah · Ramadan" backTo="/dev/ramadan" />
       <main className={s.page}>
-        <Photo photo="crescent" title="The Qur'an, finished together" line="Falah · 30 juz between 5 of you" />
-        <section className={c.people} aria-label="Who read">
-          {[['Aisha', 'AI', 9], ['Khadija', 'KH', 8], ['Umar', 'UM', 6], ['Yusuf', 'YU', 4], ['You', 'ME', 3]].map(([name, init, n]) => (
-            <div className={c.person} key={name as string}>
-              <span className={c.face} aria-hidden="true">{init}</span>
-              <div className={c.personWords}><p className={c.personName}>{name}</p><p className={s.meta}>{n} juz</p></div>
+        <Photo photo="crescent" title="The Qur'an, finished together" line="Falah · all 30 juz" />
+        <section className={c.people} aria-labelledby="who-h">
+          <p className={c.kicker} id="who-h">Read by</p>
+          {['Aisha', 'Khadija', 'Umar', 'You', 'Yusuf'].map((name) => (
+            <div className={c.person} key={name}>
+              <span className={c.face} aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
+              <div className={c.personWords}><p className={c.personName}>{name}</p></div>
             </div>
           ))}
         </section>
@@ -209,7 +222,7 @@ export function RamadanOnHome() {
     <section className={`${q.lookPanel} ${s.homeCard}`} aria-labelledby="home-ramadan">
       <div className={s.homeHead}><h2 id="home-ramadan">Ramadan</h2><span className={s.capsule}>In 32 days</span></div>
       <p className={s.meta}>Expected Monday 8 February · a plan, a khatm with Falah, and the last ten nights</p>
-      <div className={s.go}><Button variant="secondary">Get ready for Ramadan</Button></div>
+      <div className={s.go}><Soft>Get ready for Ramadan</Soft></div>
     </section>
   );
 }
