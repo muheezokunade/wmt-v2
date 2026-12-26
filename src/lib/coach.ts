@@ -55,7 +55,7 @@ export class ReportError extends Error {
 }
 
 const coachUrl = import.meta.env.VITE_COACH_URL;
-/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml, LIVE_WORKERS: coach-report). The database has its own switch. */
+/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_REPORT_OFF). The database has its own switch. */
 export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
