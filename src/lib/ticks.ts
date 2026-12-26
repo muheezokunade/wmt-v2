@@ -1,3 +1,4 @@
+import { savedAccessToken } from './auth/storage';
 import { supabase } from './supabase';
 
 /**
@@ -131,7 +132,7 @@ export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; re
 const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allowed', 'ticking_blocked', 'space_paused'];
 
 /**
- * Sends the unsent ticks, oldest first. Stops at the first connection problem (they wait for the
+ * Sends the unsent ticks, oldest first for each action (several actions at once: AT_ONCE). Stops at the first connection problem (they wait for the
  * next try); drops a tick the database refuses (locked day, action no longer on that day) and
  * reports it; holds one refused because ticking is paused, reporting it once; drops ticks older than 14 days, which the database refused long ago.
  *
@@ -148,18 +149,34 @@ export function flushTicks(userId: string, now = Date.now(), onSent?: (tick: Pen
   return run;
 }
 
+/** TICK-WAITING (Reviewer, #830 26 Dec): how many actions' ticks go to the server at once. */
+export const AT_ONCE = 4;
+
 async function send(userId: string, now: number, onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const result: FlushResult = { sent: 0, refused: [], offline: false };
   storeMemory();
   const list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
   // Groups found paused in this run: their other held ticks wait for the next one.
   const paused = new Set<string | undefined>();
-  for (const tick of list.filter((t) => t.userId === userId)) {
+  // TICK-WAITING: ticks for different actions go together, a few at a time; two for the same action (and day) still go one
+  // after the other, oldest first, so the newer tap is the one the server ends with. One send runs at a time (flushTicks),
+  // and each tick still leaves the queue by its own id, so G-03's rules hold.
+  // A held tick asks for its whole group (OFFLINE-REFUSED): an action with a held tick joins one line per group, so the first
+  // answer of "paused" keeps the rest of that group's held ticks back, as before.
+  const mine = list.filter((t) => t.userId === userId);
+  const heldActions = new Set(mine.filter(isHeld).map((t) => `${t.taskId} ${t.day}`));
+  const lines = new Map<string, PendingTick[]>();
+  for (const tick of mine) {
+    const action = `${tick.taskId} ${tick.day}`;
+    const key = heldActions.has(action) ? `held ${tick.spaceId ?? ''}` : action;
+    lines.set(key, [...(lines.get(key) ?? []), tick]);
+  }
+  const one = async (tick: PendingTick): Promise<'next' | 'stop'> => {
     const held = isHeld(tick);
     if (now - Date.parse(tick.tickedAt) > FOURTEEN_DAYS) {
       result.refused.push({ tick, reason: 'day_locked' });
     } else if (held && paused.has(tick.spaceId)) {
-      continue;
+      return 'next';
     } else {
       let error: { message: string } | null;
       try {
@@ -176,14 +193,15 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
       if (error) {
         const reason = REFUSALS.find((r) => error.message.includes(r));
         if (!reason) {
+          // A connection problem: this tick and everything not yet sent wait for the next try.
           result.offline = true;
-          break;
+          return 'stop';
         }
         if (!held || reason !== 'ticking_blocked') result.refused.push({ tick, reason });
         if (reason === 'ticking_blocked') {
           paused.add(tick.spaceId);
           hold(tick.id);
-          continue;
+          return 'next';
         }
       } else {
         result.sent += 1;
@@ -195,6 +213,50 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
       }
     }
     remove(tick.id);
-  }
+    return 'next';
+  };
+  const queue = [...lines.values()];
+  const worker = async () => {
+    for (let line = queue.shift(); line; line = queue.shift()) {
+      for (const tick of line) {
+        if (result.offline) return;
+        // A tick held in an earlier line of this group waits too, as before.
+        if ((await one(tick)) === 'stop') return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, worker));
+  result.refused.sort((a, b) => a.tick.tickedAt.localeCompare(b.tick.tickedAt));
   return result;
+}
+
+/**
+ * TICK-WAITING part 3: the page is being closed (or hidden) with ticks still waiting. One more try for each, with `keepalive`,
+ * so the browser finishes the request after the page has gone. Nothing leaves the queue here: the next open sends them again,
+ * and the server counts each mutation id once. Held ticks and ticks older than 14 days wait, as in a normal send.
+ * Returns how many were tried.
+ */
+export function sendTicksOnClose(userId: string, now = Date.now(), send: typeof fetch = fetch): number {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const token = savedAccessToken();
+  if (!url || !key || !token) return 0;
+  const waiting = read().filter((t) => t.userId === userId && !isHeld(t) && now - Date.parse(t.tickedAt) <= FOURTEEN_DAYS)
+    .sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
+  // The newest tap per action: an older one sent after it could land second.
+  const newest = new Map<string, PendingTick>();
+  for (const tick of waiting) newest.set(`${tick.taskId} ${tick.day}`, tick);
+  for (const tick of newest.values()) {
+    try {
+      void send(`${url}/rest/v1/rpc/set_task_done`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_task: tick.taskId, p_day: tick.day, p_done: tick.done, p_mutation: tick.id, p_ticked_at: tick.tickedAt }),
+      }).catch(() => undefined);
+    } catch {
+      // A browser that refuses keepalive here: the next open sends it.
+    }
+  }
+  return newest.size;
 }

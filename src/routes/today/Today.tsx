@@ -27,7 +27,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -279,6 +279,16 @@ export function Component() {
     // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
     setVersion((v) => v + 1);
   }, [keepShown, queryClient, refresh, space.id, userId]);
+
+  // TICK-WAITING part 3: the page is closed, or put away, with ticks still waiting: one more try that outlives the page.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const last = () => { if (anyWaiting(userId)) sendTicksOnClose(userId); };
+    const hidden = () => { if (document.visibilityState === 'hidden') last(); };
+    window.addEventListener('pagehide', last);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('pagehide', last); document.removeEventListener('visibilitychange', hidden); };
+  }, [userId]);
 
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.

@@ -129,3 +129,115 @@ describe('the tick queue (D-02)', () => {
     full.mockRestore();
   });
 });
+
+describe('TICK-WAITING: ticks go together on a slow line', () => {
+  const day = '2027-03-10';
+  const slow = (ms: number, answer: (task: string, done: boolean) => { error: { message: string } | null } = () => ({ error: null })) =>
+    rpc.mockImplementation((_fn: string, args: { p_task: string; p_done: boolean }) => new Promise((give) => setTimeout(() => give(answer(args.p_task, args.p_done)), ms)));
+
+  it('ten ticks for ten actions, 4 seconds an answer: all in by 12 seconds, not 40', async () => {
+    vi.useFakeTimers();
+    try {
+      slow(4000);
+      const at = Date.now();
+      for (let i = 0; i < 10; i += 1) queueTick({ userId: 'u', taskId: `t${i}`, day, done: true }, new Date(at + i));
+      let result: Awaited<ReturnType<typeof flushTicks>> | undefined;
+      void flushTicks('u').then((r) => { result = r; });
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(result?.sent).toBe(10);
+      expect(anyWaiting('u')).toBe(false);
+      // Never more than a few at once.
+      expect(rpc).toHaveBeenCalledTimes(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('two taps on the same action (ticked, then unticked while waiting) go one after the other, and the newer one wins', async () => {
+    vi.useFakeTimers();
+    try {
+      const order: string[] = [];
+      slow(1000, (task, done) => { order.push(`${task}:${done}`); return { error: null }; });
+      const at = Date.now();
+      queueTick({ userId: 'u', taskId: 'a', day, done: true }, new Date(at));
+      queueTick({ userId: 'u', taskId: 'b', day, done: true }, new Date(at + 1));
+      queueTick({ userId: 'u', taskId: 'a', day, done: false }, new Date(at + 2));
+      void flushTicks('u');
+      await vi.advanceTimersByTimeAsync(1000);
+      // a's untick hasn't started: it waits for a's tick, while b went beside it.
+      expect(order.sort()).toEqual(['a:true', 'b:true']);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(order.at(-1)).toBe('a:false');
+      expect(pendingFor('u', day).size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the line drops halfway: what was taken leaves, nothing else is lost, and the next try sends the rest once each', async () => {
+    let calls = 0;
+    rpc.mockImplementation(() => Promise.resolve(++calls <= 3 ? { error: null } : { error: { message: 'TypeError: Failed to fetch' } }));
+    const at = Date.now();
+    for (let i = 0; i < 8; i += 1) queueTick({ userId: 'u', taskId: `t${i}`, day, done: true }, new Date(at + i));
+    const first = await flushTicks('u');
+    expect(first.offline).toBe(true);
+    const left = pendingFor('u', day).size;
+    expect(first.sent + left).toBe(8);
+    rpc.mockReset();
+    rpc.mockResolvedValue({ error: null });
+    const ids = new Set<string>();
+    rpc.mockImplementation((_fn: string, args: { p_mutation: string }) => { ids.add(args.p_mutation); return Promise.resolve({ error: null }); });
+    expect((await flushTicks('u')).sent).toBe(left);
+    expect(ids.size).toBe(left);
+    expect(anyWaiting('u')).toBe(false);
+  });
+
+  it('a tap made while a send is under way is kept and sent next (G-03), never dropped', async () => {
+    vi.useFakeTimers();
+    try {
+      slow(2000);
+      queueTick({ userId: 'u', taskId: 'a', day, done: true });
+      const running = flushTicks('u');
+      await vi.advanceTimersByTimeAsync(500);
+      queueTick({ userId: 'u', taskId: 'b', day, done: true });
+      const next = flushTicks('u');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect((await running).sent + (await next).sent).toBe(2);
+      expect(anyWaiting('u')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('TICK-WAITING part 3: one more try as the page closes', () => {
+  it('sends the newest tap of each waiting action with keepalive, and keeps them all queued', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
+    window.localStorage.setItem('wmt-auth', JSON.stringify({ access_token: 'made-up-token' }));
+    const { sendTicksOnClose } = await import('./ticks');
+    const at = Date.now();
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true }, new Date(at));
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: false }, new Date(at + 1));
+    queueTick({ userId: 'u', taskId: 'b', day: '2027-03-10', done: true }, new Date(at + 2));
+    queueTick({ userId: 'someone-else', taskId: 'c', day: '2027-03-10', done: true }, new Date(at + 3));
+    const send = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 204 }));
+    expect(sendTicksOnClose('u', at + 10, send as unknown as typeof fetch)).toBe(2);
+    const bodies = send.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string));
+    expect(bodies.map((b) => `${b.p_task}:${b.p_done}`).sort()).toEqual(['a:false', 'b:true']);
+    expect(send.mock.calls.every((c) => (c[1] as RequestInit).keepalive === true && String(c[0]).endsWith('/rest/v1/rpc/set_task_done'))).toBe(true);
+    expect(pendingFor('u', '2027-03-10').size).toBe(2); // still queued: the next open sends them, once each
+    vi.unstubAllEnvs();
+  });
+
+  it('with no saved sign-in it sends nothing', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon');
+    const { sendTicksOnClose } = await import('./ticks');
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true });
+    const send = vi.fn();
+    expect(sendTicksOnClose('u', Date.now(), send as unknown as typeof fetch)).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+});
