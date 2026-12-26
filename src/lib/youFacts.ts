@@ -20,6 +20,10 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
         ? { fact: sub.next_charge_at ? `Payment due ${short(sub.next_charge_at, timeZone)}` : 'Payment due', rest, due: true }
         : { fact: `Paid to ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
     case 'trialing': {
+      // NEWCOMERS (891000): their free days start later, on their first counted day: "Your 10 days start 1 Jan".
+      if (sub.free_from && Date.parse(`${sub.free_from}T00:00:00`) > now) {
+        return { fact: `Your ${trialDays ? `${trialDays} days` : 'free days'} start ${short(`${sub.free_from}T12:00:00Z`, 'UTC')}`, rest: 'plan and payments' };
+      }
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
       // FEE-WORDS: "Your 10 days", from the group's number; FIRST-DAY: not started yet, the day they start.
       const days = trialDays ? `${trialDays} days` : 'free days';
@@ -77,9 +81,11 @@ export function lastSevenDays(day: string, results: Array<{ day: string; status:
  * "6 of 6 days on track": out of the days that counted, not out of 7. With none yet, what is true instead.
  * `fresh`: no day has ever counted for this member; `starts`: the goals are set, and `today` has actions.
  */
-export function lastSevenLine(results: Array<{ day: string; status: string }>, day: string, member: { fresh: boolean; starts: boolean; today: boolean }): string {
+export function lastSevenLine(results: Array<{ day: string; status: string }>, day: string, member: { fresh: boolean; starts: boolean; today: boolean; later?: string | null }): string {
   const before = results.filter((r) => r.day < day && counted(r.status));
   if (before.length) return `${before.filter((r) => r.status !== 'missed').length} of ${before.length} ${before.length === 1 ? 'day' : 'days'} on track`;
+  // NEWCOMERS: practising until the season's first day ("Friday 1 January").
+  if (member.later) return `Your first day is ${member.later}`;
   if (!member.fresh) return 'No days counted';
   if (member.today) return 'Your first day is today';
   return member.starts ? 'Your first day is tomorrow' : 'No days yet';

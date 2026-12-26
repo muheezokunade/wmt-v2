@@ -5,7 +5,7 @@ import * as grace from '../../lib/grace';
 import { isoDate } from '../../lib/goals';
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { spaceRulesKey, type SpaceRules } from '../../lib/onboarding';
-import { addDays, dayOptions, feePausedLine, pauseDates } from '../../lib/pauseRequests';
+import { addDays, dayOptions, feeMoveLine, feePausedLine, pauseDates } from '../../lib/pauseRequests';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -141,6 +141,11 @@ describe('Leave and grace (D-06)', () => {
     const sub = (status: string) => ({ status, next_charge_at: '2027-01-10T08:00:00Z', trial_ends_at: '2027-01-05T08:00:00Z' }) as Parameters<typeof feePausedLine>[0];
     expect(feePausedLine(sub('active'), 7)).toBe('Your next fee would move from Sun 10 Jan to Sun 17 Jan.');
     expect(feePausedLine(sub('trialing'), 7)).toBe('Your free days would end on Tue 12 Jan instead of Tue 5 Jan.');
+    // NEWCOMERS: before their 10 days start (1 January), only a pause's days from then on move their end.
+    const waits = { status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2099-01-01' } as Parameters<typeof feePausedLine>[0];
+    expect(feePausedLine(waits, 2, { start: '2098-12-29', end: '2098-12-30', trialDays: 10 })).toBe('Your 10 days still start on Thursday 1 January.');
+    expect(feePausedLine(waits, 3, { start: '2098-12-31', end: '2099-01-02', trialDays: 10 })).toBe('Your 10 days start on Thursday 1 January and would end on Tue 12 Jan instead of Sun 10 Jan.');
+    expect(feeMoveLine(waits, 3, { start: '2098-12-31', end: '2099-01-02', trialDays: 10 })).toBe(' Your 10 days start on Thursday 1 January and end on Fri 8 Jan instead of Sun 10 Jan.');
     expect(feePausedLine(sub('past_due'), 7)).toBe('');
     expect(feePausedLine(null, 7)).toBe('');
     expect(dayOptions('2026-12-30', '2027-01-02', (d) => d === '2026-12-31')).toEqual(['2026-12-30', '2027-01-01', '2027-01-02']);

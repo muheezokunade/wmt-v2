@@ -556,6 +556,15 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     expect(screen.queryByText("Jumu'ah")).toBeNull();
   });
 
+  it('NEWCOMERS: a practice day says so, not "2 more for 80%", "Lock" or "locks in 20 min" (Reviewer, #830 25 Dec)', async () => {
+    open(day({ first_day: '2027-03-12' }, '2027-03-10T21:40:00Z'));   // 22:40 in Lagos, 20 minutes before the lock
+    expect(await screen.findByText('of today · Practice day')).toBeTruthy();
+    expect(screen.queryByText('of today · 2 more for 80%')).toBeNull();
+    expect(screen.getByText(/1 of 3 done · practice day/)).toBeTruthy();
+    expect(screen.queryByText(/Your actions lock in/)).toBeNull();
+    expect(screen.queryByText('Lock')).toBeNull();
+  });
+
   it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {
     open(day({ bonus: [taraweeh] }));   // noon
     expect(await screen.findByText('of today · 2 more for 80%')).toBeTruthy();

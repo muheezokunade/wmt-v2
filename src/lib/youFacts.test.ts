@@ -17,6 +17,9 @@ describe('the facts on You (YOU-LOOK)', () => {
     expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-22T12:00:00Z'), 10).fact).toBe('Your 10 days, to 31 Dec');
     expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2026-12-31T23:00:00Z', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-28T12:00:00Z'), 10).fact).toBe('Your 10 days start 1 Jan');
     expect(fact({ status: 'trialing', under_notice: true, trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free to 31 Dec');
+    // NEWCOMERS: a practice tick before 1 January: when the 10 days start; from that day, as before.
+    expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', NOW, 10).fact).toBe('Your 10 days start 1 Jan');
+    expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', Date.parse('2027-01-02T12:00:00Z'), 10).fact).toBe('Free trial to 10 Jan');
     for (const status of ['past_due', 'blocked'] as const) expect(fact({ status })).toMatchObject({ fact: 'Payment due', due: true });
     expect(fact({ status: 'cancelled', current_period_end: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 13 Jan');
     expect(fact({ status: 'cancelled', trial_ends_at: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 14 Jan'); // a free trial: the day it ends

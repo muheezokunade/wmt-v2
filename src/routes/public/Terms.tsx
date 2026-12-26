@@ -19,7 +19,7 @@ export function Component() {
       <h2>Joining WMT</h2>
       <p>
         You must be 18 or over, give accurate account information, keep access to your email or Google account secure, and
-        complete the first 10 days set-up, including the commitment, where you agree to{' '}
+        complete the set-up, including the commitment, where you agree to{' '}
         <Link to="/rules">our rules</Link>. We record when you agreed and which version of the rules you agreed to.
       </p>
 
