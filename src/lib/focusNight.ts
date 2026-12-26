@@ -32,7 +32,10 @@ export type FocusNight = {
   night_action_title: string | null; kahf_action_title: string | null;
   /** Whether each linked action is ticked on Today today. */
   night_ticked: boolean; kahf_ticked: boolean;
+  /** Every action of hers that hasn't ended, and always the linked ones. */
   actions: Array<{ series: string; title: string }>;
+  /** When today closes on her clock ("23:00"), whether it has, and whether something overdue waits (c538 2). */
+  closes_at: string; closed: boolean; overdue: boolean;
 };
 
 export const focusNightKey = (space: string, user: string | undefined) => ['focus-night', space, user ?? 'none'] as const;
@@ -98,6 +101,20 @@ export function goWords(r: FocusReading): string {
 }
 /** The next one to read tonight: the first not finished, in order. */
 export const nextReading = (night: FocusReading[]) => night.find((r) => !isFinished(r)) ?? null;
+
+/** "11pm", "10:30pm": the group's own close, said the app's way. */
+export function hourWords(hhmm: string): string {
+  const [h = 23, m = 0] = hhmm.split(':').map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** Why a linked action wasn't ticked, when the list was read: something overdue first, or the day had closed (c538 2). */
+export function notTickedWords(n: Pick<FocusNight, 'closes_at' | 'closed' | 'overdue'>): string | null {
+  if (n.overdue) return 'Read, but not ticked: something from an earlier day is still waiting.';
+  if (n.closed) return `Read, but not ticked: today closed at ${hourWords(n.closes_at)}.`;
+  return null;
+}
 
 /** "Two surahs and two ayat": tonight's list in a few words, as on the approved picture. */
 export function listInWords(night: Array<Pick<FocusReading, 'from' | 'to'>>): string {

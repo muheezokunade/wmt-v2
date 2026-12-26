@@ -18,7 +18,8 @@
 .go { margin-top: 12px; }
 .go > *, .wide > * { width: 100%; min-height: 52px; border-radius: 18px; }
 .photo { position: relative; height: 168px; border-radius: 18px; overflow: hidden; display: grid; align-items: end;
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 10%, var(--surface)) 0 14px, color-mix(in srgb, var(--ink) 6%, var(--surface)) 14px 28px); }
+  /* c538 3: the app's own evening sky until licensed photos come (no living things in the photos). */
+  background: #141118 image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x) center 82% / cover no-repeat; }
 .photoWords { padding: 18px 16px 14px; background: linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0)); color: #fff; }
 .photoWords h2 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
 .photoWords p { margin: 2px 0 0; font-size: var(--fs-meta); opacity: 0.92; }
@@ -53,3 +54,5 @@
 .field select { min-height: 48px; border-radius: 14px; border: none; padding: 0 12px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: inherit; }
 .ayahBox :global(audio) { display: none; }
 .finish h2:focus, .srOnly:focus { outline: none; }
+
+.notTicked { margin: 0; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-align: center; }

@@ -5,7 +5,7 @@ import { useSpace } from '../../app/space';
 import { Button, ButtonLink, LoadError, SubHeader, TextLink } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import {
-  ayatIn, focusNightEnabled, goWords, listInWords, isFinished, nextAyah, nextReading, readCount, readingName, useFocusNight,
+  ayatIn, focusNightEnabled, goWords, hourWords, listInWords, isFinished, nextAyah, nextReading, notTickedWords, readCount, readingName, useFocusNight,
   useMarkFocusReading, useSetFocusNight, type FocusNight as Night, type FocusReading,
 } from '../../lib/focusNight';
 import { notLoaded } from '../../lib/loaded';
@@ -173,7 +173,9 @@ export function OneAyah({ data, reading }: { data: Night; reading: FocusReading 
       if (at >= reading.to) setFinished(true);
       else setAt(at + 1);
       void after;
-    } catch {
+    } catch (e) {
+      // c538 5: Al-Kahf opened on another day (an old tab, or past midnight): Friday's page says when it's next.
+      if (e instanceof Error && e.message.includes('not_today')) { navigate('/grow/quran/friday', { replace: true }); return; }
       setError('We couldn’t save where you are. Check your connection and try again.');
     }
   }
@@ -192,6 +194,9 @@ export function OneAyah({ data, reading }: { data: Night; reading: FocusReading 
           <p>{allNight ? `${listNames(data.night)} · ${now.read_at ? timeOf(now.read_at) : ''}` : now.read_at ? `Read at ${timeOf(now.read_at)}` : ''}</p>
         </section>
         {(allNight || reading.kind === 'kahf') && ticked && <div className={s.ticked} role="status"><Tick /> Ticked on Today: {ticked}</div>}
+        {(allNight || reading.kind === 'kahf') && !ticked && (reading.kind === 'kahf' ? data.kahf_action : data.night_action) && notTickedWords(data) && (
+          <p className={s.notTicked} role="status">{notTickedWords(data)}</p>
+        )}
         <div className={s.wide}>
           {following
             ? <Button onClick={() => navigate(`/grow/quran/tonight/${following.id}`)}>Next: {readingName(following).replace(/^The /, 'the ')}</Button>
@@ -322,6 +327,7 @@ export function Settings({ data, first = false }: { data: Night; first?: boolean
             <option value="">None</option>{options}
           </select>
         </label>
+        <p className={s.note}>To tick today&apos;s action, finish before {hourWords(data.closes_at)}.</p>
         <p className={s.note}>Neither moves your khatm place.</p>
         <div className={s.wide}><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button></div>
         {error && <p className={s.error} role="alert">{error}</p>}
