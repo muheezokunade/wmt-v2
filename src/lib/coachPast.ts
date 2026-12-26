@@ -9,18 +9,19 @@ export const MOST_LINES = 8;
 
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WENT: Record<string, string> = { well: 'went well', mostly: 'went well more often than not', half: 'went well about half the time', hard: 'was hard' };
+const WENT: Record<string, string> = { well: 'went well', mostly: 'went well most days', half: 'went well about half the time', hard: 'was hard' };
+const GOING: Record<string, string> = { well: 'is going well', mostly: 'is going well most days', half: 'is going well about half the time', hard: 'has been hard' };
 
 function line(raw: unknown): string | null {
   const row = (raw ?? {}) as Record<string, unknown>;
   if (row.what === 'part') return row.better === 'morning' ? 'Mornings go better than evenings.' : row.better === 'evening' ? 'Evenings go better than mornings.' : null;
   if (row.what === 'weekday') return typeof row.day === 'number' && DAYS[row.day] ? `${DAYS[row.day]} are harder than other days.` : null;
-  const went = typeof row.word === 'string' ? WENT[row.word] : undefined;
+  const went = typeof row.word === 'string' ? (row.month === null ? GOING : WENT)[row.word] : undefined;
   if (row.what !== 'goal' || !went || typeof row.title !== 'string') return null;
   const title = row.title.normalize('NFC').replace(/\s+/g, ' ').replace(/"/g, '\'').trim();
   // A title with anything private in it, or a sign of distress, gives no line at all: half a title would say something was there.
   if (!title || cleaned(title).text !== title || distressed(title)) return null;
-  const when = row.month === null ? 'this month so far' : typeof row.month === 'string' && MONTHS.includes(row.month) ? `in ${row.month}` : null;
+  const when = row.month === null ? 'this month' : typeof row.month === 'string' && MONTHS.includes(row.month) ? `in ${row.month}` : null;
   return when && `"${title}" ${went} ${when}.`;
 }
 

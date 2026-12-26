@@ -4,9 +4,12 @@ import { pastLines } from './coachPast';
 const goal = (title: string, word = 'well', month: string | null = 'November') => ({ what: 'goal', title, month, word });
 
 it('says each row in the approved words', () => {
-  expect(pastLines([goal('Read every day'), goal('Read every day', 'mostly', null), goal('Walk after work', 'hard'), goal('Sleep early', 'half'), { what: 'part', better: 'morning' }, { what: 'weekday', day: 5 }])).toEqual([
-    '"Read every day" went well in November.', '"Read every day" went well more often than not this month so far.', '"Walk after work" was hard in November.',
-    '"Sleep early" went well about half the time in November.', 'Mornings go better than evenings.', 'Fridays are harder than other days.',
+  expect(pastLines([goal('Read'), goal('Read', 'mostly'), goal('Read', 'half'), goal('Read', 'hard'), { what: 'part', better: 'morning' }, { what: 'part', better: 'evening' }, { what: 'weekday', day: 5 }])).toEqual([
+    '"Read" went well in November.', '"Read" went well most days in November.', '"Read" went well about half the time in November.', '"Read" was hard in November.',
+    'Mornings go better than evenings.', 'Evenings go better than mornings.', 'Fridays are harder than other days.',
+  ]);
+  expect(pastLines([goal('Read', 'well', null), goal('Read', 'mostly', null), goal('Read', 'half', null), goal('Read', 'hard', null)])).toEqual([
+    '"Read" is going well this month.', '"Read" is going well most days this month.', '"Read" is going well about half the time this month.', '"Read" has been hard this month.',
   ]);
 });
 

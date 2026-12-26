@@ -313,6 +313,7 @@ it('past goals: off until they agree on its own sheet, and nothing is asked for 
   fireEvent.click(screen.getByRole('button', { name: /Use how my past goals went/ }));
   const sheet = within(screen.getByRole('dialog'));
   const on = sheet.getByRole('button', { name: 'Turn it on' }) as HTMLButtonElement;
+  expect((sheet.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   expect(on.disabled).toBe(true);
   expect(api.past).not.toHaveBeenCalled();
   fireEvent.click(sheet.getByRole('checkbox'));
