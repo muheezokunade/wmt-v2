@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { JoinLink } from '../website/JoinLink';
-import { signOut } from '../../lib/auth';
 import { reopenGroup, reopenMessage, useClosedByOwner } from '../../lib/closeGroup';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { useWhyPaused } from '../../lib/platform';
 import { otherSpaceUrl, rememberSpace, useWhoRuns, type MySpace } from '../../lib/spaces';
 import { AuthScreen } from '../auth/AuthScreen';
@@ -15,6 +15,7 @@ import s from '../auth/AuthScreen.module.css';
  */
 export function PausedSpace({ space, others, onRefresh }: { space: MySpace; others: MySpace[]; onRefresh: () => void }) {
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   const closed = space.status === 'archived';
   const byOwner = useClosedByOwner(space.id, !closed);
   const owns = space.role === 'owner';
@@ -39,7 +40,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
       lead={closed ? 'Your record is kept, and you won’t be charged for it again. If you’d like to know why it closed, or have a question about a payment, message WMT.' : mine ? 'You closed your group. Nobody can use it, and nothing is missed or charged. Everything in it is kept.' : byOwner.data ? 'Your record is kept. Days don’t count while it’s closed: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}
       footer={
         <>
-          <button type="button" onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
+          <button type="button" onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
           <br />
           <Link className={s.quiet} to="/you/delete">Delete my account</Link>
         </>
@@ -58,6 +59,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
         {/* N-148: a way to reach someone. The person who runs it is only named: their number is theirs to give. */}
         {(closed || (!owns && !byOwner.isLoading)) && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
       </div>
+      {sheet}
     </AuthScreen>
   );
 }

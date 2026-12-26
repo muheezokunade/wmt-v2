@@ -12,6 +12,10 @@ import { requestAccountDeletion } from '../../lib/you';
 import { NO_CONNECTION, wentWrong } from '../../lib/wentWrong';
 import d from './DeleteAccount.module.css';
 import s from './You.module.css';
+import { useLeavePhone } from '../offline/useLeavePhone';
+
+// The account is going, so every sign-in ends now. If that can't be done, this one still does.
+const endAll = () => signOutEverywhere().catch(signOut);
 
 /**
  * Delete my account (/you/delete; 07 C18). Wording from the 03 Copy Deck (You). UX audit M-49: what happens to the
@@ -20,6 +24,8 @@ import s from './You.module.css';
  */
 export function Component() {
   const navigate = useNavigate();
+  // OFFLINE-5: work not yet sent is asked about first; the phone's own copy goes with the account.
+  const { leaveNow } = useLeavePhone(endAll);
   // DEACTIVATE: someone away from every group can still delete, and has no group here. Then nothing is counted.
   const space = useContext(SpaceContext);
   const userId = useAuth().user?.id ?? null;
@@ -54,9 +60,7 @@ export function Component() {
     setError(null);
     try {
       await requestAccountDeletion();
-      // The account is going, so every sign-in ends now. If that can't be done, this one still does.
-      await signOutEverywhere().catch(signOut);
-      navigate('/signin', { replace: true });
+      await leaveNow(() => navigate('/signin', { replace: true }));
     } catch (err) {
       const why = wentWrong(err);
       setError(why === NO_CONNECTION ? why : 'Something went wrong on our side. Nothing was deleted. Please try again.');

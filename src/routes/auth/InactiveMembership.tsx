@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { signOut } from '../../lib/auth';
 import type { InactiveSpace } from '../../lib/deactivate';
 import { buildMyDataZip } from '../../lib/you';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { AuthScreen } from './AuthScreen';
 import s from './AuthScreen.module.css';
 
 /** DEACTIVATE: what a deactivated member sees instead of the app. Their data and deleting the account stay open to them. */
 export function InactiveMembership({ space, onRefresh }: { space: InactiveSpace; onRefresh: () => void }) {
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
@@ -47,9 +48,10 @@ export function InactiveMembership({ space, onRefresh }: { space: InactiveSpace;
         <a className={s.button} href="/contact">Contact WMT</a>
         <button type="button" className={`${s.button} ${s.glassButton}`} onClick={onRefresh}>Check again</button>
         <button type="button" className={`${s.button} ${s.glassButton}`} disabled={saving} onClick={() => void download()}>Download my data</button>
-        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
+        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
       </div>
       <p className={s.lead} role="status">{said}</p>
+      {sheet}
     </AuthScreen>
   );
 }

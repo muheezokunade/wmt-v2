@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { signOut, useAuth } from '../../lib/auth';
+import { useAuth } from '../../lib/auth';
 import { nextInvite } from '../../app/next';
 import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
@@ -9,6 +9,7 @@ import { onboardingRead } from '../../lib/onboarding';
 import { mySpacesKey } from '../../lib/spaces';
 import { profileKey } from '../../lib/you';
 import { useCanCreateSpace } from '../../lib/createSpace';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { AuthScreen } from './AuthScreen';
 import s from './AuthScreen.module.css';
 
@@ -21,6 +22,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   const auth = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { leave, sheet } = useLeavePhone();
   const canCreate = useCanCreateSpace(true).data === true;
   const join = useJoinOpen(true);
   // She asked to join from the Join page ("Open the app"): no other step after signing in. Not over an invite link.
@@ -131,10 +133,9 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
             <button
               type="button"
               className={`${s.button} ${s.glassButton}`}
-              onClick={async () => {
+              onClick={() => {
                 keepJoinIntent();
-                await signOut();
-                navigate('/signin', { replace: true });
+                void leave(() => navigate('/signin', { replace: true }));
               }}
             >
               Use a different account
@@ -149,10 +150,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
           <button
             type="button"
             className={`${s.button} ${s.glassButton}`}
-            onClick={async () => {
-              await signOut();
-              navigate('/signin', { replace: true });
-            }}
+            onClick={() => void leave(() => navigate('/signin', { replace: true }))}
           >
             {plain ? 'Use a different account' : 'Sign out'}
           </button>
@@ -163,6 +161,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
           </button>
         )}
       </div>
+      {sheet}
     </AuthScreen>
   );
 }

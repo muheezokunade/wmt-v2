@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { leftByChoice, signOut } from '../../lib/auth';
+import { leftByChoice } from '../../lib/auth';
 import { setNext } from '../../app/next';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { AuthScreen } from './AuthScreen';
 import { askServer, openAfresh } from '../../lib/reload';
 import { APP_HOST } from '../../lib/spaceHost';
@@ -23,6 +24,7 @@ export { Waiting } from './Waiting';
 /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
 export function AccountDeleting() {
   const navigate = useNavigate();
+  const { leaveNow: leave, sheet } = useLeavePhone();
   return (
     <AuthScreen
       documentTitle="Account being deleted"
@@ -34,14 +36,12 @@ export function AccountDeleting() {
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
           Sign out
         </button>
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
@@ -52,6 +52,7 @@ export function AccountDeleting() {
  */
 export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   return (
     <AuthScreen documentTitle="Not your group" title="You're not in this group" lead="Check the address, or open the invite link you were sent.">
       <div className={s.actions}>
@@ -59,14 +60,12 @@ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
           Sign out
         </button>
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
@@ -121,7 +120,9 @@ async function openByItself() {
  */
 export function Reconnecting({ carriesOn = false }: { /** The app goes on by itself when its reads come, so it isn't opened afresh. */ carriesOn?: boolean }) {
   const navigate = useNavigate();
-  const [leaving, setLeaving] = useState(false);
+  const { leave, busy, sheet } = useLeavePhone();
+  // Signing out from here: nothing opens by itself while it runs.
+  const leaving = busy;
   const [trying, setTrying] = useState(false);
   const [noLine, setNoLine] = useState(false);
   async function again() {
@@ -152,17 +153,14 @@ export function Reconnecting({ carriesOn = false }: { /** The app goes on by its
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          disabled={leaving}
-          onClick={async () => {
-            setLeaving(true);
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          disabled={busy}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
-          {leaving ? 'Signing out…' : 'Sign out'}
+          {busy ? 'Signing out…' : 'Sign out'}
         </button>
         {noLine && <p className={s.error} role="alert">No connection. Check your internet and try again.</p>}
       </div>
+      {sheet}
     </AuthScreen>
   );
 }

@@ -1,5 +1,6 @@
-import { savedUserId } from './auth/storage';
+import { endsWithTheApp, savedUserId } from './auth/storage';
 import type { JournalEntry } from './journal';
+import { offlineOn, openOffline } from './offline';
 import { supabase } from './supabase';
 
 /**
@@ -82,16 +83,30 @@ function settleOld(userId: string): void {
   } else write(OLD_DRAFT, { ...old, user_id: null });
 }
 
+/**
+ * OFFLINE-1: with it on, a phone that isn't the member's own never gets a draft. Only the open app has it, so it's still
+ * there after a look at another screen, and gone after a refresh. Close your day says so.
+ */
+export const draftsStayOffPhone = () => offlineOn && endsWithTheApp();
+let inThisApp: Record<string, Draft> = {};
+
 /** This member's draft for a day, kept as they type. */
 export function loadDraft(userId: string, day: string): Draft | null {
   settleOld(userId);
-  const draft = readDrafts()[userId];
+  const saved = readDrafts();
+  const draft = (offlineOn && inThisApp[userId]) || saved[userId];
+  if (draft && saved[userId] && draftsStayOffPhone()) saveDraft(userId, draft); // One from before: off the phone.
   return draft?.day === day ? draft : null;
 }
 /** Drafts for days gone by, anyone's, go at the same time: Close only ever opens the day in hand. */
 export function saveDraft(userId: string, draft: Draft): void {
   const yesterday = draft.day ? new Date(Date.parse(`${draft.day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : '';
   const current = Object.entries(readDrafts()).filter(([, d]) => (d.day ?? '') >= yesterday);
+  if (draftsStayOffPhone()) {
+    inThisApp = { [userId]: draft };
+    writeDrafts(Object.fromEntries(current.filter(([id]) => id !== userId)));
+    return;
+  }
   writeDrafts({ ...Object.fromEntries(current), [userId]: draft });
 }
 export function clearDraft(userId: string): void {
@@ -99,6 +114,7 @@ export function clearDraft(userId: string): void {
   const rest = readDrafts();
   delete rest[userId];
   writeDrafts(rest);
+  if (offlineOn) inThisApp = {};
 }
 
 /** Queues the entry (this member's latest per group and day wins, keeping its client id) and clears their draft. */
@@ -174,9 +190,12 @@ export const LAST_TRY_MS = 3000;
 
 /** Before this member signs out: one try to send what they wrote. What can't go stays, for when they're back. */
 export async function sendBeforeLeaving(userId: string): Promise<void> {
-  if (!navigator.onLine || pendingEntries(userId).length === 0) return;
+  if (!navigator.onLine) return;
+  if (!offlineOn && pendingEntries(userId).length === 0) return;
+  // OFFLINE-1: with it on, the ticks that wait go too.
+  const lastTry = async (): Promise<unknown> => (offlineOn ? (await openOffline(userId)).sender.flush() : flushEntries(userId));
   let timer = 0;
   const enough = new Promise<void>((resolve) => { timer = window.setTimeout(resolve, LAST_TRY_MS); });
-  await Promise.race([flushEntries(userId).then(() => undefined, () => undefined), enough]);
+  await Promise.race([lastTry().then(() => undefined, () => undefined), enough]);
   window.clearTimeout(timer);
 }
