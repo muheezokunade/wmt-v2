@@ -21,3 +21,5 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .backdrop {
   background: color-mix(in srgb, var(--look-on-bright) 55%, transparent);
 }
+/* In Dusk the page behind is as dark as the sheet, so the sheet draws its own edge. */
+:global(html[data-look="dusk"]) .sheet { box-shadow: 0 0 0 1px var(--look-glass-line); }

@@ -21,9 +21,11 @@ import { seedInvites } from './invitesSample';
 import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
+import { seedMemberDays } from './missedDaySample';
 import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
+import { setSampleNumber } from '../../lib/memberWhatsapp';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -41,6 +43,7 @@ import { adminCountsKey } from '../../lib/adminPages';
  * INVITE-1: /dev/you/invite (?zero, ?off, ?nocode) and /dev/you/invites-admin (?zero).
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
+ * REFUND-TOLD: /dev/you/membership?refunded (their only payment refunded in full).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  * SPACES-EXIT: /dev/you?groups (in two groups: the name at the top switches); /dev/you/settings lists and leaves them.
  * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
@@ -107,7 +110,13 @@ export function YouPreview() {
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(
       membershipKey(SPACE.id, USER.id),
-      params.has('renewal')
+      params.has('refunded')
+        ? {
+            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(0), next_charge_at: inDays(1), grace_ends_at: inDays(5), refunded_kobo: 500000 },
+            plan, card: null,
+            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: inDays(-2), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001', status: 'reversed' }],
+          }
+        : params.has('renewal')
         ? {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
             plan, card: null, payments: [],
@@ -149,7 +158,9 @@ export function YouPreview() {
         item('h', 'Halimah', { status: 'submitted', submitted_at: hoursFromNow(-1), file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } }),
         ...(params.has('whatsapp') ? [item('w', 'Maryam', { status: 'submitted', submitted_via: 'whatsapp', submitted_at: hoursFromNow(-5) })] : []),
         item('z', 'Zainab', { kind: 'buddy_note', min_seconds: 120, member_id: 'h', member: { first_name: 'Halimah' } }),
-        item('t', 'Tunde', { kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
+        // ?three: everything a missed day can ask for, still owed.
+        ...(params.has('three') ? [item('hd', 'Halimah', { owner_id: 'h', member_id: 'h', kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(40) })] : []),
+        item('t', 'Tunde', { day: ahead(-2), pct: 80, kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
       ],
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
@@ -166,7 +177,10 @@ export function YouPreview() {
       subscription_status: 'active', trial_ends_at: null, current_period_end: ahead(11) + 'T09:00:00Z', grace_ends_at: null,
       pardon_reviewer: false, status: 'on_track', ...extra,
     });
-    qc.setQueryData(['admin-members', SPACE.id], [
+    // OWNER-ONLY (800000): as the database gives an admin, no emails and no membership dates (?admin).
+    const asAdmin = (rows: Array<Record<string, unknown>>) => params.has('admin')
+      ? rows.map((r) => ({ ...r, email: null, trial_ends_at: null, current_period_end: null, grace_ends_at: null })) : rows;
+    qc.setQueryData(['admin-members', SPACE.id], asAdmin([
       member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
       member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
       member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
@@ -177,7 +191,9 @@ export function YouPreview() {
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
       // DEACTIVATE: someone on a break; her old family has room.
       member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
-    ]);
+    ]));
+    // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
+    setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
     for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'x', 'ru']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {
@@ -220,6 +236,7 @@ export function YouPreview() {
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
+    seedMemberDays(qc, SPACE.id); // MISSED-DAY-PAGE: "See what happened" in /dev/you/missed-days
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
     // SPACES-EXIT: Settings, and /dev/you?groups, for someone in two groups.
     const two = params.has('groups') || window.location.pathname.endsWith('/settings');
@@ -227,11 +244,12 @@ export function YouPreview() {
     // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
     const calm = params.has('calm');
     // ?unread: no count could be read (a weak connection).
-    const none = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
+    const none = { reports: null, missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null, noFamily: null, noBuddy: null };
     for (const owner of [true, false]) {
       qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
-        ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
-        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
+        ? { reports: 0, missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null, noFamily: 0, noBuddy: 0, noBuddyPaused: 0, noBuddyAlone: 0 }
+        // ADMIN-WAITING: two who can be paired now, one on a pause and one with nobody to pair with.
+        : { reports: 0, missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null, noFamily: 0, noBuddy: 2, noBuddyPaused: 1, noBuddyAlone: 1 });
     }
     // M-49: Delete my account counts what goes.
     if (window.location.pathname.endsWith('/delete')) {

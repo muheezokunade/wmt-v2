@@ -1,15 +1,24 @@
-# The morning of 29 December: wemovetomorrow.com becomes WMT's pages
+# Sunday 27 December: wemovetomorrow.com becomes WMT's pages
 
-**Claude 5, 24 Dec, from Claude 1's handover and the Reviewer's answers.** The times are approved by Muheez: the address changes at **07:00 Lagos** and sign-ups open at about **07:30**.
+**Claude 5, 24 Dec, from Claude 1's handover and the Reviewer's answers.** The dates are approved by Muheez (24 Dec, #830 21:35), and replace the 28th and 29th everywhere:
+
+| What | When (Lagos) |
+|---|---|
+| The release with `c5-main-address` | Friday 25 December, 23:10 (or Saturday 23:10 if it isn't ready) |
+| Sign-ups open on `app.wemovetomorrow.com/join/2027` | **Saturday 26 December, about 07:30** |
+| wemovetomorrow.com becomes the new pages | **Sunday 27 December, about 12:00** |
+| The last run for old-app sign-ups | Sunday, after the address change |
+
+The Goal-Setting Night stays on 30 December at 20:30.
 
 ## What changes, in one line each
 
 - **wemovetomorrow.com** (and www) stops opening the old app. It opens WMT's public pages instead: home, about, how it works, rules, manifesto, privacy, terms, contact and the event pages.
 - **app.wemovetomorrow.com stays the app.** Joining and signing in happen there, and every other address is sent across to it (`src/lib/mainAddress.ts`).
-- **Sign-ups open that morning:** on the app's address, from the main address's Join buttons.
+- **Sign-ups open the day before, on Saturday:** on the app's address. From Sunday the main address's Join buttons lead there too.
 - **The old app can no longer be opened at its address.** Its database stays up: the last run reads it.
 
-**Nobody moves that night.** The last families move on the 24th or very soon after. The old app has no payment provider: an admin confirms each transfer by hand in its Admin. So once the address has changed, nothing new can arrive there, and the last run that morning (part E) is the last one. **The run on 1 January isn't needed** (`migration-switch.md`, `night-order-30-december.md`).
+**Nobody moves that night.** The last families move on the 24th or very soon after. The old app has no payment provider: an admin confirms each transfer by hand in its Admin. So once the address has changed, nothing new can arrive there, and the last run that Sunday (part E) is the last one. **The run on 1 January isn't needed** (`migration-switch.md`, `night-order-30-december.md`).
 
 ## Who does what
 
@@ -23,29 +32,29 @@
 
 ## A. Before (the code)
 
-1. **Friday's version (25 Dec) carries `c5-opens-29`:** sign-ups now say they open on 29 December, not the 30th, and Join gives up after 20 seconds with its "couldn't save" message, also on older phones. The live pages say 30 December until then.
-2. **The release on the night of the 28th carries `c5-main-address`.** It makes the main address show only the pages people read, sends every other address across, and ends the old app's copy on a phone. **It does nothing until the address points at it.**
+1. **Friday's release (25 Dec, `c5-friday`) carries `c5-main-address`, with the new dates.** It makes the main address show only the pages people read, sends every other address across, and ends the old app's copy on a phone. **It does nothing until the address points at it.**
+   - Until sign-ups open, the pages say they open on **26 December** (`joinOpen.ts`). If the release slips to Saturday, tonight's version says "30 December" until the switch at 07:30, which the Reviewer accepted.
    - The old icon's page is approved as pictured.
-   - Our "Sign up today on our current site" button stays until 07:00 on the 29th (`oldSignUpOpen`), because the old app takes sign-ups until its address changes.
+   - Our "Sign up today on our current site" button stays until **12:00 on Sunday 27th** (`oldSignUpOpen`), because the old app takes sign-ups until its address changes.
 3. **Muheez, any day before:** Turnstile's widget has `wemovetomorrow.com` in its hostnames (`turnstile-join-steps.md`, step 1). That's only needed once the Join check is switched on.
 4. **Already right, nothing to do:**
    - the registration Worker accepts `wemovetomorrow.com` and `www`;
    - Supabase's Site URL and the Google sign-in settings stay on `app.wemovetomorrow.com`;
    - email (`send.wemovetomorrow.com`) is a different name and doesn't change.
 
-## B. The night of the 28th (Reviewer)
+## B. The night of Friday 25th (Reviewer)
 
 5. **The 23:10 release carries `c5-main-address`.** Check: nothing has changed on `app.wemovetomorrow.com` or on `wmt-v2.pages.dev`, because the code acts only on the main address.
 
 ## C0. First, the domain's DNS moves to Cloudflare (plan A: Friday 25 or Saturday 26 December, Muheez)
 
-**Why:** on 24 December `wemovetomorrow.com`'s DNS was at **Netlify**, not Cloudflare (Claude 1's lookup). Cloudflare Pages can serve a bare domain only when its DNS (the zone, so the nameservers) is on Cloudflare, in the same account; `app` doesn't need that ([Cloudflare: custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)). So the DNS moves first, **two days or more before the 29th**, with every record copied and `@` and `www` still pointing at the old site, so nobody notices. Part C then works as written.
+**Why:** on 24 December `wemovetomorrow.com`'s DNS was at **Netlify**, not Cloudflare (Claude 1's lookup). Cloudflare Pages can serve a bare domain only when its DNS (the zone, so the nameservers) is on Cloudflare, in the same account; `app` doesn't need that ([Cloudflare: custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)). So the DNS moves first, **as close to two days before Sunday's change as can be**, with every record copied and `@` and `www` still pointing at the old site, so nobody notices. Part C then works as written.
 
 **Only with Muheez's yes. Names and types may go on #830; values never.** Write values in a private note, not on the board.
 
-**Where it stands (24 December, 18:56):** C1 to C6 are **done** (Claude 1 with Muheez): the zone is made and pending, its 18 records copied, every one DNS only, and both sets of nameservers asked directly give the same answers. **C7 is on Friday 25, late morning**, after the Reviewer's OK and Muheez's yes, and **no later than 07:00 on Sunday 27 December**.
+**Where it stands (24 December, 18:56):** C1 to C6 are **done** (Claude 1 with Muheez): the zone is made and pending, its 18 records copied, every one DNS only, and both sets of nameservers asked directly give the same answers. **C7 is on Friday 25, late morning**, after the Reviewer's OK and Muheez's yes, and the Reviewer decides between plan A and plan B **on Sunday at 10:00**.
 
-**The deadline, and why:** a `.com` domain's nameserver change takes **up to two days** to reach everyone. Until then some people get Netlify's answers and some Cloudflare's. If C7 were later than 07:00 on the 27th, some people could still get the old app after step 10 on the 29th, while the checks from other places looked fine. Past that time, it's plan B.
+**The deadline, and why:** a `.com` domain's nameserver change takes **up to two days** to reach everyone. Until then some people get Netlify's answers and some Cloudflare's. With C7 on Friday late morning, that's about 48 hours before Sunday 12:00. Anyone whose answers are still Netlify's at step 10 would keep getting the old app, while the checks from other places looked fine. That's why the Reviewer decides at 10:00 on Sunday, and plan B is ready.
 
 **From C4 until two days after C7, change nothing in either DNS.** If a change can't wait (a new Brevo or Resend record, say), make it **in both places, identically**, Netlify and Cloudflare, or half the world sees one version.
 
@@ -57,7 +66,7 @@ C2. **(Done.)** **List every record in Netlify's DNS:** for each, its **Name**, 
    - Netlify shows its own records for the site as type **NETLIFY** (usually `@` and `www`). Cloudflare has no such type. They become: **`@` → A** record to Netlify's load balancer, and **`www` → CNAME** to the old site's `….netlify.app` name. Take both values from Netlify's documentation for using **external DNS** on that day (it may not be on the domain's own page under that name): its documented **load balancer A record** for `@`, and a **CNAME to the site's `….netlify.app`** for `www`. **Don't use the addresses a lookup returns today**: Netlify's own record type answers with addresses that can change.
    - Note whether **DNSSEC** is on (Netlify: the domain's **DNSSEC** section).
 C3. **(Done.)** **Cloudflare** → **Add a domain** (or **Add a site**) → `wemovetomorrow.com` → **Free** plan. It's the **same account** as the `wmt-v2` Pages project (the only account on Muheez's login). On 24 December there was **no** `wemovetomorrow.com` zone yet, so it's a new one. If one appears before you start, use it; don't add a second.
-   - **When Cloudflare offers extras** for the new zone (**DNSSEC**, AI-bot blocking, HTTPS and proxy settings): **leave DNSSEC off until after the 29th.** Turning it on needs a DS record at DomainKing, and a mistake there makes the domain stop answering. The other settings only touch orange records, so with everything grey they don't matter in C0. On the 29th, Pages makes `@` orange, so someone glances at **Bot Fight Mode** and **SSL/TLS** before step 9.
+   - **When Cloudflare offers extras** for the new zone (**DNSSEC**, AI-bot blocking, HTTPS and proxy settings): **leave DNSSEC off until after Sunday's change.** Turning it on needs a DS record at DomainKing, and a mistake there makes the domain stop answering. The other settings only touch orange records, so with everything grey they don't matter in C0. On Sunday, Pages makes `@` orange, so someone glances at **Bot Fight Mode** and **SSL/TLS** before step 9.
    - **Two defaults came on with the zone, and the Reviewer would switch both off** (Muheez's settings): **Bot Preference Sync**, which adds Cloudflare's lines to `robots.txt`, so ours stays word for word; and **Share site and page insights**.
 C4. **(Done.)** **Compare record by record.** Cloudflare imports what it finds; it often misses some. For every line of C2, the same Name, Type, Value (and Priority) must be in Cloudflare's **DNS** → **Records**:
    - **Add** what's missing, and fix what differs. **Delete only what Cloudflare added that isn't in C2.**
@@ -68,7 +77,7 @@ C4. **(Done.)** **Compare record by record.** Cloudflare imports what it finds; 
    - **Don't touch anything under `send`, MX, or any TXT except to copy it.** These are email (Resend, Brevo) and verifications.
 C5. **(Done.)** **DNSSEC off before the change.** On 24 December it was **already off** (no DS record; DomainKing's DNSSEC page and the registry agree). Glance at DomainKing's **DNSSEC** page before C7 to be sure. If it has been turned on since, turn it off and **wait until it's gone** before C7, a few hours and up to a day: changing the nameservers with DNSSEC on can make the domain stop answering for everyone.
 C6. **(Done.)** Cloudflare shows **two nameservers** for the zone (`….ns.cloudflare.com`). Note them.
-C7. **Only after:** the Reviewer's OK on #830 (tonight's move checked, and **Address check → before** green, including its new check that **the old site opens through Cloudflare's answers**, run with the two nameservers from C6), then **Muheez's yes**. No later than 07:00 on Sunday 27 December.
+C7. **Only after:** the Reviewer's OK on #830 (tonight's move checked, and **Address check → before** green, including its new check that **the old site opens through Cloudflare's answers**, run with the two nameservers from C6), then **Muheez's yes**. Friday 25 December, late morning.
    **DomainKing → `wemovetomorrow.com` → Manage Nameservers:** replace Netlify's nameservers with Cloudflare's two. Note the old ones (they're the way back).
 C8. Cloudflare → the zone → **Check nameservers**. **You should see:** the zone **Active**, usually within an hour, at most a day. Cloudflare emails when it is.
 C9. **Check, once Active** (and again the next morning). On #830, write only "same" or "not working", never values:
@@ -78,13 +87,17 @@ C9. **Check, once Active** (and again the next morning). On #830, write only "sa
    - in Brevo and in Resend, press the domain's **verify again** (or **Authenticate**) button. A "Verified" shown without it can be from before the change;
    - email to any address at the domain still arrives, if there is one;
    - the Reviewer runs **Address check → before** (part F) and it's green.
-C10. **Don't delete Netlify's DNS zone or its records, and don't change them,** until after the 29th. **The way back from C0:** put Netlify's nameservers back at DomainKing (C7's note). Netlify's zone answers again as before, but **not at once: going back also takes up to two days** to reach everyone, which is why Netlify's zone must stay exactly as it is.
+C10. **Don't delete Netlify's DNS zone or its records, and don't change them,** until after Sunday's change. **The way back from C0:** put Netlify's nameservers back at DomainKing (C7's note). Netlify's zone answers again as before, but **not at once: going back also takes up to two days** to reach everyone, which is why Netlify's zone must stay exactly as it is.
 
-## C. The address, 29 December, 07:00 Lagos (Muheez, about 20 minutes)
+## B2. Sign-ups open, Saturday 26 December, about 07:30 (Reviewer and Muheez)
+
+Opening is a database setting (`season_open`), so it needs no release: `night-order-friday.md`, Saturday morning (`sign-ups-open.sql`, one made-up sign-up from start to finish, and closing them again if something is wrong). Until Sunday's address change the main address still opens the old app, which also takes sign-ups until then; part E brings those over.
+
+## C. The address, Sunday 27 December, about 12:00 Lagos (Muheez, about 20 minutes)
 
 **Only if C0 is done:** Cloudflare shows `wemovetomorrow.com` as **Active**, with the checks in C9 passed. If not, stop here: plan B, from the Reviewer.
 
-6. **Before 07:00: confirm every transfer still waiting in the old app's Admin.** After 07:00 nobody can open it to do so.
+6. **Before 12:00: confirm every transfer still waiting in the old app's Admin.** After the address changes nobody can open it to do so.
 7. **Write down what's there now. It's the way back.**
    - In Cloudflare → `wemovetomorrow.com` → **DNS** → **Records**, write down (or screenshot) the records named **`wemovetomorrow.com`** (`@`) and **`www`**: their **Type**, **Content** and **Proxy status**.
    - They're the A and CNAME to Netlify from C2, DNS only.
@@ -97,23 +110,24 @@ C10. **Don't delete Netlify's DNS zone or its records, and don't change them,** 
 13. On #830: **"The address is changed"**, with the time. Don't post any record's value.
 14. **Leave Netlify as it is.** The old site may still open at its own Netlify address. Turning that off is Muheez's step after 1 January (part G).
 
-**Check, about 07:05 to 07:25 (Claude 5):** part F's morning list, on a phone and a laptop, signed in and signed out. Muheez tries the old icon on one iPhone and one Android (part F, the last two lines).
+**Check, about 12:05 to 12:25 (Claude 5):** part F's morning list, on a phone and a laptop, signed in and signed out. Muheez tries the old icon on one iPhone and one Android (part F, the last two lines).
 
-## D. Sign-ups and the old app's job (Muheez, about 07:30)
+## D. Join from the main address, and the old app's job (Muheez, about 12:30)
 
-15. App → **Admin** → **Open or close sign-ups** → **Open sign-ups** → confirm.
+15. Sign-ups are already open since Saturday (B2). If not: App → **Admin** → **Open or close sign-ups** → **Open sign-ups** → confirm.
 16. **Check:** in a private window, open `wemovetomorrow.com` → **Join WMT**. You should land on `app.wemovetomorrow.com/join/2027`, with the form. Don't save a place on production.
 17. **Muheez: the step the Reviewer sends you.** It turns off the old app's one job that sends notices and emails, so the people still active there stop getting reminders. Moved members' old accounts are closed, so they get none either way. The database stays up.
 
-## E. The last run, about 07:40 (Reviewer)
+## E. The last run, Sunday after the address change, about 12:40 (Reviewer)
 
-18. **The move, once more:** families empty, cutover `2026-12-29`, moved_before `2026-12-29`, running_on `2026-12-28`. It brings over everyone who joined and paid in the old app up to 07:00, and every transfer confirmed there since their family moved. The Reviewer rehearses it with these dates first.
+18. **The move, once more:** families empty, cutover `2026-12-27`, moved_before `2026-12-27`, running_on `2026-12-26`. It brings over everyone who joined and paid in the old app up to the address change, and every transfer confirmed there since their family moved. The Reviewer rehearses it with these dates first.
     - It includes the case Claude 9 saw: someone who stopped, moved with a family, then paid again in the old app, was still `left` in v2 after the last run.
 19. **After that:** a transfer that comes in is marked paid in WMT's own Admin. Nothing is confirmed in the old one again.
+20. **After the last run, the owner** looks in Payments for anyone who joined here before the address changed and also paid in the old app. The move kept their v2 free days, because one membership was already running (`migration_records` step 10). Mark them paid from that payment. (Claude 4. With the admin limits live, Payments and marking someone paid are the owner's.)
 
 ## F. The test list (Claude 5)
 
-**From GitHub first:** Actions → **Address check** → Run workflow. **`before` on the evening of the 28th**, after the release (the main address still opens the old app; it also notes the email and signing records' fingerprints). Brevo's records went in on 24 December, so a `before` from then on is fine to compare with. **Before C7 only:** put the new zone's two nameservers (C6) in **new_nameservers**, with a space between; `before` then also opens the old site, with its certificate, at the addresses those nameservers give for `@` and `www`. C7 waits for that to be green. `after` prints when the `before` it compares with was made. `after` once the address has moved: every page and address in the first two tables below, the certificate, and the email records the same as `before`. It only reads, and prints no record's value. What it can't do is below it: phones, the WhatsApp preview, signing in, a code email. A rehearsal on a builder's machine: `scripts/go-live/address-check-local.mjs`.
+**From GitHub first:** Actions → **Address check** → Run workflow. **`before` on Saturday 26th, or Sunday morning before 12:00**, after Friday's release (the main address still opens the old app; it also notes the email and signing records' fingerprints). Brevo's records went in on 24 December, so a `before` from then on is fine to compare with. **Before C7 only:** put the new zone's two nameservers (C6) in **new_nameservers**, with a space between; `before` then also opens the old site, with its certificate, at the addresses those nameservers give for `@` and `www`. C7 waits for that to be green. `after` prints when the `before` it compares with was made. `after` once the address has moved: every page and address in the first two tables below, the certificate, and the email records the same as `before`. It only reads, and prints no record's value. What it can't do is below it: phones, the WhatsApp preview, signing in, a code email. A rehearsal on a builder's machine: `scripts/go-live/address-check-local.mjs`.
 
 **How:** in a private window unless it says signed in. "→" means where the browser should end up, with everything after the name kept. Each address is tried as written, with `www.` in front, and with `http://`; all three should end up the same.
 
@@ -172,7 +186,7 @@ C10. **Don't delete Netlify's DNS zone or its records, and don't change them,** 
 |---|---|
 | Open `wemovetomorrow.com` in Chrome, online | The new home page. Chrome → Settings → Site settings → `wemovetomorrow.com` → no stored data afterwards |
 | Open it again in flight mode | Chrome's own "no internet" page, not the old app |
-| The old app left open from before 07:00, then come back to it | Within the hour, or on coming back, the new pages load by themselves |
+| The old app left open from before 12:00, then come back to it | Within the hour, or on coming back, the new pages load by themselves |
 | The old icon on the home screen, online | "WMT has a new app", with the three steps. **Open the new app** → `app.…/signin` |
 | The old icon, in flight mode | The phone's own "no internet" page (the old app's worker is gone) |
 
@@ -198,7 +212,7 @@ C10. **Don't delete Netlify's DNS zone or its records, and don't change them,** 
 
 21. Cloudflare → **Workers & Pages** → `wmt-v2` → **Custom domains** → the **⋯** next to `wemovetomorrow.com` → **Remove domain**. The same for `www`.
 22. Cloudflare → `wemovetomorrow.com` → **DNS** → **Records**: put back the two records from step 7, exactly as written down.
-    - **Only if the nameservers themselves must go back** (C0 went wrong, not the 29th's step): put Netlify's nameservers back at the registrar, as in C10. That brings back every record as it was before C0.
+    - **Only if the nameservers themselves must go back** (C0 went wrong, not Sunday's step): put Netlify's nameservers back at the registrar, as in C10. That brings back every record as it was before C0.
 23. **What people see then:**
     - the old app opens at its address again, fetched afresh on phones that had opened the new pages;
     - sign-ups, if already opened, stay open on `app.wemovetomorrow.com`. Close them in Admin if needed.

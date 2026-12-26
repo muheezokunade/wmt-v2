@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FieldError, FieldHelp } from '../../components/ui';
+import { FieldError } from '../../components/ui';
 
 type FieldProblems = Partial<Record<'name' | 'phone' | 'email', string>>;
 import {
@@ -12,7 +12,7 @@ import {
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
 import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
-import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, oldSignUpOpen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
 import { Footer, SiteNav } from './WebsitePage';
@@ -33,8 +33,10 @@ function OpeningSoon() {
       ) : (
         <p>WMT opens to everyone then, on this page.</p>
       )}
-      <p>Don’t want to wait? Sign up today on our current site.</p>
-      <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>
+      {oldSignUpOpen() && <>
+        <p>Don’t want to wait? Sign up today on our current site.</p>
+        <a className={s.button} href={JOIN_NOW_URL}>Sign up today</a>
+      </>}
       {next && (
         <>
           <p>Or come and meet us first. {eventWhen(next.starts_at)}:</p>
@@ -69,10 +71,30 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   useEffect(() => {
     document.title = 'Join WMT ' + season;
   }, [season]);
+  // The step they were on is gone. On a short screen (the keyboard, or large text) the next one opened with its heading above
+  // the screen, and focus was on a button that had become another one, or on nothing.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
   async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    // LIFE-FIRST (Muheez, 25 Dec): what they want to change comes first, their details second. The same database call.
     if (step === 1) {
+      if (!focus.length) {
+        setError('Choose at least one thing to work on.');
+        document.querySelector<HTMLInputElement>('#join-focus input')?.focus();
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    {
       // UI audit finding 12: each field says what's wrong under it, and the first one gets focus.
       const problems: FieldProblems = {};
       if (!details.name.trim()) problems.name = 'Add your first name.';
@@ -84,12 +106,6 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         document.getElementById('join-' + first)?.focus();
         return;
       }
-      setStep(2);
-      return;
-    }
-    if (!focus.length) {
-      setError('Choose at least one thing to work on.');
-      return;
     }
     setBusy(true);
     try {
@@ -107,10 +123,13 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         setRefused(true);
         return;
       }
+      const word = cause instanceof Error ? cause.message : '';
       setError(
-        cause instanceof Error && cause.message === 'registration_rate_limited'
+        word === 'registration_rate_limited'
           ? 'Too many attempts. Wait a minute and try again.'
-          : 'We couldn’t save your place. Try again in a moment.',
+          : word === 'robot_check'
+            ? 'We couldn’t check this browser just now. Try again in a moment.'
+            : 'We couldn’t save your place. Try again in a moment.',
       );
     } finally {
       setBusy(false);
@@ -133,7 +152,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           <OpeningSoon />
         ) : step === 3 ? (
           <>
-            <h1>Your place is saved</h1>
+            <h1 ref={heading} tabIndex={-1}>Your place is saved</h1>
             {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
             {/* JOIN-DIRECT (#27, 22 Dec): straight into the app. Signing in (Google first) puts her in WMT, at Welcome. */}
             <p>Next, open the app and sign in with Google or this email. You’ll go straight to your first steps.</p>
@@ -164,17 +183,14 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             <p>
               WMT {season} · Step {step} of 2
             </p>
-            <h1>
-              {step === 1 ? 'Save your place' : 'What do you want to work on?'}
+            <h1 ref={heading} tabIndex={-1}>
+              {step === 1 ? `What do you want to change in ${season}?` : 'Save your place'}
             </h1>
-            {step === 1 && (
-              <div className={s.joinPrice}>
-                <strong>10 days free, then ₦5,000 a month.</strong>
-                <p>Your 10 free days start the first time you tick. Next you’ll choose what to work on.</p>
-              </div>
-            )}
+            <div className={s.joinPrice}>
+              <p>{step === 1 ? 'Choose what matters most. We’ll help you turn it into small daily actions, with a family who checks on you.' : 'So we can match you with a family.'}</p>
+            </div>
             <form className={s.form} onSubmit={next} noValidate>
-              {step === 1 ? (
+              {step === 2 ? (
                 <>
                   {(
                     [
@@ -204,12 +220,8 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   ))}
                 </>
               ) : (
-                <fieldset className={s.choices}>
-                  <legend>Your focus</legend>
-                  <FieldHelp
-                    label="Choose what fits"
-                    help="These choices tell us what you want to focus on when you join."
-                  />
+                <fieldset className={s.choices} id="join-focus">
+                  <legend>Choose what fits</legend>
                   <div className={s.optionList}>
                     {focusOptions.map((option) => (
                       <label key={option}>
@@ -235,6 +247,9 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   {error}
                 </p>
               )}
+              {/* TURNSTILE-JOIN: where Cloudflare's tick box goes if it asks for one (empty, and off, otherwise). */}
+              {step === 2 && <div className={s.robot} data-turnstile-anchor="" />}
+              {step === 2 && <p className={s.feeNote}>Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.</p>}
               <button type="submit" className={s.button} disabled={busy}>
                 {busy ? 'Saving…' : step === 1 ? 'Continue' : 'Save my place'}
               </button>

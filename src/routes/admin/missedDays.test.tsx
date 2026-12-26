@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as admin from '../../lib/adminMissed';
@@ -104,13 +104,15 @@ describe('Admin missed-day queue (A-01)', () => {
     await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
     const sheet = await screen.findByRole('dialog', { name: 'Clear Tue 9 Mar for Halimah?' });
     // The buddy's note nobody has sent is in it although the list shows only what waits for Confirm; paid with coins isn't.
-    expect(sheet.textContent).toContain("Halimah's voice note (sent, so it’s confirmed)");
-    expect(sheet.textContent).toContain('The buddy voice note from Zainab');
+    expect(sheet.textContent).toContain('Halimah’s voice noteSent, so it’s confirmed');
+    expect(sheet.textContent).toContain('The buddy voice note from ZainabOverdue');
+    expect(within(sheet).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked), 'all ticked, so clearing the lot is two taps').toEqual([true, true]);
     expect(sheet.textContent).not.toContain('donation');
     expect(admin.clearMissedDay).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Clear it' }));
-    await waitFor(() => expect(admin.clearMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'm1', '2027-03-09'));
-    expect(await screen.findByText("Cleared. Nothing more is owed for Halimah's missed day on Tue 9 Mar.")).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear all 2' }));
+    await waitFor(() => expect(admin.clearMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'm1', '2027-03-09', undefined));
+    const said = await screen.findByText('Cleared. Nothing more is owed for Halimah’s missed day on Tue 9 Mar.');
+    await waitFor(() => expect(document.activeElement, 'not back on the button far down the list').toBe(said));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -119,10 +121,80 @@ describe('Admin missed-day queue (A-01)', () => {
     vi.mocked(admin.clearMissedDay).mockRejectedValueOnce(new Error('nothing_owed'));
     open();
     await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
-    await user.click(screen.getByRole('button', { name: 'Clear it' }));
+    await user.click(screen.getByRole('button', { name: 'Clear all 2' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Nothing is owed for that day any more. Close this and look again.');
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('CLEAR-SOME: only what the admin leaves ticked', () => {
+    const DAY = { ...base, status: 'open' as const, submitted_at: null, file_id: null, file: null };
+    const NOTE: admin.QueueItem = { ...DAY, id: 'n', owner_id: 'm1', kind: 'reflection_note', due_at: '2020-01-01T08:00:00Z' };
+    const BUDDY: admin.QueueItem = { ...DAY, id: 'b', owner_id: 'm2', kind: 'buddy_note', due_at: '2020-01-01T08:00:00Z', owner: { first_name: 'Zainab', time_zone: 'Africa/Lagos' } };
+    const GIFT: admin.QueueItem = { ...DAY, id: 'g', owner_id: 'm1', kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2099-01-02T22:00:00Z' };
+    async function sheet(items: admin.QueueItem[]) {
+      const user = userEvent.setup();
+      const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+      view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items, blocked3: [] });
+      await user.click(await screen.findByRole('button', { name: /^All / }));
+      await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Clear Tue 9 Mar for Halimah?' });
+      return { user, dialog, box: (name: RegExp) => within(dialog).getByRole('checkbox', { name }), says: () => within(dialog).getByRole('status').textContent };
+    }
+
+    it('sends only the ticked ones, and the button and the line under it follow the boxes', async () => {
+      const { user, box, says } = await sheet([NOTE, BUDDY, GIFT]);
+      expect(screen.getByRole('button', { name: 'Clear all 3' })).toBeTruthy();
+      expect(says()).toMatch(/^Nobody has to send anything for that day/);
+      await user.click(box(/donation/));
+      expect(screen.getByRole('button', { name: 'Clear 2 of 3' })).toBeTruthy();
+      expect(says()).toBe('Still owed: Halimah’s ₦5,000 donation, by Fri 2 Jan, 11:00pm. It pauses ticking only if late.');
+      await user.click(box(/buddy voice note/));
+      await user.click(screen.getByRole('button', { name: 'Clear 1 of 3' }));
+      await waitFor(() => expect(admin.clearMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'm1', '2027-03-09', ['n']));
+      expect(await screen.findByText('Cleared for Tue 9 Mar: Halimah’s voice note. Still owed: the buddy voice note from Zainab and Halimah’s ₦5,000 donation, by Fri 2 Jan, 11:00pm. Ticking stays paused for Zainab until that’s done.')).toBeTruthy();
+    });
+
+    it('says whose ticking stays paused by what is left', async () => {
+      const { user, box, says } = await sheet([NOTE, BUDDY, GIFT]);
+      await user.click(box(/^Halimah’s voice note/));
+      await user.click(box(/buddy voice note/));
+      expect(says()).toBe('Still owed: Halimah’s voice note and the buddy voice note from Zainab. Ticking stays paused for Halimah and Zainab until those are done.');
+    });
+
+    it('is off with none ticked, and ticking one again brings it back', async () => {
+      const { user, box, says } = await sheet([NOTE, GIFT]);
+      await user.click(box(/voice note/));
+      await user.click(box(/donation/));
+      expect((screen.getByRole('button', { name: 'Clear 0 of 2' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(says()).toBe('Tick what to clear.');
+      await user.click(box(/donation/));
+      expect((screen.getByRole('button', { name: 'Clear 1 of 2' }) as HTMLButtonElement).disabled).toBe(false);
+      expect(admin.clearMissedDay).not.toHaveBeenCalled();
+    });
+
+    it('a sent note left unticked is still to confirm, not owed', async () => {
+      const { user, box, says } = await sheet([{ ...NOTE, status: 'submitted', submitted_at: '2027-03-10T08:40:00Z' }, GIFT]);
+      await user.click(box(/voice note/));
+      expect(says()).toBe('Still to confirm: Halimah’s voice note.');
+    });
+
+    it('never says nobody owes anything while the admin’s own part is left', async () => {
+      const { user, dialog, says } = await sheet([NOTE, { ...BUDDY, owner_id: TEST_USER.id }]);
+      expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
+      expect(says()).toBe('Still owed: your own buddy voice note. Ticking stays paused for you until that’s done.');
+      await user.click(screen.getByRole('button', { name: 'Clear it' }));
+      expect(await screen.findByText(/^Cleared for Tue 9 Mar: Halimah’s voice note\. Still owed: your own buddy voice note\./)).toBeTruthy();
+    });
+
+    it('says so when the day has changed since the sheet opened, and keeps the choice', async () => {
+      vi.mocked(admin.clearMissedDay).mockRejectedValueOnce(new Error('wrong_items'));
+      const { user, box } = await sheet([NOTE, GIFT]);
+      await user.click(box(/donation/));
+      await user.click(screen.getByRole('button', { name: 'Clear 1 of 2' }));
+      expect((await screen.findByRole('alert')).textContent).toBe('That day has changed. Close this and look again.');
+      expect((box(/donation/) as HTMLInputElement).checked).toBe(false);
+    });
   });
 
   it('CLEAR-OWED: no Clear on what an admin owes themself, or on a day with nothing left', async () => {

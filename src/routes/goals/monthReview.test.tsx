@@ -129,4 +129,12 @@ describe('Month review (G-13)', () => {
     }), expect.anything()));
     expect(await screen.findByRole('img', { name: /^Your card: MARCH\. 22\/28/ })).toBeTruthy();
   });
+
+  it('TEN-DAYS: with fewer than 4 days counted, the card has no goals line either', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/goals/review/2027-03-01');
+    view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), { ...RECAP, days_on_track: 2, days_counted: 2, perfect_days: 1 });
+    await user.click(await screen.findByRole('button', { name: 'Share my month' }));
+    await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ stats: [{ value: '1', label: 'perfect day' }] }), expect.anything()));
+  });
 });

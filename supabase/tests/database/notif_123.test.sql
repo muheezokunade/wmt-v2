@@ -79,17 +79,21 @@ select private.queue_due_notifications();
 select is(pg_temp.got(1, 'voice_notes_waiting'), null, 'NOTIF-1: nothing before 9pm in the Space''s time');
 select pg_temp.at('2027-03-10 20:05+00');   -- 21:05
 select private.queue_due_notifications();
-select is(pg_temp.got(1, 'voice_notes_waiting'), '2 WhatsApp voice notes are waiting | Waiting for you to confirm before 11pm.', 'NOTIF-1: at 9pm the owner hears how many');
-select is(pg_temp.got(2, 'voice_notes_waiting'), '1 WhatsApp voice note is waiting | Waiting for you to confirm before 11pm.', 'NOTIF-1: an admin, never counting her own');
-select is((select url from public.notifications where user_id = pg_temp.u(1) and topic = 'voice_notes_waiting'), '/admin/missed-days', 'NOTIF-1: it opens the confirm screen');
+-- ADMIN-WAITING (790000): everything waiting, as Admin home counts it. The two in the family have no buddy yet.
+select is(pg_temp.got(1, 'voice_notes_waiting'), '4 things are waiting for you | 2 voice notes and proofs to confirm · 2 members with no buddy.', 'NOTIF-1: at 9pm the owner hears how many');
+select is(pg_temp.got(2, 'voice_notes_waiting'), '3 things are waiting for you | 1 voice note or proof to confirm · 2 members with no buddy.', 'NOTIF-1: an admin, never counting her own');
+select is((select url from public.notifications where user_id = pg_temp.u(1) and topic = 'voice_notes_waiting'), '/admin', 'NOTIF-1: it opens Admin home, where each one is');
 select is(pg_temp.got(3, 'voice_notes_waiting'), null, 'NOTIF-1: members get nothing');
 select pg_temp.at('2027-03-10 20:35+00');
 select private.queue_due_notifications();
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u(1) and topic = 'voice_notes_waiting'), 1, 'NOTIF-1: once a day');
 update public.miss_items set status = 'confirmed' where id in ('12300000-0000-4000-8000-0000000000c1', '12300000-0000-4000-8000-0000000000c2');
 select pg_temp.at('2027-03-11 20:05+00');   -- the next evening, nothing waiting
+savepoint nothing_waiting;
+update public.memberships set status = 'left' where user_id in (pg_temp.u(3), pg_temp.u(4));
 select private.queue_due_notifications();
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u(1) and topic = 'voice_notes_waiting'), 1, 'NOTIF-1: nothing when nothing is waiting');
+rollback to savepoint nothing_waiting;
 
 delete from public.notifications where user_id = pg_temp.u(3);
 -- NOTIF-2: a buddy voice note, and nudges ---------------------------------------------------------------------------------

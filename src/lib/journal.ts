@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { pendingEntries } from './journalQueue';
 import { supabase } from './supabase';
 import { taskWhen } from './today';
+
+export { useClosedToday } from './closedToday';
 
 /**
  * Close your day (D-04, 07 C4). Entries go to a queue in the browser first, so closing the day
@@ -101,25 +102,6 @@ export function useTomorrowActions(spaceId: string, enabled: boolean) {
       const { data, error } = await supabase().rpc('tomorrow_actions', { p_space: spaceId });
       if (error) throw error;
       return (data ?? []) as Tomorrow[];
-    },
-  });
-}
-
-/** Has the member closed this day already (from the server or the queue)? */
-export function useClosedToday(spaceId: string, userId: string | null, day: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ['journal-closed', spaceId, userId, day],
-    enabled: Boolean(userId && day) && enabled,
-    queryFn: async () => {
-      if (pendingEntries(userId as string).some((e) => e.space_id === spaceId && e.day === day)) return true;
-      const { count, error } = await supabase()
-        .from('journal_entries')
-        .select('id', { count: 'exact', head: true })
-        .eq('space_id', spaceId)
-        .eq('user_id', userId as string)
-        .eq('day', day as string);
-      if (error) throw error;
-      return (count ?? 0) > 0;
     },
   });
 }

@@ -161,12 +161,27 @@ export const listedElsewhere = [
   ['not-found', '/not-a-real-looks-route'], ['route-error', '/dev/crash'],
 ];
 
+/**
+ * Opens a folded row and checks that it opened. Scrolled into view, the next row's title can land on the spot the last tap was
+ * a moment before, and lib/secondTap.ts ignores a second tap there within 400 ms, as it's meant to (Safari, quran-grow-circle at
+ * 820, #830 25 Dec). Then it taps again after a person's pause.
+ */
+async function openRow(page, text) {
+  const summary = await page.locator('details:not([open]) > summary', { hasText: text }).first().elementHandle({ timeout: 5000 });
+  const opened = () => summary.evaluate((el) => el.parentElement.open);
+  await summary.click({ timeout: 5000 });
+  if (await opened()) return;
+  await page.waitForTimeout(450);
+  await summary.click({ timeout: 5000 });
+  if (!(await opened())) throw new Error(`The row "${text}" didn't open`);
+}
+
 /** Puts a screen in the state its steps describe. Throws when a step can't be done, so no state is skipped quietly. */
 export async function runSteps(page, steps = []) {
   for (const [kind, a, b] of steps) {
     if (kind === 'click') await page.getByRole(a, { name: b }).first().click({ timeout: 5000 });
     else if (kind === 'unfold') await page.locator('summary, button[aria-expanded]').filter({ hasText: a }).first().click({ timeout: 5000 });
-    else if (kind === 'open') await page.locator('details:not([open]) > summary', { hasText: a }).first().click({ timeout: 5000 });
+    else if (kind === 'open') await openRow(page, a);
     else if (kind === 'fill') await page.locator('input, select, textarea').and(page.getByLabel(a)).first().fill(b, { timeout: 5000 });
     // A field one side of the comparison no longer has.
     else if (kind === 'fill if shown') { if (await page.getByLabel(a).count()) await runSteps(page, [['fill', a, b]]); }

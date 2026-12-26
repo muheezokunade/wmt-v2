@@ -2,10 +2,11 @@ import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
+import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
-import { initials } from '../../lib/families';
+import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
   MAX_PAUSE_DAYS, MIN_REASON, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
@@ -75,7 +76,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: pause request`}>
       <div className={s.detailLabel}>{r.all_actions ? 'ALL ACTIONS' : 'SOME ACTIONS'}</div>
-      <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${r.family}` : ''}</p>
+      <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${familyName(r.family)}` : ''}</p>
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
@@ -137,7 +138,7 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`${name}: ${r.kind === 'delete' ? 'delete' : 'change'} request`}>
       <div className={s.detailLabel}>{r.kind === 'delete' ? 'DELETE AN ACTION' : 'CHANGE AN ACTION'}</div>
       <p className={s.detailTitle}>
-        {name} asks to {r.kind === 'delete' ? 'delete' : 'change'} “{r.before.title}”{r.family ? ` · ${r.family}` : ''}
+        {name} asks to {r.kind === 'delete' ? 'delete' : 'change'} “{r.before.title}”{r.family ? ` · ${familyName(r.family)}` : ''}
       </p>
       {r.goal && <p className={s.detailLine}>Goal: {r.goal}</p>}
       {r.kind === 'edit' && r.after ? (
@@ -260,6 +261,7 @@ export function Component() {
   const allowed = space.role === 'owner' || space.role === 'admin';
   const requests = useAdminPauseRequests(space.id, allowed);
   const changeRequests = useAdminActionRequests(space.id, allowed);
+  const [ready, setReady] = useState(false);
 
   if (!allowed) {
     return (
@@ -282,6 +284,11 @@ export function Component() {
   // Two lists. If one can't be read, the other still shows, but not a count or "none": there may be more.
   const unread = notLoaded(requests) || notLoaded(changeRequests);
   const loading = !requests.data || !changeRequests.data;
+  // Nothing to tap until both lists have answered: an older request from the second one would come in above the first, and
+  // a tap on Approve could land on someone else's.
+  const answered = [requests, changeRequests].every((read) => read.data || notLoaded(read));
+  // Once shown, it stays: "Try again" on one list took the other away, and what was typed in the form (Claude 9, 24 Dec).
+  if (answered && !ready) setReady(true);
 
   return (
     <>
@@ -289,13 +296,15 @@ export function Component() {
       <div className={s.body}>
         <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
         {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
-        {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
-        {!unread && loading && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
+        {ready && <StillTaps of={waiting.map((i) => i.r.id).join()}>
+          {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        </StillTaps>}
+        {!ready && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
         {!loading && waiting.length === 0 && <EmptyState art="bell">No requests waiting. New ones show here.</EmptyState>}
 
-        <PauseAMember />
+        {ready && <PauseAMember />}
 
-        {decided.length > 0 && (
+        {ready && decided.length > 0 && (
           <>
             <div className={s.sectionHead}><h2>Last 30 days</h2></div>
             <div className={s.lookGroup}>

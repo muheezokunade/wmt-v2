@@ -35,6 +35,7 @@ import { useMyInitials, useProfile } from '../../lib/you';
 import { useUnreadCount } from '../../lib/inbox';
 import { CommunityHead } from './CommunityHead';
 import { onTrackCount, statusOf } from './FamilyStrip';
+import { newId } from '../../lib/ticks';
 import { mustLeftWords } from '../../lib/today';
 
 /** The family target: 80% of the week, as a family (07 C8). */
@@ -92,6 +93,7 @@ export function FamilyPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
   const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
+  const sending = useRef<{ body: string; id: string } | null>(null);
 
   if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
   if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
@@ -136,7 +138,7 @@ export function FamilyPanel() {
   async function sendVoice(note: Recording) {
     setVoiceError(null);
     try {
-      // NOT-TWICE: sending the same recording again uses the file that already went up.
+      // OWN-IDS: sending the same recording again uses the file that already went up.
       if (uploaded.current?.blob !== note.blob) uploaded.current = { blob: note.blob, id: (await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds })).id };
       await postFamilyVoice(space.id, uploaded.current.id);
       setRecording(false);
@@ -161,9 +163,10 @@ export function FamilyPanel() {
     setBusy(true);
     setChatError(null);
     try {
-      // Sent before the messages have loaded: only one from the last few minutes can be this one.
-      const newest = thread.data ? (thread.data.at(-1)?.created_at ?? null) : new Date(Date.now() - 5 * 60_000).toISOString();
-      await postFamilyMessage(space.id, draft, { familyId: family.data!.id, me, newest });
+      // OWN-IDS: other words are another message.
+      if (sending.current?.body !== draft) sending.current = { body: draft, id: newId() };
+      await postFamilyMessage(space.id, draft, sending.current.id);
+      sending.current = null;
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
     } catch (err) {

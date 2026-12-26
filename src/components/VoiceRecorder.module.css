@@ -12,8 +12,10 @@
   font-weight: 600;
 }
 .audience svg { flex: none; }
-.bigWrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
-.bigLabel { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-soft); }
+/* The label is wider than the button ("Tap to carry on"): it stays on one line and reaches into the gaps beside it, so the row is
+   as wide as before and Redo and Send keep their places on a 320 phone. */
+.bigWrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; }
+.bigLabel { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 .time {
   margin-top: 24px;
   font-size: 5rem;
@@ -82,6 +84,8 @@
   border-radius: var(--radius-pill);
   border: 4px solid var(--ink);
   background: #ffffff;
+  /* The button is white in every look, so what's drawn on it is dark in every look: Dusk's ink is white. */
+  --mark: #171a20;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -110,13 +114,13 @@
   margin-left: 6px;
   border-top: 13px solid transparent;
   border-bottom: 13px solid transparent;
-  border-left: 22px solid var(--ink);
+  border-left: 22px solid var(--mark, var(--ink));
 }
 .pause {
   width: 22px;
   height: 26px;
-  border-left: 7px solid var(--ink);
-  border-right: 7px solid var(--ink);
+  border-left: 7px solid var(--mark, var(--ink));
+  border-right: 7px solid var(--mark, var(--ink));
   box-sizing: border-box;
 }
 .message {
@@ -133,3 +137,12 @@
 
 .flat { display: block; width: 100%; max-width: 240px; height: 2px; border-radius: 1px; background: var(--field-border); }
 .audience + .controls { margin-top: 20px; }
+
+/* A phone held sideways (Reviewer, #830, 24 Dec): the timer, the waveform and Stop fit on one screen. */
+@media (max-height: 480px) {
+  .time { margin-top: 4px; font-size: 3rem; line-height: 3.25rem; }
+  .wave { margin-top: 12px; height: 40px; }
+  .wave span { max-height: 100%; }
+  .audience { margin-top: 12px; }
+  .controls { margin-top: 16px; }
+}

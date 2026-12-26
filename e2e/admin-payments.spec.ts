@@ -50,7 +50,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText('Refund payment')).toHaveCount(0);
     await page.getByText('How to refund this in Paystack').first().click();
     const steps = page.getByRole('list', { name: 'Refund steps' }).first();
-    await expect(steps.getByRole('listitem')).toHaveCount(4);
+    await expect(steps.getByRole('listitem')).toHaveCount(5);
     await expect(steps.getByRole('link', { name: 'Paystack' })).toHaveAttribute('href', 'https://dashboard.paystack.com/#/transactions');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await checkScreen(page, testInfo, seen, `refund-steps-${look}`, 'Payments');

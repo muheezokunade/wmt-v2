@@ -19,6 +19,8 @@ export type Subscription = {
   grace_ends_at?: string | null;
   /** MT-05: here before the Space had a price, and deciding. Free until trial_ends_at. Missing on a database without it. */
   under_notice?: boolean;
+  /** REFUND-TOLD: unpaid because this much was refunded in full. Missing on a database without it. */
+  refunded_kobo?: number | null;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = {
@@ -28,6 +30,8 @@ export type Card = {
 export type PaymentRow = {
   id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null;
   reference?: string; kind?: 'membership' | 'early_exit' | 'other';
+  /** 'reversed' here is always a refund: a bank's chargeback isn't listed. */
+  status?: 'success' | 'reversed';
 };
 export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
@@ -76,8 +80,8 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   const db = supabase();
   const [now, payments, ended, open, failed] = await Promise.all([
     fetchMembershipNow(spaceId, userId),
-    db.from('payments').select('id, amount_kobo, currency, paid_at, channel, reference, kind')
-      .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
+    db.from('payments').select('id, amount_kobo, currency, paid_at, channel, reference, kind, status')
+      .eq('space_id', spaceId).eq('user_id', userId).or('status.eq.success,and(status.eq.reversed,gateway_response.like.refund:*)')
       .order('paid_at', { ascending: false }).limit(12),
     db.from('subscriptions').select('id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'ended').limit(1),
     // Not a card renewal (wmt_r…): nobody has to do anything about those.

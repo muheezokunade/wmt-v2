@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
+import { bailOutMissItem, missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
+import { forgetNote } from '../../lib/keptNote';
 
 // D-05: handing an item in from the screen, and what it says when that fails. The recorder itself
 // needs a microphone, so here it is a button that sends a finished note, as the real one does.
@@ -27,7 +28,8 @@ vi.mock('../../lib/files', async (original) => {
   const real = await original<typeof import('../../lib/files')>();
   return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
 });
-vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn() }));
+vi.mock('../../lib/keptNote', () => ({ forgetNote: vi.fn(async () => undefined), forgetOldNotes: vi.fn(async () => undefined) }));
+vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn(), bailOutMissItem: vi.fn() }));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
   const real = await original<typeof import('../../lib/supabase')>();
@@ -94,6 +96,29 @@ describe('D-05: sending a voice note', () => {
     await user.click(screen.getByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
+
+  // TRUE-WORDS (Reviewer, #830, 24 Dec): a fault on our side keeps the recording too, and says so, once, at the recorder.
+  it('a fault on our side says the recording is kept, and only at the recorder, not under the coins', async () => {
+    const user = userEvent.setup();
+    open(item());
+    vi.mocked(uploadFile).mockRejectedValueOnce(new FileError('server'));
+    await user.click(await screen.findByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(['Something went wrong on our side. Your recording is still here; try again.']));
+    expect(screen.getByRole('heading', { name: 'Or pay with coins' })).toBeTruthy();
+    vi.mocked(submitMissItem).mockRejectedValueOnce(new Error('upstream timed out'));
+    await user.click(screen.getByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side. Your recording is still here; try again.');
+  });
+
+  it('coins that fail say so once, in their sheet, not at the recorder behind it too', async () => {
+    const user = userEvent.setup();
+    open(item());
+    vi.mocked(bailOutMissItem).mockRejectedValueOnce(new Error('not_enough_coins'));
+    await user.click(await screen.findByRole('button', { name: 'Use 100 coins instead' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Use 100 coins instead?' })).getByRole('button', { name: 'Use 100 coins' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(["You don't have enough coins for that bail-out."]));
+  });
 });
 
 describe('D-05c: "I sent it on WhatsApp"', () => {
@@ -111,8 +136,8 @@ describe('D-05c: "I sent it on WhatsApp"', () => {
     await user.click(await screen.findByRole('button', { name: 'I sent it on WhatsApp' }));
     const sheet = screen.getByRole('dialog', { name: 'Sent on WhatsApp?' });
     expect(sheet.textContent).toContain("Confirm you've sent your voice note in the WMT WhatsApp group. An admin will check it.");
-    // AUD2-03: she knows a day that locks first stays as it locked.
-    expect(sheet.textContent).toContain('a day that locks before they check stays as it locked');
+    // TICKS-WHILE-CHECKED: nothing waits for the admin.
+    expect(sheet.textContent).toContain("This note doesn't pause your ticking while they do");
     expect(submitMissItemWhatsapp).not.toHaveBeenCalled();
     vi.mocked(submitMissItemWhatsapp).mockRejectedValueOnce(new Error('whatsapp_off'));
     await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
@@ -150,15 +175,15 @@ describe('D-05c: "I sent it on WhatsApp"', () => {
     expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
   });
 
-  it('keeps Today paused past the deadline until an admin confirms, and not before it', () => {
+  it('never pauses Today while an admin checks it, past the deadline or before it', () => {
     const before = Date.parse('2027-03-11T07:00:00Z');
     const after = Date.parse('2027-03-11T09:00:00Z');
     expect(missCard([item(waiting)], 'Africa/Lagos', before)).toBeNull();
-    expect(missCard([item(waiting)], 'Africa/Lagos', after)).toMatchObject({ text: 'Waiting for an admin to check your WhatsApp voice note. You can tick again once they confirm it.', blocked: true });
+    expect(missCard([item(waiting)], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, held: true })], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, submitted_via: 'app' })], 'Africa/Lagos', after)).toBeNull();
     expect(missCard([item({ ...waiting, status: 'confirmed' })], 'Africa/Lagos', after)).toBeNull();
-    // Something she can act on comes first.
+    // What they still owe does.
     expect(missCard([item(waiting), item({ id: 'i2', kind: 'donation', amount_kobo: 500000 })], 'Africa/Lagos', after)).toMatchObject({ to: '/today/item/i2', blocked: true });
   });
 });
@@ -240,5 +265,25 @@ describe('D-05: an item that can’t be loaded', () => {
     renderApp('/today/item/i1');
     expect(await screen.findByText(/It may have been dealt with already/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('TEN-MINUTES: a missed day settled another way', () => {
+  it.each([
+    ['confirmed (WhatsApp checked, or a note an admin heard)', { status: 'confirmed', submitted_via: 'whatsapp' }],
+    ['paid with coins', { status: 'bailed_out' }],
+    ['cleared by an admin', { status: 'void' }],
+  ] as const)('%s: the note kept on this phone for it goes', async (_, settled) => {
+    open(item(settled as Partial<MissItem>));
+    await waitFor(() => expect(forgetNote).toHaveBeenCalledWith(`${TEST_USER.id} i1`));
+  });
+
+  it.each([
+    ['still open', {}],
+    ['waiting for an admin to check WhatsApp', { status: 'submitted', submitted_via: 'whatsapp', submitted_at: '2027-03-11T06:00:00Z' }],
+  ] as const)('%s: the kept note stays', async (_, still) => {
+    open(item(still as Partial<MissItem>));
+    expect(await screen.findByText('Everyone in WMT can hear this.')).toBeTruthy();
+    expect(forgetNote).not.toHaveBeenCalled();
   });
 });

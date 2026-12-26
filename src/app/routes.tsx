@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router-dom';
+import { Navigate, redirect, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './routeTitle';
@@ -44,6 +44,8 @@ const pages: RouteObject[] = [
       // D-05: one missed-day item (voice note or donation proof).
       { handle: { title: "Notifications" }, path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
       { handle: { title: "Missed day" }, path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
+      // MISSED-DAY-PAGE: my own missed day, whole.
+      { handle: { title: "What happened" }, path: '/today/missed/:day', lazy: () => import('../routes/missed/MissedDay') },
       // D-21: a missed day reopened by "I slept off".
       { handle: { title: "I slept off" }, path: '/today/slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { handle: { title: "Goals" }, path: '/goals', lazy: () => import('../routes/tabs/Goals') },
@@ -85,6 +87,8 @@ const pages: RouteObject[] = [
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+          // MISSED-DAY-PAGE: the same page for an owner or admin. Who and which day aren't in the address (as M-64).
+          { handle: { title: "What happened · Admin" }, path: '/admin/missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') },
           // UNDO-MISS: a day that wrongly counted as missed.
           { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
           // D-20: requests for more time (only the owner decides).
@@ -118,7 +122,9 @@ const pages: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
-      { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/index', lazy: () => import('../routes/quran/ReaderIndex') },
+      // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
+      { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
+      { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },

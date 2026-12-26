@@ -170,7 +170,7 @@ export function describe(a: ActionShape): Array<{ key: string; label: string; va
       value: a.schedule === 'daily' ? 'Every day' : a.schedule === 'weekdays' ? 'Weekdays' : (a.days ?? []).map((d) => WEEKDAY[d]).join(', '),
     },
     { key: 'when', label: 'When', value: a.anchor === 'at_time' && a.at_time ? `At ${a.at_time}` : ANCHOR_WORD[a.anchor] },
-    { key: 'amount', label: 'Each tick adds', value: String(a.amount) },
+    { key: 'amount', label: 'Each tick adds', value: a.amount.toLocaleString('en-GB') },
     { key: 'must', label: 'MUST', value: a.must ? 'Yes' : 'No' },
   ];
 }

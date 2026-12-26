@@ -68,6 +68,13 @@ export function emailResting(address: string, now = Date.now()): boolean {
 export const needsGoogle = (error: unknown) =>
   error instanceof SignInError && (error.kind === 'email-refused' || error.kind === 'email-capacity');
 
+/**
+ * NEWEST-CODE: each new code stops the one before it, so once a second was asked for, the first email's code can never
+ * work, however late it arrives. "Send a new code" would only stop the next one too.
+ */
+export const NEW_CODE_SENT = 'A new code is on its way. Use that one: the last code has stopped working.';
+export const NEWEST_CODE_ONLY = 'That code doesn’t work. Only the code in the newest email does, and it can take a few minutes to arrive.';
+
 export function signInMessage(error: unknown): string {
   const kind = error instanceof SignInError ? error.kind : 'unknown';
   switch (kind) {
@@ -121,7 +128,7 @@ function session(): Storage | null {
   }
 }
 
-export type PendingEmail = { email: string; sentAt: number; /** When "Send it again" opens. */ resendAt: number };
+export type PendingEmail = { email: string; sentAt: number; /** When "Send it again" opens. */ resendAt: number; /** Codes asked for so far. */ sends: number };
 
 /**
  * Records a code just sent. Another code for the same address in this tab counts as a resend and waits
@@ -145,7 +152,7 @@ export function savePendingEmail(email: string, sentAt = Date.now()): PendingEma
   } catch {
     // The code screen also works from React state.
   }
-  return { email, sentAt, resendAt };
+  return { email, sentAt, resendAt, sends };
 }
 
 /** Supabase said this address must wait: hold "Send it again" until then. */
@@ -162,7 +169,8 @@ export function pendingEmail(): PendingEmail | null {
     const email = session()?.getItem(EMAIL_KEY);
     const sentAt = Number(session()?.getItem(SENT_AT_KEY) ?? 0);
     const stored = Number(session()?.getItem(RESEND_AT_KEY) ?? 0);
-    return email ? { email, sentAt, resendAt: stored || sentAt + RESEND_SECONDS * 1000 } : null;
+    const sends = Math.max(1, Number(session()?.getItem(SENDS_KEY) ?? 1));
+    return email ? { email, sentAt, resendAt: stored || sentAt + RESEND_SECONDS * 1000, sends } : null;
   } catch {
     return null;
   }

@@ -128,7 +128,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/today');
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
     await expect(page.locator('main header img:visible')).toHaveCount(0);
-    await page.getByRole('button', { name: /^When do you usually do/ }).first().click();
+    // TODAY-DONE: the ··· has gone from Today; the tick's own sheet is the pop-up here.
+    await page.getByRole('checkbox').first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await page.evaluate(() => Boolean(document.elementFromPoint(80, 160)?.closest('nav')))).toBe(false);
     await page.screenshot({ path: `test-results/screens/1440/laptop-menu-sheet-${look}.png` });
@@ -194,7 +195,7 @@ test('LEFT-MENU: bars stay at the bottom, the menu stays, and the sky runs to bo
   if (look === 'dawn') {
     expect(await page.getByRole('main').evaluate((el) => getComputedStyle(el, '::before').width)).toBe('1200px');
     // The photo keeps the column's width, so the city stays where the words leave room for it.
-    expect(await page.getByRole('main').evaluate((el) => getComputedStyle(el, '::before').backgroundSize)).toContain('600px');
+    expect(await page.getByRole('main').evaluate((el) => { const photo = getComputedStyle(el, '::after'); return [photo.width, photo.maskImage.split('linear-gradient').length - 1]; })).toEqual(['600px', 2]); // it fades at its sides too
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--look-sky-drop').trim())).toBe('110px');
   }
   for (const path of ['/goals/new', '/today/close']) {

@@ -84,6 +84,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/today?overdue&at=12:00');
     await page.getByRole('button', { name: /^Watch how \(43s\)$/ }).first().click();
     await expectPlayer(page, 'Missed a day', '04-missed-a-day');
+    await page.waitForTimeout(450); // TODAY-BACK: Close comes up where "Watch how" was, and a quicker second tap there is ignored (lib/secondTap.ts)
     await page.getByRole('dialog', { name: 'Missed a day' }).getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(seen.pageErrors).toEqual([]);
