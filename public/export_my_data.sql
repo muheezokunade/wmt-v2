@@ -20,6 +20,7 @@
 --   20270222000000_action_requests.sql
 --   20270222060000_undo_missed_day.sql
 --   20270222166000_deactivate_member.sql
+--   20270222893000_coach.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -110,6 +111,9 @@ begin
       ('extension_requests',    'user_id = $1'),           -- D-20: asking for more time
       ('shop_redemptions',      'user_id = $1'),           -- G-05: the coin shop
       ('year_goals',            'user_id = $1'),           -- CARD-02: goals for the year
+      ('coach_consents',        'user_id = $1'),           -- COACH: what they agreed to, and when
+      ('coach_sessions',        'user_id = $1'),
+      ('coach_turns',           'user_id = $1'),
       ('problem_reports',       'user_id = $1')            -- Dec-58: Report a problem
     ) as t(tbl, own)
   loop
