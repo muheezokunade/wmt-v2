@@ -11,6 +11,7 @@ import { pastLines } from '../../lib/coachPast';
 import { goalsKey, isoDate, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { SubHeader } from '../../components/ui';
+import { CoachRamadanPreview } from './CoachRamadanPreview';
 import { ChangeCard, type ChangeStep } from '../goals/CoachChange';
 import g from '../goals/Goals.module.css';
 import s from '../goals/Coach.module.css';
@@ -161,6 +162,7 @@ export function CoachPreview() {
     return { api: made, client: qc };
   });
   if (state === 'cards') return <Cards />;
+  if (state.startsWith('ramadan-')) return <CoachRamadanPreview state={state.slice(8)} />;
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
