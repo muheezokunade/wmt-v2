@@ -76,6 +76,30 @@ const squeezed = () => {
   });
   const out = [];
   const seen = [];
+  // A row that scrolls sideways ([data-scroll], NEW-POST) may hold items past its edge, but only when each one can be scrolled
+  // fully into view and the keyboard's focus brings it there (Reviewer, #830 26 Dec, c564). Proved here, item by item; a row
+  // that fails keeps its cut-off text reported, and says why.
+  const scrolls = new Set();
+  for (const row of document.querySelectorAll('[data-scroll]')) {
+    const was = row.scrollLeft;
+    const active = document.activeElement;
+    const items = [...row.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')];
+    const shown = (el) => {
+      const r = (el.closest('label') ?? el).getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      return r.left >= box.left - 1 && r.right <= box.right + 1;
+    };
+    const proven = items.length > 0 && items.every((el) => {
+      row.scrollLeft = 0;
+      el.focus({ preventScroll: false });
+      // Focus lands on it, and the row has brought the whole item into view.
+      return document.activeElement === el && shown(el);
+    });
+    row.scrollLeft = was;
+    if (active instanceof HTMLElement) active.focus({ preventScroll: true }); else document.activeElement?.blur?.();
+    if (proven) scrolls.add(row);
+    else out.push(`a sideways row that can't bring each item into view: "${(row.getAttribute('aria-label') ?? row.textContent ?? '').trim().slice(0, 40)}"`);
+  }
   // An open sheet is on document.body (SHEET-PORTAL): read it rather than the page behind it.
   const covers = [...document.querySelectorAll('dialog[open], [role="dialog"]')].filter((d) => d.checkVisibility()).pop();
   const walker = document.createTreeWalker(covers ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
@@ -97,7 +121,9 @@ const squeezed = () => {
       if (['fixed', 'sticky'].includes(c.position)) pinned = true;
       if (el.offsetWidth <= 2 || el.offsetHeight <= 2) { pinned = true; break; }
       const box = el.getBoundingClientRect();
-      const cutX = ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2) && words(node).some((r) => r.right > box.right + 2 || r.left < box.left - 2);
+      // Past the edge of a proven sideways row is reached by scrolling it, so it isn't cut (only "off the side" asks the same).
+      const inRow = [...scrolls].some((row) => row.contains(parent));
+      const cutX = !inRow && ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2) && words(node).some((r) => r.right > box.right + 2 || r.left < box.left - 2);
       const cutY = ['hidden', 'clip'].includes(c.overflowY) && rects.some((r) => r.bottom > box.bottom + 3 || r.top < box.top - 3);
       if (cutX || cutY) { out.push(`cut off: "${text.slice(0, 40)}"`); break; }
     }

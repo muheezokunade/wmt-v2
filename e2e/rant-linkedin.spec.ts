@@ -130,3 +130,17 @@ test('SPELLING: the four buttons and the line above stay on one line each on a n
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
+
+test('NEW-POST: the writing box shows a ring for the keyboard only, never for a tap', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== '390', 'a phone');
+  await page.goto('/dev/community/new?kind=rant');
+  const text = page.getByRole('textbox', { name: 'Your post' });
+  const ring = () => text.evaluate((el) => getComputedStyle(el.closest('[class*="box"]')!).outlineStyle);
+  await text.tap();
+  await expect(text).toBeFocused();
+  expect(await ring(), 'a tap: no line').toBe('none');
+  await page.getByRole('button', { name: 'Close' }).focus();
+  for (let i = 0; i < 12 && !(await text.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab');
+  await expect(text).toBeFocused();
+  expect(await ring(), 'Tab: a ring').toBe('solid');
+});

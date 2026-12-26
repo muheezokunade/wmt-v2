@@ -33,6 +33,7 @@ import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
 import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TickIcon, TrashIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
+import { useKeys } from '../../components/ui/useKeys';
 import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
@@ -186,6 +187,8 @@ export function NewPostView({
   const bar = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   useAboveTabBar(page);
+  // The writing box's ring is for the keyboard only (Muheez approved the page with no line).
+  const keys = useKeys();
   const keyboard = useKeyboard();
   const words = kind ? prompts[kind] : unpicked;
   // Only a rant holds photos or a voice note, so adding a photo before picking a type picks Rant.
@@ -193,7 +196,7 @@ export function NewPostView({
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
-    <TabletColumn><div ref={page} className={`${c.page} ${keyboard.up ? c.typing : ''}`}
+    <TabletColumn><div ref={page} className={`${c.page} ${keyboard.up ? c.typing : ''} ${keys ? c.keys : ''}`}
       style={{ '--vv-h': `${keyboard.height}px`, '--vv-top': `${keyboard.top}px` } as CSSProperties}>
       <header className={c.head}>
         <button type="button" className={c.back} aria-label="Close" onClick={() => navigate(base)}>
@@ -209,7 +212,9 @@ export function NewPostView({
       <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
         {/* KEYBOARD: between Post and the row of tools; only this part can scroll, and only when large text leaves no room. */}
         <div className={c.middle}>
-        <fieldset className={c.types} data-scroll="" disabled={preparingPhoto || busy} {...keepKeyboard}>
+        {/* The row scrolls sideways; a kind reached with the keyboard is brought fully into view, not left half under the edge. */}
+        <fieldset className={c.types} data-scroll="" disabled={preparingPhoto || busy} {...keepKeyboard}
+          onFocus={(e) => (e.target as HTMLElement).closest('label')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}>
           <legend className={s.said}>What kind of post is it?</legend>
           {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
             <label key={x.value} className={`${c.type} ${c[x.value]}`}>
