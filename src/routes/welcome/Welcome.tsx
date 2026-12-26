@@ -338,7 +338,7 @@ export function Component() {
     return (
       <Frame step={STEPS} finished>
         <h1 className={s.title}>One last thing.</h1>
-        <p className={s.lead}>Message Muheez on WhatsApp so he can add you to the WMT community, where reminders and news go out.</p>
+        <p className={s.lead}>Message Muheez on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
         <div className={s.spacer} />
         <div className={s.lastStep}>
           <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message Muheez on WhatsApp</a>
