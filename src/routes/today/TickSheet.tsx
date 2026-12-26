@@ -78,12 +78,19 @@ export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
           )}
         </p>
         <div className={s.actions}>
-          <Button block onClick={onYes}>
-            {tick ? 'Yes, Alhamdulillah' : 'Yes, uncheck it'}
-          </Button>
-          <Button variant="secondary" block onClick={onNo}>
-            {tick ? 'Not yet' : 'Keep it checked'}
-          </Button>
+          {tick ? (
+            <>
+              <Button block onClick={onYes}>Yes, Alhamdulillah</Button>
+              <Button variant="secondary" block onClick={onNo}>Not yet</Button>
+            </>
+          ) : (
+            // UNTICK-SAFE (Reviewer, #830 26 Dec): "Keep it checked" is the main button, in the place where "Yes, Alhamdulillah"
+            // was, so a thumb that taps the same spot again keeps the tick. Unchecking is the quieter button below it.
+            <>
+              <Button block onClick={onNo}>Keep it checked</Button>
+              <Button variant="secondary" block onClick={onYes}>Yes, uncheck it</Button>
+            </>
+          )}
         </div>
       </div>
     </div>

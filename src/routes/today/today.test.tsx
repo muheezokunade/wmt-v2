@@ -686,6 +686,32 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Pray Fajr on time/ })));
   });
 
+  it('UNTICK: a tap on the row just ticked waits 1.5 seconds, and the sheet leads with "Keep it checked"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('button', { name: /^1 done/ }));
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      now += 600;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      now += 1000;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Uncheck this task?' });
+      const buttons = Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent);
+      expect(buttons.indexOf('Keep it checked')).toBeLessThan(buttons.indexOf('Yes, uncheck it'));
+      await waitFor(() => expect(document.activeElement?.textContent).toBe('Keep it checked'));
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('keeps focus inside the sheet', async () => {
     const user = userEvent.setup();
     open(day());

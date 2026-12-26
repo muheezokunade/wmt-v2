@@ -219,6 +219,9 @@ export function Component() {
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  // UNTICK-SAFE (Reviewer, #830 26 Dec): the action just ticked, and when. For a moment a tap on that same row doesn't open
+  // "Uncheck this task?": it's a thumb tapping the same spot for the next one, not someone who wants it undone.
+  const justTicked = useRef<{ id: string; at: number } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
   const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -669,7 +672,11 @@ export function Component() {
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
-        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onTick={() => {
+          const last = justTicked.current;
+          if (t.done && last?.id === t.id && Date.now() - last.at < UNTICK_PAUSE_MS) return;
+          setConfirm({ id: t.id, done: t.done });
+        }}
         onRetry={unsaved.has(t.id) ? flush : undefined}
         waiting={waiting.has(t.id)}
       />
@@ -1066,6 +1073,7 @@ export function Component() {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
                   tick(t.id, confirm.done);
+                  justTicked.current = confirm.done ? null : { id: t.id, at: Date.now() };
                   // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
                   // "Asr done, 5 left". Unticked, it goes to the action where it now is.
                   const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
@@ -1173,6 +1181,8 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   </>;
 }
 
+/** UNTICK-SAFE: how long after a tick a tap on the same row is taken as a slip (a real untick is only a moment later). */
+const UNTICK_PAUSE_MS = 1500;
 /** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
 const WAIT_SAY_MS = 5000;
 /** "3 ticks haven't reached us yet. Keep WMT open until they do." */
