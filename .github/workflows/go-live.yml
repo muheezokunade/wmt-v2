@@ -22,6 +22,9 @@ name: Go live (production)
 #   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
 #                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
 #                  accounts, then the real one, all or nothing. Before 29 December.
+#   rest           move named deactivated old accounts with real records, switched off (an admin can reactivate them): scripts/migration/rest-move.sql.
+#                  Without "apply": a dry run with every check, then undone. With it: the dry run, the accounts (no email),
+#                  then the real one, all or nothing. Daytime only (06:00 to 22:30 Lagos). Muheez sees the list first.
 #
 # LOG-PRIVACY (23 Dec): these logs are public. psql runs through scripts/go-live/private-log.sh, which shows an error's
 # code and place only and encrypts the rest to the Reviewer.
@@ -32,7 +35,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, buddies, oneoff]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, rest, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -47,7 +50,7 @@ on:
         required: false
         default: ""
       apply:
-        description: "buddies, returning: do it (leave off for the dry run, which changes nothing)"
+        description: "buddies, returning, rest: do it (leave off for the dry run, which changes nothing)"
         type: boolean
         default: false
       families:
@@ -71,7 +74,7 @@ on:
         required: false
         default: ""
       refs:
-        description: "returning only: how many, a colon, then md5(old user id) of each, comma-separated (12:ab…,cd…)"
+        description: "returning and rest: how many, a colon, then md5(old user id) of each, comma-separated (12:ab…,cd…)"
         required: false
         default: ""
 
@@ -121,7 +124,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'buddies' || inputs.step == 'oneoff'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'rest' || inputs.step == 'buddies' || inputs.step == 'oneoff'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -397,3 +400,38 @@ jobs:
           echo "4. The real one"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
           echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."
+
+      # ---- rest ------------------------------------------------------------------------------
+      - name: Move the rest (deactivated old accounts with real records), switched off
+        if: inputs.step == 'rest'
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          APPLY: ${{ inputs.apply && 'yes' || 'no' }}
+        run: |
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL is missing from the production environment."; exit 1; fi
+          now=$(TZ=Africa/Lagos date +%H%M)
+          if [ "$now" -ge 2230 ] || [ "$now" -lt 0600 ]; then echo "::error::Daytime only: not between 22:30 and 06:00 Lagos."; exit 1; fi
+          # From the event file, so the list isn't printed with the step's settings.
+          refs=$(jq -r '.inputs.refs // ""' "$GITHUB_EVENT_PATH" | tr -d '[:space:]')
+          if ! [[ "$refs" =~ ^([0-9]{1,3}):([0-9a-f]{32}(,[0-9a-f]{32})*)$ ]]; then echo "::error::refs must be a count, a colon, then md5 values with commas."; exit 1; fi
+          # Accounts made before this moment belong to people with a life here: they are left out and counted.
+          since=$(date -u +%FT%TZ)
+          args=(-v "expect=${BASH_REMATCH[1]}" -v "ids=${BASH_REMATCH[2]}" -v "since=$since")
+          work=$(mktemp -d); chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/migration/*.sql scripts/migration/create-accounts.mjs "$work"/
+          cd "$work"
+          echo "1. Export the old app (read-only), load it, and check the list"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f load-export.sql
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=emails -f rest-move.sql
+          echo "2. The dry run: all of it, every check, then undone"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -f rest-move.sql
+          if [ "$APPLY" != "yes" ]; then echo "::notice::Dry run: no account made and nobody moved."; exit 0; fi
+          echo "3. Accounts (no email sent; counts only)"
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" \
+            node create-accounts.mjs users_to_move.csv --confirm
+          rm -f ./*.csv
+          echo "4. The real one"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f rest-move.sql
+          echo "::notice::Moved ${BASH_REMATCH[1]} listed old accounts (less any left out), switched off."
