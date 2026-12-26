@@ -105,7 +105,10 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
         {first && (firstTo ? <ButtonLink block className={s.start} to={firstTo}>Start with {first.portion}</ButtonLink>
           : <Button block className={s.start} onClick={() => setLogging(first)}>Start with {first.portion}</Button>)}
         {!first && askedTo && <ButtonLink block className={s.start} to={askedTo[1]!}>Start with {askedTo[0]}</ButtonLink>}
-        {first && testTo?.(first.portion) && <ButtonLink block variant="secondary" className={s.start} to={testTo(first.portion)!}>Test yourself</ButtonLink>}
+        {first && testTo?.(first.portion) && <>
+          <ButtonLink block variant="secondary" className={s.start} to={testTo(first.portion)!}>Test yourself</ButtonLink>
+          <p className={s.testHint}>See the start of each ayah and say the rest.</p>
+        </>}
       </Hero>
     </div>
     {watch}

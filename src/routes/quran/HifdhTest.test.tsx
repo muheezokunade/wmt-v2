@@ -32,8 +32,15 @@ it('runs a test: dots until Show, a word marked forgotten, her own answers, then
   expect(screen.queryByText(first[first.length - 1]!)).toBeNull();
   for (let i = 0; i < 6; i += 1) {
     await userEvent.click(screen.getByRole('button', { name: 'Show' }));
-    if (i === 4) await userEvent.click(screen.getByRole('button', { name: 'Word 3' }));
-    if (i === 4) expect(screen.getByRole('button', { name: 'Word 3, marked I forgot this word' })).toHaveProperty('ariaPressed', 'true');
+    if (i === 4) {
+      expect(screen.getByText('Tap any word you forgot.')).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Word 2' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByRole('button', { name: 'Word 2' })).toHaveProperty('ariaPressed', 'false');
+      await userEvent.click(screen.getByRole('button', { name: 'Word 3' }));
+      expect(screen.getByRole('button', { name: 'Word 3, in Words to watch' })).toHaveProperty('ariaPressed', 'true');
+      expect(screen.getAllByRole('status')[1]!.textContent).toBe('Added to Words to watchUndo');
+    }
     await userEvent.click(screen.getByRole('button', { name: i === 3 || i === 4 ? 'Not yet' : 'I had it' }));
   }
   expect(screen.getByRole('heading', { name: 'You had 4 of 6. 2 to go over again.' })).toBeTruthy();
@@ -47,8 +54,11 @@ it('lists words to watch from the source, says when one came off, and says so wh
   show(<WordsToWatch verses={nas} words={[{ verse_key: '114:5', word_position: 3 }]} memoriseTo={() => '/m'} onKnown={() => undefined}
     told={{ verse_key: '114:2', word_position: 1 }} />);
   const list = screen.getByRole('list', { name: 'Words to watch' });
-  expect(within(list).getByText(wordsOf(nas[4]!)[2]!)).toBeTruthy();
-  expect(within(list).getByRole('link', { name: /An-Nas, ayah 5/ }).getAttribute('href')).toBe('/m');
+  // The word on its shade, inside its whole ayah.
+  expect(within(list).getByText(wordsOf(nas[4]!)[2]!).tagName).toBe('MARK');
+  expect(within(list).getByText(wordsOf(nas[4]!)[2]!).closest('p')!.textContent).toBe(wordsOf(nas[4]!).join(' '));
+  expect(within(list).getByRole('link', { name: 'Practise it' }).getAttribute('href')).toBe('/m');
+  expect(within(list).queryByText(/Word 3/)).toBeNull();
   expect(screen.getByRole('status').textContent).toBe(`You’ve had ${wordsOf(nas[1]!)[0]} three times. It’s off your list.`);
   cleanup();
   show(<WordsToWatch verses={nas} words={[]} memoriseTo={() => '/m'} onKnown={() => undefined} />);

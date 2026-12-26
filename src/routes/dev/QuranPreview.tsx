@@ -132,7 +132,7 @@ export function Component() {
       </div>
     );
     const run = (initial: Parameters<typeof TestRun>[0]['initial']) => frame('Test yourself', portion,
-      <TestRun portion={portion} verses={verses} after={after} watchTo="/dev/quran/test-watch" initial={initial} />);
+      <TestRun portion={portion} verses={verses} after={after} watchTo="/dev/quran/test-watch" initial={initial} arabicSize={preferences?.arabic_size} />);
     if (screen === 'test-revision') {
       // Due before the others, so it's the first portion of the day and its words to watch come first.
       const dueLog: HifdhLog = { ...testLog, day: '2026-11-01' };

@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, SegmentedControl } from '../../components/ui';
-import type { MushafVerse } from '../../lib/quranReader';
+import { arabicRem, type MushafVerse } from '../../lib/quranReader';
 import { cueFor, wordsOf, type Result, type WatchWord } from '../../lib/hifdhTest';
 import { ayahName, mushafNumber } from '../../lib/surahNames';
 import './quranFont.css';
@@ -38,8 +38,9 @@ export function TestStart({ portion, verses, onStart, offline = false }: {
   );
 }
 
-/** One ayah: the cue and dots; then the whole ayah, where she can mark a word she forgot, and her own answer. */
-export function TestAyah({ verses, index, total, position, marked, onMark, onAnswer, initialShown = false }: {
+/** One ayah: the cue and dots; then the whole ayah, where she can mark a word she forgot, and her own answer. The ayah is the
+ * page: large, at 1.25 times the member's own Arabic size from the reader. */
+export function TestAyah({ verses, index, total, position, marked, onMark, onAnswer, initialShown = false, arabicSize = 3 }: {
   verses: MushafVerse[];
   index: number;
   /** "Ayah 3 of 15". */
@@ -49,49 +50,48 @@ export function TestAyah({ verses, index, total, position, marked, onMark, onAns
   onMark: (word: WatchWord) => void;
   onAnswer: (had: boolean) => void;
   initialShown?: boolean;
+  /** The member's Arabic text size in the reader, 1 to 5. */
+  arabicSize?: number;
 }) {
   const [shown, setShown] = useState(initialShown);
   const verse = verses[index]!;
   const words = wordsOf(verse);
   const cue = cueFor(verses, index);
   const isMarked = (i: number) => marked.some((w) => w.verse_key === verse.key && w.word_position === i + 1);
-  const forgotten = words.map((word, i) => ({ word, i })).filter(({ i }) => isMarked(i));
+  const mine = marked.filter((w) => w.verse_key === verse.key);
+  const last = mine[mine.length - 1];
+  const size = { '--test-arabic': arabicRem(arabicSize) * 1.25 + 'rem' } as CSSProperties;
   return (
-    <div className={`${s.body} ${t.page}`}>
+    <div className={`${s.body} ${t.page}`} style={size}>
       <p className={t.count} role="status">Ayah {position} of {total} · {ayahName(verse.key)}</p>
-      <section className={t.card} aria-label={ayahName(verse.key)}>
-        {(cue.before || cue.surah) && !shown && (
-          <p className={t.cue}>{cue.before
-            ? <>The end of the ayah before: <span className={m.arabic} lang="ar" translate="no" dir="rtl">{cue.before.join(' ')}</span></>
-            : <>Surah {cue.surah}</>}</p>
-        )}
+      <section className={`${t.card} ${t.stage}`} aria-label={ayahName(verse.key)}>
+        {(cue.before || cue.surah) && !shown && (cue.before ? (
+          <div className={t.cue}>
+            <p>The end of the ayah before</p>
+            <p className={`${m.arabic} ${t.cueText}`} lang="ar" translate="no" dir="rtl">{cue.before.join(' ')}</p>
+          </div>
+        ) : <p className={t.cue}>Surah {cue.surah}</p>)}
         <div className={t.ayah} dir="rtl">
-          <span className={m.marker} aria-hidden="true">{mushafNumber(verse.key.split(':')[1]!)}</span>
-          {shown ? (
-            <div className={t.words}>
-              {words.map((word, i) => (
-                <button key={i} type="button" className={`${t.word} ${isMarked(i) ? t.marked : ''}`} aria-pressed={isMarked(i)}
-                  aria-label={`Word ${i + 1}${isMarked(i) ? ', marked I forgot this word' : ''}`} onClick={() => onMark({ verse_key: verse.key, word_position: i + 1 })}>
-                  <span className={m.arabic} lang="ar" translate="no">{word}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
+          {shown ? words.map((word, i) => (
+            <button key={i} type="button" className={`${t.word} ${isMarked(i) ? t.marked : ''}`} aria-pressed={isMarked(i)}
+              aria-label={`Word ${i + 1}${isMarked(i) ? ', in Words to watch' : ''}`} onClick={() => onMark({ verse_key: verse.key, word_position: i + 1 })}>
+              <span className={`${m.arabic} ${t.arabic}`} lang="ar" translate="no">{word}</span>
+            </button>
+          )) : (
             <div className={t.words} aria-label={cue.shown ? `The first ${cue.shown} of ${words.length} words; the rest hidden` : 'The whole ayah hidden'}>
               {words.map((word, i) => i < cue.shown
-                ? <span key={i} className={m.arabic} lang="ar" translate="no">{word}</span>
-                : <span key={i} className={m.hidden} style={dots(word)} />)}
+                ? <span key={i} className={`${m.arabic} ${t.arabic}`} lang="ar" translate="no">{word}</span>
+                : <span key={i} className={`${m.hidden} ${t.hidden}`} style={dots(word)} />)}
             </div>
           )}
+          <span className={m.marker} aria-hidden="true">{mushafNumber(verse.key.split(':')[1]!)}</span>
         </div>
       </section>
       {shown ? <>
-        <p className={s.muted}>Tap a word you forgot. It goes on your list, Words to watch.</p>
-        {forgotten.length > 0 && (
-          <ul className={t.forgot} aria-label="Marked">
-            {forgotten.map(({ word, i }) => <li key={i}><span className={`${m.arabic} ${t.shade}`} lang="ar" translate="no">{word}</span> I forgot this word</li>)}
-          </ul>
-        )}
+        {last
+          ? <p className={t.added} role="status">{mine.length === 1 ? 'Added to Words to watch' : `${mine.length} words added to Words to watch`}
+            <button type="button" className={t.undo} onClick={() => onMark(last)}>Undo</button></p>
+          : <p className={s.muted}>Tap any word you forgot.</p>}
         <div className={t.pair}>
           <Button variant="secondary" onClick={() => { setShown(false); onAnswer(false); }}>Not yet</Button>
           <Button onClick={() => { setShown(false); onAnswer(true); }}>I had it</Button>
@@ -117,7 +117,15 @@ export function TestEnd({ results, added, after, watchTo }: { results: Result[];
   );
 }
 
-/** Words to watch: each word on a light shade with its ayah, both from the source. */
+/** An ayah from the source, whole, with one word on its shade. */
+function AyahWithWord({ verse, position }: { verse: MushafVerse | undefined; position: number }) {
+  if (!verse) return null;
+  return <p className={`${m.arabic} ${t.inAyah}`} lang="ar" translate="no" dir="rtl">
+    {wordsOf(verse).map((word, i) => <span key={i}>{i ? ' ' : ''}{i + 1 === position ? <mark className={t.shade}>{word}</mark> : word}</span>)}
+  </p>;
+}
+
+/** Words to watch: each word on a light shade inside its whole ayah, both from the source. */
 export function WordsToWatch({ words, verses, memoriseTo, onKnown, told }: {
   words: WatchWord[];
   /** The source's ayat the words are in. */
@@ -127,8 +135,8 @@ export function WordsToWatch({ words, verses, memoriseTo, onKnown, told }: {
   /** A word that came off by itself after three "I had it" in a row. */
   told?: WatchWord | null;
 }) {
-  const text = useMemo(() => new Map(verses.map((v) => [v.key, wordsOf(v)])), [verses]);
-  const wordAt = (w: WatchWord) => text.get(w.verse_key)?.[w.word_position - 1];
+  const byKey = useMemo(() => new Map(verses.map((v) => [v.key, v])), [verses]);
+  const wordAt = (w: WatchWord) => { const v = byKey.get(w.verse_key); return v ? wordsOf(v)[w.word_position - 1] : undefined; };
   return (
     <div className={`${s.body} ${t.page}`}>
       {told && wordAt(told) && (
@@ -143,11 +151,12 @@ export function WordsToWatch({ words, verses, memoriseTo, onKnown, told }: {
         <ul className={t.list} aria-label="Words to watch">
           {words.map((w) => (
             <li key={w.verse_key + ':' + w.word_position} className={t.watch}>
-              <Link className={t.watchLink} to={memoriseTo(w.verse_key)}>
-                <span className={`${m.arabic} ${t.shade}`} lang="ar" translate="no">{wordAt(w)}</span>
-                <span className={t.watchBody}><b>{ayahName(w.verse_key)}</b><small>Word {w.word_position} · Practise it by word</small></span>
-              </Link>
-              <Button variant="secondary" onClick={() => onKnown(w)}>I know it now</Button>
+              <b>{ayahName(w.verse_key)}</b>
+              <AyahWithWord verse={byKey.get(w.verse_key)} position={w.word_position} />
+              <div className={t.pair}>
+                <ButtonLink variant="secondary" to={memoriseTo(w.verse_key)}>Practise it</ButtonLink>
+                <Button variant="secondary" onClick={() => onKnown(w)}>I know it now</Button>
+              </div>
             </li>
           ))}
         </ul>
@@ -156,19 +165,20 @@ export function WordsToWatch({ words, verses, memoriseTo, onKnown, told }: {
   );
 }
 
-/** On a portion's revision day: its words to watch come first. When it's due stays the bank's. */
+/** On a portion's revision day: its words to watch come first, each in its ayah. When it's due stays the bank's. */
 export function WatchFirst({ portion, words, verses, testTo }: { portion: string; words: WatchWord[]; verses: MushafVerse[]; testTo: string }) {
-  const text = new Map(verses.map((v) => [v.key, wordsOf(v)]));
+  const byKey = new Map(verses.map((v) => [v.key, v]));
   return (
     <section className={t.card} aria-labelledby="watch-first-h">
       <h2 id="watch-first-h">{words.length === 1 ? '1 word' : `${words.length} words`} to watch in {portion}</h2>
-      <ul className={t.chips}>
-        {words.map((w) => <li key={w.verse_key + ':' + w.word_position}>
-          <span className={`${m.arabic} ${t.shade}`} lang="ar" translate="no">{text.get(w.verse_key)?.[w.word_position - 1]}</span>
-          <small>{ayahName(w.verse_key)}</small>
+      <ul className={t.list}>
+        {words.map((w) => <li key={w.verse_key + ':' + w.word_position} className={t.watch}>
+          <small className={s.muted}>{ayahName(w.verse_key)}</small>
+          <AyahWithWord verse={byKey.get(w.verse_key)} position={w.word_position} />
         </li>)}
       </ul>
       <ButtonLink block variant="secondary" to={testTo}>Test yourself</ButtonLink>
+      <p className={s.muted}>See the start of each ayah and say the rest.</p>
     </section>
   );
 }
@@ -187,13 +197,15 @@ export function TestCantOpen({ onRetry }: { onRetry: () => void }) {
 }
 
 /** The whole test: start, each ayah in turn (in order or shuffled within the portion), then the end. */
-export function TestRun({ portion, verses, after, watchTo, onWatch, initial }: {
+export function TestRun({ portion, verses, after, watchTo, onWatch, initial, arabicSize }: {
   portion: string;
   verses: MushafVerse[];
   after: ReactNode;
   watchTo: string;
   /** Saves a word she forgot (part 2: her private list). */
   onWatch?: (word: WatchWord) => void;
+  /** The member's Arabic text size in the reader, 1 to 5. */
+  arabicSize?: number;
   /** Pictures only: where the test is opened. */
   initial?: { stage?: 'start' | 'ayah' | 'end'; at?: number; shown?: boolean; results?: Result[]; marked?: WatchWord[]; offline?: boolean };
 }) {
@@ -222,6 +234,6 @@ export function TestRun({ portion, verses, after, watchTo, onWatch, initial }: {
   if (stage === 'start') return <TestStart portion={portion} verses={verses} onStart={start} offline={initial?.offline} />;
   if (stage === 'end') return <TestEnd results={results} added={marked.length} after={after} watchTo={watchTo} />;
   const index = order[step]!;
-  return <TestAyah key={step} verses={verses} index={index} position={step + 1} total={order.length} marked={marked} onMark={mark} onAnswer={answer}
+  return <TestAyah key={step} verses={verses} index={index} position={step + 1} total={order.length} marked={marked} onMark={mark} onAnswer={answer} arabicSize={arabicSize}
     initialShown={initial?.shown && step === (initial.at !== undefined ? order.indexOf(initial.at) : 0)} />;
 }
