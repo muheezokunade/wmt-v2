@@ -14,8 +14,9 @@ const ROWS: SeasonSignup[] = Array.from({ length: 60 }, (_, i) => {
     focus: i % 2 ? ['Pray on time', 'Fitness'] : ['Qur’an', 'Career', 'Finances'], created_at: new Date(Date.UTC(2026, 11, 21, 12) - i * 7_200_000).toISOString(),
     invited_by: i % 5 === 0 ? 'Maryam' : null, joined: i % 4 === 1,
     // UNFINISHED-SIGN-UPS: where they stopped. Some signed in without the Join form: an email, no number.
-    stage: i % 4 === 1 ? (i % 8 === 1 ? 'welcome' : null) : i === 0 ? null : (['saved', 'signed_in', null] as const)[i % 3],
-    ...(i % 4 !== 1 && i % 3 === 1 && i % 2 === 0 ? { whatsapp: null, focus: [], season: null } : {}),
+    stage: i % 4 === 1 ? (i % 8 === 5 ? 'welcome' : null) : i === 0 ? null : (['saved', 'signed_in', null] as const)[i % 3],
+    placed: true,
+    ...(i % 4 !== 1 && i % 3 === 1 && i % 2 === 0 ? { whatsapp: null, focus: [], season: null, placed: false, ...(i === 22 ? { first_name: 'No name yet' } : {}) } : {}),
   };
 });
 

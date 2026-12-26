@@ -41,6 +41,23 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
 
+  // UNFINISHED-SIGN-UPS (Reviewer, #830 11:12): the owner's message sends a saved place to /signin. On a new phone the wish
+  // to join isn't kept, so she lands here: one clear "Join WMT 2027", and joining uses her place, never the form again.
+  it('a saved place, signed in on a new phone from the owner\'s message: one "Join WMT 2027", and never the form', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinDirect.joinOpenSeason).mockResolvedValue(TEST_SPACE.id);
+    expect(joinDirect.readJoinIntent()).toBeNull();
+    const view = renderApp('/today', { spaces: [] });
+    await screen.findByRole('heading', { name: "You're signed in" });
+    expect(screen.getAllByRole('button', { name: /Join WMT 2027/ })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Save my place' })).toBeNull();
+    expect(joinDirect.joinOpenSeason).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Join WMT 2027' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(joinDirect.joinOpenSeason).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Email')).toBeNull();
+  });
+
   it('after "Open the app" on the Join page: joined with no other step', async () => {
     vi.mocked(joinDirect.joinOpenSeason).mockResolvedValue(TEST_SPACE.id);
     joinDirect.keepJoinIntent();

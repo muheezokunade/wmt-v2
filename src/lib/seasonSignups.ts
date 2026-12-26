@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { csvCell } from './events';
-import { JOIN_NOW_URL } from './joinOpen';
 import { APP_ORIGIN } from './mainAddress';
 import { supabase } from './supabase';
 
@@ -17,7 +16,11 @@ export type SeasonSignup = {
    * anyone deactivated or moved from the old app). Missing before 990000. signed_in rows may have no Join form, so no number.
    */
   stage?: SignupStage | null;
+  /** They sent the Join form (a place saved). Missing before 892000. */
+  placed?: boolean;
 };
+/** UNFINISHED-SIGN-UPS: what the list says, for everyone, when no first name is saved (never any part of an email). */
+export const NO_NAME = 'No name yet';
 export type SignupStage = 'saved' | 'signed_in' | 'welcome';
 export const STAGE_WORDS: Record<SignupStage, string> = {
   saved: 'Place saved, never signed in',
@@ -56,13 +59,24 @@ export function signupsCsv(rows: SeasonSignup[]): string {
   return [head, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-/** UNFINISHED-SIGN-UPS: where to pick up from: the Join page, or Welcome in the app once they've joined. */
-export const pickUpLink = (stage: SignupStage) => (stage === 'welcome' ? `${APP_ORIGIN}/welcome` : JOIN_NOW_URL);
+/**
+ * UNFINISHED-SIGN-UPS (Reviewer, #830 11:12): each person's next step, always on the app's own address (the main one opened
+ * the old app until it changed). A saved place goes to sign-in, where "Join WMT 2027" uses it; no place, to the Join form;
+ * joined, to Welcome.
+ */
+export function nextStep(r: { stage: SignupStage; placed?: boolean; email: string | null }): { words: string; link: string } {
+  if (r.stage === 'welcome') return { words: 'You’ve joined. Finish setting up here', link: `${APP_ORIGIN}/welcome` };
+  if (r.stage === 'saved' || r.placed !== false) {
+    return { words: `Your place is saved. Sign in with ${r.email ?? 'the email you gave'} to join`, link: `${APP_ORIGIN}/signin` };
+  }
+  return { words: 'You signed in but haven’t joined yet. Join here', link: `${APP_ORIGIN}/join/2027` };
+}
 
-/** The owner's short follow-up, the same in WhatsApp and email. */
-export function followUpText(r: Pick<SeasonSignup, 'first_name'> & { stage: SignupStage }): string {
-  const next = r.stage === 'welcome' ? 'finish setting up' : r.stage === 'signed_in' ? 'join' : 'sign in and join';
-  return `Assalaamu alaykum ${r.first_name}. This is WMT. You started signing up for 2027: you can ${next} here, in a few minutes: ${pickUpLink(r.stage)}`;
+/** The owner's short follow-up, the same in WhatsApp and email. No name saved: no name in it. */
+export function followUpText(r: Pick<SeasonSignup, 'first_name' | 'email' | 'placed'> & { stage: SignupStage }): string {
+  const { words, link } = nextStep(r);
+  const hello = r.first_name && r.first_name !== NO_NAME ? `Assalaamu alaykum ${r.first_name}.` : 'Assalaamu alaykum.';
+  return `${hello} This is WMT. ${words}: ${link}`;
 }
 
 /** wa.me wants the number in digits only, with the country code. */

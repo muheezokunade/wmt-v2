@@ -88,8 +88,8 @@ export function SignedUp({ rows, onExport, owner = true }: { rows: SeasonSignup[
                 {owner ? (r.whatsapp ? `${r.email} · ${r.whatsapp}` : `${r.email} · no number: they didn’t use the Join form`) : 'The owner has their contact details'}
                 {owner && r.stage && (
                   <span className={w.reach}>
-                    {r.whatsapp && <a className={buttonClass('secondary', false, w.reachLink)} href={whatsappLink(r.whatsapp, followUpText({ first_name: r.first_name, stage: r.stage }))} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.first_name}`}>WhatsApp</a>}
-                    {r.email && <a className={buttonClass('secondary', false, w.reachLink)} aria-label={`Email ${r.first_name}`} href={emailLink(r.email, followUpText({ first_name: r.first_name, stage: r.stage }))}>Email</a>}
+                    {r.whatsapp && <a className={buttonClass('secondary', false, w.reachLink)} href={whatsappLink(r.whatsapp, followUpText({ ...r, stage: r.stage }))} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.first_name}`}>WhatsApp</a>}
+                    {r.email && <a className={buttonClass('secondary', false, w.reachLink)} aria-label={`Email ${r.first_name}`} href={emailLink(r.email, followUpText({ ...r, stage: r.stage }))}>Email</a>}
                   </span>
                 )}
               </span>
