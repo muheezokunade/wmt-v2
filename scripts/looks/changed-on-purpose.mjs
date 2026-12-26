@@ -331,8 +331,8 @@ AGREED.push(
   },
 );
 AGREED.push(
-  { // c4-saturday (#894, Saturday 26 Dec): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
-    pr: 894, states: [], admin: [],
+  { // c4-saturday-2 (#897, Saturday 26 Dec, rebuilt from #894): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
+    pr: 897, states: [], admin: [],
     pages: [
       // Today: #869 NEWCOMERS (the practice day's words) and #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film).
       'member-today',
