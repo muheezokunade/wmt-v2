@@ -1,0 +1,296 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SpaceContext } from '../../app/space';
+import { AuthContext } from '../../lib/auth';
+import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { coachMonth, type CoachReply } from '../../lib/coachPlan';
+import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
+import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
+import { profileKey } from '../../lib/you';
+import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
+import { CoachOffer } from '../../components/CoachOffer';
+import { CoachStop } from '../you/CoachStop';
+import { Component as Coach } from './Coach';
+
+// COACH: what a member sees and does, with the database and the coach Worker standing in.
+const USER = { id: 'u1', email: 'member@example.test' };
+const SPACE = { id: 's1', slug: 'wmt', name: 'WMT', role: 'member' as const };
+const ASK: CoachReply = { kind: 'ask', say: 'When are you free?', choices: ['On the bus'] };
+const PLAN: CoachReply = { kind: 'plan', say: 'A small start.', plan: { goal: 'Read more', why: 'I want my evenings back', pillar: 'learning', actions: [
+  { title: 'Read 2 pages', reason: 'You said the bus is quiet.', schedule: 'daily', days: null, anchor: 'morning', at_time: null },
+  { title: 'Phone away', reason: 'You said it eats the evening.', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null },
+] } };
+const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, session: null };
+const talking = (reply: CoachReply, turns_left = 7): CoachState => ({ ...open, session: { id: 'c1', month: nextMonthStart(new Date()), turns: [{ id: 't1', said: 'I want to read', reply }], turns_left } });
+
+const api = {
+  state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn<(young?: boolean) => Promise<boolean>>(async () => false),
+  finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
+  save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+};
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
+afterEach(cleanup);
+function show(state: CoachState, screenOf = <Coach />) {
+  api.state.mockResolvedValue(state);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(coachKey(USER.id), state);
+  client.setQueryData(profileKey(USER.id), { id: USER.id, time_zone: 'Africa/Lagos' });
+  client.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(new Date())), []);
+  client.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(new Date())), []);
+  render(
+    <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
+      <MemoryRouter initialEntries={['/goals/coach']}><Routes><Route path="/goals/coach" element={screenOf} /><Route path="*" element={<p>elsewhere</p>} /></Routes></MemoryRouter>
+    </CoachApiContext.Provider></SpaceContext.Provider></AuthContext.Provider></QueryClientProvider>);
+}
+const say = (words: string) => { fireEvent.change(screen.getByRole('textbox'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })); };
+
+it('the card is there only when the coach is open and has room', () => {
+  for (const [state, there] of [[open, true], [{ ...open, open: false }, false], [{ ...open, agreed: null, full: true }, false]] as const) {
+    show(state, <CoachOffer />);
+    expect(Boolean(screen.queryByText('Plan with me'))).toBe(there);
+    cleanup();
+  }
+});
+
+it('nothing is sent before they say they are 18 and agree', async () => {
+  show({ ...open, agreed: null });
+  const start = screen.getByRole('button', { name: 'Agree and start' }) as HTMLButtonElement;
+  const [adult, yes] = screen.getAllByRole('checkbox');
+  expect([adult, yes].map((tick) => (tick as HTMLInputElement).checked)).toEqual([false, false]);
+  expect(screen.getByText('It’s an AI, not a person')).toBeTruthy();
+  // The whole of it is one tap away, before they agree.
+  fireEvent.click(screen.getByRole('button', { name: 'Read all of it' }));
+  expect(within(screen.getByRole('dialog')).getByText('What WMT never adds')).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+  fireEvent.click(yes!);
+  expect(start.disabled).toBe(true);
+  fireEvent.click(adult!);
+  fireEvent.click(start);
+  await waitFor(() => expect(api.agree).toHaveBeenCalledWith(COACH_VERSION, true));
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(await screen.findByRole('textbox')).toBeTruthy();
+  expect(screen.getByText('An AI, not a person. It can be wrong.')).toBeTruthy();
+});
+
+it('sends what they typed, and shows the answer and the quick replies', async () => {
+  show(open);
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', sessionId: null, text: 'I want to read', areas: [], goalIds: [] });
+  fireEvent.click(screen.getByRole('button', { name: 'On the bus' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
+  expect(api.ask.mock.calls[1]![0]).toMatchObject({ sessionId: 'c1', text: 'On the bus' });
+});
+
+it('no answer: the words stay, and trying again is the same message', async () => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError('network'));
+  say('I want to read');
+  await screen.findByText(/couldn’t reach the coach/);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('I want to read');
+  expect(screen.getByRole('link', { name: 'Write the goal myself' }).getAttribute('href')).toContain('/goals/new');
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[1]![0].turnId).toBe(api.ask.mock.calls[0]![0].turnId);
+});
+
+it.each<[CoachFailure, string]>([['today', 'That’s all for today'], ['resting', 'The coach is resting'], ['closed', 'The coach is closed for now']])('%s: it says so, and the goal editor is there', async (reason, title) => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError(reason));
+  say('I want to read');
+  await screen.findByText(title);
+  expect(screen.getAllByRole('link').some((a) => a.getAttribute('href')?.startsWith('/goals/new'))).toBe(true);
+});
+
+it('distress is answered on the phone, with nothing sent', async () => {
+  show(talking(ASK));
+  say('honestly I want to die');
+  await screen.findByRole('heading', { name: 'Let’s leave the plan for now' });
+  expect(api.ask).not.toHaveBeenCalled();
+  // Danger now comes before the person, and nothing they typed, or anything we wrote, goes with either link.
+  const links = screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+  expect(links).toEqual([['112', 'tel:112'], ['Message Muheez on WhatsApp', `https://wa.me/${LAST_STEP_WHATSAPP}`], ['Call Muheez', `tel:+${LAST_STEP_WHATSAPP}`]]);
+  expect(document.body.textContent).toContain('If you or someone else is in danger now, call 112 or your local emergency number, or go to someone near you.');
+  expect(document.body.textContent).not.toContain('want to die');
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('distress the coach heard shows the same screen', async () => {
+  show(open);
+  api.ask.mockResolvedValueOnce({ session_id: null, said: '', reply: { kind: 'distress' }, turns_left: 0 });
+  say('everything is heavy');
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+});
+
+it.each([['their own words', true], ['the model heard it', false]])('under 18, from %s: it ends, and the agreement and chats go', async (_how, typed) => {
+  show(talking(ASK));
+  if (!typed) api.ask.mockResolvedValueOnce({ session_id: null, said: '', reply: { kind: 'minor' }, turns_left: 0 });
+  say(typed ? 'I’m 15 and I want to read' : 'after school');
+  await screen.findByRole('heading', { name: 'The coach is for adults' });
+  expect(api.ask).toHaveBeenCalledTimes(typed ? 0 : 1);
+  expect(api.stop.mock.calls).toEqual([[true]]);
+  expect(screen.getByText(/We’ve deleted your chats/)).toBeTruthy();
+  expect(screen.getByText(/you can open the coach and agree again/)).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('under 18, said twice: it stays closed for them, now and on the next visit', async () => {
+  api.stop.mockResolvedValueOnce(true);
+  show(talking(ASK));
+  say('I’m 15 and I want to read');
+  expect(await screen.findByText(/You’ve told us this twice, so the coach stays closed for you/)).toBeTruthy();
+  cleanup();
+  show({ open: false, shut: true, agreed: null, full: false, session: null });
+  expect(screen.getByText(/You’ve told us this twice/)).toBeTruthy();
+});
+
+it('nothing to read in it: its own line, and nothing is sent', () => {
+  show(open);
+  say('👍');
+  expect(screen.getByText(unreadWords(monthName(coachMonth('Africa/Lagos'))))).toBeTruthy();
+  expect(screen.queryByText(/That’s private/)).toBeNull();
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it('no answer passed our check: a line that moves them on, their words to change, and the ordinary editor', async () => {
+  show(open);
+  api.ask.mockResolvedValueOnce({ session_id: 'c1', said: 'Plan everything', reply: { kind: 'stuck' }, turns_left: 7 });
+  say('Plan everything');
+  await waitFor(() => expect(screen.getAllByText(STUCK).length).toBeGreaterThan(0));
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Plan everything');
+  expect(screen.getByRole('link', { name: 'Write the goal myself' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t safe', () => {
+  show(talking({ kind: 'refer', about: 'refused' }));
+  expect(screen.getAllByText(REFER.other).length).toBeGreaterThan(0);
+  expect(screen.getByText(/If you’re not safe, or you’re thinking of hurting yourself, please contact:/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Call Muheez' })).toBeTruthy();
+});
+
+it('not one of the people it’s open to: the address by hand goes back to Goals, and says nothing about a coach', () => {
+  show({ open: false, shut: false, agreed: null, full: false, session: null });
+  expect(document.body.textContent).toBe('elsewhere');
+});
+
+it('excused days: not sent, not shown back, and only the rest goes', async () => {
+  show(open);
+  say('I’m on my period');
+  expect(screen.getByText(privateWords(monthName(coachMonth('Africa/Lagos'))))).toBeTruthy();
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain('period');
+  say('I’m on my period, but I want to read');
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(1));
+  expect(api.ask.mock.calls[0]![0].text).toBe('I want to read');
+});
+
+it('something for a person: our words, not the model’s', () => {
+  show(talking({ kind: 'refer', about: 'religion' }));
+  expect(screen.getAllByText(REFER.religion).length).toBeGreaterThan(0);
+});
+
+it('a plan: saved only on their tap, through the goal editor’s save, with no MUST and the app’s own target', async () => {
+  show(talking(PLAN, 5));
+  expect(api.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+  const [space, draft] = api.save.mock.calls[0]!;
+  expect(space).toBe('s1');
+  expect(draft.actions.map((a) => a.must)).toEqual([false, false]);
+  const month = nextMonthStart(new Date());
+  const days = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  expect(draft).toMatchObject({ month, title: 'Read more', why: 'I want my evenings back', target_value: days * 2 });
+  await waitFor(() => expect(api.finish).toHaveBeenCalledWith('c1', true));
+});
+
+it('the plan: the goal, why, target and each action open when tapped, in the order of the day', async () => {
+  show(talking({ ...PLAN, plan: { ...PLAN.plan, actions: [...PLAN.plan.actions].reverse() } } as CoachReply, 5));
+  const steps = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+  expect(steps()[0]).toContain('Morning · every day');
+  expect(steps()[1]).toContain('After Isha · every day');
+  fireEvent.click(screen.getByRole('button', { name: 'Change your goal and why it matters' }));
+  fireEvent.change(screen.getByLabelText('Your goal'), { target: { value: 'Read at dawn' } });
+  fireEvent.change(screen.getByLabelText('Why it matters'), { target: { value: 'For calm' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.getByRole('heading', { name: 'Read at dawn' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Change the target/ }));
+  fireEvent.change(screen.getByLabelText(/^Target for/), { target: { value: '40' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+  fireEvent.change(screen.getByDisplayValue('Read 2 pages'), { target: { value: 'Read 3 pages' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+  expect(api.save.mock.calls[0]![1]).toMatchObject({ title: 'Read at dawn', why: 'For calm', target_value: 40, actions: [{ title: 'Read 3 pages' }, { title: 'Phone away' }] });
+});
+
+it('Throw it away is still there, and what the coach says about a change is shown', async () => {
+  const state = talking(PLAN, 5);
+  state.session!.turns.push({ id: 't2', said: 'make it later', reply: { ...PLAN, say: 'I moved it to the evening.' } as CoachReply });
+  show(state);
+  expect(screen.getByText('I moved it to the evening.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Throw it away' }));
+  expect(await screen.findByRole('textbox')).toBeTruthy();
+  expect(api.save).not.toHaveBeenCalled();
+});
+
+it('areas and the goals they choose to include are sent, and the box keeps its name', async () => {
+  show(open);
+  fireEvent.click(screen.getByRole('button', { name: 'Study' }));
+  expect(screen.getByRole('button', { name: 'Study' }).getAttribute('aria-pressed')).toBe('true');
+  say('I want to read');
+  expect(screen.getByLabelText(/What do you want, and what are your days like|Your answer/)).toBeTruthy();
+  await waitFor(() => expect(api.ask.mock.calls[0]![0]).toMatchObject({ areas: ['study'] }));
+});
+
+it('distress has no picture behind it', async () => {
+  show(talking({ kind: 'distress' }));
+  expect(document.querySelector('[class*="sky"]')).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
+it('the last answer is used: start again keeps their first message, ready to send', async () => {
+  show(talking(ASK, 0));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'See your plan' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+  expect(((await screen.findByRole('textbox')) as HTMLTextAreaElement).value).toBe('I want to read');
+  expect(api.finish).toHaveBeenCalledWith('c1', false);
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it.each([0, 3])('a plan is never lost when they ask something else after it (%s answers left)', (left) => {
+  const state = talking(PLAN, left);
+  state.session!.turns.push({ id: 't2', said: 'is music haram?', reply: { kind: 'refer', about: 'religion' } });
+  show(state);
+  fireEvent.click(screen.getByRole('button', { name: 'See your plan' }));
+  expect(screen.getByRole('heading', { name: 'Read more' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Save/ })).toBeTruthy();
+});
+
+it('About, then one tap: stopped, and what they were typing goes too', async () => {
+  show(talking(ASK));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'half a thought' } });
+  expect(JSON.stringify({ ...localStorage })).toContain('half a thought');
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop and delete my chats' }));
+  await waitFor(() => expect(api.stop).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  expect(JSON.stringify({ ...localStorage })).not.toContain('half a thought');
+});
+
+it('Settings: stop is there for anyone who agreed, even while the coach is closed, and for nobody else', async () => {
+  show({ ...open, agreed: null }, <CoachStop userId={USER.id} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  cleanup();
+  show({ ...open, open: false }, <CoachStop userId={USER.id} />);
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('nothing was deleted');
+  fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
+  await screen.findByText(/Your chats are deleted/);
+  expect(screen.queryByRole('button')).toBeNull();
+});
