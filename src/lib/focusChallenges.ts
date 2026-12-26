@@ -8,7 +8,7 @@ import { surahName } from './surahNames';
  * alone, with her buddy or with her family. The challenges are rows an admin adds (public.quran_challenges), not code.
  * Readings hold ayah numbers, never words. A challenge never moves her khatm place (c434). Her excused days wait for her
  * and nobody else is told; others see "finished today", never "not yet".
- * Behind VITE_FOCUS_CHALLENGES: on in previews, off in production until the repository variable FOCUS_CHALLENGES_ON is true.
+ * Behind VITE_FOCUS_CHALLENGES: on in previews and production, unless the repository variable FOCUS_CHALLENGES_OFF is true.
  */
 export const focusChallengesEnabled = import.meta.env.VITE_FOCUS_CHALLENGES === 'true';
 
