@@ -45,7 +45,8 @@ jobs:
           grep -qx 'ok 2 - F19-R1: an admin cannot make an admin invite' <<<"$out"
           grep -qx "ok 4 - F19-R1: an admin's old admin invite joins you as a member" <<<"$out"
           grep -qx 'ok 6 - F19-R1: the owner'"'"'s admin invite still makes an admin' <<<"$out"
-          [ "$(grep -c '^not ok' <<<"$out")" = 1 ]
+          grep -qx 'not ok 3 - F19-R1: nor can the owner' <<<"$out"
+          [ "$(grep -c '^not ok' <<<"$out")" = 2 ]
   after:
     name: F19-R1 with the migration
     runs-on: ubuntu-latest
