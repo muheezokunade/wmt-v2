@@ -1,5 +1,6 @@
 import { ButtonLink, Hero, Tag } from '../../components/ui';
 import { clockOn, leftUndone, whyLine, type MissedDayPage, type MissedDayTask } from '../../lib/missedDay';
+import { noteVerb } from '../../lib/missed';
 import s from './MissedDay.module.css';
 
 /**
@@ -49,7 +50,7 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
 
         {items && page.owed && (
           <div className={s.owed}>
-            <ButtonLink block relative="path" to={`${items}/${page.owed.id}`}>{page.owed.kind === 'donation' ? 'Upload proof' : 'Record voice note'}</ButtonLink>
+            <ButtonLink block relative="path" to={`${items}/${page.owed.id}`}>{page.owed.kind === 'donation' ? 'Upload proof' : `${noteVerb()} voice note`}</ButtonLink>
           </div>
         )}
       </div>

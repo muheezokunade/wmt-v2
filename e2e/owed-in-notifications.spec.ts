@@ -16,11 +16,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
     const todo = page.getByRole('region', { name: 'To do' });
-    await expect(todo).toContainText(/You missed yesterday\. Record your voice note by \d{1,2}:\d{2}am/);
+    await expect(todo).toContainText(/You missed yesterday\. Send your voice note by \d{1,2}:\d{2}am/);
     const first = await todo.boundingBox();
     const list = await page.getByRole('region', { name: 'Today' }).boundingBox();
     expect(first!.y + first!.height).toBeLessThanOrEqual(list!.y);
-    for (const target of [todo.getByRole('link', { name: 'Record voice note' }), todo.getByRole('button', { name: 'I slept off' })]) {
+    for (const target of [todo.getByRole('link', { name: 'Send voice note' }), todo.getByRole('button', { name: 'I slept off' })]) {
       expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

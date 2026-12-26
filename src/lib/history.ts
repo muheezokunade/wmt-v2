@@ -239,7 +239,10 @@ export function calendarOf(days: HistoryDay[], sleptOff: string[], today?: strin
   if (!first || !lastClosed) return [];
   const last = today && today > lastClosed ? today : lastClosed;
   const slept = new Set(sleptOff);
-  const marks = new Map(days.map((d) => [d.day, markOf(d.status, slept.has(d.day))] as const));
+  // NEWCOMERS: a day that didn't count because it wasn't theirs yet (no_tasks: before the rules, or practice before the
+  // season's first day) shows as "Not counted", not as a free day.
+  const marks = new Map(days.filter((d) => d.status !== 'no_tasks' || slept.has(d.day)).map((d) => [d.day, markOf(d.status, slept.has(d.day))] as const));
+  const notTheirs = new Set(days.filter((d) => d.status === 'no_tasks').map((d) => d.day));
   const out: CalendarMonth[] = [];
   let y = Number(first.slice(0, 4)); let m = Number(first.slice(5, 7));
   const endY = Number(last.slice(0, 4)); const endM = Number(last.slice(5, 7));
@@ -250,8 +253,9 @@ export function calendarOf(days: HistoryDay[], sleptOff: string[], today?: strin
       const day = `${month}-${String(i + 1).padStart(2, '0')}`;
       const mark = marks.get(day) ?? null;
       const isToday = day === today;
-      const closing = !mark && Boolean(today) && day === dayBefore(today as string);
-      return { day, mark, today: isToday, closing, uncounted: !mark && !isToday && !closing && day > first && day <= last && (!today || day < today) };
+      const closing = !mark && !notTheirs.has(day) && Boolean(today) && day === dayBefore(today as string);
+      return { day, mark, today: isToday, closing,
+        uncounted: !mark && !isToday && !closing && (notTheirs.has(day) || (day > first && day <= last && (!today || day < today))) };
     });
     out.push({ month, lead: weekdayOf(`${month}-01`), days: cells });
     m += 1; if (m > 12) { m = 1; y += 1; }

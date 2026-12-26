@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { bailOutMissItem, missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
-import { forgetNote } from '../../lib/keptNote';
+import { forgetNote, keptNote } from '../../lib/keptNote';
 
 // D-05: handing an item in from the screen, and what it says when that fails. The recorder itself
 // needs a microphone, so here it is a button that sends a finished note, as the real one does.
@@ -28,8 +28,14 @@ vi.mock('../../lib/files', async (original) => {
   const real = await original<typeof import('../../lib/files')>();
   return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
 });
-vi.mock('../../lib/keptNote', () => ({ forgetNote: vi.fn(async () => undefined), forgetOldNotes: vi.fn(async () => undefined) }));
-vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn(), bailOutMissItem: vi.fn() }));
+vi.mock('../../lib/keptNote', () => ({ forgetNote: vi.fn(async () => undefined), forgetOldNotes: vi.fn(async () => undefined), keptNote: vi.fn(async () => null) }));
+// NOTES-ON-WHATSAPP: these tests run with the recorder switched back on (as before), except the block that turns it off.
+const flags = vi.hoisted(() => ({ record: true, settings: null as null | 'fail' }));
+vi.mock('../../lib/missed', async (original) => ({
+  ...await original<typeof import('../../lib/missed')>(),
+  get RECORD_MISS_NOTES() { return flags.record; },
+  submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn(), bailOutMissItem: vi.fn(),
+}));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
   const real = await original<typeof import('../../lib/supabase')>();
@@ -37,6 +43,10 @@ vi.mock('../../lib/supabase', async (original) => {
     ...real,
     supabase: () => ({
       from: (table: string) => {
+        if (table === 'space_settings' && flags.settings === 'fail') {
+          const query = { select: () => query, eq: () => query, single: async () => ({ data: null, error: { message: 'Failed to fetch' } }) };
+          return query;
+        }
         if (table !== 'miss_items' && table !== 'profiles') return real.supabase().from(table);
         const query = { select: () => query, eq: () => query, in: async () => ({ data: [], error: null }), maybeSingle: db.item };
         return query;
@@ -63,7 +73,7 @@ beforeEach(() => {
   vi.mocked(submitMissItem).mockResolvedValue(undefined);
   db.item.mockResolvedValue({ data: null, error: null });
 });
-afterEach(() => { vi.clearAllMocks(); onlineManager.setOnline(true); });
+afterEach(() => { vi.clearAllMocks(); onlineManager.setOnline(true); flags.record = true; flags.settings = null; });
 
 describe('D-05: sending a voice note', () => {
   it.each([
@@ -285,5 +295,100 @@ describe('TEN-MINUTES: a missed day settled another way', () => {
     open(item(still as Partial<MissItem>));
     expect(await screen.findByText('Everyone in WMT can hear this.')).toBeTruthy();
     expect(forgetNote).not.toHaveBeenCalled();
+  });
+});
+
+describe('NOTES-ON-WHATSAPP: voice notes go in the WhatsApp group, not recorded in the app', () => {
+  beforeEach(() => { flags.record = false; vi.mocked(keptNote).mockResolvedValue(null); });
+  const openWith = (data: MissItem, on: boolean | 'unset' = true) => {
+    const view = open(data);
+    if (on !== 'unset') view.queryClient.setQueryData(['miss-notes-whatsapp', 'space-wmt'], on);
+    return view;
+  };
+
+  it('her own note: what to cover, then "I sent it on WhatsApp" as the main button, and no recorder', async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitMissItemWhatsapp).mockResolvedValue(undefined);
+    openWith(item());
+    const sent = await screen.findByRole('button', { name: 'I sent it on WhatsApp' });
+    expect(screen.getByRole('heading', { name: 'Five things to cover' })).toBeTruthy();
+    expect(screen.getByText('Send it in the WMT WhatsApp group, then tap the button. An admin checks it there.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+    expect(screen.queryByText(/Or send it in the WMT WhatsApp group/)).toBeNull();
+    // Coins stay as they are.
+    expect(screen.getByRole('button', { name: 'Use 100 coins instead' })).toBeTruthy();
+    await user.click(sent);
+    await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
+    expect(submitMissItemWhatsapp).toHaveBeenCalledWith('i1');
+    expect(uploadFile).not.toHaveBeenCalled();
+  });
+
+  it('a buddy note: what to say, then WhatsApp, and no recorder', async () => {
+    openWith(item({ kind: 'buddy_note', owner_id: TEST_USER.id, member_id: 'someone-else', member: { first_name: 'Yusuf', gender: 'brother' } } as Partial<MissItem>));
+    expect(await screen.findByRole('button', { name: 'I sent it on WhatsApp' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What to say' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+  });
+
+  it('an overdue note: the same, WhatsApp first and no recorder', async () => {
+    openWith(item({ day: '2026-11-30', due_at: '2026-12-01T08:00:00Z' }));
+    expect(await screen.findByRole('button', { name: 'I sent it on WhatsApp' })).toBeTruthy();
+    expect(document.body.textContent).toContain('(overdue)');
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+  });
+
+  it('waiting for an admin to check: no "Or record it here instead"', async () => {
+    openWith(item({ status: 'submitted', submitted_via: 'whatsapp', submitted_at: '2027-03-11T06:00:00Z' } as Partial<MissItem>));
+    expect(await screen.findByText('Waiting for admin check')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Or record it here instead' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+  });
+
+  it('the recorder stays when the Space doesn\'t take WhatsApp notes, since there\'s no other way to send one', async () => {
+    openWith(item(), false);
+    expect(await screen.findByRole('button', { name: 'Send note' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('the recorder stays when the setting can\'t be read', async () => {
+    flags.settings = 'fail';
+    openWith(item(), 'unset');
+    expect(await screen.findByRole('button', { name: 'Send note' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('offline with nothing saved: the read waits, and the recorder keeps the note on the phone', async () => {
+    onlineManager.setOnline(false);
+    openWith(item(), 'unset');
+    expect(await screen.findByRole('button', { name: 'Send note' })).toBeTruthy();
+  });
+
+  it('offline, with the setting saved from before: WhatsApp, as online', async () => {
+    onlineManager.setOnline(false);
+    openWith(item(), true);
+    expect(await screen.findByRole('button', { name: 'I sent it on WhatsApp' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+  });
+
+  it('a note already recorded on this phone and not sent can still be sent', async () => {
+    const user = userEvent.setup();
+    vi.mocked(keptNote).mockResolvedValue({ parts: [new Uint8Array([1])], type: 'audio/ogg', seconds: 300 });
+    const view = openWith(item());
+    await user.click(await screen.findByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(submitMissItem).toHaveBeenCalledWith('i1', 'file-1');
+    expect(keptNote).toHaveBeenCalledWith(`${TEST_USER.id} i1`);
+  });
+
+  it('turned off while she was here: the recorder comes back after "whatsapp_off"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitMissItemWhatsapp).mockRejectedValueOnce(new Error('whatsapp_off'));
+    const view = openWith(item());
+    await user.click(await screen.findByRole('button', { name: 'I sent it on WhatsApp' }));
+    await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
+    expect((await screen.findByRole('alert')).textContent).toContain('turned off here now');
+    view.queryClient.setQueryData(['miss-notes-whatsapp', 'space-wmt'], false);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Send note' })).toBeTruthy();
   });
 });

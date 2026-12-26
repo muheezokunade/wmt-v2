@@ -37,7 +37,6 @@ interface ImportMetaEnv {
   /** D-08: the notify Worker, for "Send a test" in Settings (deploy.yml stages it like the other Workers). */
   readonly VITE_NOTIFY_URL?: string;
   /** The git commit the build came from. */
-  readonly VITE_RELEASE?: string;
 }
 
 interface ImportMeta {

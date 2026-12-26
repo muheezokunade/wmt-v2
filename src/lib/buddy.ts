@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { familyTitle } from './families';
-import { dueText, type MissItem } from './missed';
+import { dueText, noteVerb, type MissItem } from './missed';
 import type { MyDay } from './today';
 
 /**
@@ -50,7 +50,7 @@ export function buddyAction(
       text: overdue
         ? `Your voice note to ${buddy.firstName} is overdue.`
         : `Send ${buddy.firstName} a voice note by ${dueText(note.due_at, timeZone, now)}.`,
-      label: 'Record voice note',
+      label: `${noteVerb()} voice note`,
       to: `/today/item/${note.id}`,
       missed: note.day,
     };

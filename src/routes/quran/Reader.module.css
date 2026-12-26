@@ -322,6 +322,8 @@
 }
 
 .pagePlaceholder > [aria-hidden]:nth-child(3n) { width: 74%; }
+/* QURAN-WALK 1: why a page not saved yet waits, above where it will open. */
+.offlinePage { margin: 0 0 .75rem; text-align: center; color: var(--ink-muted); font-size: var(--fs-meta); }
 
 .reader[data-facing] {
   width: min(100%, 76rem);

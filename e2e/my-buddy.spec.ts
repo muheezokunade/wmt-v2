@@ -34,18 +34,18 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const missed = card.getByText(/^Missed (yesterday|\w{3} \d+ \w{3})$/);
     await expect(missed).toBeVisible();
     await expect(missed).toHaveClass(/subMissed/);
-    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    await expect(page.getByRole('link', { name: 'Send voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');
 
     // Both of us missed: mine is a card under the list, theirs is on their card. Overdue, theirs is asked for at the top only.
     await page.goto('/dev/today?missed=both');
-    await expect(page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
-    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
-    const [who, button] = [(await card.getByRole('link', { name: /Abdullah/ }).boundingBox())!, (await card.getByRole('link', { name: 'Record voice note' }).boundingBox())!];
+    await expect(page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Send voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
+    await expect(card.getByRole('link', { name: 'Send voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    const [who, button] = [(await card.getByRole('link', { name: /Abdullah/ }).boundingBox())!, (await card.getByRole('link', { name: 'Send voice note' }).boundingBox())!];
     expect(button.y, 'the button is under their name, not on it').toBeGreaterThanOrEqual(who.y + who.height);
     await page.goto('/dev/today?overdue=buddy');
-    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Send voice note' })).toHaveCount(1);
     await expect(card.getByText(/^Missed \w{3} \d+ \w{3}$/)).toBeVisible();
     const [face, box] = [(await card.getByRole('link', { name: /Abdullah/ }).locator('span').first().boundingBox())!, (await card.boundingBox())!];
     expect(face.x - box.x, 'their ring stays on the left').toBeLessThan(24);

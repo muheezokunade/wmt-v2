@@ -323,10 +323,35 @@ AGREED.push(
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
   },
-  { // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): /welcome/whatsapp is a new page after the manifesto, for newcomers. On main that
-    // address showed Welcome's first step.
-    pr: 907, states: [], admin: [],
-    pages: ['member-welcome-whatsapp'], // check.mjs
+  { // NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec; waits for Muheez's yes): a missed day's voice note is sent in the WMT WhatsApp
+    // group, so "Record" reads "Send" (the owed note on Today and in Notifications), and the "Watch how" film, which shows a note
+    // recorded in the app, is gone from the missed card (Today is shorter by its row). Nothing else on either page.
+    pr: 881, states: [], admin: [],
+    pages: ['member-today', 'member-notifications'], // check.mjs
+  },
+);
+AGREED.push(
+  { // c4-saturday-2 (#897, Saturday 26 Dec, rebuilt from #894): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
+    // With #911 and #912 joined in (Reviewer, #830 13:02): Today with long text is shorter at 390 (M-13) and has "Now" (P-11).
+    // #912's Who signed up isn't in any picture or state.
+    pr: 897, states: ['long text: Today'], admin: [],
+    pages: [
+      // Today: #869 NEWCOMERS (the practice day's words), #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film), and
+      // #911 TODAY-TEN's ten fixes.
+      'member-today',
+      // Notifications: #881, the owed note's "Record" reads "Send".
+      'member-notifications',
+      // Welcome 4: #869, "Nothing starts until you finish." under "Save and finish later", and "count from your first day".
+      'member-welcome-4',
+    ], // check.mjs
+  },
+);
+AGREED.push(
+  { // c4-today-ten (#911, 26 Dec): ten Today fixes inside the restored page (B-02, M-13, M-14, M-15, N-26, N-27, N-36, P-08,
+    // P-09, P-11; Reviewer, #830 09:30).
+    // Unseen states: Today with long text is 123px shorter at 390 (M-13's gaps) and has "Now" by the dot (P-11) at 820 and 1440.
+    pr: 911, states: ['long text: Today'], admin: [],
+    pages: ['member-today'], // check.mjs (Reviewer, 11:52: Notifications and Welcome 4 match its base)
   },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */

@@ -1,3 +1,4 @@
+import { appRelease } from './release';
 import { useQuery } from '@tanstack/react-query';
 import { loadPeople } from './people';
 import { supabase } from './supabase';
@@ -36,15 +37,15 @@ export function lastScreen(): string | null {
   }
 }
 
-/** The build's commit (VITE_RELEASE, as Sentry uses), shortened; "local" in development. */
-export const appVersion = ((import.meta.env.VITE_RELEASE as string | undefined) ?? 'local').slice(0, 12);
+/** The build's commit (index.html's wmt-release, as Sentry uses), shortened; "local" in development. */
+export const appVersion = () => (appRelease() ?? 'local').slice(0, 12);
 
 export async function reportProblem(spaceId: string, message: string, screen: string | null) {
   const { error } = await supabase().rpc('report_problem', {
     p_space: spaceId,
     p_message: message,
     p_screen: screen,
-    p_version: appVersion,
+    p_version: appVersion(),
   });
   if (error) throw new Error(error.message);
 }

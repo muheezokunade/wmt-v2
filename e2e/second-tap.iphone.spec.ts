@@ -67,6 +67,8 @@ test('thirteen actions ticked one after another, fast: every tap counts', async 
   await page.getByRole('button', { name: /^\d+ done/ }).click(); // TODAY-DONE: done actions are in the done row
   await expect(done).toHaveCount(2);
   for (let i = 0; i < 2; i += 1) {
+    // TODAY-TEN (M-13): scrolled into view, the done row lands where "N done" or "Yes, uncheck it" was just tapped (2px away).
+    await page.waitForTimeout(PERSON);
     await done.first().click();
     await page.waitForTimeout(PERSON); // TODAY-BACK: a row can sit just where the sheet's button comes up (lib/secondTap.ts)
     await page.getByRole('button', { name: 'Yes, uncheck it' }).click();
@@ -98,7 +100,7 @@ test('the voice recorder: Record, then Stop on the same spot', async ({ page }) 
     };
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: quiet } });
   });
-  await page.goto('/dev/looks/missed/note');
+  await page.goto('/dev/looks/missed/note?nowhatsapp'); // NOTES-ON-WHATSAPP: where the recorder still shows
   await tap(page, page.getByRole('button', { name: 'Start recording' }));
   const stop = page.getByRole('button', { name: 'Stop recording' });
   await expect(stop).toBeVisible();

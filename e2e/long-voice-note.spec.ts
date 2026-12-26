@@ -11,7 +11,8 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'No stand-in micropho
 test.beforeEach(() => { test.skip(test.info().project.name !== '390', 'the same at every width'); });
 
 type Held = Window & { held: { sound?: AudioContext; mic?: MediaStream; note?: Blob; asked: number } };
-async function open(page: Page, at = '/dev/looks/missed/note') {
+// NOTES-ON-WHATSAPP: the recorder shows where a Space doesn't take WhatsApp notes (?nowhatsapp).
+async function open(page: Page, at = '/dev/looks/missed/note?nowhatsapp') {
   await page.addInitScript(() => {
     const held: Held['held'] = { asked: 0 };
     (window as unknown as Held).held = held;

@@ -87,6 +87,8 @@ export type AdminCounts = {
   noFamily?: number | null;
   /** Members with no buddy an admin can pair now. Those on a full pause, or with nobody left to pair with, are counted apart. */
   noBuddy?: number | null; noBuddyPaused?: number; noBuddyAlone?: number;
+  /** NEWCOMERS (890000): signed up and haven't finished setting up (the rules not accepted). Undefined before it. */
+  notSetUp?: number | null;
 };
 export const adminCountsKey = (spaceId: string) => ['admin-counts', spaceId] as const;
 
@@ -110,6 +112,7 @@ export function useAdminCounts(spaceId: string, enabled: boolean, shopOpen: bool
           pauses: n('requests'), changes: n('requests') === null ? null : 0,
           problems: n('problems'), shop: shopOpen ? n('shop') : null,
           noFamily: n('no_family'), noBuddy: n('no_buddy'), noBuddyPaused: n('no_buddy_paused') ?? 0, noBuddyAlone: n('no_buddy_alone') ?? 0,
+          ...('not_set_up' in (data as object) ? { notSetUp: n('not_set_up') } : {}),
         };
       } catch {
         return none; // no connection: not read
@@ -160,6 +163,8 @@ export function needsYou(counts: AdminCounts | undefined, who: AdminWho, noFamil
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),
     { to: '/admin/requests', label: 'Pauses and action changes', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },
     { to: '/admin/families', label: 'Members with no family', count: counts.noFamily !== undefined ? counts.noFamily : noFamily, whole: (counts.noFamily !== undefined ? counts.noFamily : noFamily) !== null },
+    // NEWCOMERS: they put the welcome off; nothing starts for them until they finish, and they aren't placed till then.
+    ...(counts.notSetUp !== undefined ? [{ to: '/admin/members?show=setup', label: 'Haven’t finished setting up', count: counts.notSetUp, whole: counts.notSetUp !== null }] : []),
     // ADMIN-WAITING: who can be paired now. Not there before the count has it (an older database).
     ...(counts.noBuddy !== undefined ? [{ to: '/admin/members?show=unpaired', label: 'Members with no buddy', count: counts.noBuddy, whole: counts.noBuddy !== null,
       subline: apart(counts.noBuddyPaused ?? 0, counts.noBuddyAlone ?? 0) }] : []),

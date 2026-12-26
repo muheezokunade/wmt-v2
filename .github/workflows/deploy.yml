@@ -90,7 +90,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ "$(node scripts/ci/release-window.mjs "$EVENT" "$(TZ=Africa/Lagos date +%H)" "${TITLE%%$'\n'*}")" = "hold" ]; then
+          # ONE-RELEASE (Reviewer, #830 25 Dec 23:15): what changed since the commit production serves. If none of it is
+          # something the app or Workers are built from (scripts, docs, tests), nothing is released, by a push or the
+          # nightly. If production's commit can't be read or fetched, the list stays empty and the old rules apply.
+          : > "$RUNNER_TEMP/changed-files"
+          live=$(node scripts/release-gate.mjs current-commit 2>/dev/null || true)
+          if [ -n "$live" ] && [ "$live" != "$GITHUB_SHA" ] && git fetch -q --no-tags --depth=1 origin "$live" 2>/dev/null; then
+            git diff --name-only "$live" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-files" 2>/dev/null || : > "$RUNNER_TEMP/changed-files"
+          fi
+          window=$(CHANGED_FILES="$RUNNER_TEMP/changed-files" node scripts/ci/release-window.mjs "$EVENT" "$(TZ=Africa/Lagos date +%H)" "${TITLE%%$'\n'*}")
+          if [ "$window" = "nothing" ]; then
+            echo "::notice::Nothing the app or Workers are built from changed since production's ${live:0:12}; nothing to release."
+            echo "HOLD=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "$window" = "hold" ]; then
             echo "::notice::Held for tonight's 23:10 Lagos release (member-facing changes go out after the 11pm lock). Put URGENT in the PR title to release at once."
             echo "HOLD=true" >> "$GITHUB_ENV"
             exit 0

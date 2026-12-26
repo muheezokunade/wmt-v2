@@ -26,6 +26,15 @@ export default defineConfig({
         handler: (html) => html.replace('__WMT_LOOKS_ON__', String(looksEnabled)),
       },
     },
+    // ONE-RELEASE (Reviewer, #830 25 Dec 23:15): the commit goes into index.html, never into the JavaScript, so the same
+    // source built from a new commit keeps every file's name (and phones keep what they have). src/lib/release.ts reads it.
+    {
+      name: 'wmt-release-meta',
+      transformIndexHtml() {
+        const release = (process.env.VITE_RELEASE ?? '').replace(/[^0-9a-zA-Z._-]/g, '');
+        return release ? [{ tag: 'meta', attrs: { name: 'wmt-release', content: release }, injectTo: 'head' as const }] : [];
+      },
+    },
     // Cloudflare previews also send X-Robots-Tag. Keep the HTML itself explicitly
     // non-indexable for staging builds, never for the production build.
     {
