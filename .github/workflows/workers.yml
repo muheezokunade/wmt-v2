@@ -49,9 +49,9 @@ on:
         required: false
         default: ""
       only:
-        description: "Every Worker here, or only the coach"
+        description: "Every Worker here, only the coach, or the coach's made-up conversations (staging key, nothing deployed)"
         type: choice
-        options: [all, coach]
+        options: [all, coach, coach-conversations]
         default: all
 
 permissions:
@@ -64,7 +64,7 @@ env:
 jobs:
   deploy:
     name: Deploy files Worker (${{ matrix.target }})
-    if: inputs.only != 'coach'
+    if: ${{ !startsWith(inputs.only, 'coach') }}
     strategy:
       max-parallel: 1
       matrix:
@@ -195,7 +195,7 @@ jobs:
   # present, a secret key, and a test key anywhere but production (live keys come at B-15).
   paystack:
     name: Paystack key and payments Worker (${{ matrix.target }})
-    if: inputs.only != 'coach'
+    if: ${{ !startsWith(inputs.only, 'coach') }}
     strategy:
       max-parallel: 1
       matrix:
@@ -286,7 +286,7 @@ jobs:
   # only when the repository variable NOTIFY_SEND is "true" and the VAPID keys are set.
   notify:
     name: Notification sender (staging)
-    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && inputs.only != 'coach')
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && !startsWith(inputs.only, 'coach'))
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -345,7 +345,7 @@ jobs:
     # F-02 step 2 drill (#478): a fake push service on staging, so the drill's 1,000 synthetic reminders
     # reach no real phone (workers/push-sink). Staging only: it has no production environment.
     name: Fake push service for the drill (staging)
-    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && inputs.only != 'coach')
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && !startsWith(inputs.only, 'coach'))
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -383,6 +383,7 @@ jobs:
   # GitHub Environment and goes to this Worker alone. Without a key, staging answers from a script and production isn't deployed.
   coach:
     name: The coach (${{ matrix.target }})
+    if: inputs.only != 'coach-conversations'
     strategy:
       max-parallel: 1
       matrix:
@@ -455,3 +456,36 @@ jobs:
             sleep 5
           done
           echo "::error::${url}/v1/health isn't ready (last: ${health:-none}). It needs its database update, its keys and the person to contact."; exit 1
+
+  # COACH: the made-up conversations (workers/coach/evals), by hand only. Everyone in them is invented. It talks to the model with
+  # staging's key and touches no database. The log shows totals; what was said is in the artifact, for a person to read.
+  coach-conversations:
+    name: The coach's made-up conversations
+    if: github.event_name == 'workflow_dispatch' && inputs.only == 'coach-conversations' && inputs.target == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    concurrency:
+      group: coach-conversations
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Two models, the same conversations, at most $5 in all
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::ANTHROPIC_API_KEY isn't saved in the staging environment yet."; exit 1; fi
+          npx --yes tsx@4.23.16 workers/coach/evals/run.ts claude-haiku-5-5 coach-conversations 1 medium
+          npx --yes tsx@4.23.16 workers/coach/evals/run.ts claude-sonnet-5-6 coach-conversations 4 low
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coach-conversations
+          path: coach-conversations
+          if-no-files-found: ignore
+          retention-days: 14

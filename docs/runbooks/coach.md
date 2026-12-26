@@ -21,6 +21,9 @@ update public.platform_flags set enabled = true where key = 'coach';
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
 
+## Try the made-up conversations
+Run **Workers**, target `staging`, only `coach-conversations`. It runs both models on `workers/coach/evals/cases.ts` with staging's key, stops at $5, and keeps what was said as an artifact for 14 days. Do it after any change to the prompt, the checks or the model.
+
 ## Look at it, without reading anyone's words
 No screen or function shows a chat. These are counts only.
 ```sql
