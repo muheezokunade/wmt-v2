@@ -80,7 +80,7 @@ select is(pg_temp.tick(6, '2027-03-20'), 'ticked', 'MT-05: with free access to t
 select pg_temp.joins(7);
 select is(pg_temp.sub(7), 'past_due', 'MT-05: someone who joins now owes the price at once');
 select is(pg_temp.tick(7, '2027-03-20'), 'ticking_blocked', 'MT-05: and can''t tick until it''s paid');
-select is(pg_temp.told(7), 'Pay to get started', 'MT-05: they''re told');
+select is(pg_temp.told(7), 'Welcome to Mt05n Circle', 'MT-05: they''re told');
 create temp table pay7 as select public.begin_membership_payment(pg_temp.sp(), pg_temp.u(7), 'mt05n-7@example.test') as j;
 select is(public.apply_payment_success((select j ->> 'reference' from pay7), jsonb_build_object('status', 'success', 'amount', 300000, 'currency', 'NGN', 'paid_at', '2027-03-20T11:05:00Z', 'channel', 'card')), 'applied', 'MT-05: paid');
 select is(pg_temp.tick(7, '2027-03-20'), 'ticked', 'MT-05: and they tick');
@@ -91,7 +91,7 @@ select is(pg_temp.sub(3), 'trialing notice', 'MT-05: an admin who steps down get
 -- The end of it, for e4, who hasn't chosen.
 select pg_temp.at('2027-03-29 11:00+00');
 select lives_ok($$ select pg_temp.jobs(), pg_temp.jobs() $$, 'MT-05: 3 days before the end');
-select is(pg_temp.told(4), 'Mt05n Circle is free for you until Wednesday 31 March | Mt05n Circle is getting a price', 'MT-05: one reminder, however often the job runs');
+select is(pg_temp.told(4), 'Mt05n Circle has an administrative fee from Wednesday 31 March | Mt05n Circle is getting a price', 'MT-05: one reminder, however often the job runs');
 select pg_temp.at('2027-03-31 21:30+00');
 select pg_temp.jobs();
 select is(pg_temp.tick(4, '2027-03-31'), 'ticked', 'MT-05: she ticks to the last evening');

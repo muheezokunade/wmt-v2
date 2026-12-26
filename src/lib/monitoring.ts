@@ -8,7 +8,8 @@
  * route stays small. Off when the build has no VITE_SENTRY_DSN (local development, tests).
  */
 
-import { isChunkError, isChunkErrorMessage } from './newVersion';
+import { appRelease } from './release';
+import { isBrokenCopy, isBrokenCopyMessage, isChunkError, isChunkErrorMessage } from './newVersion';
 
 type SentryModule = typeof import('./monitoringSdk');
 
@@ -28,8 +29,11 @@ export function isChunkErrorReport(
   event: { exception?: { values?: { value?: string }[] } },
   hint?: { originalException?: unknown },
 ): boolean {
+  // SAFARI-IMPORT: a broken copy is still reported: its cause isn't known yet.
+  const values = event.exception?.values ?? [];
+  if (isBrokenCopy(hint?.originalException) || values.some((exception) => isBrokenCopyMessage(exception.value))) return false;
   if (isChunkError(hint?.originalException)) return true;
-  return (event.exception?.values ?? []).some((exception) => isChunkErrorMessage(exception.value));
+  return values.some((exception) => isChunkErrorMessage(exception.value));
 }
 
 type ReportEvent = { exception?: { values?: { type?: string; value?: string; stacktrace?: { frames?: { filename?: string }[] } }[] } };
@@ -136,7 +140,7 @@ export function startMonitoring(): void {
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? 'development',
-      release: import.meta.env.VITE_RELEASE,
+      release: appRelease(),   // ONE-RELEASE: from index.html, not the bundle
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       tracesSampleRate: 0,
       sampleRate: appSampleRate(),

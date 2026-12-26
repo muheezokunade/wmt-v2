@@ -45,11 +45,11 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
 
   await expect(page).toHaveURL(/\/welcome\/6$/, { timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 3 of 3' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Your family will see your day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // MAN-01: the family, then the manifesto, the last step of joining. Its button finishes joining and stays on screen.
-  await page.getByRole('button', { name: 'I agree, my family can see my day' }).click();
+  await page.getByRole('button', { name: 'I agree, my family and buddy can see my day' }).click();
   await expect(page.getByRole('heading', { name: 'One final connection.' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/welcome\/manifesto$/, { timeout: 30_000 });

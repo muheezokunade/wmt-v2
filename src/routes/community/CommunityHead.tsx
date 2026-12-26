@@ -15,11 +15,13 @@ const COMMUNITY_TABS = [
 export type CommunityTab = (typeof COMMUNITY_TABS)[number]['id'];
 
 /** The top of every Community tab: the title, Saved posts, the bell, the avatar and the four tabs. */
-export function CommunityHead({ tab, onTab, unread, initials, children }: {
+export function CommunityHead({ tab, onTab, unread, initials, solo = false, children }: {
   tab: CommunityTab;
   onTab: (tab: CommunityTab) => void;
   unread: number;
   initials?: string;
+  /** SOLO: a solo member has a buddy, not a family. The caller asks (useMyBuddy): the sample pages have no group to ask in. */
+  solo?: boolean;
   children: ReactNode;
 }) {
   const group = useGroupWord();
@@ -27,7 +29,7 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
     <TabletColumn laptop>
       <TabHeader
         title="Community"
-        subline={`Your family and all of ${group}`}
+        subline={`${solo ? 'Your buddy' : 'Your family'} and all of ${group}`}
         unread={unread}
         initials={initials}
         link={{ label: 'Saved posts', to: '/community/saved', icon: <SaveIcon /> }}

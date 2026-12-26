@@ -127,8 +127,8 @@ describe('what a missed day still asks for (B-02)', () => {
   it('says what is owed and by when, with the way to do it and "I slept off"', async () => {
     open('/notifications', [owed]);
     const todo = await screen.findByRole('region', { name: 'To do' });
-    expect(todo.textContent).toMatch(/You missed yesterday\. Record your voice note by \d{1,2}:\d{2}(am|pm)/);
-    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/m1');
+    expect(todo.textContent).toMatch(/You missed yesterday\. Send your voice note by \d{1,2}:\d{2}(am|pm)/);
+    expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/m1');
     expect(screen.getByRole('button', { name: 'I slept off' })).toBeTruthy();
     expect(screen.queryByText(/Nothing yet/)).toBeNull();
   });

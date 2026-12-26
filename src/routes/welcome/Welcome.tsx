@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { laterFirstDay, practiseLine } from '../../lib/firstDay';
+import { useFirstCountedDay } from '../../lib/firstDayQuery';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
@@ -7,6 +9,7 @@ import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { useMyBuddy } from '../../lib/buddy';
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
@@ -46,6 +49,8 @@ let readingRulesFor: string | null = null;
 
 function Frame({ step, children, onBack, onLater, finished = false }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void;
   /** WHATSAPP-LAST-STEP: joining is done, so there's nothing to save for later. */ finished?: boolean }) {
+  // NEWCOMERS: put off at the plan, nothing starts; said beside the button (Reviewer, #830 25 Dec).
+  const laterNote = step === 4 && !finished ? 'Nothing starts until you finish.' : null;
   const auth = useAuth();
   const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
   const path = welcomePath(onboarding.data);
@@ -56,7 +61,7 @@ function Frame({ step, children, onBack, onLater, finished = false }: { step: nu
   const navigate = useNavigate();
   return (
     <div className={s.page}>
-      <header className={s.head}>
+      <header className={laterNote ? `${s.head} ${s.withNote}` : s.head}>
         <button type="button" className={s.back} aria-label="Back" disabled={!onBack} onClick={onBack}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
@@ -78,6 +83,7 @@ function Frame({ step, children, onBack, onLater, finished = false }: { step: nu
         >
           Save and finish later
         </button>}
+        {laterNote && <p className={s.laterNote}>{laterNote}</p>}
       </header>
       <main className={s.main}>
         {/* SPACES-EXIT: they tapped a group's name and expected its Today, so say which group this is for. */}
@@ -153,6 +159,9 @@ export function Component() {
   const profile = useProfile(userId);
   const onboarding = useOnboarding(space.id, userId);
   const family = useMyFamily(space.id, userId);
+  // SOLO: "my buddy" from the one source, and whether she's solo (a buddy, no family): the words below are true for her.
+  const mine = useMyBuddy(space.id, userId);
+  const solo = Boolean(mine.data?.solo);
   const consent = useFamilyConsent(space.id, userId);
   const rules = useSpaceRules(space.id);
   // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
@@ -260,6 +269,9 @@ export function Component() {
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
   const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
+  // NEWCOMERS: a first counted day more than a day away (the season's first day): they practise until then.
+  const firstCounted = useFirstCountedDay(space.id, userId);
+  const practise = fromOldApp ? null : laterFirstDay(firstCounted.data, dayIn(new Date()));
   const prev = path[path.indexOf(step) - 1];
   const back = prev ? () => go(prev) : undefined;
   const after1 = path[1] ?? 2;
@@ -534,7 +546,7 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers start on your first day too. These are extra.</p>
+        <p className={s.note}>Your five prayers count from your first day too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
@@ -620,16 +632,17 @@ export function Component() {
     if (!r) return <Frame step={5} onBack={back}>{null}</Frame>;
     const lock = clockLabel(r.lockTime);
     const owed = [
-      r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
-      r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
+      // FEE-WORDS (Reviewer, 25 Dec 12:42): what they do, not what they owe, and where the money goes.
+      r.reflectionMinutes > 0 && <>record <b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
+      r.pledgeKobo > 0 && <>give <b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
     const list: Array<[string, ReactNode]> = [
       [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
       [`Under ${r.standard}%? That’s a missed day.`,
         owed.length
-          ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
+          ? <>You {owed[0]}{owed[1] && <>, and {owed[1]}</>}.{r.pledgeKobo > 0 && ' It goes to the charity, not to WMT.'} If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
-      ['Your family sees your day.',
+      [solo ? 'Your buddy sees your day.' : 'Your family and your buddy see your day.',
         <>They see your daily %, never your goals or actions. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
       ['Life happens.',
         <>{r.leave > 0 && `You get ${r.leave === 1 ? 'one leave day' : `${r.leave} leave days`} a month, booked ahead. `}{r.pardon && 'If you miss a day for a good reason, your buddy can ask for it to be forgiven. '}For a hard stretch, ask an admin for a pause.</>],
@@ -646,7 +659,7 @@ export function Component() {
             </div>
           ))}
         </div>
-        {!fromOldApp && <p className={s.note}>Your first day starts the day after you accept. Until then, nothing counts against you.</p>}
+        {!fromOldApp && <p className={s.note}>{practise ? practiseLine(practise) : 'Your first day starts the day after you accept. Until then, nothing counts against you.'}</p>}
         <label className={s.check}>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
@@ -688,7 +701,7 @@ export function Component() {
         <ManifestoText level={1} heroRef={skyEnd}>
           <div className={s.read}>
             {errorLine}
-            <p className={s.last}>Last step.{dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
+            <p className={s.last}>Last step.{practise ? ` Your first day is ${practise}.` : dayOneTomorrow && ' Your first day starts tomorrow at Fajr.'}</p>
             <Button
               block
               disabled={busy}
@@ -742,9 +755,9 @@ export function Component() {
   if (!consented) {
     return (
       <Frame step={6} onBack={back}>
-        <h1 className={s.title}>Your family will see your day.</h1>
+        <h1 className={s.title}>{solo ? 'Your buddy will see your day.' : 'Your family and your buddy will see your day.'}</h1>
         <ul className={s.share}>
-          <ShareRow icon="sees" title="Your family sees:">your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
+          <ShareRow icon="sees" title={solo ? 'Your buddy sees:' : 'Your family and buddy see:'}>your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
           <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
         </ul>
@@ -761,7 +774,7 @@ export function Component() {
             })
           }
         >
-          I agree, my family can see my day
+          {solo ? 'I agree, my buddy can see my day' : 'I agree, my family and buddy can see my day'}
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
@@ -771,12 +784,14 @@ export function Component() {
     );
   }
 
-  const buddy = family.data && userId ? buddyOf(family.data, userId) : undefined;
+  // Until my_buddy answers (or on a database before it), the family's own pair, as before.
+  const buddy = mine.data ? mine.data.buddy ?? undefined : family.data && userId ? buddyOf(family.data, userId) ?? undefined : undefined;
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
       {/* Nobody to meet yet: "What happens next" says when. */}
-      <p className={s.lead}>{family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
+      <p className={s.lead}>{solo ? (buddy ? 'Meet your buddy: the one who’ll notice when you go quiet.' : 'Soon you’ll meet your buddy: the one who’ll notice when you go quiet.')
+        : family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
       {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>
@@ -786,10 +801,11 @@ export function Component() {
       {/* QA-1f: what happens next, and the short video on Today. */}
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
-        {(!family.data || dayOneTomorrow) && (
+        {(!family.data || dayOneTomorrow || practise) && (
           <ul className={s.nextList}>
-            {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
-            {dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
+            {!family.data && <li><b>{practise ? 'Before your first day:' : 'Within 24 hours:'}</b> we match you with a family.</li>}
+            {practise ? <li><b>{practise}:</b> your first day. Until then, practise: nothing counts against you.</li>
+              : dayOneTomorrow && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />

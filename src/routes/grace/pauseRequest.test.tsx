@@ -135,7 +135,7 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     expect(pauses.feeMoveLine(sub({ status: 'past_due' }), 3)).toBe('');
     expect(pauses.feeMoveLine(sub({ status: 'cancelled' }), 3)).toBe('');
     expect(pauses.feeMoveLine(sub({ next_charge_at: null }), 3)).toBe('');
-    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free trial ends on Wed 17 Mar instead of Sat 20 Mar.');
+    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free days end on Wed 17 Mar instead of Sat 20 Mar.');
   });
 
   it('PAUSE-FOLLOWUPS-UI-2: once it has started it only shows', async () => {

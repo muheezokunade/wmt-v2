@@ -23,6 +23,12 @@ export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
 export type MissedReason = 'overdue' | 'must' | 'under';
+/** SOLO: the buddy as private.buddy_card gives it, the one source for "my buddy" (my_day and my_buddy). */
+export type BuddyRow = { user_id: string; first_name: string | null; family_name: string | null; same_family: boolean; pct: number | null;
+  must_left?: number | null;
+  /** my_day only: the buddy is in my family, so their day (pct, must_left) is in `family`, not here. */
+  day_in_family?: boolean };
+
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null;
   /** FAMILY-MUST: MUST actions still open, only when they're at 80% or more with one open (else null or absent). */
   must_left?: number | null };
@@ -45,6 +51,10 @@ export type MyDay = {
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
   family: { id: string; name: string; members: FamilyMember[] } | null;
+  /** SOLO: an admin set her as solo (a buddy, no family). Undefined before 920000. */
+  solo?: boolean;
+  /** SOLO: her current buddy, wherever they are (my_buddy's row); null when none. Undefined before 920000. */
+  buddy?: BuddyRow | null;
   has_goals: boolean;
   plan_month: string | null;
   /** GOALS-CARRY: last month's goals are already in it, as they were. Undefined before that migration. */
@@ -56,6 +66,8 @@ export type MyDay = {
   bonus?: DayTask[];
   /** RULES-FIRST: signed up but hasn't accepted the rules, so no day counts yet. */
   rules_first?: boolean;
+  /** NEWCOMERS: a sign-up's first counted day (never before the season's first day); null or absent for everyone else. */
+  first_day?: string | null;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */

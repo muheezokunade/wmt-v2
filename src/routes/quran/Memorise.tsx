@@ -9,6 +9,7 @@ import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { ayahName, mushafNumber, surahName } from '../../lib/surahNames';
 import { PageProblem } from './PageProblem';
+import { OFFLINE_PAGE, waitsOffline } from './offlinePage';
 import { PageTurn } from './PageTurn';
 import { LogRevision } from './Revision';
 import './Reader.module.css';
@@ -89,7 +90,7 @@ export function Memorise({ initialPage, range, backTo, after, load = readerConte
     <SubHeader title="Memorise" subline={(surahs[0] ? surahs[0] + ' · ' : '') + 'Page ' + page} backTo={backTo} />
     <div className={s.practice} data-preview={source === 'preview' || undefined}>
       <Tabs label="Reveal Qur’an text" tabs={options} value={mode} onChange={(next) => { setMode(next); hideAll(); }} />
-      {reading.isPending && <p role="status">Loading this page…</p>}
+      {reading.isPending && <p role="status">{waitsOffline(reading) ? OFFLINE_PAGE : 'Loading this page…'}</p>}
       {reading.isError && <PageProblem read={reading} logTo="/grow/quran" />}
       {verses?.length === 0 && <p role="status">This portion isn’t on this page.</p>}
       {all.length > 0 && <div className={s.progress}>

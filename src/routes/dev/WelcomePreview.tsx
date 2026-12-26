@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { myBuddyKey } from '../../lib/buddy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
@@ -31,9 +32,13 @@ export function WelcomePreview() {
     qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
     qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
     qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());
-    // ?ask: she hasn't agreed yet, so /dev/welcome/6 asks first (the "I agree, my family can see my day" button).
+    // NEWCOMERS: ?practise, a first counted day on 1 January (the season's first day); else none (their days count).
+    qc.setQueryData(['first-counted-day', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('practise') ? '2027-01-01' : null);
+    // ?ask: she hasn't agreed yet, so /dev/welcome/6 asks first (the "I agree, my family and buddy can see my day" button).
     qc.setQueryData(familyConsentKey(SPACE.id, USER.id), { perSpace: true, at: new URLSearchParams(window.location.search).has('ask') ? null : '2026-12-17T09:05:00Z' });
-    qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : {
+    // SOLO: ?solo, she's solo, with Sumayyah as her buddy: Welcome 5 and 6 say her buddy sees her day, not a family.
+    if (new URLSearchParams(window.location.search).has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
+    qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') || new URLSearchParams(window.location.search).has('solo') ? null : {
       id: 'fam-1', name: 'Ihsan',
       members: [{ userId: 'me', firstName: 'Maryam', gender: 'sister' }, ...NAMES.map((n, i) => ({ userId: `s${i}`, firstName: n, gender: 'sister' }))],
       pairs: [{ id: 'p1', a: 'me', b: 's0', kind: 'buddy' }],

@@ -9,7 +9,8 @@ import { communitySession, useCommunityWrite, useFeed } from '../../lib/communit
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { buddyOf, useMyFamily } from '../../lib/families';
-import { owedNote } from '../../lib/buddy';
+import { buddyAction, owedNote, useMyBuddy } from '../../lib/buddy';
+import { BuddyRow } from '../community/BuddyRow';
 import { useMyMissItems } from '../../lib/missed';
 import { useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
@@ -38,8 +39,9 @@ export function Component() {
   const asked = params.get('tab') ?? '';
   const tab = (TABS.includes(asked) ? asked : 'feed') as CommunityTab;
   const show = (id: string) => setParams({ tab: id }, { replace: true });
+  const solo = Boolean(useMyBuddy(space, user).data?.solo);
   return (
-    <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials}>
+    <CommunityHead tab={tab} onTab={(id) => show(id === 'feed' ? 'all' : id)} unread={unread} initials={myInitials} solo={solo}>
       {tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />
@@ -59,8 +61,13 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const myInitials = useMyInitials();
   const family = useMyFamily(space, user);
   const live = useFamilySpace(space, user);
-  const owed = useMyMissItems(space, user, Boolean(family.data));
-  const missed = family.data && user ? owedNote(owed.data ?? [], buddyOf(family.data, user)?.userId)?.member_id : null;
+  // SOLO: "my buddy" from the one source, so a buddy in another family, or a solo pair, owes and is owed here too.
+  const mine = useMyBuddy(space, user);
+  const buddy = mine.data?.buddy ?? null;
+  // Until my_buddy answers (or on a database before it), the family's own pair, as before.
+  const buddyId = mine.data ? buddy?.userId ?? null : family.data && user ? buddyOf(family.data, user)?.userId ?? null : null;
+  const owed = useMyMissItems(space, user, Boolean(family.data || buddy));
+  const missed = owedNote(owed.data ?? [], buddyId)?.member_id ?? null;
   // No answer about the day isn't "no ticks yet": say it couldn't be loaded.
   const familyFailed = notLoaded(family) || Boolean(family.data && !live.data && !live.isLoading);
   const navigate = useNavigate();
@@ -72,8 +79,12 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   return (
     <FeedColumns
       family={familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
-        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} />
-        : <div className={s.noFamily} />}
+        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} buddyId={buddyId} />
+        : mine.data?.solo
+          // SOLO: no family, so the buddy card stands where the family would, with any voice note owed.
+          ? <BuddyRow buddy={buddy} standard={standard ?? 80}
+              action={buddy ? buddyAction(buddy, owed.data ?? [], null, Intl.DateTimeFormat().resolvedOptions().timeZone) : null} />
+          : <div className={s.noFamily} />}
       pinned={news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}
       feed={(pinned) => <FeedView
         kind={wall}

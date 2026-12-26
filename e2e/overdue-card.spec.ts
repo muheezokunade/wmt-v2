@@ -31,8 +31,8 @@ for (const look of LOOKS) {
 
     const alert = page.getByRole('region', { name: 'Ticking is paused' });
     await expect(alert).toContainText(/^Your voice note for \w{3} \d{1,2} \w{3}, due \d{1,2}:\d{2}(am|pm) \w{3} \d{1,2} \w{3}\. Ticking is paused until it's done\./);
-    await expect(alert.getByRole('link')).toHaveText(['Record voice note', 'See what happened']);
-    await expect(alert.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
+    await expect(alert.getByRole('link')).toHaveText(['Send voice note', 'See what happened']);
+    await expect(alert.getByRole('link', { name: 'Send voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
     await expect(page.getByText(/^\d+ of \d+ done · paused until your overdue item is done$/)).toBeVisible(); // TODAY-BACK: the list's heading
     // The card fits the 390 screen: nothing sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
