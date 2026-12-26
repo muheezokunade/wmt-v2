@@ -62,7 +62,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
     name,
     worst: (chat) => Math.ceil(TRIES * ((bytes([SYSTEM, SHAPE, messagesFor(chat)]) + 1000) * price.written + MOST_OUTPUT * price.output)),
     async answer(chat, deadline) {
-      const heard = [...chat.before.map((t) => t.said), chat.said, ...chat.goals].join('\n');
+      const heard = [...chat.before.map((t) => t.said), chat.said, ...chat.goals, ...(chat.past ?? [])].join('\n');
       const usage: Usage = { input: 0, output: 0, cached: 0 };
       let cost = 0;
       let note = '';
@@ -108,7 +108,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = check(raw, heard);
+        const checked = check(raw, heard, Boolean(chat.past?.length));
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);
