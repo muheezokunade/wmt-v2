@@ -89,6 +89,7 @@ const memberRoutes = testAuth ? [
   ['member-grace', '/you/grace'], ['member-pause', '/you/grace/pause'], ['member-comeback', '/you/grace/comeback'],
   ['member-certificates', '/you/certificates'], ['member-delete', '/you/delete'],
   ...Array.from({ length: 6 }, (_, i) => [`member-welcome-${i + 1}`, `/welcome/${i + 1}`]),
+  ['member-welcome-whatsapp', '/welcome/whatsapp'], // WHATSAPP-LAST-STEP: after the manifesto, newcomers only
 ] : [];
 const onlyWidths = process.env.LOOKS_WIDTHS?.split(',').map(Number);
 const sizes = [[390, 844], [820, 1180], [1440, 900]].filter(([w]) => !onlyWidths || onlyWidths.includes(w));
