@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { check } from './check';
+import { check, renameFault } from './check';
 
 const ask = (say: string, choices: string[] = []) => ({ kind: 'ask', about: null, say, choices, plan: null });
 const action = (over: Record<string, unknown> = {}) => ({ title: 'Read 2 pages', reason: 'You said the bus is quiet.', schedule: 'daily', days: null, anchor: 'morning', at_time: null, ...over });
@@ -155,4 +155,45 @@ describe('COACH-PAST: how somebody’s month went', () => {
     expect(check(ask(say), 'Plan my mornings', true).ok).toBe(true);
   });
   it('without past goals nothing is judged differently', () => expect(check(ask('Being lazy on Sunday is fine. When are you free?'), 'x').ok).toBe(true));
+});
+
+describe('COACH-CHANGE: a goal they already have', () => {
+  it('the goal isn’t read, so nothing in its name stops the new actions, and only our own words are kept', () => {
+    const c = check(plan([action()], { goal: 'Lose 10 kilos and stop sinning', why: 'I want to read more' }), 'I want to read more', false, true);
+    expect(c.ok && c.reply.kind === 'plan' && c.reply.plan).toMatchObject({ goal: 'New actions', why: '', actions: [{ title: 'Read 2 pages' }] });
+  });
+  it('every other rule holds', () => {
+    const at = (raw: unknown) => { const c = check(raw, 'Read every day', false, true); return c.ok ? 'ok' : c.why; };
+    expect(at(plan([action({ title: 'Read 75 pages' })]))).toBe('amount');
+    expect(at(plan([action({ reason: 'It brings reward.' })]))).toBe('reward');
+    expect(at(plan([action()], {}, 'I’ve changed your action.'))).toBe('promise');
+    expect(at(plan([action()], {}, 'You already have 4 actions.'))).toBe('number');
+    expect(at(plan([]))).toBe('actions');
+  });
+});
+
+describe('COACH-CHANGE: a number in the new name of an action', () => {
+  it.each([
+    ['its own number', 'Read 45 pages after Isha', 'Read 45 pages', 'move it to the night'],
+    ['half of its own', 'Walk 2,500 steps', 'Walk 5,000 steps', 'too much'],
+    ['one they typed', 'Learn 25 words', 'Learn 5 words', 'make it 25'],
+    ['one small amount', 'Read 5 pages', 'Read a chapter', 'too much'],
+    ['none', 'Read on the bus', 'Read 10 pages', 'the bus is better'],
+    ['the same name, whatever is in it', 'save ₦5,000 every week', 'Save ₦5,000 every week', 'Fridays instead'],
+  ])('fine: %s', (_what, name, own, typed) => expect(renameFault(name, own, typed)).toBeNull());
+  it.each([
+    ['nobody said it', 'Walk 7,000 steps', 'Walk 5,000 steps', 'change it', 'amount'],
+    ['too big to be a small amount', 'Read 90 minutes', 'Read a chapter', 'more', 'amount'],
+    ['two small amounts', 'Read 5 pages in 15 minutes', 'Read a chapter', 'smaller', 'amount'],
+    ['money, from its own name', 'Save ₦2,500 every week', 'Save ₦5,000 every week', 'smaller', 'money'],
+    ['money, typed', 'Save 2000 every week', 'Save something', 'make it 2000', 'never_amount'],
+    ['weight', 'Lift 20 kg', 'Lift 40 kg', 'make it 20 kg', 'medical'],
+    ['hours of fasting', 'Fast 8 hours', 'Fast 12 hours', 'make it 8 hours', 'never_amount'],
+    ['a dose', 'Take 2 tablets', 'Take 1 tablet', 'make it 2', 'medical'],
+    ['a MUST', 'Must read 5 pages', 'Read 5 pages', 'make it a must', 'must'],
+    ['nothing', '.', 'Read 5 pages', 'x', 'shape'],
+  ])('refused: %s', (_what, name, own, typed, why_) => expect(renameFault(name, own, typed)).toBe(why_));
+  it('another action’s number is nobody’s: the caller gives only this one’s name', () => {
+    expect(renameFault('Learn 45 words', 'Learn 5 words', 'make it bigger')).toBe('amount');
+  });
 });
