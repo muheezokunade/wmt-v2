@@ -323,6 +323,11 @@ AGREED.push(
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
   },
+  { // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): /welcome/whatsapp is a new page after the manifesto, for newcomers. On main that
+    // address showed Welcome's first step.
+    pr: 907, states: [], admin: [],
+    pages: ['member-welcome-whatsapp'], // check.mjs
+  },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
