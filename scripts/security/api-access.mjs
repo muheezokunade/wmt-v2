@@ -303,6 +303,9 @@ begin
               'WMT-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 4))
               || '-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 2)));`)}
   ${one('quran_focus_notes', `insert into public.quran_focus_notes (space_id, user_id, ayah, body) values (b, m, '1:1', 'F20 note');`)}
+  ${one('coach_sessions', `insert into public.coach_sessions (space_id, user_id, month) values (b, m, date_trunc('month', today)::date);`)}
+  ${one('coach_turns', `insert into public.coach_turns (id, session_id, space_id, user_id, said)
+      select gen_random_uuid(), c.id, b, m, 'F20 words' from public.coach_sessions c where c.space_id = b limit 1;`)}
   ${one('quran_hifdh_logs', `insert into public.quran_hifdh_logs (id, space_id, user_id, day, portion, units, unit, firmness)
       values (gen_random_uuid(), b, m, today, 'Al-Fatiha', 7, 'ayahs', 3);`)}
   ${one('quran_revision_ayahs', `insert into public.quran_revision_ayahs (space_id, user_id, ayah_key, page) values (b, m, '1:2', 1);`)}

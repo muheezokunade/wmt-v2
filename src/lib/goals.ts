@@ -262,7 +262,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
 
 // Labels ----------------------------------------------------------------------------------
 
-function clock(time: string): string {
+export function clock(time: string): string {
   const [h = 0, m = 0] = time.split(':').map(Number);
   const suffix = h >= 12 ? 'pm' : 'am';
   const hour = h % 12 === 0 ? 12 : h % 12;

@@ -138,6 +138,13 @@ insert into public.month_reviews (space_id, user_id, month, worked) values
 insert into public.weekly_reviews (space_id, user_id, week, reflection) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2026-11-02', 'Fixture week'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2026-11-02', 'Fixture week');
+-- COACH: a chat each (private, like the month review).
+insert into public.coach_sessions (id, space_id, user_id, month) values
+  ('0000000a-0000-0000-0000-00000000c0ac', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', date_trunc('month', current_date)::date),
+  ('0000000b-0000-0000-0000-00000000c0ac', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', date_trunc('month', current_date)::date);
+insert into public.coach_turns (id, session_id, space_id, user_id, said) values
+  ('0000000a-0000-0000-0001-00000000c0ac', '0000000a-0000-0000-0000-00000000c0ac', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture words'),
+  ('0000000b-0000-0000-0001-00000000c0ac', '0000000b-0000-0000-0000-00000000c0ac', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Fixture words');
 -- G-06: a certificate each (codes made up for the test).
 insert into public.certificates (space_id, user_id, kind, subject, title, code) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),

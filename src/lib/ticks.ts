@@ -97,6 +97,8 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
 
 /** Whether this member has any tick, of any day, that the server doesn't have yet. */
 export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
+/** The same, without the ones held because something is overdue: those wait for that, not for the connection. */
+export const waitingToSend = (userId: string): boolean => read().some((t) => t.userId === userId && !isHeld(t));
 
 /** The actions with a tap for this day that is only in memory: not on the phone, and not yet taken by the server. */
 export function unsavedFor(userId: string, day: string): Set<string> {
@@ -142,6 +144,20 @@ const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allow
  */
 let sending: Promise<unknown> = Promise.resolve();
 
+/**
+ * TICK-LIMIT: how long one tick waits for an answer. Without a limit, a request that never answers (a phone moving between Wi-Fi
+ * and mobile data) held back every tick after it until the app was opened again. The tick stays queued and is sent again; if the
+ * first one did arrive, the server knows its mutation id and counts it once.
+ */
+export const TICK_LIMIT_MS = 15_000;
+
+function answered<T>(request: PromiseLike<T>): Promise<T> {
+  return new Promise<T>((give, fail) => {
+    const timer = setTimeout(() => fail(new Error('no_answer')), TICK_LIMIT_MS);
+    request.then((value) => { clearTimeout(timer); give(value); }, (error: unknown) => { clearTimeout(timer); fail(error); });
+  });
+}
+
 export function flushTicks(userId: string, now = Date.now(), onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const run = sending.then(() => send(userId, now, onSent));
   sending = run.catch(() => undefined);
@@ -163,13 +179,13 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
     } else {
       let error: { message: string } | null;
       try {
-        ({ error } = await supabase().rpc('set_task_done', {
+        ({ error } = await answered(supabase().rpc('set_task_done', {
           p_task: tick.taskId,
           p_day: tick.day,
           p_done: tick.done,
           p_mutation: tick.id,
           p_ticked_at: tick.tickedAt,
-        }));
+        })));
       } catch (err) {
         error = { message: err instanceof Error ? err.message : 'offline' };
       }
