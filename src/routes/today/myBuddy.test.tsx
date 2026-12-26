@@ -119,14 +119,28 @@ describe('MY-BUDDY: Today', () => {
 
 describe('MY-BUDDY: the rules', () => {
   it('MY-BUDDY-5: only the flagged buddy counts, and an overdue note comes before listening', () => {
-    expect(myBuddy(family(false))).toBeNull();
-    const buddy = myBuddy(family(true))!;
+    expect(myBuddy({ family: family(false) })).toBeNull();
+    const buddy = myBuddy({ family: family(true) })!;
     expect(buddy).toEqual({ userId: 'b1', firstName: 'Aisha', familyName: 'Falah family', pct: 75 });
     const late = { ...owed, due_at: '2027-03-10T08:00:00Z' };
     expect(buddyAction(buddy, [late], heard, 'Africa/Lagos', Date.parse('2027-03-10T09:00:00Z')))
       .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Send voice note', to: '/today/item/n1', missed: '2027-03-09' });
     // A note owed to someone else in the family isn't the buddy's.
     expect(buddyAction(buddy, [{ ...owed, member_id: 'm2' }], null, 'Africa/Lagos').label).toBe('Check in');
+  });
+
+  it('SOLO: my_day\'s own buddy wins, wherever they are; a buddy in another family has no family name here', () => {
+    const outside = { user_id: 'b2', first_name: 'Zainab', family_name: 'Nur', same_family: false, pct: 40, must_left: null };
+    expect(myBuddy({ family: family(true), buddy: outside })).toEqual({ userId: 'b2', firstName: 'Zainab', familyName: '', pct: 40, mustLeft: null });
+    expect(myBuddy({ family: null, buddy: { ...outside, same_family: true, family_name: 'Falah' } })?.familyName).toBe('Falah family');
+    // 920000 on, null means no buddy, even if an old family row still marks one.
+    expect(myBuddy({ family: family(true), buddy: null })).toBeNull();
+  });
+
+  it('SOLO: a buddy in my own family comes without their day from my_day, which is read from the family instead', () => {
+    const inFamily = { user_id: 'b1', first_name: 'Aisha', family_name: 'Falah', same_family: true, pct: null, must_left: null, day_in_family: true };
+    expect(myBuddy({ family: family(true), buddy: inFamily })).toEqual({ userId: 'b1', firstName: 'Aisha', familyName: 'Falah family', pct: 75, mustLeft: null });
+    expect(myBuddy({ family: null, buddy: inFamily })?.pct).toBeNull();
   });
 });
 
@@ -144,6 +158,9 @@ describe('MY-BUDDY: You', () => {
       members: [{ userId: TEST_USER.id, firstName: 'Amina', gender: 'sister' }, { userId: 'b1', firstName: 'Aisha', gender: 'sister' }],
       pairs,
     });
+    // SOLO: You takes the buddy from my_day (private.buddy_card), as Today does. A support pair is no buddy there.
+    const buddy = pairs.some((p) => p.kind === 'buddy') ? { user_id: 'b1', first_name: 'Aisha', family_name: 'Falah', same_family: true, pct: 75, must_left: null } : null;
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...day(family(true)), buddy });
     if (admin) {
       view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
         member('a', { buddy_id: 'b' }), member('c', {}), member('d', {}), member('e', { status: 'inactive' }), member('g', { family_id: null }),
