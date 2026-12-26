@@ -210,6 +210,7 @@ jobs:
           # Go-live (docs/runbooks/go-live.md): production Workers the main build may use, once the Go live
           # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+          COACH_PAST_OFF: ${{ vars.COACH_PAST_OFF }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -240,8 +241,9 @@ jobs:
             if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",notify,"* ]]; then echo "VITE_NOTIFY_URL=https://wmt-notify-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",coach,"* ]]; then echo "VITE_COACH_URL=https://wmt-coach-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
-            # COACH-PAST: how past goals went, and the lines on Privacy that say so.
-            if [[ "$live" == *",coach,"* && "$live" == *",coach-past,"* ]]; then echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"; fi
+            # COACH-PAST: how past goals went, and the lines on Privacy that say so, are in every build that has the coach.
+            # The repository variable COACH_PAST_OFF set to true takes them out of production. The database flag decides who sees it.
+            if [[ "$live" == *",coach,"* && "$COACH_PAST_OFF" != "true" ]]; then echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
