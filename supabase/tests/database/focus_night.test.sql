@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(37);
+select plan(38);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('focus-night:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -153,6 +153,19 @@ reset role;
 select ok(exists (select 1 from public.task_days d join public.tasks t on t.id = d.task_id join public.goals g on g.id = t.goal_id
                    where t.series_id = pg_temp.u('s9') and g.month = '2027-01-01' and d.day = '2027-01-01' and d.done),
   'FN-34: on 1 January the whole list read ticks January''s copy of the action');
+
+-- A refused tick never loses the member's reading (Reviewer, 26 Dec 19:43 7).
+create function pg_temp.refuse() returns trigger language plpgsql as $$ begin raise exception 'refused for the test'; end $$;
+create trigger refuse_ticks before insert or update on public.task_days for each row execute function pg_temp.refuse();
+select set_config('wmt.test_now', '2027-01-02T21:00:00Z', true);
+select pg_temp.act_as('e3');
+select public.mark_focus_reading(pg_temp.u('a0'), r.id, r.to_ayah) is not null
+  from public.quran_readings r where r.owner_id = pg_temp.u('e3') and r.kind = 'night' and r.ended_at is null order by r.position;
+reset role;
+select is((select count(*)::int from public.quran_reading_marks m join public.quran_readings r on r.id = m.reading_id
+            where r.owner_id = pg_temp.u('e3') and m.day = '2027-01-02' and m.read_at is not null), 3,
+  'FN-35: the tick was refused, and all three marks are still saved');
+drop trigger refuse_ticks on public.task_days;
 
 select * from finish();
 rollback;
