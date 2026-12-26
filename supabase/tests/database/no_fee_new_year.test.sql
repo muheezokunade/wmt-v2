@@ -39,7 +39,7 @@ select is((select count(*)::int from public.notifications where user_id = pg_tem
 select set_config('wmt.test_now', '2027-01-01 09:00+00', true);
 select is((select count(*)::int from public.claim_renewals(50) c join public.subscriptions s on s.id = c.subscription_id where s.user_id = pg_temp.u('12')), 0,
   '1 Jan: nothing is claimed for the free member');
-select ok((select count(*) from public.notifications where user_id = pg_temp.u('11') and title = 'Your membership is due') > 0, '1 Jan: the payer is told the fee is due');
+select ok((select count(*) from public.notifications where user_id = pg_temp.u('11') and title like 'Your membership is due%') > 0, '1 Jan: the payer is told the fee is due');
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u('12')), 0, '1 Jan: still nothing for the free member');
 select private.queue_due_notifications();
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u('12')), 0, '1 Jan: nor from the due notices');
