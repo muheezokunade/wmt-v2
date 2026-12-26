@@ -20,8 +20,8 @@
 ## 2. Give the sign-up Worker the secret key (staging first, then production)
 
 6. Still on the widget's page, find the **Secret key** and press **Copy**. Don't rotate it: Supabase's sign-in check uses the same key.
-7. In the left menu: **Workers & Pages** → **`wmt-registration-staging`** → **Settings** → **Variables and Secrets** → **Add**.
-8. **Type:** **Secret**. **Variable name:** `TURNSTILE_SECRET`, exactly. **Value:** paste. Then **Deploy**.
+7. In the left menu: **Workers & Pages** → **`wmt-registration-staging`** → **Settings** → **Variables and Secrets** → **Add variable**.
+8. **Key:** `TURNSTILE_SECRET`, exactly. **Value:** paste. Tick the **Secret** box. Then **Add 1 variable and deploy**. (Cloudflare's page on 26 Dec, as Claude 1 found it: the button is **Add variable**, the boxes are **Key** and **Value**, **Secret** is a tick box.)
 9. **You should see:** `TURNSTILE_SECRET` listed with its value hidden, next to `SUPABASE_SERVICE_KEY`. Leave everything else on that page as it is.
 10. Do steps 7 to 9 again for **`wmt-registration-production`**.
 11. On #27, say **"Turnstile steps done"**. Don't paste any value.
