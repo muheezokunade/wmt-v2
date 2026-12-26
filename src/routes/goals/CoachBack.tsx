@@ -50,7 +50,7 @@ export function StartBack({ goals, about, onAbout }: { goals: Goal[]; about: str
 const when = (step: Pick<CoachAction, 'anchor' | 'at_time'>) =>
   step.anchor === 'any_time' ? 'Tomorrow' : `Tomorrow · ${step.anchor === 'at_time' && step.at_time ? clock(step.at_time) : ANCHORS.find((a) => a.id === step.anchor)?.label ?? ''}`;
 
-/** The end: one step, and nothing saved. Both ways on are the app's own, and theirs to choose. */
+/** The end: one step, and nothing added to a goal. Both ways on are the app's own, and theirs to choose. */
 export function BackStep({ step, say, canTalk, onTalk, onAdd, onDone, report }: {
   step: CoachAction; /** What the coach says about a change they asked for. */ say?: string; canTalk: boolean; onTalk: () => void;
   /** Not there when no goal of theirs can take an action. */ onAdd?: () => void; onDone: () => void; report?: ReactNode;
@@ -73,7 +73,7 @@ export function BackStep({ step, say, canTalk, onTalk, onAdd, onDone, report }: 
       </div>
       <Button block onClick={onDone}>Okay, I’ll start there</Button>
       {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
-      <p className={s.note}>Nothing is saved, and there’s nothing extra to tick.</p>
+      <p className={s.note}>This isn’t added to your goals, so there’s nothing extra to tick.</p>
       <h3 className={s.label}>If it would help</h3>
       <div className={s.ways}>
         <Link to="/you/grace/comeback" className={s.row}><Row icon="goal" title="Put up to three actions first">Comeback mode, for three days. Everything else still counts as normal.</Row></Link>
