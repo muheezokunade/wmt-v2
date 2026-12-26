@@ -10,7 +10,8 @@ import c from './FocusChallengesPreview.module.css';
  * any code. Made-up people and progress, no sign-in, nothing saved; the look is focus-night's (the app's own colours and
  * sky, shades and no lines, 18px corners). Photos are placeholders (no living things). No ayah is shown, only names and
  * numbers; pages come from the Mushaf's own page numbers. No coins, no reward words, no streak that falls back.
- *   /dev/focus-challenges              Choose a challenge
+ *   /dev/focus-challenges              Choose a challenge: a photo card for each
+ *   /dev/focus-challenges/list         The same as a list, to compare
  *   /dev/focus-challenges/who          …then who it's with (one choice at a time)
  *   /dev/focus-challenges/alone        Day 4 of 7, today's part first
  *   /dev/focus-challenges/buddy        With a buddy who finished today, and "Say salaam"
@@ -23,6 +24,7 @@ import c from './FocusChallengesPreview.module.css';
 export default function FocusChallengesPreview() {
   const { screen } = useParams();
   if (screen === 'who') return <Choose who />;
+  if (screen === 'list') return <Choose list />;
   if (screen === 'alone') return <Running with="alone" />;
   if (screen === 'buddy') return <Running with="buddy" />;
   if (screen === 'buddy-quiet') return <Running with="buddy-quiet" />;
@@ -39,17 +41,39 @@ function pages(from: string, to: string) {
 }
 
 /** Each challenge: what it asks, in one line, and for how many days. Pages from the Mushaf, never typed. */
+/**
+ * Al-Baqarah cut into 7 days by the Mushaf's own pages: each day ends at the end of an ayah, on the page where its share
+ * of the pages runs out, so every day is within a page of the others. Nothing here is typed but the surah's length.
+ */
+function splitByPages(surah: number, ayat: number, days: number) {
+  const pageOf = (n: number) => pageForAyah(`${surah}:${n}`)?.page ?? 0;
+  const first = pageOf(1);
+  const total = pageOf(ayat) - first + 1;
+  const parts: Array<{ from: number; to: number; pages: number }> = [];
+  let from = 1;
+  for (let day = 1; day <= days; day++) {
+    const lastPage = first + Math.round((total * day) / days) - 1;
+    let to = from;
+    while (to < ayat && pageOf(to + 1) <= lastPage) to++;
+    if (day === days) to = ayat;
+    parts.push({ from, to, pages: pageOf(to) - pageOf(from) + 1 });
+    from = to + 1;
+  }
+  return parts;
+}
+const BAQARAH = splitByPages(2, 286, 7);
+const perDay = Math.round(BAQARAH.reduce((sum, part) => sum + part.pages, 0) / BAQARAH.length);
 const CHALLENGES = [
-  { id: 'baqarah', name: 'Al-Baqarah in 7 days', line: `About ${Math.ceil(pages('2:1', '2:286') / 7)} pages a day`, days: 7, icon: 'book' },
+  { id: 'baqarah', name: 'Al-Baqarah', line: `About ${perDay} pages a day`, days: 7, icon: 'book' },
   { id: 'mulk', name: 'Al-Mulk every night', line: 'Before you sleep, 30 ayat', days: 7, icon: 'moon' },
-  { id: 'amma', name: 'Juz Amma in 30 days', line: pages('78:1', '114:6') < 30 ? 'Less than a page a day' : 'About a page a day', days: 30, icon: 'book' },
+  { id: 'amma', name: 'Juz Amma', line: pages('78:1', '114:6') < 30 ? 'Less than a page a day' : 'About a page a day', days: 30, icon: 'layers' },
   { id: 'page', name: 'A page a day', line: 'One page, from where you choose', days: 30, icon: 'sun' },
 ] as const;
-const BAQARAH_TODAY = { from: '2:142', to: '2:202' };
 
-function Icon({ name }: { name: 'book' | 'moon' | 'sun' | 'people' | 'person' | 'family' | 'salaam' | 'tick' | 'lock' }) {
+function Icon({ name }: { name: 'book' | 'layers' | 'moon' | 'sun' | 'people' | 'person' | 'family' | 'salaam' | 'tick' | 'lock' }) {
   const p = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   if (name === 'book') return <svg {...p}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16" /></svg>;
+  if (name === 'layers') return <svg {...p}><path d="M12 3 2 8l10 5 10-5z" /><path d="m2 13 10 5 10-5" /><path d="m2 18 10 5 10-5" /></svg>;
   if (name === 'moon') return <svg {...p}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>;
   if (name === 'sun') return <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>;
   if (name === 'person') return <svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;
@@ -82,13 +106,29 @@ function Face({ initials, tone = 0 }: { initials: string; tone?: number }) {
   return <span className={c.face} data-tone={tone} aria-hidden="true">{initials}</span>;
 }
 
-function Choose({ who = false }: { who?: boolean }) {
+function Choose({ who = false, list = false }: { who?: boolean; list?: boolean }) {
   return (
     <Screen>
       <SubHeader title="Challenges" subline="Read with a goal, for a few days" backTo="/dev/quran?focus=no-challenge" />
       <main className={s.page}>
         <p className={s.label}>Choose one</p>
-        <ul className={c.list} aria-label="Challenges">
+        {!list && (
+          <ul className={c.list} aria-label="Challenges">
+            {CHALLENGES.map((item) => (
+              <li key={item.id}>
+                <button type="button" className={c.photoChoice} data-chosen={who && item.id === 'baqarah' ? '' : undefined}>
+                  <span className={s.photoTag}>Photo to come</span>
+                  <span className={c.photoChoiceWords}>
+                    <span className={c.photoChoiceName}>{item.name}</span>
+                    <span className={c.photoChoiceLine}>{item.line}</span>
+                  </span>
+                  <span className={c.photoDays}>{item.days} days</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {list && <ul className={c.list} aria-label="Challenges">
           {CHALLENGES.map((item) => (
             <li key={item.id}>
               <button type="button" className={c.choice} data-chosen={who && item.id === 'baqarah' ? '' : undefined}>
@@ -98,14 +138,14 @@ function Choose({ who = false }: { who?: boolean }) {
               </button>
             </li>
           ))}
-        </ul>
+        </ul>}
         <p className={s.note}>Challenges don&apos;t move your khatm place.</p>
       </main>
       {who && (
         <div className={c.sheetBack}>
           <section className={c.sheet} role="dialog" aria-labelledby="who-h">
             <span className={c.grip} aria-hidden="true" />
-            <h2 id="who-h" className={c.sheetTitle}>Al-Baqarah in 7 days</h2>
+            <h2 id="who-h" className={c.sheetTitle}>Al-Baqarah</h2>
             <p className={s.meta}>Who is it with?</p>
             <div className={c.who} role="radiogroup" aria-label="Who is it with?">
               <button type="button" role="radio" aria-checked="false" className={c.whoOption}><Icon name="person" /><span>Just me</span></button>
@@ -125,23 +165,26 @@ type With = 'alone' | 'buddy' | 'buddy-quiet' | 'family' | 'waited';
 
 function Running({ with: w }: { with: With }) {
   // A day that waited for her has no number: her days stay 1 to 7, and today's part is the one that waited.
+  const ayat = (i: number) => `Ayat ${BAQARAH[i]!.from} to ${BAQARAH[i]!.to}`;
   const days = w === 'waited' ? [
-    { n: '1', label: 'Monday', state: 'done', note: 'Ayat 1 to 46' },
-    { n: '2', label: 'Tuesday', state: 'done', note: 'Ayat 47 to 91' },
+    { n: '1', label: 'Monday', state: 'done', note: ayat(0) },
+    { n: '2', label: 'Tuesday', state: 'done', note: ayat(1) },
     { n: '', label: 'Wednesday', state: 'waited', note: 'It waited for you' },
-    { n: '3', label: 'Today', state: 'today', note: 'Ayat 92 to 141' },
+    { n: '3', label: 'Today', state: 'today', note: ayat(2) },
     { n: '4', label: 'Friday', state: 'later', note: '' },
   ] : [
-    { n: '1', label: 'Monday', state: 'done', note: 'Ayat 1 to 46' },
-    { n: '2', label: 'Tuesday', state: 'done', note: 'Ayat 47 to 91' },
-    { n: '3', label: 'Wednesday', state: 'done', note: 'Ayat 92 to 141' },
-    { n: '4', label: 'Today', state: 'today', note: 'Ayat 142 to 202' },
+    { n: '1', label: 'Monday', state: 'done', note: ayat(0) },
+    { n: '2', label: 'Tuesday', state: 'done', note: ayat(1) },
+    { n: '3', label: 'Wednesday', state: 'done', note: ayat(2) },
+    { n: '4', label: 'Today', state: 'today', note: ayat(3) },
     { n: '5', label: 'Friday', state: 'later', note: '' },
   ];
-  const part = w === 'waited' ? { from: '2:92', to: '2:141', ayat: 50, read: 12, at: 104 } : { from: BAQARAH_TODAY.from, to: BAQARAH_TODAY.to, ayat: 61, read: 12, at: 154 };
+  const today = BAQARAH[w === 'waited' ? 2 : 3]!;
+  const count = today.to - today.from + 1;
+  const part = { from: `2:${today.from}`, to: `2:${today.to}`, ayat: count, read: 12, at: today.from + 12 };
   return (
     <Screen>
-      <SubHeader title="Al-Baqarah in 7 days" subline={w === 'alone' ? 'Just you' : w === 'family' ? 'With Falah family' : 'With Bilal'} backTo="/dev/quran?focus=challenge" />
+      <SubHeader title="Al-Baqarah" subline={w === 'alone' ? 'Just you' : w === 'family' ? 'With Falah family' : 'With Bilal'} backTo="/dev/quran?focus=challenge" />
       <main className={s.page}>
         <span className={s.capsule}>{w === 'waited' ? 'Day 3 of 7' : 'Day 4 of 7'}</span>
         <section className={c.today} aria-labelledby="today-h">
@@ -207,7 +250,7 @@ function Running({ with: w }: { with: With }) {
 function Finished() {
   return (
     <Screen>
-      <SubHeader title="Al-Baqarah in 7 days" subline="With Bilal" backTo="/dev/quran?focus=challenge" />
+      <SubHeader title="Al-Baqarah" subline="With Bilal" backTo="/dev/quran?focus=challenge" />
       <main className={s.page}>
         <Photo title="Al-Baqarah, finished" line="Monday 11 to Sunday 17 January" />
         <section className={c.people} aria-label="Together">
@@ -241,10 +284,10 @@ export function ChallengeOnHome({ running }: { running: boolean }) {
   }
   return (
     <section className={`${q.lookPanel} ${s.homeCard}`} aria-labelledby="home-challenge">
-      <div className={s.homeHead}><h2 id="home-challenge">Al-Baqarah in 7 days</h2><span className={s.capsule}>Day 4 of 7</span></div>
-      <p className={s.meta}>Today: ayat 142 to 202 · with Bilal</p>
+      <div className={s.homeHead}><h2 id="home-challenge">Al-Baqarah</h2><span className={s.capsule}>Day 4 of 7</span></div>
+      <p className={s.meta}>Today: ayat {BAQARAH[3]!.from} to {BAQARAH[3]!.to} · with Bilal</p>
       <div className={s.bar} aria-hidden="true"><span style={{ width: '20%' }} /></div>
-      <div className={s.go}><Button>Continue at ayah 154</Button></div>
+      <div className={s.go}><Button>Continue at ayah {BAQARAH[3]!.from + 12}</Button></div>
     </section>
   );
 }
