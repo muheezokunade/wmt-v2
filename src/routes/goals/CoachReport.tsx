@@ -77,7 +77,7 @@ function ReportSheet({ turn, spaceId, onClose, onSent, onHurting, onYoung }: {
   }
   return (
     <Sheet title="What’s wrong with it?" closeLabel="Cancel" closeRow onClose={onClose}><div className={`${s.look} ${s.stack}`}>
-      <div role="radiogroup" aria-label="What’s wrong with it?">
+      <div role="radiogroup" className={s.reasons} aria-label="What’s wrong with it?">
         {REPORT_REASONS.map((r) => (
           <label key={r.id} className={s.include}>
             <input type="radio" name={field} checked={reason === r.id} onChange={() => setReason(r.id)} />

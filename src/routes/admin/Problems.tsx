@@ -56,8 +56,9 @@ export function Component() {
   const all = reports.data ?? [];
   const open = all.filter((r) => !r.handled_at);
   const list = show === 'open' ? open : all.filter((r) => r.handled_at);
-  const coachOpen = (coach.data ?? []).filter((r) => !r.handled).length;
-  const coachShown = show === 'open' ? coachOpen : (coach.data ?? []).length - coachOpen;
+  const answers = space.role === 'owner' ? coach.data ?? [] : [];
+  const coachOpen = answers.filter((r) => !r.handled).length;
+  const coachShown = show === 'open' ? coachOpen : answers.length - coachOpen;
 
   return (
     <>

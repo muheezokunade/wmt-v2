@@ -138,9 +138,10 @@ begin
 end;
 $patch$;
 
--- my_coach() says whether it's offered. The key isn't there at all while the flag is off.
+-- my_coach() says whether it's offered, also to somebody who hasn't agreed yet, so it's there in their first chat. The key isn't there
+-- at all while the flag is off.
 select pg_temp.patch('public.my_coach()', 'return jsonb_build_object(''open'',',
-  'return case when v_agreed is not null and exists (select 1 from public.memberships m where m.user_id = v_user and m.status = ''active'' and public.feature_enabled(''coach_report'', m.space_id))' || chr(10) ||
+  'return case when private.coach_open_for(v_user) and exists (select 1 from public.memberships m where m.user_id = v_user and m.status = ''active'' and public.feature_enabled(''coach_report'', m.space_id))' || chr(10) ||
   '              then ''{"report":true}''::jsonb else ''{}''::jsonb end ||' || chr(10) || '         jsonb_build_object(''open'',');
 
 -- Stop, and somebody who says they're under 18: their reports go with their chats.
