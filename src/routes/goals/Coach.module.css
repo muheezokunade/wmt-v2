@@ -140,7 +140,7 @@ button.cell { position: relative; cursor: pointer; }
 .stack > .report, .stack > .told { justify-self: center; margin-inline: 0; }
 .reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, calc(50% - 8px))), 1fr)); gap: 0 12px; margin-bottom: -28px; }
 .reasons .include { gap: 10px; }
-textarea.line { min-height: 0; padding-block: 10px; resize: vertical; }
+textarea.line { min-height: var(--tap); padding-block: 10px; resize: vertical; }
 .notes { display: grid; gap: 6px; }
 .sends { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .sends a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
