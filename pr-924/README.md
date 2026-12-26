@@ -1,6 +1,6 @@
 # Pull request #924
 
-Commit `25a6a78d18559730f035ced60cf2c7826cf1ec27`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51980963670
+Commit `e58699081fb270c0ed6e9be35539a50e7a8c5347`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51990637499
 
 ## 390 px
 
@@ -127,6 +127,9 @@ Commit `25a6a78d18559730f035ced60cf2c7826cf1ec27`, run https://github.com/muheez
 - [community-family-dawn](390/community-family-dawn.png)
 - [community-family-dusk](390/community-family-dusk.png)
 - [community-family-plain](390/community-family-plain.png)
+- [community-new-dawn](390/community-new-dawn.png)
+- [community-new-dusk](390/community-new-dusk.png)
+- [community-new-plain](390/community-new-plain.png)
 - [community-post-dawn](390/community-post-dawn.png)
 - [community-post-dusk](390/community-post-dusk.png)
 - [community-post-plain](390/community-post-plain.png)
@@ -798,6 +801,9 @@ Commit `25a6a78d18559730f035ced60cf2c7826cf1ec27`, run https://github.com/muheez
 - [community-family-dawn](820/community-family-dawn.png)
 - [community-family-dusk](820/community-family-dusk.png)
 - [community-family-plain](820/community-family-plain.png)
+- [community-new-dawn](820/community-new-dawn.png)
+- [community-new-dusk](820/community-new-dusk.png)
+- [community-new-plain](820/community-new-plain.png)
 - [community-post-dawn](820/community-post-dawn.png)
 - [community-post-dusk](820/community-post-dusk.png)
 - [community-post-plain](820/community-post-plain.png)
@@ -1368,6 +1374,9 @@ Commit `25a6a78d18559730f035ced60cf2c7826cf1ec27`, run https://github.com/muheez
 - [community-family-dawn](1440/community-family-dawn.png)
 - [community-family-dusk](1440/community-family-dusk.png)
 - [community-family-plain](1440/community-family-plain.png)
+- [community-new-dawn](1440/community-new-dawn.png)
+- [community-new-dusk](1440/community-new-dusk.png)
+- [community-new-plain](1440/community-new-plain.png)
 - [community-post-dawn](1440/community-post-dawn.png)
 - [community-post-dusk](1440/community-post-dusk.png)
 - [community-post-plain](1440/community-post-plain.png)
