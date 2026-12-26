@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
@@ -270,6 +270,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
 
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
+  // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
+  const unanswered = !sending && (Boolean(failed) || last?.kind === 'stuck');
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>
@@ -334,6 +336,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
             {session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
         )}
+        {unanswered && <Quiet />}
       </div>
       {sheet}
     </div>
@@ -417,6 +420,7 @@ const Ended = ({ title, editor, children }: { title: string; editor: string; chi
   <End title={title} lead={children} quiet>
     <ButtonLink to={editor} block>Write my own goal</ButtonLink>
     <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
+    <Quiet />
   </End>
 );
 
@@ -461,6 +465,17 @@ const Contact = () => (
   <div className={s.contact}>
     <a className={buttonClass('primary', true)} href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Message {DISTRESS_CONTACT.who} on WhatsApp</a>
     <a className={buttonClass('secondary', true)} href={DISTRESS_CONTACT.call}>Call {DISTRESS_CONTACT.who}</a>
+  </div>
+);
+
+/** One calm line and two ways to reach a person. The links carry no words, and nothing is sent or kept. */
+const Quiet = () => (
+  <div className={s.quiet} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
+    <p>{QUIET}</p>
+    <div>
+      <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a href={DISTRESS_CONTACT.call}>Call</a>
+    </div>
   </div>
 );
 

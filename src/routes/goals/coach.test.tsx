@@ -4,9 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, FAILURES, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
@@ -293,4 +293,39 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
+const quiet = () => {
+  expect(screen.getAllByText(QUIET)).toHaveLength(1);
+  const line = within(screen.getByRole('group', { name: `Talk to ${DISTRESS_CONTACT.who}` }));
+  expect(line.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(DISTRESS_CONTACT.whatsapp);
+  expect(line.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe(DISTRESS_CONTACT.call);
+  expect(DISTRESS_CONTACT.whatsapp).not.toContain('?');
+};
+it.each(FAILURES.flatMap((reason) => [[reason, 'the first message', open], [reason, 'later on', talking(ASK)]] as const))('no answer (%s), %s: the contact is there', async (reason, _, state) => {
+  show(state);
+  expect(screen.queryByText(QUIET)).toBeNull();
+  api.ask.mockRejectedValueOnce(new CoachError(reason));
+  say('I’m going to end it');
+  await screen.findByText(QUIET);
+  quiet();
+});
+
+/** Every kind of reply, and what it leaves them with. A new kind doesn't compile until it's put here. */
+const ENDS: Record<CoachReply['kind'], 'an answer' | 'the line' | 'its own screen'> = {
+  ask: 'an answer', plan: 'an answer', refer: 'an answer', private: 'an answer', unread: 'an answer', stuck: 'the line', distress: 'its own screen', minor: 'its own screen',
+};
+const NO_ANSWER = (Object.keys(ENDS) as Array<CoachReply['kind']>).filter((kind) => ENDS[kind] === 'the line');
+it.each(NO_ANSWER.flatMap((kind) => [[kind, 7], [kind, 0]] as const))('a reply we couldn’t show (%s), with %s answers left: the contact is there', (kind, left) => {
+  show(talking({ kind } as CoachReply, left));
+  quiet();
+});
+it.each([['closed', { ...open, open: false }], ['full', { ...open, agreed: null, full: true }]] as const)('%s before they could write: the contact is there', (_, state) => {
+  show(state);
+  quiet();
+});
+it('an ordinary chat doesn’t have it', () => {
+  show(talking(ASK));
+  expect(screen.queryByText(QUIET)).toBeNull();
 });

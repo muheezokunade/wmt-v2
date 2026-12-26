@@ -33,3 +33,9 @@ export const STUCK = 'I couldn’t find a good answer to that. Try other words, 
  * can't answer at every hour, so danger now comes first on the screen. The WhatsApp link carries no words, theirs or ours.
  */
 export const DISTRESS_CONTACT = { who: 'Muheez', whatsapp: `https://wa.me/${LAST_STEP_WHATSAPP}`, call: `tel:+${LAST_STEP_WHATSAPP}` };
+
+/**
+ * On every screen where the coach couldn't answer. Our own list hears plain words of distress before anything is sent; words that could
+ * mean something else are left to the model, and these are the screens where the model wasn't there. So it's always the same line.
+ */
+export const QUIET = `Going through something hard? You can talk to ${DISTRESS_CONTACT.who}.`;
