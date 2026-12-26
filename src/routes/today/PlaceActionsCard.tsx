@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Button, Chip, Sheet } from '../../components/ui';
+import { Button } from '../../components/ui/Button';
+import { Chip } from '../../components/ui/Chip';
+import { Sheet } from '../../components/ui/Sheet';
 import { TIME_CHIPS } from '../../lib/actionTime';
 import type { Anchor } from '../../lib/goals';
 import s from './PlaceActionsCard.module.css';

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ButtonLink } from '../../components/ui';
+import { ButtonLink } from '../../components/ui/Button';
 import { initials } from '../../lib/families';
 import { addDays, shortDay } from '../../lib/excused';
 import { NO_BUDDY, type Buddy, type BuddyAction } from '../../lib/buddy';

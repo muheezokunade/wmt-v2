@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, LoadError, type StoryStatus } from '../../components/ui';
-import { MicIcon, ShareIcon } from '../../components/ui/icons';
+import { MicIcon, ShareIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';

@@ -29,7 +29,7 @@ import { HIDDEN_WORDS, useHiding } from './useHiding';
 import { fileLink } from '../../lib/files';
 import { familyShortName } from '../../lib/families';
 import { useMyInitials } from '../../lib/you';
-import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
+import { MicIcon, PersonIcon, PhotoIcon, ShareIcon, TrashIcon } from '../../components/ui/feedIcons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { FeedCard, SheetRow, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
