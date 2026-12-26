@@ -57,9 +57,10 @@ A second switch for each member, off until they turn it on. It has its own flag,
 Its own flag. Muheez says when.
 1. Its database update is live (Migrations, after past goals and "This answer isn't right").
 2. Run **Workers**, target `production`, only `coach`, and deploy main.
-3. `update public.platform_flags set enabled = true where key = 'coach_change';`
+3. The app is live from main. It needs no switch of its own in the build.
+4. Run **go-live**, step `oneoff`, `coach-change-on.sql`.
 
-**To stop it:** the same line with `false`. The way in goes from the goal's page, and an open chat about a goal ends at the next message. Actions already added stay.
+**To stop it:** `coach-change-off.sql`, the same way. The way in goes from the goal's page, and an open chat about a goal ends at the next message. Actions already added stay.
 
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
