@@ -323,6 +323,12 @@ AGREED.push(
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
   },
+  { // NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec; waits for Muheez's yes): a missed day's voice note is sent in the WMT WhatsApp
+    // group, so "Record" reads "Send" (the owed note on Today and in Notifications), and the "Watch how" film, which shows a note
+    // recorded in the app, is gone from the missed card (Today is shorter by its row). Nothing else on either page.
+    pr: 881, states: [], admin: [],
+    pages: ['member-today', 'member-notifications'], // check.mjs
+  },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
