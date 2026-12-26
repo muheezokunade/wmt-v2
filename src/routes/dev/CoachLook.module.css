@@ -1,0 +1,72 @@
+/* COACH, the new look: shades instead of lines, 18px corners, as in the approved nightly recitation. */
+.page { max-width: 640px; margin: 0 auto; padding: 4px 16px 28px; display: grid; gap: 14px; align-content: start; }
+.top { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.back, .ghost { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; min-height: 44px; min-width: 32px; padding: 0; display: inline-flex; align-items: center; }
+.ghost { margin-left: auto; font-size: var(--fs-meta); }
+.top h1 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
+.top p { margin: 1px 0 0; font-size: var(--fs-small); color: var(--ink-muted); }
+.cover { position: relative; min-height: 196px; border-radius: 18px; overflow: hidden; display: grid; align-items: end; background: var(--look-sky) 50% 78% / cover; color: #fff; }
+.cover.low { min-height: 164px; }
+.words { padding: 56px 18px 16px; background: linear-gradient(to top, rgba(8,12,26,.82), rgba(8,12,26,.5) 55%, rgba(8,12,26,0)); }
+.words h2 { margin: 0; font-size: 1.5rem; line-height: 1.8rem; letter-spacing: -.01em; text-wrap: balance; }
+.words p { margin: 5px 0 0; font-size: var(--fs-body); line-height: 1.375rem; }
+.card { display: grid; gap: 16px; padding: 18px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
+.fact { display: grid; grid-template-columns: 36px 1fr; gap: 12px; }
+.icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--look-accent-text, var(--accent)); }
+.icon svg { width: 20px; height: 20px; }
+.fact b { display: block; font-size: var(--fs-body); line-height: 1.375rem; }
+.fact span.t { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); margin-top: 1px; }
+.more { border: 0; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 700; color: var(--look-accent-text, var(--accent)); padding: 0; min-height: 32px; text-align: left; margin-left: 48px; }
+.tick { display: grid; grid-template-columns: 24px 1fr; gap: 12px; font-size: var(--fs-meta); line-height: 1.3125rem; align-items: start; }
+.tick input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.main { width: 100%; min-height: 54px; border: 0; border-radius: 18px; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font: inherit; font-weight: 700; }
+.soft { min-height: 50px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 700; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.under { text-align: center; font-size: var(--fs-meta); font-weight: 600; margin: 2px 0 0; }
+.h { margin: 8px 0 0; font-size: 1.5rem; line-height: 1.85rem; letter-spacing: -.01em; text-wrap: balance; }
+.label { margin: 6px 0 -4px; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--look-section, var(--ink-muted)); }
+.areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.area { min-height: 78px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; display: grid; justify-items: center; align-content: center; gap: 7px; padding: 8px 4px; }
+.area svg { width: 22px; height: 22px; color: var(--look-accent-text, var(--accent)); }
+.area.on { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.row { display: grid; grid-template-columns: 36px 1fr 20px; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
+.row b { display: block; font-size: var(--fs-body); } .row span.t { font-size: var(--fs-meta); color: var(--ink-soft); }
+.foot { position: sticky; bottom: 0; margin: 0 -16px -28px; padding: 12px 16px 18px; background: var(--look-bar, var(--bg)); }
+.full { min-height: calc(100vh - 32px); grid-template-rows: auto 1fr auto; }
+.box { display: grid; grid-template-columns: 1fr 44px; gap: 8px; align-items: end; padding: 6px 6px 6px 16px; border-radius: 24px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
+.box p { margin: 0; padding: 10px 0; font-size: 1rem; line-height: 1.375rem; color: var(--ink-muted); }
+.send { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, #fff); }
+.send svg { width: 20px; height: 20px; }
+.tiny { margin: 8px 2px 0; font-size: var(--fs-small); color: var(--ink-muted); text-align: center; }
+.talk { display: grid; gap: 14px; align-content: start; padding-top: 6px; }
+.me { justify-self: end; max-width: 82%; margin: 0; padding: 11px 15px; border-radius: 18px 18px 6px 18px; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: 1rem; line-height: 1.4375rem; }
+.coach { display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: end; max-width: 94%; }
+.coach p { margin: 0; padding: 12px 15px; border-radius: 18px 18px 18px 6px; background: var(--surface); box-shadow: var(--look-card-shadow, none); font-size: 1.0625rem; line-height: 1.5rem; }
+.face { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 20%, var(--surface)); color: var(--look-accent-text, var(--accent)); }
+.face svg { width: 18px; height: 18px; }
+.picks { display: grid; gap: 8px; margin-left: 42px; }
+.pick { min-height: 48px; border: 0; border-radius: 18px; text-align: left; padding: 0 16px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--ink); font: inherit; font-weight: 600; }
+.step { display: grid; grid-template-columns: 36px 1fr 18px; column-gap: 12px; position: relative; padding-bottom: 20px; }
+.steps { display: grid; } .step:last-child { padding-bottom: 0; }
+.step::before { content: ''; position: absolute; left: 17px; top: 42px; bottom: 6px; width: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.step:last-child::before { display: none; }
+.step .icon { border-radius: 50%; }
+.when { font-size: var(--fs-small); font-weight: 700; color: var(--look-accent-text, var(--accent)); line-height: 1.125rem; }
+.step b { display: block; margin-top: 1px; font-size: 1.0625rem; line-height: 1.4375rem; }
+.step .r { display: block; margin-top: 3px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
+.chev { align-self: center; color: var(--ink-muted); }
+.chev svg, .row > svg { width: 18px; height: 18px; color: var(--ink-muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cell { padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
+.cell strong { display: block; font-size: 1.375rem; line-height: 1.625rem; } .cell span { font-size: var(--fs-meta); color: var(--ink-soft); line-height: 1.1875rem; display: block; margin-top: 2px; }
+.note { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); text-align: center; }
+/* The words sit on the open sky and the rooftops stay clear under them, as on Today. */
+.cover { align-items: start; min-height: 216px; background-position: 50% 100%; background-size: 100% auto, cover; background-size: cover; color: #fff; }
+.cover.low { min-height: 176px; }
+.words { padding: 18px 18px 40px; background: linear-gradient(to bottom, rgba(12,14,34,.5), rgba(12,14,34,.32) 60%, rgba(12,14,34,0)); }
+:global(html[data-look='dawn']) .cover { color: var(--ink); }
+:global(html[data-look='dawn']) .words { background: linear-gradient(to bottom, rgba(255,250,240,.72), rgba(255,250,240,.5) 60%, rgba(255,250,240,0)); }
+.areas { grid-template-columns: repeat(2, 1fr); }
+.area { min-height: 54px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 16px; font-size: var(--fs-body); }
+.cover, .cover.low { background-position: 50% 80%; }
+.cover { min-height: 236px; }
+.words { padding-bottom: 24px; }
