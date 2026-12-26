@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader, Failure } from '../../components/ui';
@@ -87,7 +87,9 @@ export function Component() {
   // REQUEST-KEPT: what was typed comes back after Back or a reload, and is kept as it changes, until it's sent.
   const key = userId && taskId ? changeDraftKey(userId, space.id, taskId) : null;
   const restored = useRef(false);
-  useEffect(() => {
+  // Before the screen is painted, so the action's saved value never shows for a moment first (and a test reading the box
+  // right away sees what was kept: #940's run, 26 Dec).
+  useLayoutEffect(() => {
     if (restored.current || !key || !action) return;
     restored.current = true;
     const kept = keptChange(key, action);
