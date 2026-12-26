@@ -13,6 +13,27 @@
 --   5. Leaving the group (left or removed) ends it: coming back later means the fee as for anyone.
 --   6. my_fee_status for the member's own pages; fee_free_detail for the owner's sheet; admin_members says fee_free.
 
+-- Run while people use the app (busy-tables.md; Reviewer, #830 26 Dec 08:45): this update puts a trigger on subscriptions and one
+-- on memberships, and each takes its table. Both are taken together, first, and never waited for long while holding one.
+do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';  -- then it stops, nothing done, and the release tries again later
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '2s', true);     -- nothing is held yet; but everyone who asks after this waits behind it
+      lock table public.memberships in access exclusive mode;
+      lock table public.subscriptions in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
+      exit;
+    exception when lock_not_available then             -- lets go of them all; those waiting go first
+      if clock_timestamp() > v_until then raise exception 'NO-FEE: memberships and subscriptions stayed in use too long; run this update again'; end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
+end $$;
+
 create table private.fee_free (
   space_id uuid not null references public.spaces (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
