@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
-import { noteVerb } from './missed';
+import { noteVerb } from './missNotes';
 
 /**
  * OVERDUE-UX (#27, 19 Dec): what is blocking ticking, read from the server by the same rule that refuses
