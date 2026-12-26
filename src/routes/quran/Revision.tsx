@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ReactNode, type FormEvent } from 'react';
 import { Button, ButtonLink, Hero, Row, Sheet } from '../../components/ui';
 import { quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
@@ -50,8 +50,12 @@ export function LogRevision({ log, today, save, onLogged }: {
   </form>;
 }
 
-export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [], memoriseTo = '/grow/quran/memorise' }: {
+export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [], memoriseTo = '/grow/quran/memorise', testTo, watch }: {
   progress: QuranProgress; logs: HifdhLog[]; checks?: CircleDetails['checks']; user: string; save: QuranWrite;
+  /** TEST YOURSELF (pictures only so far): where a portion's test opens. Left out in the app until the switch is on. */
+  testTo?: (portion: string) => string | undefined;
+  /** TEST YOURSELF: the first portion's words to watch, shown before the rest. */
+  watch?: ReactNode;
   /** G-16: ayat the member added from the reader's ayah sheet. */
   memoriseTo?: string;
   savedAyahs?: { ayah_key: string; page: number }[];
@@ -101,8 +105,10 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
         {first && (firstTo ? <ButtonLink block className={s.start} to={firstTo}>Start with {first.portion}</ButtonLink>
           : <Button block className={s.start} onClick={() => setLogging(first)}>Start with {first.portion}</Button>)}
         {!first && askedTo && <ButtonLink block className={s.start} to={askedTo[1]!}>Start with {askedTo[0]}</ButtonLink>}
+        {first && testTo?.(first.portion) && <ButtonLink block variant="secondary" className={s.start} to={testTo(first.portion)!}>Test yourself</ButtonLink>}
       </Hero>
     </div>
+    {watch}
     {logged && <p role="status">{logged}</p>}
     {empty && <section className={s.block}>
       <p>Log what you’ve memorised and it will come back here for revision.</p>
