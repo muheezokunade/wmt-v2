@@ -4,7 +4,7 @@ begin transaction read only;
 set local statement_timeout = '30s';
 \pset pager off
 \echo 'The people:'
-select u.id, u.username, u.created_at, u.email, u.display_name, u.is_active from public.users u
+select u.id, u.username, u.created_at, u.email, u.is_active from public.users u
  where u.created_at >= '2026-12-26 00:00+01' order by 3;
 \echo 'Each readable place:'
 select format('select %L as found_in, t.%I as id, t.%I::text as value from public.%I t where t.%I in (select id from public.users where created_at >= ''2026-12-26 00:00+01'')',
