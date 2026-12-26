@@ -16,19 +16,21 @@ export const onTrackCount = (family: Family, live: FamilySpaceData | null | unde
   family.members.filter((m) => statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user, standard) === 'onTrack').length;
 
 /** The top of the feed: the family's day at a glance, and the way into the Family tab. */
-export function FamilyStrip({ family, live, loading, user, to, missed, standard }: {
+export function FamilyStrip({ family, live, loading, user, to, missed, standard, buddyId }: {
   family: Family | null | undefined; live: FamilySpaceData | null | undefined; loading: boolean; user: string | null; to: string;
   /** The group's daily standard, in %. */
   standard?: number;
   /** My buddy, when they missed a day and I owe them a voice note. */
   missed?: string | null;
+  /** SOLO: my buddy from the one source (useMyBuddy). Left out, the family's own pair says (an older caller). */
+  buddyId?: string | null;
 }) {
   // On a laptop it stands beside the feed, as a list.
   const wide = useWide();
   const ready = family && !loading;
   const faceStatus = (id: string) => (id === missed ? 'missed' : statusOf(live?.members.find((x) => x.user_id === id), id === user, standard));
   // Me, my buddy, then the rest by name: the same order as Today.
-  const buddy = family && user ? buddyOf(family, user)?.userId : null;
+  const buddy = buddyId !== undefined ? buddyId : family && user ? buddyOf(family, user)?.userId : null;
   const rank = (id: string) => (id === user ? 0 : id === missed ? 1 : id === buddy ? 2 : 3);
   const faces = family ? [...family.members].sort((a, b) => rank(a.userId) - rank(b.userId) || (a.firstName ?? '').localeCompare(b.firstName ?? '')).slice(0, 5) : [];
   return (

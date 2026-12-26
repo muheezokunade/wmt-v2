@@ -135,6 +135,22 @@ describe('Admin members (A-02)', () => {
     expect(screen.queryByText('Halimah')).toBeNull();
   });
 
+  it('SOLO: moving a solo member into a family keeps her buddy unless the admin unticks it', async () => {
+    vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: [...MEMBERS,
+      { ...base, user_id: 's', first_name: 'Safiya', family_id: null, family_name: null, solo: true, buddy_id: 'a', buddy_name: 'Aisha' }],
+    isPending: false, isError: false } as never);
+    const user = userEvent.setup();
+    renderApp('/admin/members?member=s', asAdmin);
+    const detail = await screen.findByRole('region', { name: 'Safiya' });
+    const keep = within(detail).getByRole('checkbox', { name: /Keep them as buddies/ }) as HTMLInputElement;
+    expect(keep.checked).toBe(true);
+    expect(within(detail).getByText(/Their buddy pair stays\./)).toBeTruthy();
+    await user.selectOptions(within(detail).getByLabelText('Move family'), 'f2');
+    await user.type(within(detail).getByLabelText('Reason for the move'), 'Wants a family now');
+    await user.click(within(detail).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('s', 'f2', 'Wants a family now', true));
+  });
+
   it('moves a member with a reason, pairs a same-gender buddy and sets the pardon panel', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);
@@ -147,7 +163,7 @@ describe('Admin members (A-02)', () => {
     expect(move.hasAttribute('disabled')).toBe(true); // no reason yet
     await user.type(within(detail).getByLabelText('Reason for the move'), 'Closer time zone');
     await user.click(move);
-    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone'));
+    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone', false));
 
     await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
     await user.click(within(detail).getByRole('button', { name: 'Pair' }));

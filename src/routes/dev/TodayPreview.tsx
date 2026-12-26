@@ -37,6 +37,7 @@ import { addDays } from '../../lib/excused';
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
+ * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
  * GOAL-REF: with ?moved, three of them show a daily target.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
@@ -105,12 +106,17 @@ function sample(): MyDay {
     yesterday: { status: 'met', pct: 88 },
     stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
     week: { on_track: 4, closed: 4 },
-    family: {
+    // SOLO: ?solo, a solo member (no family) with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo.
+    ...(params.has('solo') || params.has('buddyout') ? {
+      solo: params.has('solo'),
+      buddy: params.has('nobuddy') ? null : { user_id: 's1', first_name: 'Sulaiman', family_name: null, same_family: false, pct: 80, must_left: null },
+    } : {}),
+    family: params.has('solo') ? null : {
       id: 'f1',
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90,
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy') && !params.has('buddyout'), pct: 90,
           must_left: params.has('familymust') ? 1 : null }, // FAMILY-MUST: ?familymust
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
@@ -182,7 +188,15 @@ export function TodayPreview() {
     const first = closedAsMissed(sample());
     // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
     const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
-    const day = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    const plain = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    // NEWCOMERS: ?practise, a sign-up whose first counted day is 1 January (the season's first day; four days on after it), with no family yet.
+    const practise = new URLSearchParams(window.location.search).has('practise');
+    const fourOn = new Date(`${plain.day}T12:00:00Z`);
+    fourOn.setUTCDate(fourOn.getUTCDate() + 4);
+    // ?firstday: the same newcomer on their first counted day (today): the usual words again by themselves.
+    const firstToday = new URLSearchParams(window.location.search).has('firstday');
+    const day = practise ? { ...plain, first_day: plain.day < '2026-12-31' ? '2027-01-01' : fourOn.toISOString().slice(0, 10), family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } }
+      : firstToday ? { ...plain, first_day: plain.day, family: null, yesterday: { status: 'no_tasks' as const, pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : plain;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
     const two = new URLSearchParams(window.location.search).has('groups');
@@ -200,7 +214,19 @@ export function TodayPreview() {
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
-    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), (new URLSearchParams(window.location.search).has('trialend') ? {
+      // FEE-WORDS: ?trialend is the last days of the 10; ?trialended is the 10 days over, unpaid.
+      subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z`, current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('trialended') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: new Date(Date.now() - 86_400_000).toISOString(), current_period_end: null, next_charge_at: null,
+                      grace_ends_at: `${new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('feedue') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                      next_charge_at: null, grace_ends_at: `${new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : { subscription: null, plan: null, card: null, payments: [] }) as Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);

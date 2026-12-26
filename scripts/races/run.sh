@@ -32,15 +32,17 @@ checks() {
     g05_shop_race) echo 2 ;;
     mt03_two_payouts_race) echo 1 ;;
     mt04_last_place_race) echo 1 ;;
+    no_fee_race) echo 2 ;;
     pause_overlap_race) echo 3 ;;
     plans01_move_renewal_race) echo 2 ;;
     plans01_transfer_vs_move_race) echo 2 ;;
     plans01_two_plan_checkouts_race) echo 1 ;;
     renewal_checkout_race) echo 4 ;;
+    solo_race) echo 5 ;;
     *) echo 0 ;;
   esac
 }
-known="a01_day_close_race a05_two_checkouts d21_slept_off_race excused_overlap_race f03_day_close_race f04_coin_lock f18_01_buddy_lock f18_03_miss_item_lock f18_05_leave_lock f18_11_cancel_race f18_12_duplicate_checkout f18_coin_paths mt04_last_place_race mt03_two_payouts_race g05b_last_item_race g05_shop_race pause_overlap_race plans01_move_renewal_race plans01_transfer_vs_move_race plans01_two_plan_checkouts_race renewal_checkout_race"
+known="a01_day_close_race a05_two_checkouts d21_slept_off_race excused_overlap_race f03_day_close_race f04_coin_lock f18_01_buddy_lock f18_03_miss_item_lock f18_05_leave_lock f18_11_cancel_race f18_12_duplicate_checkout f18_coin_paths mt04_last_place_race mt03_two_payouts_race no_fee_race g05b_last_item_race g05_shop_race pause_overlap_race plans01_move_renewal_race plans01_transfer_vs_move_race plans01_two_plan_checkouts_race renewal_checkout_race solo_race"
 
 # The tests set their own clock, and the scheduled jobs use the real one: paused, they can't join in.
 if [ "$(psql "$db" -X -qAt -c "select to_regclass('cron.job') is not null")" = t ]; then

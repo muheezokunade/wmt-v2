@@ -18,7 +18,7 @@ delete from private.producer_progress where producer = 'renewal';
 select set_config('wmt.test_now', '2027-03-10 09:10+00', true);
 
 select is(private.renewal_reminders(), 1, 'M-renewals-1: the first tick in the hour reminds her: her renewal is tomorrow');
-select is((select count(*)::int from public.notifications where user_id = 'f9100000-0000-4000-8000-0000000000e1' and title = 'Your membership is due on Thursday 11 March'), 1,
+select is((select count(*)::int from public.notifications where user_id = 'f9100000-0000-4000-8000-0000000000e1' and title = 'Your next month starts Thursday 11 March'), 1,
   'M-renewals-2: one reminder is queued');
 select is(private.renewal_reminders(), 0,
   'M-renewals-3: the next tick in the same hour does no work: the sweep is checkpointed, not re-read in full');

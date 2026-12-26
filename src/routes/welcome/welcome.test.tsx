@@ -254,13 +254,13 @@ describe('First 10 days (D-11)', () => {
   it('step 5 shows the rules this group has now, not fixed words (M-24)', async () => {
     const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
     expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
-    expect(screen.getByText(/You owe/).textContent).toBe(
-      'You owe a 5-minute voice note by 9am the next morning, and ₦5,000 to a charity you choose, with proof within 72 hours. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.',
+    expect(screen.getByText(/You record/).textContent).toBe(
+      'You record a 5-minute voice note by 9am the next morning, and give ₦5,000 to a charity you choose, with proof within 72 hours. It goes to the charity, not to WMT. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.',
     );
     expect(screen.getByText(/When one of you misses a day, the other sends them a 2-minute voice note\./)).toBeTruthy();
     act(() => view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, standard: 70, lockTime: '22:30:00', reflectionMinutes: 0, buddyMinutes: 0, leave: 2 }));
     expect(await screen.findByText('70% by 10:30pm? You’re good.')).toBeTruthy();
-    expect(screen.getByText(/You owe/).textContent).toMatch(/^You owe ₦5,000 to a charity you choose/);
+    expect(screen.getByText(/You give/).textContent).toMatch(/^You give ₦5,000 to a charity you choose, with proof within 72 hours\. It goes to the charity, not to WMT\./);
     expect(screen.queryByText(/2-minute/)).toBeNull();
     expect(screen.getByText(/2 leave days a month/)).toBeTruthy();
   });
@@ -635,10 +635,10 @@ describe('First 10 days (D-11)', () => {
     const user = userEvent.setup();
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
       { ...PROFILE, first_name: 'Amina', gender: 'sister', family_visibility_at: '2027-01-02T09:00:00Z' });
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
     // What they agree to is what the family's screens show.
     expect(document.body.textContent).toMatch(/They don’t see: your goals or actions\./);
-    await user.click(screen.getByRole('button', { name: 'I agree, my family can see my day' }));
+    await user.click(screen.getByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
   });
 
@@ -650,7 +650,7 @@ describe('First 10 days (D-11)', () => {
 
   it("doesn't tell a member moved from the old app that her first day is tomorrow: her days already count", async () => {
     open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'I agree, my family can see my day' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).not.toContain('first day');
     expect(next.textContent).not.toContain('Nothing is counted');
@@ -667,8 +667,8 @@ describe('First 10 days (D-11)', () => {
   it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'I agree, my family can see my day' }));
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'I agree, my family and buddy can see my day' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
     // QA-1f: what happens next, and the short video on Today.
@@ -749,7 +749,7 @@ describe('First 10 days (D-11)', () => {
     early.unmount();
     const noConsent = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     await waitFor(() => expect(noConsent.router.state.location.pathname).toBe('/welcome/6'));
-    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your family and your buddy will see your day.' })).toBeTruthy();
   });
 
   it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {

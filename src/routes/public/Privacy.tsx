@@ -63,6 +63,11 @@ export function Component() {
           the next day.
         </p>
         <p>
+          <strong>Your buddy sees the same, wherever they are.</strong> Your buddy may be in your family, in another family, or
+          solo (a member an admin has set to have a buddy and no family). A solo member&apos;s day is seen by their buddy only, and
+          a family never sees a solo member, not even their name. An admin can keep a pair when one of you changes family.
+        </p>
+        <p>
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
           or pause, and your actions on a day you missed. No other member can.
         </p>
@@ -72,7 +77,7 @@ export function Component() {
         </p>
       </div>
       <ul>
-        <li>Your buddy checks on you daily and sees what your family sees.</li>
+        <li>Your buddy checks on you daily and sees what your family sees, even if you&apos;re in different families or solo.</li>
         <li>
           Voice notes for a missed day (your reflection, or a buddy note you record for your buddy) can be played by every member
           of your group on Community › Voice notes, with your name, the date and, for a buddy note, whose day it was for. So other

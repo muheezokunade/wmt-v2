@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { laterFirstDay } from '../../lib/firstDay';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { useAdminWho } from '../../app/adminWho';
@@ -7,14 +8,14 @@ import { LoadError, HoldButton, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
-import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myBuddy as buddyInDay } from '../../lib/buddy';
 import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyCertificates } from '../../lib/certificates';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useLeaveLeft } from '../../lib/grace';
-import { useMembershipNow } from '../../lib/membership';
+import { useFeeStatus, useMembershipNow } from '../../lib/membership';
 import { useMyFriends } from '../../lib/friends';
 import { useShop } from '../../lib/shop';
 import { liveXp, score, useMustRule, useMyDay, useMyLastDays, type MyDay } from '../../lib/today';
@@ -43,10 +44,11 @@ export function Component() {
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const isAdmin = space.role === 'owner' || space.role === 'admin';
   // MY-BUDDY: the primary buddy (kind 'buddy'), and for admins how many members still have none.
-  const myBuddy = family.data && auth.user ? buddyOf(family.data, auth.user.id) : null;
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
   const day = useMyDay(space.id, auth.user?.id ?? null);
+  // SOLO: the buddy from my_day, the same as Today, wherever they are (a buddy in another family, or a solo pair, too).
+  const myBuddy = buddyInDay(day.data);
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
@@ -80,10 +82,13 @@ export function Component() {
   // The facts on the rows. Each is left out while it loads or if it can't be read: the row still opens its page.
   const userId = auth.user?.id ?? null;
   const zone = day.data?.time_zone ?? 'Africa/Lagos';
-  const membership = membershipFact(useMembershipNow(space.id, userId, !isAdmin)?.subscription, isAdmin, zone);
+  const mine = useMembershipNow(space.id, userId, !isAdmin);
+  // NO-FEE: asked only of a member with no running membership (making it free ends it).
+  const feeStatus = useFeeStatus(space.id, userId, !isAdmin && mine !== undefined && !mine.subscription).data;
+  const membership = membershipFact(mine?.subscription, isAdmin, zone, Date.now(), mine?.plan?.trial_days, feeStatus === 'no_fee');
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
-  const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);
+  const buddyDay = buddyToday(myBuddy?.pct);
   const coins = shop.data?.open ? coinsLine(shop.data.coins) : day.data ? coinsLine(day.data.stats.coins) : undefined;
   const name = profile.data ? profile.data.first_name?.trim() || 'Your name' : '\u00a0';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
@@ -177,15 +182,15 @@ export function Component() {
         </div>
         <div>
         {/* MY-BUDDY: who your buddy is, on a card of its own; no buddy yet says what happens next. */}
-        {family.isSuccess && (
+        {day.isSuccess && (
           <section className={`${m.card} ${m.buddy}`} aria-label="Your buddy">
-            {myBuddy && family.data ? (
+            {myBuddy ? (
               <Link to="/community/family" className={m.row}>
                 <span className={m.face} data-on={buddyDay === 'on track today' || undefined} aria-hidden="true">{initials(myBuddy.firstName)}</span>
                 <span className={m.words}>
                   <span className={m.eyebrow}>Your buddy</span>
                   <span className={m.title}>{myBuddy.firstName?.trim() || 'No name yet'}</span>
-                  <span className={m.line}>{familyTitle(family.data.name)}{buddyDay ? ` · ${buddyDay}` : ''}</span>
+                  <span className={m.line}>{[myBuddy.familyName, buddyDay].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className={m.next}><Icon name="next" /></span>
               </Link>
@@ -260,7 +265,7 @@ function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | 
       <div className={s.weekHead}>
         <h2>LAST 7 DAYS</h2>
         {/* DAY-ONE: the welcome saves the goals before the rules, and nothing starts until those are accepted. */}
-        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0 })}</span>}
+        {day?.day && days.data && <span>{lastSevenLine(days.data, day.day, { fresh, starts: day.has_goals && !day.rules_first, today: day.tasks.length > 0, later: laterFirstDay(day.first_day, day.day) })}</span>}
       </div>
       {notLoaded(days) && <LoadError what="your last 7 days" reads={[days]} />}
       {day?.day && !notLoaded(days) && (
