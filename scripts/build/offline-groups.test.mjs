@@ -12,6 +12,8 @@ describe('OFFLINE-SIZE', () => {
     expect(awayGroup('src/routes/certificates/Verify.tsx')).toBe('website');
     expect(awayGroup('src/routes/certificates/Certificate.tsx')).toBeNull();
     expect(awayGroup('src/routes/auth/SignIn.tsx')).toBeNull();
+    // Previews (preview and staging builds): not stored, so an admin page a preview shows isn't stored through it.
+    expect(awayGroup('src/routes/dev/PaymentsPreview.tsx')).toBe('dev');
     expect(awayGroup('src/routes/tabs/Today.tsx')).toBeNull();
   });
 

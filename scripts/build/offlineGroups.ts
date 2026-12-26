@@ -8,12 +8,15 @@ import type { Plugin } from 'vite';
  *
  * A page's file is left out only if nothing stored reaches it: a part an admin page shares with a member page stays.
  */
-export type Away = 'admin' | 'website';
+export type Away = 'admin' | 'website' | 'dev';
 
 /** Which of the pages that aren't stored a route module belongs to, if any. Paths are relative to the project. */
 export function awayGroup(module: string): Away | null {
   const path = module.replace(/\\/g, '/').replace(/^.*?\/src\//, 'src/');
   if (path.startsWith('src/routes/admin/')) return 'admin';
+  // The /dev preview pages, in preview and staging builds only: never needed offline, and some show admin screens
+  // (PaymentsPreview imports the Payments page), which would otherwise be stored through them.
+  if (path.startsWith('src/routes/dev/') || path.startsWith('src/app/devRoutes')) return 'dev';
   if (/^src\/routes\/(website|public|store)\//.test(path) || path.startsWith('src/routes/certificates/Verify')) return 'website';
   return null;
 }
