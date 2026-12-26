@@ -343,6 +343,14 @@ AGREED.push(
     ], // check.mjs
   },
 );
+AGREED.push(
+  { // c4-today-ten (#911, 26 Dec): ten Today fixes inside the restored page (B-02, M-13, M-14, M-15, N-26, N-27, N-36, P-08,
+    // P-09, P-11; Reviewer, #830 09:30).
+    // Unseen states: Today with long text is 123px shorter at 390 (M-13's gaps) and has "Now" by the dot (P-11) at 820 and 1440.
+    pr: 911, states: ['long text: Today'], admin: [],
+    pages: ['member-today'], // check.mjs (Reviewer, 11:52: Notifications and Welcome 4 match its base)
+  },
+);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);

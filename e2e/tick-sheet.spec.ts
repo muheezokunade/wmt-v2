@@ -13,6 +13,9 @@ test('Today: a tick goes through the confirm sheet', async ({ page }, testInfo) 
   await checkScreen(page, testInfo, seen, 'today-tick-sheet', 'Today');
   await sheet.getByRole('button', { name: 'Not yet' }).click();
   await expect(action).toHaveAttribute('aria-checked', 'false');
+  // TODAY-TEN (M-13): at 390 the row now sits where "Not yet" was (15px away), and lib/secondTap.ts drops a tap there inside
+  // 400ms. A person pauses; from 434ms on the tap always counts.
+  await page.waitForTimeout(450);
   await action.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
   // TODAY-DONE: it folds into the done row, and Show finds it there, ticked.
