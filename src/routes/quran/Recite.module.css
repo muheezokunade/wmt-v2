@@ -53,3 +53,6 @@
 .error { margin: 0; color: var(--danger, #b42318); font-weight: 600; }
 /* The recorder's Redo and Send, rounded like the rest on these screens only. */
 .page button[class*="_side_"] { border-radius: 18px; }
+/* Reviewer (26 Dec): Redo and Send line up with the card's text in every state, and the round button stays a circle. */
+.page [class*="_controls_"] { justify-content: space-between; gap: 12px; }
+.page [class*="_controls_"] > button[class*="_big_"], .page [class*="_controls_"] > [class*="_bigWrap_"] { flex: none; }

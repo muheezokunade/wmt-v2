@@ -95,6 +95,15 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   // A phone that locks takes the microphone, and stops a long note on its way.
   useWakeLock(phase === 'recording' || phase === 'finishing' || phase === 'sending');
   useEffect(() => (busy ? holdUpdates() : undefined), [busy]);
+  // RECITE-TO (Reviewer, 26 Dec): tapping the round button swaps it for Stop, a new button, so focus fell to the page.
+  // After a tap that starts or carries on recording, focus goes to Stop, where the finger and the screen reader already are.
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (phase === 'starting') return;
+    if (phase === 'recording' && tapped.current) stopRef.current?.focus();
+    tapped.current = false;
+  }, [phase]);
   useEffect(() => {
     onState?.({
       recording: phase === 'starting' || phase === 'recording' || phase === 'paused' || phase === 'finishing',
@@ -490,7 +499,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           Redo
         </button>
         {phase === 'recording' ? (
-          <button type="button" className={s.big} aria-label="Stop recording" onClick={stop}>
+          <button ref={stopRef} type="button" className={s.big} aria-label="Stop recording" onClick={stop}>
             <span className={s.square} />
           </button>
         ) : phase === 'recorded' || phase === 'sending' || phase === 'finishing' ? (
@@ -500,7 +509,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         ) : (
           <span className={s.bigWrap}>
             <button type="button" className={s.big} aria-label={phase === 'paused' ? 'Carry on recording' : 'Start recording'}
-              onClick={() => void (phase === 'paused' ? carryOn() : start())} disabled={phase === 'starting' || looking}>
+              onClick={() => { tapped.current = true; void (phase === 'paused' ? carryOn() : start()); }} disabled={phase === 'starting' || looking}>
               <span className={s.dot} />
             </button>
             {/* N-30: the red button says what it does. */}
