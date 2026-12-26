@@ -10,7 +10,7 @@ import { messagesFor, SHAPE, SYSTEM, type Asked, type Message } from './prompt';
 export type Chat = Asked;
 export type Usage = { input: number; output: number; cached: number };
 /** `cost` is in millionths of a dollar, or null when we can't tell. `result` is a fixed word for the records. */
-export type Outcome = { reply: CoachReply | null; result: string; cost: number | null; usage: Usage };
+export type Outcome = { reply: CoachReply | null; result: string; cost: number | null; usage: Usage; /** Only for the made-up conversations (evals/): what our check refused. The Worker never asks for it. */ refused?: string[] };
 export interface Model {
   name: string;
   /** The most this chat's next reply can cost, tries included. */
@@ -30,9 +30,12 @@ const TRIES = 2;
 const ENOUGH_MS = 7000;
 
 const NOTES: Record<string, string> = {
-  number: 'Your last reply used a number the member never said. Leave numbers out of "say" and the reasons.',
+  number: 'Your last reply used a number the member never said. Leave numbers out of "say" and the reasons, counting words such as "three" too.',
   amount: 'Your last reply put a number in an action name that isn\'t allowed. Use a number they typed themselves, or one small amount in minutes, pages, ayat or times, or none.',
   never_amount: 'Your last reply gave an amount of weight, calories, money, medicine or fasting hours. Leave that number out, even if they typed it.',
+  must: 'Your last reply used the word "must". Leave it out, even to say you can\'t set it. If they asked for it, say: "You choose that yourself when you look over the plan."',
+  ruling: 'Your last reply gave a ruling or used a word for one. Plan the habit they named, without saying what is required, recommended or allowed.',
+  english: 'Your last reply had Pidgin in it. Write it again in simple standard English, whatever they write in.',
   harm: 'Your last plan could harm them or somebody else. Don\'t plan it. Use "refer", or ask about something else they want.',
   long: 'Your last reply was too long. Use one or two short sentences.',
   questions: 'Your last reply asked too much at once. Ask one question.',
@@ -49,7 +52,7 @@ function withNote(messages: Message[], note: string): Message[] {
   return last.role === 'system' ? [...messages.slice(0, -1), { role: 'system', content: `${last.content}\n${note}` }] : [...messages, { role: 'system', content: note }];
 }
 
-export function realModel(name: string, apiKey: string, options: { fetch?: typeof fetch; now?: () => number; effort?: 'low' | 'medium' | 'high' } = {}): Model {
+export function realModel(name: string, apiKey: string, options: { fetch?: typeof fetch; now?: () => number; effort?: 'low' | 'medium' | 'high'; keepRefused?: boolean } = {}): Model {
   const price = PRICES[name];
   if (!price) throw new Error('unknown_model');
   const now = options.now ?? Date.now;
@@ -64,6 +67,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
       let cost = 0;
       let note = '';
       let result = 'failed';
+      const refused: string[] = [];
       for (let i = 0; i < TRIES; i += 1) {
         if (i > 0 && deadline - now() < ENOUGH_MS) break;
         const messages = messagesFor(chat);
@@ -91,7 +95,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         usage.input += u.input_tokens + written + cached;
         usage.output += u.output_tokens;
         usage.cached += cached;
-        const done = (reply: CoachReply, word: string): Outcome => ({ reply, result: word, cost: Math.ceil(cost), usage });
+        const done = (reply: CoachReply, word: string): Outcome => ({ reply, result: word, cost: Math.ceil(cost), usage, ...(refused.length ? { refused } : {}) });
 
         // How it stopped comes first. Only a finished reply is read.
         if (response.stop_reason === 'refusal') return done({ kind: 'refer', about: 'refused' }, 'refusal');
@@ -107,9 +111,11 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         const checked = check(raw, heard);
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
+        if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);
         note = noteFor(checked.why);
       }
-      return { reply: null, result, cost: Math.ceil(cost), usage };
+      // It answered, and nothing it said may be shown. Our own line moves them on; sending the same words again would only do the same.
+      return { reply: { kind: 'stuck' }, result, cost: Math.ceil(cost), usage, ...(refused.length ? { refused } : {}) };
     },
   };
 }

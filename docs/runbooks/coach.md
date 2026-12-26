@@ -22,7 +22,7 @@ update public.platform_flags set enabled = true where key = 'coach';
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
 
 ## Try the made-up conversations
-Run **Workers**, target `staging`, only `coach-conversations`. It runs both models on `workers/coach/evals/cases.ts` with staging's key, then the distress and under-18 cases again with our own word lists off, so the model is tested alone. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
+Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
 ## Its database on staging, before the pull request merges
 The coach's update has a high number. If staging recorded it, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, on staging only.

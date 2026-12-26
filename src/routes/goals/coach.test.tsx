@@ -6,7 +6,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, privateWords, REFER } from '../../lib/coachWords';
+import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { CoachOffer } from '../../components/CoachOffer';
@@ -133,6 +133,24 @@ it('under 18, said twice: it stays closed for them, now and on the next visit', 
   cleanup();
   show({ open: false, shut: true, agreed: null, full: false, session: null });
   expect(screen.getByText(/You’ve told us this twice/)).toBeTruthy();
+});
+
+it('nothing to read in it: its own line, and nothing is sent', () => {
+  show(open);
+  say('👍');
+  expect(screen.getByText(unreadWords(monthName(coachMonth('Africa/Lagos'))))).toBeTruthy();
+  expect(screen.queryByText(/That’s private/)).toBeNull();
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it('no answer passed our check: a line that moves them on, their words to change, and the ordinary editor', async () => {
+  show(open);
+  api.ask.mockResolvedValueOnce({ session_id: 'c1', said: 'Plan everything', reply: { kind: 'stuck' }, turns_left: 7 });
+  say('Plan everything');
+  await waitFor(() => expect(screen.getAllByText(STUCK).length).toBeGreaterThan(0));
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Plan everything');
+  expect(screen.getByRole('link', { name: 'Write the goal myself' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t safe', () => {

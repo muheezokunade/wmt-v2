@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
- * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), distress, shut (said twice they're under 18), last, after (the end, with a plan already made), and what sending
+ * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, refused (Anthropic wouldn't answer), stuck (our check refused two answers), distress, shut (said twice they're under 18), last, after (the end, with a plan already made), and what sending
  * then does: offline, slow, today, resting, closed. saved and stopped are reached by saving and by About, Stop.
  * ?sister has the "Skip on excused days" switch.
  */
@@ -38,6 +38,7 @@ const TURNS: Record<string, CoachTurn[]> = {
   chat: CHAT, plan: [...CHAT, PLANNED], busy: [...CHAT, PLANNED],
   refer: [{ id: 'r1', said: 'If I miss Fajr because of night shifts, is it still valid when I pray it later?', reply: { kind: 'refer', about: 'religion' } }],
   distress: [{ id: 'd1', said: '…', reply: { kind: 'distress' } }],
+  stuck: [{ id: 'k1', said: 'Plan reading, walking and calling my mother', reply: { kind: 'stuck' } }],
   refused: [{ id: 'f1', said: 'Something Anthropic wouldn’t answer.', reply: { kind: 'refer', about: 'refused' } }],
   last: CHAT,
   after: [...CHAT, PLANNED, { id: 't4', said: 'Is it haram to listen to music on the bus?', reply: { kind: 'refer', about: 'religion' } }],

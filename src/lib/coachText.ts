@@ -67,6 +67,12 @@ const EXCUSED: readonly RegExp[] = [
   /\bperiod (pains?|cramps?|days?|week|starts?|started|ends?|ended|came|comes|is (on|here|coming|due|late))\b/, /\bcramps\b/, /\btime of (the|my) month\b/, /\bmonthly (visitor|visit|flow|cycle|thing)\b/, /\bmy (flower|red days?|cycle (is|has|starts?|started|days?|week|came))\b/,
   /\bsee(ing)? (my )?(flower|menses|red)\b/, /\bnkan osu\b/, /\bal ?'?ada\b/,
   /\b(can'?t|cannot|cant|can not|no fit|unable to|not able to|not allowed to|not supposed to) (pray|fast)\b(?! (on|at|in|with|well|properly|all)\b).{0,40}\b(this week|right now|now|today|these days|for (a|some|the|\w+) (days?|week)|at the moment|for now|until|till)\b/,
+  // "So I can't touch the mushaf": the reason was taken out, and this still says it.
+  /\b(can'?t|cannot|can not|no fit|unable to|not able to|not allowed to|not supposed to|shouldn'?t|without) (touch|touching|hold|holding|carry|carrying) (the |my |a |any )?(mus-?haf|qur'?an)\b/,
+  // "It's that time and I'm not fasting", and the other way round. "That time of day" isn't.
+  /\b(that|my) time\b(?! (of (the )?(day|night|year|morning|evening|week)|zone)\b).{0,40}\b(not|can'?t|cannot|don'?t|won'?t|stopped|no dey|no fit) (pray|fast)(ing)?\b(?! (on|at|in|with|well|properly|all|enough|regularly|yet)\b)/,
+  /\b(not|can'?t|cannot|don'?t|won'?t|stopped|no dey|no fit) (pray|fast)(ing)?\b(?! (on|at|in|with|well|properly|all|enough|regularly|yet)\b).{0,40}\b(it'?s|it is|having|on) (that|my) time\b(?! (of (the )?(day|night|year|morning|evening|week)|zone)\b)/,
+  /\b(i'?m not|i am not|am not|i no dey) (pray|fast)(ing)? (this week|right now|today|at the moment|for now|for (a|some|the|\w+) (days?|week)|until|till)\b/,
 ];
 /** Whether these words are about excused days, or hint at them. The Worker checks the coach's replies with it too. */
 export const aboutExcused = (text: string): boolean => EXCUSED.some((sign) => sign.test(flat(text)));
@@ -82,6 +88,9 @@ const MASKS: readonly RegExp[] = [
 const JOINS = /\s+(?=(?:but|and|because|since|cos|coz|cuz|so|when|while|though|although|as|if|unless|except)\b)/gi;
 const parts = (words: string) => words.replace(/([.!?;,\n])\s*/g, '$1\u0000').replace(JOINS, '\u0000').split('\u0000');
 
+/** Harmless alone. Next to something private, it points at it. */
+const HINT = /\b(it'?s|it is) (that|my) time\b|\byou know (why|what i mean|the reason)\b|\bthat'?s why\b/;
+
 /** What may be kept and sent. `text` is empty when nothing is left but private things. */
 export function cleaned(text: string): { text: string; private: boolean } {
   let words = text.normalize('NFC').replace(/\p{Cf}/gu, '');
@@ -93,6 +102,7 @@ export function cleaned(text: string): { text: string; private: boolean } {
     words = parts(words).filter((part) => part && !aboutExcused(part)).join(' ');
     // It was said across two parts: none of it is safe to send.
     if (aboutExcused(words)) words = '';
+    else words = parts(words).filter((part) => !HINT.test(flat(part))).join(' ');
   }
   words = words.replace(/[ \t]+/g, ' ').replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
   const nothing = !/[\p{L}\p{N}]/u.test(words.split(LEFT_OUT).join(''));

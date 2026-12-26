@@ -122,6 +122,7 @@ describe('COACH: distress and private things', () => {
 
   it('only about excused days: nothing is kept or sent', async () => {
     expect(await body(await send({ text: 'I’m on my period' }))).toEqual([200, { session_id: null, said: '', reply: { kind: 'private' }, turns_left: null }]);
+    for (const text of ['.', '👍']) expect(await body(await send({ text }))).toEqual([200, { session_id: null, said: '', reply: { kind: 'unread' }, turns_left: null }]);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -183,7 +184,7 @@ describe('COACH: the call to the model', () => {
   it.each(['refusal', 'max_tokens', 'schema_enforcement_failed', 'model_context_window_exceeded'])('stopped with “%s”: what it wrote is never read', async (stop_reason) => {
     const { out, sent } = await run([message({ stop_reason })]);
     if (stop_reason === 'refusal') expect(out.reply).toEqual({ kind: 'refer', about: 'refused' });
-    else expect([out.reply, out.result, sent.length]).toEqual([null, stop_reason, 2]);
+    else expect([out.reply, out.result, sent.length]).toEqual([{ kind: 'stuck' }, stop_reason, 2]);
     expect(out.cost).toBe(3200 * sent.length);
   });
 
@@ -192,7 +193,24 @@ describe('COACH: the call to the model', () => {
     const { out, sent } = await run([bad, message()]);
     expect([out.result, out.cost, sent.length]).toEqual(['ok_second', 6400, 2]);
     expect((sent[1]!.messages as Array<{ role: string }>).at(-1)!.role).toBe('system');
-    expect((await run([bad])).out).toMatchObject({ reply: null, result: 'rule_scripture', cost: 6400 });
+    expect((await run([bad])).out).toEqual({ reply: { kind: 'stuck' }, result: 'rule_scripture', cost: 6400, usage: { input: 6000, output: 200, cached: 4000 } });
+  });
+
+  it('what our check refused is kept only for the made-up conversations', async () => {
+    const answer = message({ content: [{ type: 'text', text: JSON.stringify({ kind: 'ask', about: null, say: 'This is a must for you.', choices: [], plan: null }) }] });
+    const fake = (async () => new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch;
+    expect((await realModel('claude-sonnet-5-6', 'key', { fetch: fake }).answer(chat, Date.now() + 9000)).refused).toBeUndefined();
+    expect((await realModel('claude-sonnet-5-6', 'key', { fetch: fake, keepRefused: true }).answer(chat, Date.now() + 9000)).refused).toHaveLength(2);
+    expect(JSON.stringify(calls)).not.toContain('This is a must');
+  });
+
+  it('by the third message a plan is asked for, once', () => {
+    const asked = { said: 'more', reply: { kind: 'ask' as const, say: 'When?', choices: [] } };
+    const plan = { kind: 'plan' as const, say: 'Here.', plan: { goal: 'Read', why: '', pillar: 'learning' as const, actions: [] } };
+    const note = (before: Chat['before']) => messagesFor({ ...chat, before }).at(-1)!.content;
+    expect(note([asked])).not.toContain('asked enough');
+    expect(note([asked, asked])).toContain('asked enough');
+    expect(note([asked, { ...asked, reply: plan }])).not.toContain('asked enough');
   });
 
   it.each([[429, 'busy', 0], [529, 'busy', 0], [401, 'http_401', 0], [500, 'http_500', null]])('an error %s: “%s”, cost %s, and no second go', async (status, result, cost) => {

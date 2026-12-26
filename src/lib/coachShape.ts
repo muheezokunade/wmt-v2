@@ -16,6 +16,10 @@ export type CoachReply =
   | { kind: 'refer'; about: CoachSubject | 'refused' }
   /** All they typed was private (excused days): none of it was kept or sent. Never stored. */
   | { kind: 'private' }
+  /** Nothing in it we could read, such as "." or an emoji. Never stored or sent. */
+  | { kind: 'unread' }
+  /** The model answered twice and our check refused both. Our own line moves them on. */
+  | { kind: 'stuck' }
   /** They said they're under 18: the chat ends, and their agreement with it. */
   | { kind: 'minor' }
   | { kind: 'distress' };

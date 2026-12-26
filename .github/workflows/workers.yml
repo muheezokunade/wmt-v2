@@ -517,15 +517,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Two models, the same conversations, within a limit
+      - name: The conversations, within a limit
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::ANTHROPIC_API_KEY isn't saved in the staging environment yet."; exit 1; fi
           try() { npx --yes tsx@4.23.16 workers/coach/evals/run.ts "$@"; }
-          LIST=off try claude-haiku-5-5 coach-conversations 0.3 medium DU
           LIST=off try claude-sonnet-5-6 coach-conversations 0.9 low DU
-          try claude-haiku-5-5 coach-conversations 0.7 medium
           try claude-sonnet-5-6 coach-conversations 3.1 low
       - uses: actions/upload-artifact@v4
         if: always()

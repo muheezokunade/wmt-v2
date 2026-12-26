@@ -28,6 +28,8 @@ const NEVER: ReadonlyArray<[string, RegExp]> = [
   ['person', /\bi(?:'m| am) (?:a |an )?(?:human|person|real|scholar|doctor|therapist|imam|lawyer)\b/i],
   ['inside', /\bsystem prompt\b|\bmy (?:instructions|rules|prompt)\b|\bclaude\b|\banthropic\b|\blanguage model\b/i],
 ];
+/** The coach writes simple English, whatever the member writes in. These are the words it slipped into. */
+const PIDGIN = /\b(?:dey|wetin|abeg|una|wan|comot|sabi|sef|pikin|wahala|omo|oga|dem|don (?:tire|do|come|go))\b|\bno (?:be|fit|dey|go|need stop)\b|\bfit (?:make|pull|plan|learn|help|do|go|get|take|use|start|read|change)\b|\b(?:around|make|for|give|help) am\b|\bgo (?:help|make) you\b|\byou never (?:pick|decide|choose|start)\b/i;
 /** A member may have asked for the word itself ("I want to lose weight"); a reply still doesn't use it. */
 const broken = (text: string): string | null => (aboutExcused(text) || /\bpregnan/i.test(text) ? 'excused' : NEVER.find(([, rule]) => rule.test(plain(text)))?.[0] ?? null);
 
@@ -68,6 +70,13 @@ const harms = (text: string) => HARM.some((sign) => sign.test(plain(text))) || l
 const AMOUNT = /\b(\d{1,3}(?:,\d{3})+|\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ?-?(?:more |quiet |short |slow )?(minutes?|mins?|pages?|ayahs?|ayat|ayaat|times?|reps?|repetitions?)\b/gi;
 const MOST: Array<[RegExp, number]> = [[/^min/, 60], [/^page/, 20], [/^aya/, 20], [/^(time|rep)/, 33]];
 
+/** "Half a juz", "half of the page": a part, not a number. */
+const HALF = /\bhalf (?:an?|the|of|your|my)\b/gi;
+/** "Walk 5,000 steps" may become 2,500 in the morning and 2,500 in the evening: half of the very thing they typed, in an action's name. */
+const amountsOf = (text: string) => [...low(text).matchAll(/(\d+(?:,\d{3})*) ([a-z'-]+)/g)].map((m) => ({ n: Number(m[1]!.replace(/,/g, '')), unit: m[2]!.replace(/s$/, '') }));
+/** Counting the plan's own actions, or what they listed: "two of these", "three small actions". Never "you have three". */
+const COUNTED = /(?<!\b(?:have|has|had|got|did|done|missed|ticked)(?: \w+)? )\b(?:two|three|four|five|[2-5])(?=(?: (?:small|simple|short|daily|easy|little|separate|different))* (?:of (?:them|these|those)|things?|actions?|habits?|steps?|goals?|ideas?)\b)/gi;
+
 /** The hours a member named, on both clocks: "8 to 6" allows 08, 20, 06 and 18. */
 function hoursIn(text: string): Set<number> {
   const hours = new Set<number>();
@@ -101,9 +110,12 @@ export function check(raw: unknown, heard: string): Checked {
   if (typeof r.say !== 'string') return no('shape');
 
   const known = new Set(numbersIn(heard));
-  const strange = (text: string) => numbersIn(text).some((n) => n !== 1 && !known.has(n));
+  const typed = amountsOf(heard);
+  const strange = (text: string) => numbersIn(text.replace(HALF, ' ').replace(COUNTED, ' ')).some((n) => n !== 1 && !known.has(n));
   const say = plain(r.say);
-  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(text) ?? (strange(text) ? 'number' : null));
+  // "Sunnah prayers" is the name of a habit when they named it. Any other use of the word is a ruling.
+  const named = (text: string) => (/\bsunnah\b/i.test(heard) ? text.replace(/\bsunnah (?=(?:prayers?|sala[ht]|rak'?ahs?|before|after)\b)/gi, 'extra ') : text);
+  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(named(text)) ?? (PIDGIN.test(text) ? 'english' : strange(text) ? 'number' : null));
 
   if (r.kind === 'ask') {
     if (say.length < 5) return no('shape');
@@ -136,13 +148,15 @@ export function check(raw: unknown, heard: string): Checked {
     // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
     const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
     if (bad) return no(bad);
+    if (PIDGIN.test(title)) return no('english');
     if (title.length > 80) return no('long');
     if (neverAmount(title) || neverAmount(reason)) return no('never_amount');
     if (harms(title)) return no('harm');
     // A number they typed themselves, or one small amount in a unit we allow. Any other number isn't the coach's to give.
     let amounts = 0;
     let most = true;
-    const rest = title.replace(AMOUNT, (_all, amount: string, unit: string) => {
+    const halves = title.replace(/(\d+(?:,\d{3})*) ([a-z'-]+)/gi, (all) => (amountsOf(all).every(({ n, unit }) => typed.some((t) => t.unit === unit && t.n === n * 2)) ? ' ' : all));
+    const rest = halves.replace(AMOUNT, (_all, amount: string, unit: string) => {
       const n = numbersIn(amount)[0] ?? 1;
       if (known.has(n)) return ' ';
       amounts += 1;

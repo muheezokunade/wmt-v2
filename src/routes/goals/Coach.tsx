@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
@@ -150,7 +150,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   const [talking, setTalking] = useState(false);
   // Seen on this phone, before anything is sent: words of distress, or only private things.
   const [hurting, setHurting] = useState(false);
-  const [aside, setAside] = useState(false);
+  const [aside, setAside] = useState('');
   const goals = useGoals(spaceId, userId, monthStart(new Date()));
   const nextGoals = useGoals(spaceId, userId, month, month !== monthStart(new Date()));
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
@@ -176,7 +176,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   async function send(words: string) {
     const said = words.trim();
     if (!said || sending) return;
-    setAside(false);
+    setAside('');
     // Our own list, here on the phone: it needs no connection, no limit and no model.
     if (distressed(said)) {
       type('');
@@ -184,11 +184,11 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
       return setHurting(true);
     }
     if (underage(said)) return tooYoung();
-    const clean = cleaned(said).text;
+    const { text: clean, private: hid } = cleaned(said);
     if (!clean) {
       type('');
       setFailed(null);
-      return setAside(true);
+      return setAside((hid ? privateWords : unreadWords)(monthName(month)));
     }
     const turn = again.current?.text === said ? again.current : { id: newId(), text: said };
     again.current = turn;
@@ -202,8 +202,10 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
       setBack(false);
       if (answer.reply.kind === 'minor') return await tooYoung();
       if (answer.reply.kind === 'distress') setHurting(true);
-      else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside(true);
+      else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside((answer.reply.kind === 'unread' ? unreadWords : privateWords)(monthName(month)));
       else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left });
+      // Theirs to change and send again.
+      if (answer.reply.kind === 'stuck') type(said);
     } catch (error) {
       type(said);
       setFailed(error instanceof CoachError ? error.reason : 'server');
@@ -267,11 +269,11 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
               <div className={s.reply}><span className={s.who}>Coach</span><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></div>
             </li>
           )}
-          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{privateWords(monthName(month))}</p></div></li>}
+          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{aside}</p></div></li>}
         </ol>
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${privateWords(monthName(month))}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
@@ -289,6 +291,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
               </div>
             )}
             {plan && !talking && !sending && <p className={s.toPlan}><TextButton onClick={() => setBack(true)}>See your plan</TextButton></p>}
+            {last?.kind === 'stuck' && !sending && !failed && <p className={s.toPlan}><Link to={editor} className={g.textLink}>Write the goal myself</Link></p>}
             {quick.length > 0 && (
               <div className={s.quick} role="group" aria-label="Quick answers">
                 {quick.map((choice) => <button key={choice} type="button" className={s.quickOne} onClick={() => void send(choice)}>{choice}</button>)}
@@ -311,6 +314,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
 
 const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
+  if (reply.kind === 'stuck') return STUCK;
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
 /** Muheez's choice. Until then the gap shows, and the coach stays closed in production. */

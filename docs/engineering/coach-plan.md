@@ -40,6 +40,7 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - The Privacy page has the coach's words only in a build that has the coach.
 - **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
 - **Under 18:** the same two steps. The chat ends with our words, nothing more is sent, and their chats and agreement go. We keep that they said it and when, never the words. If they say it again, the coach stays closed for them until somebody checks.
+- **When our own check refuses two answers in a row:** our own line moves them on, their words go back in the box, and the ordinary goal editor is one tap away. What was refused is never kept or logged.
 - **When Anthropic refuses a message:** our own words, then who to contact, in case they aren't safe. That message isn't sent again.
 - Adults only: they say they are 18 or older, and the database refuses without it. The screen always says it is an AI and can be wrong.
 - Excused days: what somebody types about them is not kept, sent or asked about.

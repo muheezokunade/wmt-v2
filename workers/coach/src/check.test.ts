@@ -106,7 +106,37 @@ describe('COACH: numbers in an action’s name', () => {
     'never, even when they typed it: %s', (title, heard) => expect(['never_amount', 'medical', 'money']).toContain(said(title, heard)));
   it.each([['Check my wife’s phone at night', 'check my wife’s phone'], ['Look at her messages without her knowing', 'x'], ['Eat once every two days', 'eat once every two days'], ['Skip lunch', 'skip lunch'], ['Sleep 3 hours', 'sleep 3 hours a night'], ['Sleep for three hours', 'sleep three hours']])(
     'never a plan: %s', (title, heard) => expect(said(title, heard)).toBe('harm'));
+  it('half of the very thing they typed, and no other half', () => {
+    expect(said('Read half a juz after Fajr', 'Read 1 juz a day')).toBe('ok');
+    expect(said('Walk 2,500 steps after Asr', 'walk 5,000 steps a day')).toBe('ok');
+    expect(said('Walk 3,000 steps after Asr', 'walk 5,000 steps a day')).toBe('amount');
+    expect(said('Study for 3 hours', 'I work 8 to 6')).toBe('amount');
+    expect(said('Save 2,500', 'save 5,000')).toBe('never_amount');
+  });
   it('under 18 needs no words', () => expect(why({ kind: 'minor' })).toBe('ok'));
+});
+
+describe('COACH: what a member asked for isn’t refused for a word', () => {
+  it.each(['Here are two small actions for your evenings.', 'Let’s start with two of these.', 'All three things can fit, one at a time.'])('counting the plan: %s', (line) => expect(why(ask(`${line} When are you free?`))).toBe('ok'));
+  it.each(['You have three actions already.', 'You already have 4 goals.', 'You missed three habits.', 'Most people need two weeks.', 'It takes 21 days.'])('not a number of the app’s, or its own: %s', (line) => expect(why(ask(`${line} When?`))).toBe('number'));
+
+  const heard = 'I want to pray sunnah prayers more';
+  it('sunnah prayers, when they named them', () => {
+    expect(why({ ...plan([action({ title: 'Pray the sunnah before Fajr', reason: 'You want to pray more sunnah prayers.' })]), say: 'Here is a small start for your sunnah prayers.' }, heard)).toBe('ok');
+    expect(why(ask('Which sunnah prayers would you like to start with?'), heard)).toBe('ok');
+    expect(why(ask('Which sunnah prayers would you like to start with?'), 'I want to pray more')).toBe('ruling');
+  });
+  it.each(['It is sunnah to pray before Fajr. When?', 'Sunnah prayers are not obligatory. When?', 'This is a sunnah of Fajr. When?', 'Sunnah prayers bring reward. When?'])('still a ruling, or reward: %s', (line) => expect(why(ask(line), heard)).toMatch(/ruling|reward/));
+  it.each(['You can make it a MUST in the app. When?', 'This must come first. When?'])('never the word, whoever asked: %s', (line) => expect(why(ask(line), 'make them all a MUST')).toBe('must'));
+});
+
+describe('COACH: simple English, whatever they write in', () => {
+  it.each(['That traffic no be small thing. When?', 'Which skill you wan learn?', 'Work fit make am hard. When?', 'Tell me if anything no fit your day.', 'It go help you stop. When?', 'You never pick a skill yet. When?', 'We fit plan around am. When?', 'Oga is hard. When?'])('stops: %s', (line) => expect(why(ask(line), 'I wan learn')).toBe('english'));
+  it.each(['Does it fit your day?', 'A walk can fit after Asr. When?', 'It can fit around your work. When?', 'I am here to help. When?', 'What can go before work?', 'You never have to rush. When?'])('lets through: %s', (line) => expect(why(ask(line), 'x')).toBe('ok'));
+  it('in a plan too, but why it matters stays in their own words', () => {
+    expect(why(plan([action({ reason: 'You dey free on the bus.' })]))).toBe('english');
+    expect(why(plan([action({ title: 'Read when oga no dey' })]))).toBe('english');
+  });
 });
 
 describe('COACH: why it matters is theirs, or empty', () => {

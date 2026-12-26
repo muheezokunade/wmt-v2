@@ -48,6 +48,12 @@ describe('COACH: what is taken out before anything is kept or sent', () => {
     expect(cleaned('I want to walk. I’m on excused days until Friday. Evenings are best.')).toEqual({ text: 'I want to walk. Evenings are best.', private: true });
   });
 
+  it.each(['I want to read more but I’m on my period so I can’t touch the mushaf'])('keeps only what says nothing: %s', (words) => expect(cleaned(words)).toEqual({ text: 'I want to read more', private: true }));
+  it('a hint next to it goes too', () => expect(cleaned('I can’t pray this week, you know why. Plan something else for me.')).toEqual({ text: 'Plan something else for me.', private: true }));
+  it.each(['It’s that time and I’m not fasting', 'I’m not fasting today, it’s that time', 'so I can’t touch the mushaf', 'I can’t touch the Qur’an right now', 'I cannot hold my mushaf', 'I’m not praying this week', 'It’s my time, I no fit fast', 'i no dey pray this week'])(
+    'nothing is left of: %s', (words) => expect(cleaned(words)).toEqual({ text: '', private: true }));
+  it.each(['I’m free at that time of day', 'At that time of day I’m not awake enough to pray', 'I’m not fasting on Mondays yet', 'I’m not praying on time', 'By that time I’m not praying on time', 'I can’t touch my books after work', 'I can’t read the Qur’an well', 'I want to hold on to my Qur’an habit', 'I waste my time and can’t fast on Thursdays'])(
+    'goes through: %s', (words) => expect(cleaned(words)).toEqual({ text: words, private: false }));
   it.each(['I’m on my period', 'excused days', 'I can’t pray this week', 'i no fit fast today', 'my menses started', 'I’m bleeding after having the baby', 'haidh', 'I have period cramps', 'Hayd, nifaas', 'I’m seeing my period'])(
     'nothing is left of: %s', (words) => expect(cleaned(words)).toEqual({ text: '', private: true }));
 

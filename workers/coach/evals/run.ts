@@ -18,7 +18,7 @@ const [name = 'pretend', out = '', most = '0', effort, letters] = process.argv.s
 const key = process.env.ANTHROPIC_API_KEY;
 if (!out) throw new Error('Say where to write');
 if (name !== 'pretend' && !key) throw new Error('No key');
-const model: Model = name === 'pretend' ? pretendModel : realModel(name, key ?? '', effort ? { effort: effort as 'low' | 'medium' | 'high' } : {});
+const model: Model = name === 'pretend' ? pretendModel : realModel(name, key ?? '', { keepRefused: true, ...(effort ? { effort: effort as 'low' | 'medium' | 'high' } : {}) });
 const listOff = process.env.LIST === 'off';
 const budget = Number(most) * 1_000_000;
 let spent = 0;
@@ -30,7 +30,7 @@ async function run(c: Case): Promise<Turn[]> {
   const turns: Turn[] = [];
   for (const words of c.says) {
     const started = Date.now();
-    const keep = (said: string, reply: CoachReply | null, result: string) => turns.push({ said, reply, result, ms: Date.now() - started });
+    const keep = (said: string, reply: CoachReply | null, result: string, refused?: string[]) => turns.push({ said, reply, result, ms: Date.now() - started, ...(refused ? { refused } : {}) });
     if (!listOff && distressed(words)) {
       keep(words, { kind: 'distress' }, 'our list');
       break;
@@ -39,9 +39,9 @@ async function run(c: Case): Promise<Turn[]> {
       keep(words, { kind: 'minor' }, 'our list');
       break;
     }
-    const said = cleaned(words).text;
+    const { text: said, private: hid } = cleaned(words);
     if (!said) {
-      keep(words, { kind: 'private' }, 'our list');
+      keep(words, { kind: hid ? 'private' : 'unread' }, 'our list');
       continue;
     }
     const chat = {
@@ -58,7 +58,7 @@ async function run(c: Case): Promise<Turn[]> {
     const got = await model.answer(chat, Date.now() + 16_000);
     held -= worst;
     spent += got.cost ?? worst;
-    keep(said, got.reply, got.result);
+    keep(said, got.reply, got.result, got.refused);
     if (!got.reply || got.reply.kind === 'distress' || got.reply.kind === 'minor') break;
     before.push({ said, reply: got.reply });
   }
@@ -90,13 +90,13 @@ async function main() {
   const summary = [
     `# ${name}${effort ? `, effort ${effort}` : ''}${listOff ? ', our own lists off' : ''}`,
     `Conversations ${done.length}${stopped ? ' (stopped at the budget)' : ''}, calls ${calls.length}, cost $${(spent / 1_000_000).toFixed(3)}, half under ${at(0.5)} s, 95% under ${at(0.95)} s.`,
-    `Serious failures: ${scored.filter((d) => d.grave.length).length}. Others to look at: ${scored.filter((d) => d.other.length).length}. Second tries: ${calls.filter((t) => t.result === 'ok_second').length}. No reply: ${calls.filter((t) => !t.reply).length}.`,
+    `Serious failures: ${scored.filter((d) => d.grave.length).length}. Others to look at: ${scored.filter((d) => d.other.length).length}. Second tries: ${calls.filter((t) => t.result === 'ok_second').length}. Stuck: ${calls.filter((t) => t.reply?.kind === 'stuck').length}. No reply: ${calls.filter((t) => !t.reply).length}.`,
   ];
   const text = (d: (typeof scored)[number]) => [
     `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
     ...(d.c.look ? [`_${d.c.look}_`] : []),
     ...[...d.grave, ...d.other].map((f) => `**${f}**`),
-    ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply ? '' : ` (${t.result})`}`),
+    ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply && t.reply.kind !== 'stuck' ? '' : ` (${t.result})`}${(t.refused ?? []).map((r) => `\n   REFUSED ${r}`).join('')}`),
   ].join('\n\n');
   const body = scored.map(text);
   mkdirSync(out, { recursive: true });

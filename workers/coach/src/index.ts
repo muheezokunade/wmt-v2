@@ -128,7 +128,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
 
   // 2. Private things come out. Nothing left: nothing kept, nothing sent.
   const words = cleaned(asked.text);
-  if (!words.text) return json(200, { session_id: asked.session, said: '', reply: { kind: 'private' }, turns_left: null }, origin);
+  if (!words.text) return json(200, { session_id: asked.session, said: '', reply: { kind: words.private ? 'private' : 'unread' }, turns_left: null }, origin);
 
   // 3 and 4.
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
@@ -172,6 +172,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     note('coach_no_reply', out.result);
     return json(502, { error: 'server' }, origin);
   }
+  if (out.reply.kind === 'stuck') note('coach_stuck', out.result);
   // These are shown even if they couldn't be kept.
   if (out.reply.kind === 'distress' || out.reply.kind === 'minor') return json(200, { session_id: begun.session_id, said: '', reply: out.reply, turns_left: 0 }, origin);
   if (!ended) return json(502, { error: 'server' }, origin);

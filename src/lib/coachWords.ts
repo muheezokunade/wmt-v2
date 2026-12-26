@@ -21,6 +21,12 @@ export const REFUSED_CONTACT = 'If you’re not safe, or you’re thinking of hu
 /** They typed only about excused days. We didn't keep it or send it, and the coach never asks. */
 export const privateWords = (month: string) => `That’s private, so we didn’t keep it or send it. Your plan doesn’t need it. What would you like to work on in ${month}?`;
 
+/** Nothing in it we could read, such as "." or an emoji. */
+export const unreadWords = (month: string) => `I couldn’t read that one. Tell me in words what you’d like to work on in ${month}.`;
+
+/** The model answered twice and our own check refused both. */
+export const STUCK = 'I couldn’t find a good answer to that. Try other words, or tell me one thing you want to do and when you’re usually free.';
+
 /**
  * The person to contact when someone is in distress. Muheez chooses them: until then this is empty, the screen shows the gap,
  * and the coach can't be switched on (coachWords.test.ts, and the Worker refuses to start without one).
