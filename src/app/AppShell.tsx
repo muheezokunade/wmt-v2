@@ -47,7 +47,8 @@ export function AppShell() {
             <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
           </Link>
           <BottomNav rail />
-          <div className={s.railOffline}><OfflineBar on="device" /></div>
+          {/* OFFLINE: on a laptop the phone's line sits at the foot of the menu too (it says what waits, and See why). */}
+          <div className={s.railOffline}>{offlineOn ? <Suspense><PhoneLine /></Suspense> : <OfflineBar on="device" />}</div>
         </header>
       )}
       <main className={s.main} id="main" data-wmt-app-main="" data-beside-menu={rail ? '' : undefined}>
