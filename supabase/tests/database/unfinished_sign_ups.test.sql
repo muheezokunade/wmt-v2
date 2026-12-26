@@ -1,21 +1,24 @@
 -- UNFINISHED-SIGN-UPS (Reviewer, #830 26 Dec 09:10): Who signed up says where each person stopped, after an hour's grace,
 -- and never for anyone deactivated or moved from the old app. Made-up people in WMT's group (created here if it isn't
--- there). Rolls back.
+-- there; on a copy that has it, its own owner reads the list and only this test's rows are counted). Rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(14);
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select ('0f100000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
-create function pg_temp.act_as(p text) returns void language plpgsql as $$
+create function pg_temp.act_as_id(p uuid) returns void language plpgsql as $$
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   execute 'set local role authenticated';
 end $$;
+create function pg_temp.act_as(p text) returns void language sql as $$ select pg_temp.act_as_id(pg_temp.u(p)) $$;
 select set_config('wmt.test_now', '2026-12-26 12:00+00', true);
 
 insert into public.spaces (id, slug, name) values (pg_temp.u('a0'), 'wmt', 'We Move Tomorrow') on conflict (slug) do nothing;
 create temp table wmt as select id from public.spaces where slug = 'wmt';
-grant select on wmt to authenticated;
+-- One owner per group (memberships_one_owner): the group's own, if it has one.
+create temp table boss as select coalesce((select m.user_id from public.memberships m join wmt on wmt.id = m.space_id where m.role = 'owner' limit 1), pg_temp.u('e0')) as id;
+grant select on wmt, boss to authenticated;
 -- O owner, D an admin. S saved a place, never signed in. G signed in, never joined (no Join form). F sent the form and
 -- signed in, never joined. W joined, Welcome not finished (the form). I joined from an invite, Welcome not finished (no
 -- form). R saved a place 20 minutes ago. X deactivated. M moved from the old app, signed in, no membership here yet.
@@ -36,10 +39,13 @@ update public.profiles set first_name = case id when pg_temp.u('e2') then 'Ghali
 insert into public.spaces (id, slug, name) values (pg_temp.u('b0'), 'us-other', 'Other');
 insert into public.memberships (space_id, user_id, role, status, created_at)
 select (select id from wmt), pg_temp.u(e), r::public.space_role, st, at from (values
-  ('e0', 'owner', 'active', timestamptz '2026-12-01'), ('e1', 'admin', 'active', '2026-12-01'), ('e4', 'member', 'active', '2026-12-26 09:00+00'),
+  ('e1', 'admin', 'active', timestamptz '2026-12-01'), ('e4', 'member', 'active', '2026-12-26 09:00+00'),
   ('e5', 'member', 'active', '2026-12-26 09:00+00'), ('e6', 'member', 'deactivated', '2026-12-20'), ('e9', 'member', 'active', '2026-12-20')) v (e, r, st, at)
 on conflict (space_id, user_id) do update set role = excluded.role, status = excluded.status, created_at = excluded.created_at;
-insert into public.memberships (space_id, user_id, role) values (pg_temp.u('b0'), pg_temp.u('e8'), 'member');
+insert into public.memberships (space_id, user_id, role, created_at)
+select (select id from wmt), pg_temp.u('e0'), 'owner', '2026-12-01' where (select id from boss) = pg_temp.u('e0');
+-- O also owns the other group, so on a copy whose WMT group has its own owner she's in a group and not "never joined".
+insert into public.memberships (space_id, user_id, role) values (pg_temp.u('b0'), pg_temp.u('e8'), 'member'), (pg_temp.u('b0'), pg_temp.u('e0'), 'owner');
 insert into public.onboarding (space_id, user_id, step, completed_at)
 select (select id from wmt), pg_temp.u(e), s, c from (values ('e4', 3, null::timestamptz), ('e5', 2, null), ('e9', 6, '2026-12-21'::timestamptz)) v (e, s, c)
 on conflict (space_id, user_id) do update set step = excluded.step, completed_at = excluded.completed_at;
@@ -53,7 +59,11 @@ select (select id from wmt), '2027', n, e, w, '{Career}', at from (values
   ('Xadijah', 'us-x@example.test', '+2348010000005', '2026-12-19 07:00+00'),
   ('Yasmin', 'us-y@example.test', '+2348010000006', '2026-12-19 07:00+00')) v (n, e, w, at);
 
-select pg_temp.act_as('e0');
+-- This test's own rows: its Join forms, and the two who came in without one.
+create temp table mine as select id::text as id from public.website_registrations where email like 'us-%@example.test'
+  union all select pg_temp.u(e)::text from (values ('e2'), ('e5')) v (e);
+grant select on mine to authenticated;
+select pg_temp.act_as_id((select id from boss));
 create temp table seen as select x from jsonb_array_elements(public.admin_season_signups((select id from wmt))) x;
 create function pg_temp.stage(p_email text) returns text language sql as $$ select x ->> 'stage' from seen where x ->> 'email' = p_email $$;
 select is(pg_temp.stage('us-s@example.test'), 'saved', 'UNFINISHED-1: a place saved, never signed in');
@@ -75,7 +85,7 @@ select pg_temp.act_as('e1');
 select is((select count(*) from jsonb_array_elements(public.admin_season_signups((select id from wmt))) x
             where x ->> 'stage' is not null and (x ->> 'email' is not null or x ->> 'whatsapp' is not null)), 0::bigint,
   'UNFINISHED-12: an admin sees the stages, never an email or number (OWNER-ONLY)');
-select is((select count(*) from jsonb_array_elements(public.admin_season_signups((select id from wmt))) x where x ->> 'stage' is not null), 5::bigint,
+select is((select count(*) from jsonb_array_elements(public.admin_season_signups((select id from wmt))) x where x ->> 'stage' is not null and x ->> 'id' in (select id from mine)), 5::bigint,
   'UNFINISHED-13: five to follow up, for the admin too');
 select pg_temp.act_as('e8');
 select throws_ok($$ select public.admin_season_signups((select id from wmt)) $$, '42501', 'not_allowed', 'UNFINISHED-14: another group''s member can''t read it');

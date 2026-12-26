@@ -343,13 +343,6 @@ AGREED.push(
     ], // check.mjs
   },
 );
-AGREED.push(
-  { // c4-unfinished-sign-ups (#912, 26 Dec): Who signed up's "Didn't finish" (Reviewer, #830 09:10). The page isn't in
-    // check.mjs; built on #897, so its three pages differ from main here too.
-    pr: 912, states: [], admin: [],
-    pages: ['member-today', 'member-notifications', 'member-welcome-4'], // check.mjs
-  },
-);
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
