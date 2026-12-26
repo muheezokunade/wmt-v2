@@ -158,3 +158,8 @@
 .next .familyLabel { margin: 0; }
 .nextList { margin: 8px 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-muted); }
 .nextList b { color: var(--ink); font-weight: 600; }
+
+/* WHATSAPP-LAST-STEP: the button, why it's written, and the two quiet ways on into the app. */
+.lastStep { display: grid; gap: 10px; }
+.lastStepNote { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
+.lastStepLater { display: flex; justify-content: center; gap: 8px 24px; flex-wrap: wrap; }

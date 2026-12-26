@@ -45,6 +45,14 @@ jobs:
         env:
           TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/migration/check-moved.test.sh
+      - name: Someone already in v2 keeps their own goals when their old account is moved (NEWCOMER-OLD-EMAIL)
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/migration/own-v2-days.test.sh
+      - name: The same at the last run's dates, 26 December (NEWCOMER-OLD-EMAIL)
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/migration/own-v2-days-last-run.test.sh
       - name: MG-02 compare gate test
         run: |
           set +e -uo pipefail
