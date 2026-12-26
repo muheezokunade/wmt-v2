@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WatchHow } from '../../components/HowTo';
 import { howTo, lengthLabel } from '../../lib/howto';
-import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
+import { Button, LoadError, ScreenSkeleton, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
@@ -187,9 +187,13 @@ export function Component() {
   // typed: "Amina 3", not "Amina 2 2". SATURDAY (rehearsal, #830 25 Dec): two people offered
   // "Amina 3" at once: the second is refused, and if she taps Continue with "Amina 3" still in the box before the next
   // offer is on screen, it must be made from "Amina" ("Amina 4"), not from "Amina 3" ("Amina 3 2").
-  const offered = useRef(new Map<string, string>());
+  // SMALL-FOUR 4: kept on the phone too, so after a reload with "Amina 3" in the box the next offer is still made from "Amina".
+  const offered = useRef(new Map<string, string>(kept.offered ?? []));
   const remember = (found: FreeName | null) => {
-    if (found?.free && found.free !== found.name) offered.current.set(found.free, offered.current.get(found.name) ?? found.name);
+    if (found?.free && found.free !== found.name) {
+      offered.current.set(found.free, offered.current.get(found.name) ?? found.name);
+      keep({ offered: [...offered.current] });
+    }
   };
   const nameBox = useRef<HTMLInputElement>(null);
 
@@ -529,7 +533,8 @@ export function Component() {
     const past = (onboarding.data?.step ?? 1) > 4;
     if (!plan && (onboarding.isPending || (past && !ownGoals))) {
       const reads = [onboarding, profile, goalsRead];
-      return <Frame step={4} onBack={back}>{reads.some(notLoaded) ? <LoadError what="your goals" reads={reads} /> : null}</Frame>;
+      // While the goals load: the usual placeholder, not a blank page (SMALL-FOUR 6).
+      return <Frame step={4} onBack={back}>{reads.some(notLoaded) ? <LoadError what="your goals" reads={reads} /> : <ScreenSkeleton label="Loading" hero={false} rows={4} />}</Frame>;
     }
     const chosen = plan ?? (past || mine.length ? mine : suggestPlan(focus));
     // Goals they already have that aren't ticked above: their own, so they can go on with only those.

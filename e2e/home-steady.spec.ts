@@ -74,3 +74,5 @@ test('after the Goal-Setting Night no place is kept', async ({ page }) => {
   await page.waitForTimeout(900);
   expect(await places(page, 'join')).toHaveLength(1);
 });
+
+// SMALL-FOUR 3: Join can still slide on a tablet or laptop before the Goal-Setting Night when the event's late answer is none or fails; too rare to change the approved page (Reviewer, #830 24 Dec 17:27), so it isn't tested.
