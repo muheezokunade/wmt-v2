@@ -818,6 +818,23 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
     await readAgain();
     expect(ticks.flushTicks, 'sent: nothing waits').toHaveBeenCalledTimes(1);
   });
+
+  it('TICK-LIMIT: it’s also tried again every 20 seconds, when the day can’t be read either', async () => {
+    const user = userEvent.setup();
+    const every = vi.spyOn(window, 'setInterval');
+    open(day());
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    const again = () => act(async () => { for (const [run, ms] of every.mock.calls) if (ms === 20_000) (run as () => void)(); await new Promise((resolve) => setTimeout(resolve, 10)); });
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'one waits').toHaveBeenCalled();
+    window.localStorage.clear();
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
+    every.mockRestore();
+  });
 });
 
 describe('A missed renewal (PAY-04)', () => {

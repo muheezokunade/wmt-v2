@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { anyWaiting, flushTicks, pendingFor, queueTick } from './ticks';
+import { anyWaiting, flushTicks, pendingFor, queueTick, AT_ONCE, TICK_LIMIT_MS, waitingToSend } from './ticks';
 
 const rpc = vi.fn();
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
@@ -252,5 +252,89 @@ describe('TICK-WAITING part 2: which ticks have waited', () => {
     queueTick({ userId: 'u', taskId: 'retapped', day: '2027-03-10', done: false }, new Date(at - 1000));
     queueTick({ userId: 'u', taskId: 'yesterday', day: '2027-03-09', done: true }, new Date(at - 9000));
     expect([...waitingFor('u', '2027-03-10', 5000, at)]).toEqual(['old']);
+  });
+});
+
+// Eleven ticks, and the second request got no answer: the other nine were never sent, however often it was tried, until the app was opened again.
+describe('TICK-LIMIT: a request that never answers', () => {
+  it('the other actions go on; after 15 seconds the stuck one waits for the next try, with the id it always had', async () => {
+    vi.useFakeTimers();
+    try {
+      const sent: string[] = [];
+      let calls = 0;
+      rpc.mockImplementation((_fn: string, args: { p_mutation: string }) => {
+        sent.push(args.p_mutation);
+        return ++calls === 2 ? new Promise(() => undefined) : Promise.resolve({ error: null });
+      });
+      const at = Date.now();
+      for (let i = 0; i < 11; i += 1) queueTick({ userId: 'u', taskId: `t${i}`, day: '2027-03-10', done: true }, new Date(at + i));
+      const first = flushTicks('u');
+      await vi.advanceTimersByTimeAsync(TICK_LIMIT_MS);
+      // c568: a time limit is not a lost connection.
+      expect(await first).toMatchObject({ sent: 10, offline: false });
+      expect(pendingFor('u', '2027-03-10').size).toBe(1);
+      expect(await flushTicks('u')).toMatchObject({ sent: 1, offline: false });
+      expect(anyWaiting('u')).toBe(false);
+      expect(sent.at(-1), 'the same tick again, not a new one').toBe(sent[1]);
+      expect(new Set(sent).size).toBe(11);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('four stuck requests (every worker) hold back only their own actions: the rest go after 15 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const stuck = new Set(['t0', 't1', 't2', 't3']);
+      rpc.mockImplementation((_fn: string, args: { p_task: string }) => (stuck.has(args.p_task) ? new Promise(() => undefined) : Promise.resolve({ error: null })));
+      const at = Date.now();
+      for (let i = 0; i < 8; i += 1) queueTick({ userId: 'u', taskId: `t${i}`, day: '2027-03-10', done: true }, new Date(at + i));
+      // A newer tap on a stuck action waits behind it, so the server still ends with the newer one.
+      queueTick({ userId: 'u', taskId: 't0', day: '2027-03-10', done: false }, new Date(at + 9));
+      let result: Awaited<ReturnType<typeof flushTicks>> | undefined;
+      void flushTicks('u').then((r) => { result = r; });
+      await vi.advanceTimersByTimeAsync(TICK_LIMIT_MS - 1);
+      expect(result).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(result).toMatchObject({ sent: 4, offline: false });
+      expect(rpc.mock.calls.filter(([, a]) => a.p_task === 't0')).toHaveLength(1);
+      expect(pendingFor('u', '2027-03-10').size).toBe(4);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a lost connection still stops everything', async () => {
+    let calls = 0;
+    rpc.mockImplementation(() => Promise.resolve(++calls === 1 ? { error: { message: 'TypeError: Failed to fetch' } } : { error: null }));
+    const at = Date.now();
+    for (let i = 0; i < 8; i += 1) queueTick({ userId: 'u', taskId: `t${i}`, day: '2027-03-10', done: true }, new Date(at + i));
+    const result = await flushTicks('u');
+    expect(result.offline).toBe(true);
+    // Only the ones already on their way when it failed; nothing new starts.
+    expect(rpc.mock.calls.length).toBeLessThanOrEqual(AT_ONCE);
+    expect(pendingFor('u', '2027-03-10').size).toBe(8 - result.sent);
+  });
+
+  it('an answer that comes in time leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    try {
+      rpc.mockResolvedValue({ error: null });
+      queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true });
+      await flushTicks('u');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a tick held because something is overdue waits for that, not for the connection', async () => {
+    rpc.mockResolvedValue({ error: { message: 'ticking_blocked' } });
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true, spaceId: 's' });
+    expect(waitingToSend('u')).toBe(true);
+    await flushTicks('u');
+    expect(anyWaiting('u')).toBe(true);
+    expect(waitingToSend('u')).toBe(false);
   });
 });
