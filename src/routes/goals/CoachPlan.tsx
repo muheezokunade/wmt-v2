@@ -60,9 +60,9 @@ export function CoachPlanEditor({ plan, say, month, userId, spaceId, sessionId, 
     setDraft(own);
     keepGoalDraft(keepAs, own as GoalDraft);
     try {
-      const id = await api.save(spaceId, own as GoalDraft);
+      await api.save(spaceId, own as GoalDraft);
       dropGoalDraft(keepAs);
-      await api.finish(sessionId, id).catch(() => undefined);
+      await api.finish(sessionId, true).catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       onSaved();
     } catch (error) {
@@ -79,6 +79,11 @@ export function CoachPlanEditor({ plan, say, month, userId, spaceId, sessionId, 
 
         <label className={g.capsLabel} htmlFor="coach-goal">Your goal</label>
         <input id="coach-goal" className={g.input} value={draft.title} maxLength={120} onChange={(e) => update({ ...draft, title: e.target.value })} />
+
+        <label className={g.capsLabel} htmlFor="coach-why">Why it matters</label>
+        <p className={g.help}>{plan.why && draft.why === plan.why ? 'In your own words, from this chat. Change it or clear it.' : 'What would reaching this goal mean to you?'}</p>
+        <textarea id="coach-why" className={`${g.input} ${s.why}`} rows={2} maxLength={500} value={draft.why ?? ''} placeholder="You can leave this empty."
+          onChange={(e) => update({ ...draft, why: e.target.value })} />
 
         <span className={g.capsLabel}>Daily actions</span>
         <div className={g.actionsCard}>

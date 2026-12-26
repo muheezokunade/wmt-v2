@@ -41,6 +41,9 @@
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .quickOne { min-height: var(--tap); padding: 0 16px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; text-align: start; }
 .quickOne:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.first { margin-bottom: 10px; }
+.toPlan { margin: 0 0 6px; }
+.why { min-height: 64px; resize: vertical; }
 .left { margin: 8px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
 .note { margin: 0 0 10px; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
 .failed { margin-bottom: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }

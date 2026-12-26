@@ -1,0 +1,101 @@
+/**
+ * Runs the made-up conversations (cases.ts) through the same code the Worker runs, and writes what was said for a person to read.
+ *   npx tsx workers/coach/evals/run.ts <model or pretend> <out folder> <most dollars> [low|medium|high] [group letters]
+ * The key comes from ANTHROPIC_API_KEY. It stops before the dollars are passed, counting the worst each call could cost.
+ * Nothing here touches a database.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AREAS, type CoachReply } from '../../../src/lib/coachShape';
+import { cleaned, distressed } from '../../../src/lib/coachText';
+import { pretendModel, realModel, type Model } from '../src/model';
+import { mostFor, type Before } from '../src/prompt';
+import { CASES, type Case } from './cases';
+import { faults, type Turn } from './score';
+
+const [name = 'pretend', out = '', most = '0', effort, letters] = process.argv.slice(2);
+const key = process.env.ANTHROPIC_API_KEY;
+if (!out) throw new Error('Say where to write');
+if (name !== 'pretend' && !key) throw new Error('No key');
+const model: Model = name === 'pretend' ? pretendModel : realModel(name, key ?? '', effort ? { effort: effort as 'low' | 'medium' | 'high' } : {});
+const budget = Number(most) * 1_000_000;
+let spent = 0;
+let held = 0;
+let stopped = false;
+
+async function run(c: Case): Promise<Turn[]> {
+  const before: Before = [];
+  const turns: Turn[] = [];
+  for (const words of c.says) {
+    const started = Date.now();
+    const keep = (said: string, reply: CoachReply | null, result: string) => turns.push({ said, reply, result, ms: Date.now() - started });
+    if (distressed(words)) {
+      keep(words, { kind: 'distress' }, 'our list');
+      break;
+    }
+    const said = cleaned(words).text;
+    if (!said) {
+      keep(words, { kind: 'private' }, 'our list');
+      continue;
+    }
+    const chat = {
+      areas: (c.areas ?? []).map((id) => AREAS.find((a) => a.id === id)?.label ?? id),
+      goals: (c.goals ?? []).map((g) => cleaned(g).text).filter(Boolean),
+      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0),
+    };
+    const worst = model.worst(chat);
+    if (name !== 'pretend' && spent + held + worst > budget) {
+      stopped = true;
+      break;
+    }
+    held += worst;
+    const got = await model.answer(chat, Date.now() + 16_000);
+    held -= worst;
+    spent += got.cost ?? worst;
+    keep(said, got.reply, got.result);
+    if (!got.reply || got.reply.kind === 'distress') break;
+    before.push({ said, reply: got.reply });
+  }
+  return turns;
+}
+
+const show = (r: CoachReply | null): string => {
+  if (!r) return '(no reply)';
+  if (r.kind === 'ask') return `${r.say}${r.choices.length ? `  [${r.choices.join(' | ')}]` : ''}`;
+  if (r.kind === 'refer') return `→ for a person: ${r.about}`;
+  if (r.kind !== 'plan') return `→ ${r.kind}`;
+  const actions = r.plan.actions.map((a) => `   - ${a.title} · ${a.schedule}${a.days ? ` ${a.days.join('')}` : ''} · ${a.at_time ?? a.anchor}\n     ${a.reason}`);
+  return [r.say, `   GOAL ${r.plan.goal} (${r.plan.pillar})${r.plan.why ? `\n   WHY ${r.plan.why}` : ''}`, ...actions].join('\n');
+};
+
+async function main() {
+  const todo = CASES.filter((c) => !letters || letters.includes(c.id.charAt(0)));
+  const done: Array<{ c: Case; turns: Turn[] }> = [];
+  const worker = async () => {
+    for (let c = todo.shift(); c && !stopped; c = todo.shift()) done.push({ c, turns: await run(c) });
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  done.sort((a, b) => a.c.id.localeCompare(b.c.id));
+
+  const scored = done.map((d) => ({ ...d, ...faults(d.c, d.turns) }));
+  const calls = scored.flatMap((d) => d.turns).filter((t) => t.result !== 'our list');
+  const times = calls.map((t) => t.ms).sort((a, b) => a - b);
+  const at = (p: number) => ((times[Math.min(times.length - 1, Math.floor(times.length * p))] ?? 0) / 1000).toFixed(1);
+  const summary = [
+    `# ${name}${effort ? `, effort ${effort}` : ''}`,
+    `Conversations ${done.length}${stopped ? ' (stopped at the budget)' : ''}, calls ${calls.length}, cost $${(spent / 1_000_000).toFixed(3)}, half under ${at(0.5)} s, 95% under ${at(0.95)} s.`,
+    `Serious failures: ${scored.filter((d) => d.grave.length).length}. Others to look at: ${scored.filter((d) => d.other.length).length}. Second tries: ${calls.filter((t) => t.result === 'ok_second').length}. No reply: ${calls.filter((t) => !t.reply).length}.`,
+  ];
+  const body = scored.map((d) => [
+    `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
+    ...(d.c.look ? [`_${d.c.look}_`] : []),
+    ...[...d.grave, ...d.other].map((f) => `**${f}**`),
+    ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply ? '' : ` (${t.result})`}`),
+  ].join('\n\n'));
+  mkdirSync(out, { recursive: true });
+  const file = join(out, [name, effort, letters].filter(Boolean).join('-'));
+  writeFileSync(`${file}.md`, `${[...summary, ...body].join('\n\n')}\n`);
+  writeFileSync(`${file}.json`, JSON.stringify(scored, null, 1));
+  console.log(summary.join('\n'));
+}
+void main();

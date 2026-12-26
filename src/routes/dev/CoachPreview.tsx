@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
- * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, private, distress, last, and what sending
+ * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, distress, last, after (the end, with a plan already made), and what sending
  * then does: offline, slow, today, resting, closed. saved and stopped are reached by saving and by About, Stop.
  * ?sister has the "Skip on excused days" switch.
  */
@@ -21,6 +21,7 @@ const USER = { id: 'dev-user', email: 'member@example.test' };
 
 const PLAN: CoachPlan = {
   goal: 'Read more this month',
+  why: 'I want my evenings back',
   pillar: 'learning',
   actions: [
     { title: 'Read for 10 minutes on the bus', reason: 'You said the bus to work is the one time nobody needs you.', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null },
@@ -38,7 +39,7 @@ const TURNS: Record<string, CoachTurn[]> = {
   refer: [{ id: 'r1', said: 'If I miss Fajr because of night shifts, is it still valid when I pray it later?', reply: { kind: 'refer', about: 'religion' } }],
   distress: [{ id: 'd1', said: '…', reply: { kind: 'distress' } }],
   last: CHAT,
-  private: [{ id: 'p1', said: '[left out]', reply: { kind: 'private' } }],
+  after: [...CHAT, PLANNED, { id: 't4', said: 'Is it haram to listen to music on the bus?', reply: { kind: 'refer', about: 'religion' } }],
 };
 
 function goal(id: string, month: string, title: string, pillar: Goal['pillar'], actions: string[]): Goal {
@@ -48,7 +49,7 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
 
 function pretend(state: string): CoachApi {
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
-  const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' ? 0 : 8 - TURNS[state]!.length } : null;
+  const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed' };
   let sent = TURNS[state]?.length ?? 0;
   return {

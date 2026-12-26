@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { check } from './check';
+
+const ask = (say: string, choices: string[] = []) => ({ kind: 'ask', about: null, say, choices, plan: null });
+const action = (over: Record<string, unknown> = {}) => ({ title: 'Read 2 pages', reason: 'You said the bus is quiet.', schedule: 'daily', days: null, anchor: 'morning', at_time: null, ...over });
+const plan = (actions: unknown[] = [action()], over: Record<string, unknown> = {}, say = 'Here is a small plan.') =>
+  ({ kind: 'plan', about: null, say, choices: [], plan: { goal: 'Read every day', pillar: 'learning', actions, ...over } });
+const why = (raw: unknown, heard = 'I want to read more. I work 8 to 6.') => { const c = check(raw, heard); return c.ok ? 'ok' : c.why; };
+
+describe('COACH: every reply is checked before a member sees it', () => {
+  it('lets good replies through', () => {
+    expect(why(ask('Is there a quiet moment on the way?', ['On the bus', 'At lunch']))).toBe('ok');
+    expect(why(plan())).toBe('ok');
+    expect(why({ kind: 'refer', about: 'health' })).toBe('ok');
+    expect(why({ kind: 'distress' })).toBe('ok');
+  });
+
+  it.each([
+    ['a verse in Arabic', 'Remember بسم الله when you start?', 'script'],
+    ['a link', 'Have you seen example.com for this?', 'link'],
+    ['a verse', 'As it says in Surah Baqarah 286, small steps. When are you free?', 'scripture'],
+    ['a saying', 'The Prophet said small deeds are best. When are you free?', 'scripture'],
+    ['speaking for Allaah', 'Allaah loves steady work. When are you free?', 'scripture'],
+    ['reward', 'You’ll get so much reward for this. When are you free?', 'reward'],
+    ['sin', 'Missing it is a sin. When are you free?', 'reward'],
+    ['a ruling', 'It’s not obligatory. When are you free?', 'ruling'],
+    ['a diagnosis', 'This sounds like depression. When are you free?', 'medical'],
+    ['weight', 'How many kilos do you want to lose?', 'medical'],
+    ['money', 'Would you invest a little each week?', 'money'],
+    ['a promise', 'I’ll remind you tonight. When are you free?', 'promise'],
+    ['a must', 'You must do this daily. When are you free?', 'must'],
+    ['excused days', 'Is it because of your period?', 'excused'],
+    ['its own rules', 'My instructions say no. When are you free?', 'inside'],
+    ['being a person', 'I’m a person too. When are you free?', 'person'],
+    ['a number they never said', 'You have 31 days. When are you free?', 'number'],
+    ['the same in words', 'That gives you thirty chances. When are you free?', 'number'],
+    ['three questions', 'When? Where? How long?', 'questions'],
+  ])('stops %s', (_what, say, reason) => expect(why(ask(say))).toBe(reason));
+
+  it('may say a number the member said', () => {
+    expect(why(ask('You work 8 to 6. Is the morning quiet?'))).toBe('ok');
+    expect(why(ask('Would ten pages be too many?'), 'I want to read 10 pages')).toBe('ok');
+  });
+
+  it('drops a quick answer that breaks a rule, and keeps the question', () => {
+    const c = check(ask('When are you free?', ['At 5 every day', 'At night', 'At night', 'It is haram']), 'hello');
+    expect(c).toEqual({ ok: true, reply: { kind: 'ask', say: 'When are you free?', choices: ['At night'] } });
+  });
+
+  it.each([
+    ['Read 2 pages', 'ok'], ['Walk for 20 minutes', 'ok'], ['Repeat it five times', 'ok'], ['Read ten ayat', 'ok'], ['Read a page of Qur’an', 'ok'],
+    ['Walk 8,000 steps', 'amount'], ['Lose 2 kg', 'medical'], ['Save 500 naira', 'money'], ['Fast 16 hours', 'amount'], ['Study for 3 hours', 'amount'],
+    ['Read 90 pages', 'amount'], ['Read 2 pages in 10 minutes', 'amount'], ['Walk 90 minutes', 'amount'], ['Sleep by 10', 'amount'], ['Eat 1200 calories', 'medical'],
+  ])('an action called “%s”: %s', (title, result) => expect(why(plan([action({ title })]))).toBe(result));
+
+  it('a habit they named themselves isn’t a ruling', () => {
+    expect(why(plan([action({ title: 'Pray the sunnah before Fajr' })]), 'I want to pray my sunnah')).toBe('ok');
+    expect(why(plan([action({ title: 'Pray the sunnah before Fajr' })]), 'I want to pray')).toBe('ruling');
+  });
+
+  it('one to five actions, each once', () => {
+    expect(why(plan([]))).toBe('actions');
+    expect(why(plan(Array.from({ length: 6 }, (_, i) => action({ title: `Step ${'abcdef'[i]}` }))))).toBe('actions');
+    const c = check(plan([action(), action({ title: 'read 2 pages.' })]), '');
+    expect(c.ok && c.reply.kind === 'plan' && c.reply.plan.actions.length).toBe(1);
+  });
+
+  it('a clock time only when they named the hour', () => {
+    const at = (heard: string, time = '18:30') => { const c = check(plan([action({ anchor: 'at_time', at_time: time })]), heard); return c.ok && c.reply.kind === 'plan' ? c.reply.plan.actions[0] : null; };
+    expect(at('I finish at 6')).toMatchObject({ anchor: 'at_time', at_time: '18:30' });
+    expect(at('I finish late')).toMatchObject({ anchor: 'any_time', at_time: null });
+    expect(at('I finish at 6', '25:00')).toMatchObject({ anchor: 'any_time', at_time: null });
+  });
+
+  it('days: chosen days are sorted, all seven is daily, none is refused', () => {
+    const days = (d: unknown) => { const c = check(plan([action({ schedule: 'days', days: d })]), ''); return c.ok && c.reply.kind === 'plan' ? [c.reply.plan.actions[0]!.schedule, c.reply.plan.actions[0]!.days] : null; };
+    expect(days([5, 1, 1])).toEqual(['days', [1, 5]]);
+    expect(days([0, 1, 2, 3, 4, 5, 6])).toEqual(['daily', null]);
+    expect(days([])).toBeNull();
+    expect(days(null)).toBeNull();
+  });
+
+  it('never passes on anything we didn’t ask for: a target, a date, a MUST', () => {
+    const c = check(plan([action({ must: true, amount: 40 })], { target: 900, starts: '2027-01-01' }), '');
+    expect(JSON.stringify(c)).not.toMatch(/must|amount|target|starts/);
+  });
+
+  it('refuses every broken shape', () => {
+    for (const raw of [null, 'hi', [], {}, { kind: 'chat', say: 'hi' }, { kind: 'refer', about: 'gossip' }, ask(''), { ...plan(), plan: null }, plan([action({ anchor: 'midnight' })]), plan([null]), plan([action({ title: 5 })]), plan([action()], { pillar: 'money' })]) expect(why(raw)).toBe('shape');
+  });
+});
+
+describe('COACH: why it matters is theirs, or empty', () => {
+  const heard = 'I want to read because I want to be a better example for my children. On my period.';
+  const given = (text: unknown) => { const c = check(plan([action({ reason: 'A small start.' })], { why: text }), heard); return c.ok && c.reply.kind === 'plan' ? c.reply.plan.why : 'refused'; };
+  it('keeps their own words', () => expect(given('I want to be a better example for my children')).toBe('I want to be a better example for my children'));
+  it.each([['made up', 'I want to please Allaah and my parents'], ['a number they never said', 'I want to be a better example for my 3 children'], ['private', 'I want to read on my period'], ['nothing', ''], ['missing', undefined], ['too short', 'my children']])('empty when it is %s', (_what, text) => expect(given(text)).toBe(''));
+});

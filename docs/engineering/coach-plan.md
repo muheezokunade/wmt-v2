@@ -6,8 +6,8 @@ One page. "Plan with me" helps a member turn what they want into one goal with u
 1. Opens **Plan with me** from Goals, New goal or Plan the month. (Today isn't touched.)
 2. First time only: reads what is sent, to whom, what isn't, and how to stop. Ticks the box and agrees.
 3. Picks areas, ticks any goal titles they want to include (none ticked at first), and says what they want.
-4. Answers one or two questions at a time, up to eight answers.
-5. Gets a plan: one goal, up to five actions, a reason under each. They change anything, then tap Save.
+4. Answers one or two questions at a time, up to eight answers. The plan comes by the seventh, so one is left to change it.
+5. Gets a plan: one goal, one to three actions (five if they ask), a reason under each, and why it matters if they said so. They change anything, then tap Save. If they ask something else afterwards, the plan is still one tap away.
 
 Nothing is saved without that tap. The ordinary goal editor is one tap away on every screen.
 
@@ -18,6 +18,8 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 
 - The model answers in one fixed shape: ask, plan, "this is for a person", or distress. For the last two the member reads words we wrote.
 - Our code checks every reply before it's shown: no links, no Arabic, no ayah or hadith, no rulings, no words about rewards, no number the member didn't say (an action's own name may hold a small amount, like "10 minutes").
+- The app counts the actions they already have, prayers left out, and tells the model only the most to suggest: three, two (more than 5) or one (more than 10). The count isn't sent.
+- Why it matters is kept only when it's made of words they typed.
 - A plan saves through `saveGoal()`, the goal editor's own save, with its own id. Tapping twice can't make two goals.
 
 ## The parts
@@ -35,10 +37,11 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - Members reach only their own rows, tested with somebody else's chat id. No admin screen or function reads a chat.
 - No words from a chat in Sentry, logs or analytics. Call records hold only counts, time and result.
 - Emails, phone numbers and links are taken out before anything is sent.
+- The Privacy page has the coach's words only in a build that has the coach.
 - **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
 - Adults only: they say they are 18 or older, and the database refuses without it. The screen always says it is an AI and can be wrong.
 - Excused days: what somebody types about them is not kept, sent or asked about.
-- Stop is one tap: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
+- Stop is one tap, from About or from You › Settings: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
 
 ## Dates (Lagos)
 | When | What |

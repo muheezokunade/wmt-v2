@@ -4,19 +4,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, Chip, ChipGroup, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { cleaned, distressed } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_WORDS, REFER } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
+import { LONGEST } from '../../lib/coachShape';
 import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
-
-const LONGEST = 600;
 
 /** COACH: "Plan with me" (/goals/coach). The agreement, the chat, the plan to edit, and every way it can end. */
 export function Component() {
@@ -85,7 +85,7 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
   return (
     <div className={g.body}>
       <h2 className={s.lead}>Say what you want. The coach helps you turn it into small daily actions.</h2>
-      <p className={s.text}>It asks a few questions about your days, then suggests up to five actions. You change what you like. Nothing is saved until you tap Save.</p>
+      <p className={s.text}>It asks a few questions about your days, then suggests a few actions. You change what you like. Nothing is saved until you tap Save.</p>
       <h3 className={g.capsLabel}>Before you start</h3>
       <WhatIsSent />
       <label className={s.agree}>
@@ -109,15 +109,15 @@ function WhatIsSent() {
       <dt>You’ll be talking to an AI, not a person</dt>
       <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
-      <dd>What you type here, the areas you pick, and the titles of any goals you choose to include.</dd>
+      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.</dd>
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
-      <dt>What WMT never sends</dt>
-      <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. Please don’t type names or private health details.</dd>
+      <dt>What WMT never adds</dt>
+      <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
-      <dd>Only you. Your group’s owner and admins can’t. We delete each chat after 30 days.</dd>
+      <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.</dd>
       <dt>How to stop</dt>
-      <dd>Tap About, then Stop. We delete your chats at once and keep only the version you agreed to, and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.</dd>
+      <dd>Tap About, then Stop, or go to You › Settings. We delete your chats at once and keep only the version you agreed to, and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.</dd>
     </dl>
   );
 }
@@ -144,19 +144,26 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   const [failed, setFailed] = useState<CoachFailure | null>(null);
   const again = useRef<{ id: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
+  // Seen on this phone, before anything is sent: words of distress, or only private things.
+  const [hurting, setHurting] = useState(false);
+  const [aside, setAside] = useState(false);
   const goals = useGoals(spaceId, userId, monthStart(new Date()));
   const nextGoals = useGoals(spaceId, userId, month, month !== monthStart(new Date()));
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
 
   const turns = session?.turns ?? [];
   const last = turns[turns.length - 1]?.reply;
-  const plan: CoachPlan | null = last?.kind === 'plan' ? last.plan : null;
+  // The newest plan, even when they went on to ask something else: it's never lost.
+  const planAt = turns.reduce((at, turn, i) => (turn.reply.kind === 'plan' ? i : at), -1);
+  const planned = planAt >= 0 ? turns[planAt]!.reply : null;
+  const plan: CoachPlan | null = planned?.kind === 'plan' ? planned.plan : null;
+  const [back, setBack] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const newest = useRef<HTMLParagraphElement>(null);
   const count = turns.length;
   useEffect(() => {
-    if (count || sending) end.current?.scrollIntoView?.({ block: 'end' });
-  }, [count, sending]);
+    if (count || sending || aside) end.current?.scrollIntoView?.({ block: 'end' });
+  }, [count, sending, aside]);
 
   const type = (value: string) => {
     setText(value);
@@ -165,25 +172,45 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   async function send(words: string) {
     const said = words.trim();
     if (!said || sending) return;
+    setAside(false);
+    // Our own list, here on the phone: it needs no connection, no limit and no model.
+    if (distressed(said)) {
+      type('');
+      setFailed(null);
+      return setHurting(true);
+    }
+    const clean = cleaned(said).text;
+    if (!clean) {
+      type('');
+      setFailed(null);
+      return setAside(true);
+    }
     const turn = again.current?.text === said ? again.current : { id: newId(), text: said };
     again.current = turn;
     setSending(turn);
     setFailed(null);
     try {
-      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, text: said });
+      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, text: clean });
       again.current = null;
       type('');
       setTalking(false);
-      onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left });
+      setBack(false);
+      if (answer.reply.kind === 'distress') setHurting(true);
+      else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside(true);
+      else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left });
     } catch (error) {
       type(said);
       setFailed(error instanceof CoachError ? error.reason : 'server');
     }
     setSending(null);
   }
-  async function leave() {
-    if (session) await api.finish(session.id, null).catch(() => undefined);
+  /** Put this chat away. After "Start again" their first message is still there to send or change. */
+  async function leave(words = '') {
+    type(words);
+    setFailed(null);
+    if (session) await api.finish(session.id, false).catch(() => undefined);
     onSession(null);
+    setHurting(false);
   }
 
   const header = (title: string, back: () => void) => (
@@ -192,15 +219,15 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
 
-  if (last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
+  if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
   if (failed === 'today') return wrap('Plan with me', <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
   if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
   if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
-  if (plan && session && !talking) {
+  if (plan && session && (last?.kind === 'plan' ? !talking : back)) {
     return wrap('Your plan', (
-      <CoachPlanEditor key={turns.length} plan={plan} say={last?.kind === 'plan' ? last.say : ''} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={turns.length}
+      <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => setTalking(true)} onDrop={() => void leave()} onSaved={() => onSaved(month)} />
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} />
     ));
   }
 
@@ -228,15 +255,17 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
               <div className={s.reply}><span className={s.who}>Coach</span><p className={s.thinking}>Thinking<span aria-hidden="true">…</span></p></div>
             </li>
           )}
+          {aside && <li><div className={s.reply}><span className={s.who}>Coach</span><p>{PRIVATE_WORDS}</p></div></li>}
         </ol>
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${PRIVATE_WORDS}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
-            <p className={s.note}>That’s the end of this chat. You can start another, or write the goal yourself.</p>
-            <Button block onClick={() => void leave()}>Start again</Button>
+            <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : 'That’s the end of this chat. Start again and your first message is kept, or write the goal yourself.'}</p>
+            {plan && <div className={s.first}><Button block onClick={() => setBack(true)}>See your plan</Button></div>}
+            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n').slice(0, LONGEST))}>Start again</Button>
             <p className={s.under}><Link to={editor} className={g.textLink}>Write my own goal</Link></p>
           </>
         ) : (
@@ -247,6 +276,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
                 <Link to={editor} className={g.inlineLink}>Write the goal myself</Link>
               </div>
             )}
+            {plan && !talking && !sending && <p className={s.toPlan}><TextButton onClick={() => setBack(true)}>See your plan</TextButton></p>}
             {quick.length > 0 && (
               <div className={s.quick} role="group" aria-label="Quick answers">
                 {quick.map((choice) => <button key={choice} type="button" className={s.quickOne} onClick={() => void send(choice)}>{choice}</button>)}
@@ -267,7 +297,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   );
 }
 
-const replyWords = (reply: CoachReply) => (reply.kind === 'refer' ? REFER[reply.about] : reply.kind === 'private' ? PRIVATE_WORDS : reply.kind === 'distress' ? '' : reply.say);
+const replyWords = (reply: CoachReply) => (reply.kind === 'refer' ? REFER[reply.about] : reply.kind === 'private' || reply.kind === 'distress' ? '' : reply.say);
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {

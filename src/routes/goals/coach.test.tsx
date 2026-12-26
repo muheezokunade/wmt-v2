@@ -1,0 +1,187 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SpaceContext } from '../../app/space';
+import { AuthContext } from '../../lib/auth';
+import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import type { CoachReply } from '../../lib/coachPlan';
+import { COACH_VERSION, PRIVATE_WORDS, REFER } from '../../lib/coachWords';
+import { goalsKey, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
+import { profileKey } from '../../lib/you';
+import { CoachOffer } from '../../components/CoachOffer';
+import { CoachStop } from '../you/CoachStop';
+import { Component as Coach } from './Coach';
+
+// COACH: what a member sees and does, with the database and the coach Worker standing in.
+const USER = { id: 'u1', email: 'member@example.test' };
+const SPACE = { id: 's1', slug: 'wmt', name: 'WMT', role: 'member' as const };
+const ASK: CoachReply = { kind: 'ask', say: 'When are you free?', choices: ['On the bus'] };
+const PLAN: CoachReply = { kind: 'plan', say: 'A small start.', plan: { goal: 'Read more', why: 'I want my evenings back', pillar: 'learning', actions: [
+  { title: 'Read 2 pages', reason: 'You said the bus is quiet.', schedule: 'daily', days: null, anchor: 'morning', at_time: null },
+  { title: 'Phone away', reason: 'You said it eats the evening.', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null },
+] } };
+const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, session: null };
+const talking = (reply: CoachReply, turns_left = 7): CoachState => ({ ...open, session: { id: 'c1', month: nextMonthStart(new Date()), turns: [{ id: 't1', said: 'I want to read', reply }], turns_left } });
+
+const api = {
+  state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn(async () => undefined),
+  finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
+  save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+};
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
+afterEach(cleanup);
+function show(state: CoachState, screenOf = <Coach />) {
+  api.state.mockResolvedValue(state);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(coachKey(USER.id), state);
+  client.setQueryData(profileKey(USER.id), { id: USER.id, time_zone: 'Africa/Lagos' });
+  client.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(new Date())), []);
+  client.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(new Date())), []);
+  render(
+    <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
+      <MemoryRouter initialEntries={['/goals/coach']}><Routes><Route path="/goals/coach" element={screenOf} /><Route path="*" element={<p>elsewhere</p>} /></Routes></MemoryRouter>
+    </CoachApiContext.Provider></SpaceContext.Provider></AuthContext.Provider></QueryClientProvider>);
+}
+const say = (words: string) => { fireEvent.change(screen.getByRole('textbox'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: /^(Send|Try again)$/ })); };
+
+it('the card is there only when the coach is open and has room', () => {
+  for (const [state, there] of [[open, true], [{ ...open, open: false }, false], [{ ...open, agreed: null, full: true }, false]] as const) {
+    show(state, <CoachOffer />);
+    expect(Boolean(screen.queryByText('Plan with me'))).toBe(there);
+    cleanup();
+  }
+});
+
+it('nothing is sent before they say they are 18 and agree', async () => {
+  show({ ...open, agreed: null });
+  const start = screen.getByRole('button', { name: 'Agree and start' }) as HTMLButtonElement;
+  const [adult, yes] = screen.getAllByRole('checkbox');
+  expect(screen.getByText(/talking to an AI, not a person/)).toBeTruthy();
+  fireEvent.click(yes!);
+  expect(start.disabled).toBe(true);
+  fireEvent.click(adult!);
+  fireEvent.click(start);
+  await waitFor(() => expect(api.agree).toHaveBeenCalledWith(COACH_VERSION, true));
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(await screen.findByRole('textbox')).toBeTruthy();
+  expect(screen.getByText('An AI, not a person. It can be wrong.')).toBeTruthy();
+});
+
+it('sends what they typed, and shows the answer and the quick replies', async () => {
+  show(open);
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0]).toMatchObject({ spaceId: 's1', sessionId: null, text: 'I want to read', areas: [], goalIds: [] });
+  fireEvent.click(screen.getByRole('button', { name: 'On the bus' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
+  expect(api.ask.mock.calls[1]![0]).toMatchObject({ sessionId: 'c1', text: 'On the bus' });
+});
+
+it('no answer: the words stay, and trying again is the same message', async () => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError('network'));
+  say('I want to read');
+  await screen.findByText(/couldn’t reach the coach/);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('I want to read');
+  expect(screen.getByRole('link', { name: 'Write the goal myself' }).getAttribute('href')).toContain('/goals/new');
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[1]![0].turnId).toBe(api.ask.mock.calls[0]![0].turnId);
+});
+
+it.each<[CoachFailure, string]>([['today', 'That’s all for today'], ['resting', 'The coach is resting'], ['closed', 'The coach is closed for now']])('%s: it says so, and the goal editor is there', async (reason, title) => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError(reason));
+  say('I want to read');
+  await screen.findByText(title);
+  expect(screen.getAllByRole('link').some((a) => a.getAttribute('href')?.startsWith('/goals/new'))).toBe(true);
+});
+
+it('distress is answered on the phone, with nothing sent', async () => {
+  show(talking(ASK));
+  say('honestly I want to die');
+  await screen.findByRole('heading', { name: /./, level: 2 });
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('distress the coach heard shows the same screen', async () => {
+  show(open);
+  api.ask.mockResolvedValueOnce({ session_id: null, said: '', reply: { kind: 'distress' }, turns_left: 0 });
+  say('everything is heavy');
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+});
+
+it('excused days: not sent, not shown back, and only the rest goes', async () => {
+  show(open);
+  say('I’m on my period');
+  expect(screen.getByText(PRIVATE_WORDS)).toBeTruthy();
+  expect(api.ask).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain('period');
+  say('I’m on my period, but I want to read');
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(1));
+  expect(api.ask.mock.calls[0]![0].text).toBe('I want to read');
+});
+
+it('something for a person: our words, not the model’s', () => {
+  show(talking({ kind: 'refer', about: 'religion' }));
+  expect(screen.getAllByText(REFER.religion).length).toBeGreaterThan(0);
+});
+
+it('a plan: saved only on their tap, through the goal editor’s save, with no MUST and the app’s own target', async () => {
+  show(talking(PLAN, 5));
+  expect(api.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+  const [space, draft] = api.save.mock.calls[0]!;
+  expect(space).toBe('s1');
+  expect(draft.actions.map((a) => a.must)).toEqual([false, false]);
+  const month = nextMonthStart(new Date());
+  const days = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  expect(draft).toMatchObject({ month, title: 'Read more', why: 'I want my evenings back', target_value: days * 2 });
+  await waitFor(() => expect(api.finish).toHaveBeenCalledWith('c1', true));
+});
+
+it('the last answer is used: start again keeps their first message, ready to send', async () => {
+  show(talking(ASK, 0));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'See your plan' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+  expect(((await screen.findByRole('textbox')) as HTMLTextAreaElement).value).toBe('I want to read');
+  expect(api.finish).toHaveBeenCalledWith('c1', false);
+  expect(api.ask).not.toHaveBeenCalled();
+});
+
+it.each([0, 3])('a plan is never lost when they ask something else after it (%s answers left)', (left) => {
+  const state = talking(PLAN, left);
+  state.session!.turns.push({ id: 't2', said: 'is music haram?', reply: { kind: 'refer', about: 'religion' } });
+  show(state);
+  fireEvent.click(screen.getByRole('button', { name: 'See your plan' }));
+  expect((screen.getByLabelText('Your goal') as HTMLInputElement).value).toBe('Read more');
+  expect(screen.getByRole('button', { name: /^Save/ })).toBeTruthy();
+});
+
+it('About, then one tap: stopped, and what they were typing goes too', async () => {
+  show(talking(ASK));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'half a thought' } });
+  expect(JSON.stringify({ ...localStorage })).toContain('half a thought');
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop and delete my chats' }));
+  await waitFor(() => expect(api.stop).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  expect(JSON.stringify({ ...localStorage })).not.toContain('half a thought');
+});
+
+it('Settings: stop is there for anyone who agreed, even while the coach is closed, and for nobody else', async () => {
+  show({ ...open, agreed: null }, <CoachStop userId={USER.id} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  cleanup();
+  show({ ...open, open: false }, <CoachStop userId={USER.id} />);
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('nothing was deleted');
+  fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
+  await screen.findByText(/Your chats are deleted/);
+  expect(screen.queryByRole('button')).toBeNull();
+});

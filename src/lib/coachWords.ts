@@ -1,8 +1,8 @@
-import type { CoachSubject } from './coachPlan';
+import type { CoachSubject } from './coachShape';
 
 /**
  * COACH: every fixed word the member reads that isn't the model's. The agreement has a version: change what is sent, to whom,
- * or how long it's kept, and the version goes up here and in the database (private.coach_consent_version), so everyone agrees again.
+ * or how long it's kept, and the version goes up here and in the database (private.coach_settings.consent_version), so everyone agrees again.
  */
 export const COACH_VERSION = '2026-12-28';
 

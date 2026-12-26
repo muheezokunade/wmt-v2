@@ -1,0 +1,35 @@
+# The coach Worker (COACH, docs/engineering/coach-plan.md): "Plan with me". The only thing in WMT that calls a model.
+# Deployed by .github/workflows/workers.yml, never by hand. Names: wmt-coach-staging and wmt-coach-production.
+# SUPABASE_URL and SUPABASE_ANON_KEY are passed with --var at deploy time. SUPABASE_SERVICE_KEY and ANTHROPIC_API_KEY are
+# Worker secrets from that GitHub Environment, and are never in the app, the repo or a log.
+name = "wmt-coach"
+main = "src/entry.ts"
+compatibility_date = "2026-12-01"
+# @sentry/cloudflare needs Node's AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[env.staging]
+name = "wmt-coach-staging"
+
+[env.staging.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
+# "pretend" answers from a script and costs nothing. It becomes a real model once the test key is saved.
+COACH_MODEL = "pretend"
+# Staging only: the person to contact in distress isn't chosen yet.
+ALLOW_NO_CONTACT = "true"
+
+[env.production]
+name = "wmt-coach-production"
+
+[env.production.vars]
+ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
+SENTRY_ENVIRONMENT = "production"
+COACH_MODEL = "claude-sonnet-5-6"

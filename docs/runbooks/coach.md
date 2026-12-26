@@ -1,0 +1,35 @@
+# Running the coach ("Plan with me")
+
+Everything is off by default. Three things must be on before anyone sees it: the Worker's address in the build, the flag, and the switch for calls. Muheez says when. How it works: `docs/engineering/coach-plan.md`.
+
+## Before it can open in production
+1. Muheez has chosen the person to contact in distress, and it's in `DISTRESS_CONTACT` (`src/lib/coachWords.ts`). Without it the production Worker answers "closed", and its deploy fails.
+2. `ANTHROPIC_API_KEY` is saved in the GitHub environment `production`. It has its own monthly limit at Anthropic too.
+3. The database update is live.
+4. Run **Workers**, target `production`, only `coach`. It ends with the Worker's address and a health check: `service_key`, `model`, `version` and `contact` are all true.
+5. Add `coach` to the repository variable `LIVE_WORKERS` and deploy main. From then the Privacy page has the coach's words, so do it on the night the coach opens and not before.
+
+## Open it
+```sql
+update private.coach_settings set budget_micros = 85000000, budget_period = 'month', max_members = 35;
+update private.coach_settings set calls_on = true;
+update public.platform_flags set enabled = true where key = 'coach';
+```
+`budget_micros` is millionths of a dollar: 85000000 is $85, the most the database accepts.
+
+## Stop it
+- **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
+- **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
+
+## Look at it, without reading anyone's words
+No screen or function shows a chat. These are counts only.
+```sql
+select result, count(*), round(sum(coalesce(cost_micros, reserved_micros)) / 1e6, 2) as dollars, percentile_cont(0.95) within group (order by ms) as ms_95
+  from private.coach_calls where started_at > now() - interval '1 day' group by 1 order by 2 desc;
+select count(*) filter (where stopped_at is null) as agreed, count(*) filter (where stopped_at is not null) as stopped from public.coach_consents;
+```
+- `cost_micros` empty means we couldn't tell what a call cost, so the most it could have cost stays counted.
+- `rule_…` means our own check refused the reply twice. A few are normal. Many of one kind means the prompt needs work: run the made-up conversations again (`workers/coach/evals`).
+
+## Change the agreement
+If what is sent, who gets it or how long it's kept changes: change the words, raise `COACH_VERSION` and `private.coach_settings.consent_version` together, and everyone is asked again.

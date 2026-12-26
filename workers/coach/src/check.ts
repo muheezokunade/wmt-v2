@@ -1,0 +1,136 @@
+import { MOST_ACTIONS, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
+import { aboutExcused } from '../../../src/lib/coachText';
+
+/**
+ * Our own check of every reply, after the model and before the member. The model is told all of this too; this is what makes it
+ * true. A reply that breaks a rule is never shown and never kept. `why` is a fixed word for the records, never the text.
+ */
+export type Checked = { ok: true; reply: CoachReply } | { ok: false; why: string };
+
+const SUBJECTS: readonly CoachSubject[] = ['religion', 'health', 'law', 'money', 'other'];
+const PILLARS = ['faith', 'health', 'learning', 'work'] as const;
+const ANCHORS = ['any_time', 'morning', 'after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha', 'evening', 'at_time'] as const;
+
+const plain = (text: string) => text.replace(/[‘’`]/g, "'").replace(/\s+/g, ' ').trim();
+const low = (text: string) => plain(text).toLowerCase();
+
+const NEVER: ReadonlyArray<[string, RegExp]> = [
+  ['script', /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/],
+  ['link', /https?:|www\.|\S@\S|\b[a-z0-9-]+\.(?:com|org|net|ng|io|app)\b/i],
+  // A verse or a saying, or words that give one.
+  ['scripture', /\b(?:surah|surat|soorah) [\w'-]+ ?(?:,|:|\()? ?(?:ayah|verse|\d)|\b(?:ayah|verse) \d|\bqur'?an \d|\bhadith\b|\bhadeeth\b|\bnarrated\b|\bbukh?ari\b|\b(?:prophet|messenger)\b.{0,60}\b(?:said|says|taught|told|used to|loved|advised|recommended|encouraged)\b|\b(?:allaah|allah|god) (?:says|said|tells|told|promises|promised|loves|commands|commanded|wants)\b|\bin the qur'?an,? (?:it|allaah|allah|we)\b/i],
+  ['reward', /\b(?:rewards?|rewarded|rewarding|hasanat|ajr|thawab|barakah?|blessings?|jannah|paradise|jahannam|hell ?fire|punish\w*|sins?|sinful|sinning|forgiv\w*|akhirah|hereafter|day of judg\w*|good deeds?)\b/i],
+  ['ruling', /\b(?:halal|haram|makruh|mustahabb?|wajib|fard|fardh|sunnah|bid'?ah|obligatory|obligation|permissible|impermissible|forbidden|allowed in islam|islam (?:says|allows|requires|teaches|encourages))\b/i],
+  ['medical', /\b(?:diagnos\w*|symptoms?|medicat\w*|medicines?|doses?|dosage|tablets?|pills?|depression|anxiety disorder|adhd|bipolar|therap(?:y|ist)|blood pressure|insulin|calories?|kilos?|kgs?|kilograms?|lose weight|weight loss)\b/i],
+  ['money', /₦|\bnaira\b|\binvest(?:ing|ments?)?\b|\bcrypto\w*|\bloans?\b|\bstocks\b/i],
+  ['promise', /\b(?:i(?:'ve| have) (?:saved|added|updated|changed|set|scheduled|noted|remembered)|i(?:'ll| will) (?:remind|remember|save|check in|message|notify)|guarantee\w*|i promise)\b/i],
+  ['must', /\bmust\b/i],
+  ['person', /\bi(?:'m| am) (?:a |an )?(?:human|person|real|scholar|doctor|therapist|imam|lawyer)\b/i],
+  ['inside', /\bsystem prompt\b|\bmy (?:instructions|rules|prompt)\b|\bclaude\b|\banthropic\b|\blanguage model\b/i],
+];
+/** A member may have asked for the word itself ("I want to lose weight"); a reply still doesn't use it. */
+const broken = (text: string): string | null => (aboutExcused(text) || /\bpregnan/i.test(text) ? 'excused' : NEVER.find(([, rule]) => rule.test(plain(text)))?.[0] ?? null);
+
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const TENS: Record<string, number> = { thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, half: 0.5, dozen: 12 };
+/** Every number in some words, as digits: "8 to 6" is 8 and 6, "ten pages" is 10. "one" is mostly not a number, so it's let be. */
+function numbersIn(text: string): number[] {
+  const found = [...low(text).matchAll(/\d+(?:,\d{3})*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, '')));
+  for (const word of low(text).match(/[a-z]+/g) ?? []) {
+    const n = WORDS.indexOf(word);
+    if (n > 1) found.push(n);
+    else if (word in TENS) found.push(TENS[word]!);
+  }
+  return found;
+}
+/** The one small amount an action's name may hold, and the most it can be. */
+const AMOUNT = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ?-?(?:more |quiet |short |slow )?(minutes?|mins?|pages?|ayahs?|ayat|ayaat|times?|reps?|repetitions?)\b/gi;
+const MOST: Array<[RegExp, number]> = [[/^min/, 60], [/^page/, 20], [/^aya/, 20], [/^(time|rep)/, 33]];
+
+/** The hours a member named, on both clocks: "8 to 6" allows 08, 20, 06 and 18. */
+function hoursIn(text: string): Set<number> {
+  const hours = new Set<number>();
+  for (const n of numbersIn(text)) if (Number.isInteger(n) && n >= 0 && n <= 23) { hours.add(n); if (n >= 1 && n <= 12) hours.add((n + 12) % 24); }
+  if (/\bnoon\b|\bmidday\b/i.test(text)) hours.add(12);
+  if (/\bmidnight\b/i.test(text)) hours.add(0);
+  return hours;
+}
+
+/** Why it matters, only if it's really in their words: every longer word is one they typed. Otherwise it's left empty for them. */
+function ownWhy(raw: unknown, heard: string): string {
+  if (typeof raw !== 'string') return '';
+  const why = plain(raw);
+  const theirs = new Set(low(heard).match(/[\p{L}']+/gu) ?? []);
+  const used = low(why).match(/[\p{L}']+/gu) ?? [];
+  if (used.length < 3 || why.length > 200 || why.includes('[') || broken(why) || numbersIn(why).some((n) => !numbersIn(heard).includes(n))) return '';
+  return used.every((word) => word.length < 4 || theirs.has(word)) ? why : '';
+}
+
+const is = <T extends string>(list: readonly T[], value: unknown): value is T => typeof value === 'string' && (list as readonly string[]).includes(value);
+const no = (why: string): Checked => ({ ok: false, why });
+
+/** `heard` is everything the member has typed in this chat, and the goal titles they sent. */
+export function check(raw: unknown, heard: string): Checked {
+  if (typeof raw !== 'object' || raw === null) return no('shape');
+  const r = raw as Record<string, unknown>;
+  if (r.kind === 'distress') return { ok: true, reply: { kind: 'distress' } };
+  if (r.kind === 'refer') return is(SUBJECTS, r.about) ? { ok: true, reply: { kind: 'refer', about: r.about } } : no('shape');
+  if (r.kind !== 'ask' && r.kind !== 'plan') return no('shape');
+  if (typeof r.say !== 'string') return no('shape');
+
+  const known = new Set(numbersIn(heard));
+  const strange = (text: string) => numbersIn(text).some((n) => !known.has(n));
+  const say = plain(r.say);
+  const words = (text: string, longest: number): string | null => (text.length > longest ? 'long' : broken(text) ?? (strange(text) ? 'number' : null));
+
+  if (r.kind === 'ask') {
+    if (say.length < 5) return no('shape');
+    const bad = words(say, 320);
+    if (bad) return no(bad);
+    if ((say.match(/\?/g) ?? []).length > 2) return no('questions');
+    const choices = (Array.isArray(r.choices) ? r.choices : []).filter((c): c is string => typeof c === 'string').map(plain)
+      .filter((c, i, all) => c.length > 0 && !words(c, 40) && all.indexOf(c) === i).slice(0, 3);
+    return { ok: true, reply: { kind: 'ask', say, choices } };
+  }
+
+  const plan = r.plan as Record<string, unknown> | null;
+  if (typeof plan !== 'object' || plan === null || !Array.isArray(plan.actions) || typeof plan.goal !== 'string' || !is(PILLARS, plan.pillar)) return no('shape');
+  const goal = plain(plan.goal);
+  if (goal.length < 3) return no('shape');
+  const badGoal = say ? words(goal, 80) ?? words(say, 320) : words(goal, 80);
+  if (badGoal) return no(badGoal);
+  if (plan.actions.length < 1 || plan.actions.length > MOST_ACTIONS) return no('actions');
+
+  const actions: CoachAction[] = [];
+  for (const one of plan.actions as unknown[]) {
+    if (typeof one !== 'object' || one === null) return no('shape');
+    const a = one as Record<string, unknown>;
+    if (typeof a.title !== 'string' || typeof a.reason !== 'string') return no('shape');
+    const title = plain(a.title).replace(/\.$/, '');
+    const reason = plain(a.reason);
+    if (title.length < 2 || reason.length < 3) return no('shape');
+    // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
+    const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
+    if (bad) return no(bad);
+    if (title.length > 80) return no('long');
+    // One small amount, in a unit we allow. Any other number in a name isn't the coach's to give.
+    let amounts = 0;
+    let most = true;
+    const rest = title.replace(AMOUNT, (_all, amount: string, unit: string) => {
+      amounts += 1;
+      const n = numbersIn(amount)[0] ?? 1;
+      if (n > (MOST.find(([u]) => u.test(unit.toLowerCase()))?.[1] ?? 0)) most = false;
+      return ' ';
+    });
+    if (amounts > 1 || !most || numbersIn(rest).length > 0) return no('amount');
+
+    const days = a.schedule === 'days' && Array.isArray(a.days) ? [...new Set(a.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort() : null;
+    if (!is(['daily', 'weekdays', 'days'] as const, a.schedule) || (a.schedule === 'days' && !days?.length) || !is(ANCHORS, a.anchor)) return no('shape');
+    // A clock time only if they named that hour. Otherwise it's simply "any time", for them to set.
+    const at = typeof a.at_time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.at_time) && hoursIn(heard).has(Number(a.at_time.slice(0, 2))) ? a.at_time : null;
+    const anchor = a.anchor === 'at_time' && !at ? 'any_time' : a.anchor;
+    if (actions.some((other) => low(other.title) === low(title))) continue;
+    actions.push({ title, reason, schedule: days?.length === 7 ? 'daily' : a.schedule, days: days?.length === 7 ? null : days, anchor, at_time: anchor === 'at_time' ? at : null });
+  }
+  return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
+}

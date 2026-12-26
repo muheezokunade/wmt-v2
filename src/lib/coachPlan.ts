@@ -1,26 +1,14 @@
-import { goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type Anchor, type GoalDraft, type Pillar, type Schedule } from './goals';
+import { goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
+import { MOST_ACTIONS, type CoachPlan } from './coachShape';
 
-/**
- * COACH: what the coach may suggest, and how the app turns it into a goal. The Worker (workers/coach) sends this shape and
- * nothing else. It never holds a target, a date or a MUST: those are the app's and the member's.
- */
-export type CoachAction = { title: string; reason: string; schedule: Schedule; days: number[] | null; anchor: Anchor; at_time: string | null };
-export type CoachPlan = { goal: string; pillar: Pillar; actions: CoachAction[] };
-/** Why the coach leaves something to a person. The words the member reads are ours, in lib/coachWords.ts. */
-export type CoachSubject = 'religion' | 'health' | 'law' | 'money' | 'other';
-export type CoachReply =
-  | { kind: 'ask'; say: string; choices: string[] }
-  | { kind: 'plan'; say: string; plan: CoachPlan }
-  | { kind: 'refer'; about: CoachSubject }
-  /** All they typed was private (excused days): none of it was kept or sent. */
-  | { kind: 'private' }
-  | { kind: 'distress' };
+export { MOST_ACTIONS, type CoachAction, type CoachPlan, type CoachReply, type CoachSubject } from './coachShape';
+
+/** COACH: how the app turns what the coach suggests into a goal the member can edit. */
 
 /** An action of the plan being edited. The reason stays beside it on this screen only: save_goal is never sent it. */
 export type PlanAction = Action & { reason?: string };
 export type PlanDraft = Omit<GoalDraft, 'actions'> & { actions: PlanAction[]; /** They typed their own target, so the app stops counting it. */ ownTarget?: boolean };
 
-export const MOST_ACTIONS = 5;
 /** With fewer days than this left, a new goal is for the next month: December's last days aren't a month to plan. */
 const FEW_DAYS = 7;
 
@@ -57,7 +45,7 @@ export function planDraft(plan: CoachPlan, month: string, now = new Date()): Pla
     title: a.title, reason: a.reason, schedule: a.schedule, days: a.schedule === 'days' ? a.days : null,
     anchor: a.anchor, at_time: a.anchor === 'at_time' ? a.at_time : null, must: false, amount: 1,
   }));
-  return { month, pillar: plan.pillar, title: plan.goal, why: '', target_value: targetOf(actions, month, now), target_unit: 'actions', actions };
+  return { month, pillar: plan.pillar, title: plan.goal, why: plan.why ?? '', target_value: targetOf(actions, month, now), target_unit: 'actions', actions };
 }
 
 /** After a change to the actions the app counts again, unless the member has typed a target of their own. */
