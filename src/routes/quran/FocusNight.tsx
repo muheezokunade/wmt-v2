@@ -55,7 +55,7 @@ export function Component() {
 const dayTitle = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 /** "9:42pm" on her phone's clock. */
-const timeOf = (iso: string) =>
+export const timeOf = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)).replace(/\s/g, '').toLowerCase();
 const ayat = (n: number) => `${n} ${n === 1 ? 'ayah' : 'ayat'}`;
 const listNames = (night: FocusReading[]) => {
@@ -63,14 +63,14 @@ const listNames = (night: FocusReading[]) => {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!.replace(/^The /, 'the ')}` : names[0] ?? '';
 };
 
-function Tick({ size = 16 }: { size?: number }) {
+export function Tick({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 }
-function Play() {
+export function Play() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
 }
 /** A photo comes later, with a checked licence and no living things; until then a plain placeholder. */
-function Photo({ title, line }: { title: string; line: string }) {
+export function Photo({ title, line }: { title: string; line: string }) {
   return (
     <div className={s.photo} role="img" aria-label={`${title}. ${line}`}>
       <div className={s.photoWords}><h2>{title}</h2><p>{line}</p></div>
@@ -125,7 +125,7 @@ export function Tonight({ data }: { data: Night }) {
 }
 
 /** The ayah and its translation exactly as the source gives them, drawn by the reader. */
-function useAyahPage(space: string, user: string | undefined, key: string) {
+export function useAyahPage(space: string, user: string | undefined, key: string) {
   const language = useQuranLanguage(space, user);
   const prefs = useQuery({
     queryKey: ['quran-reader', space, user] as const, enabled: Boolean(user),

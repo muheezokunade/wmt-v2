@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_MEDALS?: string;
   /** FOCUS-NIGHT: tonight's recitation and Friday's Al-Kahf on the Qur'an home. On in previews, off in production until FOCUS_NIGHT_ON. */
   readonly VITE_FOCUS_NIGHT?: string;
+  /** FOCUS-CHALLENGES: Qur'an challenges on the Qur'an home. On in previews, off in production until FOCUS_CHALLENGES_ON. */
+  readonly VITE_FOCUS_CHALLENGES?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;
