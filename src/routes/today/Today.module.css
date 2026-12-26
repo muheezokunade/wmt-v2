@@ -323,7 +323,9 @@
    Only gaps get smaller: nothing is removed or moved, the dial keeps its size, and every tap target stays 44px or more. */
 @media (max-width: 599px) {
   :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .hero { padding-top: 8px; }
-  :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) { --look-skyline: 6rem; }
+  /* The skyline band is 24px shorter, so the photo goes 26px lower (sky.ts): the minaret's tip stays under the stats'
+     words, where it was before (Reviewer, #830 10:57). */
+  :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) { --look-skyline: 6rem; --look-sky-lift: 24px; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats { margin-top: 8px; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div { padding: .375rem .25rem; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 6px; }
