@@ -39,10 +39,12 @@ const HAFS_URL = 'https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs
 
 /** The reader's Hafs font, loaded for the canvas wherever the card is made. */
 let hafs: Promise<unknown> | undefined;
+/** CARD-NUMBER: whether the card draws in the Hafs font, which draws an ayah's number as its end sign. */
+let hafsLoaded = false;
 function loadHafs() {
   if (typeof FontFace === 'undefined') return Promise.resolve();
   hafs ??= new FontFace('Quran Foundation Hafs', `url(${HAFS_URL}) format('woff2')`).load()
-    .then((font) => { document.fonts.add(font); }, () => { hafs = undefined; });
+    .then((font) => { document.fonts.add(font); hafsLoaded = true; }, () => { hafs = undefined; hafsLoaded = false; });
   return hafs;
 }
 
@@ -50,12 +52,20 @@ const arabicDigits = (n: string) => n.replace(/\d/g, (d) => String.fromCharCode(
 /** The ayah number as printed at its end: ﴿٦﴾. */
 export const ayahMarker = (key: string) => '﴿' + arabicDigits(key.split(':')[1] ?? '') + '﴾';
 
-/** Some Hafs responses already carry their printed ayah number. Leave their text intact. */
-export function arabicWithAyahNumber(arabic: string, key: string): string {
+/**
+ * Some Hafs responses already carry their printed ayah number. Leave their text intact.
+ * CARD-NUMBER (Reviewer, #830 26 Dec 01:26): the Hafs font draws a bare number at the end as the ayah's end sign. When
+ * it didn't load (`hafsDrawn` false), the card's other font would draw plain digits, so that number is put in the
+ * ﴿ ﴾ the card adds when the source has none. The source's text is otherwise left as it is.
+ */
+export function arabicWithAyahNumber(arabic: string, key: string, hafsDrawn = true): string {
   const number = key.split(':')[1] ?? '';
   const ending = arabic.trimEnd().replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, '');
-  const digits = ending.match(/([0-9٠-٩۰-۹]+)\s*[﴾﴿۝]?$/u)?.[1];
-  const normalized = digits?.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) - (digit <= '٩' ? 0x0660 : 0x06f0)));
+  const found = ending.match(/([﴾﴿۝]?)\s*([0-9٠-٩۰-۹]+)\s*([﴾﴿۝]?)$/u);
+  const normalized = found?.[2]?.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) - (digit <= '٩' ? 0x0660 : 0x06f0)));
+  if (normalized === number && !hafsDrawn && !found![1] && !found![3]) {
+    return arabic.replace(/([0-9٠-٩۰-۹]+)([\s\u061c\u200e\u200f\u2066-\u2069]*)$/u, '﴿$1﴾$2');
+  }
   if (normalized === number || ending.endsWith('۝')) return arabic;
   return `${arabic} ${ayahMarker(key)}`;
 }
@@ -161,7 +171,7 @@ function drawRows(ctx: Ctx, rows: string[], px: number, leading: number, y: numb
 
 /** The ayah, then its translation, as large as both can be. */
 function ayahLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
-  const arabic = arabicWithAyahNumber(card.arabic, card.key);
+  const arabic = arabicWithAyahNumber(card.arabic, card.key, hafsLoaded);
   const translation = card.translation ? `“${card.translation.replace(/^[“"]|[”"]$/g, '')}”` : '';
   const end = footerTop(H) - 44 - 38 - 44;
   const room = end - TOP - 94;
