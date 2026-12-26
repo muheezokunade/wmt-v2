@@ -5,9 +5,12 @@ import { BottomNav, ButtonLink } from '../components/ui';
 import { OfflineBar } from './OfflineBar';
 import { useSpace } from './space';
 import { useLaptop } from './useLaptop';
+import { offlineOn } from '../lib/offline';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
 
+/** OFFLINE-3: one bar, never two. With the switch on, this one says what waits as well. */
+const PhoneLine = offlineOn ? lazy(() => import('../routes/offline/PhoneLine').then((m) => ({ default: m.PhoneLine }))) : OfflineBar;
 // Only for people who run a group, on admin screens: its code isn't in what every opening downloads (Today's size).
 const AdminNav = lazy(() => import('./AdminNav').then((m) => ({ default: m.AdminNav })));
 
@@ -44,7 +47,8 @@ export function AppShell() {
             <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
           </Link>
           <BottomNav rail />
-          <div className={s.railOffline}><OfflineBar on="device" /></div>
+          {/* OFFLINE: on a laptop the phone's line sits at the foot of the menu too (it says what waits, and See why). */}
+          <div className={s.railOffline}>{offlineOn ? <Suspense><PhoneLine /></Suspense> : <OfflineBar on="device" />}</div>
         </header>
       )}
       <main className={s.main} id="main" data-wmt-app-main="" data-beside-menu={rail ? '' : undefined}>
@@ -55,7 +59,7 @@ export function AppShell() {
       </main>
       {!flow && !laptop && (
         <div className={s.nav}>
-          <OfflineBar />
+          <Suspense><PhoneLine /></Suspense>
           <BottomNav />
         </div>
       )}

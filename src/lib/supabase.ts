@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { memberFetch } from './auth/fetch';
+import { noteSignIn } from './offline/open/pass';
 import { AUTH_STORAGE_KEY, authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
 
 /**
@@ -30,7 +31,7 @@ export function supabase(): SupabaseClient {
         detectSessionInUrl: true,
         flowType: 'pkce',
       },
-      global: { fetch: memberFetch(STORAGE_KEY, key) },
+      global: { fetch: memberFetch(STORAGE_KEY, key, import.meta.env.VITE_OFFLINE === 'true' ? noteSignIn((...args) => fetch(...args)) : undefined) },
     });
   }
   return client;

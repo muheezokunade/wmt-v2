@@ -1,0 +1,43 @@
+/* OFFLINE-3: the line on the tab bar. Solid colours of its own, like the bar it replaces: --surface is see-through in Dawn and Dusk. */
+.line {
+  --line-bg: #1c2433;
+  --line-ink: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 6px 16px;
+  background: var(--line-bg);
+  color: var(--line-ink);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+:global(html[data-look="dusk"]) .line { --line-bg: #ffffff; --line-ink: #1c2433; }
+.line button {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--fw-row);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.line button:focus-visible { outline: 2px solid var(--line-ink); outline-offset: -4px; }
+@media (forced-colors: active) { .line { border-top: 1px solid CanvasText; } }
+
+.lead { margin: 0 0 12px; }
+.items { margin: 0; padding: 0; list-style: none; }
+.items li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+.items li:first-child { border-top: 0; }
+.name { color: var(--ink); font-weight: var(--fw-row); overflow-wrap: anywhere; }
+.note { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.head { margin: 16px 0 4px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 700; color: var(--ink); }
+.help { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.actions { display: grid; gap: 10px; margin-top: 12px; }
+.pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

@@ -7,6 +7,8 @@ const SPACE = { id: 'a4000000-0000-4000-8000-0000000000a1', slug: 'wmt', name: '
 const AMINA = { id: 'a4000000-0000-4000-8000-0000000000e1', name: 'Amina', words: 'Something only Amina should read' };
 const MARYAM = { id: 'a4000000-0000-4000-8000-0000000000e2', name: 'Maryam', words: 'What Maryam wrote herself' };
 type Person = typeof AMINA;
+/** OFFLINE-1: a build with VITE_OFFLINE on. */
+const OFFLINE = process.env.OFFLINE_ON === '1';
 type Saved = { by: string; reflection: string; body: Record<string, unknown> };
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
@@ -70,8 +72,37 @@ class Phone {
     await expect(this.page).toHaveURL(/\/signin/);
   }
 
+  /**
+   * This member's sign-in is over and the next one's turn has come, with nothing asked. With the switch on, signing out
+   * warns and then removes what they wrote (the test after these), so there it's the server that ended the sign-in.
+   */
+  async nextPerson() {
+    if (!OFFLINE) return this.signOut();
+    await this.page.goto('/privacy');
+    await this.page.evaluate(() => localStorage.removeItem('wmt-auth'));
+    await this.page.goto('/signin');
+    // Long enough for the app to tidy up after her.
+    await this.page.waitForTimeout(1000);
+  }
+
+  /** Another screen, without loading the app again. */
+  async goInside(path: string) {
+    await this.page.evaluate((to) => { window.history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
+  }
+
   /** Everything saved on the phone, as text. */
-  onPhone() { return this.page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })); }
+  onPhone() {
+    return this.page.evaluate(async () => {
+      const rows: unknown[] = [];
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('wmt-offline')) continue;
+        const db = await new Promise<IDBDatabase>((done) => { const ask = indexedDB.open(name); ask.onsuccess = () => done(ask.result); });
+        for (const table of db.objectStoreNames) rows.push(await new Promise((done) => { const ask = db.transaction(table).objectStore(table).getAll(); ask.onsuccess = () => done(ask.result); }));
+        db.close();
+      }
+      return JSON.stringify([{ ...localStorage }, { ...sessionStorage }, rows]);
+    });
+  }
 }
 
 test('a draft: the next member doesn’t see it, and it’s there when its writer comes back', async ({ page }) => {
@@ -80,13 +111,13 @@ test('a draft: the next member doesn’t see it, and it’s there when its write
   await phone.signIn(AMINA);
   await phone.openClose();
   await phone.reflection().fill(AMINA.words);
-  await phone.signOut();
+  await phone.nextPerson();
 
   await phone.signIn(MARYAM);
   await phone.openClose();
   await expect(phone.reflection()).toHaveValue('');
   await phone.reflection().fill(MARYAM.words);
-  await phone.signOut();
+  await phone.nextPerson();
 
   await phone.signIn(AMINA);
   await phone.openClose();
@@ -103,7 +134,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await phone.reflection().fill(AMINA.words);
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByText(/Saved on this phone/)).toBeVisible();
-  await phone.signOut();
+  await phone.nextPerson();
   phone.dropSaves = false;
 
   await phone.signIn(MARYAM);
@@ -113,7 +144,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByRole('link', { name: 'Back to Today' })).toBeVisible();
   expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[MARYAM.id, MARYAM.words]]);
-  await phone.signOut();
+  await phone.nextPerson();
 
   // Back as Amina: hers goes by itself, once, as hers.
   await phone.signIn(AMINA);
@@ -121,6 +152,72 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await expect.poll(() => phone.saves.map((s) => [s.by, s.reflection])).toEqual([[MARYAM.id, MARYAM.words], [AMINA.id, AMINA.words]]);
   expect(phone.saves.every((s) => !('user_id' in s.body)), 'whose it is stays on the phone').toBe(true);
   await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
+});
+
+test('OFFLINE-5: signing out names what isn’t sent; staying keeps it, and leaving takes it off the phone', async ({ page }) => {
+  test.skip(!OFFLINE, 'with the switch off it stays on the phone (the two tests above)');
+  const phone = new Phone(page);
+  await phone.start();
+  const signOut = async () => {
+    await page.goto('/you');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    return page.getByRole('dialog');
+  };
+  const lose = async () => {
+    await page.getByRole('button', { name: 'Sign out and lose it' }).press('Enter');
+    await expect(page).toHaveURL(/\/signin/);
+    await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
+  };
+
+  // A draft.
+  await phone.signIn(AMINA);
+  await phone.openClose();
+  await phone.reflection().fill(AMINA.words);
+  let sheet = await signOut();
+  await expect(sheet).toContainText('Your journal entry, not finished');
+  await expect(sheet).not.toContainText(AMINA.words);
+  await sheet.getByRole('button', { name: 'Stay signed in' }).click();
+  await phone.openClose();
+  await expect(phone.reflection()).toHaveValue(AMINA.words);
+  await signOut();
+  await lose();
+
+  // An entry that can't be sent.
+  await phone.signIn(AMINA);
+  phone.dropSaves = true;
+  await phone.openClose();
+  await expect(phone.reflection()).toHaveValue('');
+  await phone.reflection().fill(AMINA.words);
+  await page.getByRole('button', { name: 'Close my day' }).click();
+  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
+  sheet = await signOut();
+  await expect(sheet).toContainText('1 thing hasn’t been sent');
+  await expect(sheet).not.toContainText(AMINA.words);
+  await lose();
+  phone.dropSaves = false;
+
+  await phone.signIn(AMINA);
+  await page.goto('/today');
+  await page.waitForTimeout(1500);
+  expect(phone.saves).toEqual([]);
+});
+
+test('signing out sends an entry that waits, once', async ({ page }) => {
+  const phone = new Phone(page);
+  await phone.start();
+  await phone.signIn(AMINA);
+  phone.dropSaves = true;
+  await phone.openClose();
+  await phone.reflection().fill(AMINA.words);
+  await page.getByRole('button', { name: 'Close my day' }).click();
+  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
+  phone.dropSaves = false;
+  await phone.goInside('/you');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(/\/signin/);
+  await page.waitForTimeout(1000);
+  expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[AMINA.id, AMINA.words]]);
+  expect(await phone.onPhone()).not.toContain(AMINA.words);
 });
 
 test('“Stay signed in” off: signing out sends what’s waiting and leaves no draft behind', async ({ page }) => {
@@ -131,12 +228,24 @@ test('“Stay signed in” off: signing out sends what’s waiting and leaves no
   await phone.openClose();
   await phone.reflection().fill(AMINA.words);
   await page.getByRole('button', { name: 'Close my day' }).click();
-  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
-  await phone.openClose();
+  // Offline, a phone that isn't theirs never gets what they wrote. Only the open app has it, so it isn't loaded again here.
+  await expect(page.getByText(OFFLINE ? /not saved on this phone/ : /Saved on this phone/)).toBeVisible();
+  if (OFFLINE) {
+    expect(await phone.onPhone()).not.toContain(AMINA.words);
+    await phone.goInside('/today');
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await phone.goInside('/today/close');
+    await expect(page.getByRole('button', { name: 'Close my day' })).toBeVisible();
+  } else await phone.openClose();
   await phone.reflection().fill('A second thought, not sent');
-  expect(await phone.onPhone()).toContain('A second thought');
+  if (OFFLINE) expect(await phone.onPhone()).not.toContain('A second thought');
+  else expect(await phone.onPhone()).toContain('A second thought');
   phone.dropSaves = false;
-  await phone.signOut();
+  if (OFFLINE) {
+    await phone.goInside('/you');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page).toHaveURL(/\/signin/);
+  } else await phone.signOut();
   expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[AMINA.id, AMINA.words]]);
   const left = await phone.onPhone();
   expect(left).not.toContain('A second thought');

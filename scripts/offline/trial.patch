@@ -1,0 +1,22 @@
+diff --git a/src/lib/offline/index.ts b/src/lib/offline/index.ts
+index 21640e42..810304f2 100644
+--- a/src/lib/offline/index.ts
++++ b/src/lib/offline/index.ts
+@@ -1,5 +1,9 @@
+ import type { QueryClient } from '@tanstack/react-query';
+ import type { MemberStore, Sender } from './types';
++import { standIn } from './open/standIn';
++
++const pretend = standIn('trial');
++pretend.answer = () => ({ status: 'offline' });
+ 
+ /** OFFLINE-1: off unless the build says "true". Off, the app is as it was, and the build leaves out all that is loaded below. */
+ export const offlineOn = import.meta.env.VITE_OFFLINE === 'true';
+@@ -14,6 +18,7 @@ const load = import.meta.env.VITE_OFFLINE === 'true'
+ 
+ /** The member's store and its sender, the same two for every screen. Loaded only when asked for, so it adds nothing to what Today loads first. */
+ export async function openOffline(memberId: string): Promise<{ store: MemberStore; sender: Sender }> {
++  if (import.meta.env.VITE_STAND_IN === 'true') return pretend.open(memberId);
+   const [{ openQueueStore }, { createSender }, { toServer }] = await load.parts();
+   const store = await openQueueStore(memberId);
+   const sender = senders.get(store) ?? createSender(store, toServer);
