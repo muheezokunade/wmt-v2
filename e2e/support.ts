@@ -38,8 +38,12 @@ const doneRow = (page: Page) => page.getByRole('button', { name: /^\d+ done\b/ }
 /** Opens that row, so a ticked action can be found. */
 export async function showDone(page: Page): Promise<void> {
   await expect(doneRow(page)).toBeVisible();
-  if ((await doneRow(page).getAttribute('aria-expanded')) !== 'true') await doneRow(page).click();
+  const opened = (await doneRow(page).getAttribute('aria-expanded')) !== 'true';
+  if (opened) await doneRow(page).click();
   await expect(doneRow(page)).toHaveAttribute('aria-expanded', 'true');
+  // #830 (26 Dec, G-15 after midnight): a tap on a done action within 400 ms of opening the row is a second tap to
+  // src/lib/secondTap.ts, and is dropped, as answerSheet already allows for. A person is slower; the test waits too.
+  if (opened) await page.waitForTimeout(450);
 }
 
 /** Waits for Today, brings `action` into view if it's already ticked, and says whether it can be ticked now (not after 11pm Lagos). */
