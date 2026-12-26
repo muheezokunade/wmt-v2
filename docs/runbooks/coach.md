@@ -33,12 +33,12 @@ update public.platform_flags set enabled = true where key = 'coach';
 A member can tell the group's owner that an answer was wrong. It has its own flag, and doesn't use the model or the budget. Muheez says when.
 1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`.
 2. Run **Workers**, target `production`, only `coach`.
-3. Add `coach-report` to `LIVE_WORKERS`, beside `coach`, and deploy main. The Privacy page has its words from then.
-4. `update public.platform_flags set enabled = true where key = 'coach_report';`
+3. The app is live from main. Every build that has the coach (`coach` in `LIVE_WORKERS`) has the button and its words on the Privacy page: nothing to set by hand. The repository variable `COACH_REPORT_OFF` = `true` takes both out of the next production build.
+4. Run **go-live**, step `oneoff`, `coach-report-on.sql`. Until then nobody sees the button.
 
 The owner reads them in Admin → Problems, under "Coach answers". Admins don't see that part or its count. The owner's page never says who sent one, so please don't look it up in the database. The owner's evening notice counts them with the other problems, with no words.
 
-**To stop it:** the same line with `false`. The button goes, and nothing more can be sent. The owner's part goes with it, so read what's there first: it's still deleted after 30 days, and shows again only if this is turned back on in time.
+**To stop it: first read what's there** (Admin → Problems → Coach answers, on the owner's account). Then run `coach-report-off.sql` the same way. The button goes, nothing more can be sent, and the owner's part goes with it. What's there is still deleted after 30 days, and shows again only if this is turned back on in time. The run says how many weren't handled.
 
 **When more than a few people have the coach:** take "Only a few people have the coach for now…" off the sheet (`src/routes/goals/CoachReport.tsx`).
 

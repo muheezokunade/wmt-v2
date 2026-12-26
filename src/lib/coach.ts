@@ -60,7 +60,7 @@ export class ReportError extends Error {
 }
 
 const coachUrl = import.meta.env.VITE_COACH_URL;
-/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml, LIVE_WORKERS: coach-report). The database has its own switch. */
+/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_REPORT_OFF). The database has its own switch. */
 export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 /** COACH-PAST: only a build whose Privacy page says so offers it (deploy.yml, LIVE_WORKERS: coach-past). The database has its own switch. */
 export const PAST_BUILT = import.meta.env.VITE_COACH_PAST === 'true';
