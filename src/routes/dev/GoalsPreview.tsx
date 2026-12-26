@@ -7,6 +7,7 @@ import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards'
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, goalsWithActions, monthEnd, monthStart, nextMonthStart, type Goal, type TaskRow } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
+import { coachKey, type CoachState } from '../../lib/coach';
 import { profileKey } from '../../lib/you';
 import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
 import { firstDayKey, monthRecapKey, type MonthRecap } from '../../lib/monthReview';
@@ -22,6 +23,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * starter goals with five days ticked, and /dev/goals/review/YYYY-MM-01 is that month's review.
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
+ * COACH: ?coach shows "Plan with me" as if the coach were open.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -127,6 +129,7 @@ export function GoalsPreview() {
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    if (new URLSearchParams(window.location.search).has('coach')) qc.setQueryData(coachKey(USER.id), { open: true, agreed: null, full: false, session: null } satisfies CoachState);
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
     const partWay = new URLSearchParams(window.location.search).has('progress');

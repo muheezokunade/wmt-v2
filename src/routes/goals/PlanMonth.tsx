@@ -5,6 +5,7 @@ import { useMyDay } from '../../lib/today';
 import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
 import { SLOW_AFTER_MS } from '../../lib/slowReads';
 import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
+import { CoachOffer } from '../../components/CoachOffer';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -178,6 +179,7 @@ export function Component() {
         </button>
         {showTemplates && (
           <div className={s.templates}>
+            <CoachOffer month={next} from="plan" />
             {GOAL_TEMPLATES.map((tpl) => (
               <Link key={tpl.key} to={`/goals/new?month=${next}&from=plan&template=${tpl.key}`} className={s.template}>
                 <span className={`${s.dot} ${s[tpl.pillar]}`} aria-hidden="true" />
