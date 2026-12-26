@@ -128,6 +128,8 @@ const pages: RouteObject[] = [
       // FOCUS-CHALLENGES (behind VITE_FOCUS_CHALLENGES): choose one, today's part, one ayah at a time, alone or together.
       { handle: { title: "Challenges · Qur'an · Grow" }, path: '/grow/quran/challenges/:reading?', lazy: () => import('../routes/quran/Challenges') },
       { handle: { title: "Today's part · Qur'an · Grow" }, path: '/grow/quran/challenges/:reading/read', lazy: () => import('../routes/quran/Challenges') },
+      // QURAN-PLAN (behind VITE_QURAN_PLAN): a plan to finish the Qur'an, and changing its finish day.
+      { handle: { title: "Finish the Qur'an · Grow" }, path: '/grow/quran/plan/:change?', lazy: () => import('../routes/quran/QuranPlan') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },

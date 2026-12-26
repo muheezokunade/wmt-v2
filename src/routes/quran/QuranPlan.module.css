@@ -1,0 +1,7 @@
+/* QURAN-PLAN (Focus part 3): what the plan adds to the challenges' look. */
+/* "Read it after the prayers": the app's own Toggle, without its list divider, and even space above and below
+   (Reviewer, 18:42 1). */
+.toggleCard { padding-block: 10px; }
+.toggleCard :global([class*='toggleRow']) { border-bottom: none; padding-block: 0; }
+.wideSoft { width: 100%; min-height: 48px; border-radius: 18px; }
+.date { min-height: 48px; border-radius: 14px; border: none; padding: 0 12px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: inherit; width: 100%; box-sizing: border-box; }
