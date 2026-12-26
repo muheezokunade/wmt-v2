@@ -49,7 +49,7 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 ## "This answer isn't right"
 Under each answer the coach wrote. A member picks a reason, can add a line, and can tick to send the answer too.
 
-- **The tick starts empty**, and the exact text that would go is under it. What they typed in the chat is never sent. "Why it matters" in a plan is their own words, so it's left out.
+- **The tick starts empty**, and once it is on, the exact text that will go is under it, to read before Send. What they typed in the chat is never sent. "Why it matters" in a plan is their own words, so it's left out.
 - **The Worker trusts no text from the app:** it makes the answer again from the member's own saved chat, and refuses anything different.
 - **Only the group's owner reads them, with no name.** The account is stored only for deleting and for "Download my data".
 - Emails, phone numbers, links and excused days are taken out, as in a chat. Distress or being under 18 in the line gets the same answer as in the chat, and nothing is kept.

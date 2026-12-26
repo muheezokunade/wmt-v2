@@ -137,8 +137,8 @@ export function Component() {
             {REPORT && (
               <li>
                 <strong>If you tell us an answer isn&apos;t right:</strong> we keep the reason you pick and anything you add, and the coach&apos;s
-                answer only if you tick to send it. We don&apos;t send what you typed, but an answer can repeat it. Only your group&apos;s owner can
-                read it, and we don&apos;t show your name. It&apos;s deleted after 30 days, when you stop using the coach, or with your account.
+                answer only if you tick to send it. We don&apos;t send what you typed in the chat, but an answer can repeat it. Only your group&apos;s
+                owner can read it, and we don&apos;t show your name. It&apos;s deleted after 30 days, when you stop using the coach, or with your account.
               </li>
             )}
             <li>

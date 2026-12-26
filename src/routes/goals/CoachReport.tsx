@@ -99,11 +99,13 @@ function ReportSheet({ turn, spaceId, onClose, onSent, onHurting, onYoung }: {
             <input type="checkbox" checked={withAnswer} onChange={(e) => setWithAnswer(e.target.checked)} />
             <span>Send this answer too, so {WHO} can read it. It may repeat something you told the coach.</span>
           </label>
-          <blockquote>{answer}</blockquote>
+          {withAnswer && <blockquote>{answer}</blockquote>}
         </div>
       )}
-      <p className={s.sends}>What you typed in the chat isn’t sent. We won’t show your name, so we can’t write back. If you’d like an answer, <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">message {WHO} on WhatsApp</a>.</p>
-      <p className={s.sends}>Only a few people have the coach for now, so {WHO} may still guess it was you.</p>
+      <div className={s.notes}>
+        <p className={s.sends}>What you typed in the chat isn’t sent. We won’t show your name, so we can’t write back. If you’d like an answer, <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">message {WHO} on WhatsApp</a>.</p>
+        <p className={s.sends}>Only a few people have the coach for now, so {WHO} may still guess it was you.</p>
+      </div>
       {failed && <p className={g.errors} role="alert">{FAILED[failed]}</p>}
       <Button block disabled={!reason || busy} progress={busy ? 'busy' : undefined} onClick={() => void send()}>{busy ? 'Sending…' : 'Send'}</Button>
     </div></Sheet>

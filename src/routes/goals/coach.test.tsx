@@ -377,11 +377,13 @@ it('a reason is needed; the answer goes only with the tick, which starts empty',
 
 it('with the tick, exactly the text on the sheet goes, without what they typed', async () => {
   const sheet = openReport(PLAN);
+  expect(document.querySelector('blockquote')).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox'));
   const shown = document.querySelector('blockquote')!.textContent!;
+  expect(api.report).not.toHaveBeenCalled();
   expect(shown).toBe('A small start.\nGoal: Read more\n1. Read 2 pages (Every day, in the morning). You said the bus is quiet.\n2. Phone away (Every day, after Isha). You said it eats the evening.');
   expect(shown).not.toContain('I want my evenings back');
   fireEvent.click(sheet.getByRole('radio', { name: 'It’s about religion' }));
-  fireEvent.click(sheet.getByRole('checkbox'));
   fireEvent.click(sheet.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText(/please ask a scholar or an imam you trust/)).toBeTruthy();
   expect(api.report.mock.calls[0]![0]).toMatchObject({ reason: 'religion', answer: shown });

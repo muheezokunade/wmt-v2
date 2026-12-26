@@ -192,8 +192,9 @@ async function walk(browser, who, width, member) {
         const sheet = page.getByRole('dialog', { name: 'What’s wrong with it?' });
         await sheet.getByRole('radio', { name: reason }).check();
         must(!(await sheet.getByRole('checkbox').isChecked()), 'the box was ticked before they touched it');
-        const shown = await sheet.locator('blockquote').textContent();
+        must((await sheet.locator('blockquote').count()) === 0, 'the answer shows as if it goes, before the tick');
         if (tick) await sheet.getByRole('checkbox').check();
+        const shown = tick ? await sheet.locator('blockquote').textContent() : null;
         await picture(tick ? '4b-report-ticked' : '4a-report');
         await sheet.getByRole('button', { name: 'Send' }).click();
         const thanks = page.getByRole('dialog', { name: 'Thank you' });
