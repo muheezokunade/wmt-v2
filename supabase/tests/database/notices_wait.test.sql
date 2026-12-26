@@ -39,7 +39,7 @@ select pg_temp.at('2027-01-01 00:01+01');
 create temp table charged as select reference from public.claim_renewals(20) where subscription_id = pg_temp.u('f2');
 select public.renewal_failed((select reference from charged), 'Insufficient Funds');
 select is((pg_temp.due(1)).send_after, '2027-01-01 05:00+01'::timestamptz, 'due at midnight: it waits for 5:00');
-select is((pg_temp.due(1)).title || ' | ' || (pg_temp.due(1)).body, 'Your membership is due | Pay ₦5,000 from Membership within 5 days to keep ticking.', 'the same words');
+select is((pg_temp.due(1)).title || ' | ' || (pg_temp.due(1)).body, 'Your membership is due | Pay ₦5,000 from Membership by 11pm on Wednesday 6 January to keep ticking.', 'the same words, with the deadline and its hour (FEE-DEADLINE)');
 select is((pg_temp.due(2)).title, 'Your membership payment didn''t go through', 'a refused card is told too');
 select is((pg_temp.due(2)).send_after, '2027-01-01 05:00+01'::timestamptz, 'and it waits for 5:00');
 select is((pg_temp.due(3)).send_after, '2027-01-01 00:01+01'::timestamptz, 'in Toronto it''s 6pm: at once');
@@ -79,10 +79,10 @@ select is((select count(*)::int from public.notifications where space_id = pg_te
 update public.subscriptions set status = 'past_due', grace_ends_at = '2027-01-06 00:00+01' where space_id = pg_temp.u('a1');
 select pg_temp.at('2027-01-05 10:10+01'); select private.trial_payments();
 select pg_temp.at('2027-01-05 15:10+01'); select private.trial_payments();
-select is(pg_temp.last_day(1), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, ticking is paused until you pay.', 'hasn''t accepted the rules: no word of a missed day');
-select is(pg_temp.last_day(3), 'Pay ₦5,000 on your Membership page by 6pm today. If not, ticking is paused until you pay.', 'the same in Toronto');
-select is(pg_temp.last_day(2), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, that day is missed and ticking is paused until you pay.', 'accepted, and tomorrow counts: it says so');
-select is(pg_temp.last_day(4), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, that day is missed and ticking is paused until you pay.', 'everyone else: the same words as before');
+select is(pg_temp.last_day(1), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, ticking pauses from the day after until you pay.', 'hasn''t accepted the rules: no word of a missed day');
+select is(pg_temp.last_day(3), 'Pay ₦5,000 on your Membership page by 6pm today. If not, ticking pauses from tomorrow until you pay.', 'the same in Toronto');
+select is(pg_temp.last_day(2), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, ticking pauses from the day after, and each day until you pay is missed.', 'accepted, and tomorrow counts: it says so');
+select is(pg_temp.last_day(4), 'Pay ₦5,000 on your Membership page by 12am tomorrow. If not, ticking pauses from the day after, and each day until you pay is missed.', 'everyone else: the same words');
 select is((select count(*)::int from public.notifications where space_id = pg_temp.u('a1') and title = 'Last day to pay'), 4, 'each is told once');
 
 select * from finish();

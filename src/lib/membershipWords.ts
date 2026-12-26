@@ -1,7 +1,10 @@
+import { deadlineWords } from './deadlineWords';
 import { naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
 const DAY = 86_400_000;
+
+export { deadlineWords };
 
 export const longDate = (at: string | number | Date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(at));
@@ -40,7 +43,7 @@ type Price = { amount_kobo: number; months: number };
 const each = (price: Price) => naira(price.amount_kobo) + (price.months === 1 ? ' a month' : ` every ${price.months} months`);
 
 /** M-47, M-54, N-99, N-100: the hero's status in capitals, and the line under the price. */
-export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now()): { word: string; line: string } {
+export function membershipStatus(m: Membership | undefined, price: Price | null, now = Date.now(), timeZone = 'Africa/Lagos'): { word: string; line: string } {
   if (!m) return { word: '…', line: '' };
   const sub = m.subscription;
   if (!sub) {
@@ -68,11 +71,11 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       if (from) {
         return { word: 'NOT STARTED YET', line: `${daysStart(from, m.plan?.trial_days)}.${price ? ` After that, there’s an administrative fee of ${each(price)} to keep the platform and community running.` : ''}` };
       }
-      if (!ends) return { word: 'FREE TRIAL', line: '' };
+      if (!ends) return { word: 'FREE DAYS', line: '' };
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
       return {
-        word: left > 1 ? `FREE TRIAL · ${left} DAYS LEFT` : 'FREE TRIAL · LAST DAY',
-        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}.` : ''}`,
+        word: left > 1 ? `FREE DAYS · ${left} LEFT` : 'FREE DAYS · LAST DAY',
+        line: `Your first payment is due on ${longDate(ends)}, when your free days end.${price ? ` After that it’s ${each(price)}.` : ''}`,
       };
     }
     case 'past_due':
@@ -81,15 +84,15 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       const old = m.card && cardExpiry(m.card, now);
       const was = m.refused && m.card?.last4 ? `We couldn’t take your ${due} from your ${cardName(m.card)}${old ? ', which has expired' : ''}.`
         : sub.current_period_end ? `Your ${due} was due on ${longDate(sub.current_period_end)}.`
-        : sub.trial_ends_at ? `Your free trial ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
+        : sub.trial_ends_at ? `Your free days ended on ${longDate(sub.trial_ends_at)}, and your first ${due} is due.` : `Your ${due} is due.`;
       if (sub.refunded_kobo) {
         const back = `Your ${naira(sub.refunded_kobo)} was refunded.`;
         return sub.status === 'blocked' ? { word: 'OVERDUE', line: `${back} You can’t tick until you pay. Your history stays safe either way.` }
-          : { word: 'PAYMENT DUE', line: `${back} To keep ticking, pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'}.` };
+          : { word: 'PAYMENT DUE', line: `${back} To keep ticking, pay ${sub.grace_ends_at ? `by ${deadlineWords(sub.grace_ends_at, timeZone)}` : 'now'}.` };
       }
       const again = m.refused && !old && sub.next_charge_at && Date.parse(sub.next_charge_at) > now ? ` We’ll try the card again on ${longDate(sub.next_charge_at)}.` : '';
       if (sub.status === 'blocked') return { word: 'OVERDUE', line: `${was} You can’t tick until you pay. Your history stays safe either way.` };
-      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${longDate(sub.grace_ends_at)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
+      return { word: 'PAYMENT DUE', line: `${was} Pay ${sub.grace_ends_at ? `by ${deadlineWords(sub.grace_ends_at, timeZone)}` : 'now'} to keep ticking.${again} Your history stays safe either way.` };
     }
     case 'paused':
       return { word: 'PAUSED', line: 'Your membership is paused.' };

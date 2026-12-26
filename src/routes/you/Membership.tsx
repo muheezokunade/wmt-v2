@@ -105,7 +105,7 @@ export function Component() {
   const owed: { months: number; amount_kobo: number } | null =
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   // What the words name is what's paid next: the plan being chosen, else theirs.
-  const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
+  const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed, Date.now(), timeZone);
   // NEWCOMERS (Reviewer, #830 25 Dec): before their 10 days start, "10 days" is the big words, not the price.
   const tenDays = !exempt && waitingFrom(m?.subscription) && m?.plan?.trial_days ? m.plan.trial_days : null;
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
@@ -453,7 +453,7 @@ export function Component() {
                     <li><span><b>You keep your access</b><span>Until {accessTo(quote.access_until, !onTrial(quote))}</span></span></li>
                     <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
                     {onTrial(quote)
-                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free trial"}</span></span></li>
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free days"}</span></span></li>
                       : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
                   </ul>
                   <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>

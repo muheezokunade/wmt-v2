@@ -39,12 +39,12 @@ select set_config('wmt.test_now', '2027-03-10 12:00+00', true);
 select private.trial_payments();
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('a1') and dedupe_key like 'trial-pay:%' $$,
-  $$ values ('Your free trial ends Friday 12 March',
+  $$ values ('Your free days end Friday 12 March',
              'Pay ₦5,000 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
   'Lagos: the trial reminder reads as before, in naira');
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('b1') and dedupe_key like 'trial-pay:%' $$,
-  $$ values ('Your free trial ends Thursday 11 March',
+  $$ values ('Your free days end Thursday 11 March',
              'Pay $10.50 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
   'Los Angeles: the trial reminder names dollars and cents, and the local end date');
 

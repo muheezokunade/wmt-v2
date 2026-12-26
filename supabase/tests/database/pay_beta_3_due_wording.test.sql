@@ -43,12 +43,12 @@ select is((select count(*)::int from public.notifications where user_id = '93c00
             and (dedupe_key like 'renew-link:%' or dedupe_key like 'renewal-failed:%')), 1,
   'PAY-BETA-3: the member with no card gets one notification, not two');
 select is(pg_temp.notes('93c00000-0000-4000-8000-0000000000e1'),
-  'Your membership is due | Pay ₦5,000 from Membership within 5 days to keep ticking.',
-  'PAY-BETA-3: it says she is due, how much, and how long she has');
+  'Your membership is due | Pay ₦5,000 from Membership by 11pm on Monday 15 March to keep ticking.',
+  'PAY-BETA-3: it says she is due, how much, and until when (FEE-DEADLINE)');
 select ok(pg_temp.notes('93c00000-0000-4000-8000-0000000000e1') not like '%didn''t go through%',
   'PAY-BETA-3: never "didn''t go through" when nothing was charged');
 select is((select status::text || '/' || grace_ends_at::text from public.subscriptions where id = '93c00000-0000-4000-8000-0000000000f1'),
-  'past_due/' || '2027-03-15 10:00:00+00'::timestamptz::text, 'PAY-BETA-3: the same 5 days'' grace as before');
+  'past_due/' || '2027-03-15 22:00:00+00'::timestamptz::text, 'PAY-BETA-3: until 11pm on the 5th day (FEE-DEADLINE)');
 select is((select (details ->> 'reason') from public.audit_log where target_id = '93c00000-0000-4000-8000-0000000000f1'
             and action = 'subscription.renewal_missed'), 'no reusable card: renew link sent', 'PAY-BETA-3: still audited as before');
 
@@ -64,7 +64,7 @@ select is((select count(*)::int from public.notifications where user_id = '93c00
 -- A refused card keeps its wording.
 select public.renewal_failed((select ref from c1), 'Insufficient Funds');
 select is(pg_temp.notes('93c00000-0000-4000-8000-0000000000e2'),
-  'Your membership payment didn''t go through | Renew from Membership within 5 days to keep ticking.',
+  'Your membership payment didn''t go through | Renew from Membership by 11pm on Monday 15 March to keep ticking.',
   'PAY-BETA-3: a refused card still says the payment didn''t go through');
 select is((select status::text from public.subscriptions where id = '93c00000-0000-4000-8000-0000000000f2'), 'past_due',
   'PAY-BETA-3: and she is past due as before');

@@ -129,7 +129,7 @@ export function YouPreview() {
           }
         : params.has('renewal')
         ? {
-            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
+            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: `${inDays(3).slice(0, 10)}T22:00:00Z` },
             plan, card: null, payments: [],
           }
         : (params.has('plans') || params.has('trial')) && !params.has('paid')
