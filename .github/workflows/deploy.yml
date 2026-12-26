@@ -211,6 +211,7 @@ jobs:
           # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           COACH_REPORT_OFF: ${{ vars.COACH_REPORT_OFF }}
+          COACH_PAST_OFF: ${{ vars.COACH_PAST_OFF }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -245,8 +246,9 @@ jobs:
             # COACH-REPORT: "This answer isn't right", and the lines on Privacy that say so, are in every build that has the coach.
             # The repository variable COACH_REPORT_OFF set to true takes them out of production. The database flag decides who sees it.
             if [[ "$live" == *",coach,"* && "$COACH_REPORT_OFF" != "true" ]]; then echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"; fi
-            # COACH-PAST: how past goals went, and the lines on Privacy that say so.
-            if [[ "$live" == *",coach,"* && "$live" == *",coach-past,"* ]]; then echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"; fi
+            # COACH-PAST: how past goals went, and the lines on Privacy that say so, are in every build that has the coach.
+            # The repository variable COACH_PAST_OFF set to true takes them out of production. The database flag decides who sees it.
+            if [[ "$live" == *",coach,"* && "$COACH_PAST_OFF" != "true" ]]; then echo "VITE_COACH_PAST=true" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then

@@ -46,10 +46,10 @@ The owner reads them in Admin → Problems, under "Coach answers". Admins don't 
 A second switch for each member, off until they turn it on. It has its own flag, its own words to agree to, and its own version. Muheez says when.
 1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`, and testing the conversations doesn't need it.
 2. Run **Workers**, target `production`, only `coach`.
-3. Add `coach-past` to `LIVE_WORKERS`, beside `coach`, and deploy main. The Privacy page has its words from then.
-4. `update public.platform_flags set enabled = true where key = 'coach_past';`
+3. The app is live from main. Every build that has the coach (`coach` in `LIVE_WORKERS`) has the switch and its words on the Privacy page: nothing to set by hand. The repository variable `COACH_PAST_OFF` = `true` takes both out of the next production build.
+4. Run **go-live**, step `oneoff`, `coach-past-on.sql`. Until then nobody sees it.
 
-**To stop it:** the same line with `false`. Nothing is offered or sent from then on, also in a chat that's open, and the coach goes on without it. Each member's choice stays as it was.
+**To stop it:** `coach-past-off.sql`, the same way. Nothing is offered or sent from then on, also in a chat that's open, and the coach goes on without it. Each member's choice stays as it was.
 
 **If its words change:** change them, raise `PAST_VERSION` (`src/lib/coachPast.ts`) and `private.coach_settings.past_version` together. It's then off for everyone until they agree again. The coach's own agreement isn't touched.
 
