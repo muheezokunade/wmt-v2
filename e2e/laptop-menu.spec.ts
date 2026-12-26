@@ -175,14 +175,9 @@ test('LEFT-MENU: bars stay at the bottom, the menu stays, and the sky runs to bo
     await page.evaluate(() => window.scrollTo(0, 0));
     const bar = (await publish.boundingBox())!;
     const floor = laptop ? height : (await menu(page).boundingBox())!.y;
-    expect(bar.y + bar.height, `${width}x${height}: in view`).toBeLessThanOrEqual(floor + 1);
-    // How far above the bottom of the screen it's held: the tab bar's height on a phone, nothing on a laptop.
-    const held = await publish.evaluate((el) => {
-      let row: Element | null = el;
-      while (row && getComputedStyle(row).position !== 'sticky') row = row.parentElement;
-      return row ? Math.round(parseFloat(getComputedStyle(row).bottom)) : null;
-    });
-    expect(held, `${width}x${height}: held above the bottom`).toBe(Math.round(height - floor));
+    // KEYBOARD (approved New post, 26 Dec): Post sits at the top, in sight whatever the keyboard or the tab bar covers.
+    expect(bar.y, `${width}x${height}: Post at the top`).toBeGreaterThanOrEqual(0);
+    expect(bar.y + bar.height, `${width}x${height}: in view, above the tabs`).toBeLessThanOrEqual(Math.min(floor, height / 3));
   }
   if (!laptop) return;
   await page.setViewportSize({ width: 1440, height: 900 });

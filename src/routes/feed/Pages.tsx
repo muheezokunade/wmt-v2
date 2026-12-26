@@ -209,7 +209,7 @@ export function NewPostView({
       <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
         {/* KEYBOARD: between Post and the row of tools; only this part can scroll, and only when large text leaves no room. */}
         <div className={c.middle}>
-        <fieldset className={c.types} disabled={preparingPhoto || busy} {...keepKeyboard}>
+        <fieldset className={c.types} data-scroll="" disabled={preparingPhoto || busy} {...keepKeyboard}>
           <legend className={s.said}>What kind of post is it?</legend>
           {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
             <label key={x.value} className={`${c.type} ${c[x.value]}`}>

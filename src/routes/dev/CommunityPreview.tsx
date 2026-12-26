@@ -112,7 +112,8 @@ export function Component() {
       setPost((p) => ({ ...p, images: (p.images ?? 0) + (args.p_files as string[]).length }));
   };
   return (
-    <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+    // Like the app's shell: the tab bar at the foot of the screen, as New post's page (fixed above it) expects.
+    <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       {screen === 'rants' || screen === 'rant' ? (
         <RantsPreview screen={screen} />
       ) : screen === 'photos' ? (
@@ -206,7 +207,7 @@ export function Component() {
           </CommunityHead>
         </>
       )}
-      <BottomNav />
+      <div style={{ marginTop: 'auto', position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div>
     </div>
   );
 }

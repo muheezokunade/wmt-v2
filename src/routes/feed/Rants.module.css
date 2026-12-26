@@ -22,7 +22,7 @@
 .avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 0.75rem; font-weight: 700;
   background: color-mix(in srgb, currentColor 9%, transparent); }
 .who { min-width: 0; flex: 1; display: grid; }
-.name { font-size: 0.875rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { font-size: 0.875rem; font-weight: 700; overflow-wrap: anywhere; } /* A long name, or "Anonymous member" at large text, wraps rather than being cut. */
 .time { font-size: 0.75rem; color: var(--ink-muted); }
 .icon { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; }
 .words { margin: 0; font-size: 0.90625rem; line-height: 1.3125rem; white-space: pre-wrap; overflow-wrap: anywhere; }

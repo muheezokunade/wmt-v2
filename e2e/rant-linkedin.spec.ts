@@ -72,14 +72,15 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'reply');
 
     await page.goto('/dev/community/new');
-    // N-42: the member picks the kind. All of WMT is the one choice made for them.
-    await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
-    await expect(page.getByRole('radio', { name: 'All of WMT' })).toBeChecked();
+    // N-42: the member picks the kind. All of WMT is the one choice made for them, shown on its button (NEW-POST: the
+    // choice itself is in a sheet).
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Who sees it: All of WMT' })).toBeVisible();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `community-new-${look}`, 'New post');
     await noAxeFailures(page, 'new post');
     await page.getByRole('radio', { name: 'Rant' }).check();
-    await expect(page.getByRole('switch', { name: 'Post without my name' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Show my name' })).not.toBeChecked();
     await noAxeFailures(page, 'new rant');
   });
 
@@ -101,8 +102,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 test('M-07: Publish, the anonymous switch and who sees it are at least 44px to tap, and the switch turns from any part of it', async ({ page }) => {
   await page.goto('/dev/community/new?kind=rant');
   const publish = page.getByRole('button', { name: 'Publish' });
-  const anonymous = page.getByRole('switch', { name: 'Post without my name' });
-  for (const target of [publish, anonymous, page.locator('label', { hasText: 'All of WMT' })]) {
+  const anonymous = page.getByRole('switch', { name: 'Show my name' });
+  for (const target of [publish, anonymous, page.getByRole('button', { name: /^Who sees it:/ })]) {
     const box = (await target.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
