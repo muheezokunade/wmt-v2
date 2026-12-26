@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string;
   /** G-18: 3D medals on You, off unless "true". */
   readonly VITE_MEDALS?: string;
+  /** FOCUS-NIGHT: tonight's recitation and Friday's Al-Kahf on the Qur'an home. On in previews, off in production until FOCUS_NIGHT_ON. */
+  readonly VITE_FOCUS_NIGHT?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;

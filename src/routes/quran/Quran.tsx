@@ -9,6 +9,8 @@ import { useRevisionAyahs } from '../../lib/quranAyah';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
 import { QuranPersonal } from './Personal';
+import { FocusNightOnHome } from './FocusNight';
+import { focusNightEnabled } from '../../lib/focusNight';
 import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
@@ -73,7 +75,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   return (
     <div className={s.body}>
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
-        logs={quran.data.logs} space={quran.space} user={quran.user} />
+        logs={quran.data.logs} space={quran.space} user={quran.user}
+        focus={focusNightEnabled ? <FocusNightOnHome space={quran.space} user={quran.user} /> : undefined} />
       <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
       <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
         {circle && !browse ? <>

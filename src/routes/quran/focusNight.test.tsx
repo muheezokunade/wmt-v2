@@ -1,0 +1,123 @@
+// FOCUS-NIGHT (Focus part 1): tonight's recitation and Friday's Al-Kahf over a pretend server, with the build switch on.
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mushafAyah } from '../../lib/quranFocusMetadata';
+import { renderApp, TEST_SPACE } from '../../test/renderApp';
+import { goWords, listInWords, readingName, type FocusNight, type FocusReading } from '../../lib/focusNight';
+
+const n = (surah: number, ayah: number) => mushafAyah(surah, ayah)!.ordinal;
+const r = (id: string, kind: 'night' | 'kahf', from: [number, number], to: [number, number], upto: number | null, read_at: string | null = null): FocusReading =>
+  ({ id, kind, from: n(...from), to: n(...to), pages: 3, upto, read_at, marked_at: read_at });
+
+const server = vi.hoisted(() => ({ calls: [] as Array<{ name: string; args: Record<string, unknown> }>, night: null as unknown }));
+vi.mock('../../lib/focusNight', async (original) => ({ ...(await original<object>()), focusNightEnabled: true }));
+vi.mock('../../lib/quran', async (original) => {
+  const real = await original<typeof import('../../lib/quran')>();
+  return {
+    ...real,
+    writeQuran: async (name: string, args: Record<string, unknown>) => {
+      server.calls.push({ name, args });
+      const night = server.night as FocusNight;
+      if (name === 'mark_focus_reading') {
+        const all = [...night.night, ...(night.kahf ? [night.kahf] : [])];
+        const hit = all.find((x) => x.id === args.p_reading)!;
+        hit.upto = Number(args.p_upto);
+        if (hit.upto === hit.to) hit.read_at = '2027-01-07T21:00:00Z';
+        if (night.night.every((x) => x.read_at)) night.night_ticked = true;
+        return structuredClone(night);
+      }
+      if (name === 'set_focus_night') return structuredClone(night);
+      if (name === 'my_quran_reader') return { progress: null, preferences: null, action: null, actions: [] };
+      return structuredClone(night);
+    },
+  };
+});
+vi.mock('../../lib/quranReader', async (original) => ({ ...(await original<object>()),
+  readerContent: async (path: string) => {
+    if (!path.startsWith('/v1/mushaf/')) return [];
+    const page = Number(/\/(\d+)/.exec(path.slice(10))![1]);
+    // A made-up stand-in for the source's page: every ayah of the readings, with no words of the Qur'an in it.
+    const verses = [...Array(30)].flatMap((_, i) => [`67:${i + 1}`, `32:${i + 1}`]).concat(['2:285', '2:286']).map((key) => ({ key, text: 'نص', translation: `Translation of ${key}`, audio: null }));
+    return { page, juz: 21, verses };
+  } }));
+vi.mock('../../lib/quranAyah', async (original) => ({ ...(await original<object>()), useQuranLanguage: () => ({ data: 'en' }) }));
+
+function sample(): FocusNight {
+  return {
+    day: '2027-01-07', friday: false,
+    night: [r('mulk', 'night', [67, 1], [67, 30], n(67, 30), '2027-01-07T20:42:00Z'), r('sajdah', 'night', [32, 1], [32, 30], n(32, 28)), r('baqarah', 'night', [2, 285], [2, 286], null)],
+    kahf: r('kahf', 'kahf', [18, 1], [18, 110], null),
+    night_action: 'series-night', kahf_action: null, night_action_title: 'Night recitation', kahf_action_title: null,
+    night_ticked: false, kahf_ticked: false, actions: [{ series: 'series-night', title: 'Night recitation' }],
+  };
+}
+beforeEach(() => { server.calls.length = 0; server.night = sample(); });
+const marks = () => server.calls.filter((c) => c.name === 'mark_focus_reading').map((c) => c.args.p_upto);
+
+describe('FOCUS-NIGHT: the words', () => {
+  it('names each reading with the app\'s surah names, and says where to start or continue', () => {
+    const s = sample();
+    expect(s.night.map(readingName)).toEqual(['Al-Mulk', 'As-Sajdah', 'The last two ayat of Al-Baqarah']);
+    expect(listInWords(s.night)).toBe('Two surahs and two ayat');
+    expect(goWords(s.night[1]!)).toBe('Continue at ayah 29');
+    expect(goWords(s.night[2]!)).toBe('Start The last two ayat of Al-Baqarah');
+    expect(readingName(s.kahf!)).toBe('Al-Kahf');
+  });
+});
+
+describe('FOCUS-NIGHT: Tonight', () => {
+  it('shows what was read and when, the next with where to continue, and what comes later', async () => {
+    renderApp('/grow/quran/tonight');
+    const list = within(await screen.findByRole('region', { name: "Tonight's recitation" }));
+    expect(list.getByText(/^Read at \d{1,2}:42(am|pm) · 30 ayat$/)).toBeTruthy();
+    expect(list.getByText('28 of 30 ayat')).toBeTruthy();
+    expect(list.getByRole('link', { name: 'Continue at ayah 29' }).getAttribute('href')).toBe('/grow/quran/tonight/sajdah');
+    expect(list.getByText('Later')).toBeTruthy();
+    expect(screen.getByText(/^Your khatm place stays where it is: these don.t move it\.$/)).toBeTruthy();
+  });
+
+  it('one ayah at a time: each "Next ayah" saves how far she read; finishing the list says the action was ticked', async () => {
+    const user = userEvent.setup();
+    renderApp('/grow/quran/tonight/sajdah');
+    expect(await screen.findByText('Ayah 29 of 30')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next ayah' }).hasAttribute('disabled')).toBe(false));
+    await user.click(screen.getByRole('button', { name: 'Next ayah' }));
+    expect(marks()).toEqual([n(32, 29)]);
+    await user.click(await screen.findByRole('button', { name: 'Finish As-Sajdah' }));
+    expect(marks()).toEqual([n(32, 29), n(32, 30)]);
+    expect(await screen.findByRole('heading', { name: 'As-Sajdah, finished' })).toBeTruthy();
+    // Nothing is ticked yet: one more to read.
+    expect(screen.queryByText(/Ticked on Today/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Next: the last two ayat of Al-Baqarah' }));
+    await user.click(await screen.findByRole('button', { name: 'Next ayah' }));
+    await user.click(await screen.findByRole('button', { name: 'Finish the last two ayat of Al-Baqarah' }));
+    expect(await screen.findByRole('heading', { name: 'Tonight’s recitation, finished' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(' Ticked on Today: Night recitation');
+  });
+
+  it('never says "Ticked on Today" when the action wasn\'t ticked (after the lock, say)', async () => {
+    const s = server.night as FocusNight;
+    s.night.forEach((x) => { x.upto = x.to; x.read_at = '2027-01-07T22:30:00Z'; });
+    renderApp('/grow/quran/tonight/baqarah');
+    expect(await screen.findByRole('heading', { name: 'Tonight’s recitation, finished' })).toBeTruthy();
+    expect(screen.queryByText(/Ticked on Today/)).toBeNull();
+  });
+
+  it('Al-Kahf waits for Friday, with no button to read it', async () => {
+    renderApp('/grow/quran/friday');
+    expect(await screen.findByText('Al-Kahf is read on Fridays.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Start|Continue/ })).toBeNull();
+  });
+
+  it('the first time: what it is, and which of her own actions each ticks, then Save', async () => {
+    const user = userEvent.setup();
+    server.night = { ...sample(), night: [], kahf: null, night_action: null };
+    renderApp('/grow/quran/tonight');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Tick this action when the list is read' }), 'series-night');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(server.calls.find((c) => c.name === 'set_focus_night')?.args).toEqual({
+      p_space: TEST_SPACE.id, p_night: true, p_kahf: true, p_night_action: 'series-night', p_kahf_action: null,
+    }));
+  });
+});

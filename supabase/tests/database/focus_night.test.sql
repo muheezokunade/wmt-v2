@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(27);
+select plan(30);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('focus-night:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -48,6 +48,10 @@ select is((select string_agg((x ->> 'from') || '-' || (x ->> 'to'), ',') from to
 select is((select (j ->> 'friday') || '|' || (j -> 'kahf' ->> 'from') || '-' || (j -> 'kahf' ->> 'to') from tonight),
   'false|' || pg_temp.n(18, 1) || '-' || pg_temp.n(18, 110), 'FN-4: Al-Kahf is there, and today isn''t Friday');
 select is((select (j -> 'night' -> 0 ->> 'pages')::int from tonight), 3, 'FN-5: Al-Mulk is three pages of the Mushaf (562 to 564)');
+select is((select (j ->> 'night_action_title') || '|' || (j ->> 'kahf_action_title') from tonight), 'Night recitation|Al-Kahf on Friday',
+  'FN-5b: each with its action''s name, for "Ticked on Today"');
+select is((select string_agg(x ->> 'title', ',') from tonight, jsonb_array_elements(j -> 'actions') x), 'Al-Kahf on Friday,Night recitation',
+  'FN-5c: and her own actions to choose from, never another member''s');
 select lives_ok($$ select public.set_focus_night(pg_temp.u('a0'), true, true, pg_temp.u('s1'), pg_temp.u('s2')) $$, 'FN-6: turning it on again');
 select is((select count(*) from public.quran_readings where owner_id = pg_temp.u('e1') and ended_at is null), 4::bigint, 'FN-7: makes no second list');
 
@@ -71,6 +75,8 @@ select ok(not pg_temp.ticked('t1', '2027-01-07'), 'FN-17: nothing is ticked befo
 select public.mark_focus_reading(pg_temp.u('a0'), pg_temp.night(2), pg_temp.n(32, 30));
 select public.mark_focus_reading(pg_temp.u('a0'), pg_temp.night(3), pg_temp.n(2, 286));
 select ok(pg_temp.ticked('t1', '2027-01-07') and not pg_temp.ticked('t2', '2027-01-07'), 'FN-18: the whole list read: Night recitation is ticked, and only it');
+select is((select (j ->> 'night_ticked') || '|' || (j ->> 'kahf_ticked') from (select public.my_focus_night(pg_temp.u('a0')) j) x), 'true|false',
+  'FN-18b: and the night says so, for "Ticked on Today"');
 select is(public.my_quran_progress(pg_temp.u('a0')), (select p from before), 'FN-19: and her khatm place still hasn''t moved');
 
 -- Someone else in the group.

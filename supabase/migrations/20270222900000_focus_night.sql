@@ -86,7 +86,7 @@ alter table public.quran_reading_days add column other_pages integer not null de
 create function private.focus_reading(r public.quran_readings, p_user uuid, p_day date)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', r.id, 'kind', r.kind, 'from', r.from_ayah, 'to', r.to_ayah,
-    'upto', m.upto_ayah, 'read_at', m.read_at,
+    'upto', m.upto_ayah, 'read_at', m.read_at, 'marked_at', m.updated_at,
     'pages', (select count(distinct a.page) from private.quran_ayahs a where a.n between r.from_ayah and r.to_ayah))
     from (select 1) one
     left join public.quran_reading_marks m on m.reading_id = r.id and m.user_id = p_user and m.day = p_day
@@ -112,7 +112,24 @@ begin
     'night_action', (select r.action_series from public.quran_readings r
                       where r.space_id = p_space and r.owner_id = u and r.kind = 'night' and r.ended_at is null limit 1),
     'kahf_action', (select r.action_series from public.quran_readings r
-                     where r.space_id = p_space and r.owner_id = u and r.kind = 'kahf' and r.ended_at is null limit 1));
+                     where r.space_id = p_space and r.owner_id = u and r.kind = 'kahf' and r.ended_at is null limit 1),
+    -- Each linked action by its name ("Ticked on Today: Night recitation"), and her own actions to choose from.
+    'night_action_title', (select t.title from public.quran_readings r join public.tasks t on t.series_id = r.action_series and t.owner_id = u
+                            where r.space_id = p_space and r.owner_id = u and r.kind = 'night' and r.ended_at is null
+                            order by t.effective_from desc limit 1),
+    'kahf_action_title', (select t.title from public.quran_readings r join public.tasks t on t.series_id = r.action_series and t.owner_id = u
+                           where r.space_id = p_space and r.owner_id = u and r.kind = 'kahf' and r.ended_at is null
+                           order by t.effective_from desc limit 1),
+    -- Whether each linked action is ticked today, so the finish page says "Ticked on Today" only when it is.
+    'night_ticked', exists (select 1 from public.quran_readings r join private.tasks_on(p_space, u, v_day) t on t.series_id = r.action_series
+                             join public.task_days d on d.task_id = t.id and d.day = v_day and d.done
+                            where r.space_id = p_space and r.owner_id = u and r.kind = 'night' and r.ended_at is null),
+    'kahf_ticked', exists (select 1 from public.quran_readings r join private.tasks_on(p_space, u, v_day) t on t.series_id = r.action_series
+                            join public.task_days d on d.task_id = t.id and d.day = v_day and d.done
+                           where r.space_id = p_space and r.owner_id = u and r.kind = 'kahf' and r.ended_at is null),
+    'actions', coalesce((select jsonb_agg(jsonb_build_object('series', x.series_id, 'title', x.title) order by x.title)
+                           from (select distinct on (t.series_id) t.series_id, t.title from private.tasks_on(p_space, u, v_day) t
+                                  where t.builtin is null and t.series_id is not null order by t.series_id, t.effective_from desc) x), '[]'::jsonb));
 end $$;
 
 -- 5. Turning them on or off, and which of her daily actions each ticks (one of her own, or none).

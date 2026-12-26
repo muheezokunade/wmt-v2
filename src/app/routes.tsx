@@ -122,6 +122,9 @@ const pages: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
+      // FOCUS-NIGHT (behind VITE_FOCUS_NIGHT): tonight's recitation, one ayah at a time, and Friday's Al-Kahf.
+      { handle: { title: "Tonight · Qur'an · Grow" }, path: '/grow/quran/tonight/:reading?', lazy: () => import('../routes/quran/FocusNight') },
+      { handle: { title: "Friday · Qur'an · Grow" }, path: '/grow/quran/friday', lazy: () => import('../routes/quran/FocusNight') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
