@@ -11,7 +11,12 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/supabase')>();
   return { ...real, supabase: () => ({ rpc, from: () => ({ select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }) }) }) };
 });
-afterEach(() => { rpc.mockReset(); window.localStorage.clear(); });
+afterEach(() => { rpc.mockReset(); window.localStorage.clear(); vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+// INVITE-CLOCK (Reviewer, 26 Dec): the page's words and its first guess change on the opening day (lib/joinOpen.ts,
+// 26 December in Lagos), so each test that depends on it sets the clock instead of reading today's.
+const atLagos = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
+const BEFORE_OPENING = '2026-12-25T11:00:00Z'; // 12:00 on 25 December in Lagos
+const AFTER_OPENING = '2026-12-27T11:00:00Z';
 
 type Friends = { on: boolean; code: string | null; reward: number; friends: Array<{ first_name: string; status: string; joined_at: string; rewarded_at: string | null }> };
 function answers(friends: Friends, extra: Record<string, unknown> = {}) {
@@ -64,16 +69,27 @@ describe('INVITE-1: Invite a friend', () => {
   });
 
   it('JOIN-SWITCH: until sign-ups open, there is no link to send, and it says when there will be', async () => {
+    atLagos(BEFORE_OPENING);
     vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test'); vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'k');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(false)));
     answers({ ...ON, code: null });
     renderApp('/you/invite');
-    expect(await screen.findByText(/Sign-ups open .*Your link will be here then/)).toBeTruthy();
+    expect(await screen.findByText('Sign-ups open on 26 December. Your link will be here then.')).toBeTruthy();
     expect(screen.queryByTestId('friend-link')).toBeNull();
     expect(screen.queryByRole('button', { name: /Copy link|Share your link/ })).toBeNull();
     expect(screen.getByText('Amina')).toBeTruthy();
     expect(said('my_friend_link')).toHaveLength(0);
-    vi.unstubAllEnvs(); vi.unstubAllGlobals();
+  });
+
+  it('JOIN-SWITCH: from the opening day, still closed: "very soon", and the link goes once the answer comes', async () => {
+    atLagos(AFTER_OPENING);
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test'); vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'k');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(false)));
+    answers({ ...ON, code: null });
+    renderApp('/you/invite');
+    expect(await screen.findByText('Sign-ups open very soon. Your link will be here then.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('friend-link')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Copy link|Share your link/ })).toBeNull();
   });
 
   it('INVITE-1: her code is made the first time she opens the page, then copied', async () => {
