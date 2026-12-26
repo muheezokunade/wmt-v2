@@ -12,6 +12,7 @@
 --   20270222167000_rules_first.sql
 --   20270222170000_family_must_left.sql
 --   20270222420000_goals_carry_on.sql
+--   20270222890000_first_day.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -103,12 +104,13 @@ begin
     'stats', v_stats,
     -- This week (Monday to the open day): days on track so far.
     'week', (select jsonb_build_object('on_track', count(*) filter (where r.status in ('met', 'perfect')),
-                                       'closed', count(*))
+                                       'closed', count(*) filter (where r.status <> 'no_tasks'))   -- NEWCOMERS
                from public.day_results r
               where r.space_id = p_space and r.user_id = v_user
                 and r.day >= v_day - (extract(isodow from v_day)::int - 1) and r.day < v_day),
     'family', v_family,
-    'rules_first', not private.counts_on(p_space, v_user, v_day + 1),
+    'rules_first', not private.shows_on(p_space, v_user, v_day + 1),
+    'first_day', private.first_counted_day(p_space, v_user),   -- NEWCOMERS
     -- EXCUSED-2: her excused period, and the actions it sets aside today.
     'excused', private.excused_state(v_user, v_day),
     'set_aside', private.set_aside_on(p_space, v_user, v_day),

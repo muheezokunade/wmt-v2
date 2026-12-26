@@ -4,6 +4,8 @@
 --   20261219090000_admin_members.sql
 --   20270222790000_admin_waiting.sql
 --   20270222800000_owner_only.sql
+--   20270222890000_first_day.sql
+--   20270222891000_free_days_from_first_day.sql
 
 CREATE OR REPLACE FUNCTION public.admin_members(p_space uuid)
  RETURNS jsonb
@@ -26,11 +28,12 @@ begin
                r.avg7, r.missed7, blk.blocked, q.quiet_days,
                coalesce(st.xp, 0) as xp, coalesce(st.coins, 0) as coins, coalesce(st.streak, 0) as streak,
                case when m.status = 'active' then private.leave_left(p_space, m.user_id, date_trunc('month', d.today)::date) end as leave_left,
-               sub.status as subscription_status, case when v_owner then sub.trial_ends_at end as trial_ends_at,
+               sub.status as subscription_status, case when v_owner then sub.trial_ends_at end as trial_ends_at, case when v_owner then sub.free_from end as free_from,
                case when v_owner then sub.current_period_end end as current_period_end,
                case when v_owner then sub.grace_ends_at end as grace_ends_at,
                exists (select 1 from public.pardon_reviewers pr where pr.space_id = p_space and pr.user_id = m.user_id and pr.active) as pardon_reviewer,
                private.on_full_pause(p_space, m.user_id) as paused,
+               private.set_up(p_space, m.user_id) as set_up,   -- NEWCOMERS
                case when m.status <> 'active' then 'inactive'
                     when blk.blocked then 'blocked'
                     when r.missed7 >= 3 then 'at_risk'
@@ -59,7 +62,7 @@ begin
                      (select max(td.ticked_at) from public.task_days td where td.space_id = p_space and td.owner_id = m.user_id),
                      m.created_at)) / 86400)::int as quiet_days) q
           left join lateral (
-            select s.status, s.trial_ends_at, s.current_period_end, s.grace_ends_at
+            select s.status, s.trial_ends_at, s.free_from, s.current_period_end, s.grace_ends_at
               from public.subscriptions s
              where s.space_id = p_space and s.user_id = m.user_id
              order by (s.ended_at is null) desc, s.created_at desc limit 1) sub on true

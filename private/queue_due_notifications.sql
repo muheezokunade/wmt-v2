@@ -9,6 +9,7 @@
 --   20270222420000_goals_carry_on.sql
 --   20270222450000_true_reminders.sql
 --   20270222560000_goals_catch_up.sql
+--   20270222890000_first_day.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -85,18 +86,43 @@ begin
         v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.
-      if v_paused is null and v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total then
+      if v_paused is null and v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total
+         and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Still time today',
           format('%s action%s left. You need %s more for %s%%.', v_total - v_done, case when v_total - v_done = 1 then '' else 's' end,
                  v_need, v_standard), '/today', 'nudge:' || v_day);
         v_queued := v_queued + 1;
       end if;
       -- The lock warning: in the last hour, if under the standard. Urgent.
-      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total then
+      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total
+         and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
           format('%s more and today counts.', v_need), '/today', 'lastcall:' || v_day, true);
         v_queued := v_queued + 1;
       end if;
+    end if;
+
+    -- NEWCOMERS: "Save and finish later" and never back.
+    if v_local::time >= time '10:00' and v_local::time < time '11:00' then
+      perform private.queue_notification(m.space_id, m.user_id, 'system', 'Finish setting up',
+        'Your first day can''t start until you choose your goals and accept the rules.',
+        '/welcome/' || coalesce((select o.step from public.onboarding o where o.space_id = m.space_id and o.user_id = m.user_id), 1),
+        'setup:' || v_local::date)
+        from private.rules_first r
+       where r.space_id = m.space_id and r.user_id = m.user_id and r.first_day is null
+         and v_local::date - r.since in (1, 4)
+         and not exists (select 1 from public.onboarding o where o.space_id = m.space_id and o.user_id = m.user_id and o.from_old_app);
+    end if;
+
+    -- NEWCOMERS: the evening before the season's first day, once: their practice ends.
+    if v_local::time >= time '19:00' and v_local::time < time '21:00' then
+      perform private.queue_notification(m.space_id, m.user_id, 'system', 'Tomorrow counts',
+        'Your first day is tomorrow, ' || to_char(v_local::date + 1, 'FMDay FMDD FMMonth') || '. It counts from Fajr.',
+        '/today', 'firstday:' || (v_local::date + 1))
+        from private.rules_first r
+       where r.space_id = m.space_id and r.user_id = m.user_id and r.first_day is not null
+         and r.counts_from = v_local::date + 1 and r.first_day <= r.counts_from
+         and not exists (select 1 from public.onboarding o where o.space_id = m.space_id and o.user_id = m.user_id and o.from_old_app);
     end if;
 
     -- Missed-day deadlines (C5): urgent.

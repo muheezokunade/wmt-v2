@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222170000_family_must_left.sql
+--   20270222891000_free_days_from_first_day.sql
 
 CREATE OR REPLACE FUNCTION private.family_must_left(p_space uuid, p_user uuid)
  RETURNS integer
@@ -22,6 +23,9 @@ begin
     v_day := v_day - 1;
   end if;
   if v_now >= private.lock_at(p_space, p_user, v_day) then
+    return null;
+  end if;
+  if not private.counts_on(p_space, p_user, v_day) then   -- NEWCOMERS: a practice day
     return null;
   end if;
   select * into s from public.space_settings where space_id = p_space;

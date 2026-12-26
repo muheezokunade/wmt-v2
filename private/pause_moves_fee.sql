@@ -3,6 +3,7 @@
 -- Trigger: pauses_move_fee on pauses
 -- Migrations that create or patch it:
 --   20270220103000_pause_fee.sql
+--   20270222891000_free_days_from_first_day.sql
 
 CREATE OR REPLACE FUNCTION private.pause_moves_fee()
  RETURNS trigger
@@ -15,11 +16,8 @@ declare
   v_shift interval;
   v_sub public.subscriptions;
 begin
-  if tg_op = 'INSERT' and new.cancelled_at is null then
-    v_shift := make_interval(days => v_days);
-  elsif tg_op = 'UPDATE' and old.cancelled_at is null and new.cancelled_at is not null then
-    v_shift := make_interval(days => -v_days);
-  else
+  if not (tg_op = 'INSERT' and new.cancelled_at is null)
+     and not (tg_op = 'UPDATE' and old.cancelled_at is null and new.cancelled_at is not null) then
     return null;
   end if;
   select * into v_sub from public.subscriptions
@@ -27,6 +25,11 @@ begin
    order by created_at desc limit 1
    for update;
   if v_sub.id is null then return null; end if;
+  if v_sub.status = 'trialing' and v_sub.free_from is not null then
+    v_days := greatest(0, new.end_day - greatest(new.start_day, v_sub.free_from) + 1);
+    if v_days = 0 then return null; end if;
+  end if;
+  v_shift := make_interval(days => case when tg_op = 'INSERT' then v_days else -v_days end);
   update public.subscriptions
      set current_period_end = current_period_end + v_shift,
          next_charge_at = next_charge_at + v_shift,

@@ -4,6 +4,7 @@
 --   20270222160000_join_direct.sql
 --   20270222167000_rules_first.sql
 --   20270222350000_join_answers.sql
+--   20270222890000_first_day.sql
 
 CREATE OR REPLACE FUNCTION private.join_membership(p_space uuid, p_user uuid, p_role space_role, p_details jsonb, p_friend text DEFAULT NULL::text, p_refuse text DEFAULT NULL::text)
  RETURNS text
@@ -51,8 +52,11 @@ begin
 
   -- RULES-FIRST: nothing counts until they accept the rules.
   if not exists (select 1 from public.covenant_acceptances where space_id = p_space and user_id = p_user) then
-    insert into private.rules_first (space_id, user_id, since)
-    values (p_space, p_user, private.member_date(p_space, p_user))
+    insert into private.rules_first (space_id, user_id, since, counts_from)
+    values (p_space, p_user, private.member_date(p_space, p_user),
+            (select max(f.first_day) from private.season_first_days f join public.space_settings ss on ss.space_id = f.space_id
+              where f.space_id = p_space and f.season = any (ss.open_seasons)
+                and private.member_date(p_space, p_user) >= f.signups_from))   -- NEWCOMERS
     on conflict (space_id, user_id) do nothing;
   end if;
 

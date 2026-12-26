@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261223090000_family_thread.sql
 --   20270222370000_quiet_from_day_one.sql
+--   20270222890000_first_day.sql
 
 CREATE OR REPLACE FUNCTION private.quiet_days(p_space uuid, p_user uuid)
  RETURNS integer
@@ -22,7 +23,7 @@ AS $function$
     else floor(extract(epoch from private.rules_now() - greatest(
            coalesce((select max(td.ticked_at) from public.task_days td where td.space_id = p_space and td.owner_id = p_user),
                     (select m.created_at from public.memberships m where m.space_id = p_space and m.user_id = p_user)),
-           (select r.first_day::timestamp at time zone private.member_time_zone(p_space, p_user)
+           (select greatest(r.first_day, r.counts_from)::timestamp at time zone private.member_time_zone(p_space, p_user)
               from private.rules_first r where r.space_id = p_space and r.user_id = p_user))) / 86400)::int
   end
 $function$;
