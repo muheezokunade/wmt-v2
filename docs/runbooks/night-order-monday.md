@@ -4,7 +4,9 @@
 
 One version, `c5-friday`, merged into `main` after the go: the database updates, then the app, then the Workers. Times are Lagos. **The Reviewer runs every step from GitHub Actions on `main`**, after Muheez's yes, as on Friday ([night-order-friday.md](night-order-friday.md)). Builders don't push to `main` until the Reviewer posts "live" on #830.
 
-**What `c5-friday` is** (Reviewer, #830, 24 Dec 21:35 and 22:41): Friday's version (`c4-friday-2`), with `c4-launch` merged the ordinary way and `main` joined after Thursday's release; then `c4-first-month`, `c5-main-address` with the new dates, #820 (the Brevo limits) and OWNER-ONLY. `c4-today-back` joins as its own merge once Muheez has said yes to its pictures.
+**What `c5-friday` is** (Reviewer, #830, 24 Dec 21:35 and 22:41): Friday's version (`c4-friday-2`), with `c4-launch` merged the ordinary way and `main` joined after Thursday's release; then `c4-first-month`, `c5-main-address` with the new dates, #820 (the Brevo limits) and OWNER-ONLY.
+
+**Its last push, `9da9a315`** (25 Dec morning, Muheez's yes through the Reviewer, #830 06:12 and 06:56): **Today as before** (`c4-today-back`: the old page on a phone, two columns on a laptop, "You start tomorrow" for a new member), signing in from an old address (`c4-moved-here`, `c4-no-membership`), the Safari fix for the end of joining and the free-name fix (`c5-manifesto-safari`), and `main` `46a1353a`. From that push `c5-friday` is closed except for faults found in it. There is no "new look" for Today in this release.
 
 It's Friday's night ([night-order-friday.md](night-order-friday.md)), with these differences:
 - **One more update, the last: `20270222800000` (OWNER-ONLY).** It changes who can read what, and adds one function. No table changes and no row changes.

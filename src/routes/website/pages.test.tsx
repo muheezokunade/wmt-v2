@@ -16,17 +16,19 @@ describe('the website', () => {
     expect(imageSet('hero')).toBe('/img/website/hero-1x.webp 480w, /img/website/hero-2x.webp 941w');
     expect(imageSet('wide')).toContain('wide-2x.webp 1672w');
   });
-  it('About and How it works say the price; each heading comes before its picture', async () => {
+  it('How it works says the 10 days and the admin fee, About no price; each heading comes before its picture', async () => {
     renderApp('/how-it-works', signedOut);
     const steps = await screen.findByText('Pick your daily actions.');
     expect(within(steps.closest('ol')!).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByText('10 days free from the first day you tick, then ₦5,000 a month.')).toBeTruthy();
+    // LIFE-FIRST (Muheez, 25 Dec): his own words, letter by letter.
+    expect(screen.getByText('Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.')).toBeTruthy();
     const day = screen.getByRole('region', { name: 'Your day' });
     expect(day.firstElementChild?.tagName).toBe('H2');
   });
   it('About says what WMT is, and nothing we have not confirmed', async () => {
     renderApp('/about', signedOut);
     expect(await screen.findByRole('heading', { name: 'What we believe' })).toBeTruthy();
+    expect(screen.queryByText(/₦/)).toBeNull(); // LIFE-FIRST: no price on About
     // Muheez, 22 Dec: About doesn't name who runs WMT.
     expect(screen.queryByText(/run by|Who runs it/)).toBeNull();
   });
@@ -38,7 +40,7 @@ describe('the website', () => {
     unmount();
     upcoming.list = [];
     renderApp('/join/2027', signedOut);
-    await screen.findByRole('heading', { name: 'Save your place' });
+    await screen.findByRole('heading', { name: 'What do you want to change in 2027?' });
     expect(screen.queryByText(/Goal-Setting Night/)).toBeNull();
   });
   it('the manifesto keeps Join in its own column and says its last line once', async () => {

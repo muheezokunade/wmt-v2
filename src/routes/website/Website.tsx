@@ -34,13 +34,15 @@ function Upcoming() {
   );
 }
 
-const PRICE = '10 days free from the first day you tick, then ₦5,000 a month.';
+// LIFE-FIRST (Muheez, 25 Dec): Muheez's own words: the 10 days are to see if WMT is where they want to be; the fee is an administrative fee, said once.
+const PRICE = 'Your first 10 days are to see if the WMT community is where you want to be. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
     title: 'We Move Tomorrow',
     small: 'About',
-    price: true,
+    // LIFE-FIRST: About has no price.
+    price: false,
     body: (
       <>
         <p>
