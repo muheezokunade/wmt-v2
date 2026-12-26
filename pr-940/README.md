@@ -1,6 +1,6 @@
 # Pull request #940
 
-Commit `2c5f4af11a3df77b5c4b79b740fd803db64a2054`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52006777437
+Commit `c0efc9971129ca660af77b96cf1d7aaec37c698d`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52016621373
 
 ## 390 px
 
@@ -1531,15 +1531,6 @@ Commit `2c5f4af11a3df77b5c4b79b740fd803db64a2054`, run https://github.com/muheez
 - [laptop-menu-grow-dawn](1440/laptop-menu-grow-dawn.png)
 - [laptop-menu-grow-dusk](1440/laptop-menu-grow-dusk.png)
 - [laptop-menu-grow-plain](1440/laptop-menu-grow-plain.png)
-- [laptop-menu-large-text-dawn](1440/laptop-menu-large-text-dawn.png)
-- [laptop-menu-large-text-dusk](1440/laptop-menu-large-text-dusk.png)
-- [laptop-menu-large-text-plain](1440/laptop-menu-large-text-plain.png)
-- [laptop-menu-offline-dawn](1440/laptop-menu-offline-dawn.png)
-- [laptop-menu-offline-dusk](1440/laptop-menu-offline-dusk.png)
-- [laptop-menu-offline-plain](1440/laptop-menu-offline-plain.png)
-- [laptop-menu-sheet-dawn](1440/laptop-menu-sheet-dawn.png)
-- [laptop-menu-sheet-dusk](1440/laptop-menu-sheet-dusk.png)
-- [laptop-menu-sheet-plain](1440/laptop-menu-sheet-plain.png)
 - [laptop-menu-today-dawn](1440/laptop-menu-today-dawn.png)
 - [laptop-menu-today-dusk](1440/laptop-menu-today-dusk.png)
 - [laptop-menu-today-plain](1440/laptop-menu-today-plain.png)
