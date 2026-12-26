@@ -41,6 +41,11 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
   {
+    path: '/dev/coach/:state?', // COACH
+    lazy: () => import('../routes/dev/CoachPreview').then((m) => ({ Component: m.CoachPreview })),
+    children: [{ index: true, lazy: () => import('../routes/goals/Coach') }],
+  },
+  {
     path: '/dev/goals',
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [

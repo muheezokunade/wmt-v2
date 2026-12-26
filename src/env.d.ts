@@ -25,6 +25,8 @@ interface ImportMetaEnv {
   readonly VITE_JOIN_TURNSTILE?: string;
   /** The files Worker (F-07), e.g. https://wmt-files-staging.<account>.workers.dev. Set by the deploy workflow. */
   readonly VITE_FILES_URL?: string;
+  /** COACH: the coach Worker, e.g. https://wmt-coach-staging.<account>.workers.dev. Unset, the coach is closed. */
+  readonly VITE_COACH_URL?: string;
   /** Sentry DSN for the app (F-08); a repository variable, set at build time. */
   readonly VITE_SENTRY_DSN?: string;
   /** "staging" for pull request previews, "production" for main. */

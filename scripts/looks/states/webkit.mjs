@@ -40,7 +40,7 @@ async function capture(engine, item, look, width, origin = origins.on) {
         return [c.backdropFilter, c.webkitBackdropFilter].some((v) => v && v !== 'none');
       }).length;
       const blocks = [...document.querySelectorAll('body *')].filter((el) => !el.closest('svg *')).map((el) => ({
-        name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), inside: el.querySelectorAll('*').length,
+        name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), top: Math.round(el.getBoundingClientRect().top), inside: el.querySelectorAll('*').length,
       }));
       return {
         blocks, install: Math.round(document.getElementById('install-title')?.closest('section')?.getBoundingClientRect().height ?? 0), look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
@@ -64,6 +64,12 @@ const taller = (w, c) => {
   if (w.length !== c.length) return ` (${w.length} blocks, Chromium ${c.length})`;
   const off = w.map((b, i) => ({ ...b, was: c[i].tall, by: b.tall - c[i].tall })).filter((b) => Math.abs(b.by) > 5).sort((a, b) => a.inside - b.inside || Math.abs(b.by) - Math.abs(a.by));
   return off.length ? ' (' + off.slice(0, 4).map((b) => `${b.name} ${b.was} to ${b.tall}`).join(', ') + ')' : '';
+};
+/** Where a picture that differs starts to differ: the first block that isn't in the same place. */
+const moved = (w, c) => {
+  if (w.length !== c.length) return ` (${w.length} blocks, Chromium ${c.length})`;
+  const i = w.findIndex((b, n) => Math.abs(b.top - c[n].top) > 1 || Math.abs(b.tall - c[n].tall) > 1);
+  return i < 0 ? ' (every block in the same place before the picture)' : ` (first: ${w[i].name} at ${w[i].top}, ${w[i].tall} tall; Chromium ${c[i].top}, ${c[i].tall})`;
 };
 /** An iPhone or iPad is also shown how to put WMT on the home screen (InstallCard). A page taller by no more than that card and its gap is as meant. */
 const onlyTheInstallCard = (w, c) => w.install > 0 && c.install === 0 && w.height > c.height && w.height - c.height <= w.install + 32;
@@ -111,7 +117,7 @@ async function check(item, look, width) {
       }
       if (gap > 9) {
         if (explained(item.name)) console.log(`set aside: ${item.name} ${width} ${look} looks different from Chromium (${gap}): ${explained(item.name)}`);
-        else problems.push(`looks different from Chromium (${gap})`);
+        else problems.push(`looks different from Chromium (${gap})${moved(w.facts.blocks, c.facts.blocks)}`);
       }
       const name = `${width}-${item.name}-${look}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
       await save('webkit-' + name, w.image);
