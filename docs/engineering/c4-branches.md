@@ -1,7 +1,7 @@
 # Claude 4's open PRs and branches (26 Dec, 17:40 Lagos)
 
 For the Reviewer's list (#830, 14:42 and 14:44). **Nothing is closed or deleted.** 77 branches start with `c4-`.
-"In `main`" was checked by content, not by commits: `git merge-tree` of the branch onto today's `main` (`a83db261`'s base) gives `main`'s own tree, so nothing of it is left. Squash merges hide commits, so the commit counts alone would mislead.
+"In `main`" was checked by content, not by commits: `git merge-tree` of the branch onto today's `main` (`8f0eac24`) gives `main`'s own tree, so nothing of it is left. Squash merges hide commits, so the commit counts alone would mislead.
 
 ## 1. Already in `main` (11, plus merged PRs)
 Their whole change is in `main`; closing them loses nothing.
