@@ -46,8 +46,9 @@ const timeOf = (time: string) => (/^\d\d:\d\d(:\d\d)?$/.test(time) ? formatHHMM(
 function placeLabels(
   prayers: Array<{ label: string; hour: number; time: string }>, endHour: number, at: (h: number) => { x: number; y: number; u: number },
   closes: { x: number; y: number; time: string } | null, first: (x: number, y: number) => Spot, usual: (x: number, y: number, u: number) => Spot,
+  taken: Box[] = [],
 ) {
-  const taken: Box[] = closes ? [boxOf({ lx: closes.x, ly: closes.y, anchor: 'middle' }, 'Lock', closes.time)] : [];
+  if (closes) taken.push(boxOf({ lx: closes.x, ly: closes.y, anchor: 'middle' }, 'Lock', closes.time));
   const place = (spots: Spot[], name: string, time: string) => {
     const fits = (air: number) => spots.find((p) => {
       const box = boxOf(p, name, time);
@@ -68,6 +69,22 @@ function placeLabels(
     const others: Spot[] = i === 0 ? [left] : u < 0.25 ? [left] : u < 0.7 ? [above, right, lower] : [right, lower, { ...right, ly: y + 10 }, ...(y < 154 ? [{ lx: x - 14, ly: y - 2, anchor: 'end' as const }] : [])];
     return { x, y, name: p.label, time, spot: place([i === 0 ? first(x, y) : usual(x, y, u), ...others], p.label, time) };
   });
+}
+
+/**
+ * P-11: a small "Now" by the orange dot. It goes outside the arc if that's free, else inside, else to one side, and never
+ * on a prayer's name, "Lock" or the words in the middle (all already in `taken`). With nowhere free it stays without one.
+ */
+function nowSpot(now: { x: number; y: number }, cx: number, cy: number, taken: Box[]): { x: number; y: number } | null {
+  const dx = now.x - cx; const dy = now.y - cy; const len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const along = (d: number) => ({ x: now.x + (dx / len) * d, y: now.y + (dy / len) * d + 4 });
+  const spots = [along(19), along(-20), { x: now.x - 22, y: now.y + 4 }, { x: now.x + 22, y: now.y + 4 }];
+  const wide = 22;
+  const box = (p: { x: number; y: number }): Box => [p.x - wide / 2, p.x + wide / 2, p.y - 9, p.y + 2];
+  return spots.find((p) => {
+    const b = box(p);
+    return b[0] >= 0 && b[1] <= 358 && b[2] >= -8 && !taken.some((t) => b[0] < t[1] + 2 && t[0] < b[1] + 2 && b[2] < t[3] + 2 && t[2] < b[3] + 2);
+  }) ?? null;
 }
 
 function LabelText({ x, y, anchor, name, time, className, timeClass }: { x: number; y: number; anchor: Spot['anchor']; name: string; time: string; className?: string; timeClass?: string }) {
@@ -108,6 +125,18 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
   }
   const sun = nowHour === null ? null : pos(nowHour);
   const end = pos(endHour);
+  // Fajr sits under the start of the arc like "Lock" at its end, low enough to clear the sun and an action marker there
+  // (D-16 review); the rest outside the arc.
+  const taken: Box[] = [];
+  const labels = placeLabels(prayers, endHour, (h) => ({ ...pos(h), u: (h - startHour) / span }), closes ? { x: end.x, y: end.y + 22, time: closes } : null,
+    (x, y) => ({ lx: x, ly: y + 32, anchor: 'middle' }),
+    (x, y) => { const dx = x - 179; const dy = y - 172; const len = Math.sqrt(dx * dx + dy * dy) || 1; return { lx: x + (dx / len) * 30, ly: y + (dy / len) * 30 - 6, anchor: 'middle' }; },
+    taken,
+  );
+  // P-11: clear of the names, the dots, and the % with its words in the middle.
+  const dots: Box[] = [...labels.map((l): Box => [l.x - 7, l.x + 7, l.y - 7, l.y + 7]), [end.x - 7, end.x + 7, end.y - 7, end.y + 7]];
+  // After the lock the dot rests on it: "Lock" already says where the day is.
+  const nowAt = sun && nowHour !== null && nowHour < endHour ? nowSpot(sun, 179, 172, [...taken, ...dots, [69, 289, 78, 200]]) : null;
 
   return (
     <div className={s.arc}>
@@ -139,13 +168,9 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
             </g>
           );
         })}
-        {/* Fajr sits under the start of the arc like "Lock" at its end, low enough to clear the sun and an action marker
-            there (D-16 review); the rest outside the arc. */}
-        {placeLabels(prayers, endHour, (h) => ({ ...pos(h), u: (h - startHour) / span }), closes ? { x: end.x, y: end.y + 22, time: closes } : null,
-          (x, y) => ({ lx: x, ly: y + 32, anchor: 'middle' }),
-          (x, y) => { const dx = x - 179; const dy = y - 172; const len = Math.sqrt(dx * dx + dy * dy) || 1; return { lx: x + (dx / len) * 30, ly: y + (dy / len) * 30 - 6, anchor: 'middle' }; },
-        ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} />)}
+        {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} />)}
         {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Lock" time={closes} />}
+        {nowAt && <text x={nowAt.x} y={nowAt.y} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--look-label, var(--ink-muted))" data-now="">Now</text>}
       </svg>}
       <div className={s.arcCenter}>
         <div className={s.pct}>
@@ -170,6 +195,15 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: P
   const end = at(endHour);
   // A prayer's own dot stands for its action too.
   const points = tasks.filter((t) => !prayers.some((p) => Math.abs(p.hour - t.hour) < 0.3));
+  const taken: Box[] = [];
+  const labels = placeLabels(prayers, endHour, at, closes ? { x: end.x, y: end.y + 24, time: closes } : null,
+    (x, y) => ({ lx: x, ly: y + 24, anchor: 'middle' }),
+    (x, y, u) => (u < 0.25 ? { lx: x + 12, ly: y - 9, anchor: 'start' } : u < 0.7 ? { lx: x, ly: y - 28, anchor: 'middle' } : { lx: x + 11, ly: y - 10, anchor: 'start' }),
+    taken,
+  );
+  // P-11: clear of the names, the dots, and the % with its words in the middle.
+  const dots: Box[] = [...labels.map((l): Box => [l.x - 7, l.x + 7, l.y - 7, l.y + 7]), [end.x - 7, end.x + 7, end.y - 7, end.y + 7]];
+  const nowAt = now && nowHour !== null && nowHour < endHour ? nowSpot(now, 179, 172, [...taken, ...dots, [69, 289, 104, 214]]) : null;
   return (
     <svg viewBox="0 0 358 214" className={s.arcLookSvg} aria-hidden="true">
       <defs>
@@ -187,12 +221,10 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: P
       })}
       {prayers.filter((p) => p.hour < endHour).map((p) => { const q = at(p.hour); return <circle key={p.label} cx={q.x} cy={q.y} r="6" className={s.arcDot} />; })}
       <circle cx={end.x} cy={end.y} r="6" className={s.arcDot} />
-      {placeLabels(prayers, endHour, at, closes ? { x: end.x, y: end.y + 24, time: closes } : null,
-        (x, y) => ({ lx: x, ly: y + 24, anchor: 'middle' }),
-        (x, y, u) => (u < 0.25 ? { lx: x + 12, ly: y - 9, anchor: 'start' } : u < 0.7 ? { lx: x, ly: y - 28, anchor: 'middle' } : { lx: x + 11, ly: y - 10, anchor: 'start' }),
-      ).map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={s.arcName} timeClass={s.arcTime} />)}
+      {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={s.arcName} timeClass={s.arcTime} />)}
       {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Lock" time={closes} className={s.arcName} timeClass={s.arcTime} />}
       {now && <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />}
+      {nowAt && <text x={nowAt.x} y={nowAt.y} textAnchor="middle" className={s.arcNowLabel} data-now="">Now</text>}
     </svg>
   );
 }

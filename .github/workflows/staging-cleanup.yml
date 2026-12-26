@@ -59,3 +59,8 @@ jobs:
         run: node scripts/staging/cleanup-e2e.mjs
       - name: Shared test member's old items; queue and notification report
         run: psql "$DB_URL" -v dry_run="$DRY_RUN" -f scripts/staging/cleanup-e2e.sql
+      - name: A load test's made-up Space left behind for more than 3 hours (LOAD-STAGING backstop)
+        run: |
+          for tag in $(psql "$DB_URL" -X -qAt -c "select substring(slug from 6) from public.spaces where slug ~ '^load-[a-z0-9]{4,24}$' and created_at < now() - interval '3 hours'"); do
+            if [ "$DRY_RUN" = "1" ]; then echo "would remove load-$tag"; else psql "$DB_URL" -X -q -v run="$tag" -f scripts/load/staging/teardown.sql; fi
+          done

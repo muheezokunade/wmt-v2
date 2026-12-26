@@ -31,7 +31,8 @@ export function BuddyCard({ buddy, action, standard, today, asked }: {
                 ? <span className={`${s.sub} ${s.subMissed}`}>{missed ? `Missed ${missed === addDays(today, -1) ? 'yesterday' : shortDay(missed).replace(',', '')}` : mustLeft}</span>
                 : <span className={s.sub}>{buddy.familyName}</span>}
             </span>
-            <span className={s.score} data-tone={buddy.pct === null ? 'none' : buddy.pct >= standard ? 'good' : buddy.pct < 50 ? 'low' : undefined}>
+            {/* M-14: on the day after a miss the % isn't green, whatever it is: the red words say the day. */}
+            <span className={s.score} data-tone={buddy.pct === null ? 'none' : buddy.pct >= standard && !missed ? 'good' : buddy.pct < 50 ? 'low' : undefined}>
               <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
               <span className={s.today} aria-hidden="true">today</span>
               <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today${good ? ', on track' : ''}`}</span>
