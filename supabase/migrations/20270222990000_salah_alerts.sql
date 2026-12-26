@@ -217,6 +217,20 @@ begin
   execute v_new;
 end $$;
 
+-- The bell's first count (today_start) leaves salah alerts out, as the bell's list does (src/lib/inbox.ts): five a day
+-- would bury everything else, and they live on the phone only.
+do $$
+declare
+  f regprocedure := 'public.today_start(uuid, text)'::regprocedure;
+  v_old text := pg_get_functiondef(f);
+  v_new text;
+begin
+  v_new := replace(v_old, $o$from public.notifications n where n.read_at is null and n.send_after <= now())$o$,
+                          $n$from public.notifications n where n.read_at is null and n.send_after <= now() and n.kind <> 'salah')$n$);
+  if v_new = v_old then raise exception 'today_start has changed: leave salah alerts out of its count by hand'; end if;
+  execute v_new;
+end $$;
+
 -- 5. The Worker's two calls: what to fetch, and what it found ------------------------------------------------------------
 create function public.prayer_days_wanted(p_limit integer default 4)
 returns table (place_key text, day date, lat numeric, lng numeric, city text, country text, method smallint)

@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(40);
+select plan(41);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -183,6 +183,9 @@ select throws_ok($$ select * from private.prayer_days $$, '42501', null, 'SA-38:
 select throws_ok($$ select public.save_prayer_days('[]') $$, '42501', null, 'SA-39: only the Worker saves times');
 reset role;
 select pg_temp.act_as(pg_temp.u(4));
+select is((public.today_start(null, null) ->> 'unread')::int,
+  (select count(*)::int from public.notifications where user_id = pg_temp.u(4) and read_at is null and send_after <= now() and kind <> 'salah'),
+  'SA-41: Today''s first count of the bell leaves salah alerts out');
 select is((select enabled from public.notification_settings where user_id = pg_temp.u(4) and topic = 'salah'), false,
   'SA-40: the member sees their own');
 reset role;
