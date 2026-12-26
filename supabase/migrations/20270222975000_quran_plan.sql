@@ -229,7 +229,7 @@ declare
   r public.quran_readings; v_day date; v_today jsonb; v_task uuid; v_now timestamptz := private.rules_now();
 begin
   -- A refused tick must never lose the member's pages: this runs inside the save, so nothing here may undo it
-  -- (Reviewer, 19:43 7).
+  -- (Reviewer, 19:43 7). Two blocks, each caught on its own, so a refused tick can't undo the finish day either (20:21 4).
   begin
     select * into r from public.quran_readings where space_id = p_space and owner_id = p_user and kind = 'plan' and ended_at is null;
     if r.id is null then return; end if;
@@ -240,6 +240,11 @@ begin
     if (v_today ->> 'finished')::boolean and r.plan_finished_on is null then
       update public.quran_readings set plan_finished_on = v_day where id = r.id;
     end if;
+  exception when others then
+    raise warning 'quran_plan_finish_failed %', sqlstate;
+    return;
+  end;
+  begin
     if r.action_series is null then return; end if;
     if coalesce((v_today ->> 'waiting')::boolean, false) or coalesce((v_today ->> 'over')::boolean, false)
        or coalesce((v_today ->> 'excused')::boolean, false) then return; end if;

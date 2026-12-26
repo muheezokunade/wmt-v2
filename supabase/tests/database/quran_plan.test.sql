@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(53);
+select plan(54);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('quran-plan:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -37,6 +37,8 @@ insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, eff
 insert into public.quran_reading_days (space_id, user_id, day, pages) values (pg_temp.u('a0'), pg_temp.u('e1'), '2026-12-20', 133), (pg_temp.u('a0'), pg_temp.u('e3'), '2026-12-20', 133);
 create function pg_temp.ticked3(p_day date) returns boolean language sql security definer as $$
   select coalesce((select done from public.task_days where task_id = pg_temp.u('t3') and day = p_day), false) $$;
+create function pg_temp.plan_row(p text) returns setof public.quran_readings language sql security definer as $$
+  select * from public.quran_readings where owner_id = pg_temp.u(p) and kind = 'plan' and ended_at is null $$;
 create function pg_temp.reset3() returns void language sql security definer as $$
   delete from public.excused_periods where user_id = pg_temp.u('e3');
   update public.quran_readings set ended_at = now() where owner_id = pg_temp.u('e3') and ended_at is null;
@@ -229,6 +231,9 @@ select pg_temp.act_as('e3');
 select public.start_quran_plan(pg_temp.u('a0'), 'days', null, false, false, pg_temp.u('s3')) is not null;
 select public.log_quran_pages(pg_temp.u('a0'), 20);
 select is(pg_temp.pages('e3'), 153::bigint, 'QP-53: the tick was refused, and the 20 pages are still saved');
+select public.log_quran_pages(pg_temp.u('a0'), 471);
+select is((select r.plan_finished_on::text || '|' || pg_temp.pages('e3') from pg_temp.plan_row('e3') r), '2027-01-07|604',
+  'QP-54: finishing with the tick refused: the pages stay, and the plan is still marked finished on the day it was');
 reset role;
 drop trigger refuse_ticks on public.task_days;
 
