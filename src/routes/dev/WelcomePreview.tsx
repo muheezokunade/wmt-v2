@@ -9,7 +9,8 @@ import { startingGoalMonths } from '../../lib/goals';
 import { profileKey, type Profile } from '../../lib/you';
 
 /**
- * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data
+ * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data;
+ * WHATSAPP-LAST-STEP: /dev/welcome/whatsapp, Message Muheez on WhatsApp
  * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
  * QA-1f: /dev/welcome/6?none, no family yet (what happens next starts with "Within 24 hours").
  */
@@ -25,7 +26,9 @@ export function WelcomePreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
-    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: null } satisfies Onboarding);
+    // WHATSAPP-LAST-STEP: /dev/welcome/whatsapp is the page after the manifesto, so joining is finished there.
+    const lastStep = window.location.pathname.endsWith('/whatsapp');
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: lastStep ? '2026-12-26T09:00:00Z' : null } satisfies Onboarding);
     qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
     qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
     qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());

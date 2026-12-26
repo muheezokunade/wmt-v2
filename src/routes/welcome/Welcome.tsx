@@ -25,6 +25,8 @@ import { dropWelcomeStep, keepWelcome, keptWelcome, type WelcomeDraft } from '..
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
 import { ManifestoText } from '../manifesto/ManifestoText';
+import { lastStepUrl } from '../../lib/whatsappLastStep';
+import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
 
@@ -45,9 +47,10 @@ const STEPS = 6;
  */
 let readingRulesFor: string | null = null;
 
-function Frame({ step, children, onBack, onLater }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void }) {
+function Frame({ step, children, onBack, onLater, finished = false }: { step: number; children: ReactNode; onBack?: () => void; /** Saves the step, when it's complete. */ onLater?: () => void;
+  /** WHATSAPP-LAST-STEP: joining is done, so there's nothing to save for later. */ finished?: boolean }) {
   // NEWCOMERS: put off at the plan, nothing starts; said beside the button (Reviewer, #830 25 Dec).
-  const laterNote = step === 4 ? 'Nothing starts until you finish.' : null;
+  const laterNote = step === 4 && !finished ? 'Nothing starts until you finish.' : null;
   const auth = useAuth();
   const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
   const path = welcomePath(onboarding.data);
@@ -69,7 +72,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
             <span key={i} className={`${s.dot} ${i + 1 < at ? s.dotDone : ''} ${i + 1 === at ? s.dotNow : ''}`} />
           ))}
         </div>
-        <button
+        {finished ? <span className={s.later} aria-hidden="true" /> : <button
           type="button"
           className={s.later}
           onClick={() => {
@@ -79,7 +82,7 @@ function Frame({ step, children, onBack, onLater }: { step: number; children: Re
           }}
         >
           Save and finish later
-        </button>
+        </button>}
         {laterNote && <p className={s.laterNote}>{laterNote}</p>}
       </header>
       <main className={s.main}>
@@ -335,6 +338,31 @@ export function Component() {
   );
 
   // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
+  // WHATSAPP-LAST-STEP (Muheez, #830 26 Dec): after the manifesto, newcomers message Muheez on WhatsApp to be added to the
+  // community, as the old app's last step did. It never locks anyone out: "Later" and "I've done this" both go on into the app,
+  // and the page opens the same after a reload. Someone who came from the old app, or hasn't finished, never sees it.
+  if (params.step === 'whatsapp') {
+    if (onboarding.isPending || profile.isPending) return <Frame step={STEPS} finished>{null}</Frame>;
+    const into = family.data ? '/community/family' : '/today';
+    if (fromOldApp) return <Navigate to={into} replace />;
+    if (!onboarding.data?.completed_at) return <Navigate to={`/welcome/${onboarding.data?.step ?? 1}`} replace />;
+    const chosen = profile.data?.first_name ?? '';
+    return (
+      <Frame step={STEPS} finished>
+        <h1 className={s.title}>One last thing.</h1>
+        <p className={s.lead}>Message Muheez on WhatsApp so you can be added to the WMT community, where reminders and news go out.</p>
+        <div className={s.spacer} />
+        <div className={s.lastStep}>
+          <a className={buttonClass('primary', true)} href={lastStepUrl(chosen)} target="_blank" rel="noopener noreferrer">Message Muheez on WhatsApp</a>
+          <p className={s.lastStepNote}>The message is written for you. Just press send.</p>
+          <div className={s.lastStepLater}>
+            <TextButton onClick={() => navigate(into, { replace: true })}>I&apos;ve done this</TextButton>
+            <TextButton onClick={() => navigate(into, { replace: true })}>Later</TextButton>
+          </div>
+        </div>
+      </Frame>
+    );
+  }
   if (fromOldApp && step > 1 && step < 5) return <Navigate to="/welcome/5" replace />;
 
   if (step === 1) {
@@ -693,7 +721,8 @@ export function Component() {
                   for (const queryKey of [['my-day'], ['my-tomorrow'], ['tomorrow-actions'], ['goals']]) {
                     void queryClient.invalidateQueries({ queryKey });
                   }
-                  navigate(family.data ? '/community/family' : '/today', { replace: true });
+                  // WHATSAPP-LAST-STEP: newcomers have one more page, Message Muheez on WhatsApp. Moved members don't.
+                  navigate(fromOldApp ? (family.data ? '/community/family' : '/today') : '/welcome/whatsapp', { replace: true });
                 })
               }
             >
