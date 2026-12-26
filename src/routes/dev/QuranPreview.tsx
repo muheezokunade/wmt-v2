@@ -10,6 +10,8 @@ import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { Memorise } from '../quran/Memorise';
+import { TestCantOpen, TestRun, WatchFirst, WordsToWatch } from '../quran/HifdhTest';
+import type { WatchWord } from '../../lib/hifdhTest';
 import { MushafReader } from '../quran/Reader';
 import { practicePortion } from '../../lib/quranMemorise';
 import { emptyReaderPlace } from '../../lib/quranReaderPlace';
@@ -111,6 +113,47 @@ export function Component() {
       backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
       range={practice} load={readerPreview}
       after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
+  }
+  // TEST YOURSELF (hifdh test plan), pictures only: An-Nas 1–6, whose text is the source's own (quranPreviewPages.ts, from
+  // Quran.com's public API). /dev/quran/test-revision (?nowatch), test-memorise, test (?offline), test-cue, test-short, test-shown,
+  // test-end, test-watch (?told), test-watch-none, test-notsaved.
+  if (screen?.startsWith('test')) {
+    const portion = 'An-Nas 1–6';
+    const verses = (PREVIEW_PAGES[604] ?? []).filter((verse) => verse.key.startsWith('114:'));
+    const nas = (ayah: number, word: number): WatchWord => ({ verse_key: '114:' + ayah, word_position: word });
+    const watching = [nas(5, 3), nas(4, 3)];
+    const testLog: HifdhLog = { id: 'p-nas', day: progress.today, portion, unit: 'ayat', units: 6, firmness: 3, revises: null };
+    const after = <LogRevision log={testLog} today={progress.today} save={save} />;
+    const frame = (title: string, subline: string, body: React.ReactNode, back = '/dev/quran/test-revision') => (
+      <div style={{ maxWidth: 900, margin: '0 auto' }}>
+        <SubHeader title={title} subline={subline} backTo={back} />
+        {body}
+        <BottomNav at="/grow" />
+      </div>
+    );
+    const run = (initial: Parameters<typeof TestRun>[0]['initial']) => frame('Test yourself', portion,
+      <TestRun portion={portion} verses={verses} after={after} watchTo="/dev/quran/test-watch" initial={initial} arabicSize={preferences?.arabic_size} />);
+    if (screen === 'test-revision') {
+      // Due before the others, so it's the first portion of the day and its words to watch come first.
+      const dueLog: HifdhLog = { ...testLog, day: '2026-11-01' };
+      return frame('Revision', circle.name, <div className={s.body}>
+        <QuranRevision progress={progress} logs={[dueLog, ...logs]} user="0" save={save} memoriseTo="/dev/quran/memorise"
+          // With words to watch, their card carries Test yourself; without them (?nowatch), it sits under Start.
+          {...(search.has('nowatch') ? { testTo: () => '/dev/quran/test' }
+            : { watch: <WatchFirst portion={portion} words={watching} verses={verses} testTo="/dev/quran/test" /> })} />
+      </div>, '/dev/quran');
+    }
+    if (screen === 'test-memorise') return <Memorise initialPage={604} range={practicePortion(portion)} backTo="/dev/quran/test-revision" load={readerPreview} testTo="/dev/quran/test" />;
+    if (screen === 'test-cue') return run({ stage: 'ayah', at: 4 });
+    if (screen === 'test-short') return run({ stage: 'ayah', at: 1 });
+    if (screen === 'test-shown') return run({ stage: 'ayah', at: 4, shown: true, marked: [nas(5, 3)] });
+    if (screen === 'test-end') return run({ stage: 'end', marked: [nas(5, 3)],
+      results: verses.map((verse, i) => ({ key: verse.key, had: i !== 3 && i !== 4 })) });
+    if (screen === 'test-watch' || screen === 'test-watch-none') return frame('Words to watch', 'Memorise',
+      <WordsToWatch words={screen === 'test-watch-none' ? [] : watching} verses={verses} memoriseTo={() => '/dev/quran/test-memorise'}
+        onKnown={() => undefined} told={search.has('told') ? nas(2, 1) : null} />, '/dev/quran/test-memorise');
+    if (screen === 'test-notsaved') return frame('Test yourself', portion, <TestCantOpen onRetry={() => undefined} />);
+    return run({ stage: 'start', offline: search.has('offline') });
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"

@@ -28,6 +28,8 @@ export type ReaderSettings = {
   show_translation: boolean;
   reciter: number | null;
 };
+/** The reader's five Arabic text sizes (ReaderText), so other Qur'an screens follow the member's own choice. */
+export const arabicRem = (size: number) => [1.45, 1.75, 2, 2.3, 2.6][size - 1] ?? 2;
 export type ReaderProgress = {
   progress: QuranProgress;
   preferences?: ReaderSettings | null;

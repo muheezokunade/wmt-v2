@@ -295,3 +295,6 @@
 }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }
+
+/* TEST YOURSELF: what the second way in does, under its button on the revision day. */
+.testHint { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--ink-soft); text-align: center; }

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { LoadError, SubHeader, Tabs, TextButton } from '../../components/ui';
+import { ButtonLink, LoadError, SubHeader, Tabs, TextButton } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useQuran, writeQuran } from '../../lib/quran';
 import { readerPage } from '../../lib/quranIndex';
@@ -47,8 +47,10 @@ function PracticeAyah({ verse, byWord, shown, onToggle }: {
   </li>;
 }
 
-export function Memorise({ initialPage, range, backTo, after, load = readerContent }: {
+export function Memorise({ initialPage, range, backTo, after, load = readerContent, testTo }: {
   initialPage: number;
+  /** TEST YOURSELF (pictures only so far): where this portion's test opens. Left out in the app until the switch is on. */
+  testTo?: string;
   range?: PracticeRange | null;
   backTo: string;
   /** N-64: log the revision. On every page, loaded or not: they may know it by heart. Always in this one place, so turning a page can't log it twice. */
@@ -96,6 +98,7 @@ export function Memorise({ initialPage, range, backTo, after, load = readerConte
         <p role="status">{count} of {all.length}{byWord ? ' words' : ''} revealed</p>
         <TextButton onClick={() => (count ? hideAll() : setShown(new Set(all)))}>{count ? 'Hide all' : 'Reveal all'}</TextButton>
       </div>}
+      {testTo && all.length > 0 && <ButtonLink block variant="secondary" to={testTo}>Test yourself</ButtonLink>}
       {surahs.map((surah) => <section key={surah} className={s.card} aria-label={surah}>
         {surahs.length > 1 && <h2 className={s.surah}>{surah}</h2>}
         <ol className={s.list}>
