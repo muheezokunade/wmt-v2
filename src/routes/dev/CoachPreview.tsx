@@ -5,11 +5,15 @@ import { AppShell } from '../../app/AppShell';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, ReportError, type CoachApi, type CoachFailure, type CoachState, type CoachTurn } from '../../lib/coach';
-import type { CoachPlan, CoachReply } from '../../lib/coachPlan';
+import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { pastLines } from '../../lib/coachPast';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
+import { SubHeader } from '../../components/ui';
+import { ChangeCard, type ChangeStep } from '../goals/CoachChange';
+import g from '../goals/Goals.module.css';
+import s from '../goals/Coach.module.css';
 
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
@@ -17,6 +21,8 @@ import { profileKey } from '../../lib/you';
  * then does: offline, server, past_changed (past3), slow, today, resting, off, ended. saved and stopped are reached by saving and by About, Stop.
  * COACH-PAST: past0 (the switch, off), past (on, with lines), past1 (on, not enough yet), past2 (the lines wouldn't load), past3 (a line changed before it was sent).
  * ?report has "This answer isn't right" (COACH-REPORT); ?report=offline can't send it.
+ * COACH-CHANGE, about a goal they already have: goal, goalchat and goalplan (add ?goal=c1 to the first), goalother?goal=c2 (another chat is open), goalgone?goal=x, and
+ * cards (one change to an action they have, not in the app yet).
  * ?sister has the "Skip on excused days" switch.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -47,6 +53,35 @@ const TURNS: Record<string, CoachTurn[]> = {
   after: [...CHAT, PLANNED, { id: 't4', said: 'Is it haram to listen to music on the bus?', reply: { kind: 'refer', about: 'religion' } }],
 };
 
+const GOAL_TURNS: Record<string, CoachTurn[]> = {
+  goalchat: [{ id: 'k1', said: 'I want something for the weekend too.', reply: { kind: 'ask', say: 'When is your weekend quiet?', choices: ['Saturday morning', 'Sunday evening'] } }],
+  goalplan: [
+    { id: 'k1', said: 'I want something for the weekend too.', reply: { kind: 'ask', say: 'When is your weekend quiet?', choices: ['Saturday morning', 'Sunday evening'] } },
+    { id: 'k2', said: 'Saturday morning, before the children wake', reply: { kind: 'plan', say: 'Two small ones for the weekend.', plan: { goal: 'New actions', why: '', pillar: 'learning', actions: [
+      { title: 'Read 5 pages with tea', reason: 'You said Saturday is quiet before the children wake.', schedule: 'days', days: [6], anchor: 'morning', at_time: null },
+      { title: 'Choose the week’s book', reason: 'It’s ready when Monday comes.', schedule: 'days', days: [0], anchor: 'evening', at_time: null },
+    ] } } },
+  ],
+};
+GOAL_TURNS.goalother = GOAL_TURNS.goalchat!;
+
+/** COACH-CHANGE: the three ways a change can stand. Nothing behind the buttons. */
+function Cards() {
+  const now = { title: 'Read 10 pages', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null } as const;
+  const card = (step: ChangeStep, after: Partial<Omit<typeof now, 'title' | 'anchor'>> & { title?: string; anchor?: 'morning' }, reason: string, starts?: string) =>
+    <ChangeCard now={now} after={{ ...now, ...after }} reason={reason} step={step} {...(starts ? { starts } : {})} onTake={() => undefined} onLeave={() => undefined} />;
+  return (
+    <div className={`${s.look} ${s.page}`}>
+      <SubHeader title="Your plan" subline="An AI, not a person. It can be wrong." onBack={() => undefined} />
+      <main className={`${g.body} ${s.stack}`}>
+        {card('now', { title: 'Read 5 pages' }, 'You said 10 is too much after a long day.', 'Fri 1 Jan')}
+        {card('ask', { title: 'Read 5 pages', anchor: 'morning' }, 'You said the mornings are quieter now.')}
+        {card('waiting', { title: 'Read 5 pages', anchor: 'morning' }, '')}
+      </main>
+    </div>
+  );
+}
+
 const PAST = [
   { what: 'goal', title: 'Read every day', month: 'November', word: 'well' }, { what: 'goal', title: 'Walk after work', month: 'November', word: 'hard' },
   { what: 'goal', title: 'Read every day', month: null, word: 'mostly' }, { what: 'part', better: 'morning' }, { what: 'weekday', day: 5 },
@@ -60,11 +95,12 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
 function pretend(state: string): CoachApi {
   const reporting = new URLSearchParams(window.location.search).get('report');
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
-  const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
+  const about = state.startsWith('goal');
+  const session: CoachState['session'] = GOAL_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: GOAL_TURNS[state]!, turns_left: 8 - GOAL_TURNS[state]!.length, goal: 'c1' } : TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended', past3: 'past_changed' };
   let sent = TURNS[state]?.length ?? 0;
   return {
-    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }) }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }), ...(about ? { change: true } : {}) }),
     setPast: () => wait(300),
     past: async () => {
       await wait(300);
@@ -76,11 +112,12 @@ function pretend(state: string): CoachApi {
     stop: () => wait(300).then(() => false),
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
+    add: () => wait(300),
     ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();
       if (breaks[state]) throw new CoachError(breaks[state]!);
-      const reply: CoachReply = sent < 2 ? CHAT[sent]!.reply : PLANNED.reply;
+      const reply: CoachReply = sent < 2 ? CHAT[sent]!.reply : about ? GOAL_TURNS.goalplan![1]!.reply : PLANNED.reply;
       sent += 1;
       return { session_id: 'dev-session', said: text, reply, turns_left: 8 - sent };
     },
@@ -104,10 +141,15 @@ export function CoachPreview() {
     ]);
     qc.setQueryData(goalsKey(SPACE.id, USER.id, next), state === 'busy'
       ? [goal('n1', next, 'Finish the Arabic course', 'learning', ['One lesson', 'Put my phone in another room', 'Learn 5 words', 'Revise', 'Write a page', 'Listen on the way home', 'Sleep by 10pm', 'Stretch'])] : []);
+    if (state.startsWith('goal')) qc.setQueryData(goalsKey(SPACE.id, USER.id, coachMonth('Africa/Lagos')), [
+      goal('c1', coachMonth('Africa/Lagos'), 'Read every day', 'learning', ['Read 2 pages on the bus', 'Phone in another room by 10pm']),
+      goal('c2', coachMonth('Africa/Lagos'), 'Walk every day', 'health', ['Walk for 20 minutes']),
+    ]);
     qc.setQueryData(['inbox-unread', USER.id], 0);
     void made.state().then((now) => qc.setQueryData(coachKey(USER.id), now));
     return { api: made, client: qc };
   });
+  if (state === 'cards') return <Cards />;
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>

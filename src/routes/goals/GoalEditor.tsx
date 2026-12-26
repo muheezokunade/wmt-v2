@@ -553,6 +553,8 @@ export function Component() {
           </svg>
           <span>Add an action</span>
         </button>
+        {/* COACH-CHANGE: only while a new action has a day left to start on. */}
+        {draft.id && addStarts(today, draft.month) && <CoachOffer month={draft.month} goal={draft.id} atOnce />}
 
         {timeFor !== null && draft.actions[timeFor]?.id && (
           <ActionTimeSheet

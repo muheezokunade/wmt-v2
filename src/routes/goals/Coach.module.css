@@ -156,3 +156,16 @@ textarea.line { min-height: var(--tap); padding-block: 10px; resize: vertical; }
 .line + .sends { margin-top: 8px; }
 .exact { display: grid; gap: 10px; }
 .exact blockquote { margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-size: var(--fs-meta); line-height: 1.3125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* COACH-CHANGE: an action as it is now, and as it would be. */
+.asks { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font-size: var(--fs-small); line-height: 1.25rem; font-weight: 700; }
+.asks:not([data-step="now"]) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.change p { font-size: var(--fs-meta); line-height: 1.3125rem; }
+.change dl { display: grid; gap: 8px; margin: 0; }
+.change dl > div { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.change dl > [data-after] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.change dt { font-size: var(--fs-small); line-height: 1.4375rem; font-weight: 700; color: var(--ink-soft); }
+.change dd { display: grid; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.4375rem; }
+.change small { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
+.change [data-after] :is(span, small):not([data-same]) { font-weight: 700; color: var(--ink); }
+.change .keeps { color: var(--ink-soft); }

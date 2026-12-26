@@ -8,7 +8,7 @@ import { CoachApiContext, CoachError, coachKey, FAILURES, ReportError, type Coac
 import { PAST_VERSION } from '../../lib/coachPast';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
-import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
+import { goalsKey, monthName, monthStart, nextMonthStart, type Action, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
 import { CoachOffer } from '../../components/CoachOffer';
@@ -31,6 +31,7 @@ const api = {
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
   report: vi.fn<(r: CoachReport) => Promise<'sent' | 'distress' | 'minor'>>(async () => 'sent'),
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+  add: vi.fn<(goal: string, actions: Action[]) => Promise<undefined>>(async () => undefined),
   setPast: vi.fn<(space: string, on: boolean, version: string) => Promise<undefined>>(async () => undefined), past: vi.fn<(space: string) => Promise<string[]>>(async () => []),
 };
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.past.mockResolvedValue([]); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });

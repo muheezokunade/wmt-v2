@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
-import { saveGoal, type GoalDraft } from './goals';
+import { addGoalActions, saveGoal, type Action, type GoalDraft } from './goals';
 import { readKept, writeKept } from './goalDrafts';
 import { supabase } from './supabase';
 import { pastLines } from './coachPast';
@@ -12,7 +12,7 @@ import type { ReportReason } from './coachReport';
 
 /** COACH: "Plan with me". The database says whether it's open and holds the chat; the coach Worker talks to the model. */
 export type CoachTurn = { id: string; said: string; reply: CoachReply };
-export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number };
+export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null };
 export type CoachState = {
   open: boolean;
   /** The version of the agreement they accepted and haven't stopped, or null. */
@@ -25,15 +25,17 @@ export type CoachState = {
   report?: boolean;
   /** COACH-PAST: whether they let us say how past goals went. Not there when it isn't offered. */
   past?: boolean;
+  /** COACH-CHANGE: whether a chat can be about a goal they already have. Not there when it isn't offered. */
+  change?: boolean;
   session: CoachSession | null;
 };
-export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
+export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
-/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
+/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `goal_gone`: the goal this chat is about isn't there any more. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
  * Each one's screen has the quiet line with the contact, and coach.test.tsx goes through this list to check. */
-export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed'] as const;
+export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed', 'goal_gone'] as const;
 export type CoachFailure = (typeof FAILURES)[number];
 export class CoachError extends Error {
   readonly reason: CoachFailure;
@@ -64,7 +66,7 @@ export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 export const PAST_BUILT = import.meta.env.VITE_COACH_PAST === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
-const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed'];
+const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed', 'goal_gone'];
 
 /** To the Worker with their sign-in, and once more with a fresh one. */
 async function post(path: string, message: unknown): Promise<Response> {
@@ -90,7 +92,7 @@ async function post(path: string, message: unknown): Promise<Response> {
 
 async function ask(turn: CoachAsk): Promise<CoachAnswer> {
   if (!coachUrl) throw new CoachError('closed');
-  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), text: turn.text });
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');
@@ -124,6 +126,8 @@ const live = {
   ask,
   report,
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
+  /** COACH-CHANGE: the same as adding an action by hand. It can't change one they already have. */
+  add: (goalId: string, actions: Action[]) => addGoalActions(goalId, actions),
 };
 export type CoachApi = typeof live;
 /** The dev preview (/dev/coach) puts a pretend coach here. */
