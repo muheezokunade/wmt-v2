@@ -342,6 +342,18 @@ AGREED.push(
       'member-welcome-4',
     ], // check.mjs
   },
+  { // Monday's join (#908): SOLO, NO-FEE, FEE-WORDS, FEE-DEADLINE and donation day, each accepted with pictures. Looked at side by
+    // side with main before listing (Claude 5, #830 26 Dec). Today, Notifications and Welcome 4 differ only by #897's pieces and
+    // match main again once #897 is in, so they aren't listed here.
+    pr: 908,
+    admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs: the sheet's Solo switch, "Keep them as buddies", Membership fee
+    states: ['cancelling: still in the trial'], // states/run.mjs: "You're in your 10 days" for "your free trial" (FEE-WORDS)
+    pages: [
+      'member-settings', // "Your family and your buddy see your daily %" (SOLO)
+      'member-membership', // the days as the big words before paying, and "your 10 days" (FEE-WORDS)
+      'member-welcome-5', // "You record … and give …, It goes to the charity" (FEE-WORDS), "Your family and your buddy" (SOLO), first-day line (NEWCOMERS)
+    ], // check.mjs
+  },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
