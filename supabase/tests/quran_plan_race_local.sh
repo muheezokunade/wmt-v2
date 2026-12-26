@@ -36,5 +36,5 @@ SQL
   if [ "$pages" != 25 ] || [ "$ticks" != 1 ] || [ "$refused" != 1 ]; then bad=$((bad+1)); cat "$o1" "$o2" | head -3; fi
 done
 echo "1..1"
-if [ $bad -eq 0 ]; then echo "ok 1 - QURAN-PLAN: two phones finishing a session at once with a plan: her place moves once (25 pages), the other is refused, the action ticks once, in $tries of $tries runs"
-else echo "not ok 1 - QURAN-PLAN: $bad of $tries runs moved her place twice, refused neither, or ticked other than once"; exit 1; fi
+if [ $bad -eq 0 ]; then echo "ok 1 - QURAN-PLAN: two phones finishing a session at once with a plan: the member's place moves once (25 pages), the other is refused, the action ticks once, in $tries of $tries runs"
+else echo "not ok 1 - QURAN-PLAN: $bad of $tries runs moved the member's place twice, refused neither, or ticked other than once"; exit 1; fi
