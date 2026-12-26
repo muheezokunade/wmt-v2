@@ -9,8 +9,8 @@ export const MOST_LINES = 8;
 
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WENT: Record<string, string> = { well: 'went well', mostly: 'went well most days', half: 'went well about half the time', hard: 'was hard' };
-const GOING: Record<string, string> = { well: 'is going well', mostly: 'is going well most days', half: 'is going well about half the time', hard: 'has been hard' };
+const WENT: Record<string, string> = { well: 'went well', mostly: 'went well most of the time', half: 'went well about half the time', hard: 'was hard' };
+const GOING: Record<string, string> = { well: 'is going well', mostly: 'is going well most of the time', half: 'is going well about half the time', hard: 'has been hard' };
 
 function line(raw: unknown): string | null {
   const row = (raw ?? {}) as Record<string, unknown>;

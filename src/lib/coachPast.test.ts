@@ -5,11 +5,11 @@ const goal = (title: string, word = 'well', month: string | null = 'November') =
 
 it('says each row in the approved words', () => {
   expect(pastLines([goal('Read'), goal('Read', 'mostly'), goal('Read', 'half'), goal('Read', 'hard'), { what: 'part', better: 'morning' }, { what: 'part', better: 'evening' }, { what: 'weekday', day: 5 }])).toEqual([
-    '"Read" went well in November.', '"Read" went well most days in November.', '"Read" went well about half the time in November.', '"Read" was hard in November.',
+    '"Read" went well in November.', '"Read" went well most of the time in November.', '"Read" went well about half the time in November.', '"Read" was hard in November.',
     'Mornings go better than evenings.', 'Evenings go better than mornings.', 'Fridays are harder than other days.',
   ]);
   expect(pastLines([goal('Read', 'well', null), goal('Read', 'mostly', null), goal('Read', 'half', null), goal('Read', 'hard', null)])).toEqual([
-    '"Read" is going well this month.', '"Read" is going well most days this month.', '"Read" is going well about half the time this month.', '"Read" has been hard this month.',
+    '"Read" is going well this month.', '"Read" is going well most of the time this month.', '"Read" is going well about half the time this month.', '"Read" has been hard this month.',
   ]);
 });
 
