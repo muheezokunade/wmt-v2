@@ -389,7 +389,8 @@ jobs:
   # Environment and goes to this Worker alone. Without a key, staging answers from a script and production isn't deployed.
   coach:
     name: The coach (${{ matrix.target }})
-    if: inputs.only != 'coach-conversations'
+    # Not with coach-database either: the Worker's health check needs that update to be in already.
+    if: inputs.only != 'coach-conversations' && inputs.only != 'coach-database'
     strategy:
       max-parallel: 1
       matrix:

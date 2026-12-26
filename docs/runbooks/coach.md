@@ -10,7 +10,10 @@ Everything is off by default. Four things must be in place before anyone sees it
 5. Add `coach` to the repository variable `LIVE_WORKERS` and deploy main. From then the Privacy page has the coach's words, so do it on the night the coach opens and not before.
 
 ## Open it to the owner alone (26 Dec)
-Run **go-live**, step `oneoff`, `coach-open-owner.sql`. It puts the Space's owner on the list, and turns on the calls and the flag. The budget stays the testing one. `coach-close.sql` closes it for everyone.
+Run **go-live**, step `oneoff`, `coach-open-owner.sql`. It puts the Space's owner on the list, and turns on the calls and the flag. It sets production's part of the testing pot, $5. `coach-close.sql` closes it for everyone.
+
+## The testing pot: $15 for everything together
+It has three parts: about $1.60 already spent on the made-up conversations, $5 for the owner in production (`coach-open-owner.sql`) and $8 on staging (`after.sql`). Each database only counts its own calls, and the made-up conversations count in neither, so check the real total by hand on the Anthropic console before another full run. Once the real update is on staging it starts at $15 again: set it back to $8, less what `undo` said was spent.
 
 ## Open it to more people
 Nobody sees it unless they're on `private.coach_people`. Names and ids stay out of the repo: use a private script. Taking somebody off stops it for them at once, and they can still stop and delete in You › Settings.
@@ -40,7 +43,7 @@ Put the label `coach-walk` on the pull request (take it off and put it back to r
 If staging recorded the coach's update before the merge, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, and puts every member there on the list, on staging only. Somebody who joins later has to be added.
 
 **The Reviewer runs the same with `undo` on staging before the pull request merges.** It takes away everything `apply` made, chats included, and nothing else. The real update then goes through Migrations, with everything off. Both refuse production, and `undo` refuses once the real update is there.
-- `undo` says how many calls were counted and what they cost, because the real update starts counting from nothing. Take that off `budget_micros` on staging, so testing keeps to its limit.
+- `undo` says how many calls were counted and what they cost, because the next update starts counting from nothing. Take that off staging's `budget_micros`, so testing keeps to its limit.
 - If the coach's update changes after `apply`, run `undo`, then `apply`.
 
 ## Somebody said twice that they're under 18
