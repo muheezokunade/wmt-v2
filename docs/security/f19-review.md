@@ -35,7 +35,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `my_double_payments` | own rows only | read only: ids of the caller's own payments flagged as paid twice | OK |
 | `my_free_days` | own rows only; null for anyone not an active member | read only: the caller's own free days before their first check-in | OK |
 | `decide_extension` | from the row | owner | OK (an owner can decide their own request) |
-| `nudge_family_member` | `shares_family` only | none | R3 |
+| `nudge_family_member` | `shares_family`, or (SOLO, 920000) the caller's current buddy (`is_current_buddy`), same limits; a buddy outside the family is stored without one | none | R3 |
 | `save_money_entry`, `save_money_goal`, `save_money_month`, `set_money_budget_item` | `can_use_money`; own rows only | none | OK |
 | `add_free_day`, `remove_free_day`, `create_season` | p_space | owner or admin | OK |
 | `admin_settle_membership_exit` | p_space, and the update filters on it | admin; owner to waive | OK |
@@ -52,6 +52,9 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `member_whatsapp` (OWNER-ONLY, 800000) | `p_space`; `p_user`, who must belong to it | owner or admin (`require_admin`); one member's confirmed WhatsApp number. An admin can show 20 in 24 hours (counted under an advisory lock); every look, the owner's too, is written to `audit_log` without the number. Moderators and members are refused | OK |
 | `my_deactivated_spaces` (DEACTIVATE) | none | self; only the id, address and name of groups the caller is deactivated in | OK |
 | `clear_missed_items` (CLEAR-OWED) | `p_space`, `p_member`, `p_day`: only items of that Space, member and day | owner or admin (`require_admin`); never an item the admin owes themself; only items still owed; rows locked first; each audited with who | OK |
+| `set_member_solo` (SOLO, 920000) | `p_space`; the member must be active there | owner or admin (`require_admin`); out of their family from tomorrow, buddy pairs kept without a family, support links ended; undoing it only clears the mark; audited both ways | OK |
+| `pair_buddies` (SOLO, 920000) | `p_space`; both must be active there, in a family or solo | owner or admin (`require_admin`); same gender, known; one buddy each across the group under an advisory lock; a pair with anyone not in `p_was` is refused (`pair_changed`), never ended unseen; family_id only when both share one; audited | OK |
+| `move_family_member` (SOLO's version, 920000: `p_keep_pair`) | the target family's Space; the member must be active there | owner or admin (`require_admin`); as before, but a kept pair stays with no family and its support links end; joining a family ends solo; audited with `kept_pair` | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
 | `moderate_message` | from the row | owner or admin; moderator for posts and comments, and for what only a family sees once it is reported | OK (details in [part 2](f19-review-dec22.md)) |

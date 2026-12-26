@@ -9,6 +9,7 @@ import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { useMyBuddy } from '../../lib/buddy';
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
@@ -155,6 +156,9 @@ export function Component() {
   const profile = useProfile(userId);
   const onboarding = useOnboarding(space.id, userId);
   const family = useMyFamily(space.id, userId);
+  // SOLO: "my buddy" from the one source, and whether she's solo (a buddy, no family): the words below are true for her.
+  const mine = useMyBuddy(space.id, userId);
+  const solo = Boolean(mine.data?.solo);
   const consent = useFamilyConsent(space.id, userId);
   const rules = useSpaceRules(space.id);
   // RULES-FIRST: Day 1 is the day after they accept the rules. Someone who finishes the welcome later has already started.
@@ -609,7 +613,7 @@ export function Component() {
         owed.length
           ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
-      ['Your family sees your day.',
+      [solo ? 'Your buddy sees your day.' : 'Your family and your buddy see your day.',
         <>They see your daily %, never your goals or actions. You and your buddy check on each other every day.{r.buddyMinutes > 0 && ` When one of you misses a day, the other sends them a ${r.buddyMinutes}-minute voice note.`}</>],
       ['Life happens.',
         <>{r.leave > 0 && `You get ${r.leave === 1 ? 'one leave day' : `${r.leave} leave days`} a month, booked ahead. `}{r.pardon && 'If you miss a day for a good reason, your buddy can ask for it to be forgiven. '}For a hard stretch, ask an admin for a pause.</>],
@@ -721,9 +725,9 @@ export function Component() {
   if (!consented) {
     return (
       <Frame step={6} onBack={back}>
-        <h1 className={s.title}>Your family will see your day.</h1>
+        <h1 className={s.title}>{solo ? 'Your buddy will see your day.' : 'Your family and your buddy will see your day.'}</h1>
         <ul className={s.share}>
-          <ShareRow icon="sees" title="Your family sees:">your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
+          <ShareRow icon="sees" title={solo ? 'Your buddy sees:' : 'Your family and buddy see:'}>your daily %, how many MUST actions you have left, and if you’re paused or go quiet.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
           <ShareRow icon="nobody" title="They don’t see:">your goals or actions. The owner and admins see your days, and your actions on a day you missed.</ShareRow>
         </ul>
@@ -740,7 +744,7 @@ export function Component() {
             })
           }
         >
-          I agree, my family can see my day
+          {solo ? 'I agree, my buddy can see my day' : 'I agree, my family and buddy can see my day'}
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
@@ -750,12 +754,14 @@ export function Component() {
     );
   }
 
-  const buddy = family.data && userId ? buddyOf(family.data, userId) : undefined;
+  // Until my_buddy answers (or on a database before it), the family's own pair, as before.
+  const buddy = mine.data ? mine.data.buddy ?? undefined : family.data && userId ? buddyOf(family.data, userId) ?? undefined : undefined;
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
       {/* Nobody to meet yet: "What happens next" says when. */}
-      <p className={s.lead}>{family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
+      <p className={s.lead}>{solo ? (buddy ? 'Meet your buddy: the one who’ll notice when you go quiet.' : 'Soon you’ll meet your buddy: the one who’ll notice when you go quiet.')
+        : family.data ? 'Meet the people who’ll notice when you go quiet.' : 'Soon you’ll meet the people who’ll notice when you go quiet.'}</p>
       {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>

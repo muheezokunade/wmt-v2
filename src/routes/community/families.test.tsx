@@ -305,7 +305,7 @@ describe('Building families (D-07, owners and admins)', () => {
     expect(families.removeFamilyMember).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Remove Hafsa' }));
     await user.click(screen.getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(families.removeFamilyMember).toHaveBeenCalledWith('fam-9', 'h'));
+    await waitFor(() => expect(families.removeFamilyMember).toHaveBeenCalledWith('fam-9', 'h', false));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: /Make (brother|sister)/ })).toBeNull();
   });
