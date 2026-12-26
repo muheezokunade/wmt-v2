@@ -26,6 +26,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   // FOCUS part 1: night and Al-Kahf, pictures for Muheez (no code behind them yet).
   { path: '/dev/focus-night/:screen?', lazy: async () => ({ Component: (await import('../routes/dev/FocusNightPreview')).default }) },
+  { path: '/dev/focus-challenges/:screen?', lazy: async () => ({ Component: (await import('../routes/dev/FocusChallengesPreview')).default }) },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
