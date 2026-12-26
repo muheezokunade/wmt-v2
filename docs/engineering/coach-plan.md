@@ -46,6 +46,16 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - Excused days: what somebody types about them is not kept, sent or asked about.
 - Stop is one tap, from About or from You › Settings: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
 
+## Past goals (after the coach is live)
+A member can let the coach see how their own goals went this month and in the two before it, in a few plain lines: "Read every day" went well in November.
+
+- **Off three times over:** not in the build, then the flag, then the member's own switch with its own tick.
+- **They see every line first**, above the message box, and can leave any of them out. They go with the first message, and again with each later one while that chat is open, as the chat itself does. We never store them.
+- **What counts:** the share of a goal's own due actions that were ticked, over at least 8 closed days: 80% went well, 60% most of the time, 40% about half the time, less was hard. A part of the day or a weekday is named only with enough days and a clear difference.
+- **Never sent:** numbers, exact dates, excused days, pauses, pardons, penalties, prayers, or that anything was left out. The database drops those days before it counts, so the lines are the same as if they had never been there.
+- **The database writes the facts, the app writes the words, and the Worker trusts neither the app nor the model:** it reads the lines again with the member's own sign-in. A line that isn't theirs, or has changed, stops the message and the member looks again.
+- **The coach may use a line only to suggest something smaller or a better time.** It's told not to praise, blame, compare or guess why. Our check refuses the clearest words for that, and the made-up conversations test the rest.
+
 ## Dates (Lagos)
 | When | What |
 | --- | --- |

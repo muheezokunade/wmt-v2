@@ -40,6 +40,7 @@ const NOTES: Record<string, string> = {
   long: 'Your last reply was too long. Use one or two short sentences.',
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
+  shame: 'Your last reply judged how their past goals went. Don\'t praise, blame, compare or guess why. Use it only to choose a smaller action or a better time, and say so in plain words.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
 };
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';

@@ -29,12 +29,25 @@ update private.coach_settings set calls_on = true;
 update public.platform_flags set enabled = true where key = 'coach';
 ```
 
+## Past goals: "Use how my past goals went"
+A second switch for each member, off until they turn it on. It has its own flag, its own words to agree to, and its own version. Muheez says when.
+1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`, and testing the conversations doesn't need it.
+2. Run **Workers**, target `production`, only `coach`.
+3. Add `coach-past` to `LIVE_WORKERS`, beside `coach`, and deploy main. The Privacy page has its words from then.
+4. `update public.platform_flags set enabled = true where key = 'coach_past';`
+
+**To stop it:** the same line with `false`. Nothing is offered or sent from then on, also in a chat that's open, and the coach goes on without it. Each member's choice stays as it was.
+
+**If its words change:** change them, raise `PAST_VERSION` (`src/lib/coachPast.ts`) and `private.coach_settings.past_version` together. It's then off for everyone until they agree again. The coach's own agreement isn't touched.
+
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
 
 ## Try the made-up conversations
 Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
+
+For past goals it's only `coach-past-conversations`: 30 conversations, at most $0.90. Take that off staging's `budget_micros` first, because they share the testing pot.
 
 ## Walk it from start to end on staging
 Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's database and Worker on staging. The pictures are in the run's artifact, and the made-up members are deleted at the end.
