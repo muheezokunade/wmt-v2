@@ -1,6 +1,6 @@
 # Pull request #871
 
-Commit `bee4d7e81390c5a8f1c29fe3a1eb378a293021ee`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51860521182
+Commit `1937d79270c6a637bc65a89440003e31f5434c73`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51920971271
 
 ## 390 px
 
@@ -500,6 +500,7 @@ Commit `bee4d7e81390c5a8f1c29fe3a1eb378a293021ee`, run https://github.com/muheez
 - [reactivate-sheet-dusk](390/reactivate-sheet-dusk.png)
 - [reactivate-sheet-plain](390/reactivate-sheet-plain.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
+- [reading-goal-verse](390/reading-goal-verse.png)
 - [refund-steps-dawn](390/refund-steps-dawn.png)
 - [refund-steps-dusk](390/refund-steps-dusk.png)
 - [refund-steps-plain](390/refund-steps-plain.png)
@@ -1082,6 +1083,7 @@ Commit `bee4d7e81390c5a8f1c29fe3a1eb378a293021ee`, run https://github.com/muheez
 - [new-space-5-ready-plain](820/new-space-5-ready-plain.png)
 - [owed-in-notifications-dawn](820/owed-in-notifications-dawn.png)
 - [owed-in-notifications-dusk](820/owed-in-notifications-dusk.png)
+- [owed-in-notifications-plain](820/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](820/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](820/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](820/pause-cancel-ask-plain.png)
@@ -1678,6 +1680,7 @@ Commit `bee4d7e81390c5a8f1c29fe3a1eb378a293021ee`, run https://github.com/muheez
 - [new-space-5-ready-plain](1440/new-space-5-ready-plain.png)
 - [owed-in-notifications-dawn](1440/owed-in-notifications-dawn.png)
 - [owed-in-notifications-dusk](1440/owed-in-notifications-dusk.png)
+- [owed-in-notifications-plain](1440/owed-in-notifications-plain.png)
 - [pause-cancel-ask-dawn](1440/pause-cancel-ask-dawn.png)
 - [pause-cancel-ask-dusk](1440/pause-cancel-ask-dusk.png)
 - [pause-cancel-ask-plain](1440/pause-cancel-ask-plain.png)
