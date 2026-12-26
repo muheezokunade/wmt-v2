@@ -44,8 +44,8 @@ describe('NO-EXIT-CHARGE: what an admin sees agrees with the member’s own page
   it('NEWCOMERS: a practice tick before 1 January says when the free days start, not "16 days left"; from that day, as before', () => {
     const m = (over: object, now = NOW) => membershipLabel({ subscription_status: 'trialing', current_period_end: null, trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01', ...over } as unknown as AdminMember, now);
     expect(m({})).toEqual({ short: 'TRIAL', long: 'Free trial · starts 1 Jan' });
-    expect(m({}, Date.parse('2027-01-02T10:00:00Z')).long).toBe('Free trial · 9 days left');
-    expect(m({ free_from: null }).long).toBe('Free trial · 19 days left');
+    expect(m({}, Date.parse('2027-01-02T10:00:00Z')).long).toBe('Free days · 9 days left'); // FEE-WORDS on top
+    expect(m({ free_from: null }).long).toBe('Free days · 19 days left');
   });
   it('NO-FEE: a member the owner made free reads "No fee" in Members, whatever her old subscription says', () => {
     const m = membershipLabel({ subscription_status: 'ended', current_period_end: null, trial_ends_at: null, fee_free: true } as unknown as AdminMember, NOW);

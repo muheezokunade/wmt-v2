@@ -24,8 +24,8 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
     expect(big(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' }))).toBe('10 days left');
     expect(big(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }))).toBe('Last day');
     // FIRST-DAY: joined before the first day, the 10 days haven't started: the day they start, never "13 days left".
-    const later = has({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2026-12-31T23:00:00Z' });
-    expect(said(later)).toBe('YOUR 10 DAYS | Your 10 days start on Friday 1 January. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
+    const later = has({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' });
+    expect(said(later)).toBe('NOT STARTED YET | Your 10 days start on Friday 1 January. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
     expect(big(later)).toBe('10 days');
     // From the day a payment is due, the big ₦5,000 stays.
     expect(big(has({ status: 'past_due', trial_ends_at: '2026-12-20T22:00:00Z', grace_ends_at: '2026-12-25T22:00:00Z' }))).toBeNull();
@@ -37,7 +37,9 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   it('NEWCOMERS: a practice tick before 1 January: when the 10 days start, not "19 days left"; from that day, as before', () => {
     const waits = has({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' });
     expect(said(waits)).toBe('NOT STARTED YET | Your 10 days start on Friday 1 January. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
-    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).word).toBe('FREE TRIAL · 9 DAYS LEFT');
+    // FEE-WORDS on top: from that day, "Your 10 days" with the days left as the big words.
+    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).word).toBe('YOUR 10 DAYS');
+    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).big).toEqual({ value: '9', unit: ' days left' });
   });
   it('REFUND-TOLD: when it was refunded in full, says so rather than that it is due', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-22T10:00:00Z', grace_ends_at: '2026-12-27T10:00:00Z', refunded_kobo: 5000000 })))
