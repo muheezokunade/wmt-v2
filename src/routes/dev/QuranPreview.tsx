@@ -16,6 +16,8 @@ import { emptyReaderPlace } from '../../lib/quranReaderPlace';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
+import { RecitationPage, ReciteList, ReciteNew } from '../quran/Recite';
+import type { Listener, Recitation } from '../../lib/recitations';
 import { previewFacingPage } from './quranFacingPreview';
 import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
@@ -111,6 +113,38 @@ export function Component() {
       backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
       range={practice} load={readerPreview}
       after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
+  }
+  // RECITE-TO part 1, on made-up people: /dev/quran/recite, recite-new, recite-mine, recite-toyou (?checker), recite-answered,
+  // recite-removed, recite-notheard. ?none: nobody to recite to.
+  if (screen?.startsWith('recite')) {
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const listeners: Listener[] = search.has('none') ? [] : [
+      { id: 'b', first_name: 'Abdullah', role: 'buddy' }, { id: 'c', first_name: 'Yusuf', role: 'checker', circle: 'Ihsan circle' },
+    ];
+    const items: Recitation[] = [
+      { id: 'toyou', mine: false, other: 'Bilal', listener: search.has('buddy') ? 'buddy' : 'checker', portion: { surah: 67, from: 1, to: 10 }, sent_at: ago(2), seconds: 214, status: 'waiting' },
+      { id: 'mine', mine: true, other: 'Abdullah', listener: 'buddy', portion: { surah: 78, from: 1, to: 16 }, sent_at: ago(5), seconds: 251, status: 'waiting' },
+      { id: 'answered', mine: true, other: 'Yusuf', listener: 'checker', portion: { surah: 36, from: 1, to: 12 }, sent_at: ago(52), seconds: 302, status: 'answered', heard_at: ago(30),
+        answer: { rating: 2, feedback: 'Good flow. Go over ayah 9 again, then send it to me next week.', seconds: 48, at: ago(30) } },
+      { id: 'removed', mine: true, other: 'Yusuf', listener: 'checker', portion: { surah: 18, from: 1, to: 10 }, sent_at: ago(24 * 33), seconds: 290, status: 'removed',
+        answer: { rating: 3, feedback: 'Strong. Well done.', seconds: 30, at: ago(24 * 32) } },
+      { id: 'notheard', mine: true, other: 'Abdullah', listener: 'buddy', portion: { surah: 112, from: 1, to: 4 }, sent_at: ago(24 * 3), seconds: 40, status: 'withdrawn' },
+    ];
+    const sound = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    const one = (id: string) => items.find((i) => i.id === id)!;
+    const page = (title: string, body: React.ReactNode) => (
+      <div style={{ maxWidth: 900, margin: '0 auto' }}>
+        <SubHeader title={title} subline="Qur’an" backTo="/dev/quran/recite" />
+        {body}
+        <BottomNav />
+      </div>
+    );
+    if (screen === 'recite-new') return page('Record a recitation', <ReciteNew listeners={listeners} onSend={async () => undefined} />);
+    if (screen === 'recite' ) return page('Recite to someone', <ReciteList items={items} newTo="/dev/quran/recite-new" openTo={(id) => `/dev/quran/recite-${id}`} />);
+    const id = screen.slice('recite-'.length);
+    const item = one(id) ?? one('toyou');
+    return page(item.mine ? 'Your recitation' : 'A recitation for you', <RecitationPage item={item} src={sound} answerSrc={sound} readerTo="/dev/quran/read" againTo="/dev/quran/recite-new"
+      onAnswer={async () => undefined} onDelete={async () => undefined} />);
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
