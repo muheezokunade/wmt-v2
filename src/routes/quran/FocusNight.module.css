@@ -1,5 +1,5 @@
 /* FOCUS-NIGHT (Focus part 1): tonight's recitation and Friday's Al-Kahf, as in the approved pictures: the app's own look, shades and 18px corners, no outlines. */
-.page { padding: 8px 16px 32px; display: grid; gap: 14px; align-content: start; max-width: 640px; margin: 0 auto; }
+.page { padding: 8px 16px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; max-width: 640px; margin: 0 auto; }
 .label { margin: 10px 0 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--look-section, var(--ink-muted)); }
 .card { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--look-card-shadow, none); }
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -17,10 +17,10 @@
 .bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .go { margin-top: 12px; }
 .go > *, .wide > * { width: 100%; min-height: 52px; border-radius: 18px; }
-.photo { position: relative; height: 168px; border-radius: 18px; overflow: hidden; display: grid; align-items: end;
+.photo { position: relative; min-height: 168px; border-radius: 18px; overflow: hidden; display: grid; align-items: end;
   /* c538 3: the app's own evening sky until licensed photos come (no living things in the photos). */
-  background: #141118 image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x) center 82% / cover no-repeat; }
-.photoWords { padding: 18px 16px 14px; background: linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0)); color: #fff; }
+  background: #141118 image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x) center 66% / cover no-repeat; }
+.photoWords { padding: 18px 16px 14px; background: linear-gradient(to top, rgba(0,0,0,0.72), rgba(0,0,0,0)); color: #fff; }
 .photoWords h2 { margin: 0; font-size: 1.25rem; line-height: 1.5rem; }
 .photoWords p { margin: 2px 0 0; font-size: var(--fs-meta); opacity: 0.92; }
 .capsule { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); font-size: 0.8125rem; font-weight: 700; }
@@ -51,8 +51,11 @@
 .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .check b { color: var(--ink); font-size: var(--fs-body, 1rem); }
 .field { display: grid; gap: 6px; padding-left: 36px; font-size: var(--fs-meta); color: var(--ink-soft); }
-.field select { min-height: 48px; border-radius: 14px; border: none; padding: 0 12px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: inherit; }
+.field select { width: 100%; min-width: 0; min-height: 48px; border-radius: 14px; border: none; padding: 0 12px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: inherit; }
 .ayahBox :global(audio) { display: none; }
 .finish h2:focus, .srOnly:focus { outline: none; }
 
 .notTicked { margin: 0; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-align: center; }
+/* 200% text at 360 px: nothing pushes the page wider than the phone (the select's longest action included). */
+.page > *, .card > *, .check > span { min-width: 0; }
+.check span, .field span { overflow-wrap: anywhere; }
