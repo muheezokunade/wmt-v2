@@ -101,15 +101,25 @@ export function Component() {
   const salahFlag = useSalahAlertsFlag(salahPreview ? null : space.id);
   const salahShown = salahPreview || salahFlag.data === true;
   const salahOffAsked = useRef(new URLSearchParams(window.location.search).get('salah') === 'off');
+  const [salahPreviewOff, setSalahPreviewOff] = useState(false);
+  // Opened from the alert, the switch and what happened are brought into view: they sit far down the page.
+  const showSalahSwitch = () => window.setTimeout(() => document.getElementById('salah-alerts')?.scrollIntoView({ block: 'center' }), 300);
   useEffect(() => {
+    // The preview draws the moment after the alert's "Turn off salah alerts" (?salah=off), saving nothing.
+    if (salahOffAsked.current && salahPreview) {
+      setSalahPreviewOff(true);
+      setNote('salah-alerts', { text: 'Salah alerts are off. You can turn them on again here.' });
+      showSalahSwitch();
+      return;
+    }
     if (!salahOffAsked.current || !userId || salahPreview) return;
     salahOffAsked.current = false;
     const url = new URL(window.location.href);
     url.searchParams.delete('salah');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     setTopic.mutate({ topic: SALAH_TOPIC, on: false }, {
-      onSuccess: () => setNote('salah', { text: 'Salah alerts are off. You can turn them on again here.' }),
-      onError: () => setNote('salah', { text: "We couldn't turn salah alerts off. Please try again.", bad: true }),
+      onSuccess: () => { setNote('salah-alerts', { text: 'Salah alerts are off. You can turn them on again here.' }); showSalahSwitch(); },
+      onError: () => setNote('salah-alerts', { text: "We couldn't turn salah alerts off. Please try again.", bad: true }),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
@@ -436,18 +446,20 @@ export function Component() {
             {push !== 'not-configured' && salahShown && (() => {
               const where = prayerLocation.data ? locationLabel(prayerLocation.data) : profile.data?.prayer_city;
               return (
+                <div id="salah-alerts">
                 <Toggle
                   title="Salah alerts"
                   subline={where
                     ? `An alert at each prayer time, for ${where}. Your phone's own sound. They come on time, even in quiet hours.`
                     : 'Add your city or location above, so the times are right.'}
-                  checked={!topicsOff.data?.has(SALAH_TOPIC) && Boolean(where)}
+                  checked={!salahPreviewOff && !topicsOff.data?.has(SALAH_TOPIC) && Boolean(where)}
                   disabled={!where || (!salahPreview && (!topicsOff.data || setTopic.isPending))}
-                  onChange={(on) => setTopic.mutate({ topic: SALAH_TOPIC, on }, { onSuccess: () => setNote('salah'), onError: () => setNote('salah', { text: "We couldn't save that. Please try again.", bad: true }) })}
+                  onChange={(on) => setTopic.mutate({ topic: SALAH_TOPIC, on }, { onSuccess: () => setNote('salah-alerts'), onError: () => setNote('salah-alerts', { text: "We couldn't save that. Please try again.", bad: true }) })}
                 />
+                {say('salah-alerts')}
+                </div>
               );
             })()}
-            {say('salah')}
             {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
             {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
             {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
