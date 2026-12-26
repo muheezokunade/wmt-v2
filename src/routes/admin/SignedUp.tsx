@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSpace } from '../../app/space';
+import { buttonClass } from '../../components/ui/buttonClass';
 import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
-import { findSignups, signupsCsv, useSeasonSignups, type SeasonSignup, type SignupFilter } from '../../lib/seasonSignups';
+import { emailLink, findSignups, followUpText, signupsCsv, STAGE_WORDS, useSeasonSignups, whatsappLink, type SeasonSignup, type SignupFilter } from '../../lib/seasonSignups';
 import a from './Admin.module.css';
 import s from './Events.module.css';
 import w from './SignedUp.module.css';
@@ -46,9 +47,10 @@ export function SignedUp({ rows, onExport, owner = true }: { rows: SeasonSignup[
   const [query, setQuery] = useState('');
   const [pages, setPages] = useState(1);
   const joined = rows.filter((r) => r.joined).length;
+  const unfinished = rows.filter((r) => r.stage).length;
   const found = findSignups(rows, filter, query);
   const shown = found.slice(0, pages * PAGE);
-  const FILTERS: Array<[SignupFilter, string]> = [['all', `All ${rows.length}`], ['waiting', `Not in WMT yet ${rows.length - joined}`], ['joined', `In WMT ${joined}`]];
+  const FILTERS: Array<[SignupFilter, string]> = [['all', `All ${rows.length}`], ['unfinished', `Didn’t finish ${unfinished}`], ['joined', `In WMT ${joined}`]];
 
   if (rows.length === 0) return <p className={a.empty}>No one has signed up yet.</p>;
   return (
@@ -69,16 +71,28 @@ export function SignedUp({ rows, onExport, owner = true }: { rows: SeasonSignup[
       <p className={a.summary} role="status">
         {found.length === 0 ? 'No one matches.' : `Showing ${shown.length} of ${found.length}.${owner ? ' The export has everyone found.' : ''}`}
       </p>
-      {filter === 'waiting' && found.length > 0 && (
-        <p className={a.summary}>This goes by email. Someone who signed in with a different one, or is inactive, is still in this list: look for their name in Members.</p>
+      {filter === 'unfinished' && found.length > 0 && (
+        <p className={a.summary}>Who stopped halfway, an hour or more ago, and where. Not anyone inactive, or anyone whose account came over from 2026.{owner ? ' Message them from their row.' : ''}</p>
       )}
       {shown.length > 0 && (
         <ul className={s.list} aria-label="Sign-ups">
           <li className={w.head} aria-hidden="true"><span>Name</span><span>{owner ? 'Email and WhatsApp' : 'Contact'}</span><span>Focus</span><span>Signed up</span></li>
           {shown.map((r) => (
             <li key={r.id} className={w.row}>
-              <span className={s.name}>{r.first_name}{r.joined ? <span className={`${a.badge} ${a.badgeOk}`} style={{ marginLeft: 8 }}>IN WMT</span> : null}</span>
-              <span className={s.line}>{owner ? `${r.email} · ${r.whatsapp}` : 'The owner has their contact details'}</span>
+              <span className={s.name}>
+                {r.first_name}{r.joined && !r.stage ? <span className={`${a.badge} ${a.badgeOk}`} style={{ marginLeft: 8 }}>IN WMT</span> : null}
+                {/* UNFINISHED-SIGN-UPS: where they stopped. */}
+                {r.stage && <span className={w.stage}>{STAGE_WORDS[r.stage]}</span>}
+              </span>
+              <span className={s.line}>
+                {owner ? (r.whatsapp ? `${r.email} · ${r.whatsapp}` : `${r.email} · no number: they didn’t use the Join form`) : 'The owner has their contact details'}
+                {owner && r.stage && (
+                  <span className={w.reach}>
+                    {r.whatsapp && <a className={buttonClass('secondary', false, w.reachLink)} href={whatsappLink(r.whatsapp, followUpText({ ...r, stage: r.stage }))} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.first_name}`}>WhatsApp</a>}
+                    {r.email && <a className={buttonClass('secondary', false, w.reachLink)} aria-label={`Email ${r.first_name}`} href={emailLink(r.email, followUpText({ ...r, stage: r.stage }))}>Email</a>}
+                  </span>
+                )}
+              </span>
               <span className={s.line}>{r.focus.join(', ')}</span>
               <span className={s.line}>{day(r.created_at)}{r.invited_by ? ` · invited by ${r.invited_by}` : ''}</span>
             </li>
