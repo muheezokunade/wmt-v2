@@ -1,10 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { adminMembersKey } from '../../lib/adminMembers';
+import { adminMembersKey, type AdminMember } from '../../lib/adminMembers';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
 import { adminActionRequestsKey, waitingActionRequestsKey, type AdminActionRequest } from '../../lib/actionRequests';
 import {
   addDays, adminPauseRequestsKey, bookedPausesKey, myPauseRequestsKey, waitingPauseRequestsKey, type AdminPauseRequest, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
+
+/** END-PAUSE: the member chosen in "Pause a member" (?confirm), made up. */
+const SAMPLE_MEMBER = {
+  user_id: 'u6', first_name: 'Zainab', gender: 'sister', email: null, role: 'member', membership_status: 'active', joined_at: '2026-12-01',
+  time_zone: 'Africa/Lagos', family_id: 'f2', family_name: 'Sabr', buddy_id: null, buddy_name: null, avg7: 82, missed7: 0, blocked: false,
+  quiet_days: 0, xp: 340, coins: 6, streak: 9, leave_left: 2, subscription_status: 'active', trial_ends_at: null,
+  current_period_end: addDays(isoDate(new Date()), 45), grace_ends_at: null, pardon_reviewer: false, set_up: true, status: 'on_track',
+} as unknown as AdminMember;
 
 /** PAUSE-REQUEST: sample pause requests for /dev/you/pause and /dev/you/pause-requests (?none: none). */
 export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: string, params: URLSearchParams) {
@@ -66,6 +74,23 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       member: { id: 'u3', first_name: 'Kareem', time_zone: 'Africa/Lagos' }, family: 'Al-Noor', actions: [],
       history: { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 },
     },
+    // END-PAUSE: one running (set up by an admin two days ago) and one that hasn't started, both still endable.
+    {
+      id: 'p4', status: 'approved', start_day: addDays(today, -2), end_day: addDays(today, 4), effective_from: addDays(today, -2), all_actions: true,
+      reason: 'Raised on WhatsApp: in hospital this week, with her mother.', note: null, photo_file_id: null,
+      created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), decided_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), by_admin: true,
+      member: { id: 'u6', first_name: 'Zainab', time_zone: 'Africa/Lagos', gender: 'sister' }, family: 'Sabr', actions: [],
+      history: { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 },
+      ending: { today, fee_now: addDays(today, 49), fee_after: addDays(today, 45) },
+    },
+    {
+      id: 'p5', status: 'approved', start_day: addDays(today, 3), end_day: addDays(today, 7), effective_from: addDays(today, 3), all_actions: true,
+      reason: 'Travelling for a family wedding, with no signal for most of it.', note: null, photo_file_id: null,
+      created_at: new Date(Date.now() - 86_400_000).toISOString(), decided_at: new Date(Date.now() - 86_400_000).toISOString(), by_admin: false,
+      member: { id: 'u7', first_name: 'Ibrahim', time_zone: 'Africa/Lagos', gender: 'brother' }, family: 'Al-Noor', actions: [],
+      history: { pauses: [], partial_pauses: 0, leave_days: 1, pardons: 0, missed_days: 0 },
+      ending: { today, fee_now: addDays(today, 30), fee_after: addDays(today, 25) },
+    },
   ];
   qc.setQueryData(adminPauseRequestsKey(spaceId), admin);
   qc.setQueryData(waitingPauseRequestsKey(spaceId), admin.filter((r) => r.status === 'waiting').length);
@@ -96,5 +121,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   ];
   qc.setQueryData(adminActionRequestsKey(spaceId), changes);
   qc.setQueryData(waitingActionRequestsKey(spaceId), changes.filter((r) => r.status === 'waiting').length);
-  if (!qc.getQueryData(adminMembersKey(spaceId))) qc.setQueryData(adminMembersKey(spaceId), []);
+  // END-PAUSE: ?confirm has a member to pause, with their family.
+  if (params.has('confirm')) qc.setQueryData(adminMembersKey(spaceId), [SAMPLE_MEMBER]);
+  else if (!qc.getQueryData(adminMembersKey(spaceId))) qc.setQueryData(adminMembersKey(spaceId), []);
 }

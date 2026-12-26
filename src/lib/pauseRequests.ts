@@ -40,9 +40,14 @@ export type AdminPauseRequest = {
   created_at: string;
   decided_at: string | null;
   by_admin: boolean;
-  member: { id: string; first_name: string | null; time_zone: string | null };
+  member: { id: string; first_name: string | null; time_zone: string | null; gender?: 'brother' | 'sister' | null };
   family: string | null;
   actions: string[];
+  /**
+   * END-PAUSE: for an approved pause that hasn't ended, the member's today and their fee date now and after ending it (null
+   * with no fee), so the sheet says what will happen before anything changes.
+   */
+  ending?: { today: string; fee_now: string | null; fee_after: string | null } | null;
   /** PAUSE-OVERDUE: what she owes now, by kind only, while the request waits. */
   overdue?: Array<'missed_day' | 'fee'>;
   history: {
@@ -162,6 +167,9 @@ export const adminCreatePause = (args: { spaceId: string; memberId: string; star
     p_space: args.spaceId, p_member: args.memberId, p_start: args.start, p_end: args.end, p_all_actions: true,
     p_task_ids: [], p_reason: args.reason.trim(),
   });
+
+/** END-PAUSE: an admin ends a pause (or cancels one that hasn't started). Waits for its database update (number to come). */
+export const adminEndPause = (request: string) => rpc<void>('admin_end_pause', { p_request: request });
 
 /** "Tue 3 Mar", or "Tue 3 Mar to Thu 5 Mar". */
 export function pauseDates(start: string, end: string): string {

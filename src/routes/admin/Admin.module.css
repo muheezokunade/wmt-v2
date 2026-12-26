@@ -272,3 +272,10 @@
 
 /* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
 .tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }
+/* END-PAUSE: who a pause is for, first in its sheets. */
+.sheetWho { margin: 0 0 4px; font-size: 1rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.sheetLine { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+.sheetLine:last-of-type { margin-bottom: 16px; }
+/* END-PAUSE: the action under a pause that can still be ended. Soft grey, no line, 18px corners. */
+.endPauseRow { display: grid; gap: 6px; margin-top: 8px; justify-items: start; }
+.endPauseRow .endPause, :global(html[data-look]) .endPauseRow .endPause { min-height: 44px; border-radius: 18px; border: none; box-shadow: none; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
