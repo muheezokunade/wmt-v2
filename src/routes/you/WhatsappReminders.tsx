@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../components/ui';
+import { Button, Failure } from '../../components/ui';
 import { confirmWhatsapp, maskPhone, startWhatsapp, turnOffWhatsapp, useWhatsapp, whatsappKey, whatsappMessage } from '../../lib/whatsapp';
 import s from './You.module.css';
 
@@ -70,7 +70,7 @@ export function WhatsappReminders({ userId }: { userId: string }) {
           <p className={s.help}>Turning it off also removes your number.</p>
         </>
       )}
-      {error && <p className={s.error} role="alert">{error}</p>}
+      {error && <Failure className={s.error}>{error}</Failure>}
     </section>
   );
 }

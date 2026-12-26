@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, Failure } from '../../components/ui';
 import { moveKey, moveMeOpen, moveOpenKey, moveState, requestMove, type MoveStatus } from '../../lib/move';
 import s from './You.module.css';
 
@@ -69,9 +69,9 @@ export function MoveMe({ spaceId, userId }: { spaceId: string; userId: string })
         </div>
       )}
       {error && (
-        <p className={s.error} role="alert">
+        <Failure className={s.error}>
           {error}
-        </p>
+        </Failure>
       )}
     </section>
   );
