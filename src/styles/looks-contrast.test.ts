@@ -96,7 +96,8 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
   });
 
   it('A11Y-COMPOSE-5: the question in the empty writing box, and the quiet lines, meet 4.5:1 in Dawn and Dusk', () => {
-    for (const name of ['.text::placeholder', '.note', '.who small']) expect(/color: ([^;]+);/.exec(rule(name))?.[1], name).toBe('var(--ink-muted)');
+    // NEW-POST (Reviewer, 25 Dec 18:27): who sees it is now one button in the page's ink (.audienceButton), so there's no quiet line under it.
+    for (const name of ['.text::placeholder', '.note']) expect(/color: ([^;]+);/.exec(rule(name))?.[1], name).toBe('var(--ink-muted)');
     for (const look of ['dawn', 'dusk']) {
       const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
       const muted = /--ink-muted: rgba\((\d+),(\d+),(\d+),([\d.]+)\);/.exec(palette)!;
@@ -104,6 +105,7 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
       const grounds = [hex(palette, 'look-base')!, hex(palette, 'look-post') ?? 'ffffff'];
       for (const ground of grounds) expect(ratio(brightness(mix(fg, ground, Number(muted[4]))), brightness(ground)), `${look} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
+    expect(/color: ([^;]+);/.exec(rule('.audienceButton'))?.[1], '.audienceButton').toBe('var(--ink)');
   });
 });
 
