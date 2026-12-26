@@ -72,6 +72,8 @@ jobs:
           node scripts/build/dev-pages.mjs "$RUNNER_TEMP/production-build" absent
       - name: JavaScript to open the app (200 KB compressed, 01 Engineering Design 12)
         run: node scripts/check-bundle-size.mjs "$RUNNER_TEMP/production-build"
+      - name: The phone stores what a member needs offline, not admin or website pages (OFFLINE-SIZE)
+        run: node scripts/build/offline-groups-check.mjs "$RUNNER_TEMP/production-build"
       - uses: actions/upload-artifact@v4
         with:
           name: dist

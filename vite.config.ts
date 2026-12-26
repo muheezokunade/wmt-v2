@@ -5,12 +5,15 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cspPlugin } from './scripts/security/csp';
 import { screenPreload } from './scripts/build/screenPreload';
+import { offlineGroups } from './scripts/build/offlineGroups';
 
 // TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
 const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
 
 let looksEnabled = false;
 let buildEnv: Record<string, string | undefined> = {};
+// OFFLINE-SIZE: admin and website files the phone doesn't store (scripts/build/offlineGroups.ts).
+const leftOut = new Set<string>();
 
 export default defineConfig({
   plugins: [
@@ -40,6 +43,7 @@ export default defineConfig({
     cspPlugin(() => buildEnv),
     // Service worker (F-04): precaches the app shell so it opens offline and installs as an app.
     // The manifest is our own public/manifest.webmanifest (DS-02), so the plugin does not write one.
+    offlineGroups(leftOut),
     VitePWA({
       manifest: false,
       registerType: 'autoUpdate',
@@ -53,6 +57,8 @@ export default defineConfig({
         // A link to a real file (the .ics calendar invite, a PDF) must reach the file, not the app page.
         navigateFallbackDenylist: [/\/[^/?]+\.[a-z0-9]+$/i],
         cleanupOutdatedCaches: true,
+        // OFFLINE-SIZE: admin pages and the public website load when opened online; the phone doesn't store them.
+        manifestTransforms: [async (entries) => ({ manifest: entries.filter((entry) => !leftOut.has(entry.url.replace(/^\//, ''))), warnings: [] })],
         // D-08: push and notification clicks (public/push-sw.js).
         importScripts: ['push-sw.js'],
         // D-16: with injectRegister false the plugin no longer turns these on for autoUpdate, so a new
