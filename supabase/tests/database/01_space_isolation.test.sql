@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(45);
+select plan(48);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -248,6 +248,17 @@ where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_focus_notes (space_id,user_id,ayah,body)
 select space_id,user_id,'1:1','Private note' from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+-- FOCUS-NIGHT: tonight's Al-Mulk for each owner, and how far she has read. quran_reading_marks has
+-- no space_id, so rows_in_space can't see it: its own checks below use these fixed ids.
+insert into public.quran_readings (id,space_id,owner_id,kind,from_ayah,to_ayah,starts_on,position)
+select md5('space-isolation:quran-reading:' || space_id)::uuid,space_id,user_id,'night',
+       (select n from private.quran_ayahs where surah = 67 and ayah = 1),
+       (select n from private.quran_ayahs where surah = 67 and ayah = 30),current_date,1
+from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+insert into public.quran_reading_marks (reading_id,user_id,day,upto_ayah)
+select r.id,r.owner_id,current_date,r.from_ayah + 9 from public.quran_readings r
+where r.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)
 select c.id,m.space_id,m.user_id,'active',
   case m.role when 'owner' then 'facilitator' else 'checker' end,current_date
@@ -410,6 +421,12 @@ select is_empty(
   $$ select reader_page, reader_ayah, reader_bookmarks from public.quran_profiles
        where space_id = '0000000b-0000-0000-0000-000000000000' $$,
   'A owner cannot read the last place or bookmarks of Space B members');
+select is((select count(*) from public.quran_reading_marks
+            where reading_id = md5('space-isolation:quran-reading:0000000a-0000-0000-0000-000000000000')::uuid),
+  1::bigint, 'A owner sees how far she has read tonight');
+select is((select count(*) from public.quran_reading_marks
+            where reading_id = md5('space-isolation:quran-reading:0000000b-0000-0000-0000-000000000000')::uuid),
+  0::bigint, 'A owner cannot see how far the Space B owner has read');
 
 -- Writes into Space B: filtered out by RLS (updates) or refused (the rest).
 -- AUD2-07: nobody signed in updates space_settings directly; owners go through save_owner_settings.
@@ -481,6 +498,9 @@ select results_eq(
   $$ select id from public.spaces $$,
   $$ values ('0000000b-0000-0000-0000-000000000000'::uuid) $$,
   'B owner sees only Space B in spaces');
+select is((select count(*) from public.quran_reading_marks
+            where reading_id = md5('space-isolation:quran-reading:0000000a-0000-0000-0000-000000000000')::uuid),
+  0::bigint, 'B owner cannot see how far the Space A owner has read');
 
 -- Space B is untouched (checked as postgres, without RLS) ----------------------------
 reset role;
