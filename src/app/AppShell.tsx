@@ -28,7 +28,7 @@ export function AppShell() {
   // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and
   // Close your day, with its sticky button (finding 30).
   // GOAL-LOOK (#27, 20 Dec): Add and Edit goal pin their Save button to the bottom, so they have no tab bar either.
-  const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|[^/]+\/edit)$/.test(pathname);
+  const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|coach|[^/]+\/edit)$/.test(pathname);
   // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left, first for the keyboard too. An
   // admin page has its own menu there, never both. The menu covers nothing, so the short flows keep it and the page doesn't
   // jump sideways; only the Mushaf has the whole screen.

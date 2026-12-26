@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag, Failure } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
+import { CoachOffer } from '../../components/CoachOffer';
 import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -380,6 +381,7 @@ export function Component() {
             <button type="button" onClick={startAgain}>Start again</button>
           </div>
         )}
+        {!id && !template && from !== 'welcome' && <CoachOffer month={params.get('month')} from={from} atOnce />}
         {locked && (
           <div className={s.setGoal}>
             <p className={s.planNote}>
