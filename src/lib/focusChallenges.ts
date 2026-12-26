@@ -28,6 +28,8 @@ export type ChallengeDay = {
 };
 export type ChallengePerson = {
   id: string; name: string;
+  /** A buddy who hasn't said yes. It stays after a no, so a no never shows. */
+  invited?: true;
   /** Present only when it's true: nothing stands in its place when it isn't. */
   finished_today?: true;
   finished_on?: string;
@@ -45,6 +47,8 @@ export type MyChallenge = {
   today: { part: number; from: number; to: number; pages: number; upto: number } | null;
   timeline: ChallengeDay[];
   people: ChallengePerson[];
+  /** Whether anyone is reading it with her now (said yes, hasn't left, still her buddy or family). */
+  can_salaam: boolean;
 };
 export type ChallengeInvitation = {
   id: string; name: string; with: 'buddy' | 'family'; days: number; starts_on: string; from_name: string; family: string | null;

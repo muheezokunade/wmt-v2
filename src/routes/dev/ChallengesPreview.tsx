@@ -15,6 +15,7 @@ import { ChallengeCard, Choose, Finished, Invitation, Running } from '../quran/C
  *   /dev/challenges/alone           Day 4 of 7, today's part first
  *   /dev/challenges/buddy           With a buddy who finished today, and Say salaam
  *   /dev/challenges/buddy-quiet     The same buddy before he has read: nothing in its place
+ *   /dev/challenges/invited         Before the buddy says yes (and the same after a no): "Invited", and no Say salaam (new)
  *   /dev/challenges/family          With a family: who has finished, never who hasn't
  *   /dev/challenges/waited          A day that waited for her: only she sees it
  *   /dev/challenges/finished        Finished, and what comes next
@@ -42,6 +43,7 @@ function challenge(screen: string): MyChallenge {
   ];
   const today = starts ? part(0) : part(waited ? 2 : 3);
   const w = screen === 'alone' ? 'alone' : screen === 'family' ? 'family' : 'buddy';
+  const invited = screen === 'invited' || screen === 'starts';
   return {
     id: 'baqarah', slug: 'al-baqarah', name: 'Al-Baqarah', shape: 'split', with: w, family: w === 'family' ? 'Falah' : null,
     from: n(2, 1), to: n(2, 286), days: 7, starts_on: '2027-01-11', ends_on: waited ? '2027-01-18' : '2027-01-17',
@@ -49,14 +51,15 @@ function challenge(screen: string): MyChallenge {
     finished_on: finished ? '2027-01-17' : null,
     today: finished ? null : { part: waited ? 3 : 4, ...today, upto: starts ? today.from - 1 : today.from + 11 },
     timeline,
+    can_salaam: w !== 'alone' && !invited,
     people: w === 'family' ? [{ id: 'aisha', name: 'Aisha', finished_today: true }, { id: 'yusuf', name: 'Yusuf', finished_today: true }]
-      : w === 'buddy' ? [{ id: 'bilal', name: 'Bilal', ...(screen === 'buddy' ? { finished_today: true as const } : {}), ...(finished ? { finished_on: '2027-01-16' } : {}) }] : [],
+      : w === 'buddy' ? [{ id: 'bilal', name: 'Bilal', ...(invited ? { invited: true as const } : {}), ...(screen === 'buddy' ? { finished_today: true as const } : {}), ...(finished ? { finished_on: '2027-01-16' } : {}) }] : [],
   };
 }
 
 function sample(screen: string): QuranChallenges {
   const home = new URLSearchParams(window.location.search);
-  const mine = ['alone', 'buddy', 'buddy-quiet', 'family', 'waited', 'finished', 'starts'].includes(screen) || (screen === 'home' && home.has('running'))
+  const mine = ['alone', 'buddy', 'buddy-quiet', 'invited', 'family', 'waited', 'finished', 'starts'].includes(screen) || (screen === 'home' && home.has('running'))
     ? [challenge(screen === 'home' ? 'buddy-quiet' : screen)] : [];
   return {
     day: '2027-01-14',
@@ -64,7 +67,7 @@ function sample(screen: string): QuranChallenges {
       { id: 'c1', slug: 'al-baqarah', name: 'Al-Baqarah', line: null, shape: 'split', days: 7, pages: 48, ayat: 286 },
       { id: 'c2', slug: 'al-mulk-nightly', name: 'Al-Mulk every night', line: 'Before you sleep, 30 ayat', shape: 'every_day', days: 7, pages: 3, ayat: 30 },
       { id: 'c3', slug: 'juz-amma', name: 'Juz Amma', line: null, shape: 'split', days: 30, pages: 23, ayat: 564 },
-      { id: 'c4', slug: 'a-page-a-day', name: 'A page a day', line: 'One page, from where you choose', shape: 'from_place', days: 30, pages: 30, ayat: null },
+      { id: 'c4', slug: 'a-page-a-day', name: 'A page a day', line: 'One page, from where you are in the Mushaf', shape: 'from_place', days: 30, pages: 30, ayat: null },
     ],
     mine,
     invitations: screen === 'invitation' || (screen === 'home' && home.has('invite'))

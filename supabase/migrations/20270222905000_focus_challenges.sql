@@ -29,6 +29,7 @@ create table public.quran_challenges (
 );
 comment on table public.quran_challenges is 'FOCUS part 2: the Qur''an challenges a member can choose. An admin adds a row; no code changes.';
 alter table public.quran_challenges enable row level security;
+revoke all on public.quran_challenges from public, anon, authenticated;
 create policy quran_challenges_read on public.quran_challenges for select to authenticated using (active);
 grant select on public.quran_challenges to authenticated;
 
@@ -43,10 +44,18 @@ union all
 select 'juz-amma', 'Juz Amma', null, 'split',
        (select n from private.quran_ayahs where surah = 78 and ayah = 1), (select n from private.quran_ayahs where surah = 114 and ayah = 6), null, 30, 3
 union all
-select 'a-page-a-day', 'A page a day', 'One page, from where you choose', 'from_place', null::smallint, null::smallint, 1, 30, 4;
+select 'a-page-a-day', 'A page a day', 'One page, from where you are in the Mushaf', 'from_place', null::smallint, null::smallint, 1, 30, 4;
 
 -- 2. The reading knows its challenge and who it's with ----------------------------------------------------------
+-- A shared reading carries on for the others when whoever started it leaves the group or deletes their account
+-- (Reviewer, 16:59 2): a challenge has no owner_id (the owner's membership would take it, and everyone's marks, with
+-- it). Who started it is kept in started_by, which only becomes null. Each person's own rows go with their membership.
+alter table public.quran_readings drop constraint quran_readings_own_or_family;
 alter table public.quran_readings
+  add constraint quran_readings_own_or_family check (case when kind = 'challenge' then owner_id is null and family_id is null
+                                                         else (owner_id is not null) <> (family_id is not null) end),
+  add constraint quran_readings_space_fkey foreign key (space_id) references public.spaces (id) on delete cascade,
+  add column started_by uuid references public.profiles (id) on delete set null,
   add column challenge_id uuid references public.quran_challenges (id),
   add column day_count smallint check (day_count between 2 and 60),
   add column with_who text check (with_who in ('alone', 'buddy', 'family')),
@@ -68,6 +77,7 @@ create table public.quran_reading_people (
 create index quran_reading_people_user on public.quran_reading_people (space_id, user_id) where left_on is null;
 comment on table public.quran_reading_people is 'FOCUS part 2: who reads a shared reading. Her own rows only; others through functions that say only who has finished.';
 alter table public.quran_reading_people enable row level security;
+revoke all on public.quran_reading_people from public, anon, authenticated;
 create policy quran_reading_people_own on public.quran_reading_people for select to authenticated using (user_id = private.current_user_id());
 grant select on public.quran_reading_people to authenticated;
 
@@ -139,7 +149,18 @@ returns boolean language sql stable security definer set search_path = '' as $$
                   where m.reading_id = p_reading and m.user_id = p_user and m.day = p_day and m.read_at is not null)
 $$;
 
--- One challenge as she sees it.
+-- Whether two people in a shared challenge are still buddies, or still both in its family. When a pair or a family ends,
+-- neither sees the other's "finished today" or sends a salaam, and an open invitation closes (Reviewer, 16:59 5).
+create function private.challenge_together(r public.quran_readings, p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select case r.with_who
+    when 'buddy' then private.current_buddy(r.space_id, p_a) = p_b
+    when 'family' then r.with_family is not null and private.current_family(p_a, r.space_id) = r.with_family
+                       and private.current_family(p_b, r.space_id) = r.with_family
+    else false end
+$$;
+
+-- One challenge as she sees it. The parts are worked out once, and her days counted in one pass (Reviewer, 16:59 8).
 create function private.challenge_view(r public.quran_readings, p_user uuid, p_day date)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -149,82 +170,109 @@ declare
   v_no integer;
   v_upto integer;
   v_finished date;
-  v_part record;
   v_today jsonb;
   v_days jsonb := '[]'::jsonb;
-  v_waited integer;
+  v_waited integer := 0;
   v_end date;
   d date;
-  v_n integer;
+  k integer := 0;
+  v_ex boolean;
   v_state text;
   v_people jsonb;
+  v_salaam boolean;
+  pf integer[]; pt integer[]; pp integer[];
+  v_part integer;
+  v_read date[];
 begin
   select * into c from public.quran_challenges where id = r.challenge_id;
   select * into me from public.quran_reading_people where reading_id = r.id and user_id = p_user;
   v_start := greatest(r.starts_on, coalesce(me.joined_on, r.starts_on));
-  v_no := private.challenge_day_no(v_start, p_user, p_day);
   v_upto := private.challenge_upto(r, p_user);
   v_finished := private.challenge_finished_on(r, p_user);
-  select count(*)::integer into v_waited from generate_series(v_start, greatest(v_start, p_day), interval '1 day') g
-   where g::date <= p_day and private.is_excused(p_user, g::date);
+  select array_agg(p.from_ayah order by p.part), array_agg(p.to_ayah order by p.part), array_agg(p.pages order by p.part)
+    into pf, pt, pp from private.challenge_parts(r.from_ayah, r.to_ayah, r.day_count) p;
+  select coalesce(array_agg(m.day), '{}') into v_read from public.quran_reading_marks m
+   where m.reading_id = r.id and m.user_id = p_user and m.read_at is not null;
+
+  -- Her days to today: a number for each day she isn't excused; an excused day waits, so she finishes a day later.
+  d := v_start;
+  while d <= p_day loop
+    if private.is_excused(p_user, d) then v_waited := v_waited + 1; else k := k + 1; end if;
+    d := d + 1;
+  end loop;
+  v_no := case when p_day < v_start or private.is_excused(p_user, p_day) then null else k end;
   v_end := v_start + r.day_count - 1 + v_waited;
 
-  -- Today's part: for a split, the first part she hasn't finished (so a missed day is caught up in order);
-  -- for every_day, the whole span again, from where she is today.
+  -- Today's part: for a split, the first part she hasn't finished (so a missed day is caught up in order); for
+  -- every_day, the whole span again, from where she is today.
   if c.shape = 'every_day' then
-    select r.from_ayah as from_ayah, r.to_ayah as to_ayah, coalesce(v_no, 0) as part,
-           (select count(distinct a.page) from private.quran_ayahs a where a.n between r.from_ayah and r.to_ayah) as pages
-      into v_part;
-    v_today := jsonb_build_object('part', v_part.part, 'from', v_part.from_ayah, 'to', v_part.to_ayah, 'pages', v_part.pages,
+    v_today := jsonb_build_object('part', coalesce(v_no, 0), 'from', r.from_ayah, 'to', r.to_ayah,
+      'pages', (select count(distinct a.page) from private.quran_ayahs a where a.n between r.from_ayah and r.to_ayah),
       'upto', coalesce((select m.upto_ayah from public.quran_reading_marks m where m.reading_id = r.id and m.user_id = p_user and m.day = p_day), r.from_ayah - 1));
   else
-    select p.* into v_part from private.challenge_parts(r.from_ayah, r.to_ayah, r.day_count) p
-     where p.to_ayah > v_upto order by p.part limit 1;
-    if found then
-      v_today := jsonb_build_object('part', v_part.part, 'from', v_part.from_ayah, 'to', v_part.to_ayah, 'pages', v_part.pages, 'upto', v_upto);
+    v_part := (select min(i) from generate_subscripts(pt, 1) i where pt[i] > v_upto);
+    if v_part is not null then
+      v_today := jsonb_build_object('part', v_part, 'from', pf[v_part], 'to', pt[v_part], 'pages', pp[v_part], 'upto', v_upto);
     end if;
   end if;
 
   -- Her days, from her first to the day after today (or to her last), each with its number, or none if it waited.
-  d := v_start;
+  d := v_start; k := 0;
   while d <= least(greatest(p_day + 1, v_start), v_end) loop
-    v_n := private.challenge_day_no(v_start, p_user, d);
+    v_ex := d <= p_day and private.is_excused(p_user, d);
+    if not v_ex then k := k + 1; end if;
     v_state := case
       when d > p_day then 'later'
-      when v_n is null then 'waited'
-      when c.shape = 'every_day' and private.challenge_done_today(r.id, p_user, d) then 'done'
-      when c.shape <> 'every_day' and v_upto >= (select p.to_ayah from private.challenge_parts(r.from_ayah, r.to_ayah, r.day_count) p where p.part = v_n) then 'done'
+      when v_ex then 'waited'
+      when c.shape = 'every_day' and d = any (v_read) then 'done'
+      when c.shape <> 'every_day' and k <= coalesce(array_length(pt, 1), 0) and v_upto >= pt[k] then 'done'
       when d = p_day then 'today'
       else 'open' end;
-    v_days := v_days || jsonb_build_object('day', d, 'n', v_n, 'state', v_state,
-      'from', case when c.shape = 'every_day' or v_n is null then null else (select p.from_ayah from private.challenge_parts(r.from_ayah, r.to_ayah, r.day_count) p where p.part = v_n) end,
-      'to', case when c.shape = 'every_day' or v_n is null then null else (select p.to_ayah from private.challenge_parts(r.from_ayah, r.to_ayah, r.day_count) p where p.part = v_n) end);
+    v_days := v_days || jsonb_build_object('day', d, 'n', case when v_ex then null else k end, 'state', v_state,
+      'from', case when c.shape = 'every_day' or v_ex then null else pf[k] end,
+      'to', case when c.shape = 'every_day' or v_ex then null else pt[k] end);
     d := d + 1;
   end loop;
 
-  -- Who it's with. A buddy: the name, and "finished today" only when it's true. A family: only those who finished today.
-  select coalesce(jsonb_agg(jsonb_build_object('id', o.user_id, 'name', coalesce(nullif(btrim(pr.first_name), ''), 'Your buddy'),
-             'finished_today', case when o.joined_on is not null and private.challenge_done_today(r.id, o.user_id, p_day) then true end,
-             'finished_on', case when o.joined_on is not null then private.challenge_finished_on(r, o.user_id) end)
-           order by pr.first_name), '[]'::jsonb)
+  -- Who it's with (Reviewer, 16:59 3 to 5).
+  --   A buddy: always the name. "Invited" until they say yes, and the same after a no, so a no never shows. After they
+  --     leave, or once the pair has ended, only the name, like a quiet day. "Finished today" only when it's true.
+  --   A family: only those reading with her who finished today (or finished it), never who hasn't, said no or left.
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+             'id', o.user_id, 'name', coalesce(nullif(btrim(pr.first_name), ''), 'Your buddy'),
+             'invited', case when o.joined_on is null then true end,
+             'finished_today', case when o.joined_on is not null and o.left_on is null and private.challenge_together(r, p_user, o.user_id)
+                                     and private.challenge_done_today(r.id, o.user_id, p_day) then true end,
+             'finished_on', case when o.joined_on is not null and o.left_on is null and private.challenge_together(r, p_user, o.user_id)
+                                  then private.challenge_finished_on(r, o.user_id) end)) order by pr.first_name), '[]'::jsonb)
     into v_people
     from public.quran_reading_people o join public.profiles pr on pr.id = o.user_id
-   where o.reading_id = r.id and o.user_id <> p_user and o.left_on is null
+   where o.reading_id = r.id and o.user_id <> p_user
      and (r.with_who = 'buddy'
-          or (o.joined_on is not null and (private.challenge_done_today(r.id, o.user_id, p_day)
-                                            or private.challenge_finished_on(r, o.user_id) is not null)));
-  -- A family never learns who hasn't: drop the empty field so nothing stands in its place.
-  v_people := (select coalesce(jsonb_agg(jsonb_strip_nulls(x)), '[]'::jsonb) from jsonb_array_elements(v_people) x);
+          or (o.joined_on is not null and o.left_on is null and private.challenge_together(r, p_user, o.user_id)
+              and (private.challenge_done_today(r.id, o.user_id, p_day) or private.challenge_finished_on(r, o.user_id) is not null)));
+  v_salaam := me.joined_on is not null and me.left_on is null and exists (
+    select 1 from public.quran_reading_people o where o.reading_id = r.id and o.user_id <> p_user
+       and o.joined_on is not null and o.left_on is null and private.challenge_together(r, p_user, o.user_id));
 
   return jsonb_build_object(
     'id', r.id, 'slug', c.slug, 'name', c.name, 'shape', c.shape, 'with', r.with_who,
     'family', (select f.name from public.buddy_families f where f.id = r.with_family),
     'from', r.from_ayah, 'to', r.to_ayah, 'days', r.day_count, 'starts_on', v_start, 'ends_on', v_end,
     'day_no', v_no, 'upto', v_upto, 'finished_on', v_finished,
-    'today', v_today, 'timeline', v_days, 'people', v_people);
+    'today', v_today, 'timeline', v_days, 'people', v_people, 'can_salaam', v_salaam);
 end $$;
 
 -- 6. What the app reads ---------------------------------------------------------------------------------------------
+-- An invitation is open while she is still the starter's buddy, or still in the family it was for.
+create function private.challenge_invite_open(r public.quran_readings, p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select case r.with_who
+    when 'buddy' then r.started_by is not null and private.current_buddy(r.space_id, p_user) = r.started_by
+    when 'family' then r.with_family is not null and private.current_family(p_user, r.space_id) = r.with_family
+    else false end
+$$;
+
 create function public.my_quran_challenges(p_space uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -254,7 +302,8 @@ begin
              from public.quran_reading_people p join public.quran_readings r on r.id = p.reading_id
              join public.quran_challenges c on c.id = r.challenge_id
              left join public.profiles pr on pr.id = p.invited_by
-            where p.space_id = p_space and p.user_id = u and p.joined_on is null and p.left_on is null and r.ended_at is null), '[]'::jsonb),
+            where p.space_id = p_space and p.user_id = u and p.joined_on is null and p.left_on is null and r.ended_at is null
+              and private.challenge_invite_open(r, u)), '[]'::jsonb),
     'buddy', (select coalesce(nullif(btrim(pr.first_name), ''), 'Your buddy') from public.profiles pr where pr.id = private.current_buddy(p_space, u)),
     'family', (select f.name from public.buddy_families f where f.id = private.current_family(u, p_space)));
 end $$;
@@ -313,7 +362,7 @@ begin
     v_from := c.from_ayah; v_to := c.to_ayah;
   end if;
 
-  insert into public.quran_readings (space_id, owner_id, kind, from_ayah, to_ayah, starts_on, challenge_id, day_count, with_who, with_family)
+  insert into public.quran_readings (space_id, started_by, kind, from_ayah, to_ayah, starts_on, challenge_id, day_count, with_who, with_family)
   values (p_space, u, 'challenge', v_from, v_to, v_start, c.id, c.days, p_with, v_family)
   returning id into v_id;
   insert into public.quran_reading_people (reading_id, space_id, user_id, invited_by, joined_on)
@@ -347,7 +396,8 @@ begin
   if not private.can_use_quran(p_space) then raise exception 'quran_not_available' using errcode = '42501'; end if;
   perform 1 from public.memberships where space_id = p_space and user_id = u for no key update;
   perform 1 from public.quran_reading_people p join public.quran_readings r on r.id = p.reading_id
-   where p.reading_id = p_reading and p.user_id = u and p.space_id = p_space and p.joined_on is null and p.left_on is null and r.ended_at is null;
+   where p.reading_id = p_reading and p.user_id = u and p.space_id = p_space and p.joined_on is null and p.left_on is null and r.ended_at is null
+     and private.challenge_invite_open(r, u);
   if not found then raise exception 'not_invited' using errcode = '42501'; end if;
   v_day := private.member_date(p_space, u);
   if p_yes and private.challenge_running(p_space, u) is not null then raise exception 'challenge_running' using errcode = 'P0001'; end if;
@@ -449,8 +499,10 @@ begin
   select * into c from public.quran_challenges where id = r.challenge_id;
   v_day := private.member_date(p_space, u);
   select first_name into v_name from public.profiles where id = u;
+  -- Only to those reading it with her (they said yes and haven't left), while still her buddy or family (16:59 4, 5).
   for o in select p.user_id from public.quran_reading_people p
-            where p.reading_id = r.id and p.user_id <> u and p.left_on is null loop
+            where p.reading_id = r.id and p.user_id <> u and p.joined_on is not null and p.left_on is null
+              and private.challenge_together(r, u, p.user_id) loop
     if not exists (select 1 from public.notifications n where n.space_id = p_space and n.user_id = o.user_id
                     and n.dedupe_key = format('quran-salaam:%s:%s:%s', r.id, u, v_day)) then
       perform private.queue_notification(p_space, o.user_id, 'system',
@@ -460,13 +512,15 @@ begin
       v_sent := v_sent + 1;
     end if;
   end loop;
+  if not found then raise exception 'nobody_reading' using errcode = 'P0001'; end if;
   return case when v_sent > 0 then 'sent' else 'already' end;
 end $$;
 
 revoke execute on function private.challenge_parts(integer, integer, integer), private.challenge_day_no(date, uuid, date),
   private.challenge_upto(public.quran_readings, uuid), private.challenge_finished_on(public.quran_readings, uuid),
   private.challenge_done_today(uuid, uuid, date), private.challenge_view(public.quran_readings, uuid, date),
-  private.challenge_running(uuid, uuid) from public, anon, authenticated;
+  private.challenge_running(uuid, uuid), private.challenge_together(public.quran_readings, uuid, uuid),
+  private.challenge_invite_open(public.quran_readings, uuid) from public, anon, authenticated;
 revoke execute on function public.my_quran_challenges(uuid), public.start_quran_challenge(uuid, uuid, text),
   public.answer_quran_challenge(uuid, uuid, boolean), public.leave_quran_challenge(uuid, uuid),
   public.mark_quran_challenge(uuid, uuid, integer), public.say_quran_salaam(uuid, uuid) from public, anon;

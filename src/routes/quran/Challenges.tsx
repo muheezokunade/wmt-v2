@@ -70,6 +70,7 @@ const ERRORS: Record<string, string> = {
   challenge_running: 'Finish the challenge you’re reading first, or leave it.',
   no_buddy: 'You don’t have a buddy right now.',
   no_family: 'You’re not in a family right now.',
+  nobody_reading: 'Nobody is reading it with you right now.',
 };
 const sayError = (e: unknown) => {
   const m = e instanceof Error ? e.message : '';
@@ -261,13 +262,14 @@ export function Running({ challenge: ch }: { challenge: MyChallenge }) {
             <Face name={ch.people[0].name} tone={0} />
             <div className={c.personWords}>
               <p className={c.personName}>{ch.people[0].name}</p>
+              {ch.people[0].invited && <p className={s.meta}>Invited</p>}
               {ch.people[0].finished_today && <p className={c.finished}><Tick size={14} /> Finished today</p>}
             </div>
-            <button type="button" className={`${s.soft} ${c.salaam}`} onClick={() => void hello()}><Icon name="salaam" /> Say salaam</button>
+            {ch.can_salaam && <button type="button" className={`${s.soft} ${c.salaam}`} onClick={() => void hello()}><Icon name="salaam" /> Say salaam</button>}
           </div>
         </section>
       )}
-      {ch.with === 'family' && (
+      {ch.with === 'family' && (ch.can_salaam || ch.people.some((p) => p.finished_today)) && (
         <section className={c.people} aria-labelledby="fam-h">
           <p className={c.kicker} id="fam-h">Finished today</p>
           {ch.people.filter((p) => p.finished_today).map((p, i) => (
@@ -276,7 +278,7 @@ export function Running({ challenge: ch }: { challenge: MyChallenge }) {
               <div className={c.personWords}><p className={c.personName}>{p.name}</p><p className={c.finished}><Tick size={14} /> Finished today</p></div>
             </div>
           ))}
-          <button type="button" className={`${s.soft} ${c.salaamWide}`} onClick={() => void hello()}><Icon name="salaam" /> Say salaam to {others}</button>
+          {ch.can_salaam && <button type="button" className={`${s.soft} ${c.salaamWide}`} onClick={() => void hello()}><Icon name="salaam" /> Say salaam to {others}</button>}
         </section>
       )}
       {salaam && <p className={c.status} role="status">{salaam}</p>}
@@ -315,7 +317,15 @@ export function Running({ challenge: ch }: { challenge: MyChallenge }) {
 }
 
 export function Finished({ challenge: ch }: { challenge: MyChallenge }) {
+  const { id: space } = useSpace();
   const together = ch.people.filter((p) => p.finished_on);
+  const [salaam, setSalaam] = useState('');
+  const [error, setError] = useState('');
+  async function hello() {
+    setError('');
+    try { setSalaam(await saySalaam(space, ch.id) === 'sent' ? 'Salaam sent.' : 'Your salaam was sent today.'); }
+    catch (e) { setError(sayError(e)); }
+  }
   return <>
     <SubHeader title={ch.name} subline={withWords(ch)} backTo="/grow/quran" />
     <main className={s.page}>
@@ -326,10 +336,13 @@ export function Finished({ challenge: ch }: { challenge: MyChallenge }) {
             <div className={c.person} key={p.id}>
               <Face name={p.name} tone={i} />
               <div className={c.personWords}><p className={c.personName}>{p.name} finished too</p><p className={s.meta}>On {weekday(p.finished_on!)}</p></div>
+              {ch.can_salaam && i === 0 && <button type="button" className={`${s.soft} ${c.salaam}`} onClick={() => void hello()}><Icon name="salaam" /> Say salaam</button>}
             </div>
           ))}
         </section>
       )}
+      {salaam && <p className={c.status} role="status">{salaam}</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
       <p className={s.label}>What next</p>
       <div className={s.wide}><ButtonLink to="/grow/quran/challenges">Choose another challenge</ButtonLink></div>
       <div className={s.wide}><ButtonLink variant="secondary" to="/grow/quran">Back to the Qur&apos;an</ButtonLink></div>

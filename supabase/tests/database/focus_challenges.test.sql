@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(44);
+select plan(60);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('focus-challenges:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -21,26 +21,38 @@ create function pg_temp.challenge(p_slug text) returns uuid language sql as $$ s
 create function pg_temp.mine() returns jsonb language sql as $$ select public.my_quran_challenges(pg_temp.u('a0')) -> 'mine' -> 0 $$;
 -- As the test runner: the others in a challenge can't select its row, only the functions can.
 create function pg_temp.reading(p_owner text) returns uuid language sql security definer as $$
-  select id from public.quran_readings where owner_id = pg_temp.u(p_owner) and kind = 'challenge' order by created_at desc limit 1 $$;
+  select r.id from public.quran_readings r where r.started_by = pg_temp.u(p_owner) and r.kind = 'challenge'
+   order by exists (select 1 from public.quran_reading_people p where p.reading_id = r.id and p.user_id = r.started_by and p.left_on is null) desc,
+            r.created_at desc limit 1 $$;
+create function pg_temp.span(p_reading uuid) returns text language sql security definer as $$
+  select (select page from ayah_n where n = r.from_ayah) || '-' || (select page from ayah_n where n = r.to_ayah) || '|' || (r.from_ayah = (select min(n) from ayah_n where page = 100))
+    from public.quran_readings r where r.id = p_reading $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 -- e1 Amina, e2 Bilal and e3 Yusuf (buddies), e4 Khadija, e7 Aisha and e8 Umar: the Falah family. e5 and e6 are in
 -- no family, and e6 has no buddy.
 insert into auth.users (id, email)
-select pg_temp.u('e' || i), 'fc-' || i || '@example.test' from generate_series(1, 8) i;
+select pg_temp.u('e' || i), 'fc-' || i || '@example.test' from generate_series(1, 10) i;
 update public.profiles set first_name = x.name
-  from (values ('e1', 'Amina'), ('e2', 'Bilal'), ('e3', 'Yusuf'), ('e4', 'Khadija'), ('e5', 'Hamza'), ('e6', 'Zainab'), ('e7', 'Aisha'), ('e8', 'Umar')) x(k, name)
+  from (values ('e1', 'Amina'), ('e2', 'Bilal'), ('e3', 'Yusuf'), ('e4', 'Khadija'), ('e5', 'Hamza'), ('e6', 'Zainab'), ('e7', 'Aisha'), ('e8', 'Umar'),
+               ('e9', 'Maryam'), ('e10', 'Idris')) x(k, name)
  where id = pg_temp.u(x.k);
 insert into public.spaces (id, slug, name) values (pg_temp.u('a0'), 'focus-challenges-test', 'Focus challenges test');
 insert into public.space_settings (space_id, default_time_zone, use_member_time_zone) values (pg_temp.u('a0'), 'UTC', false)
   on conflict (space_id) do update set default_time_zone = 'UTC', use_member_time_zone = false;
 insert into public.memberships (space_id, user_id, created_at)
-select pg_temp.u('a0'), pg_temp.u('e' || i), '2027-01-01' from generate_series(1, 8) i;
+select pg_temp.u('a0'), pg_temp.u('e' || i), '2027-01-01' from generate_series(1, 10) i;
 insert into public.buddy_families (id, space_id, name) values (pg_temp.u('f1'), pg_temp.u('a0'), 'Falah');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
 select pg_temp.u('a0'), pg_temp.u('f1'), pg_temp.u(k), '2027-01-01' from unnest(array['e1', 'e2', 'e3', 'e4', 'e7', 'e8']) k;
 insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
 select pg_temp.u('a0'), pg_temp.u('f1'), least(pg_temp.u('e2'), pg_temp.u('e3')), greatest(pg_temp.u('e2'), pg_temp.u('e3')), 'buddy', '2027-01-01';
+-- e9 Maryam and e10 Idris: buddies in a family of their own.
+insert into public.buddy_families (id, space_id, name) values (pg_temp.u('f2'), pg_temp.u('a0'), 'Nur');
+insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+select pg_temp.u('a0'), pg_temp.u('f2'), pg_temp.u(k), '2027-01-01' from unnest(array['e9', 'e10']) k;
+insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
+select pg_temp.u('a0'), pg_temp.u('f2'), least(pg_temp.u('e9'), pg_temp.u('e10')), greatest(pg_temp.u('e9'), pg_temp.u('e10')), 'buddy', '2027-01-01';
 insert into public.quran_profiles (space_id, user_id, reader_page) values (pg_temp.u('a0'), pg_temp.u('e5'), 100);
 
 -- The days by the Mushaf's pages ------------------------------------------------------------------------------------
@@ -90,11 +102,10 @@ select throws_ok($$ select public.mark_quran_challenge(pg_temp.u('a0'), pg_temp.
 select pg_temp.act_as('e5');
 select throws_ok($$ select public.mark_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e1'), pg_temp.n(2, 80)) $$, '42501', 'not_your_reading',
   'FC-21: someone else can''t mark it');
-select is((select count(*)::int from public.quran_readings where owner_id = pg_temp.u('e1')) + (select count(*)::int from public.quran_reading_people where user_id = pg_temp.u('e1')),
+select is((select count(*)::int from public.quran_readings where started_by = pg_temp.u('e1')) + (select count(*)::int from public.quran_reading_people where user_id = pg_temp.u('e1')),
   0, 'FC-22: or see it');
 select lives_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('a-page-a-day'), 'alone') $$, 'FC-23: Hamza starts A page a day');
-select is((select (select page from ayah_n where n = r.from_ayah) || '-' || (select page from ayah_n where n = r.to_ayah) || '|' || (r.from_ayah = (select min(n) from ayah_n where page = 100))
-             from public.quran_readings r where r.id = pg_temp.reading('e5')), '100-129|true', 'FC-24: from the page he is at in the reader, one page a day for 30 days');
+select is(pg_temp.span(pg_temp.reading('e5')), '100-129|true', 'FC-24: from the page he is at in the reader, one page a day for 30 days');
 select pg_temp.act_as('e6');
 select throws_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('juz-amma'), 'buddy') $$, 'P0001', 'no_buddy', 'FC-25: no buddy, no buddy challenge');
 select throws_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('juz-amma'), 'family') $$, 'P0001', 'no_family', 'FC-26: no family, no family challenge');
@@ -115,6 +126,9 @@ select lives_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.
 reset role;
 select is((select title || '|' || topic || '|' || url from public.notifications where user_id = pg_temp.u('e3') and dedupe_key = 'quran-challenge:' || pg_temp.reading('e2')),
   'Bilal invited you to a Qur''an challenge|buddy|/grow/quran/challenges/' || pg_temp.reading('e2'), 'FC-29: Yusuf is invited, under "Your buddy and family"');
+select pg_temp.act_as('e2');
+select is((select string_agg(k, ',' order by k) || '|' || (pg_temp.mine() ->> 'can_salaam') from jsonb_object_keys(pg_temp.mine() -> 'people' -> 0) k), 'id,invited,name|false',
+  'FC-29b: until Yusuf says yes, Bilal sees "Invited", and no Say salaam (nobody is reading with him yet)');
 select pg_temp.act_as('e3');
 select is((select (x ->> 'from_name') || '|' || (x ->> 'starts_on') from jsonb_array_elements(public.my_quran_challenges(pg_temp.u('a0')) -> 'invitations') x),
   'Bilal|2027-01-11', 'FC-30: he sees it, starting on the coming Monday');
@@ -154,6 +168,17 @@ select public.answer_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e4'), tru
 select pg_temp.act_as('e2');
 select throws_ok($$ select public.answer_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e4'), true) $$, 'P0001', 'challenge_running',
   'FC-41: Bilal is still reading Al-Baqarah, so he finishes that first');
+select pg_temp.act_as('e4');
+select is(public.say_quran_salaam(pg_temp.u('a0'), pg_temp.reading('e4')), 'sent', 'FC-41b: Khadija says salaam to Falah');
+reset role;
+select is((select string_agg(pr.first_name, ',' order by pr.first_name) from public.notifications n join public.profiles pr on pr.id = n.user_id
+            where n.dedupe_key like 'quran-salaam:' || pg_temp.reading('e4') || '%'), 'Aisha,Umar',
+  'FC-41c: it goes only to those reading it with her, not to those who haven''t said yes or said no');
+-- Bilal leaves the family: his open invitation to Falah's challenge closes.
+update public.buddy_family_members set left_on = '2027-01-12' where user_id = pg_temp.u('e2') and family_id = pg_temp.u('f1');
+select pg_temp.act_as('e2');
+select is(jsonb_array_length(public.my_quran_challenges(pg_temp.u('a0')) -> 'invitations'), 0, 'FC-41d: once Bilal has left Falah, its invitation is gone');
+select throws_ok($$ select public.answer_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e4'), true) $$, '42501', 'not_invited', 'FC-41e: and can''t be said yes to');
 select pg_temp.at('2027-01-18T20:00:00Z');
 select pg_temp.act_as('e7');
 select public.mark_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e4'), (pg_temp.mine() -> 'today' ->> 'to')::int) is not null;
@@ -172,6 +197,55 @@ do $$ begin
 end $$;
 select is(pg_temp.mine() ->> 'finished_on', '2027-01-24', 'FC-43: Al-Mulk every night is finished on the seventh night read');
 select lives_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('juz-amma'), 'alone') $$, 'FC-44: then she can choose another');
+
+-- A "no" never shows; a pair that ends stops "finished today" and salaam ----------------------------------------------
+select pg_temp.act_as('e9');
+select lives_ok($$ select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('al-baqarah'), 'buddy') $$, 'FC-45: Maryam starts Al-Baqarah with Idris');
+select pg_temp.act_as('e10');
+select public.answer_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e9'), false) is not null;
+select pg_temp.act_as('e9');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(pg_temp.mine() -> 'people' -> 0) k), 'id,invited,name',
+  'FC-46: after Idris says no, Maryam still sees "Invited": the same as before, so a no never shows');
+select throws_ok($$ select public.say_quran_salaam(pg_temp.u('a0'), pg_temp.reading('e9')) $$, 'P0001', 'nobody_reading', 'FC-47: and there''s nobody to send a salaam to');
+select public.leave_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e9')) is not null;
+select public.start_quran_challenge(pg_temp.u('a0'), pg_temp.challenge('al-baqarah'), 'buddy') is not null;
+select pg_temp.act_as('e10');
+select public.answer_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e9'), true) is not null;
+select pg_temp.at('2027-01-25T20:00:00Z');
+select public.mark_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e9'), (pg_temp.mine() -> 'today' ->> 'to')::int) is not null;
+select pg_temp.act_as('e9');
+select is((select (pg_temp.mine() -> 'people' -> 0 ->> 'finished_today') || '|' || (pg_temp.mine() ->> 'can_salaam')), 'true|true', 'FC-48: Idris said yes and finished today');
+select public.leave_quran_challenge(pg_temp.u('a0'), pg_temp.reading('e9')) is not null;
+select pg_temp.act_as('e10');
+select is((select string_agg(k, ',' order by k) from jsonb_object_keys(pg_temp.mine() -> 'people' -> 0) k), 'id,name',
+  'FC-49: after Maryam leaves, Idris sees her row like a quiet day: no "left", no gap');
+reset role;
+-- (Maryam back in it, to look at the pair ending alone: the reading Idris said yes to.)
+update public.quran_reading_people set left_on = null where user_id = pg_temp.u('e9')
+   and reading_id = (select p.reading_id from public.quran_reading_people p join public.quran_readings r on r.id = p.reading_id
+                      where p.user_id = pg_temp.u('e10') and p.joined_on is not null and r.started_by = pg_temp.u('e9'));
+update public.buddy_pairs set ended_on = '2027-01-25' where family_id = pg_temp.u('f2');
+select pg_temp.act_as('e9');
+select is((select string_agg(k, ',' order by k) || '|' || (pg_temp.mine() ->> 'can_salaam') from jsonb_object_keys(pg_temp.mine() -> 'people' -> 0) k), 'id,name|false',
+  'FC-50: once the pair has ended, Maryam no longer sees Idris''s "finished today", and can''t send a salaam');
+select throws_ok($$ select public.say_quran_salaam(pg_temp.u('a0'), pg_temp.reading('e9')) $$, 'P0001', 'nobody_reading', 'FC-51: the function refuses it too');
+
+-- The one who started it leaves the group: it carries on for the others --------------------------------------------------
+reset role;
+create temp table before_leave as
+select (select count(*) from public.quran_reading_marks where reading_id = pg_temp.reading('e2') and user_id = pg_temp.u('e3')) as marks,
+       pg_temp.reading('e2') as id;
+grant select on before_leave to authenticated;
+delete from public.memberships where space_id = pg_temp.u('a0') and user_id = pg_temp.u('e2');
+select ok(exists (select 1 from public.quran_readings where id = (select id from before_leave)), 'FC-52: Bilal left the group, and the reading is still there');
+select is((select count(*) from public.quran_reading_marks where reading_id = (select id from before_leave) and user_id = pg_temp.u('e3')), (select marks from before_leave),
+  'FC-53: with Yusuf''s marks');
+select pg_temp.act_as('e3');
+select is((select x ->> 'id' from jsonb_array_elements(public.my_quran_challenges(pg_temp.u('a0')) -> 'mine') x where x ->> 'id' = (select id::text from before_leave)),
+  (select id::text from before_leave), 'FC-54: and his days, on his Qur''an page');
+reset role;
+select ok(not has_table_privilege('anon', 'public.quran_reading_people', 'select') and not has_table_privilege('anon', 'public.quran_challenges', 'select')
+          and not has_table_privilege('authenticated', 'public.quran_reading_people', 'insert'), 'FC-55: nothing for anon, and no writing from the app, on the two new tables');
 
 select * from finish();
 rollback;

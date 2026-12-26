@@ -46,7 +46,7 @@ function mine(over: Partial<MyChallenge> = {}): MyChallenge {
     from: n(2, 1), to: n(2, 286), days: 7, starts_on: '2027-01-11', ends_on: '2027-01-17', day_no: 4, upto: n(2, 157), finished_on: null,
     today: { part: 4, from: n(2, 146), to: n(2, 186), pages: 6, upto: n(2, 157) },
     timeline: [day('2027-01-11', 1, 'done'), day('2027-01-12', 2, 'done'), day('2027-01-13', 3, 'done'), day('2027-01-14', 4, 'today'), day('2027-01-15', 5, 'later')],
-    people: [{ id: 'bilal', name: 'Bilal' }],
+    people: [{ id: 'bilal', name: 'Bilal' }], can_salaam: true,
     ...over,
   };
 }
@@ -111,6 +111,14 @@ describe('FOCUS-CHALLENGES: the screens', () => {
     expect(await screen.findByText('Finished today')).toBeTruthy();
   });
 
+  it('a buddy who hasn\'t said yes shows "Invited" (the same after a no), with no Say salaam while nobody reads with her', async () => {
+    server.data = sample({ mine: [mine({ people: [{ id: 'bilal', name: 'Bilal', invited: true }], can_salaam: false })] });
+    renderApp('/grow/quran/challenges/baqarah');
+    const withYou = await screen.findByRole('region', { name: 'With you' });
+    expect(within(withYou).getByText('Invited')).toBeTruthy();
+    expect(within(withYou).queryByRole('button', { name: /Say salaam/ })).toBeNull();
+  });
+
   it('a family shows who has finished, and never a count of who hasn\'t; Say salaam sends once', async () => {
     const user = userEvent.setup();
     server.data = sample({ mine: [mine({ with: 'family', family: 'Falah', people: [{ id: 'aisha', name: 'Aisha', finished_today: true }] })] });
@@ -154,6 +162,7 @@ describe('FOCUS-CHALLENGES: the screens', () => {
     renderApp('/grow/quran/challenges/baqarah');
     expect(await screen.findByRole('img', { name: 'Al-Baqarah, finished. Monday 11 to Sunday 17 January' })).toBeTruthy();
     expect(screen.getByText('Bilal finished too')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Say salaam' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Choose another challenge' })).toBeTruthy();
     expect(screen.getByText('Your khatm place is where you left it.')).toBeTruthy();
   });
