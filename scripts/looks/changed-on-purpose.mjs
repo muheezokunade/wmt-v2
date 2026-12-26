@@ -347,7 +347,11 @@ AGREED.push(
     // match main again once #897 is in, so they aren't listed here.
     pr: 908,
     admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs: the sheet's Solo switch, "Keep them as buddies", Membership fee
-    states: ['cancelling: still in the trial'], // states/run.mjs: "You're in your 10 days" for "your free trial" (FEE-WORDS)
+    states: ['cancelling: still in the trial', // states/run.mjs: "You're in your 10 days" for "your free trial" (FEE-WORDS)
+      // After Cancel, the page reads the membership again and the harness answers every read empty. On main that empty answer
+      // shows "NO FEE · WMT is free."; with NO-FEE the read also asks my_fee_status, the harness refuses it, and the page keeps
+      // what Cancel set: "MEMBERSHIP · CANCELLED, Your access runs to …". Run with states/run.mjs on both (Claude 5, #830 26 Dec).
+      'cancelling: cancelled'],
     pages: [
       'member-settings', // "Your family and your buddy see your daily %" (SOLO)
       'member-membership', // the days as the big words before paying, and "your 10 days" (FEE-WORDS)
