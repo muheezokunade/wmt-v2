@@ -7,7 +7,7 @@
 --     Their fee date moves back by the days they won't use, never before the day after the pause ends, and the leave
 --     days the pause gave back after that are booked again where the month still has room.
 -- The member is told; nobody else is. Audit-logged. A partial pause (some actions) ends the same way, with no fee.
--- (Number to be confirmed by the Reviewer: 004000 is the next free one he gave on 26 Dec at 23:21.)
+-- (Number to be confirmed by the Reviewer: 005000, the next free one he gave on 27 Dec at 00:11.)
 
 -- The busy tables this update changes, taken together first (docs/engineering/busy-tables.md).
 do $$
