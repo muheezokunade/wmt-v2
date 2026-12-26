@@ -3,7 +3,7 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom';
 import { signedInHere } from '../lib/auth/storage';
 import { reportError } from '../lib/monitoring';
 import { NotFound } from './NotFound';
-import { isChunkError } from '../lib/newVersion';
+import { isBrokenCopy, isChunkError } from '../lib/newVersion';
 import { askServer, openAfresh, type Answer } from '../lib/reload';
 import { PublicPage } from './public/PublicPage';
 import site from './website/Website.module.css';
@@ -19,6 +19,8 @@ export function RouteError() {
   const error = useRouteError();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   const chunk = isChunkError(error);
+  // SAFARI-IMPORT: the stored copy of a file is broken; Try again opens the app from WMT itself, not from that copy.
+  const broken = isBrokenCopy(error);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [opening, setOpening] = useState(false);
   const [noLine, setNoLine] = useState(false);
@@ -40,7 +42,7 @@ export function RouteError() {
   async function open(path?: string) {
     setOpening(true);
     setNoLine(false);
-    if (await openAfresh(path)) return;
+    if (await (broken ? openAfresh(path, undefined, true) : openAfresh(path))) return;
     setOpening(false);
     setNoLine(true);
   }
