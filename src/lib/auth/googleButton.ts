@@ -33,7 +33,9 @@ type WithGoogle = { google?: { accounts?: { id?: GoogleId } } };
 type Env = { VITE_GOOGLE_BUTTON?: string; VITE_GOOGLE_CLIENT_ID?: string };
 
 /** The web client ID, when this build has the button switched on and a client ID that looks like Google's. */
-export function googleClientId(env: Env = import.meta.env): string | null {
+// ONE-RELEASE: the two variables by name. The whole import.meta.env would put every VITE_ value in the bundle, the
+// commit included, and rename the app's files on every commit.
+export function googleClientId(env: Env = { VITE_GOOGLE_BUTTON: import.meta.env.VITE_GOOGLE_BUTTON, VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID }): string | null {
   const id = env.VITE_GOOGLE_CLIENT_ID?.trim() ?? '';
   return env.VITE_GOOGLE_BUTTON === 'true' && /^[\w-]+\.apps\.googleusercontent\.com$/.test(id) ? id : null;
 }

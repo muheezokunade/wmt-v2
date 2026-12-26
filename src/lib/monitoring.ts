@@ -8,6 +8,7 @@
  * route stays small. Off when the build has no VITE_SENTRY_DSN (local development, tests).
  */
 
+import { appRelease } from './release';
 import { isChunkError, isChunkErrorMessage } from './newVersion';
 
 type SentryModule = typeof import('./monitoringSdk');
@@ -136,7 +137,7 @@ export function startMonitoring(): void {
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? 'development',
-      release: import.meta.env.VITE_RELEASE,
+      release: appRelease(),   // ONE-RELEASE: from index.html, not the bundle
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       tracesSampleRate: 0,
       sampleRate: appSampleRate(),
