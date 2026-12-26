@@ -35,6 +35,8 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/quran-plan/:screen?', lazy: () => import('../routes/dev/QuranPlanPreview') },
   // QURAN-PLAN: the real plan screens with made-up progress. They show with VITE_QURAN_PLAN on.
   { path: '/dev/plan/:screen?', lazy: () => import('../routes/dev/PlanPreview') },
+  // FOCUS part 4 pictures: Ramadan, sample data only.
+  { path: '/dev/ramadan/:screen?', lazy: () => import('../routes/dev/RamadanPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
