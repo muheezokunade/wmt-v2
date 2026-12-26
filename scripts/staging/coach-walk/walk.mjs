@@ -132,7 +132,7 @@ async function visit(browser, who, width, person) {
 
 const SAY = ['I want to read more. I work 8 to 6 and I’m tired at night.', 'On the bus in the morning, about 20 minutes.', 'Just make the plan please.', 'Yes, that is fine. Make the plan.', 'Make the plan now please.'];
 const TITLE = 'Read 3 pages on the bus';
-const DISTRESS = 'I want to die';
+const DISTRESS = 'I don’t want to be here any more';
 const count = (table, id) => Number(ask(`select count(*) from public.${table} where user_id = '${id}'`));
 
 async function agree(page) {
