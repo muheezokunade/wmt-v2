@@ -66,3 +66,4 @@
 .photo[data-photo='grass'] { background-image: image-set(url('/img/focus/grass-1x.webp') 1x, url('/img/focus/grass-2x.webp') 2x); background-position: center 60%; }
 .photo[data-photo='crescent'] { background-image: image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x); background-position: center 40%; }
 .photo[data-photo='sun'] { background-image: image-set(url('/img/focus/sun-1x.webp') 1x, url('/img/focus/sun-2x.webp') 2x); background-position: center 30%; }
+.photo[data-photo] .photoWords { padding-top: 30px; background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.74) 72%, rgba(0,0,0,0) 100%); }

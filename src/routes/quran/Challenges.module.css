@@ -71,6 +71,9 @@
 /* The licensed photos (public/img/focus/CREDITS.md), as on Focus night's cards. */
 .photoChoice[data-photo] { background-size: cover; background-repeat: no-repeat; }
 .photoChoice[data-photo='grass'] { background-image: image-set(url('/img/focus/grass-1x.webp') 1x, url('/img/focus/grass-2x.webp') 2x); background-position: center 60%; }
-.photoChoice[data-photo='moon'] { background-image: image-set(url('/img/focus/moon-1x.webp') 1x, url('/img/focus/moon-2x.webp') 2x); background-position: center 35%; }
-.photoChoice[data-photo='crescent'] { background-image: image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x); background-position: center 40%; }
-.photoChoice[data-photo='sun'] { background-image: image-set(url('/img/focus/sun-1x.webp') 1x, url('/img/focus/sun-2x.webp') 2x); background-position: center 30%; }
+.photoChoice[data-photo='moon'] { background-image: image-set(url('/img/focus/moon-1x.webp') 1x, url('/img/focus/moon-2x.webp') 2x); background-position: center 64%; }
+.photoChoice[data-photo='crescent'] { background-image: image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x); background-position: center; }
+.photoChoice[data-photo='sun'] { background-image: image-set(url('/img/focus/sun-1x.webp') 1x, url('/img/focus/sun-2x.webp') 2x); background-position: center 56%; }
+/* On a photo the words sit on a deeper shade, so even the palest grass under them stays at 4.5 to 1 or more against
+   white (measured on the lightest pixel under each line; Reviewer, 18:42). It fades out only above the words. */
+.photoChoice[data-photo] .photoChoiceWords { padding-top: 30px; background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.74) 72%, rgba(0,0,0,0) 100%); }
