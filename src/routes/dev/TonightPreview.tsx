@@ -18,6 +18,7 @@ import { FOCUS_PREVIEW_AYAT } from './focusNightAyat';
  *   /dev/tonight/ayah       As-Sajdah, ayah 13, one ayah at a time
  *   /dev/tonight/finished   As-Sajdah finished: "Next"
  *   /dev/tonight/all-done   The whole list read, and the action ticked
+ *   /dev/tonight/late       The whole list read at 11:20pm, after today closed: read, but not ticked (c538 2)
  *   /dev/tonight/kahf       Friday: Al-Kahf, 45 of 110 read
  *   /dev/tonight/setup      The first time: what it is, and which action each ticks
  *   /dev/tonight/home       The way in, on the Qur'an home (?friday for Friday's card too)
@@ -30,19 +31,21 @@ const reading = (id: string, kind: 'night' | 'kahf', from: [number, number], to:
 
 function sample(screen: string | undefined): FocusNight {
   const friday = screen === 'kahf' || new URLSearchParams(window.location.search).has('friday');
-  const allDone = screen === 'all-done';
+  const late = screen === 'late';
+  const allDone = screen === 'all-done' || late;
   const sajdahDone = screen === 'finished' || allDone;
   return {
     day: friday ? '2027-01-08' : '2027-01-07', friday,
     night: screen === 'setup' ? [] : [
       reading('mulk', 'night', [67, 1], [67, 30], 3, n(67, 30), '2027-01-07T20:42:00Z'),
       reading('sajdah', 'night', [32, 1], [32, 30], 3, sajdahDone ? n(32, 30) : n(32, 12), sajdahDone ? '2027-01-07T20:58:00Z' : null),
-      reading('baqarah', 'night', [2, 285], [2, 286], 1, allDone ? n(2, 286) : null, allDone ? '2027-01-07T21:04:00Z' : null),
+      reading('baqarah', 'night', [2, 285], [2, 286], 1, allDone ? n(2, 286) : null, allDone ? (late ? '2027-01-07T22:20:00Z' : '2027-01-07T21:04:00Z') : null),
     ],
     kahf: screen === 'setup' ? null : reading('kahf', 'kahf', [18, 1], [18, 110], 12, n(18, 45), null),
     night_action: screen === 'setup' ? null : 'series-night', kahf_action: screen === 'setup' ? null : 'series-kahf',
     night_action_title: 'Night recitation', kahf_action_title: 'Al-Kahf on Friday',
-    night_ticked: allDone, kahf_ticked: false,
+    night_ticked: allDone && !late, kahf_ticked: false,
+    closes_at: '23:00', closed: late, overdue: false,
     actions: [{ series: 'series-kahf', title: 'Al-Kahf on Friday' }, { series: 'series-night', title: 'Night recitation' }, { series: 'series-read', title: "Read 2 pages of Qur'an" }],
   };
 }
@@ -69,7 +72,7 @@ export function Component() {
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
           {screen === 'ayah' && sajdah ? <OneAyah data={data} reading={sajdah} />
-            : (screen === 'finished' || screen === 'all-done') && sajdah ? <OneAyah data={data} reading={screen === 'all-done' ? data.night[2]! : sajdah} />
+            : (screen === 'finished' || screen === 'all-done' || screen === 'late') && sajdah ? <OneAyah data={data} reading={screen === 'finished' ? sajdah : data.night[2]!} />
               : screen === 'kahf' ? <Friday data={data} />
                 : screen === 'setup' ? <Settings data={data} first />
                   : screen === 'home' ? <div style={{ padding: 16, display: 'grid', gap: 14, maxWidth: 640, margin: '0 auto' }}><FocusNightOnHome space={SPACE.id} user={USER.id} /></div>

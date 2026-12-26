@@ -167,7 +167,7 @@ jobs:
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
           MOTION_ON: ${{ vars.MOTION_ON }}
           MEDALS_ON: ${{ vars.MEDALS_ON }}
-          FOCUS_NIGHT_ON: ${{ vars.FOCUS_NIGHT_ON }}
+          FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
           FOCUS_CHALLENGES_ON: ${{ vars.FOCUS_CHALLENGES_ON }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
@@ -190,9 +190,10 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$MEDALS_ON" != "true" ]; then medals=false; else medals=true; fi
           echo "VITE_MEDALS=${medals}" >> "$GITHUB_ENV"
           echo "Medals: ${medals}"
-          # FOCUS-NIGHT: tonight's recitation and Friday's Al-Kahf are on in previews and off in production until the
-          # repository variable FOCUS_NIGHT_ON is set to true (after Muheez's yes). Off, nothing calls its database functions.
-          if [ "$TARGET" = "production" ] && [ "$FOCUS_NIGHT_ON" != "true" ]; then focus_night=false; else focus_night=true; fi
+          # FOCUS-NIGHT: tonight's recitation and Friday's Al-Kahf are on, in previews and production. The repository
+          # variable FOCUS_NIGHT_OFF set to true turns them off in production, as LOOKS_OFF does (c538 4). Off, nothing
+          # calls its database functions.
+          if [ "$TARGET" = "production" ] && [ "$FOCUS_NIGHT_OFF" = "true" ]; then focus_night=false; else focus_night=true; fi
           echo "VITE_FOCUS_NIGHT=${focus_night}" >> "$GITHUB_ENV"
           echo "Focus night: ${focus_night}"
           # FOCUS-CHALLENGES: Qur'an challenges, the same way, with their own variable FOCUS_CHALLENGES_ON, so either can

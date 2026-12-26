@@ -10,7 +10,7 @@ const n = (surah: number, ayah: number) => mushafAyah(surah, ayah)!.ordinal;
 const r = (id: string, kind: 'night' | 'kahf', from: [number, number], to: [number, number], upto: number | null, read_at: string | null = null): FocusReading =>
   ({ id, kind, from: n(...from), to: n(...to), pages: 3, upto, read_at, marked_at: read_at });
 
-const server = vi.hoisted(() => ({ calls: [] as Array<{ name: string; args: Record<string, unknown> }>, night: null as unknown }));
+const server = vi.hoisted(() => ({ calls: [] as Array<{ name: string; args: Record<string, unknown> }>, night: null as unknown, notToday: false }));
 vi.mock('../../lib/focusNight', async (original) => ({ ...(await original<object>()), focusNightEnabled: true }));
 vi.mock('../../lib/quran', async (original) => {
   const real = await original<typeof import('../../lib/quran')>();
@@ -20,6 +20,7 @@ vi.mock('../../lib/quran', async (original) => {
       server.calls.push({ name, args });
       const night = server.night as FocusNight;
       if (name === 'mark_focus_reading') {
+        if (server.notToday) throw new Error('not_today');
         const all = [...night.night, ...(night.kahf ? [night.kahf] : [])];
         const hit = all.find((x) => x.id === args.p_reading)!;
         hit.upto = Number(args.p_upto);
@@ -38,7 +39,7 @@ vi.mock('../../lib/quranReader', async (original) => ({ ...(await original<objec
     if (!path.startsWith('/v1/mushaf/')) return [];
     const page = Number(/\/(\d+)/.exec(path.slice(10))![1]);
     // A made-up stand-in for the source's page: every ayah of the readings, with no words of the Qur'an in it.
-    const verses = [...Array(30)].flatMap((_, i) => [`67:${i + 1}`, `32:${i + 1}`]).concat(['2:285', '2:286']).map((key) => ({ key, text: 'نص', translation: `Translation of ${key}`, audio: null }));
+    const verses = [...Array(30)].flatMap((_, i) => [`67:${i + 1}`, `32:${i + 1}`]).concat(['2:285', '2:286'], [...Array(110)].map((_, i) => `18:${i + 1}`)).map((key) => ({ key, text: 'نص', translation: `Translation of ${key}`, audio: null }));
     return { page, juz: 21, verses };
   } }));
 vi.mock('../../lib/quranAyah', async (original) => ({ ...(await original<object>()), useQuranLanguage: () => ({ data: 'en' }) }));
@@ -50,9 +51,10 @@ function sample(): FocusNight {
     kahf: r('kahf', 'kahf', [18, 1], [18, 110], null),
     night_action: 'series-night', kahf_action: null, night_action_title: 'Night recitation', kahf_action_title: null,
     night_ticked: false, kahf_ticked: false, actions: [{ series: 'series-night', title: 'Night recitation' }],
+    closes_at: '23:00', closed: false, overdue: false,
   };
 }
-beforeEach(() => { server.calls.length = 0; server.night = sample(); });
+beforeEach(() => { server.calls.length = 0; server.night = sample(); server.notToday = false; });
 const marks = () => server.calls.filter((c) => c.name === 'mark_focus_reading').map((c) => c.args.p_upto);
 
 describe('FOCUS-NIGHT: the words', () => {
@@ -99,9 +101,25 @@ describe('FOCUS-NIGHT: Tonight', () => {
   it('never says "Ticked on Today" when the action wasn\'t ticked (after the lock, say)', async () => {
     const s = server.night as FocusNight;
     s.night.forEach((x) => { x.upto = x.to; x.read_at = '2027-01-07T22:30:00Z'; });
-    renderApp('/grow/quran/tonight/baqarah');
+    s.closed = true;
+    const { unmount } = renderApp('/grow/quran/tonight/baqarah');
     expect(await screen.findByRole('heading', { name: 'Tonight’s recitation, finished' })).toBeTruthy();
     expect(screen.queryByText(/Ticked on Today/)).toBeNull();
+    // c538 2: and says why, with the group's own hour; something overdue is said first.
+    expect(screen.getByText('Read, but not ticked: today closed at 11pm.')).toBeTruthy();
+    unmount();
+    s.overdue = true;
+    renderApp('/grow/quran/tonight/baqarah');
+    expect(await screen.findByText('Read, but not ticked: something from an earlier day is still waiting.')).toBeTruthy();
+  });
+
+  it('Al-Kahf opened on another day goes to the Friday page, not "Check your connection" (c538 5)', async () => {
+    const user = userEvent.setup();
+    server.notToday = true;
+    renderApp('/grow/quran/tonight/kahf');
+    await user.click(await screen.findByRole('button', { name: 'Next ayah' }));
+    expect(await screen.findByText('Al-Kahf is read on Fridays.')).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
   });
 
   it('Al-Kahf waits for Friday, with no button to read it', async () => {
@@ -114,6 +132,7 @@ describe('FOCUS-NIGHT: Tonight', () => {
     const user = userEvent.setup();
     server.night = { ...sample(), night: [], kahf: null, night_action: null };
     renderApp('/grow/quran/tonight');
+    expect(await screen.findByText("To tick today's action, finish before 11pm.")).toBeTruthy();
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Tick this action when the list is read' }), 'series-night');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(server.calls.find((c) => c.name === 'set_focus_night')?.args).toEqual({
