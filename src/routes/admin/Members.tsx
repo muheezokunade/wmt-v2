@@ -40,6 +40,7 @@ import { useAuth } from "../../lib/auth";
 import { DeactivateMember, ReactivateMember } from "./MemberActive";
 import { ROLE_WORD } from "../../lib/memberRole";
 import { MemberRole } from "./MemberRole";
+import { MemberFee } from "./MemberFee";
 import { MemberPosts } from "./MemberPosts";
 import { MemberWhatsapp } from "./MemberWhatsapp";
 import s from "./Admin.module.css";
@@ -574,6 +575,9 @@ function MemberDetail({
           {canSetRole && m.role !== "owner" && (
             <MemberRole member={m} spaceId={spaceId} onChanged={onChanged} />
           )}
+
+          {/* NO-FEE: "No fee" for everyone who opens the sheet; the reason and the change are the owner's. */}
+          <MemberFee member={m} spaceId={spaceId} owner={owner} onChanged={onChanged} />
 
           {active && (family || m.solo) && (
             <>

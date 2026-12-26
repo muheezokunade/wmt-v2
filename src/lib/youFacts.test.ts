@@ -21,6 +21,8 @@ describe('the facts on You (YOU-LOOK)', () => {
     expect(fact({ status: 'cancelled', current_period_end: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 13 Jan');
     expect(fact({ status: 'cancelled', trial_ends_at: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 14 Jan'); // a free trial: the day it ends
     expect(fact({ status: 'active' }, true)).toEqual({ fact: 'No fee', rest: 'you help run this group' });
+    // NO-FEE: an ordinary member the owner has made free.
+    expect(membershipFact(null, false, 'Africa/Lagos', NOW, true)).toEqual({ fact: 'No fee', rest: 'set by the owner' });
   });
 
   it('claims nothing it doesn’t know', () => {
