@@ -161,6 +161,10 @@ update public.memberships m set status = 'deactivated', role = 'member' from res
  where m.user_id = n.uid and m.space_id = n.space_id and m.status = 'left';
 insert into public.member_deactivations (space_id, user_id, reason, deactivated_by, deactivated_at, from_day, family_id, subscription_id, subscription_status)
 select space_id, uid, 'Came over from the old app, switched off', null, private.rules_now(), :'rest_cutover'::date, null, null, null from rest_new;
+-- Rules first, as returning.sql does for the January returners: if an admin reactivates them, nothing counts (no prayer,
+-- no missed day, nothing owed) until the day after they accept the rules, however long they take to open the app.
+insert into private.rules_first (space_id, user_id, since) select space_id, uid, :'rest_cutover'::date from rest_new
+on conflict (space_id, user_id) do update set since = excluded.since, first_day = null;
 
 -- 4. Every check, or nothing stays.
 do $$
@@ -174,6 +178,7 @@ begin
     select * from (values
       ('not moved', (select v_expect - count(*) from rest_new)),
       ('not switched off as a member', (select v_expect - count(*) from rest_new n join public.memberships m on m.user_id = n.uid and m.space_id = n.space_id and m.status = 'deactivated' and m.role = 'member')),
+      ('not rules first', (select v_expect - count(*) from rest_new n join private.rules_first rf on rf.space_id = n.space_id and rf.user_id = n.uid and rf.first_day is null)),
       ('no switched-off record from today', (select v_expect - count(*) from rest_new n join public.member_deactivations x on x.space_id = n.space_id and x.user_id = n.uid and x.reactivated_at is null and x.from_day = v_cut and x.family_id is null and x.subscription_id is null)),
       ('a membership anywhere else', (select count(*) from rest_new n join public.memberships m on m.user_id = n.uid and m.space_id <> n.space_id)),
       ('in a family', (select count(*) from rest_new n join public.buddy_family_members f on f.user_id = n.uid)),

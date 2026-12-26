@@ -37,7 +37,7 @@ checks() {
     plans01_transfer_vs_move_race) echo 2 ;;
     plans01_two_plan_checkouts_race) echo 1 ;;
     renewal_checkout_race) echo 4 ;;
-    rest_move) echo 32 ;;
+    rest_move) echo 36 ;;
     *) echo 0 ;;
   esac
 }

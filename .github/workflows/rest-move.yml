@@ -31,4 +31,4 @@ jobs:
           out=$(bash supabase/tests/rest_move_local.sh 2>&1); rc=$?
           printf '%s\n' "$out"
           { echo '### REST-MOVE'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          [ $rc -eq 0 ] && [ "$(grep -c '^ok ' <<<"$out")" -ge 32 ] && ! grep -q '^not ok' <<<"$out"
+          [ $rc -eq 0 ] && [ "$(grep -c '^ok ' <<<"$out")" -ge 36 ] && ! grep -q '^not ok' <<<"$out"

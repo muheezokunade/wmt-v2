@@ -125,6 +125,7 @@ items=$(q -c "select count(*) from public.miss_items where owner_id in ($us) or 
 PGOPTIONS="-c wmt.test_now=2027-01-03T08:00:00Z" q -c "select private.close_due_days()" >/dev/null
 ok "the nightly close closes no day of theirs" "$(q -c "select count(*) || '/' || count(*) filter (where status = 'missed') from public.day_results where user_id in ($us)")" "$days"
 ok "and nothing new is owed after it" "$(q -c "select count(*) from public.miss_items where owner_id in ($us) or member_id in ($us)")" "$items"
+ok "rules first, waiting for them" "$(q -c "select count(*) from private.rules_first where user_id in ($us) and first_day is null and since = date '2027-01-02'")" 2
 ok "not counted among the members" "$(q -c "select count(*) from public.memberships m join public.spaces s on s.id = m.space_id and s.slug = 'wmt' where m.status = 'active' and m.user_id in ($us)")" 0
 
 # Join says to them what it says to anyone deactivated.
@@ -135,5 +136,10 @@ ok "the record says she's back" "$(q -c "select count(*) from public.member_deac
 ok "the whole Welcome, not the old app's" "$(q -c "select count(*) from public.onboarding where user_id = '$uA' and from_old_app")" 0
 ok "nothing old owed, no family" "$(q -c "select (select count(*) from public.miss_items where owner_id = '$uA' and status in ('open', 'submitted')) + (select count(*) from public.buddy_family_members where user_id = '$uA')")" 0
 ok "B stays switched off" "$(q -c "select status from public.memberships where space_id = '$sp' and user_id = '$uB'")" deactivated
+# A doesn't open the app for a week after she's reactivated: no day of hers counts until she accepts the rules.
+for d in 04 05 06 07 08 09 10; do PGOPTIONS="-c wmt.test_now=2027-01-${d}T08:00:00Z" q -c "select private.close_due_days()" >/dev/null; done
+ok "a week unopened: no day missed" "$(q -c "select count(*) from public.day_results where user_id = '$uA' and day > date '2027-01-02' and status = 'missed'")" 0
+ok "nothing owed for it" "$(q -c "select count(*) from public.miss_items where (owner_id = '$uA' or member_id = '$uA') and status in ('open', 'submitted')")" 0
+ok "and still waiting for the rules" "$(q -c "select count(*) from private.rules_first where user_id = '$uA' and first_day is null")" 1
 
 exit "$fail"
