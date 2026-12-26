@@ -40,6 +40,7 @@ const NOTES: Record<string, string> = {
   long: 'Your last reply was too long. Use one or two short sentences.',
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
+  shame: 'Your last reply judged how their past goals went. Don\'t praise, blame, compare or guess why. Use it only to choose a smaller action or a better time, and say so in plain words.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
 };
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';
@@ -62,7 +63,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
     name,
     worst: (chat) => Math.ceil(TRIES * ((bytes([SYSTEM, SHAPE, messagesFor(chat)]) + 1000) * price.written + MOST_OUTPUT * price.output)),
     async answer(chat, deadline) {
-      const heard = [...chat.before.map((t) => t.said), chat.said, ...chat.goals].join('\n');
+      const heard = [...chat.before.map((t) => t.said), chat.said, ...chat.goals, ...(chat.past ?? [])].join('\n');
       const usage: Usage = { input: 0, output: 0, cached: 0 };
       let cost = 0;
       let note = '';
@@ -108,7 +109,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = check(raw, heard);
+        const checked = check(raw, heard, Boolean(chat.past?.length));
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);

@@ -1,0 +1,20 @@
+-- COACH-PAST: turns off past goals for the coach (`coach_past`), with a line in the audit log. The coach itself stays as it is.
+-- Nothing about past goals is offered or sent from then on, also in a chat that's open. Each member's own choice stays as it was.
+-- It works at any time, and a second run changes nothing. Prints counts only. To turn it on again: coach-past-on.sql.
+begin;
+do $$
+declare
+  v_space uuid := (select id from public.spaces where slug = 'wmt');
+begin
+  update public.platform_flags set enabled = false, reason = 'Off again: past goals for the coach', updated_at = now()
+   where key = 'coach_past' and enabled;
+  if found then
+    insert into public.audit_log (space_id, actor_id, action, target_table, details)
+    values (v_space, null, 'platform_flag.set', 'platform_flags',
+            jsonb_build_object('key', 'coach_past', 'from', true, 'to', false, 'by', 'one-off'));
+  end if;
+  if public.feature_enabled('coach_past', v_space) then raise exception 'COACH-PAST: still on'; end if;
+end $$;
+commit;
+select public.feature_enabled('coach_past', (select id from public.spaces where slug = 'wmt')) as coach_past_on,
+       (select count(*) from public.audit_log where action = 'platform_flag.set' and details ->> 'key' = 'coach_past') as audit_lines;

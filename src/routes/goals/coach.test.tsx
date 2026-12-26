@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, FAILURES, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { PAST_VERSION } from '../../lib/coachPast';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
@@ -29,8 +30,9 @@ const api = {
   state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn<(young?: boolean) => Promise<boolean>>(async () => false),
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+  setPast: vi.fn<(space: string, on: boolean, version: string) => Promise<undefined>>(async () => undefined), past: vi.fn<(space: string) => Promise<string[]>>(async () => []),
 };
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.past.mockResolvedValue([]); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
 afterEach(cleanup);
 function show(state: CoachState, screenOf = <Coach />) {
   api.state.mockResolvedValue(state);
@@ -293,6 +295,80 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// COACH-PAST: how past goals went. Off by default, and never more than the lines they saw and left in.
+const READ = '"Read every day" went well in November.';
+const WALK = '"Walk after work" was hard in November.';
+
+it('past goals: nothing about it when it isn’t offered', () => {
+  show(open);
+  expect(screen.queryByText('Use how my past goals went')).toBeNull();
+  expect(api.past).not.toHaveBeenCalled();
+});
+
+it('past goals: off until they agree on its own sheet, and nothing is asked for before that', async () => {
+  show({ ...open, past: false });
+  api.past.mockResolvedValue([READ]);
+  fireEvent.click(screen.getByRole('button', { name: /Use how my past goals went/ }));
+  const sheet = within(screen.getByRole('dialog'));
+  const on = sheet.getByRole('button', { name: 'Turn it on' }) as HTMLButtonElement;
+  expect((sheet.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  expect(on.disabled).toBe(true);
+  expect(api.past).not.toHaveBeenCalled();
+  fireEvent.click(sheet.getByRole('checkbox'));
+  fireEvent.click(on);
+  await screen.findByText(READ);
+  expect(api.setPast).toHaveBeenCalledWith('s1', true, PAST_VERSION);
+});
+
+it('past goals: what was left out isn’t sent, and the same lines go with the rest of the chat', async () => {
+  api.past.mockResolvedValue([READ, WALK]);
+  show({ ...open, past: true });
+  fireEvent.click(await screen.findByRole('button', { name: `Leave out: ${WALK}` }));
+  expect(screen.getByRole('button', { name: `Put back: ${WALK}` })).toBeTruthy();
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0].past).toEqual([READ]);
+  fireEvent.click(screen.getByRole('button', { name: 'On the bus' }));
+  await waitFor(() => expect(api.ask).toHaveBeenCalledTimes(2));
+  expect(api.ask.mock.calls[1]![0].past).toEqual([READ]);
+});
+
+it('past goals: a line that changed sends nothing and shows the new one', async () => {
+  api.past.mockResolvedValueOnce([READ]).mockResolvedValue([WALK]);
+  show({ ...open, past: true });
+  await screen.findByText(READ);
+  api.ask.mockRejectedValueOnce(new CoachError('past_changed'));
+  say('I want to read');
+  await screen.findByText(WALK);
+  expect(screen.getByRole('alert').textContent).toContain('nothing was sent');
+  expect(screen.queryByText(READ)).toBeNull();
+});
+
+it.each([['no lines yet', () => Promise.resolve([]), /isn’t enough to go on yet/], ['they didn’t load', () => Promise.reject(new CoachError('network')), /couldn’t load how your goals went/]] as const)('past goals: %s, so nothing is sent, and the chat still works', async (_, answer, words) => {
+  api.past.mockImplementation(answer as () => Promise<string[]>);
+  show({ ...open, past: true });
+  await screen.findByText(words);
+  say('I want to read');
+  await screen.findByText('When are you free?');
+  expect(api.ask.mock.calls[0]![0].past).toEqual([]);
+});
+
+it('past goals: a chat opened again goes on without them', async () => {
+  show({ ...talking(ASK), past: true });
+  say('On the bus');
+  await waitFor(() => expect(api.ask).toHaveBeenCalled());
+  expect(api.ask.mock.calls[0]![0].past).toEqual([]);
+  expect(api.past).not.toHaveBeenCalled();
+});
+
+it('past goals: turned off with one tap', async () => {
+  show({ ...open, past: true });
+  fireEvent.click(screen.getByRole('button', { name: /Use how my past goals went/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+  await waitFor(() => expect(api.setPast).toHaveBeenCalledWith('s1', false, PAST_VERSION));
+  await waitFor(() => expect(screen.queryByLabelText('How your goals went')).toBeNull());
 });
 
 // The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
