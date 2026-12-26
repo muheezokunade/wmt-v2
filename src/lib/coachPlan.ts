@@ -12,6 +12,8 @@ export type CoachReply =
   | { kind: 'ask'; say: string; choices: string[] }
   | { kind: 'plan'; say: string; plan: CoachPlan }
   | { kind: 'refer'; about: CoachSubject }
+  /** All they typed was private (excused days): none of it was kept or sent. */
+  | { kind: 'private' }
   | { kind: 'distress' };
 
 /** An action of the plan being edited. The reason stays beside it on this screen only: save_goal is never sent it. */

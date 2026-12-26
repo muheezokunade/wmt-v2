@@ -15,6 +15,9 @@ export const REFER: Record<CoachSubject, string> = {
   other: 'I can only help you plan goals and small daily actions here. What would you like to work on this month?',
 };
 
+/** They typed only about excused days. We didn't keep it or send it, and the coach never asks. */
+export const PRIVATE_WORDS = 'That’s private, so we didn’t keep it or send it. Your plan doesn’t need it. What would you like to work on this month?';
+
 /**
  * The person to contact when someone is in distress. Muheez chooses them: until then this is empty, the screen shows the gap,
  * and the coach can't be switched on (coachWords.test.ts, and the Worker refuses to start without one).

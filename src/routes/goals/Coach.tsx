@@ -6,7 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, REFER } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_WORDS, REFER } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { FOCUS } from '../../lib/starterPlan';
@@ -67,6 +67,7 @@ export function Component() {
 /** The first visit: what is sent, to whom, what isn't, and how to stop. Nothing is sent before they agree. */
 function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void }) {
   const api = useContext(CoachApiContext);
+  const [adult, setAdult] = useState(false);
   const [yes, setYes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
@@ -74,7 +75,7 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
     setBusy(true);
     setBad(false);
     try {
-      await api.agree(COACH_VERSION);
+      await api.agree(COACH_VERSION, adult);
       onAgreed();
     } catch {
       setBad(true);
@@ -88,11 +89,15 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
       <h3 className={g.capsLabel}>Before you start</h3>
       <WhatIsSent />
       <label className={s.agree}>
+        <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+        <span>I’m 18 or older.</span>
+      </label>
+      <label className={s.agree}>
         <input type="checkbox" checked={yes} onChange={(e) => setYes(e.target.checked)} />
         <span>I agree that what I type here, including anything I say about my religion or my health, is sent to Anthropic outside Nigeria.</span>
       </label>
       {bad && <p className={g.errors} role="alert">That didn’t save. Check your connection and try again.</p>}
-      <Button block disabled={!yes || busy} progress={busy ? 'busy' : undefined} onClick={() => void agree()}>{busy ? 'Starting…' : 'Agree and start'}</Button>
+      <Button block disabled={!adult || !yes || busy} progress={busy ? 'busy' : undefined} onClick={() => void agree()}>{busy ? 'Starting…' : 'Agree and start'}</Button>
       <p className={s.under}><Link to={editor} className={g.textLink}>No thanks, I’ll write my own goal</Link></p>
     </div>
   );
@@ -101,18 +106,18 @@ function Agreement({ editor, onAgreed }: { editor: string; onAgreed: () => void 
 function WhatIsSent() {
   return (
     <dl className={s.facts}>
-      <dt>It’s an AI, not a person</dt>
-      <dd>It can be wrong. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
+      <dt>You’ll be talking to an AI, not a person</dt>
+      <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
       <dd>What you type here, the areas you pick, and the titles of any goals you choose to include.</dd>
       <dt>Who gets it</dt>
-      <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, but can keep any that its safety checks flag for up to 2 years.</dd>
+      <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never sends</dt>
       <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
       <dd>Only you. Your group’s owner and admins can’t. We delete each chat after 30 days.</dd>
       <dt>How to stop</dt>
-      <dd>Tap About, then Stop. We delete your chats at once and keep only the dates you agreed and stopped. Goals you saved stay.</dd>
+      <dd>Tap About, then Stop. We delete your chats at once and keep only the version you agreed to, and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.</dd>
     </dl>
   );
 }
@@ -169,7 +174,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
       again.current = null;
       type('');
       setTalking(false);
-      onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said, reply: answer.reply }], turns_left: answer.turns_left });
+      onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left });
     } catch (error) {
       type(said);
       setFailed(error instanceof CoachError ? error.reason : 'server');
@@ -182,7 +187,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   }
 
   const header = (title: string, back: () => void) => (
-    <SubHeader title={title} subline={`For ${monthName(month)}`} onBack={back} action={{ label: 'About', onClick: () => setAbout(true) }} />
+    <SubHeader title={title} subline="An AI, not a person. It can be wrong." onBack={back} action={{ label: 'About', onClick: () => setAbout(true) }} />
   );
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
@@ -262,7 +267,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onSession, onSa
   );
 }
 
-const replyWords = (reply: CoachReply) => (reply.kind === 'refer' ? REFER[reply.about] : reply.kind === 'distress' ? '' : reply.say);
+const replyWords = (reply: CoachReply) => (reply.kind === 'refer' ? REFER[reply.about] : reply.kind === 'private' ? PRIVATE_WORDS : reply.kind === 'distress' ? '' : reply.say);
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
@@ -334,8 +339,8 @@ function Stopped({ editor }: { editor: string }) {
   return (
     <div className={`${g.body} ${s.ended}`} role="status">
       <h2 className={s.lead}>You’ve stopped the coach</h2>
-      <p className={s.text}>We’ve deleted your chats from WMT. Nothing more is sent. Goals you saved are still yours.</p>
-      <p className={s.text}>Anthropic deletes its copy within 30 days, unless its safety checks flagged it. If you come back, we’ll ask you to agree again.</p>
+      <p className={s.text}>We’ve deleted your chats, and nothing more is sent. Copies in our encrypted backups go within 30 days. Goals you saved are still yours.</p>
+      <p className={s.text}>Anthropic deletes its copy within 30 days too, unless its safety checks flagged it. If you come back, we’ll ask you to agree again.</p>
       <ButtonLink to={editor} block>Write my own goal</ButtonLink>
       <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
     </div>

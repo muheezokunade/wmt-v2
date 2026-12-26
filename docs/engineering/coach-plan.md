@@ -35,8 +35,10 @@ Nothing is saved without that tap. The ordinary goal editor is one tap away on e
 - Members reach only their own rows, tested with somebody else's chat id. No admin screen or function reads a chat.
 - No words from a chat in Sentry, logs or analytics. Call records hold only counts, time and result.
 - Emails, phone numbers and links are taken out before anything is sent.
-- **Distress:** our own word list first, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
-- Stop is one tap: chats go at once, and only the dates of agreeing and stopping stay. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
+- **Distress:** our own word list first, before any switch, limit or budget, then the model. Either one ends the chat and shows our message. The coach can't be switched on until Muheez has chosen the person to contact.
+- Adults only: they say they are 18 or older, and the database refuses without it. The screen always says it is an AI and can be wrong.
+- Excused days: what somebody types about them is not kept, sent or asked about.
+- Stop is one tap: chats go at once, and only the version they agreed to and the two dates stay. Encrypted backups clear within 30 days. Chats go after 30 days anyway. All of it is in "Download my data" and goes with a deleted account.
 
 ## Dates (Lagos)
 | When | What |

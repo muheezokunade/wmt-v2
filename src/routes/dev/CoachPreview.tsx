@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 
 /**
  * /dev/coach/:state: "Plan with me" with a made-up member and a pretend coach. Nothing here talks to Supabase or a model.
- * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, distress, last, and what sending
+ * States: agree, start, chat, plan, busy (a plan beside what they already do), refer, private, distress, last, and what sending
  * then does: offline, slow, today, resting, closed. saved and stopped are reached by saving and by About, Stop.
  * ?sister has the "Skip on excused days" switch.
  */
@@ -38,6 +38,7 @@ const TURNS: Record<string, CoachTurn[]> = {
   refer: [{ id: 'r1', said: 'If I miss Fajr because of night shifts, is it still valid when I pray it later?', reply: { kind: 'refer', about: 'religion' } }],
   distress: [{ id: 'd1', said: '…', reply: { kind: 'distress' } }],
   last: CHAT,
+  private: [{ id: 'p1', said: '[left out]', reply: { kind: 'private' } }],
 };
 
 function goal(id: string, month: string, title: string, pillar: Goal['pillar'], actions: string[]): Goal {
@@ -56,13 +57,13 @@ function pretend(state: string): CoachApi {
     stop: () => wait(300),
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
-    ask: async () => {
+    ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();
       if (breaks[state]) throw new CoachError(breaks[state]!);
       const reply: CoachReply = sent < 2 ? CHAT[sent]!.reply : PLANNED.reply;
       sent += 1;
-      return { session_id: 'dev-session', reply, turns_left: 8 - sent };
+      return { session_id: 'dev-session', said: text, reply, turns_left: 8 - sent };
     },
   };
 }

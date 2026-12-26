@@ -19,7 +19,8 @@ export type CoachState = {
   session: CoachSession | null;
 };
 export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; text: string };
-export type CoachAnswer = { session_id: string; reply: CoachReply; turns_left: number };
+/** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
+export type CoachAnswer = { session_id: string; said: string; reply: CoachReply; turns_left: number };
 
 /** `today` and `month` are the member's limits, `slow` the minute's, `resting` the whole coach's budget. */
 export type CoachFailure = 'network' | 'server' | 'not_signed_in' | 'slow' | 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended';
@@ -70,7 +71,7 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 
 const live = {
   state: () => call<CoachState>('my_coach'),
-  agree: (version: string) => call<void>('coach_agree', { p_version: version }),
+  agree: (version: string, adult: boolean) => call<void>('coach_agree', { p_version: version, p_adult: adult }),
   stop: () => call<void>('coach_stop'),
   /** This chat is over: put away, or its plan saved as this goal. */
   finish: (session: string, goal: string | null) => call<void>('coach_finish', { p_session: session, p_goal: goal }),
