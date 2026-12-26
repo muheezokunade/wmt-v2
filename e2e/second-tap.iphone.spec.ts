@@ -98,7 +98,7 @@ test('the voice recorder: Record, then Stop on the same spot', async ({ page }) 
     };
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: quiet } });
   });
-  await page.goto('/dev/looks/missed/note');
+  await page.goto('/dev/looks/missed/note?nowhatsapp'); // NOTES-ON-WHATSAPP: where the recorder still shows
   await tap(page, page.getByRole('button', { name: 'Start recording' }));
   const stop = page.getByRole('button', { name: 'Stop recording' });
   await expect(stop).toBeVisible();
