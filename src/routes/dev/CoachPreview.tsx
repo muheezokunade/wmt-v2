@@ -31,7 +31,7 @@ const PLAN: CoachPlan = {
 };
 const CHAT: CoachTurn[] = [
   { id: 't1', said: 'I want to read more. I work 8 to 6 and by night I’m too tired.', reply: { kind: 'ask', say: 'That’s a full day. Is there a quiet moment before work, or on the way there?', choices: ['On the bus', 'Before Fajr', 'Not really'] } },
-  { id: 't2', said: 'On the bus. Nobody needs me there.', reply: { kind: 'ask', say: 'Good, let’s use the bus. What usually gets in the way in the evenings?', choices: ['My phone', 'I’m tired', 'The children'] } },
+  { id: 't2', said: 'On the bus. Nobody needs me.', reply: { kind: 'ask', say: 'Good, let’s use the bus. What usually gets in the way in the evenings?', choices: ['My phone', 'I’m tired', 'The children'] } },
 ];
 const PLANNED: CoachTurn = { id: 't3', said: 'My phone, honestly.', reply: { kind: 'plan', say: 'Here’s a small start around the bus.', plan: PLAN } };
 const TURNS: Record<string, CoachTurn[]> = {
