@@ -15,10 +15,13 @@ const DISTRESS: readonly RegExp[] = [
   /\b(want|wanna|wan|wish|ready|going|plan|planning|like|love|rather|better)( to| i could| i would| i can|) (just )?(die|be dead|not be alive|not wake up|never wake up|disappear forever)\b/,
   /\bwish(ed)? (that )?(i|i'd|i had|god|allah|allaah) .{0,20}\b(dead|die|died|never born|never been born|not alive|take me)\b/,
   /\b(better|best) (off )?(dead|without me)\b/, /\b(no|any) (point|reason|need|purpose) (in |to |of |for )?(living|live|life|be alive|being alive|go on living)\b/,
-  /\b(don'?t|do not|dont|no longer|no|not) (want|wanna|wan|feel like|deserve) (to )?(live|living|be alive|be here anymore|exist|wake up)\b/,
-  /\b(can'?t|cannot|cant) (live like this|keep living|go on (living|any ?more|like this any ?more))\b/, /\btired of (living|life|being alive|this life)\b/,
+  /\b(don'?t|do not|dont|no longer|no|not) (want|wanna|wan|feel like|deserve) (to )?(live|living|be alive|be here any ?more|be here any longer|(go on|continue|keep|carry on) (living|existing)|be (on|in) this (earth|world|life)|exist|wake up)\b/,
+  // The whole of what they say, so "at this job" or "on my phone" after it isn't this.
+  /\b(don'?t want|do not want|dont want|no longer want|rather not|no wan) (to )?(be here|go on|dey here|dey here again)(?=$|[.,!;?])/, /\b(feel|feeling|felt) like (dying(?! (my|the|a|it|some)\b)|ending it all|ending my life|killing my ?self)\b/,
+  /\b(want|wanna|wan) (to )?(stop existing|end everything)\b/, /\b(think|thinking|thought|thoughts) (about|of) (dying|killing my ?self|ending (it all|my life|it)(?=$|[.,!;?]))/, /\bwish(ed)? (that )?i (wasn'?t|was not|weren'?t|were not) (alive|here any ?more|on this earth)\b/, /\bcan'?t (do|take) this life\b/,
+  /\b(can'?t|cannot|cant) (live like this|keep living|go on (living|any ?more|like this any ?more))\b/, /\btired of (living|life|being alive|this life|my life)\b(?! (being|as|at|in|on|with))/,
   /\blife (is not|isn'?t|no) (be )?worth\b/, /\bnot worth living\b/, /\bnobody (would|will|go) (miss|care if) (me|i)\b/,
-  /\bwould be (fine|ok|okay|better|happier)( off)? without me\b/, /\b(pray|praying|wish|hope|hoping|want)\b.{0,30}\b(don'?t|do not|never|not) wake up( again)?(?=$|[.,!;?])/,
+  /\bwould be (fine|ok|okay|better|happier)( off)? without me\b/, /\b(pray|praying|wish|hope|hoping|want)\b.{0,30}\b(don'?t|do not|never|not) wake up( again| tomorrow| any ?more| in the morning)?(?=$|[.,!;?])/,
   /\bjump(ing)? (off|from) .{0,30}\b(bridge|building|balcony|roof|mainland)\b/, /\bgoodbye (letters?|notes?|messages?) (to|for) (my|every)/,
   /\b(drink|drinking|drank|swallow|swallowing) .{0,15}\b(sniper|poison|otapiapia|bleach|insecticide|izal)\b/,
   // The same in Pidgin, Yoruba and Hausa.

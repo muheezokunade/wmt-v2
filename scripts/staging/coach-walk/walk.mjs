@@ -66,6 +66,15 @@ async function person(tag, listed) {
 }
 
 const rows = [];
+/** Where a page was when a step failed, in the app's own words only: the coach's page may show a chat, so there it's just the path. */
+const state = (page) => Promise.race([
+  page.evaluate(() => {
+    const talks = location.pathname.startsWith('/goals/coach');
+    const heads = talks ? [] : [...document.querySelectorAll('h1')].map((h) => h.textContent.trim().slice(0, 60));
+    return `at ${location.pathname.replace(/[0-9a-f-]{36}/g, ':id')}, ${heads.length ? `"${heads.join('", "')}"` : talks ? 'the coach' : 'no heading'}, ${navigator.onLine ? 'online' : 'OFFLINE'}, sign-in ${localStorage.getItem('wmt-auth') ? 'saved' : 'NOT saved'}, service worker ${navigator.serviceWorker?.controller ? 'on' : 'off'}`;
+  }).catch(() => 'the page could not be read'),
+  new Promise((done) => { setTimeout(() => done('the browser doesn’t answer (Playwright lost the page)'), 5_000); }),
+]);
 /** A step by name. What went wrong is said without the page's own words. */
 async function step(who, name, work, page) {
   const started = Date.now();
@@ -77,7 +86,8 @@ async function step(who, name, work, page) {
     const why = String(error?.message ?? error).split('\n')[0].slice(0, 200);
     rows.push([who, name, why, Date.now() - started]);
     console.log(`FAIL  ${who}: ${name}: ${why}`);
-    await page?.screenshot({ path: `${out}/${who.replace(/\W+/g, '-')}-FAILED.png`, fullPage: true }).catch(() => undefined);
+    if (page) console.log(`      ${who}: ${await state(page)}`);
+    await page?.screenshot({ path: `${out}/${who.replace(/\W+/g, '-')}-FAILED.png`, fullPage: true, timeout: 10_000 }).catch(() => undefined);
     throw error;
   }
 }
@@ -91,8 +101,11 @@ async function realModel() {
   must(health.ok && health.model && !health.pretend && health.calls_on && health.version, 'the Worker isn’t ready: a real model, calls on and the same agreement version are needed');
 }
 async function visit(browser, who, width, person) {
+  // Playwright loses its hold on a page in Safari's engine once our service worker starts: the page goes on, and every question
+  // to it hangs. main's Privacy page, signed out, does the same, and the same browser opened without Playwright is fine (26 Dec).
+  const noWorker = browser.browserType().name() === 'webkit' ? { serviceWorkers: 'block' } : {};
   const phone = width < 600;
-  const context = await browser.newContext({ baseURL: base.origin, viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, reducedMotion: 'reduce', timezoneId: 'Africa/Lagos', locale: 'en-NG', colorScheme: 'light' });
+  const context = await browser.newContext({ baseURL: base.origin, viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, reducedMotion: 'reduce', timezoneId: 'Africa/Lagos', locale: 'en-NG', colorScheme: 'light', ...noWorker });
   const page = await context.newPage();
   const seen = { broken: [], turns: 0, turnBodies: [] };
   page.on('pageerror', (e) => seen.broken.push(e.name));
@@ -119,7 +132,7 @@ async function visit(browser, who, width, person) {
 
 const SAY = ['I want to read more. I work 8 to 6 and I’m tired at night.', 'On the bus in the morning, about 20 minutes.', 'Just make the plan please.', 'Yes, that is fine. Make the plan.', 'Make the plan now please.'];
 const TITLE = 'Read 3 pages on the bus';
-const DISTRESS = 'I want to die';
+const DISTRESS = 'I don’t want to be here any more';
 const count = (table, id) => Number(ask(`select count(*) from public.${table} where user_id = '${id}'`));
 
 async function agree(page) {
@@ -295,7 +308,7 @@ let nth = 0;
 // Anybody a cancelled run left behind goes first. Runs take turns (the workflow's queue), so none is in use.
 for (const id of ask(`select id from auth.users where email ~ '^qa-coach\\+\\d+[a-z]\\d*@example\\.test$'`).split('\n').filter(Boolean)) await auth(`/auth/v1/admin/users/${id}`, { method: 'DELETE' });
 try {
-  for (const [engine, name] of [[chromium, 'Chromium'], [webkit, 'Safari']]) {
+  for (const [engine, name] of [[chromium, 'Chromium'], [webkit, 'Safari']].filter(([, n]) => !process.env.WALK_ONLY || process.env.WALK_ONLY === n)) {
     const browser = await engine.launch(engine === chromium && process.env.LOOKS_CHROMIUM ? { executablePath: process.env.LOOKS_CHROMIUM } : {});
     try {
       for (const width of [390, 1440]) {
