@@ -332,9 +332,12 @@ AGREED.push(
 );
 AGREED.push(
   { // c4-saturday-2 (#897, Saturday 26 Dec, rebuilt from #894): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
-    pr: 897, states: [], admin: [],
+    // With #911 and #912 joined in (Reviewer, #830 13:02): Today with long text is shorter at 390 (M-13) and has "Now" (P-11).
+    // #912's Who signed up isn't in any picture or state.
+    pr: 897, states: ['long text: Today'], admin: [],
     pages: [
-      // Today: #869 NEWCOMERS (the practice day's words) and #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film).
+      // Today: #869 NEWCOMERS (the practice day's words), #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film), and
+      // #911 TODAY-TEN's ten fixes.
       'member-today',
       // Notifications: #881, the owed note's "Record" reads "Send".
       'member-notifications',
