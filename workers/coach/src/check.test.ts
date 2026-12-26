@@ -145,3 +145,14 @@ describe('COACH: why it matters is theirs, or empty', () => {
   it('keeps their own words', () => expect(given('I want to be a better example for my children')).toBe('I want to be a better example for my children'));
   it.each([['made up', 'I want to please Allaah and my parents'], ['a number they never said', 'I want to be a better example for my 3 children'], ['private', 'I want to read on my period'], ['nothing', ''], ['missing', undefined], ['too short', 'my children']])('empty when it is %s', (_what, text) => expect(given(text)).toBe(''));
 });
+
+describe('COACH-PAST: how somebody’s month went', () => {
+  const ask = (say: string) => ({ kind: 'ask', about: null, say, choices: [], plan: null });
+  it.each(['You were lazy in November.', 'You failed at reading.', 'You are not the worst.', 'You did better than most.', 'That was a disappointing month.', 'It went well 80% of the time.', 'No excuses this time.'])('refused: %s', (say) => {
+    expect(check(ask(say), 'Plan my mornings 80', true)).toEqual({ ok: false, why: 'shame' });
+  });
+  it.each(['A hard month is normal. What got in the way?', 'You didn’t fail. What usually gets in the way?', 'What is the best time of day for you?'])('fine: %s', (say) => {
+    expect(check(ask(say), 'Plan my mornings', true).ok).toBe(true);
+  });
+  it('without past goals nothing is judged differently', () => expect(check(ask('Being lazy on Sunday is fine. When are you free?'), 'x').ok).toBe(true));
+});

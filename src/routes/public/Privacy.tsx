@@ -5,6 +5,7 @@ import s from './PublicPage.module.css';
 // The coach's words show only in a build that has the coach (deploy.yml, LIVE_WORKERS): the page says what the app does that day.
 const COACH = Boolean(import.meta.env.VITE_COACH_URL);
 const REPORT = import.meta.env.VITE_COACH_REPORT === 'true';
+const PAST = import.meta.env.VITE_COACH_PAST === 'true';
 
 // Carried over from the live notice (wemovetomorrow.com/privacy, effective 12 August 2026) with the
 // v2 changes added: 18 and over (DEC-26), family visibility and its consent (DEC-15), email-code and
@@ -119,6 +120,7 @@ export function Component() {
               <strong>What is sent:</strong> what you type to the coach, the areas you pick, the titles of any goals you choose to
               include, and the most actions to suggest, which is lower if you already have many. If you write about your religion
               or your health, that is sent too, so please don&apos;t type names or private health details.
+              {PAST && ' If you turn on “Use how my past goals went”, a few short lines about that are sent too, such as “Read every day” went well in November. You see each line first and can leave it out.'}
             </li>
             <li>
               <strong>Who gets it:</strong> Anthropic, the company whose AI writes the replies. It&apos;s outside Nigeria. It deletes
@@ -126,8 +128,8 @@ export function Component() {
               scores those checks give for up to 7 years.
             </li>
             <li>
-              <strong>What WMT never adds:</strong> your name, email address or phone number, your family or buddy, payments, missed
-              or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers
+              <strong>What WMT never adds:</strong> your name, email address or phone number, your family or buddy, payments,{' '}
+              {PAST ? 'excused days, which days you missed' : 'missed or excused days'}, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers
               and links we recognise, and what we recognise about excused days. A name you type is sent.
             </li>
             <li>

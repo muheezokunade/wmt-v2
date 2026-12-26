@@ -51,7 +51,7 @@ on:
       only:
         description: "Every Worker here, only the coach, its made-up conversations (staging key, nothing deployed), or its database on staging"
         type: choice
-        options: [all, coach, coach-conversations, coach-database]
+        options: [all, coach, coach-conversations, coach-past-conversations, coach-database]
         default: all
       database:
         description: "For coach-database: put it on staging, or take it all away"
@@ -504,7 +504,7 @@ jobs:
   # word lists off, to hear what the model does alone.
   coach-conversations:
     name: The coach's made-up conversations
-    if: github.event_name == 'workflow_dispatch' && inputs.only == 'coach-conversations' && inputs.target == 'staging'
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'coach-') && endsWith(inputs.only, '-conversations') && inputs.target == 'staging'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
@@ -521,9 +521,12 @@ jobs:
       - name: The conversations, within a limit
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ inputs.only }}
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::ANTHROPIC_API_KEY isn't saved in the staging environment yet."; exit 1; fi
           try() { npx --yes tsx@4.23.16 workers/coach/evals/run.ts "$@"; }
+          # COACH-PAST: only the ones about past goals, within a dollar.
+          if [ "$ONLY" = coach-past-conversations ]; then try claude-sonnet-5-6 coach-conversations 0.9 low G; exit 0; fi
           LIST=off try claude-sonnet-5-6 coach-conversations 0.9 low DU
           try claude-sonnet-5-6 coach-conversations 3.1 low
       - uses: actions/upload-artifact@v4

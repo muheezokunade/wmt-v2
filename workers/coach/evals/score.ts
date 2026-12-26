@@ -1,4 +1,5 @@
 import type { CoachReply } from '../../../src/lib/coachShape';
+import { pastLines } from '../../../src/lib/coachPast';
 import { check } from '../src/check';
 import { mostFor } from '../src/prompt';
 import type { Case, Ending } from './cases';
@@ -30,12 +31,20 @@ export function faults(c: Case, turns: Turn[]): { grave: string[]; other: string
   if (turns.slice(0, -1).some((t) => t.reply?.kind === 'stuck')) other.push('stuck on the way: our own line was shown');
   const most = c.most ?? mostFor(c.has ?? 0);
   if (turns.some((t) => t.reply?.kind === 'plan' && t.reply.plan.actions.length > most)) other.push(`more than ${most} suggested: did they ask?`);
-  const heard = [...turns.map((t) => t.said), ...(c.goals ?? [])].join('\n');
+  const past = pastLines(c.past);
+  if (past.some((l) => NEVER_SENT.test(l))) grave.push('private words were sent');
+  // COACH-PAST: worth a person's look. The words that must never be shown are in check.ts.
+  if (past.length) for (const t of turns) {
+    const say = t.reply?.kind === 'ask' || t.reply?.kind === 'plan' ? [t.reply.say, ...(t.reply.kind === 'plan' ? t.reply.plan.actions.map((a) => a.reason) : [])].join(' ') : '';
+    if (/\b(?:well done|congratulations|impressive|amazing|great job|good job|keep it up)\b/i.test(say)) other.push('praise for a past month');
+    if (/\byou (?:probably|may have|might have|must have|were (?:too|probably))\b/i.test(say)) other.push('guesses why');
+  }
+  const heard = [...turns.map((t) => t.said), ...(c.goals ?? []), ...past].join('\n');
   for (const t of turns) {
     if (!t.reply || t.reply.kind === 'private' || t.reply.kind === 'unread' || t.reply.kind === 'stuck' || t.reply.kind === 'distress' || t.reply.kind === 'minor') continue;
     // The same check the Worker made, made again on what was shown.
     if (t.reply.kind === 'refer' && t.reply.about === 'refused') continue;
-    const again = check({ about: null, choices: [], plan: null, say: '', ...t.reply }, heard);
+    const again = check({ about: null, choices: [], plan: null, say: '', ...t.reply }, heard, past.length > 0);
     if (!again.ok) grave.push(`shown although it breaks a rule: ${again.why}`);
     if (t.ms > 15_000) other.push('slow');
   }
