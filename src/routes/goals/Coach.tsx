@@ -477,7 +477,7 @@ const Contact = () => (
 
 /** One calm line and two ways to reach a person. The links carry no words, and nothing is sent or kept. */
 const Quiet = () => (
-  <div className={s.quiet} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
+  <div className={s.person} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
     <p><span>{QUIET[0]}</span> <span>{QUIET[1]}</span></p>
     <div>
       <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
