@@ -65,6 +65,17 @@ A member can let the coach see how their own goals went this month and in the tw
 - **The database writes the facts, the app writes the words, and the Worker trusts neither the app nor the model:** it reads the lines again with the member's own sign-in. A line that isn't theirs, or has changed, stops the message and the member looks again.
 - **The coach may use a line only to suggest something smaller or a better time.** It's told not to praise, blame, compare or guess why. Our check refuses the clearest words for that, and the made-up conversations test the rest.
 
+## New actions for a goal they already have (after past goals)
+On a goal's own page a member can tap "Get ideas from the coach". The chat is about that one goal, and it can only suggest new actions.
+
+- **Off** until the flag `coach_change` is on. No new words to agree to: the goal's name is one they pick, and the first screen says that it's sent.
+- **What is sent:** the goal's name and what they type. Not its actions, target or ticks. The coach is told that it can't see or change them.
+- **Adding** uses the same `add_goal_actions` as adding one by hand: from tomorrow, any day but the month's last. The goal, its target and the actions it has aren't touched. None is a MUST unless they make it one.
+- **One chat at a time.** If another is open, they choose. Nothing closes by itself.
+- An ordinary chat sends exactly what it did before.
+
+**Not built, and waiting for Muheez's yes:** changing an action they already have, because the coach would then be sent the actions' names. Ready for it: the Now / After card (`/dev/coach/cards`), the check on numbers in a new name (`renameFault`), and the conversations to test it with (`LATER` in `workers/coach/evals/cases.ts`). A renamed action keeps its ticks and its Qur'an link: `renamed_action_keeps_history.test.sql`.
+
 ## Dates (Lagos)
 | When | What |
 | --- | --- |

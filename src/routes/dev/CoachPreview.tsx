@@ -71,7 +71,7 @@ function Cards() {
   const card = (step: ChangeStep, after: Partial<Omit<typeof now, 'title' | 'anchor'>> & { title?: string; anchor?: 'morning' }, reason: string, starts?: string) =>
     <ChangeCard now={now} after={{ ...now, ...after }} reason={reason} step={step} {...(starts ? { starts } : {})} onTake={() => undefined} onLeave={() => undefined} />;
   return (
-    <div className={`${s.look} ${s.page}`}>
+    <div className={`${s.look} ${s.page}`} style={{ maxWidth: 600, marginInline: 'auto' }}>
       <SubHeader title="Your plan" subline="An AI, not a person. It can be wrong." onBack={() => undefined} />
       <main className={`${g.body} ${s.stack}`}>
         {card('now', { title: 'Read 5 pages' }, 'You said 10 is too much after a long day.', 'Fri 1 Jan')}
