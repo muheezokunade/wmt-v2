@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { useThemed } from '../../components/ui';
+import { useThemed } from '../../components/ui/sky';
 import { formatHHMM } from '../../lib/time';
 import s from './Today.module.css';
 

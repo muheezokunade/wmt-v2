@@ -2,7 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, Sheet, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError } from '../../components/ui/LoadError';
+import { Button, ButtonLink } from '../../components/ui/Button';
+import { HelpButton } from '../../components/ui/HelpButton';
+import { ScreenSkeleton } from '../../components/ui/Skeleton';
+import { Sheet } from '../../components/ui/Sheet';
+import { StoryCircle } from '../../components/ui/StoryCircle';
+import { storyStatus } from '../../components/ui/storyStatus';
+import { TabHeader } from '../../components/ui/TabHeader';
+import { skyEnd, useThemed } from '../../components/ui/sky';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
