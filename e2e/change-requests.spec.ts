@@ -78,3 +78,63 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(seen.pageErrors).toEqual([]);
   });
 }
+
+// BIG-TEXT (Reviewer, #830, 24 Dec): at 200% text on a phone, no word or number on "Request a change" is split across lines,
+// and every pillar name on New goal shows whole. At 100% the table stays a table.
+test.describe('BIG-TEXT at 390', () => {
+  /** How many lines each piece of text takes: one word or number must never take two. */
+  const lines = (page: Page, selector: string) => page.locator(selector).evaluateAll((all) => all.map((el) => {
+    const words = (el.textContent ?? '').trim().split(/\s+/);
+    const range = document.createRange();
+    const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!text) return { text: el.textContent, split: false };
+    range.selectNodeContents(text);
+    const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+    return { text: el.textContent, split: words.length === 1 && tops.size > 1 };
+  }));
+
+  for (const size of [200, 100]) {
+    test(`at ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript((s) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${s}%`; }), size);
+      await page.goto('/dev/goals/g1/change/a2?requests');
+      await expect(page.getByRole('table', { name: 'Your change' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      expect((await lines(page, 'td, tbody th, dd')).filter((l) => l.split)).toEqual([]);
+      // Side by side while it fits; under one another with large text.
+      const [now, after] = [page.getByRole('cell', { name: 'Every day' }), page.getByRole('cell', { name: 'Mon, Wed, Fri' })];
+      const [a, b] = [(await now.boundingBox())!, (await after.boundingBox())!];
+      expect(size === 200 ? b.y > a.y : Math.abs(b.y - a.y) < 2).toBe(true);
+    });
+  }
+});
+
+// BIG-TEXT (Reviewer, c338): the pillars are four in a row or two rows of two, never three and one, and no name is cut; at 100%
+// always four. The summary, once stacked, has more room between pairs than inside one.
+for (const width of [320, 360, 390, 412]) {
+  for (const size of [100, 130, 200]) {
+    test(`BIG-TEXT: pillars and summary at ${width} wide, ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((s) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${s}%`; }), size);
+      await page.goto('/dev/goals/new');
+      const pillars = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+      await expect(pillars).toHaveCount(4);
+      const shape = await pillars.evaluateAll((all) => {
+        const tops = all.map((p) => Math.round(p.getBoundingClientRect().top));
+        const cut = all.filter((p) => { const b = p.getBoundingClientRect(); const q = p.querySelector('span')!.getBoundingClientRect(); return q.left < b.left - 0.5 || q.right > b.right + 0.5; });
+        return { rows: new Set(tops).size, first: tops.filter((t) => t === tops[0]).length, cut: cut.map((p) => p.textContent) };
+      });
+      expect(shape.cut).toEqual([]);
+      expect([[1, 4], [2, 2]]).toContainEqual([shape.rows, shape.first]);
+      if (size === 100) expect([shape.rows, shape.first]).toEqual([1, 4]);
+      await page.goto('/dev/goals/g1/change/a1');
+      const pairs = await page.locator('dl').first().evaluate((dl) => {
+        const rows = [...dl.children].map((d) => [d.querySelector('dt')!.getBoundingClientRect(), d.querySelector('dd')!.getBoundingClientRect()]);
+        const stacked = rows[0]![1].top > rows[0]![0].top + 2;
+        return { stacked, inside: Math.round(rows[0]![1].top - rows[0]![0].bottom), between: Math.round(rows[1]![0].top - rows[0]![1].bottom) };
+      });
+      if (pairs.stacked) expect(pairs.between).toBeGreaterThan(pairs.inside + 4);
+      if (size === 100) expect(pairs.stacked).toBe(false);
+    });
+  }
+}
