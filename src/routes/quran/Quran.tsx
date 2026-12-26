@@ -14,6 +14,8 @@ import { focusNightEnabled } from '../../lib/focusNight';
 import { ChallengeOnHome } from './Challenges';
 import { focusChallengesEnabled } from '../../lib/focusChallenges';
 import { PlanOnHome } from './QuranPlan';
+import { RamadanOnHome } from './Ramadan';
+import { ramadanEnabled } from '../../lib/ramadan';
 import { quranPlanEnabled } from '../../lib/quranPlan';
 import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
@@ -80,7 +82,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     <div className={s.body}>
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
         logs={quran.data.logs} space={quran.space} user={quran.user}
-        focus={focusNightEnabled || focusChallengesEnabled || quranPlanEnabled ? <>
+        focus={focusNightEnabled || focusChallengesEnabled || quranPlanEnabled || ramadanEnabled ? <>
+          {ramadanEnabled && <RamadanOnHome space={quran.space} user={quran.user} />}
           {quranPlanEnabled && <PlanOnHome space={quran.space} user={quran.user} />}
           {focusNightEnabled && <FocusNightOnHome space={quran.space} user={quran.user} />}
           {focusChallengesEnabled && <ChallengeOnHome space={quran.space} user={quran.user} />}

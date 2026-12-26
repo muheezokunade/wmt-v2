@@ -131,6 +131,8 @@ const pages: RouteObject[] = [
       { handle: { title: "Today's part · Qur'an · Grow" }, path: '/grow/quran/challenges/:reading/read', lazy: () => import('../routes/quran/Challenges') },
       // QURAN-PLAN (behind VITE_QURAN_PLAN): a plan to finish the Qur'an, and changing its finish day.
       { handle: { title: "Finish the Qur'an · Grow" }, path: '/grow/quran/plan/:change?', lazy: () => import('../routes/quran/QuranPlan') },
+      // RAMADAN: the countdown, the family khatm and the last ten nights (behind VITE_RAMADAN).
+      { handle: { title: "Ramadan · Qur'an · Grow" }, path: '/grow/quran/ramadan/:screen?/:juz?', lazy: () => import('../routes/quran/Ramadan') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },

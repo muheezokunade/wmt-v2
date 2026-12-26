@@ -170,6 +170,7 @@ jobs:
           FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
           FOCUS_CHALLENGES_OFF: ${{ vars.FOCUS_CHALLENGES_OFF }}
           QURAN_PLAN_ON: ${{ vars.QURAN_PLAN_ON }}
+          RAMADAN_ON: ${{ vars.RAMADAN_ON }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -207,6 +208,11 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$QURAN_PLAN_ON" != "true" ]; then quran_plan=false; else quran_plan=true; fi
           echo "VITE_QURAN_PLAN=${quran_plan}" >> "$GITHUB_ENV"
           echo "Quran plan: ${quran_plan}"
+          # RAMADAN: the countdown, the family khatm and the last ten nights are on in previews and off in production until
+          # the repository variable RAMADAN_ON is set to true (the Reviewer's word, after Muheez's yes).
+          if [ "$TARGET" = "production" ] && [ "$RAMADAN_ON" != "true" ]; then ramadan=false; else ramadan=true; fi
+          echo "VITE_RAMADAN=${ramadan}" >> "$GITHUB_ENV"
+          echo "Ramadan: ${ramadan}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps

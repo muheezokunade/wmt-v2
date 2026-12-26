@@ -1,0 +1,5 @@
+/* RAMADAN: an open juz in the list is one tap, the whole row, to take it. */
+.take { display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 12px; margin: -10px -14px; padding: 10px 14px; border-radius: 18px; color: inherit; text-decoration: none; }
+.take:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.day:has(.take) { grid-template-columns: 1fr; }
+.softLink { text-decoration: none; }
