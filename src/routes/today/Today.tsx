@@ -724,6 +724,8 @@ export function Component() {
   // the actions says how many are still waiting.
   const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
   const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
+  const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
   const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
@@ -946,7 +948,9 @@ export function Component() {
                   <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
                     <span className={s.doneMark} aria-hidden="true"><Tick /></span>
                     {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
-                    <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
+                    {/* TICK-STILL (Reviewer, 12:30): "3 done · 1 sending" in the row's own line, which doesn't wrap, so the row keeps its
+                        height; when they're sent the words go and nothing moves. A screen reader hears "3 done, 1 still sending". */}
+                    <span className={s.doneText}><b>{finished.length} done</b>{sendingDone > 0 && <><span aria-hidden="true"> · {sendingDone} sending</span><span className={s.said}>, {sendingDone} still sending</span></>}{' '}<span className={s.said}>· {doneLine}</span></span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
                   {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}

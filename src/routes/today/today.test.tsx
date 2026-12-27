@@ -244,6 +244,27 @@ describe('Today (D-02)', () => {
       expect(screen.queryByText('Waiting to send')).toBeNull();
       const last = screen.getByRole('checkbox', { name: /Walk 6,000 steps/ });
       expect(last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // under the actions
+      // The done row says it in its own line, and a screen reader hears it (Reviewer, 12:30).
+      const doneRow = screen.getByRole('button', { name: /^2 done, 1 still sending/ });
+      expect(doneRow.textContent).toContain('2 done · 1 sending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('TICK-STILL: when the first tick of the day is the one waiting, the done row is there: "1 done · 1 sending"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const fresh = day();
+      open({ ...fresh, tasks: fresh.tasks.map((t) => ({ ...t, done: false })) });
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      expect(screen.getByRole('button', { name: /^1 done ·/ })).toBeTruthy();
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      expect((await screen.findByRole('button', { name: /^1 done, 1 still sending/ })).textContent).toContain('1 done · 1 sending');
     } finally {
       clock.mockRestore();
     }
