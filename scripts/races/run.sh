@@ -27,7 +27,7 @@ checks() {
     f18_05_leave_lock) echo 1 ;;
     f18_11_cancel_race) echo 1 ;;
     f18_12_duplicate_checkout) echo 1 ;;
-    f18_coin_paths) echo 20 ;;
+    f18_coin_paths) echo 21 ;;
     g05b_last_item_race) echo 1 ;;
     g05_shop_race) echo 2 ;;
     mt03_two_payouts_race) echo 1 ;;
