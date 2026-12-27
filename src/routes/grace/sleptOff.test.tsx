@@ -130,7 +130,8 @@ describe('D-21 I slept off', () => {
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
     view.queryClient.setQueryData(slept.sleptOffKey(TEST_SPACE.id), AVAILABLE);
     expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Send it to tick again.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'I slept off' })).toBeTruthy();
+    // The card's line comes first and its button just after (CI on #921 looked between the two once).
+    expect(await screen.findByRole('button', { name: 'I slept off' })).toBeTruthy();
   });
 
   it('D-21: a buddy note I owe for someone else\'s day does not offer it', async () => {
