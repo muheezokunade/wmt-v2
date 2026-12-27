@@ -695,6 +695,8 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
       await user.click(await screen.findByRole('button', { name: /^1 done/ }));
       await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
       await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      // DONE-CLOSES: the tick folded it away; "Show" brings it back.
+      await user.click(screen.getByRole('button', { name: /^2 done/ }));
       expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
       // c609: the keyboard moves to the next action one frame after the tick; a person can't tap again before that.
       await waitFor(() => expect(document.activeElement?.textContent ?? '').toContain('Walk 6,000 steps'));
@@ -712,6 +714,22 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it('DONE-CLOSES: ticking closes the done group; unticking inside it keeps it open', async () => {
+    const user = userEvent.setup();
+    open(day());
+    const doneLine = await screen.findByRole('button', { name: /^1 done/ });
+    await user.click(doneLine);
+    expect(doneLine.getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByRole('button', { name: /^2 done/ }).getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('button', { name: /^2 done/ }));
+    const ticked = screen.getAllByRole('checkbox').filter((c) => c.getAttribute('aria-checked') === 'true');
+    await user.click(ticked.find((c) => !/Read 2 pages/.test(c.getAttribute('aria-label') ?? ''))!);
+    await user.click(await screen.findByRole('button', { name: 'Yes, uncheck it' }));
+    expect(screen.getByRole('button', { name: /^1 done/ }).getAttribute('aria-expanded')).toBe('true');
   });
 
   it('keeps focus inside the sheet', async () => {

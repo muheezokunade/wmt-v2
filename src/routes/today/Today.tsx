@@ -952,7 +952,7 @@ export function Component() {
                     <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
-                  {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
+                  {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
                 </div>
               )}
               {open && groups.map((g) => (
@@ -1084,11 +1084,30 @@ export function Component() {
                   const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
+                  // DONE-CLOSES (Muheez, #830 27 Dec): a ticked action is hidden at once, so ticking closes the done group
+                  // (unticking inside it doesn't, so two can be put right in a row). The next open action stays where it
+                  // was on the screen: the page moves up by what the group took, at once, with no animation. Every tap still
+                  // counts (lib/secondTap.ts), so where the page can't move that far (near the top of a tall screen), the
+                  // group stays open as before, and #945's pause and "Keep it checked" cover it.
+                  const rowOf = (id: string | undefined) => (id ? listRef.current?.querySelector<HTMLElement>(`[data-task="${id}"]`) : null) ?? null;
+                  const scrollerOf = (el: HTMLElement | null) => {
+                    let box: HTMLElement | null = el?.parentElement ?? null;
+                    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+                    return box;
+                  };
+                  const groupRows = listRef.current?.querySelector<HTMLElement>('[data-done-rows]');
+                  const scroller = scrollerOf(listRef.current);
+                  const room = scroller ? scroller.scrollTop : window.scrollY;
+                  const closing = !confirm.done && showDone && room >= (groupRows?.offsetHeight ?? 0) + (rowOf(t.id)?.offsetHeight ?? 0);
+                  const anchor = closing ? rowOf(after?.id) : null;
+                  const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
+                  if (closing) setShowDone(false);
                   window.requestAnimationFrame(() => {
-                    // c609: if a sheet has opened since (a quick second tap), leave the focus in it.
+                    // The page scrolls in the window on a phone and inside the app's own box on wider screens. #961's scroll
+                    // first; then (c609) if a sheet has opened since (a quick second tap), the focus stays in it.
+                    if (anchor?.isConnected) (scrollerOf(anchor) ?? window).scrollBy({ top: anchor.getBoundingClientRect().top - anchorTop, behavior: 'instant' });
                     if (document.querySelector('[role="dialog"]')) return;
-                    const to = confirm.done ? t.id : after?.id;
-                    const el = to ? listRef.current?.querySelector<HTMLElement>(`[data-task="${to}"]`) : null;
+                    const el = rowOf(confirm.done ? t.id : after?.id);
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
                   });
                 }}
