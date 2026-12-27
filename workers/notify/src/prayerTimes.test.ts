@@ -34,7 +34,7 @@ describe('salah alert times (SALAH-ALERTS)', () => {
       if (url.includes('timingsByCity')) return new Response(JSON.stringify(ANSWER));
       return new Response('down', { status: 503 });
     });
-    const result = await fetchWantedTimes(ENV, fetcher as unknown as typeof fetch);
+    const result = await fetchWantedTimes(ENV, fetcher as unknown as typeof fetch, 2);
     expect(result).toEqual({ wanted: 2, saved: 1, failed: 1, requests: 4 });
     expect(saved).toEqual([{ p_rows: [
       { place_key: 'lagos|nigeria|3', day: '2027-03-11', tz: 'Africa/Lagos', fajr: '05:45', dhuhr: '12:58', asr: '16:10', maghrib: '18:50', isha: '20:00' },

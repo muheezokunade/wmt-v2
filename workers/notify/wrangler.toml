@@ -32,6 +32,22 @@ service = "wmt-notify-staging"
 binding = "DRILL_SINK"
 service = "wmt-push-sink-staging"
 
+# SALAH-QUEUE start: more runs in a prayer's minute (Reviewer, #830 27 Dec 01:12; workers/notify/src/salahQueue.ts).
+# Each message is only "run once". One message at a time per invocation, no retry (the claim's lease covers it), and
+# at most 10 runs at once so the database sees at most 10 claims together. If the queue can't be made, the deploy
+# leaves this block out (scripts/workers/notify-config.sh) and the Worker runs as before.
+[[env.staging.queues.producers]]
+binding = "SALAH_RUNS"
+queue = "wmt-salah-runs-staging"
+
+[[env.staging.queues.consumers]]
+queue = "wmt-salah-runs-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
+max_concurrency = 10
+# SALAH-QUEUE end
+
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
 triggers = { crons = ["* * * * *"] }
@@ -43,3 +59,19 @@ SENTRY_ENVIRONMENT = "production"
 [[env.production.services]]
 binding = "NOTIFY_SELF"
 service = "wmt-notify-production"
+
+# SALAH-QUEUE start: more runs in a prayer's minute (Reviewer, #830 27 Dec 01:12; workers/notify/src/salahQueue.ts).
+# Each message is only "run once". One message at a time per invocation, no retry (the claim's lease covers it), and
+# at most 10 runs at once so the database sees at most 10 claims together. If the queue can't be made, the deploy
+# leaves this block out (scripts/workers/notify-config.sh) and the Worker runs as before.
+[[env.production.queues.producers]]
+binding = "SALAH_RUNS"
+queue = "wmt-salah-runs"
+
+[[env.production.queues.consumers]]
+queue = "wmt-salah-runs"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 0
+max_concurrency = 10
+# SALAH-QUEUE end

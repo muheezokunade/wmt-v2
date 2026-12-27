@@ -1,11 +1,12 @@
 import { REQUEST_BUDGET, run, type Env, type Push, type RunResult } from './sender';
+import { DRILL_TOTAL, drillMessages, fanOut, type SalahQueueEnv } from './salahQueue';
 
 /**
  * Workers Free limits both CPU and outside requests. Each invocation sends to at
  * most three devices. One scheduled run and three extra runs can therefore reach
  * 12 single-device members per tick. Even if all calls share a 50-request limit,
  * 4 × (claim + 3 pushes + report) + 3 bindings + 21 email + 1 receipt = 45,
- * and the prayer times after it (prayerTimes.ts: ask + 2 places + save) = 49.
+ * the salah queue's count (salahQueue.ts, 1) and the prayer times after it (prayerTimes.ts: ask + 1 place + save) = 49.
  * Claims use row locks and leases. A failed binding leaves the next batch queued.
  */
 export const PUSHES_PER_RUN = 3;
@@ -15,7 +16,7 @@ export const EXTRA_RUNS = 3;
 export const DRAIN_PATH = '/v1/drain';
 
 export type SelfBinding = { fetch(request: Request): Promise<Response> };
-export type DrainEnv = Env & { NOTIFY_SELF?: SelfBinding; SENTRY_ENVIRONMENT?: string; DRILL_SINK_ORIGIN?: string; DRILL_SINK?: SelfBinding };
+export type DrainEnv = Env & SalahQueueEnv & { NOTIFY_SELF?: SelfBinding; SENTRY_ENVIRONMENT?: string; DRILL_SINK_ORIGIN?: string; DRILL_SINK?: SelfBinding };
 type Log = Pick<Console, 'log' | 'error'>;
 
 const encoder = new TextEncoder();
@@ -59,8 +60,12 @@ export async function startExtraRun(env: DrainEnv, hop: number, log: Log = conso
  */
 export async function everyMinute(env: DrainEnv, push: Push, emailRequests: number, email: () => Promise<unknown>, log: Log = console): Promise<RunResult> {
   let result: RunResult;
+  // SALAH-QUEUE: with salah alerts due, queued runs take them, and this run takes the other notices first. No queue, or
+  // an error from it: exactly as before.
+  const queued = await fanOut(env, log);
   try {
-    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - 1 - emailRequests - nextRunReserve(env, 0)));
+    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - 1 - emailRequests - nextRunReserve(env, 0) - (env.SALAH_RUNS ? 1 : 0)),
+      undefined, queued > 0);
     log.log(summary('notify', result));
   } finally {
     await email();
@@ -146,4 +151,30 @@ async function drillBatch(request: Request, path: string, env: DrainEnv, hop: nu
     return json({ error: 'wrong synthetic receipt' }, 502);
   }
   return json({ tag, offset, sent: result.sent + rest.sent, first, last: rest.last }, 200);
+}
+
+export const QUEUE_DRILL_PATH = '/v1/drill-queue/';
+/**
+ * SALAH-QUEUE, staging only: POST /v1/drill-queue/<tag> puts the drill's 150 synthetic devices on the queue, 50 messages
+ * of three, and answers when they were queued. The queued runs push to the fake sink and log numbers only; the runner's
+ * tail checks every offset came once, none at 9 ms, all within 3 minutes (scripts/staging/drill). Same token as a drain.
+ */
+export async function handleQueueDrill(request: Request, env: DrainEnv): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+  if (env.SENTRY_ENVIRONMENT !== 'staging') return json({ error: 'staging only' }, 403);
+  const token = request.headers.get('x-notify-drain') ?? '';
+  if (!env.SUPABASE_SERVICE_KEY || !sameText(token, await drainToken(env.SUPABASE_SERVICE_KEY))) return json({ error: 'forbidden' }, 403);
+  const sink = env.DRILL_SINK_ORIGIN;
+  const tag = new URL(request.url).pathname.slice(QUEUE_DRILL_PATH.length);
+  const body = await request.json().catch(() => null) as { tag?: string; sink?: string; total?: number; auth?: string; p256dh?: string } | null;
+  if (!sink || !/^https:\/\/wmt-push-sink-staging\.[a-z0-9-]+\.workers\.dev$/.test(sink) || !/^\d{1,20}$/.test(tag) || !body
+      || body.tag !== tag || body.sink !== sink || body.total !== DRILL_TOTAL
+      || typeof body.auth !== 'string' || !/^[\w-]{22}$/.test(body.auth) || typeof body.p256dh !== 'string' || !/^[\w-]{87}$/.test(body.p256dh)) {
+    return json({ error: 'invalid synthetic batch' }, 400);
+  }
+  if (!env.SALAH_RUNS) return json({ error: 'no queue' }, 503);
+  const messages = drillMessages({ tag, total: DRILL_TOTAL, auth: body.auth, p256dh: body.p256dh, sink });
+  const at = Date.now();
+  await env.SALAH_RUNS.sendBatch(messages);
+  return json({ tag, queued: messages.length, at }, 200);
 }

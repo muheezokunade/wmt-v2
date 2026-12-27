@@ -294,8 +294,10 @@ revoke execute on function public.prayer_days_wanted(integer), public.save_praye
 grant execute on function public.prayer_days_wanted(integer), public.save_prayer_days(jsonb) to service_role;
 
 -- 6. The claim: salah alerts first, outside the daily limit, checked again, never late; and their kind for the Worker ------
+-- p_others_first (Reviewer, #830 27 Dec 01:12): the cron's own run takes the other notices before salah alerts while the
+-- queue's runs take the salah alerts, so everything else keeps moving at prayer time too.
 drop function public.claim_notification_batch(integer);
-create function public.claim_notification_batch(p_budget integer default 50)
+create function public.claim_notification_batch(p_budget integer default 50, p_others_first boolean default false)
 returns table (id uuid, user_id uuid, title text, body text, url text, urgent boolean, devices jsonb, kind text)
 language plpgsql
 security definer
@@ -316,7 +318,7 @@ begin
      where (x.push_status = 'queued' and x.send_after <= v_now)
         or (x.push_status = 'sending'
             and coalesce(x.push_claimed_at, x.send_after) <= v_now - interval '10 minutes')
-     order by (x.urgent or x.kind = 'salah') desc, x.send_after, x.id
+     order by case when p_others_first then x.kind = 'salah' else not (x.urgent or x.kind = 'salah') end, x.urgent desc, x.send_after, x.id
      limit 100
      for update skip locked
   loop
@@ -388,5 +390,40 @@ begin
   end loop;
 end;
 $$;
-revoke execute on function public.claim_notification_batch(integer) from public, anon, authenticated;
-grant execute on function public.claim_notification_batch(integer) to service_role;
+revoke execute on function public.claim_notification_batch(integer, boolean) from public, anon, authenticated;
+grant execute on function public.claim_notification_batch(integer, boolean) to service_role;
+
+-- 7. More runs in a prayer's minute (Reviewer, #830 27 Dec 01:12): the notify Worker puts one "run once" message on a
+-- Cloudflare queue for every three devices with a salah alert due, up to 60, and each queued run does one ordinary run.
+-- This says how many messages to put in, and keeps the day's count under the free plan's operations (about 3 a message):
+-- 2,000 messages a UTC day, so 6,000 operations. Past that, the Worker's own extra runs carry on, as before.
+create table private.salah_queue_days (
+  day      date primary key,
+  messages integer not null default 0 check (messages >= 0)
+);
+comment on table private.salah_queue_days is 'SALAH-ALERTS: queued runs used each UTC day, under the free plan''s operations. No person.';
+revoke all on private.salah_queue_days from public, anon, authenticated;
+
+create function public.salah_fanout(p_most integer default 60, p_day_cap integer default 2000)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  v_now timestamptz := private.rules_now();
+  v_day date := (private.rules_now() at time zone 'UTC')::date;
+  v_devices integer;
+  v_used integer;
+  v_messages integer;
+begin
+  select coalesce(sum(d.n), 0)::integer into v_devices
+    from public.notifications x
+    cross join lateral (select count(*) as n from public.push_subscriptions p where p.user_id = x.user_id) d
+   where x.kind = 'salah' and x.push_status = 'queued' and x.send_after <= v_now and x.send_after > v_now - interval '20 minutes';
+  if v_devices = 0 then return 0; end if;
+  insert into private.salah_queue_days (day) values (v_day) on conflict (day) do nothing;
+  select q.messages into v_used from private.salah_queue_days q where q.day = v_day for update;
+  v_messages := greatest(0, least(coalesce(p_most, 60), ceil(v_devices / 3.0)::integer, coalesce(p_day_cap, 2000) - v_used));
+  if v_messages > 0 then update private.salah_queue_days set messages = messages + v_messages where day = v_day; end if;
+  delete from private.salah_queue_days where day < v_day - 7;
+  return v_messages;
+end $$;
+revoke execute on function public.salah_fanout(integer, integer) from public, anon, authenticated;
+grant execute on function public.salah_fanout(integer, integer) to service_role;

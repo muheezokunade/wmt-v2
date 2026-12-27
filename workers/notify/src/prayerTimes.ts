@@ -6,7 +6,7 @@ import type { Env } from './sender';
  * the same address Today uses, and save them by place. At most PLACES_PER_RUN places a run: 1 call to ask, 1 per place
  * and 1 to save, so the minute stays inside its 50 outside requests (extraRuns.ts). Places only: never a person.
  */
-export const PLACES_PER_RUN = 2;
+export const PLACES_PER_RUN = 1;
 export const prayerRequests = (wanted: number) => (wanted > 0 ? 2 + wanted : 1);
 
 export type Wanted = { place_key: string; day: string; lat: number | string | null; lng: number | string | null; city: string | null; country: string | null; method: number };

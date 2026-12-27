@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(41);
+select plan(45);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -174,6 +174,22 @@ insert into public.pauses (space_id, user_id, start_day, end_day) values ('5a1a0
 delete from public.notifications where user_id = pg_temp.u(1);
 select set_config('wmt.test_now', '2027-03-10 23:40+00', true);
 select is(pg_temp.queue(1), 0, 'SA-36: a paused member gets none');
+
+-- More runs in a prayer's minute: how many queued runs, and the cron's own run keeps the other notices moving.
+delete from public.notifications;
+delete from private.salah_queue_days;
+select set_config('wmt.test_now', '2027-03-12 17:50+00', true);
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after, topic)
+select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'salah', 'Maghrib · 6:50pm', 'Tap to tick it on Today.', 'salah:2027-03-12:maghrib',
+       '2027-03-12 17:50+00', 'salah' from generate_series(1, 6) n;
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after, topic)
+values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(1), 'salah', 'Isha · 8:00pm', 'Tap to tick it on Today.', 'salah:2027-03-12:isha', '2027-03-12 17:50+00', 'salah'),
+       ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(2), 'system', 'Other', 'Fixture', 'sa-other-2', '2027-03-12 17:49+00', null);
+select is(public.salah_fanout(60, 2000), 3, 'SA-42: one queued run for every three devices with a salah alert due (7 devices: 3)');
+select is(public.salah_fanout(2, 2000), 2, 'SA-43: never more than asked for');
+select is(public.salah_fanout(60, 6), 1, 'SA-44: and never past the day''s cap (5 used of 6)');
+select is((select kind from public.claim_notification_batch(5, true) limit 1), 'system',
+  'SA-45: the cron''s own run takes the other notices before salah alerts');
 
 -- Who can see what ------------------------------------------------------------------------------------------------------
 select pg_temp.act_as(pg_temp.u(2));

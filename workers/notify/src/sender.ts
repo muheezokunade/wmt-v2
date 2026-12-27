@@ -29,7 +29,7 @@ const headers = (key: string): Record<string, string> =>
     ? { apikey: key, 'Content-Type': 'application/json' }
     : { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 
-async function rpc(env: Env, name: string, args: Record<string, unknown>): Promise<unknown> {
+export async function rpc(env: Env, name: string, args: Record<string, unknown>): Promise<unknown> {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: headers(env.SUPABASE_SERVICE_KEY),
@@ -58,14 +58,18 @@ type Report = { id: string; sent: boolean; error: string | null; gone: string[] 
  * single-device reminders a run instead of the 15 that one report per notification allowed (A-03).
  * If the report fails, the claims stay "sending" and are reclaimed after 10 minutes.
  */
-export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthetic?: Claimed[]): Promise<RunResult> {
+/**
+ * othersFirst (SALAH-QUEUE): the cron's own run takes the other notices before salah alerts while queued runs take the
+ * salah alerts, so everything else keeps moving at prayer time.
+ */
+export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthetic?: Claimed[], othersFirst = false): Promise<RunResult> {
   if (env.SEND_ENABLED !== 'true' || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0, full: false };
   }
   const limit = Math.max(3, Math.min(REQUEST_BUDGET, Math.floor(budget)));
   const keys: VapidKeys = { tokens: new Map(), publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
   // The drill supplies its entire claim in memory. Never fall through to either database RPC.
-  const due = synthetic ?? ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
+  const due = synthetic ?? ((await rpc(env, 'claim_notification_batch', othersFirst ? { p_budget: limit, p_others_first: true } : { p_budget: limit })) ?? []) as Claimed[];
   const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1, full: false };
   if (due.length === 0) return result;
 
