@@ -86,6 +86,14 @@ update public.profiles p set first_name = 'Member', gender = k.gender, time_zone
 insert into public.memberships (space_id, user_id, created_at, role)
 select pg_temp.s(), pg_temp.u(n), '2026-12-01 09:00+00', (case when k in ('admin', 'owner') then k else 'member' end)::public.space_role
   from kinds where k <> 'new_today';
+-- They were told on the morning of the 12th (the start date's notice), so nobody is told again on the 13th as if back
+-- from a pause (Reviewer, c695).
+do $$ begin
+  if pg_temp.apart_in() then
+    execute 'insert into private.prayers_apart_told (space_id, user_id, told_on) select $1, user_id, date ''2027-01-12'' from public.memberships where space_id = $1'
+      using pg_temp.s();
+  end if;
+end $$;
 update public.tasks set effective_from = case when owner_id = pg_temp.who('prayers_first_day') then date '2027-01-13' else date '2026-12-02' end
  where space_id = pg_temp.s() and builtin is not null;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)

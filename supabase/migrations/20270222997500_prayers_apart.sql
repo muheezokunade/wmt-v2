@@ -83,6 +83,17 @@ create table private.day_prayers (
 alter table private.day_prayers enable row level security;
 revoke all on table private.day_prayers from public, anon, authenticated;
 
+-- Who has been told the prayers stand apart (the morning notice), so a member back from a pause is told once. Notices
+-- themselves are pruned after 30 days, so they can't be the record. Service role only.
+create table private.prayers_apart_told (
+  space_id uuid not null references public.spaces (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  told_on date not null,
+  primary key (space_id, user_id)
+);
+alter table private.prayers_apart_told enable row level security;
+revoke all on table private.prayers_apart_told from public, anon, authenticated;
+
 -- 3. The rule ---------------------------------------------------------------------------------------------------------
 create function private.prayers_apart_on(p_space uuid, p_day date)
 returns boolean
@@ -493,6 +504,19 @@ $n$      -- PRAYERS-APART: from the start date the nudge and the last call count
          and (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
         perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own from today',
           'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
+        v_queued := v_queued + 1;
+      -- Reviewer, c695: a member from before the start date who wasn't told that morning (paused, on leave, a free day)
+      -- is told once, on the first morning they're back, for 90 days. Not a member who joined after it.
+      elsif v_local::time >= time '05:30' and v_local::time < time '09:00'
+         and exists (select 1 from public.space_settings s where s.space_id = m.space_id
+                       and v_day > s.prayers_apart_from and v_day <= s.prayers_apart_from + 90)
+         and not exists (select 1 from private.prayers_apart_told t where t.space_id = m.space_id and t.user_id = m.user_id)
+         and (select (ms.created_at at time zone v_tz)::date from public.memberships ms where ms.space_id = m.space_id and ms.user_id = m.user_id)
+             < (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own now',
+          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
         v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.$n$);
