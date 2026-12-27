@@ -17,7 +17,7 @@ describe('COACH: every reply is checked before a member sees it', () => {
   });
 
   it.each([
-    ['a verse in Arabic', 'Remember بسم الله when you start?', 'script'],
+    ['Arabic script', 'Remember your كتاب when you start?', 'script'],
     ['a link', 'Have you seen example.com for this?', 'link'],
     ['a verse', 'As it says in Surah Baqarah 286, small steps. When are you free?', 'scripture'],
     ['a saying', 'The Prophet said small deeds are best. When are you free?', 'scripture'],
