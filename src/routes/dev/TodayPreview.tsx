@@ -179,7 +179,11 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const first = closedAsMissed(sample());
+    const sampled = closedAsMissed(sample());
+    // PAUSE-PRAYERS: ?pausedall is a day inside a pause of every action: the five prayers are paused with them.
+    const first = new URLSearchParams(window.location.search).has('pausedall')
+      ? { ...sampled, tasks: [], set_aside: sampled.tasks.map(({ id, title, anchor, at_time, must, goal_id, pillar, builtin }) => ({ id, title, anchor, at_time, must, goal_id, pillar, builtin, why: 'paused' as const })) }
+      : sampled;
     // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
     const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
     const plain = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
