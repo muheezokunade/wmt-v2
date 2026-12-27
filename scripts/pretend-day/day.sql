@@ -83,21 +83,41 @@ insert into public.day_results (space_id, user_id, day, status, tasks_total, tas
 select pg_temp.s(), pg_temp.who('returning'), d::date, 'met', 8, 7, 87, false, false
   from generate_series(date '2027-01-01', date '2027-01-04', interval '1 day') d;
 select private.refresh_streak(pg_temp.s(), pg_temp.u(n)) is null from kinds where k not in ('new_today', 'admin');
--- Pauses: one of three actions; all three; everything; one ended as a mistake (made on the 10th); one that ended yesterday.
-insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, series_ids, reason, status, effective_from)
-select pg_temp.s(), pg_temp.who(k), '2027-01-11', '2027-01-15', false,
-       (select array_agg(t.series_id) from public.tasks t where t.owner_id = pg_temp.who(k) and t.builtin is null
-          and (k = 'every_action_paused' or t.title = 'Action 1')),
-       'A made-up reason for these test days.', 'approved', '2027-01-11'
-  from unnest(array['some_paused', 'every_action_paused']) k;
-insert into public.pauses (space_id, user_id, start_day, end_day) values
-  (pg_temp.s(), pg_temp.who('fully_paused'), '2027-01-12', '2027-01-14'),
-  (pg_temp.s(), pg_temp.who('returning'), '2027-01-05', '2027-01-12');
-select pg_temp.at('2027-01-10 09:00+00');
-insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason, created_by, created_at)
-values (pg_temp.s(), pg_temp.who('ended_as_mistake'), '2027-01-11', '2027-01-15', true, 'Raised on WhatsApp: a made-up emergency.', pg_temp.who('admin'), '2027-01-10 09:00+00');
-select private.apply_pause_request((select id from public.pause_requests where user_id = pg_temp.who('ended_as_mistake')), '2027-01-11', pg_temp.who('admin'), null) is null;
-update public.pause_requests set decided_at = '2027-01-10 09:00+00' where user_id = pg_temp.who('ended_as_mistake');
+-- Pauses, through the app's own calls (Reviewer, 07:17: yesterday's fault came in by inserting rows): a member's request
+-- of some actions that an admin approves; an admin's pause of everything; one made on the 10th that an admin will end as a
+-- mistake; and one that ended yesterday.
+create function pg_temp.as_user(p_k text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.who(p_k), 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+create function pg_temp.ask_some(p_k text, p_all boolean) returns void language plpgsql as $$
+declare v_req uuid;
+begin
+  perform pg_temp.at('2027-01-10 09:00+00');
+  perform pg_temp.as_user(p_k);
+  v_req := public.request_pause(pg_temp.s(), '2027-01-11', '2027-01-15', false,
+             array(select t.id from public.tasks t where t.owner_id = pg_temp.who(p_k) and t.builtin is null and (p_all or t.title = 'Action 1')),
+             'A made-up reason for these test days, long enough.', null);
+  execute 'reset role';
+  perform pg_temp.as_user('admin');
+  perform public.decide_pause_request(v_req, true, null);
+  execute 'reset role';
+end $$;
+create function pg_temp.admin_pause(p_k text, p_made text, p_start date, p_end date) returns void language plpgsql as $$
+begin
+  perform pg_temp.at(p_made);
+  perform pg_temp.as_user('admin');
+  perform public.admin_create_pause(pg_temp.s(), pg_temp.who(p_k), p_start, p_end, true, '{}', 'Raised on WhatsApp: a made-up emergency.');
+  execute 'reset role';
+end $$;
+grant select on kinds to authenticated;
+grant execute on all functions in schema pg_temp to authenticated;
+select pg_temp.ask_some('some_paused', false);
+select pg_temp.ask_some('every_action_paused', true);
+select pg_temp.admin_pause('returning', '2027-01-05 08:00+00', '2027-01-05', '2027-01-12');
+select pg_temp.admin_pause('ended_as_mistake', '2027-01-10 09:00+00', '2027-01-11', '2027-01-15');
+select pg_temp.admin_pause('fully_paused', '2027-01-12 08:00+00', '2027-01-12', '2027-01-14');
 -- She carried on ticking on the 11th and 12th, as if she weren't paused.
 create function pg_temp.ticked_then(p_k text, p_day date) returns void language plpgsql as $$
 begin
@@ -166,6 +186,9 @@ create function pg_temp.owes(p_k text) returns text language sql as $$
 grant select on kinds to authenticated;
 grant select, insert on seen to authenticated;
 grant execute on all functions in schema pg_temp to authenticated;
+
+-- What they were told on earlier days (the pauses being made) isn't part of today.
+insert into told_before select id from public.notifications where space_id = pg_temp.s();
 
 -- 4:30am: before Fajr. New today signs up and accepts the rules.
 select pg_temp.at('2027-01-13 03:30+00');
@@ -267,7 +290,7 @@ insert into want values
   ('prayers_first_day', 'day', 'perfect 100%', 'On the prayers'' first day, unticked prayers can''t make it missed: their own actions are all done.'),
   ('prayers_first_day', 'owes', '-', 'Not missed, so nothing owed.'),
   ('prayers_first_day', 'streak', '8', 'It counts like any perfect day.'),
-  ('prayers_first_day', 'told', 'One hour to the lock | Still time today | Your day is ready | Your five daily prayers count from today', 'One notice that morning; the nudges still count the prayers (Reviewer to confirm).'),
+  ('prayers_first_day', 'told', 'Your day is ready | Your five daily prayers count from today', 'One notice that morning; in the evening the notices count only their own actions, all done, so none is sent.'),
   ('some_paused', '04:30 list', '7 to tick, 1 set aside', 'The paused action is set aside; the prayers and the other two count.'),
   ('some_paused', 'day', 'perfect 100%', 'Everything that counts is ticked.'),
   ('some_paused', 'owes', '-', 'Not missed, so nothing owed.'),
@@ -300,7 +323,7 @@ insert into want values
   ('fee_due', 'refused ticks', 'ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked', 'A fee past its grace pauses ticking.'),
   ('fee_due', 'day', 'missed 0%', 'A day on which ticking was paused at the lock is missed (DEC-21).'),
   ('fee_due', 'owes', '-', 'When only the fee paused ticking, the day asks for nothing more (PAUSED-DAYS).'),
-  ('fee_due', 'streak', '0', 'A missed day takes the streak back to nothing (Reviewer to confirm, for a day only the fee paused).'),
+  ('fee_due', 'streak', '0', 'A missed day takes the streak back to nothing, even one only the fee paused (the rule today).'),
   ('fee_due', 'told', 'Ticking is paused | Ticking is still paused', 'They''re told why, morning and evening, instead of the usual reminders.'),
   ('new_today', '04:30 list', '0 to tick, 0 set aside', 'Day 1 is the day after the rules are accepted.'),
   ('new_today', 'day', '-', 'Nothing of theirs closes today.'),
