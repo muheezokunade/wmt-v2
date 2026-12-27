@@ -31,6 +31,7 @@
 .strip:has(.actions > :nth-child(2)) .actions { flex: 1 1 100%; justify-content: flex-start; }
 /* Reviewer 18:51: "put back" is one box with one button, in place of the start row; "They've finished" is the quiet
    second choice beside it. */
-.putBack { flex-wrap: wrap; }
+.putBack { flex-wrap: wrap; gap: 8px 16px; }
 .putBack .text { flex-basis: 100%; }
-.putBack .quiet { margin-left: auto; min-height: var(--tap); color: var(--ink-soft, var(--ink)); }
+/* A real button: 44 px high, with room around it, apart from Put them back (Reviewer 19:36). */
+.putBack .quiet { display: inline-flex; align-items: center; margin-left: auto; min-height: var(--tap); padding: 0 12px; color: var(--ink-soft, var(--ink)); }

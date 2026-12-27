@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(28);
+select plan(32);
 
 create function pg_temp.id(x text) returns uuid language sql as $$ select ('5e000000-0000-4000-8000-0000000000' || x)::uuid $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
@@ -142,6 +142,18 @@ select is(pg_temp.try('e5', '2027-03-11 09:00+00', $$ select public.my_excused_o
   'LEB-18: the box is gone');
 select is(pg_temp.try('e5', '2027-03-11 09:00+00', $$ select public.reopen_excused('2027-03-14') $$), 'not_reopenable',
   'LEB-19: and the days can''t be put back after it');
+
+-- How long the box stays if she presses neither button (Reviewer 19:36): until the days can no longer be put back. That's
+-- 7 days after they ended, or sooner once the period's most days have passed; then "Not praying these days?" is back.
+insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.id('e2'), '2027-03-05', '2027-03-08');
+select is(pg_temp.try('e2', '2027-03-15 09:00+00', $$ select public.my_excused_options() -> 'reopen' -> 'ended_on' $$), 'ok "2027-03-08"',
+  'LEB-20: 7 days after they ended, the box still shows');
+select is(pg_temp.try('e2', '2027-03-16 09:00+00', $$ select public.my_excused_options() -> 'reopen' $$), 'ok null',
+  'LEB-21: on the 8th day it gives way by itself');
+select is(pg_temp.try('e4', '2027-03-12 09:00+00', $$ select public.my_excused_options() -> 'reopen' -> 'ended_on' $$), 'ok "2027-03-10"',
+  'LEB-22: a short period that ended on the 10th can be put back on the 12th');
+select is(pg_temp.try('e4', '2027-03-16 09:00+00', $$ select public.my_excused_options() -> 'reopen' $$), 'ok null',
+  'LEB-23: and gives way sooner, once its 15 days from the start have passed');
 
 select * from finish();
 rollback;
