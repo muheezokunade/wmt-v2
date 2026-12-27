@@ -52,6 +52,10 @@ jobs:
       - name: Pretend day (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: bash scripts/pretend-day/run.sh
+      # PRAYERS-APART (Reviewer, c675): the evening notice's one-off script, on this database, every case rolled back.
+      - name: The evening notice script (made-up members, rolled back)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: bash scripts/oneoff/prayers-apart-eve.test.sh
       # Race tests commit synthetic fixtures, so run them last. A pgTAP
       # failure still fails the gate even when all races subsequently pass.
       - name: Every race test (expect all to pass, none missing)
