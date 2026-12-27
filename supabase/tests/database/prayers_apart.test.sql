@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(63);
+select plan(66);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -61,6 +61,9 @@ $$;
 create function pg_temp.prayers(n int, p_day date) returns text language sql as $$
   select coalesce((select due || ' ' || done || ' ' || left_prayers::text || ' ' || compulsory from private.day_prayers
                     where space_id = pg_temp.s() and user_id = pg_temp.u(n) and day = p_day), 'none')
+$$;
+create function pg_temp.as_user_id(p uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true)
 $$;
 create function pg_temp.as_user(n int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(n), 'role', 'authenticated')::text, true)
@@ -284,9 +287,28 @@ select set_config('wmt.test_now', '2026-12-31 22:10+00', true);
 select private.close_member_day(pg_temp.r(), ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, '2026-12-31') from generate_series(1, 3) n;
 select is((select string_agg(right(user_id::text, 1) || ' ' || day, ', ' order by user_id) from public.day_results where space_id = pg_temp.r()),
   '1 2026-12-31, 3 2026-12-31', 'PA-52: at 23:10 Lagos, Lagos and Kuala Lumpur have closed 31 December, London hasn''t');
+-- London has ticked four of the five prayers on 31 December: the old rule counts that day (80%), the new one wouldn't.
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+select t.space_id, t.id, t.owner_id, '2026-12-31', true, '2026-12-31 20:00+00', gen_random_uuid()
+  from public.tasks t where t.space_id = pg_temp.r() and t.owner_id = 'f9975000-0000-4000-8000-0000000000d2' and t.builtin <> 'isha';
+select pg_temp.as_user_id('f9975000-0000-4000-8000-0000000000d2');
+set local role authenticated;
+create temp table london_before as select public.my_day(pg_temp.r()) - 'now' as d;
+reset role;
 update public.space_settings set prayers_apart_from = '2027-01-01' where space_id = pg_temp.r();
 select is((select prayers_apart_from from public.space_settings where space_id = pg_temp.r()), date '2027-01-01',
   'PA-53: so the date can be set then, for 1 January');
+-- Thursday 18:30 to midnight: the date is set but hasn't come. Everything is the old rule.
+set local role authenticated;
+select is(public.my_day(pg_temp.r()) - 'now', (select d from london_before),
+  'PA-53b: with the date set but not come, Today reads exactly as before (prayers in the 80%, no prayers block, no MUSTs added)');
+select throws_ok($$select public.set_salah_must('f9975000-0000-4000-8000-0000000000a3', 'fajr', true)$$, 'P0001', 'prayers_apart',
+  'PA-53c: the prayer MUST switch is refused from the moment the date is set (today''s app hides it)');
+reset role;
+select set_config('wmt.test_now', '2026-12-31 23:10+00', true);
+select is(private.close_member_day(pg_temp.r(), 'f9975000-0000-4000-8000-0000000000d2', '2026-12-31')::text
+          || ' / ' || coalesce((select due::text from private.day_prayers where space_id = pg_temp.r() and day = '2026-12-31'), 'none'),
+  'met / none', 'PA-53d: London''s 31 December closes by the old rule: 4 of 5 is met, and nothing is kept apart');
 select set_config('wmt.test_now', '2027-01-01 15:10+00', true);   -- Kuala Lumpur's 1 January has closed
 select private.close_member_day(pg_temp.r(), 'f9975000-0000-4000-8000-0000000000d3', '2027-01-01');
 select throws_ok($$update public.space_settings set prayers_apart_from = '2027-01-02' where space_id = 'f9975000-0000-4000-8000-0000000000a3'$$,
