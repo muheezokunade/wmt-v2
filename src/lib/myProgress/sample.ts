@@ -3,7 +3,7 @@
 // be checked against the drawing. Nothing here is anyone's real data.
 import type { MyProgressRows, ProgressAct, ProgressDay, ProgressGoal } from './types';
 
-export type SampleKind = 'month' | 'first' | 'hard' | 'part';
+export type SampleKind = 'month' | 'first' | 'hard' | 'part' | 'three' | 'long';
 
 export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
   let seed = 7;
@@ -14,7 +14,7 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
   const goals: Array<ProgressGoal & { at: number; miss: number }> = [
     { id: 'q', title: 'Read 2 pages of Qur’an', area: 'faith', on: [0, 1, 2, 3, 4, 5, 6], at: 6.3, miss: .06, before: [78, 86], per: 2, unit: 'pages' },
     { id: 'w', title: 'Walk 6,000 steps', area: 'health', on: [0, 1, 2, 3, 4, 5, 6], at: 7.6, miss: .1, before: [74, 81], per: null, unit: null },
-    { id: 'c', title: '30 minutes of my course', area: 'learning', on: [0, 1, 2, 3, 4], at: 12.2, miss: .08, before: [70, 76], per: null, unit: null },
+    { id: 'c', title: kind === 'long' ? 'Thirty minutes of my online bookkeeping course, then write up my notes for the study group' : '30 minutes of my course', area: 'learning', on: [0, 1, 2, 3, 4], at: 12.2, miss: .08, before: [70, 76], per: null, unit: null },
     { id: 'p', title: 'No phone after 10pm', area: 'faith', on: [0, 1, 2, 3, 4, 5, 6], at: 22.2, miss: .1, before: [66, 71], per: null, unit: null },
     { id: 's', title: 'Strength training', area: 'health', on: [0, 2, 5], at: 17.6, miss: .42, before: [77, 69], per: null, unit: null },
   ];
@@ -23,6 +23,8 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
   const away = new Set([19, 20]);
   const days: ProgressDay[] = [];
   for (let d = 1; d <= N; d++) {
+    // ?three: joined on 29 January, so three days counted.
+    if (kind === 'three' && d < 29) { days.push({ d, wd: wd(d), status: 'before', pct: null, acts: [] }); continue; }
     if (away.has(d)) { days.push({ d, wd: wd(d), status: 'out', pct: null, acts: [] }); continue; }
     const bad = missed.has(d), late = bad ? 3.4 : 0;
     const acts: ProgressAct[] = prayers.map(([k, at], i) => ({
@@ -41,7 +43,7 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
     const n = acts.filter((a) => a.done).length, pct = Math.round(n / acts.length * 100);
     days.push({ d, wd: wd(d), pct, status: bad ? 'missed' : pct === 100 ? 'perfect' : 'met', acts });
   }
-  const first = kind === 'first';
+  const first = kind === 'first' || kind === 'three';
   return {
     month: '2027-01-01', first_month: first, name: 'Maryam', joined: first ? '2027-01-01' : '2026-08-01', days,
     goals: goals.map((g): ProgressGoal => ({ id: g.id, title: g.title, area: g.area, on: g.on, per: g.per, unit: g.unit, before: first ? [null, null] : g.before })),
@@ -51,7 +53,7 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
     since: first ? { counted: 24, best: 7, pages: 54 } : { counted: 113, best: 14, pages: 291 },
     belts: first ? [['White', '2027-01-01']] : [['White', '2026-08-01'], ['Yellow', '2026-10-01'], ['Green', '2027-01-01']],
     review: { worked: 'Reading straight after Fajr, before I touch my phone.', change: 'Pack my gym bag on Thursday night.' },
-    quran: Array.from({ length: N }, (_, i) => (away.has(i + 1) ? 0 : 2)),
+    quran: Array.from({ length: N }, (_, i) => (away.has(i + 1) || (kind === 'three' && i < 28) ? 0 : 2)),
     khatm_page: 380,
   };
 }

@@ -20,6 +20,8 @@ for (const look of ['dawn', 'dusk'] as const) {
     const pdf = await readFile((await download.path())!);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.toString('latin1').match(/\/Type \/Page /g)).toHaveLength(6);
+    // Every page the same length (Reviewer, #830 15:29): one MediaBox for all six.
+    expect(new Set(pdf.toString('latin1').match(/\/MediaBox \[[^\]]+\]/g)).size).toBe(1);
     // Every page is a real picture, not an empty one: a page of the report is never smaller than 20 KB as a JPEG.
     const sizes = [...pdf.toString('latin1').matchAll(/\/Subtype \/Image .*?\/Length (\d+)/g)].map((m) => Number(m[1]));
     expect(sizes).toHaveLength(6);

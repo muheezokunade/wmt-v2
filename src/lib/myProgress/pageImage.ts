@@ -58,11 +58,19 @@ async function styledCopy(node: Element, families: Set<string>): Promise<Element
 }
 
 /** The page as a JPEG, `scale` times its size on screen. */
-export async function pageJpeg(page: HTMLElement, scale = 2): Promise<{ jpeg: Uint8Array; width: number; height: number }> {
-  const { width, height } = page.getBoundingClientRect();
+export async function pageJpeg(page: HTMLElement, scale = 2, pageHeight?: number): Promise<{ jpeg: Uint8Array; width: number; height: number }> {
+  const { width } = page.getBoundingClientRect();
+  const height = Math.max(pageHeight ?? 0, page.getBoundingClientRect().height);
   const families = new Set<string>();
-  const copy = await styledCopy(page, families);
-  (copy as HTMLElement).style.margin = '0';
+  const copy = await styledCopy(page, families) as HTMLElement;
+  // In the file a page fills its paper: no round corners showing the paper behind, and every page the same length, the
+  // page's own colour filling the rest and its footer at the bottom (Reviewer, #830 15:29).
+  copy.style.margin = '0';
+  copy.style.borderRadius = '0';
+  copy.style.height = height + 'px';
+  copy.style.boxSizing = 'border-box';
+  // The footer's written-out position is its place on screen; in the longer page it belongs at the bottom.
+  for (const foot of copy.querySelectorAll<HTMLElement>('footer')) for (const side of ['top', 'inset-block-start']) foot.style.setProperty(side, 'auto');
   const fonts = await fontFaces(families);
   const html = new XMLSerializer().serializeToString(copy);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><style>${fonts}</style>` +

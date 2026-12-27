@@ -47,8 +47,11 @@
 .key b { width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center; }
 .key b .star { width: 9px; height: 9px; }
 .key em { font-style: normal; color: var(--mp-muted); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin-top: .75rem; }
-.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: .625rem; }
+.tiles { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.tiles > div { flex: 1 1 max(9rem, calc(50% - .75rem)); min-width: 0; }
+/* Page 5 (Reviewer, #830 15:29): three in a row where they fit; a card alone on its row takes the whole row, so no gap shows. */
+.three { gap: .625rem; }
+.three > div { flex: 1 1 max(5.5rem, calc(33.333% - .625rem)); }
 .tiles > div { padding: .8rem .95rem; border-radius: 18px; background: var(--mp-tile); }
 .tiles strong { display: block; font-size: 2.125rem; font-weight: 300; line-height: 1.1; letter-spacing: -.03em; }
 .tiles span { display: block; font-size: .78rem; line-height: 1.35; color: var(--mp-soft); overflow-wrap: anywhere; }
@@ -85,8 +88,8 @@
 .sal span { font-size: .75rem; font-weight: 600; }
 .sal small { display: block; margin-top: 7px; font-size: .75rem; color: var(--mp-muted); }
 .goal { margin-top: .95rem; }
-.goal p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .125rem .625rem; margin: 0; font-size: .84rem; font-weight: 700; }
-.goalName { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; min-width: 0; }
+.goalTitle { margin: 0; font-size: .84rem; font-weight: 700; overflow-wrap: anywhere; }
+.goalMeta { display: flex; justify-content: space-between; gap: .625rem; margin: .125rem 0 0; }
 .goal small { white-space: nowrap; font-size: .75rem; font-weight: 500; color: var(--mp-muted); }
 .up, .down { white-space: nowrap; }
 .up, .down { flex: none; font-size: .75rem; font-weight: 700; }
@@ -96,7 +99,8 @@
 :global(html[data-look="dusk"]) .down { color: #f3b27a; }
 .meter { height: 8px; margin-top: 7px; border-radius: 9px; background: var(--mp-out); overflow: hidden; }
 .meter u { display: block; height: 100%; border-radius: 9px; background: var(--mp-line); }
-.belts > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: .625rem; margin-top: .625rem; }
+.belts > div { display: flex; flex-wrap: wrap; gap: .625rem; margin-top: .625rem; }
+.belts > div > div { flex: 1 1 max(5.5rem, calc(33.333% - .625rem)); min-width: 0; }
 .belts > div > div { padding: .55rem .75rem; border-radius: 13px; background: var(--mp-chip); }
 .belts svg { display: block; width: 44px; margin-bottom: 6px; }
 .belts strong, .belts span { display: block; font-size: .8125rem; line-height: 1.3; }

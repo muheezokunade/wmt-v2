@@ -41,7 +41,7 @@ function Cover({ r, f, m }: Ctx) {
 function Calendar({ r, f, m, total }: Ctx) {
   const byDay = new Map(r.days.map((d) => [d.d, d]));
   const label = { perfect: 'perfect', met: 'counted', missed: 'missed', out: 'day off', before: 'before you joined' } as const;
-  const out = r.days.filter((d) => d.status === 'out' || d.status === 'before').length;
+  const out = r.days.filter((d) => d.status === 'out').length;
   const key: Array<[string, string, number]> = [
     ['perfect', 'Perfect', f.perfect.length], ['met', 'Counted', f.on.length - f.perfect.length], ['missed', 'Missed', f.miss.length], ['out', 'Day off', out],
   ];
@@ -54,7 +54,8 @@ function Calendar({ r, f, m, total }: Ctx) {
         {Array.from({ length: m.firstWd }, (_, i) => <b key={'gap' + i} aria-hidden="true" />)}
         {Array.from({ length: m.length }, (_, i) => {
           const day = byDay.get(i + 1);
-          const kind = day ? (day.status === 'before' ? 'out' : day.status) : 'later';
+          // Days before they joined look like days still to come: they were never theirs to count (rule 5).
+          const kind = day && day.status !== 'before' ? day.status : 'later';
           return <b key={i} className={s[kind]} aria-label={day ? `${i + 1} ${m.month}, ${label[day.status]}` : undefined}>
             {i + 1}{day?.status === 'perfect' && <Star />}
           </b>;
@@ -120,7 +121,9 @@ function Week({ f, m, total }: Ctx) {
 function GoalRow({ g, slip, compare }: { g: GoalFinding; slip: boolean; compare: boolean }) {
   const last = g.before[1], d = last == null ? null : g.v - last;
   return <div className={s.goal}>
-    <p><span className={s.goalName}><span>{g.title}</span><small>{g.n} of {g.of}</small></span>
+    {/* Two lines for every goal, long or short: the name, then the count and the change (Reviewer, #830 15:29). */}
+    <p className={s.goalTitle}>{g.title}</p>
+    <p className={s.goalMeta}><small>{g.n} of {g.of}</small>
       {compare && d != null && <span className={d < 0 ? s.down : s.up}>{d < 0 ? 'Down' : 'Up'} from {last}%</span>}</p>
     <div className={s.meter} role="img" aria-label={`${g.v}%`}><u style={{ width: g.v + '%' }} className={slip ? s.warm : undefined} /></div>
   </div>;
