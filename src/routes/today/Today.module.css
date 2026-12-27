@@ -359,3 +359,6 @@
   .circles { gap: 6px; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .circles::-webkit-scrollbar { display: none; }
 }
+
+/* PRAYER-STILL: the room a prayer's time takes in its heading, kept (unseen) until today's time arrives. */
+.roomForTime { visibility: hidden; }

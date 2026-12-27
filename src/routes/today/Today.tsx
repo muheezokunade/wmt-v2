@@ -23,8 +23,8 @@ import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTi
 import { holdUpdates } from '../../app/appUpdate';
 import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
-import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
-import { usePrayerPlace } from '../../lib/prayerLocation';
+import { inZone, isFriday, lastKnownTimes, prayerPlaceKey, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { asksForLocation, usePrayerLocation, usePrayerPlace } from '../../lib/prayerLocation';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
@@ -224,8 +224,24 @@ export function Component() {
   // "Uncheck this task?": it's a thumb tapping the same spot for the next one, not someone who wants it undone.
   const justTicked = useRef<{ id: string; at: number } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
-  const [, setPlaceVersion] = useState(0);
+  const [placeVersion, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  // PRAYER-STILL (Reviewer, #830 27 Dec): the prayer hours that put the list in order are chosen once, when it first shows:
+  // today's times if this phone has them, otherwise the last ones it had for this same place (a minute or two out). When
+  // today's arrive later, only the words change; the rows don't move under a finger. A new order comes the next time
+  // Today opens, when the day changes, or when the member sets an action's time here (placeVersion).
+  const location = usePrayerLocation(userId);
+  const placeSettled = profile.data !== undefined && !(asksForLocation(userId) && location.isPending && location.fetchStatus !== 'idle');
+  const placeId = prayerPlaceKey(place);
+  const orderSeed = (): PrayerHours | null => {
+    if (pt) return hoursOf(pt);
+    const known = lastKnownTimes(place);
+    return known && data ? hoursOf(inZone(known, data.time_zone)) : null;
+  };
+  const [order, setOrder] = useState<{ day: string; place: string | null; version: number; hours: PrayerHours | null } | null>(null);
+  const orderNow = Boolean(order && data && order.day === data.day && order.place === placeId && order.version === placeVersion);
+  if (data && placeSettled && !orderNow) setOrder({ day: data.day, place: placeId, version: placeVersion, hours: orderSeed() });
+  const orderHours = orderNow ? order!.hours : orderSeed();
 
   /** The unsent ticks on the screen now: action, and the day it's for. */
   const shownPending = useRef(new Map<string, string>());
@@ -381,7 +397,7 @@ export function Component() {
       // Comeback mode's focus actions first (D-06), then by time (prayer times when set, G-17).
       const fa = data?.focus?.includes(a.id) ? 0 : 1;
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
-      return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
+      return fa - fb || taskHour(a, orderHours) - taskHour(b, orderHours) || a.title.localeCompare(b.title);
     });
   // PLACE-ACTIONS: moved members' actions all came across as "Any time"; 3 or more get the one-time card.
   const anyTime = tasks.filter((t) => t.anchor === 'any_time' && !t.builtin);
@@ -744,7 +760,7 @@ export function Component() {
   // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
   const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
-  const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
+  const groups = groupTasks(tasks.filter(isOpen), { prayers: orderHours, shown: prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
   const doneNames = [...finished.filter((t) => t.builtin), ...finished.filter((t) => !t.builtin)].map((t) => nameOf(t, remember).title);
   const doneLine = doneNames.length > 3 ? `${doneNames.slice(0, 2).join(', ')} and ${doneNames.length - 2} more`
@@ -985,8 +1001,11 @@ export function Component() {
                 </div>
               )}
               {open && groups.map((g) => (
-                <section key={g.key} aria-label={g.label}>
-                  <h3 className={s.groupHead}>{g.label}</h3>
+                <section key={g.key} aria-label={g.time ? `${g.label} · ${g.time}` : g.label}>
+                  <h3 className={s.groupHead}>
+                    {g.label}
+                    {g.room && <span className={g.time ? undefined : s.roomForTime} aria-hidden={g.time ? undefined : true}>{` · ${g.time ?? g.room}`}</span>}
+                  </h3>
                   {g.tasks.map((t) => row(t))}
                 </section>
               ))}
@@ -1125,7 +1144,7 @@ export function Component() {
                   // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
                   // "Asr done, 5 left". Unticked, it goes to the action where it now is.
                   const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
-                  const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
+                  const after = order.find((x) => taskHour(x, orderHours) >= taskHour(t, orderHours)) ?? order[0];
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
                   // DONE-CLOSES (Muheez, #830 27 Dec): a ticked action is hidden at once, so ticking closes the done group
@@ -1283,7 +1302,8 @@ function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<vo
   );
 }
 
-type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
+/** `time` is the prayer's time today once it's known ("5:41AM"); `room` keeps its width from the start (PRAYER-STILL). */
+type Grouped = { key: string; label: string; time?: string; room?: string; hour: number; tasks: DayTask[] };
 
 /**
  * UI audit finding 21: the list grouped under small headers ("FAJR · 5:30AM", "DURING THE DAY",
@@ -1292,12 +1312,19 @@ type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
  */
 function groupTasks(
   tasks: DayTask[],
-  { prayers, labels, focus }: { prayers: PrayerHours | null; labels: Array<{ key: PrayerKey; label: string }>; focus: string[] },
+  { prayers, shown, labels, focus }: {
+    /** The hours that order and group the list (PRAYER-STILL: chosen once). */
+    prayers: PrayerHours | null;
+    /** Today's own times, for the headings only, when they've arrived. */
+    shown?: PrayerHours | null;
+    labels: Array<{ key: PrayerKey; label: string }>;
+    focus: string[];
+  },
 ): Grouped[] {
   const hours = prayers ?? ROUGH_PRAYER_HOURS;
   const groups = new Map<string, Grouped>();
-  const add = (key: string, label: string, hour: number, task: DayTask) => {
-    const g = groups.get(key) ?? { key, label, hour, tasks: [] };
+  const add = (key: string, label: string, hour: number, task: DayTask, time?: { time?: string; room?: string }) => {
+    const g = groups.get(key) ?? { key, label, hour, tasks: [], ...time };
     g.hour = Math.min(g.hour, hour);
     g.tasks.push(task);
     groups.set(key, g);
@@ -1313,8 +1340,10 @@ function groupTasks(
         ?? (labels[0] && hours[labels[0].key] - hour <= 1 ? labels[0] : undefined);
       if (!slot) add('early', 'BEFORE FAJR', hour, task);
       else {
-        const at = prayers ? ` · ${formatHours(prayers[slot.key]).toUpperCase()}` : '';
-        add(slot.key, `${slot.label.toUpperCase()}${at}`, hours[slot.key], task);
+        // The heading's time fills in when today's arrive, in room kept for it, so the heading's height never changes.
+        const time = shown ? formatHours(shown[slot.key]).toUpperCase() : undefined;
+        const room = formatHours((prayers ?? ROUGH_PRAYER_HOURS)[slot.key]).toUpperCase();
+        add(slot.key, slot.label.toUpperCase(), hours[slot.key], task, { time, room });
       }
     }
   }
