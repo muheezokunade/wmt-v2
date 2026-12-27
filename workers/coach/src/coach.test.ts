@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, modelFor, type Env } from './index';
 import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, type Outcome } from './model';
 import { pastLines } from '../../../src/lib/coachPast';
-import { BACK, CHANGE, messagesFor, mostFor, PAST, SHAPE, SYSTEM } from './prompt';
+import { BACK, CHANGE, messagesFor, mostFor, PAST, RAMADAN, SHAPE, SYSTEM } from './prompt';
 
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', SENTRY_ENVIRONMENT: 'staging' };
@@ -460,5 +460,50 @@ describe('COACH-BACK: "Back on track"', () => {
     expect((await body(await send({ back: true })))[1]).toMatchObject({ reply: { kind: 'step', on: '2027-02-11' } });
     database.coach_turn_begin = () => about;
     expect((await body(await send({ back: true })))[1]).toMatchObject({ reply: { kind: 'ask' } });
+  });
+});
+
+describe('COACH-RAMADAN: a plan for Ramadan', () => {
+  const ok = { reply: { kind: 'ask' as const, say: 'When is your day quiet?', choices: [] }, cost: 5, result: 'ok' };
+
+  it('without it the call is exactly what it was', async () => {
+    const seen: Chat[] = [];
+    for (const over of [{}, { ramadan: false }]) await send(over, { model: stub(ok, seen) });
+    for (const call of calls.filter((c) => c.name === 'coach_turn_begin')) expect(call.args).not.toHaveProperty('p_ramadan');
+    expect(seen[0]).not.toHaveProperty('ramadan');
+  });
+
+  it('said on the first message only, and the database decides', async () => {
+    database.coach_turn_begin = () => ({ ...begun, ramadan: true });
+    const seen: Chat[] = [];
+    const model = stub(ok, seen);
+    await send({ ramadan: true }, { model });
+    await send({ session: id(3), ramadan: true }, { model });
+    const begins = calls.filter((c) => c.name === 'coach_turn_begin').map((c) => c.args);
+    expect(begins[0]).toMatchObject({ p_ramadan: true });
+    expect(begins[1]).not.toHaveProperty('p_ramadan');
+    expect(seen.map((c) => c.ramadan)).toEqual([true, true]);
+    database.coach_turn_begin = () => begun;
+    await send({ ramadan: true }, { model });
+    expect(seen[2]).not.toHaveProperty('ramadan');
+  });
+
+  it.each([{ ramadan: true, back: true }, { ramadan: true, goal: id(4) }, { ramadan: 'yes' }])('refused: %o', async (over) => {
+    expect((await send(over)).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it('what is set aside covers its longer instructions', () => {
+    const first: Chat = { areas: [], goals: Array<string>(20).fill('ẹ'.repeat(120)), before: [], said: 'ẹ'.repeat(600), left: 7, most: 3, ramadan: true };
+    const model = realModel('claude-sonnet-5-6', 'k');
+    expect(model.worst(first)).toBeGreaterThan(model.worst({ ...first, ramadan: false }) + RAMADAN.length);
+  });
+
+  it('the pretend coach follows it to a plan', async () => {
+    const chat: Chat = { areas: [], goals: [], before: [], said: 'I want to read', left: 7, most: 3, ramadan: true };
+    const first = await pretendModel.answer(chat, 0);
+    expect(first.reply).toMatchObject({ kind: 'ask' });
+    const second = await pretendModel.answer({ ...chat, before: [{ said: 'I want to read', reply: first.reply! }], said: 'After Fajr' }, 0);
+    expect(second.reply).toMatchObject({ kind: 'plan', plan: { goal: 'A steady Ramadan' } });
   });
 });

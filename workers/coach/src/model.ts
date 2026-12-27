@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NEW_ACTIONS, type CoachAction, type CoachReply } from '../../../src/lib/coachShape';
-import { check, checkBack } from './check';
+import { check, checkBack, checkRamadan } from './check';
 import { BACK_SHAPE, messagesFor, SHAPE, SYSTEM, type Asked, type Message } from './prompt';
 
 /**
@@ -48,6 +48,12 @@ const BACK_NOTES: Record<string, string> = {
   claim: 'Your last reply said something about a day, a streak, money or making up for something. You can\'t know that. Say they can look in the app or ask an admin.',
   theirs: 'Your last reply said "missed", "failed" or "behind", and they hadn\'t. Leave it out.',
   shame: 'Your last reply used a word that judges them. Leave it out, even to say it isn\'t true.',
+};
+const RAMADAN_NOTES: Record<string, string> = {
+  not_ours: 'Your last reply made an action of fasting or of Taraweeh. The app already has those. Suggest something small that fits beside them.',
+  when: 'Your last reply said when Ramadan is, or how long is left. Leave that out: the app shows it.',
+  ruling: 'Your last reply said something about what counts, breaks a fast or is allowed. Use "refer" with "religion", or leave it out.',
+  reward: 'Your last reply said how special the month is, or spoke of reward. Give an everyday reason instead.',
 };
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';
 
@@ -115,11 +121,11 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = chat.back ? checkBack(raw, heard, chat.back) : check(raw, heard, Boolean(chat.past?.length), chat.change);
+        const checked = chat.back ? checkBack(raw, heard, chat.back) : chat.ramadan ? checkRamadan(raw, heard) : check(raw, heard, Boolean(chat.past?.length), chat.change);
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);
-        note = (chat.back && BACK_NOTES[checked.why]) || noteFor(checked.why);
+        note = (chat.back && BACK_NOTES[checked.why]) || (chat.ramadan && RAMADAN_NOTES[checked.why]) || noteFor(checked.why);
       }
       // It answered, and nothing it said may be shown. Our own line moves them on; sending the same words again would only do the same.
       return { reply: { kind: 'stuck' }, result, cost: Math.ceil(cost), usage, ...(refused.length ? { refused } : {}) };
@@ -138,6 +144,12 @@ export const pretendModel: Model = {
     if (chat.back && !about) return Promise.resolve({ result: 'ok', cost: 0, usage, reply: /hospital|died/.test(said) ? { kind: 'rest', say: 'I’m sorry. Nothing needs planning today.' }
       : chat.before.length < 1 && chat.left > 1 ? { kind: 'ask', say: 'That sounds like a lot. When does tomorrow have a quiet moment?', choices: ['Before work', 'After Isha', 'Not really'] }
         : { kind: 'step', say: 'One small thing is enough.', on: chat.back, step: { title: 'Read 1 page', reason: 'It’s small enough for any day.', schedule: 'daily', days: null, anchor: 'morning', at_time: null } } });
+    if (chat.ramadan && !about) return Promise.resolve({ result: 'ok', cost: 0, usage, reply: chat.before.length < 1 && chat.left > 1
+      ? { kind: 'ask', say: 'Those fit well together. When is your day quiet in Ramadan?', choices: ['Before suhoor', 'After work', 'After iftar'] }
+      : { kind: 'plan', say: 'This keeps it light. Change anything you like.', plan: { goal: 'A steady Ramadan', why: '', pillar: 'faith', actions: ([
+        { title: 'Read 2 pages', reason: 'The house is quiet then.', schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null },
+        { title: 'Call my mother', reason: 'You’re home from work by then.', schedule: 'days', days: [0, 3, 5], anchor: 'after_asr', at_time: null },
+      ] satisfies CoachAction[]).slice(0, chat.most) } } });
     const reply: CoachReply = about ? { kind: 'refer', about }
       : chat.before.length < 2 && chat.left > 1
         ? [{ kind: 'ask' as const, say: 'When in your day do you have a quiet moment?', choices: ['Before work', 'On the way', 'At night'] },

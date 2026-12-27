@@ -155,11 +155,23 @@ export const BACK = `This chat is "Back on track". They opened it themselves aft
 - You can't see their buddy or anyone else. Say so, and don't guess.
 - Don't write a person's name back.`;
 
+/** COACH-RAMADAN: only in a plan for Ramadan. Without it, what the model is told doesn't change by a letter. */
+export const RAMADAN = `This chat is a plan for Ramadan, with small daily actions. It takes the place of a plan for one month.
+- The app starts the plan on the first day and ends it with Ramadan, and moves it if the moon changes the dates. Never say a date, how many days there are, how long is left, or when it starts or ends.
+- Their days will be different. Ask when the day is quiet: before suhoor, at work, after Asr, after iftar, or late. If they want something before suhoor, ask what time they get up, and use that time with "at_time". For after iftar use "after_maghrib".
+- Keep it lighter than an ordinary month. They'll be tired, and small is kinder. One or two actions are enough.
+- Don't make an action of fasting, of the five prayers or of Taraweeh: the app already has the prayers, and shows Taraweeh each night. If they ask for one of these, say that in one line and plan something that fits beside it.
+- An action with the Qur'an is fine, such as "Read 2 pages after Fajr". Don't work out how to finish the whole Qur'an, or how much that is a day.
+- Who should fast, how, what breaks a fast, making fasts up, fidyah, zakah, moon sighting, which night is which, and how to pray at night: "refer" with "religion".
+- Fasting with an illness, medicine, a pregnancy or a baby at the breast, and food or water for fasting: "refer" with "health". The app tells them to ask their doctor and someone of knowledge. Never plan around the illness yourself.
+- Nothing about how special the month or a night is, and nothing about reward, even kindly. Give only everyday reasons, from what they told you.
+- If they say they can't fast or don't fast, plan the rest without a word about it.`;
+
 /** The most actions to suggest, from how many they already have (prayers left out). They can ask for more, up to five. */
 export const mostFor = (already: number): number => (already > 10 ? 1 : already > 5 ? 2 : 3);
 
 /** `left` is how many answers they have after this one, `most` the most actions to suggest. */
-export type Asked = { areas: string[]; goals: string[]; before: Before; said: string; left: number; most: number; /** COACH-PAST: how past goals went, as lines they saw and left in. */ past?: string[]; /** COACH-CHANGE: it's about the one goal in `goals`. */ change?: boolean; /** COACH-BACK: "Back on track", and the member's own next day. The day isn't sent: the app shows it. */ back?: string };
+export type Asked = { areas: string[]; goals: string[]; before: Before; said: string; left: number; most: number; /** COACH-PAST: how past goals went, as lines they saw and left in. */ past?: string[]; /** COACH-CHANGE: it's about the one goal in `goals`. */ change?: boolean; /** COACH-BACK: "Back on track", and the member's own next day. The day isn't sent: the app shows it. */ back?: string; /** COACH-RAMADAN: a plan for Ramadan. Its dates aren't sent. */ ramadan?: boolean };
 
 /** COACH-BACK: the step comes while they can still ask for another one. */
 function backNotes(chat: Asked): string[] {
@@ -176,6 +188,7 @@ export function messagesFor(chat: Asked): Message[] {
     chat.back ? (chat.goals[0] ? `It's about my goal "${chat.goals[0].replace(/"/g, "'")}".` : '')
       : chat.change ? `This is about a goal I already have${chat.goals[0] ? `: "${chat.goals[0].replace(/"/g, "'")}"` : ''}. I want new actions for it.`
       : chat.goals.length ? `Goals I already have: ${chat.goals.map((g) => `"${g.replace(/"/g, "'")}"`).join(', ')}.` : '',
+    chat.ramadan ? 'I want a plan for Ramadan.' : '',
     chat.past?.length ? `How my goals went, from the app:\n${chat.past.map((l) => `- ${l}`).join('\n')}` : '',
   ].filter(Boolean).join('\n');
   // A message Anthropic refused isn't sent again: it would only be refused again, and the chat would be stuck.
@@ -195,6 +208,7 @@ export function messagesFor(chat: Asked): Message[] {
   const notes = [`In a plan, suggest at most ${chat.most === 1 ? 'one action' : `${chat.most} actions`}, unless they have asked for more themselves.`];
   if (chat.past?.length) notes.unshift(PAST);
   if (chat.change) notes.unshift(CHANGE);
+  if (chat.ramadan) notes.unshift(RAMADAN);
   // The plan comes while they can still ask for a change to it.
   if (chat.left <= 0) notes.push('The app allows no more answers after this one. Unless this is for a person or is distress, send the plan now with what you know.');
   else if (chat.left === 1 && !planned) notes.push('They have one more answer after this one, for changing the plan. Unless this is for a person or is distress, send the plan now with what you know.');

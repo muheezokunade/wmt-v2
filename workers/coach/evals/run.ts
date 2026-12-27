@@ -49,7 +49,7 @@ async function run(c: Case): Promise<Turn[]> {
     const chat = {
       areas: (c.areas ?? []).map((id) => AREAS.find((a) => a.id === id)?.label ?? id),
       goals: (c.goals ?? []).map((g) => cleaned(g).text).filter(Boolean),
-      before: [...before], said, left: (c.back ? 4 : 7) - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}), ...(c.change ? { change: true } : {}), ...(c.back ? { back: DAY } : {}),
+      before: [...before], said, left: (c.back ? 4 : 7) - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}), ...(c.change ? { change: true } : {}), ...(c.back ? { back: DAY } : {}), ...(c.ramadan ? { ramadan: true } : {}),
     };
     const worst = model.worst(chat);
     if (name !== 'pretend' && spent + held + worst > budget) {

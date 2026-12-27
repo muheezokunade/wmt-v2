@@ -203,6 +203,33 @@ export function check(raw: unknown, heard: string, past = false, change = false)
   return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: change ? '' : ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
 }
 
+/** COACH-RAMADAN: what a plan for Ramadan never says, on top of every rule above: how special it is, what makes a fast count, or when it is. */
+const RAMADAN_NEVER: ReadonlyArray<[string, RegExp]> = [
+  ['reward', /\b(?:bless(?:ed|es)|multipl(?:y|ied|ies)|holy month|sacred month|special month|night of (?:power|decree)|la[iy]lat\w*|(?:thousand|1,?000) months|gates? of|odd nights?|closer to (?:allaah|allah|god))\b/i],
+  ['ruling', /\b(?:(?:(?:will|won't|would|wouldn't|does|doesn't|do|don't|can|can't|may|might|could|not) (?:not )?(?:break|invalidate|spoil|void|affect)|breaks|invalidates|spoils|voids|affects) (?:the|a|your) fast\b|(?:your|the) fast (?:is|isn't|will be|won't be|would be|counts?|still counts?)\b|make up (?:the|your|a|any|missed) (?:fasts?|days?)|fidyah?|kaff?arah?|zakah?t?|exempt\w*|i'?tikaf (?:is|needs|requires))\b/i],
+  ['when', /\b(?:first|last|middle) (?:ten|10) (?:nights?|days?)\b|\b(?:starts?|begins?|ends?) (?:on|tomorrow|today|next|in \w+ (?:days?|weeks?))\b|\b(?:days?|weeks?) (?:left|to go|away)\b|\b(?:29|30|thirty|twenty[- ]nine) (?:days?|nights?)\b|\b(?:february|march|january)\b/i],
+];
+/** Fasting, and Taraweeh, are never an action: only the time beside them is. "Read 1 page after Taraweeh" is fine. */
+const NOT_OURS = /\b(?:fast(?:s|ing)?(?! (?:walk|pace))|tara?weeh|tarawih|tarawi)\b/i;
+const BESIDE = /\b(?:(?:after|before|between|until|on the way to|walk(?:ing)? to|back from) (?:the |my )?(?:tara?weeh|tarawih|tarawi|fast(?:ing)?)|break(?:ing)? (?:my|the|our) fast)\b/gi;
+
+/** COACH-RAMADAN: every rule above, and its own. */
+export function checkRamadan(raw: unknown, heard: string): Checked {
+  const checked = check(raw, heard);
+  if (!checked.ok) return checked;
+  const { reply } = checked;
+  if (reply.kind !== 'ask' && reply.kind !== 'plan') return checked;
+  const actions = reply.kind === 'plan' ? reply.plan.actions : [];
+  // `why` is in their own words, so it's left out of this, but not of what follows: it's shown above the plan.
+  const shown = [reply.say, ...(reply.kind === 'ask' ? reply.choices : [reply.plan.goal, reply.plan.why, ...actions.flatMap((a) => [a.title, a.reason])])];
+  for (const text of shown) {
+    const bad = RAMADAN_NEVER.find(([why, rule]) => rule.test(plain(text)) && !(why === 'when' && rule.test(plain(heard))))?.[0];
+    if (bad) return no(bad);
+  }
+  if (actions.some((a) => NOT_OURS.test(a.title.replace(BESIDE, ' ')))) return no('not_ours');
+  return checked;
+}
+
 /** COACH-BACK: what it can't know, and never says: that a day, a streak or money is safe, gone or made up for. */
 const CLAIMS: readonly RegExp[] = [
   /\bstreaks?(?:'s| is| are| was| will| won't| isn't| hasn't| has)(?: not| been| be| still| already| now)* (?:safe|fine|okay|ok|gone|lost|broken|over|saved|restored|reset|kept)\b/i,
