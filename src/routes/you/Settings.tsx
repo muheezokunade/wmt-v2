@@ -66,7 +66,9 @@ export function Component() {
 
   useEffect(() => {
     // SALAH-ALERTS preview: drawn as for someone whose notifications are on.
-    if (window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah')) { setPush('on'); return; }
+    // Previews: ?salah, or ?push=on for this phone's notifications on without salah alerts (the fair "now" picture).
+    const devParams = window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search) : null;
+    if (devParams && (devParams.has('salah') || devParams.get('push') === 'on')) { setPush('on'); return; }
     void pushState().then(setPush).catch(() => setPush('unsupported'));
   }, []);
 
