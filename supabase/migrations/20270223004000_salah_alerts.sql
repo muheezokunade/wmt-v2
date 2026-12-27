@@ -108,6 +108,11 @@ as $$
      and not private.is_excused(p_user, p_day)
      and not exists (select 1 from public.pauses pa where pa.space_id = p_space and pa.user_id = p_user and pa.cancelled_at is null
                        and p_day between pa.start_day and pa.end_day)
+     -- PAUSE-PRAYERS (20270222915000): a pause of every action pauses the prayers too, even one approved after queueing.
+     and not exists (select 1 from public.tasks t
+                      where t.space_id = p_space and t.owner_id = p_user and t.builtin = p_prayer
+                        and p_day >= t.effective_from and (t.effective_to is null or p_day <= t.effective_to)
+                        and private.action_paused(p_space, p_user, t.series_id, p_day))
      and not exists (select 1 from public.task_days d join public.tasks t on t.id = d.task_id
                       where d.owner_id = p_user and d.space_id = p_space and d.day = p_day and d.done and t.builtin = p_prayer)
 $$;
