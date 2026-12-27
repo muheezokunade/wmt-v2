@@ -60,10 +60,12 @@ export type AdminPauseRequest = {
 export const MAX_PAUSE_DAYS = 30;
 export const MIN_REASON = 20;
 
-/** Until an admin approves, nothing changes: the line she reads before she sends (the Reviewer's words, 21 Dec). */
-/** PAUSE-PRAYERS: a pause of every action of the member's own pauses the five daily prayers too. */
-export const PRAYERS_TOO = 'This pauses the five daily prayers too.';
+/** PAUSE-PRAYERS (words approved by Muheez, #830 06:30): a pause of every action of the member's own pauses the prayers too. */
+export const PRAYERS_TOO = 'The app won’t count your five daily prayers on those days either.';
+export const PRAYERS_TOO_ADMIN = 'The app won’t count their five daily prayers on those days either.';
 export const PRAYERS_COUNT = 'The five daily prayers still count.';
+
+/** Until an admin approves, nothing changes: the line she reads before she sends (the Reviewer's words, 21 Dec). */
 export const PAUSE_PENDING_LINE = "Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.";
 
 export const myPauseRequestsKey = (spaceId: string) => ['pause-requests', 'mine', spaceId] as const;
