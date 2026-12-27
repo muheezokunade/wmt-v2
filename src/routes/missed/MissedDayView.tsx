@@ -1,5 +1,5 @@
 import { ButtonLink, Hero, Tag } from '../../components/ui';
-import { clockOn, leftUndone, whyLine, type MissedDayPage, type MissedDayTask } from '../../lib/missedDay';
+import { AGREEMENT_LINE, clockOn, isApartPrayer, isCompulsoryForm, leftUndone, missedDayName, whyLine, type MissedDayPage, type MissedDayTask } from '../../lib/missedDay';
 import { noteVerb } from '../../lib/missed';
 import s from './MissedDay.module.css';
 
@@ -10,20 +10,33 @@ import s from './MissedDay.module.css';
  */
 export function MissedDayView({ page, items }: { page: MissedDayPage; items?: string }) {
   const left = leftUndone(page);
-  const done = page.tasks.filter((t) => t.state === 'done');
+  const done = page.tasks.filter((t) => t.state === 'done' && !isApartPrayer(page, t));
+  // PRAYERS-APART: on her own page, the prayers as their own short list; an admin never sees them.
+  const prayers = page.prayers ? page.tasks.filter((t) => isApartPrayer(page, t)) : [];
+  const compulsory = isCompulsoryForm(page);
   const aside = page.set_aside ?? [];
   const pardoned = page.status === 'pardoned';
   const why = whyLine(page);
   return (
     <>
       <div className={s.top}>
-        <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%" line={`${page.done} of ${page.total} done`} />
+        {compulsory
+          ? <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={missedDayName(page.day)} />
+          : <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%"
+              line={`${page.done} of ${page.total} done${page.prayers ? ' of your own' : ''}`} />}
       </div>
       <div className={s.body}>
         {why && <p className={s.why}>{why}</p>}
         {pardoned && <p className={s.since}>{page.undone ? 'An admin undid this since, so it no longer counts as missed.' : 'It was pardoned since, so it no longer counts as missed.'}</p>}
 
-        {page.total === 0 ? <p className={s.since}>There were no actions that day.</p> : (
+        {prayers.length > 0 && (
+          <section aria-labelledby="prayers-h">
+            <h2 id="prayers-h" className={s.h2}>{page.excused ? 'Remember Allaah' : `Prayers · ${prayers.filter((t) => t.state === 'done').length} of ${prayers.length}`}</h2>
+            <ul className={s.list}>{prayers.map((t, i) => <Line key={i} task={{ ...t, must: false }} page={page} />)}</ul>
+          </section>
+        )}
+
+        {compulsory ? null : page.total === 0 ? (prayers.length ? null : <p className={s.since}>There were no actions that day.</p>) : (
           <>
             {left.length > 0 && (
               <section aria-labelledby="left-h">
@@ -51,6 +64,7 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
         {items && page.owed && (
           <div className={s.owed}>
             <ButtonLink block relative="path" to={`${items}/${page.owed.id}`}>{page.owed.kind === 'donation' ? 'Upload proof' : `${noteVerb()} voice note`}</ButtonLink>
+            {page.reason === 'prayer' && <p className={s.note}>{AGREEMENT_LINE}</p>}
           </div>
         )}
       </div>

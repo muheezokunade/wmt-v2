@@ -22,7 +22,11 @@ export type DayTask = {
 export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
-export type MissedReason = 'overdue' | 'must' | 'under';
+/** PRAYERS-APART: 'prayer' (the member's own reason) and 'compulsory' (anyone else's, from 20270222997900). */
+export type MissedReason = 'overdue' | 'must' | 'under' | 'prayer' | 'compulsory';
+
+/** PRAYERS-APART: the five prayers apart from her own actions; null before the start date (my_day.prayers). */
+export type DayPrayers = { due: number; done: number; left: string[]; compulsory: boolean; own_total: number; own_done: number };
 /** SOLO: the buddy as private.buddy_card gives it, the one source for "my buddy" (my_day and my_buddy). */
 export type BuddyRow = { user_id: string; first_name: string | null; family_name: string | null; same_family: boolean; pct: number | null;
   must_left?: number | null;
@@ -70,6 +74,8 @@ export type MyDay = {
   first_day?: string | null;
   /** FIRST-PRAYERS: the first day the five prayers count for this member: unticked ones can't make it a missed day. */
   prayers_first?: boolean;
+  /** PRAYERS-APART: from the start date, the prayers stand apart and the 80% is her own actions. Absent or null before. */
+  prayers?: DayPrayers | null;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
@@ -205,8 +211,10 @@ export function score(done: number, total: number, standard: number, mustLeft = 
 }
 
 /** MISS-REASON: a closed missed day, with the close's own reason. Without one (an older read), only what the % shows. */
-export function missedLine(result: { pct: number; reason?: MissedReason | null }, standard: number): string {
+export function missedLine(result: { pct: number; reason?: MissedReason | null }, standard: number, prayersLeft?: string): string {
   if (result.reason === 'overdue') return 'Something overdue: a missed day.';
+  // PRAYERS-APART: "Asr wasn't ticked: a missed day." (the names come from the prayers block).
+  if (result.reason === 'prayer') return prayersLeft ? `${prayersLeft} ticked: a missed day.` : 'A prayer wasn’t ticked: a missed day.';
   if (result.reason === 'must') return 'A MUST not done: a missed day.';
   return result.reason === 'under' || result.pct < standard ? `Under ${standard}%: a missed day.` : 'A missed day.';
 }
