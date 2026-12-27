@@ -1,0 +1,220 @@
+[
+  {
+    "surah": 103,
+    "name": "Al-‘Asr",
+    "source": "Ibn Kathir (abridged), English, in our own words. Approved by the owner, 26 December 2026.",
+    "about": "Ibn Kathir says it was revealed in Makkah. It is very short, yet Imam Ash-Shafi‘i said that if people thought deeply about it, it would be enough for them. When two of the Companions met, they would not part until one had recited it to the other and one had given the other greetings of peace.",
+    "explanations": [
+      "Allaah swears by Al-‘Asr. Ibn Kathir explains it as the time in which people do everything they do, good or bad. Zayd bin Aslam said it means the evening, but Ibn Kathir says the first meaning is the better-known one. Allaah swears by it to tell us something serious about people, and that comes in the next ayah.",
+      "People are in loss. Ibn Kathir explains this as loss and destruction. Allaah says it about people in general, and then leaves some people out of it in the ayah that follows.",
+      "The people who are not in loss do four things. They believe in their hearts. They do good deeds with their bodies. They urge one another to the truth, which Ibn Kathir explains as doing what Allaah commands and leaving what He forbids. And they urge one another to patience. This is patience with the harm that comes from people when you call them to good and warn them against evil. So two of the four are things people do for one another."
+    ],
+    "questions": [
+      {
+        "question": "What does Allaah swear by in this surah?",
+        "answer": "Time",
+        "wrong": [
+          "The moon",
+          "The mountain",
+          "The city"
+        ],
+        "ayah": 1
+      },
+      {
+        "question": "How many things do the people who are not in loss do?",
+        "answer": "Four",
+        "wrong": [
+          "Two",
+          "Three",
+          "Five"
+        ],
+        "ayah": 3,
+        "keepOrder": true,
+        "order": [
+          "Two",
+          "Three",
+          "Four",
+          "Five"
+        ]
+      },
+      {
+        "question": "Which of these is one of them?",
+        "answer": "Urging one another to patience",
+        "wrong": [
+          "Travelling far",
+          "Having many children",
+          "Speaking little"
+        ],
+        "ayah": 3
+      },
+      {
+        "question": "How does Ibn Kathir explain urging one another to the truth?",
+        "answer": "Doing what Allaah commands and leaving what He forbids",
+        "wrong": [
+          "Winning every argument",
+          "Speaking loudly",
+          "Keeping other people’s secrets"
+        ],
+        "ayah": 3
+      },
+      {
+        "question": "The patience here is patience with what?",
+        "answer": "Harm from people, when you call them to good and warn them against evil",
+        "wrong": [
+          "Long journeys",
+          "Hot weather",
+          "Hard lessons"
+        ],
+        "ayah": 3
+      },
+      {
+        "question": "Before two of the Companions parted, what would one of them do?",
+        "answer": "Recite this surah to the other",
+        "wrong": [
+          "Give a gift",
+          "Share a meal",
+          "Write a letter"
+        ],
+        "ayah": null
+      }
+    ]
+  },
+  {
+    "surah": 108,
+    "name": "Al-Kawthar",
+    "source": "Ibn Kathir (abridged), English, in our own words. Approved by the owner, 26 December 2026.",
+    "about": "Ibn Kathir says it was revealed in Madinah, and that some say Makkah. The Prophet ﷺ told his Companions that a surah had just been revealed to him, and he recited it. Then he asked them, “Do you know what Al-Kawthar is?” They said that Allaah and His Messenger know best, so he told them (Muslim).",
+    "explanations": [
+      "Allaah tells the Prophet ﷺ what He has given him: Al-Kawthar. The word comes from the Arabic word for abundance, and Ibn ‘Abbas explained it as abundant good. The Prophet ﷺ said it is a river his Lord promised him (Muslim). He said its water is whiter than milk and sweeter than honey (At-Tirmidhi). Ibn Kathir explains that both meanings are right, because the river is part of the abundant good Allaah gave him.",
+      "Because Allaah gave him so much good, He tells him to pray and to sacrifice for his Lord alone. Ibn Kathir says this means both the prayers that must be done and the extra ones. The sacrifice is of animals, and only Allaah’s Name is said over it. This is the opposite of what the idol worshippers did. They bowed down to others besides Allaah, and sacrificed in names other than His.",
+      "In those days, when a man’s sons died, people would say that he was “cut off”. When the sons of the Prophet ﷺ died, some people said it about him. They thought he would be forgotten. Allaah answered that the one who hates the Prophet ﷺ, and hates the guidance he brought, is the one who is cut off. Ibn Kathir says Allaah kept the Prophet’s name remembered for all the world to see, and that this will last until the Day of Judgement."
+    ],
+    "questions": [
+      {
+        "question": "What does the word Al-Kawthar mean?",
+        "answer": "Abundant good",
+        "wrong": [
+          "A high mountain",
+          "A long night",
+          "A great city"
+        ],
+        "ayah": 1
+      },
+      {
+        "question": "Where is the river called Al-Kawthar?",
+        "answer": "In Paradise",
+        "wrong": [
+          "In Makkah",
+          "In Madinah",
+          "In Egypt"
+        ],
+        "ayah": 1
+      },
+      {
+        "question": "Who is Allaah speaking to in this surah?",
+        "answer": "Prophet Muhammad ﷺ",
+        "wrong": [
+          "Prophet Musa",
+          "Prophet Ibrahim",
+          "Prophet Nuh"
+        ],
+        "ayah": 1
+      },
+      {
+        "question": "Which two things does ayah 2 tell him to do?",
+        "answer": "Pray and sacrifice",
+        "wrong": [
+          "Fast and travel",
+          "Read and write",
+          "Sleep and rest"
+        ],
+        "ayah": 2
+      },
+      {
+        "question": "Why did some people say the Prophet ﷺ was “cut off”?",
+        "answer": "His sons had died",
+        "wrong": [
+          "He had left Makkah",
+          "He was unwell",
+          "He had lost his wealth"
+        ],
+        "ayah": 3
+      },
+      {
+        "question": "According to ayah 3, who is really cut off?",
+        "answer": "The one who hates the Prophet ﷺ",
+        "wrong": [
+          "The one who has no children",
+          "The traveller",
+          "The poor person"
+        ],
+        "ayah": 3
+      }
+    ]
+  },
+  {
+    "surah": 112,
+    "name": "Al-Ikhlaas",
+    "source": "Ibn Kathir (abridged), English, in our own words. Approved by the owner, 26 December 2026.",
+    "about": "Ibn Kathir says it was revealed in Makkah. The idol worshippers said to the Prophet ﷺ, “Tell us the lineage of your Lord”, meaning His family line. Allaah revealed this surah as the answer. ‘Ikrimah also said that different peoples were each saying what they worshipped, such as the sun, the moon or idols, and Allaah revealed it.",
+    "explanations": [
+      "The Prophet ﷺ is told to say that Allaah is One. Ibn Kathir explains that He has no partner, no helper, no rival and no equal. The word for “the One” is Al-Ahad. Ibn Kathir says it can’t be used for anyone except Allaah, because He is perfect in all His attributes and in everything He does.",
+      "Allaah is As-Samad. Ibn ‘Abbas explained this as the One that all of creation depends on for its needs and requests. He also explained it as the Master who is perfect in every way: in His nobility, His greatness, His forbearance, His knowledge and His wisdom. He said these belong to nobody except Allaah, and that nothing is like Him.",
+      "Allaah has no child, and He was not born to anyone. One narration explains it like this: everything that is born will die, and everything that dies leaves something behind to be inherited. Allaah does not die, and He leaves no inheritance. In another ayah, Allaah says that He made the heavens and the earth and created everything, and asks how He could have a child when He has no wife (6:101).",
+      "Nobody is equal to Allaah, nobody is similar to Him, and nothing at all is like Him. Mujahid said it also means that He has no wife. Ibn Kathir explains that Allaah owns everything and created everything, so nothing He created could be His equal or resemble Him."
+    ],
+    "questions": [
+      {
+        "question": "Which ayah tells us that all of creation depends on Allaah?",
+        "answer": "Ayah 2",
+        "wrong": [
+          "Ayah 1",
+          "Ayah 3",
+          "Ayah 4"
+        ],
+        "ayah": 2,
+        "keepOrder": true
+      },
+      {
+        "question": "Which ayah tells us that Allaah has no child and no parent?",
+        "answer": "Ayah 3",
+        "wrong": [
+          "Ayah 1",
+          "Ayah 2",
+          "Ayah 4"
+        ],
+        "ayah": 3,
+        "keepOrder": true
+      },
+      {
+        "question": "Which ayah tells us that nobody is like Allaah?",
+        "answer": "Ayah 4",
+        "wrong": [
+          "Ayah 1",
+          "Ayah 2",
+          "Ayah 3"
+        ],
+        "ayah": 4,
+        "keepOrder": true
+      },
+      {
+        "question": "Which word in this surah means the One that all of creation depends on?",
+        "answer": "As-Samad",
+        "wrong": [
+          "Al-Ahad"
+        ],
+        "ayah": 2
+      },
+      {
+        "question": "What did people ask the Prophet ﷺ before this surah was revealed?",
+        "answer": "To tell them about his Lord",
+        "wrong": [
+          "When the rain would come",
+          "The way to Madinah",
+          "The names of the stars"
+        ],
+        "ayah": null
+      }
+    ]
+  }
+]

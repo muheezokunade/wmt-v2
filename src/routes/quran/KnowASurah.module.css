@@ -1,0 +1,49 @@
+/* KNOW-A-SURAH: one column, like Memorise. */
+.page {
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: 1rem var(--page-x) 5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.intro { margin: 0; color: var(--ink-soft); }
+.rows { border-top: 1px solid var(--line); }
+.heading { margin: 0 0 .5rem; font-size: var(--fs-row); font-weight: 600; }
+.about p { margin: 0 0 .5rem; line-height: 1.5; }
+.about .source { color: var(--ink-muted); font-size: var(--fs-meta); }
+.list { list-style: none; margin: 0; padding: 0; }
+.ayah { padding-block: 12px; }
+.ayah + .ayah { border-top: 1px solid var(--line); }
+.ayahHead { display: flex; align-items: center; gap: 10px; }
+.marker {
+  flex: none; display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px;
+  border: 1px solid var(--field-border); border-radius: 999px; color: var(--label-quran);
+  font-family: var(--font-arabic); font-size: 1rem; line-height: 1;
+}
+.ayahLabel { color: var(--label-quran); font-size: var(--fs-meta); font-weight: 600; }
+.arabic {
+  margin: .5rem 0 0;
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.translation { margin: .25rem 0 0; color: var(--ink-soft); line-height: 1.5; }
+.explanation { margin: .5rem 0 0; line-height: 1.5; }
+.count { margin: 0; color: var(--ink-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.questionText { margin: .25rem 0 1rem; font-size: 1.25rem; line-height: 1.35; font-weight: 600; }
+.choices { display: grid; gap: .5rem; }
+.choice {
+  min-height: 48px; padding: .75rem 1rem; text-align: start; font: inherit; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius-button, 8px); cursor: pointer;
+}
+.choice:disabled { cursor: default; opacity: 1; }
+.choice[data-state="right"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice[data-state="wrong"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.feedback { display: grid; gap: .75rem; margin-top: 1rem; }
+.right { margin: 0; color: var(--accent); font-weight: 600; }
+.wrong { margin: 0; color: var(--danger); font-weight: 600; }
+.done { display: grid; gap: .75rem; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice { background: var(--surface); }

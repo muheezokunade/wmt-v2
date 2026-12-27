@@ -127,6 +127,9 @@ const pages: RouteObject[] = [
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
       { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
+      // KNOW-A-SURAH: switched off (VITE_KNOW_SURAH); while off, both go back to the Qur'an.
+      { handle: { title: "Know a surah · Qur'an · Grow" }, path: '/grow/quran/know', lazy: () => import('../routes/quran/KnowASurah') },
+      { handle: { title: "Know a surah · Qur'an · Grow" }, path: '/grow/quran/know/:surah', lazy: () => import('../routes/quran/KnowASurah') },
       { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
       { handle: { title: 'Add a course · Learn · Grow' }, path: '/grow/learn/add', lazy: () => import('../routes/learn/AddCourse') },

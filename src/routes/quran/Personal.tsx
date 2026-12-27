@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { notLoaded } from '../../lib/loaded';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
+import { knowSurahEnabled } from '../../lib/knowSurahSwitch';
 import { memorisePath, practiceRange } from '../../lib/quranMemorise';
 import { searchSurahs } from '../../lib/quranIndex';
 import { surahName } from '../../lib/surahNames';
@@ -192,6 +193,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         {/* Finding 15: a list row with a chevron, not an underlined link. */}
         <Row title="Revision" subline={due ? `${due} ${due === 1 ? 'portion' : 'portions'} due today` : 'Nothing due today'}
           value={due ? <span className={s.due}>DUE</span> : undefined} chevron to={revisionTo} />
+        {knowSurahEnabled && <Row title="Know a surah" subline="What short surahs mean, then a few questions" chevron to="/grow/quran/know" />}
         <Row title="Goals" subline={`${progress.monthly_goal} pages a month${progress.focus ? ' · ' + (focusSurah(progress.focus)?.name ?? progress.focus) : ''}`}
           onClick={() => setGoals(!goals)} expanded={goals} controls="quran-goals-form" />
         {goals && <div id="quran-goals-form">
