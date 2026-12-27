@@ -10,6 +10,8 @@
 --   20270222450000_true_reminders.sql
 --   20270222560000_goals_catch_up.sql
 --   20270222890000_first_day.sql
+--   20270222898000_first_prayers.sql
+--   20270222899000_end_pause.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -84,6 +86,21 @@ begin
           left(format('%s action%s today. First up: %s.', v_total, case when v_total = 1 then '' else 's' end, v_first), 200),
           '/today', 'morning:' || v_day);
         v_queued := v_queued + 1;
+      end if;
+      -- FIRST-PRAYERS: the morning the five prayers first count.
+      if v_local::time >= time '05:30' and v_local::time < time '09:00'
+         and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',
+          'Tick each one after you pray it.', '/today', 'prayers-first:' || v_day);
+        v_queued := v_queued + 1;
+      end if;
+      -- FIRST-PRAYERS (Reviewer, c602): on the prayers' first day the evening notices count only their own actions,
+      -- so neither is sent once those are enough, and "You need 4 more" never counts a prayer.
+      if v_local::time >= time '20:00' and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
+        select count(*) filter (where t.builtin is null), count(*) filter (where t.builtin is null and d.done) into v_total, v_done
+          from private.tasks_on(m.space_id, m.user_id, v_day) t
+          left join public.task_days d on d.task_id = t.id and d.day = v_day;
+        v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.
       if v_paused is null and v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total

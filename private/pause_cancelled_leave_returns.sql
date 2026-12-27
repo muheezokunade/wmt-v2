@@ -3,6 +3,7 @@
 -- Trigger: pauses_cancelled_leave_returns on pauses
 -- Migrations that create or patch it:
 --   20270222111000_pause_gives_leave_back.sql
+--   20270222899000_end_pause.sql
 
 CREATE OR REPLACE FUNCTION private.pause_cancelled_leave_returns()
  RETURNS trigger
@@ -20,7 +21,8 @@ begin
   -- The same lock as book_leave, so the allowance can't be used twice at the same moment.
   perform pg_advisory_xact_lock(hashtextextended('wmt.leave:' || new.space_id || ':' || new.user_id, 0));
   for l in select * from public.leave_days
-            where given_back_by = new.id and status = 'cancelled' and day >= private.member_date(new.space_id, new.user_id)
+            where given_back_by = new.id and status = 'cancelled' and day >= greatest(private.member_date(new.space_id, new.user_id),   -- END-PAUSE: after the days kept paused
+                                 coalesce(nullif(current_setting('wmt.pause_kept_until', true), '')::date + 1, '-infinity'::date))
             order by day for update
   loop
     -- Nothing to do for a day that already doesn't count, or that they have booked again since.
@@ -32,7 +34,9 @@ begin
       update public.leave_days set status = 'booked', cancelled_at = null, given_back_by = null where id = l.id;
     else
       perform private.queue_notification(l.space_id, l.user_id, 'system', to_char(l.day, 'FMDy FMDD FMMon') || ' counts again',
-        'You cancelled your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.',
+        case when coalesce(current_setting('wmt.pause_kept_until', true), '') <> ''
+             then 'An admin ended your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.'
+             else 'You cancelled your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.' end,
         '/you/grace', 'leave-not-returned:' || l.id);
     end if;
   end loop;

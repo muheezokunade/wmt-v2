@@ -13,6 +13,7 @@
 --   20270222170000_family_must_left.sql
 --   20270222420000_goals_carry_on.sql
 --   20270222890000_first_day.sql
+--   20270222898000_first_prayers.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -111,6 +112,7 @@ begin
     'family', v_family,
     'rules_first', not private.shows_on(p_space, v_user, v_day + 1),
     'first_day', private.first_counted_day(p_space, v_user),   -- NEWCOMERS
+    'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS
     -- EXCUSED-2: her excused period, and the actions it sets aside today.
     'excused', private.excused_state(v_user, v_day),
     'set_aside', private.set_aside_on(p_space, v_user, v_day),

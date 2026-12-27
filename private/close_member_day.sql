@@ -9,6 +9,7 @@
 --   20270222060000_undo_missed_day.sql
 --   20270222167000_rules_first.sql
 --   20270222610000_paused_days_add_nothing.sql
+--   20270222898000_first_prayers.sql
 
 CREATE OR REPLACE FUNCTION private.close_member_day(p_space uuid, p_user uuid, p_day date)
  RETURNS day_status
@@ -63,6 +64,12 @@ begin
         else 'missed'
       end;
     end if;
+  end if;
+
+  -- FIRST-PRAYERS: on the first day the prayers count, unticked prayers can't make the day a missed one.
+  if v_status in ('missed', 'met') and not v_blocked and v_total > 0 and private.is_first_prayer_day(p_space, p_user, p_day) then
+    select j.status::public.day_status, j.total, j.done, j.pct, j.must_missed into v_status, v_total, v_done, v_pct, v_must_missed
+      from private.first_prayers_judge(p_space, p_user, p_day) j;
   end if;
 
   -- A granted pardon (C6) turns a missed day into a pardoned one.

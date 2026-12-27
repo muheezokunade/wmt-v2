@@ -5,6 +5,7 @@
 --   20270221960000_pause_followups.sql
 --   20270222800000_owner_only.sql
 --   20270222897000_pause_prayers.sql
+--   20270222899000_end_pause.sql
 
 CREATE OR REPLACE FUNCTION public.pause_requests_for_admin(p_space uuid)
  RETURNS jsonb
@@ -22,7 +23,15 @@ begin
              'reason', r.reason, 'note', r.note,
              'photo_file_id', case when private.sees_request_photo(p_space) then r.photo_file_id end, /* OWNER-ONLY */ 'created_at', r.created_at, 'decided_at', r.decided_at,
              'by_admin', r.created_by is distinct from r.user_id,
-             'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone),
+             'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone, 'gender', pr.gender),
+             -- END-PAUSE: the member's today while it can still be ended (running, booked, or "a mistake" on its last day).
+             'ending', case when r.status = 'approved' and r.ended_early_on is null
+                                 and (r.end_day > private.member_date(r.space_id, r.user_id)
+                                      or (r.end_day = private.member_date(r.space_id, r.user_id) and r.pause_id is not null
+                                          and (coalesce(r.effective_from, r.start_day) < r.end_day
+                                               or (coalesce(r.decided_at, r.created_at) at time zone private.member_time_zone(r.space_id, r.user_id))::date = r.end_day)))
+                            then jsonb_build_object('today', private.member_date(r.space_id, r.user_id)) end,
+             'ended_early_on', r.ended_early_on, 'end_counted', r.end_counted,
              'family', (select bf.name from public.buddy_family_members fm
                           join public.buddy_families bf on bf.id = fm.family_id
                          where fm.space_id = r.space_id and fm.user_id = r.user_id and fm.left_on is null
