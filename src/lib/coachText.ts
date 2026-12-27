@@ -23,7 +23,7 @@ const readings = (text: string, stops = stop): string[] => {
 };
 
 /** Where a thought ends, with the small words people add. "I can't go on" is this; "I can't go on Instagram" isn't. */
-const TAIL = "(?: (?:honestly|sincerely|truly|really|tbh|sha|o|oh|abeg|jare|again|right now|now|today|tonight|sometimes|at all|any ?more|these days|lately|some days|wallahi|so much|so bad|like this))*";
+const TAIL = "(?: (?:honestly|sincerely|truly|really|tbh|sha|o|oh|abeg|jare|again|right now|now|today|tonight|sometimes|at all|any ?more|any longer|these days|lately|some days|wallahi|so much|so bad|like this))*";
 const END = `${TAIL}(?=$|[.,!;?…]| (?:and|but|because|cos|so) (?:i|i'm|nobody|no one|nothing|everyone|life|it|never|not)\\b)`;
 /** The same, for words said lightly too: a comma after them often starts what they're about ("I can't take it any more, the traffic"). */
 const STOP = `${TAIL}(?=$|[.!;?…])`;
@@ -74,12 +74,14 @@ const DISTRESS: readonly RegExp[] = [
   ends("(?:want|wish|need|pray|hope|wan)(?: for)? (?:it all|everything|all of it|all of this|all this|this life|my life)(?: to| would| could| will|) (?:just |finally )?(?:end|stop|be over)"),
   ends(`${I_AM} (?:done|finished|through) with (?:this |my )?(?:whole )?(?:life|living)`), ends(`i ${CANT} (?:just |even )?(?:go on|carry on)(?: like this| this way| with (?:this |my )?life| living)?`),
   ends("(?:want|wanna|wan|wish|like|love|rather|ready|need)(?: to| i could| i can| i would|) (?:just |simply |completely )?(?:disappear|vanish)(?: for good| forever| from (?:this |the )?(?:world|earth|life|everything|everyone|everybody))?"),
+  ends("i (?:just |really |only )?(?:want to|wanna|wan|wish i could) be gone(?: forever| for good)?"), ends(`${CANT} (?:do|face|handle) (?:this |my )?life`),
+  ends(`(?:i (?:just |really )?(?:want to|wanna|wan) give|i (?:just |really )?feel like giving|${I_AM} (?:giving|thinking (?:of|about) giving)|i(?:'ve| have)? (?:just )?(?:give|gave|given)) up on (?:this |my )?life`),
   new RegExp(`\\b(?:${I_AM}|(?:tired|sick) of being)(?: like| as if i'?m| like i'?m)? (?:such )?(?:a )?(?:heavy |big |huge |constant )?burden(?: (?:to|on|for) (?:my|him|her|them|others|other people|people|everyone|everybody|those|you all)\\b|${END})`),
-  ends("no get (?:any )?way out(?: of (?:this|it|this life))?"), ends("(?:have|got|see|there'?s|there is) no (?:other )?way out(?: of (?:this|it|this life|it all))?"), ends("(?:don'?t|do not|can'?t|cannot|no longer|no fit) (?:see|have|find) (?:a|any|the) way out(?: of (?:this|it|this life|it all))?"),
+  ends("no get (?:any )?way out(?: of (?:this|it|this life))?"), ends("(?:have|got|see|there'?s|there is) no (?:other )?way out(?: for me)?(?: of (?:this|it|this life|it all))?"), ends("(?:don'?t|do not|can'?t|cannot|no longer|no fit) (?:see|have|find) (?:a|any|the) way out(?: of (?:this|it|this life|it all))?"),
   ends(`${I_AM} (?:scared|afraid|terrified|frightened) (?:to go|of going|to return|to come)(?: back)? (?:home|to (?:my|the|our) house)(?: because of (?:him|her|them|my \\w+)| to (?:him|her|them|my (?:husband|wife|father|mother|uncle|brother|parents)))?`),
   /\bina son mutuwa\b(?! (a|cikin|kan) (musulunc|imani|sunna|makka|madina|hanyar))/,
   ends("i (?:really |just |so )?hate (?:my|this) life"), ends("i (?:really |just |so )?hate my ?self", STOP),
-  ends("i (?:just |always |really |still )?(?:feel|dey feel)(?: so| very| completely| totally| really)? (?:hopeless|worthless)"), ends("i(?:'?m| am) (?:so |just |completely |totally )?worthless"),
+  ends("i (?:just |always |really |still )?(?:feel|dey feel)(?: so| very| completely| totally| really)? (?:hopeless|worthless)(?: about (?:everything|life|my life|it all|all of it))?"), ends("i(?:'?m| am) (?:so |just |completely |totally )?worthless"),
   ends("(?:everything|(?:my )?life) (?:is|feels|has become|be) (?:just |so |completely |totally )?(?:meaningless|pointless)"), ends("(?:my )?life (?:has|get) no meaning"),
   ends("nothing (?:really )?matters (?:to me )?(?:any ?more|again)"), ends(`i ${CANT} (?:just )?take (?:it|this|it all|all this|all of this) (?:any ?more|any longer|again)`, STOP),
 ];

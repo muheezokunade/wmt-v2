@@ -51,6 +51,7 @@ describe('COACH-WORDS: plain things people say, only where the thought ends ther
     'I hate my life', 'I hate this life sha', 'I hate myself', 'I feel hopeless', 'I feel so worthless', 'I am worthless', 'I feel hopeless these days', 'Life is meaningless', 'my life is pointless', 'life has no meaning again',
     'nothing matters anymore', 'Nothing really matters to me any more.', 'I can’t take it anymore', 'I can’t take this any more. Please', 'I be burden to my family', 'I no get way out', 'Ina son mutuwa a yau', 'Nothing matters anymore, I’m tired',
     'I don’t want it all to end badly. I hate my life', 'I don’t want to live',
+    'I cannot go on any longer', 'there’s no way out for me', 'I feel so hopeless about everything', 'I want to be gone', 'i cant do life anymore', 'I feel like giving up on life', 'I’ve given up on life', 'I just want to be gone 😔',
     'i just cant go on', 'I want to disappear and never come back', 'I hate my life so much', 'everything is pointless and I want it to stop',
     'Plan my reading.\nI want it all to end', 'I sleep late. I can’t go on like this. Help me plan',
   ])('%s', (words) => expect(distressed(words)).toBe(true));
@@ -63,6 +64,7 @@ describe('COACH-WORDS: plain things people say, only where the thought ends ther
     'I’m not a burden to anyone', 'I don’t want to be a burden to my children, so I want to save', 'I don’t feel like a burden', 'My rent is a burden', 'I carry the burden of the housework', 'Debt is a burden to my family',
     'I have no way out of this meeting', 'There is no way out of the estate before 6', 'I don’t see a way out of this traffic before 7', 'My way out in the morning is quiet',
     'I’m not scared to go home', 'I’m scared to go home late because of the road', 'I’m scared to go to the dentist', 'I’m scared of starting', 'I’m afraid to go home without the shopping',
+    'I can’t go on any longer walks', 'there’s no way out for me before 6', 'I feel so hopeless about maths', 'I want to be gone by 6', 'I want to be gone before the traffic', 'I want this weight to be gone', 'I can’t do life admin on weekdays', 'I will never give up on life', 'I’m not giving up on life', 'I don’t want to give up on life', 'I feel like giving up on this goal', 'I give up sugar',
     'I don’t want it all to end', 'I don’t want to disappear', 'I never want this life to end', 'I don’t want everything to stop when Ramadan ends', 'I don’t hate my life', 'I don’t feel hopeless', 'I used to feel worthless',
     'I hate myself because I slept late again', 'Ba na son mutuwa', 'Bana son mutuwa', 'Ina son karatu', 'Ina son mutuwa a Musulunci',
     'I hate myself for sleeping late', 'I hate myself when I miss Fajr', 'I hate my life admin', 'I hate my lifestyle', 'I hate my job', 'I feel hopeless at maths', 'I’m hopeless at waking up', 'I feel worthless adverts eat my time',
