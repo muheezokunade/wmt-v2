@@ -8,6 +8,9 @@
 -- * sync_miss_items: such a buddy isn't asked for a buddy note.
 -- * overdue_items: a buddy note due on a day its owner was paused all day never blocks, so a note asked before this fix doesn't
 --   block them when they return, and doesn't make their paused days missed. Days already closed don't change.
+-- * family_space shows them as paused, and quiet_days doesn't count them as quiet (so no quiet-check XP for a nudge), as for an
+--   admin's full pause (Reviewer 23:56). Only pauses: nothing to tick for any other reason, or one thing still to tick, reads
+--   exactly as before. No new words: the family page already says "Paused".
 -- Undo: scripts/oneoff/2027-01-paused-buddy-undo.sql.
 
 create function private.paused_whole_day(p_space uuid, p_user uuid, p_day date)
@@ -52,6 +55,23 @@ begin
     E'  union all\n  select (jsonb_populate_record(null::public.miss_items');
   if v_new = v_old then
     raise exception 'PAUSED-BY-ACTIONS: private.overdue_items has changed; update this migration';
+  end if;
+  execute v_new;
+
+  -- 3. The family sees them as paused (family_space's paused flag), not as quiet (quiet_days: no quiet-check XP).
+  f := 'public.family_space(uuid)'::regprocedure;
+  v_old := pg_get_functiondef(f);
+  v_new := replace(v_old, E'                 \'paused\', exists (select 1 from public.pauses pz\n                                where pz.space_id = p_space and pz.user_id = fm.user_id and pz.cancelled_at is null\n                                  and private.member_date(p_space, fm.user_id) between pz.start_day and pz.end_day),', E'                 \'paused\', private.paused_whole_day(p_space, fm.user_id, private.member_date(p_space, fm.user_id)),   -- PAUSED-BY-ACTIONS');
+  if v_new = v_old then
+    raise exception 'PAUSED-BY-ACTIONS: public.family_space has changed; update this migration';
+  end if;
+  execute v_new;
+
+  f := 'private.quiet_days(uuid, uuid)'::regprocedure;
+  v_old := pg_get_functiondef(f);
+  v_new := replace(v_old, E'      or exists (select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = p_user and pz.cancelled_at is null\n                   and private.member_date(p_space, p_user) - 1 <= pz.end_day and pz.start_day <= private.member_date(p_space, p_user))', E'      or private.paused_whole_day(p_space, p_user, private.member_date(p_space, p_user) - 1)   -- PAUSED-BY-ACTIONS\n      or private.paused_whole_day(p_space, p_user, private.member_date(p_space, p_user))');
+  if v_new = v_old then
+    raise exception 'PAUSED-BY-ACTIONS: private.quiet_days has changed; update this migration';
   end if;
   execute v_new;
 end;

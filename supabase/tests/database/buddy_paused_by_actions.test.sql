@@ -1,12 +1,13 @@
 -- PAUSED-BY-ACTIONS (Reviewer, #830 27 Dec 23:16): a buddy whose every action is paused, one by one, is paused for the buddy
 -- note as an admin's full pause is (DEC-24): not asked, and a note asked before this fix never blocks them.
 -- Made-up members (b8a-*), March 2027, Lagos. m misses days; b1's two actions are each paused 15 to 21 March by their own
--- request; b2 has two actions and only one paused; b3 has an admin's full pause. Rolled back.
+-- request; b2 has two actions and only one paused; b3 has an admin's full pause; e4 has no actions at all. All five are
+-- one family, with consent, for what the family sees. Rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(12);
+select plan(23);
 
 create function pg_temp.id(x text) returns uuid language sql immutable as $$ select ('b8a00000-0000-4000-8000-0000000000' || x)::uuid $$;
 select set_config('wmt.test_now', '2027-03-01 08:00+00', true);
@@ -73,6 +74,43 @@ set local role authenticated;
 select throws_ok($$ select public.set_task_done('b8a00000-0000-4000-8000-0000000000c4', '2027-03-22', true, gen_random_uuid(), '2027-03-22 06:30+00', private.rules_now()) $$,
   'P0001', 'ticking_blocked', 'PBA-12: the buddy with something to tick, whose note is overdue, is still blocked, as now');
 reset role;
+
+-- What the family sees on the 17th (Reviewer 23:56) ---------------------------------------------------------------------
+insert into auth.users (id, email) values (pg_temp.id('e4'), 'b8a-e4@example.test');
+update public.profiles set first_name = 'Member', time_zone = 'Africa/Lagos' where id = pg_temp.id('e4');
+insert into public.memberships (space_id, user_id, role, created_at) values (pg_temp.id('a1'), pg_temp.id('e4'), 'member', '2027-02-01 06:00+00');
+update public.profiles set family_visibility_at = '2027-02-01 06:00+00' where id in (select pg_temp.id(x) from unnest(array['e0','e1','e2','e3','e4']) x);
+update public.memberships set family_visibility_at = '2027-02-01 06:00+00' where space_id = pg_temp.id('a1');
+-- The one nudging owes nothing (the XP gate gives nothing while something is overdue).
+update public.miss_items set status = 'void' where owner_id = pg_temp.id('e0');
+insert into public.buddy_families (id, space_id, name) values (pg_temp.id('f1'), pg_temp.id('a1'), 'Sample family');
+insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+select pg_temp.id('a1'), pg_temp.id('f1'), pg_temp.id(x), '2027-02-01' from unnest(array['e0','e1','e2','e3','e4']) x;
+select set_config('wmt.test_now', '2027-03-17 10:00+00', true);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('e0'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+create temp table seen as
+select x.value ->> 'user_id' as user_id, (x.value ->> 'paused')::boolean as paused
+  from jsonb_path_query(public.family_space(pg_temp.id('a1'))::jsonb, '$.** ? (exists(@.user_id) && exists(@.paused))') x(value);
+reset role;
+create function pg_temp.paused_seen(p text) returns boolean language sql as $$ select paused from seen where user_id = pg_temp.id(p)::text limit 1 $$;
+select is(pg_temp.paused_seen('e1'), true, 'PBA-13: the family sees someone with every action paused as paused');
+select is(pg_temp.paused_seen('e3'), true, 'PBA-14: and an admin''s full pause, as before');
+select is(pg_temp.paused_seen('e2'), false, 'PBA-15: never while one action is still open to tick');
+select is(pg_temp.paused_seen('e4'), false, 'PBA-16: only pauses: nothing to tick for another reason reads as it does today');
+select is(private.quiet_days(pg_temp.id('a1'), pg_temp.id('e1')), 0, 'PBA-17: not counted as quiet while paused action by action');
+select is(private.quiet_days(pg_temp.id('a1'), pg_temp.id('e3')), 0, 'PBA-18: nor on a full pause, as before');
+select is(private.quiet_days(pg_temp.id('a1'), pg_temp.id('e2')), 44, 'PBA-19: one action open: quiet since they joined, as now');
+select is(private.quiet_days(pg_temp.id('a1'), pg_temp.id('e4')), 44, 'PBA-20: only pauses: no actions at all is counted as now');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('e0'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.nudge_family_member(pg_temp.id('a1'), pg_temp.id(x)) from unnest(array['e1','e2','e3']) x;
+reset role;
+create function pg_temp.quiet_xp(p text) returns int language sql as $$
+  select count(*)::int from public.xp_ledger where user_id = pg_temp.id('e0') and reason = 'quiet_check' and key like '%' || pg_temp.id(p) || '%' $$;
+select is(pg_temp.quiet_xp('e1'), 0, 'PBA-21: nudging someone paused action by action gives no quiet-check XP');
+select is(pg_temp.quiet_xp('e3'), 0, 'PBA-22: as for a full pause');
+select is(pg_temp.quiet_xp('e2'), 1, 'PBA-23: nudging a quiet member with something to tick still gives it, as now');
 
 select * from finish();
 rollback;
