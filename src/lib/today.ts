@@ -68,6 +68,8 @@ export type MyDay = {
   rules_first?: boolean;
   /** NEWCOMERS: a sign-up's first counted day (never before the season's first day); null or absent for everyone else. */
   first_day?: string | null;
+  /** FIRST-PRAYERS: the first day the five prayers count for this member: unticked ones can't make it a missed day. */
+  prayers_first?: boolean;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
@@ -89,6 +91,9 @@ export function useMyDay(spaceId: string, userId: string | null) {
     },
   });
 }
+
+/** FIRST-PRAYERS: Today's line on the first day the prayers count. */
+export const FIRST_PRAYERS_LINE = 'Your five daily prayers count from today. Tick each one after you pray it.';
 
 /** D-16: the day after the open day, for an empty day's preview; first_day until a day with actions. */
 export type MyTomorrow = { day: string; tasks: DayTask[]; first_day: boolean };

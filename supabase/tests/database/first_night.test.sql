@@ -112,11 +112,12 @@ select is((select count(*)::int from public.day_results
                 or (user_id = pg_temp.u(4) and day = '2026-12-31'))
               and status::text = 'missed'), 0, 'No joining day is missed, for anyone');
 
--- Her first real day: the 31st (or the 1st). Untouched, it's missed only then, at its own lock.
-select is((select status::text from public.day_results where user_id = pg_temp.u(1) and day = '2026-12-31'), 'missed',
-  '8:30pm: her first day with prayers counts, and an untouched one is missed at its lock');
-select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(1) and day = '2026-12-31' and kind::text = 'reflection_note'), 1,
-  'and only that day owes her voice note');
+-- Her first real day: the 31st (or the 1st). FIRST-PRAYERS (20270222898000): it's her first day with prayers and she has no
+-- actions of her own, so untouched it closes at its own lock as "nothing to do", not missed, and owes nothing.
+select is((select status::text from public.day_results where user_id = pg_temp.u(1) and day = '2026-12-31'), 'no_tasks',
+  '8:30pm: her first day with prayers closes at its lock; untouched, with no actions of her own, it is nothing to do');
+select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(1) and day = '2026-12-31' and kind::text = 'reflection_note'), 0,
+  'and owes no voice note');
 select is((select count(*)::int from public.day_results where user_id = pg_temp.u(4) and day = '2027-01-01'), 0,
   '12:30am: her first day with prayers (1 Jan) has not closed yet');
 select is((select count(*)::int from public.coin_ledger where user_id in (pg_temp.u(1), pg_temp.u(2), pg_temp.u(3), pg_temp.u(4))

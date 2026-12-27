@@ -21,23 +21,22 @@ import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingFor, waitingToSend, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
+import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
-import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
-import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import howToStyle from '../../components/HowTo.module.css';
+import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
@@ -48,6 +47,16 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
+const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
+// And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
+// moves when it comes (Reviewer, 10:04).
+const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
+  <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
+    {label ?? 'Watch how (48s)'}
+  </span>
+));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
   failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
@@ -144,7 +153,7 @@ export function Component() {
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
   // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
-  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
+  useEffect(() => { if (later) { void TickSheet.load().catch(() => undefined); void WatchHow.load().catch(() => undefined); } }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -373,6 +382,8 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
+  // TODAY-ROOM: its file comes as soon as the page has painted, only for those who will see it.
+  useEffect(() => { if (later && sister) void ExcusedDays.load().catch(() => undefined); }, [later, sister]);
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
     if (userId) savePlaceCard(userId);
@@ -943,6 +954,10 @@ export function Component() {
                   }}
                 />
               )}
+              {/* FIRST-PRAYERS: the morning the prayers first count, one quiet line above them, that day only. */}
+              {open && !closedAs && data.prayers_first && tasks.some((t) => t.builtin) && (
+                <p className={s.empty}>{FIRST_PRAYERS_LINE}</p>
+              )}
               {open && total === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
               )}
@@ -954,7 +969,7 @@ export function Component() {
                     <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
-                  {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
+                  {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
                 </div>
               )}
               {open && groups.map((g) => (
@@ -1086,9 +1101,30 @@ export function Component() {
                   const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
+                  // DONE-CLOSES (Muheez, #830 27 Dec): a ticked action is hidden at once, so ticking closes the done group
+                  // (unticking inside it doesn't, so two can be put right in a row). The next open action stays where it
+                  // was on the screen: the page moves up by what the group took, at once, with no animation. Every tap still
+                  // counts (lib/secondTap.ts), so where the page can't move that far (near the top of a tall screen), the
+                  // group stays open as before, and #945's pause and "Keep it checked" cover it.
+                  const rowOf = (id: string | undefined) => (id ? listRef.current?.querySelector<HTMLElement>(`[data-task="${id}"]`) : null) ?? null;
+                  const scrollerOf = (el: HTMLElement | null) => {
+                    let box: HTMLElement | null = el?.parentElement ?? null;
+                    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+                    return box;
+                  };
+                  const groupRows = listRef.current?.querySelector<HTMLElement>('[data-done-rows]');
+                  const scroller = scrollerOf(listRef.current);
+                  const room = scroller ? scroller.scrollTop : window.scrollY;
+                  const closing = !confirm.done && showDone && room >= (groupRows?.offsetHeight ?? 0) + (rowOf(t.id)?.offsetHeight ?? 0);
+                  const anchor = closing ? rowOf(after?.id) : null;
+                  const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
+                  if (closing) setShowDone(false);
                   window.requestAnimationFrame(() => {
-                    const to = confirm.done ? t.id : after?.id;
-                    const el = to ? listRef.current?.querySelector<HTMLElement>(`[data-task="${to}"]`) : null;
+                    // The page scrolls in the window on a phone and inside the app's own box on wider screens. #961's scroll
+                    // first; then (c609) if a sheet has opened since (a quick second tap), the focus stays in it.
+                    if (anchor?.isConnected) (scrollerOf(anchor) ?? window).scrollBy({ top: anchor.getBoundingClientRect().top - anchorTop, behavior: 'instant' });
+                    if (document.querySelector('[role="dialog"]')) return;
+                    const el = rowOf(confirm.done ? t.id : after?.id);
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
                   });
                 }}
