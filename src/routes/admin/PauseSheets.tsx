@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button, Sheet } from '../../components/ui';
-import { PRAYERS_TOO_ADMIN, addDays, pauseDates, pauseLength, type EndPreview, type MemberTicks } from '../../lib/pauseRequests';
+import { addDays, endCountWords, pauseDates, pauseLength, prayersTooFor, type EndPreview, type MemberTicks } from '../../lib/pauseRequests';
 import { capital, pronouns } from '../../lib/pronouns';
 import { familyName, initials } from '../../lib/families';
 import s from './Admin.module.css';
@@ -19,10 +19,17 @@ const actionsWord = (n: number) => (n === 1 ? '1 action' : `${n} actions`);
  * as the list shows it, family, the dates and what it does. If they ticked something today or yesterday, that's the best
  * sign of a wrong name, so it says so (counts only). "Choose someone else" goes back with the dates and reason kept.
  */
-export function ConfirmPauseSheet({ name, label, gender, start, end, feeDate, ticks, busy, error, onPause, onChooseAgain }: {
+export function ConfirmPauseSheet({ name, label, details, family, similar, already, gender, start, end, feeDate, ticks, busy, error, onPause, onChooseAgain }: {
   name: string | null;
   /** The name as the list shows it: first name · family (· email when two are alike). */
   label: string;
+  /** Under the name: Admin if they are one, and what tells them apart (email for the owner, or when they joined). */
+  details: string;
+  family: string;
+  /** Other members whose names are one or two letters away (c599). */
+  similar: string[];
+  /** A pause they already have on some of those days, as words ("Mon 28 Dec to Thu 31 Dec, some actions"). */
+  already: string | null;
   gender: Gender; start: string; end: string;
   /** Their next fee date, if they pay one now; it moves by the pause's days. */
   feeDate: string | null;
@@ -41,12 +48,22 @@ export function ConfirmPauseSheet({ name, label, gender, start, end, feeDate, ti
     <Sheet title={`Pause ${shown}?`} onClose={onChooseAgain} closeLabel="Choose someone else" closeRow>
       <div className={s.sheetPerson}>
         <span className={s.ini} aria-hidden="true">{initials(name)}</span>
-        <p className={s.sheetWho}>{label}</p>
+        <div>
+          <p className={s.sheetWho}>{label}</p>
+          {details && <p className={s.sheetDetails}>{details}</p>}
+        </div>
       </div>
+      {similar.length > 0 && (
+        <p className={s.sheetLine}>
+          {similar.length === 1 ? `${similar[0]} has a similar name.` : `${similar.slice(0, -1).join(', ')} and ${similar[similar.length - 1]} have similar names.`}
+          {' '}You’ve chosen {[name ?? 'this member', details, family].filter(Boolean).join(', ')}.
+        </p>
+      )}
       {ticked && <p className={s.sheetWarn} role="alert">{name ?? 'They'} ticked {ticked}. Are you sure this is the right person?</p>}
-      <p className={s.sheetLine}>All {p.possessive} actions, {pauseDates(start, end)} ({daysWord(days)}). {PRAYERS_TOO_ADMIN}</p>
+      <p className={s.sheetLine}>All {p.possessive} actions, {pauseDates(start, end)} ({daysWord(days)}). {prayersTooFor(p.possessive)}</p>
       {feeDate && <p className={s.sheetLine}>{capital(p.possessive)} fee date moves {daysWord(days)} later, from {date(feeDate)} to {date(addDays(feeDate, days))}.</p>}
       <p className={s.sheetLine}>{capital(p.subject)}{p.subject === 'they' ? '’re' : '’s'} told at once.</p>
+      {already && <p className={s.sheetWarn}>{name ?? 'They'} already {p.subject === 'they' ? 'have' : 'has'} a pause on those days: {already}.</p>}
       <div ref={foot} className={s.pickFoot}>
         {error && <p className={s.errors} role="alert">{error}</p>}
         <Button block disabled={busy} onClick={onPause}>{busy ? 'Pausing…' : `Yes, pause ${shown}`}</Button>
@@ -107,18 +124,19 @@ export function EndPauseSheet({ name, family, gender, start, end, allActions, pr
               </label>
             </div>
           )}
-          {byMistake && way ? (
+          {byMistake && way?.today_counts ? (
+            <p className={s.sheetLine}>It was made today, so it’s cancelled as if it never was. Today counts as normal.</p>
+          ) : byMistake && way ? (
             <>
-              <p className={s.sheetLine}>
-                {way.counted === 0 && way.kept === 0 ? 'No past day to count.'
-                  : `${way.counted === 1 ? '1 day will count' : `${way.counted} days will count`}. ${way.kept === 1 ? '1 stays paused' : `${way.kept} stay paused`}.`}
-              </p>
+              <p className={s.sheetLine}>{endCountWords(way.counted, way.kept)}</p>
               <p className={s.sheetLine}>Each past day is closed again from what {p.subject} ticked. A day that would be missed stays paused, so {p.subject} {p.subject === 'they' ? 'owe' : 'owes'} nothing for it.</p>
             </>
           ) : (
             <p className={s.sheetLine}>The days already paused stay paused, and {p.possessive} streak is safe.</p>
           )}
-          <p className={s.sheetLine}>Today stays paused. {capital(p.possessive)} actions count again from tomorrow, {tomorrow}.</p>
+          {!(byMistake && way?.today_counts) && (
+            <p className={s.sheetLine}>Today stays paused. {capital(p.possessive)} actions count again from tomorrow, {tomorrow}.</p>
+          )}
         </>
       )}
       {fee && <p className={s.sheetLine}>{fee}</p>}

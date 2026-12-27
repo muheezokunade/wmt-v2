@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
-import { memberOption, useAdminMembers } from '../../lib/adminMembers';
+import { memberOption, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
+import { memberDetails, similarNames, tellApart } from '../../lib/nearNames';
 import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -167,6 +168,13 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
   );
 }
 
+/** c599: in "Choose a member", what tells apart every name that has a near match, not only identical ones. */
+function choiceLabel(m: AdminMember, all: AdminMember[]): string {
+  const label = memberOption(m, all);
+  const apart = tellApart(m);
+  return apart && similarNames(m, all).length > 0 && !label.endsWith(apart) ? `${label} · ${apart}` : label;
+}
+
 /** An emergency raised on WhatsApp: pause a member's whole day directly, from today, with a reason. */
 function PauseAMember() {
   const space = useSpace();
@@ -187,6 +195,13 @@ function PauseAMember() {
   const chosen = members.data?.find((m) => m.user_id === member);
   // END-PAUSE (c591): what they ticked today and yesterday, the best sign of a wrong name. Asked when the sheet opens.
   const ticks = useMemberTicks(space.id, confirming ? member || null : null);
+  // c599: a pause they already have on some of those days (waiting or approved), from the list this page already has.
+  const requests = useAdminPauseRequests(space.id, true);
+  const overlapping = (requests.data ?? []).find((r) => r.member.id === member && (r.status === 'approved' || r.status === 'waiting')
+    && (r.effective_from ?? r.start_day) <= end && r.end_day >= start);
+  const alreadyPaused = overlapping
+    ? `${pauseDates(overlapping.effective_from ?? overlapping.start_day, overlapping.end_day)}, ${overlapping.all_actions ? 'all actions' : 'some actions'}${overlapping.status === 'waiting' ? ' (waiting for an answer)' : ''}`
+    : null;
 
   async function create() {
     setBusy(true);
@@ -216,7 +231,7 @@ function PauseAMember() {
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
         {(members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => (
-          <option key={m.user_id} value={m.user_id}>{memberOption(m, members.data ?? [])}</option>
+          <option key={m.user_id} value={m.user_id}>{choiceLabel(m, members.data ?? [])}</option>
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-start">Starts</label>
@@ -236,6 +251,8 @@ function PauseAMember() {
       {error && !confirming && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       {confirming && chosen && (
         <ConfirmPauseSheet name={chosen.first_name} label={memberOption(chosen, members.data ?? [])} gender={chosen.gender} start={start} end={end}
+          details={memberDetails(chosen)} family={chosen.family_name ? familyName(chosen.family_name) : 'no family'}
+          similar={similarNames(chosen, members.data ?? [])} already={alreadyPaused}
           feeDate={chosen.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
           ticks={ticks.data ?? null} busy={busy} error={error} onPause={() => void create()}
           // "Choose someone else": back to the list with the dates and reason kept, and no member chosen.
