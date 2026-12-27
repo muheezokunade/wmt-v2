@@ -1,7 +1,8 @@
 -- SYNC-LATER part B (#830, 27 Dec, c584 points 5 to 7): the phone's clock, and what admins see.
--- 5. set_task_done takes p_phone_now, the phone's clock when it sends. The tick's time is moved by the difference from ours,
---    so a wrong clock neither loses an honest tick nor lets in a late one. Only such a tick gets part A's 14 days; an app
---    that doesn't send it (an older version) keeps the 2 hours. It also returns the day's status once closed.
+-- 5. set_task_done takes p_phone_now, the phone's clock when it sends. When it differs from ours by more than 5 minutes, the
+--    tick's time is moved by that difference, so a wrong clock neither loses an honest tick nor lets in a late one. Under 5
+--    minutes it's left as the phone gave it: that difference is mostly the time the request spent on its way (Reviewer,
+--    c607). Every call keeps part A's 14 days, with or without p_phone_now. It also returns the day's status once closed.
 -- 7. missed_days_for_admin adds "late": ticks that reached us after their day's lock, by member and day, for 90 days: how
 --    many, made at (first and last) and arrived at. Worked out from task_days (synced_at is when a tick reached us), so
 --    there's no new table to prune; the member's own download already has task_days.
@@ -20,7 +21,9 @@ declare
   v_task public.tasks;
   -- SYNC-LATER part B: the phone says what its clock reads now, so its tick time is moved by the same difference. A wrong
   -- clock then neither loses an honest tick nor lets in a late one.
-  v_at timestamptz := least(coalesce(p_ticked_at + coalesce(private.rules_now() - p_phone_now, interval '0'), private.rules_now()), private.rules_now());
+  v_at timestamptz := least(coalesce(p_ticked_at + case when abs(extract(epoch from private.rules_now() - p_phone_now)) > 300
+                                                          then private.rules_now() - p_phone_now else interval '0' end,
+                                       private.rules_now()), private.rules_now());
   v_lock_at timestamptz;
   v_total integer;
   v_done integer;
@@ -34,8 +37,6 @@ begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   select * into v_task from public.tasks where id = p_task and owner_id = v_user;
   if v_task.id is null then raise exception 'not_allowed' using errcode = '42501'; end if;
-  -- SYNC-LATER part B: only a tick whose time has been checked against the phone's clock gets 14 days; the lock trigger reads this.
-  perform set_config('wmt.tick_clock', case when p_phone_now is null then '' else 'checked' end, true);
   v_lock_at := private.effective_lock_at(v_task.space_id, v_user, p_day);
   -- C5: while a missed-day item is overdue, ticking is blocked. AUD-01: judged when the tick reaches us, not at the time the
   -- phone claims. SYNC-LATER: only for a day that hasn't locked yet. A late tick for a locked day gets in; that day still
@@ -105,7 +106,6 @@ begin
   select count(*), count(*) filter (where d.done) into v_total, v_done
     from private.tasks_on(v_task.space_id, v_user, p_day) t
     left join public.task_days d on d.task_id = t.id and d.day = p_day;
-  perform set_config('wmt.tick_clock', '', true);
   -- SYNC-LATER part B: and the day as it now stands, once it has closed, for the phone to say "The day counts now".
   return jsonb_build_object('day', p_day, 'done', v_done, 'total', v_total,
                             'pct', case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end,
@@ -116,33 +116,6 @@ $function$;
 revoke all on function public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone) from public, anon;
 grant execute on function public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone) to authenticated, service_role;
 
-create or replace function private.task_days_lock()
- returns trigger
- language plpgsql
- security definer
- set search_path to ''
-as $function$
-declare
-  v_now timestamptz := private.rules_now();
-  v_lock timestamptz := private.effective_lock_at(new.space_id, new.owner_id, new.day);
-begin
-  if new.ticked_at > v_now then
-    new.ticked_at := v_now;                       -- a phone's clock can't tick in the future
-  end if;
-  if new.day > (v_now at time zone private.member_time_zone(new.space_id, new.owner_id))::date then
-    raise exception 'day_not_started' using errcode = 'P0001';
-  end if;
-  -- AUD-01, SYNC-LATER: a tick that says it was made before the cutoff is believed if it reaches us within 14 days of the
-  -- cutoff (the old app's rule). Part B: only when its time was checked against the phone's clock (set_task_done with
-  -- p_phone_now); an app that doesn't send it keeps the 2 hours. Older days reopen only through I slept off.
-  if v_now >= v_lock and (new.ticked_at >= v_lock
-       or v_now >= v_lock + case when current_setting('wmt.tick_clock', true) = 'checked' then interval '14 days' else interval '2 hours' end)
-     and not private.slept_off_open(new.space_id, new.owner_id, new.day, v_now) then
-    raise exception 'day_locked' using errcode = 'P0001';
-  end if;
-  return new;
-end;
-$function$;
 
 -- 7 ---------------------------------------------------------------------------------------------------------------------------
 create or replace function public.missed_days_for_admin(p_space uuid)

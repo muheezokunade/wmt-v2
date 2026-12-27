@@ -1,11 +1,11 @@
 -- SYNC-LATER part B (#830, 27 Dec, c584 points 5 and 7): the phone sends its own clock with each tick, and the tick's time is
--- moved by the difference from ours, so a wrong clock neither loses an honest tick nor lets in a late one. Only such a tick
--- gets 14 days; an older app that doesn't send it keeps 2 hours. set_task_done gives back the day's status; admins see which
--- ticks arrived late. Own rows (5c5-*); rolls back.
+-- moved by the difference from ours when that's more than 5 minutes, so a wrong clock neither loses an honest tick nor lets in a
+-- late one, and a slow line costs nothing. Every call keeps the 14 days. set_task_done gives back the day's status; admins see
+-- which ticks arrived late. Own rows (5c5-*); rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(14);
+select plan(15);
 
 create function pg_temp.id(x text) returns uuid language sql as $$ select ('5c500000-0000-4000-8000-0000000000' || x)::uuid $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
@@ -43,15 +43,19 @@ select lives_ok($$ select pg_temp.tick('c2', '2027-03-10', '2027-03-11 00:00+00'
   'a fast clock doesn''t lose an honest tick');
 select is(pg_temp.made('c2', '2027-03-10'), '2027-03-10 21:00+00'::timestamptz, 'it''s kept at the real time it was made');
 
--- An older app sends no clock: its ticks get the old 2 hours. ----------------------------------------------------------------------
-select pg_temp.at('2027-03-10 23:50+00');
-select lives_ok($$ select public.set_task_done(pg_temp.id('c3'), '2027-03-10', true, gen_random_uuid(), '2027-03-10 21:00+00') $$,
-  'an older app''s tick 1h50 after the lock counts');
-select pg_temp.at('2027-03-11 00:01+00');
-select throws_ok($$ select public.set_task_done(pg_temp.id('c4'), '2027-03-10', true, gen_random_uuid(), '2027-03-10 21:00+00') $$,
-  'P0001', 'day_locked', 'and 2h01 after the lock it doesn''t');
-select is((select ticked_at from public.task_days where task_id = pg_temp.id('c3') and day = '2027-03-10'), '2027-03-10 21:00+00'::timestamptz,
-  'without a clock, the time the phone says is believed, as before');
+-- A slow line: a right clock, a tick at 22:59:50 Lagos (21:59:50 UTC), 15 seconds on the way. Under 5 minutes, nothing is moved.
+select pg_temp.at('2027-03-10 22:00:05+00');
+select lives_ok($$ select pg_temp.tick('c3', '2027-03-10', '2027-03-10 21:59:50+00', '2027-03-10 21:59:50+00') $$,
+  'a tick made ten seconds before the lock that takes 15 seconds to arrive counts');
+select is(pg_temp.made('c3', '2027-03-10'), '2027-03-10 21:59:50+00'::timestamptz, 'at the time the phone gave');
+-- A clock 10 minutes slow: a tick really made at 23:06 Lagos says 22:56, and is sent a minute later.
+select pg_temp.at('2027-03-10 22:07+00');
+select throws_ok($$ select pg_temp.tick('c4', '2027-03-10', '2027-03-10 21:56+00', '2027-03-10 21:57+00') $$, 'P0001', 'day_locked',
+  'a clock 10 minutes slow can''t let in a tick made after the lock');
+-- An app that sends no clock (the version saved on a phone that was offline): the 14 days hold for it too.
+select pg_temp.at('2027-03-12 09:00+00');
+select lives_ok($$ select public.set_task_done(pg_temp.id('c4'), '2027-03-11', true, gen_random_uuid(), '2027-03-11 21:00+00') $$,
+  'without a clock, a tick a day and a half late still counts');
 
 -- A new app's tick 3 days late, with a right clock: counts, and the day's status comes back. ------------------------------------
 select pg_temp.at('2027-03-13 09:00+00');
@@ -65,8 +69,9 @@ reset role;
 select pg_temp.act_as('e2');
 create temp table late as select x from jsonb_array_elements(public.missed_days_for_admin(pg_temp.id('a1')) -> 'late') x;
 reset role;
-select is((select count(*)::int from late), 1, 'one line: the member''s 10th');
-select is((select x ->> 'ticks' from late), '4', 'with the four ticks that came after the lock (22:40, 23:50, and two on the 13th)');
+select is((select count(*)::int from late), 2, 'two lines: the member''s 10th and 11th');
+delete from late where x ->> 'day' <> '2027-03-10';
+select is((select x ->> 'ticks' from late), '4', 'with the four ticks that came after the lock (22:00:05, 22:40, and two on the 13th)');
 select is((select (x ->> 'made_from')::timestamptz from late), '2027-03-10 21:00+00'::timestamptz, 'made from 21:00');
 select is((select (x ->> 'arrived')::timestamptz from late), '2027-03-13 09:00+00'::timestamptz, 'the last arrived on the 13th');
 select is((select x ->> 'status' from late), 'perfect', 'and the day as it stands');

@@ -9,7 +9,8 @@ import { useAuth } from '../../lib/auth';
 import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
-import { formatDateTimeIn, formatTimeIn } from '../../lib/time';
+import { formatDateTimeIn } from '../../lib/time';
+import { lateThisWeek } from '../../lib/lateTicks';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
@@ -215,25 +216,12 @@ export function Component() {
         </div>
 
         {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
-        <div className={s.undoRow}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
+        <div className={s.undoRow}><div className={s.lookGroup}>
+          <Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" />
+          {/* SYNC-LATER part B: one row, opening its own page; none when nothing arrived late in the last 90 days. */}
+          {late.length > 0 && <Row title="Ticks that arrived late" subline={`${lateThisWeek(late)} this week`} to="/admin/missed-days/late" />}
+        </div></div>
 
-        {late.length > 0 && (
-          <section className={s.lateTicks} aria-labelledby="late-ticks">
-            <h2 id="late-ticks" className={s.lateHead}>Ticks that arrived late</h2>
-            <p className={s.lateNote}>Made before the day closed, by the phone&apos;s own clock, and sent later.</p>
-            <ul className={s.lateList}>
-              {late.slice(0, 20).map((l) => (
-                <li key={`${l.member.id} ${l.day}`} className={s.lateRow}>
-                  <span className={s.itemName}>{l.member.first_name ?? 'A member'} · {shortDay(l.day)}</span>
-                  <span className={s.itemLine}>
-                    {l.ticks === 1 ? '1 tick' : `${l.ticks} ticks`} · made {formatTimeIn(new Date(l.made_from))}{l.made_to !== l.made_from ? `–${formatTimeIn(new Date(l.made_to))}` : ''} · arrived {formatDateTimeIn(new Date(l.arrived))}
-                    {l.status === 'met' || l.status === 'perfect' ? ' · the day counts' : l.status === 'missed' ? ' · still missed' : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (

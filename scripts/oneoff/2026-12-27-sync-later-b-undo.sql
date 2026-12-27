@@ -1,5 +1,5 @@
--- Undo SYNC-LATER part B (20270222918000) by itself: set_task_done without the phone's clock (as part A left it), part A's
--- 14-day lock, and the admin list without late ticks. Run as one new migration with a higher number. Nothing is deleted.
+-- Undo SYNC-LATER part B (20270222918000) by itself: set_task_done without the phone's clock (as part A left it), and the
+-- admin list without late ticks. Run as one new migration with a higher number. Nothing is deleted.
 begin;
 drop function public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone);
 create or replace function public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone default null::timestamp with time zone)
@@ -100,31 +100,6 @@ $function$;
 revoke all on function public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone) from public, anon;
 grant execute on function public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone) to authenticated, service_role;
 
-create or replace function private.task_days_lock()
- returns trigger
- language plpgsql
- security definer
- set search_path to ''
-as $function$
-declare
-  v_now timestamptz := private.rules_now();
-  v_lock timestamptz := private.effective_lock_at(new.space_id, new.owner_id, new.day);
-begin
-  if new.ticked_at > v_now then
-    new.ticked_at := v_now;                       -- a phone's clock can't tick in the future
-  end if;
-  if new.day > (v_now at time zone private.member_time_zone(new.space_id, new.owner_id))::date then
-    raise exception 'day_not_started' using errcode = 'P0001';
-  end if;
-  -- AUD-01, SYNC-LATER: a tick that says it was made before the cutoff is believed if it reaches us within 14 days of the
-  -- cutoff (the old app's rule). Older days reopen only through I slept off.
-  if v_now >= v_lock and (new.ticked_at >= v_lock or v_now >= v_lock + interval '14 days')
-     and not private.slept_off_open(new.space_id, new.owner_id, new.day, v_now) then
-    raise exception 'day_locked' using errcode = 'P0001';
-  end if;
-  return new;
-end;
-$function$;
 
 create or replace function public.missed_days_for_admin(p_space uuid)
  RETURNS jsonb

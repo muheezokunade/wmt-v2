@@ -896,13 +896,13 @@ export function Component() {
           {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
           {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
           {earlier.map((e) => (
-            <p key={e.day} className={`${s.waitingLine} ${s.earlierLine}`} role="status">
+            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
               <span>{earlierWords(e.n, e.day, data.day)}</span>
               <button type="button" onClick={() => void flush()}>Try again</button>
             </p>
           ))}
           {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
-            <p key={`landed-${l.day}`} className={s.waitingLine} role="status">{landedWords(l, data.day)}</p>
+            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
           ))}
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
