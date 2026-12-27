@@ -359,3 +359,10 @@
   .circles { gap: 6px; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .circles::-webkit-scrollbar { display: none; }
 }
+
+/* HEADER-320 (Reviewer, #830 27 Dec 19:52): the short date only where the title has no room for the long one (320px, the logo). */
+.dayShort { display: none; }
+@container (max-width: 180px) {
+  .dayLong { display: none; }
+  .dayShort { display: inline; }
+}
