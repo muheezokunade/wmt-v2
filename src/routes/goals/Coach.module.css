@@ -132,3 +132,18 @@ button.cell { position: relative; cursor: pointer; }
 .person div { display: flex; gap: 22px; }
 .person a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .person a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* COACH-REPORT: under an answer, quieter than anything that moves the plan on. */
+.report { display: inline-flex; align-items: center; min-height: var(--tap); margin: -4px 0 -12px 42px; padding: 0; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.report:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stack .told, .turns .told { margin: 8px 0 0 42px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-soft); }
+.stack > .report, .stack > .told { justify-self: center; margin-inline: 0; }
+.reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, calc(50% - 8px))), 1fr)); gap: 0 12px; margin-bottom: -28px; }
+.reasons .include { gap: 10px; }
+textarea.line { min-height: var(--tap); padding-block: 10px; resize: vertical; }
+.notes { display: grid; gap: 6px; }
+.sends { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.sends a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.line + .sends { margin-top: 8px; }
+.exact { display: grid; gap: 10px; }
+.exact blockquote { margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-size: var(--fs-meta); line-height: 1.3125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
