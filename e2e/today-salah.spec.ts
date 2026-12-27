@@ -43,6 +43,8 @@ test.describe('Today: built-in salah', () => {
     await isTicked(!before);
 
     // Back as it was, and sent before the page closes, so the next run starts the same.
+    // UNTICK: a tap on the row just ticked waits 1.5 seconds (Today's UNTICK_PAUSE_MS).
+    if (!before) await page.waitForTimeout(1600);
     await asr.click();
     await answerSheet(page, before ? 'Yes, Alhamdulillah' : 'Yes, uncheck it');
     await isTicked(before);
