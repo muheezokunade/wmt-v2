@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(44);
+select plan(53);
 
 insert into auth.users (id, email)
 select ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid, 'ep-' || n || '@example.test' from generate_series(1, 5) n;
@@ -217,6 +217,42 @@ select pg_temp.at('2027-03-26 09:00+00');
 select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e2')) $$, 'P0001', 'not_running', 'EP-41: on its last day there''s nothing to end from today');
 select is(pg_temp.preview(pg_temp.req('e2')) ->> 'end', null, 'EP-42: so the sheet offers only "a mistake"');
 select is(pg_temp.end_as('e4', pg_temp.req('e2'), true, 'Meant for another member.') ->> 'counted', '1', 'EP-43: which counts the 25th');
+
+-- A mistake seen the same day (Reviewer, #830 07:09): made today, started today, cancelled as if it never was.
+select pg_temp.at('2027-04-01 09:00+00');
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
+  ('e9d00000-0000-4000-8000-0000000000b2', 'e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1',
+   '2027-04-01', 'faith', 'Closer to the Quran', 30, 'days');
+insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from)
+select ('e9d00000-0000-4000-8000-0000000000c' || n)::uuid, 'e9d00000-0000-4000-8000-0000000000a1',
+       'e9d00000-0000-4000-8000-0000000000e1', 'e9d00000-0000-4000-8000-0000000000b2', 'Action ' || n, '2027-04-01'
+  from generate_series(4, 6) n;
+insert into public.leave_days (space_id, user_id, day) values ('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', '2027-04-03');
+select pg_temp.at('2027-04-02 08:00+00');
+create temp table fee_before as select pg_temp.fee() as fee;
+select pg_temp.pause_as('e1', '2027-04-02', '2027-04-04');
+update public.pause_requests set created_at = '2027-04-02 08:00+00', decided_at = '2027-04-02 08:00+00' where id = pg_temp.req('e1');
+select pg_temp.at('2027-04-02 11:00+00'); select pg_temp.tick('2027-04-02', 4, 5, 6);
+select is((pg_temp.preview(pg_temp.req('e1')) -> 'mistake') - 'fee_after'::text, '{"kept": 0, "counted": 0, "started": true, "today_counts": true}'::jsonb,
+  'EP-45: made and started today: the sheet offers "a mistake", with today counting as normal');
+select is(pg_temp.end_as('e4', pg_temp.req('e1'), true, 'Meant for another member.') ->> 'today_counts', 'true', 'EP-46: so it''s cancelled');
+select is((select status from public.pause_requests where id = pg_temp.req('e1')) || ' ' || coalesce(pg_temp.live('e1') like '%2027-04-02%', false),
+  'cancelled false', 'EP-47: as if it never was: no pause left on today');
+select is(pg_temp.fee(), (select fee from fee_before), 'EP-48: the fee date is back where it was');
+select is((select status::text from public.leave_days where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and day = '2027-04-03'), 'booked',
+  'EP-49: and the leave it gave back is booked again');
+select is((select count(*)::int || ' ' || min(title) || ' / ' || min(body) from public.notifications where dedupe_key = 'pause-ended:' || pg_temp.req('e1')),
+  '1 Your pause is cancelled / An admin cancelled it: it was a mistake. Today counts as normal.', 'EP-50: she''s told once');
+select pg_temp.at('2027-04-02 22:30+00');
+select is(pg_temp.close('2027-04-02'), 'perfect', 'EP-51: and today closes from what she ticked');
+-- Made yesterday, started today: today stays paused, and "a mistake" isn't offered (there are no past days to count).
+select pg_temp.at('2027-04-05 09:00+00');
+select pg_temp.pause_as('e2', '2027-04-06', '2027-04-08');
+update public.pause_requests set created_at = '2027-04-05 09:00+00', decided_at = '2027-04-05 09:00+00' where id = pg_temp.req('e2');
+select pg_temp.at('2027-04-06 09:00+00');
+select is(coalesce(pg_temp.preview(pg_temp.req('e2')) ->> 'mistake', 'none'), 'none', 'EP-52: made yesterday and started today: "a mistake" isn''t offered');
+select is((pg_temp.end_as('e4', pg_temp.req('e2')) ->> 'kept') || ' ' || (pg_temp.live('e2') like '%2027-04-06>2027-04-06%')::text, '0 true',
+  'EP-53: ended from today, today stays paused');
 
 select ok(not has_function_privilege('anon', 'public.admin_end_pause(uuid, boolean, text)', 'execute')
           and not has_function_privilege('anon', 'public.admin_end_pause_preview(uuid)', 'execute')

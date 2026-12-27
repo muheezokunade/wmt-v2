@@ -69,6 +69,8 @@ export const MIN_REASON = 20;
 export const PRAYERS_TOO = 'The app won’t count your five daily prayers on those days either.';
 export const PRAYERS_TOO_ADMIN = 'The app won’t count their five daily prayers on those days either.';
 export const PRAYERS_COUNT = 'The five daily prayers still count.';
+/** The admin's sentence with the member's own word, where it sits under "All her actions" (Reviewer, #830 07:09). */
+export const prayersTooFor = (possessive: string) => PRAYERS_TOO_ADMIN.replace('their', possessive);
 
 /** Until an admin approves, nothing changes: the line she reads before she sends (the Reviewer's words, 21 Dec). */
 export const PAUSE_PENDING_LINE = "Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.";
@@ -176,7 +178,7 @@ export const adminCreatePause = (args: { spaceId: string; memberId: string; star
   });
 
 /** END-PAUSE: what one way of ending would do, from the server's dry run. */
-export type EndWay = { started: boolean; counted: number; kept: number; fee_after: string | null };
+export type EndWay = { started: boolean; counted: number; kept: number; fee_after: string | null; /** A mistake seen the same day: cancelled, today counts. */ today_counts?: boolean };
 /** END-PAUSE: the member's today, their fee date now, and each way: null where that way can't be used. */
 export type EndPreview = { today: string; fee_now: string | null; end: EndWay | null; mistake: EndWay | null };
 export const endPreviewKey = (request: string) => ['pause-requests', 'end-preview', request] as const;
@@ -187,6 +189,13 @@ export function useEndPreview(request: string | null) {
     staleTime: 0,
     queryFn: () => rpc<EndPreview>('admin_end_pause_preview', { p_request: request }),
   });
+}
+
+/** "2 days will count. 1 stays paused.", leaving out a zero (Reviewer, #830 07:09). */
+export function endCountWords(counted: number, kept: number): string {
+  const count = counted === 0 ? '' : counted === 1 ? '1 day will count.' : `${counted} days will count.`;
+  const stay = kept === 0 ? '' : kept === 1 ? '1 stays paused.' : `${kept} stay paused.`;
+  return [count, stay].filter(Boolean).join(' ') || 'No past day to count.';
 }
 
 /** END-PAUSE (20270222899000): an admin ends a pause (or cancels one that hasn't started), with a reason. */

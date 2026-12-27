@@ -5,7 +5,8 @@
 --   * A running pause, "End it from today": today stays paused, and their actions count again from tomorrow.
 --   * A running pause, "It was a mistake: count the days too": as above, and each past day of the pause is closed again
 --     from what they ticked. A day that would come out missed stays paused, so nobody owes anything because of an
---     admin's mistake.
+--     admin's mistake. A pause made today that started today is cancelled as if it never was, and today counts as normal
+--     (Reviewer, #830 07:09: the admin most likely sees the mistake a minute later).
 -- Only the app's own steps: the pause is cancelled (pauses_move_fee moves the fee date back, pauses_cancel_request marks
 -- the request, the leave it gave back is booked again), past days are closed again with private.close_member_day, and the
 -- days that stay paused (today included) are put back as pauses, so pauses_move_fee moves the fee for exactly those days.
@@ -66,15 +67,27 @@ declare
   v_run date;
   v_id uuid;
   v_today_pause uuid;
+  v_same_day boolean;
 begin
   select * into r from public.pause_requests where id = p_request for update;
   v_today := private.member_date(r.space_id, r.user_id);
   v_start := coalesce(r.effective_from, r.start_day);
+  -- Made today and started today: a mistake seen the same day.
+  v_same_day := v_start = v_today
+    and (coalesce(r.decided_at, r.created_at) at time zone private.member_time_zone(r.space_id, r.user_id))::date = v_today;
   if r.status <> 'approved' or r.ended_early_on is not null or r.end_day < v_today
-     or (v_start <= v_today and r.end_day = v_today and not (p_mistake and v_start < v_today)) then
+     or (v_start <= v_today and r.end_day = v_today and not (p_mistake and (v_start < v_today or v_same_day))) then
     raise exception 'not_running' using errcode = 'P0001';
   end if;
   if p_mistake and r.pause_id is null then raise exception 'not_for_some_actions' using errcode = 'P0001'; end if;
+  if p_mistake and v_start = v_today and not v_same_day then raise exception 'not_running' using errcode = 'P0001'; end if;
+
+  -- A mistake seen the same day: cancelled as if it never was, today included. Today counts as normal.
+  if p_mistake and v_same_day then
+    update public.pauses set cancelled_at = now() where id = r.pause_id and cancelled_at is null;
+    update public.pause_requests set status = 'cancelled', ended_by = p_by, ended_from = r.end_day, end_counted = 0 where id = r.id;
+    return jsonb_build_object('started', true, 'counted', 0, 'kept', 0, 'today_counts', true);
+  end if;
 
   -- Booked: cancelled, as if it never was.
   if v_start > v_today then
@@ -169,13 +182,13 @@ begin
   exception when sqlstate 'P0001' then
     if sqlerrm = 'not_running' then v_end := null; elsif sqlerrm <> 'wmt_preview_undo' then raise; end if;
   end;
-  if r.pause_id is not null and coalesce(r.effective_from, r.start_day) < private.member_date(r.space_id, r.user_id) then
+  if r.pause_id is not null and coalesce(r.effective_from, r.start_day) <= private.member_date(r.space_id, r.user_id) then
     begin
       v_mistake := private.end_pause_steps(r.id, true, null);
       v_mistake := v_mistake || jsonb_build_object('fee_after', private.end_pause_fee(r.space_id, r.user_id));
       raise exception using errcode = 'P0001', message = 'wmt_preview_undo';
     exception when sqlstate 'P0001' then
-      if sqlerrm = 'not_running' then v_mistake := null; elsif sqlerrm <> 'wmt_preview_undo' then raise; end if;
+      if sqlerrm in ('not_running', 'not_for_some_actions') then v_mistake := null; elsif sqlerrm <> 'wmt_preview_undo' then raise; end if;
     end;
   end if;
   return jsonb_build_object('today', private.member_date(r.space_id, r.user_id), 'fee_now', v_fee,
@@ -216,19 +229,23 @@ begin
     perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your pause is cancelled',
       'An admin cancelled it before it started. Your actions count as normal.', '/you/grace/pause', 'pause-ended:' || r.id);
   else
-    perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your pause has ended', left(
-      case when coalesce(p_mistake, false) then
+    perform private.queue_notification(r.space_id, r.user_id, 'system',
+      case when (v_done ->> 'today_counts')::boolean then 'Your pause is cancelled' else 'Your pause has ended' end, left(
+      case when (v_done ->> 'today_counts')::boolean then 'An admin cancelled it: it was a mistake. Today counts as normal.'
+           when coalesce(p_mistake, false) then
              'An admin ended it: it was a mistake. ' ||
              case when v_counted = 0 then ''
                   else v_counted || case when v_counted = 1 then ' past day now counts' else ' past days now count' end || ', from what you ticked. ' end ||
              case when v_kept = 0 then '' else v_kept || case when v_kept = 1 then ' stays paused. ' else ' stay paused. ' end end
            else 'An admin ended it. Today stays paused. ' end
-      || 'Your actions count again from tomorrow, ' || to_char(v_today + 1, 'FMDy FMDD FMMon') || '.', 200),
+      || case when (v_done ->> 'today_counts')::boolean then ''
+              else 'Your actions count again from tomorrow, ' || to_char(v_today + 1, 'FMDy FMDD FMMon') || '.' end, 200),
       '/you/grace/pause', 'pause-ended:' || r.id);
   end if;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (r.space_id, v_admin,
           case when not (v_done ->> 'started')::boolean then 'pause.cancelled_by_admin'
+               when (v_done ->> 'today_counts')::boolean then 'pause.cancelled_as_mistake'
                when coalesce(p_mistake, false) then 'pause.ended_as_mistake' else 'pause.ended_by_admin' end,
           'pause_requests', r.id,
           jsonb_build_object('member', r.user_id, 'from', coalesce(r.effective_from, r.start_day), 'end_was', r.end_day,
@@ -276,7 +293,8 @@ $n$'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 't
              'ending', case when r.status = 'approved' and r.ended_early_on is null
                                  and (r.end_day > private.member_date(r.space_id, r.user_id)
                                       or (r.end_day = private.member_date(r.space_id, r.user_id) and r.pause_id is not null
-                                          and coalesce(r.effective_from, r.start_day) < r.end_day))
+                                          and (coalesce(r.effective_from, r.start_day) < r.end_day
+                                               or (coalesce(r.decided_at, r.created_at) at time zone private.member_time_zone(r.space_id, r.user_id))::date = r.end_day)))
                             then jsonb_build_object('today', private.member_date(r.space_id, r.user_id)) end,
              'ended_early_on', r.ended_early_on, 'end_counted', r.end_counted,$n$);
   if v_new = v_old then raise exception 'END-PAUSE: pause_requests_for_admin has changed; update this migration'; end if;

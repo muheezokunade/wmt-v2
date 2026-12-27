@@ -132,7 +132,10 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   qc.setQueryData(waitingActionRequestsKey(spaceId), changes.filter((r) => r.status === 'waiting').length);
   // END-PAUSE: ?confirm has a member to pause, with their family.
   if (params.has('confirm')) {
-    qc.setQueryData(adminMembersKey(spaceId), [SAMPLE_MEMBER]);
+    // ?similar: another member whose name is one letter away (c599).
+    qc.setQueryData(adminMembersKey(spaceId), params.has('similar')
+      ? [SAMPLE_MEMBER, { ...SAMPLE_MEMBER, user_id: 'u7', first_name: 'Zaynab', joined_at: '2026-11-14', family_name: 'Al-Noor' }]
+      : [SAMPLE_MEMBER]);
     // ?ticked: they ticked 7 actions today, the sign of a wrong name.
     qc.setQueryData(memberTicksKey(spaceId, SAMPLE_MEMBER.user_id), { today: params.has('ticked') ? 7 : 0, yesterday: params.has('ticked') ? 9 : 0 });
   }

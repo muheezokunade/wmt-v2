@@ -32,7 +32,8 @@ begin
              'ending', case when r.status = 'approved' and r.ended_early_on is null
                                  and (r.end_day > private.member_date(r.space_id, r.user_id)
                                       or (r.end_day = private.member_date(r.space_id, r.user_id) and r.pause_id is not null
-                                          and coalesce(r.effective_from, r.start_day) < r.end_day))
+                                          and (coalesce(r.effective_from, r.start_day) < r.end_day
+                                               or (coalesce(r.decided_at, r.created_at) at time zone private.member_time_zone(r.space_id, r.user_id))::date = r.end_day)))
                             then jsonb_build_object('today', private.member_date(r.space_id, r.user_id)) end,
              'ended_early_on', r.ended_early_on, 'end_counted', r.end_counted,$o$,
      $n$'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone),$n$)

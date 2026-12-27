@@ -188,9 +188,37 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
       row('a1', 'Noor'), row('a2', 'Sabr'), row('a3', 'Sabr'), row('a4', null), row('a5', 'Falah', { membership_status: 'left' }),
     ]);
     const list = await screen.findByLabelText('Member');
+    // c599: every name with a near match shows what tells it apart, not only identical ones.
     expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Choose a member', 'Aisha · Noor', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family',
+      'Choose a member', 'Aisha · Noor · a1@example.test', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family · a4@example.test',
     ]);
+  });
+
+  it('END-PAUSE-UI-3: names one or two letters apart: the list and the sheet tell them apart, and an existing pause is named', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [{
+      ...waiting, id: 'r7', status: 'approved', all_actions: false, effective_from: today, start_day: today, end_day: pauses.addDays(today, 5),
+      member: { id: 'z1', first_name: 'Zainab', time_zone: 'Africa/Lagos' },
+    }]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
+      { user_id: 'z1', first_name: 'Zainab', family_name: 'Sabr', role: 'admin', joined_at: '2026-11-03T10:00:00Z', email: null, gender: 'sister' },
+      { user_id: 'z2', first_name: 'Zaynab', family_name: 'Sabr', role: 'member', joined_at: '2026-12-20T10:00:00Z', email: null },
+      { user_id: 'b1', first_name: 'Bilal', family_name: 'Noor', role: 'member', joined_at: '2026-12-01T10:00:00Z', email: null },
+    ]);
+    view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'z1'), { today: 0, yesterday: 0 });
+    const list = await screen.findByLabelText('Member');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Choose a member', 'Zainab · Sabr · joined Nov 2026', 'Zaynab · Sabr · joined Dec 2026', 'Bilal · Noor',
+    ]);
+    await user.selectOptions(list, 'z1');
+    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: in hospital this week.');
+    await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Pause Zainab?' }));
+    expect(sheet.getByText('Admin · joined Nov 2026')).toBeTruthy();
+    expect(sheet.getByText('Zaynab has a similar name. You’ve chosen Zainab, Admin · joined Nov 2026, Sabr.')).toBeTruthy();
+    expect(sheet.getByText(/The app won’t count her five daily prayers on those days either\./)).toBeTruthy();
+    expect(sheet.getByText(/^Zainab already has a pause on those days: .*, some actions\.$/)).toBeTruthy();
   });
 
 
@@ -292,7 +320,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     const sheet = within(screen.getByRole('dialog', { name: 'End Aisha’s pause?' }));
     expect(sheet.getByText(/The days already paused stay paused/)).toBeTruthy();
     await user.click(sheet.getByRole('radio', { name: 'It was a mistake: count the days too' }));
-    expect(sheet.getByText('2 days will count. 0 stay paused.')).toBeTruthy();
+    expect(sheet.getByText('2 days will count.')).toBeTruthy();
     const endIt = sheet.getByRole('button', { name: 'End the pause' }) as HTMLButtonElement;
     await user.type(sheet.getByLabelText(/^Reason/), 'Too short');
     expect(endIt.disabled).toBe(true);
