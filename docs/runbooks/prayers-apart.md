@@ -3,6 +3,16 @@
 The update is `supabase/migrations/20270222997500_prayers_apart.sql`, and the plan is `docs/design/prayers-apart-plan.md`.
 From a start date, the five prayers are compulsory and are no longer part of the 80%.
 
+## The plan for the week (Reviewer, #830 27 Dec 18:19)
+- **Wednesday 30 December, 23:10:** the update goes live asleep, with branch 2's app and #988, and no date set. Every close and every screen stays as before, and phones pick up the new app.
+- **Thursday 31 December, about 18:30:** the Reviewer runs `scripts/oneoff/prayers-apart-date.sql`.
+  - It sets WMT's date to 2027-01-01, and only that date, and prints before and after.
+  - It refuses if the update isn't there, if a date is already set, or if any day from 1 January has closed.
+  - Between then and midnight, every screen and the close of 31 December follow the old rule (PA-53b to PA-53d). The one exception is the prayer MUST switch, which is refused once the date is set. Today's app hides it with a plain line; yesterday's app can only show its general error.
+- **Thursday, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
+- **The way back:** `scripts/oneoff/prayers-apart-date-back.sql` clears the date. It works only until the first day from 1 January closes in WMT.
+- **Friday 8 January:** #989 (`20270222997900`).
+
 ## Turning it on
 - **Who sets it:** the Reviewer, with Muheez's yes. Members and owners can't set it from the app.
 - **The setting:** `space_settings.prayers_apart_from`, one per Space. For WMT it is `2027-01-01`, set before the release on 31 December at 23:10:
@@ -17,8 +27,9 @@ From a start date, the five prayers are compulsory and are no longer part of the
 - **The rule switch:** `space_settings.prayers_compulsory`, on by default. Switching it off affects only days closed after the change.
 
 ## Checking
-- **The pretend day** (`scripts/pretend-day/run.sh`) gives the pretend group the same rule from 13 January. Three kinds check it: `prayer_left`, `only_prayers` and `excused_nothing`. Other kinds' answers switch to "own actions only" where the release has the update.
-- **Who sees what:** only the member sees which prayer was left. From the start date, anyone else sees a day missed for a compulsory item (an own MUST or a prayer) as "compulsory", with no %, counts, list or MUST flag. `pct` and `must_missed` on `day_results` are the member's alone (`my_day_results`, `admin_day_pcts`). `private.day_prayers` has no grants. To check a member's day by hand, use the service role only:
+- **The pretend day** (`scripts/pretend-day/run.sh`) runs the update asleep by default; with `PRETEND_APART=1` the pretend group gets the rule from 12 January. Three kinds check it: `prayer_left`, `only_prayers` and `excused_nothing`. Other kinds' answers switch to "own actions only" where the release has the update.
+- **Who sees what:** only the member sees which prayer was left; anyone else reads a day missed for a prayer as a MUST left, with her own actions and never a prayer. `private.day_prayers` has no grants. A week later, `20270222997900` takes `pct` and `must_missed` on `day_results` away from members and gives admins one "compulsory" form with no %, counts or list; it waits so that yesterday's app, which reads those, has gone.
+- **Yesterday's app** (a phone that hasn't taken the new version): it sees every unticked compulsory prayer as a MUST, on Today and on the member's missed-day page, so it never says she's on track while a prayer is open. It still counts the prayers in its own %, so with every prayer ticked and her own actions under 80% it can show "on track" until the close. The close and every result come from the server and are right. To check a member's day by hand, use the service role only:
   ```sql
   select * from private.day_prayers where space_id = '<space>' and day = '<day>';
   ```

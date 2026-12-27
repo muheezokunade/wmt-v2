@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(63);
+select plan(66);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -61,6 +61,9 @@ $$;
 create function pg_temp.prayers(n int, p_day date) returns text language sql as $$
   select coalesce((select due || ' ' || done || ' ' || left_prayers::text || ' ' || compulsory from private.day_prayers
                     where space_id = pg_temp.s() and user_id = pg_temp.u(n) and day = p_day), 'none')
+$$;
+create function pg_temp.as_user_id(p uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true)
 $$;
 create function pg_temp.as_user(n int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(n), 'role', 'authenticated')::text, true)
@@ -158,6 +161,8 @@ select is((select (p ->> 'done') || '/' || (p ->> 'total') || ' ' || (p ->> 'pct
   '5/5 100', 'PA-27: and her own actions, counted apart');
 select is((select count(*)::int from jsonb_array_elements(public.missed_day_page(pg_temp.s(), '2027-03-10') -> 'tasks') t where t ->> 'builtin' is not null),
   5, 'PA-28: her own page lists the five prayers');
+select is((select string_agg(t ->> 'title', ',') from jsonb_array_elements(public.missed_day_page(pg_temp.s(), '2027-03-10') -> 'tasks') t where (t ->> 'must')::boolean),
+  'Isha', 'PA-28b: for yesterday''s app, the prayer left is a MUST ("“Isha” is a MUST, and it wasn''t ticked")');
 select is((public.my_day(pg_temp.s()) -> 'yesterday' ->> 'status'), 'missed', 'PA-29: Today: yesterday was missed');
 select ok((select x ->> 'day' = '2027-03-10' and x ->> 'left' = '["isha"]' from jsonb_array_elements(public.export_my_data() -> 'day_prayers') x limit 1),
   'PA-30: her export has the prayers apart');
@@ -174,20 +179,18 @@ reset role;
 select pg_temp.as_user(9);   -- the owner
 set local role authenticated;
 select throws_ok($$select * from private.day_prayers$$, '42501', null, 'PA-34: the owner can''t read the prayers apart');
-select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'compulsory',
-  'PA-35: an admin''s missed-day page: a compulsory action was left undone');
-select ok((select not (p ?| array['prayers', 'pct', 'done', 'total', 'tasks']) from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
-  'PA-36: with no %, no counts, no list and no prayer');
-select is((select m - 'member' - 'own' - 'pardon_open' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
-            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'),
-  '{"day": "2027-03-10", "pct": null, "reason": "compulsory", "blocked": false, "must_missed": null}'::jsonb,
-  'PA-37: the admin list and the Undo page: the same one form, no % and no MUST flag');
+select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'must',
+  'PA-35: an admin''s missed-day page reads it as a MUST left (the one "compulsory" form is 20270222997900)');
+select ok((select not (p ? 'prayers') and not exists (select 1 from jsonb_array_elements(p -> 'tasks') t where t ->> 'builtin' is not null)
+             and p ->> 'total' = '5' from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
+  'PA-36: and no prayer at all, only her five own actions');
+select is((select m ->> 'reason' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
+            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'), 'must',
+  'PA-37: the admin list says MUST too, as yesterday''s app can show it');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(1), pg_temp.u(2)], array[date '2027-03-10']) order by pct nulls first limit 1), null::smallint,
-  'PA-37b: and no % beside her owed items');
+  'PA-37b: no % beside her owed items');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(2)], array[date '2027-03-10'])), 60::smallint,
   'PA-37c: a day missed for being under 80% keeps its %');
-select throws_ok($$select pct from public.day_results$$, '42501', null, 'PA-37d: an admin can''t read pct from the table');
-select throws_ok($$select must_missed from public.day_results$$, '42501', null, 'PA-37e: nor must_missed');
 select ok(not exists (select 1 from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
                        where m -> 'member' ->> 'id' = pg_temp.u(5)::text),
   'PA-38: the excused day without actions isn''t among an admin''s missed days: it closed like any day that counted');
@@ -207,6 +210,9 @@ set local role authenticated;
 select is((select p ->> 'due' || ' ' || (p ->> 'done') || ' ' || (p ->> 'left') || ' ' || (p ->> 'own_done') || '/' || (p ->> 'own_total')
              from (select public.my_day(pg_temp.s()) -> 'prayers' p) x), '5 3 ["maghrib", "isha"] 3/5',
   'PA-39: Today: the prayers apart from her own actions');
+select is((select string_agg(t ->> 'builtin', ',' order by t ->> 'builtin') from jsonb_array_elements(public.my_day(pg_temp.s()) -> 'tasks') t
+            where (t ->> 'must')::boolean), 'asr,dhuhr,fajr,isha,maghrib',
+  'PA-39b: for yesterday''s app, every compulsory prayer is a MUST, so it can''t say she''s on track while one is open');
 reset role;
 select pg_temp.as_user(1);
 set local role authenticated;
@@ -256,8 +262,8 @@ select is((select (x ->> 'done') || '/' || (x ->> 'total') || ' ' || (x ->> 'pct
 reset role;
 
 -- 10. Fridays and the morning notice ---------------------------------------------------------------------------------
-select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'), 'Jumu''ah or Dhuhr and Isha still unticked.',
-  'PA-49: on a Friday the last call says "Jumu''ah or Dhuhr", as Today does');
+select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'), 'Jumu''ah (or Dhuhr) and Isha still unticked.',
+  'PA-49: on a Friday the last call says "Jumu''ah (or Dhuhr)"');
 select is(private.last_call_words(array['fajr', 'dhuhr', 'isha'], true, 2, '2027-03-11'), 'Fajr, Dhuhr and Isha still unticked, and 2 more of your own.',
   'PA-50: three prayers and own actions short');
 -- The start date is 10 March: the notice that morning, once, and not on the days beside it.
@@ -281,9 +287,28 @@ select set_config('wmt.test_now', '2026-12-31 22:10+00', true);
 select private.close_member_day(pg_temp.r(), ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, '2026-12-31') from generate_series(1, 3) n;
 select is((select string_agg(right(user_id::text, 1) || ' ' || day, ', ' order by user_id) from public.day_results where space_id = pg_temp.r()),
   '1 2026-12-31, 3 2026-12-31', 'PA-52: at 23:10 Lagos, Lagos and Kuala Lumpur have closed 31 December, London hasn''t');
+-- London has ticked four of the five prayers on 31 December: the old rule counts that day (80%), the new one wouldn't.
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+select t.space_id, t.id, t.owner_id, '2026-12-31', true, '2026-12-31 20:00+00', gen_random_uuid()
+  from public.tasks t where t.space_id = pg_temp.r() and t.owner_id = 'f9975000-0000-4000-8000-0000000000d2' and t.builtin <> 'isha';
+select pg_temp.as_user_id('f9975000-0000-4000-8000-0000000000d2');
+set local role authenticated;
+create temp table london_before as select public.my_day(pg_temp.r()) - 'now' as d;
+reset role;
 update public.space_settings set prayers_apart_from = '2027-01-01' where space_id = pg_temp.r();
 select is((select prayers_apart_from from public.space_settings where space_id = pg_temp.r()), date '2027-01-01',
   'PA-53: so the date can be set then, for 1 January');
+-- Thursday 18:30 to midnight: the date is set but hasn't come. Everything is the old rule.
+set local role authenticated;
+select is(public.my_day(pg_temp.r()) - 'now', (select d from london_before),
+  'PA-53b: with the date set but not come, Today reads exactly as before (prayers in the 80%, no prayers block, no MUSTs added)');
+select throws_ok($$select public.set_salah_must('f9975000-0000-4000-8000-0000000000a3', 'fajr', true)$$, 'P0001', 'prayers_apart',
+  'PA-53c: the prayer MUST switch is refused from the moment the date is set (today''s app hides it)');
+reset role;
+select set_config('wmt.test_now', '2026-12-31 23:10+00', true);
+select is(private.close_member_day(pg_temp.r(), 'f9975000-0000-4000-8000-0000000000d2', '2026-12-31')::text
+          || ' / ' || coalesce((select due::text from private.day_prayers where space_id = pg_temp.r() and day = '2026-12-31'), 'none'),
+  'met / none', 'PA-53d: London''s 31 December closes by the old rule: 4 of 5 is met, and nothing is kept apart');
 select set_config('wmt.test_now', '2027-01-01 15:10+00', true);   -- Kuala Lumpur's 1 January has closed
 select private.close_member_day(pg_temp.r(), 'f9975000-0000-4000-8000-0000000000d3', '2027-01-01');
 select throws_ok($$update public.space_settings set prayers_apart_from = '2027-01-02' where space_id = 'f9975000-0000-4000-8000-0000000000a3'$$,

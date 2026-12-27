@@ -9,18 +9,20 @@
 --   every day already closed there (a trigger refuses), so it can be set on the evening of the release.
 -- * The one rule switch: space_settings.prayers_compulsory (on). Off, prayers neither count for the 80% nor fail the day.
 -- * One judge, private.prayers_apart_judge. day_results keeps its columns; from the start date tasks_total, tasks_done
---   and pct are own actions only. A day missed for a prayer stores must_missed = true. Anyone but the member reads a day
---   missed for a compulsory item (an own MUST or a prayer) from the start date in one form, "compulsory", with no %, no
---   counts, no list and no must_missed: missed_days_for_admin, an admin's missed_day_page, the Undo page.
--- * Only the member reads pct and must_missed on day_results: the columns are no longer granted to members, and the two
---   screens that read pct directly use my_day_results (her own) and admin_day_pcts (an admin; no % on those days).
+--   and pct are own actions only. A day missed for a prayer stores must_missed = true, so anyone but the member reads it
+--   as a MUST left undone (private.missed_reason), never as a prayer.
+-- * The two screens that read pct from the table move to my_day_results (her own) and admin_day_pcts (an admin; no % on a
+--   day missed for a compulsory item). Taking pct and must_missed away from members, and the one "compulsory" form on the
+--   admins' pages, wait for 20270222997900, a week later: yesterday's app still reads the table and would break.
+-- * Yesterday's app (until a phone takes the new version) sees each unticked compulsory prayer as a MUST, on Today and on
+--   the member's missed-day page, so it can't tell her a day counts while a prayer is open.
 -- * The prayers' numbers (due, done, which were left) live in private.day_prayers, with no grants. The member reads
 --   them through my_day, missed_day_page, slept_off_day and export_my_data, and nobody else can.
 -- * Prayers aren't due on excused days. A day with no own action and no prayer due (excused) closes as perfect 0/0, the
 --   same row as any day with no own action and all five prayers, so it can't be told apart. On the prayers' first day (FIRST-PRAYERS) unticked prayers still
 --   can't make the day missed, and every own action done is perfect, as before.
 -- * Family, buddy and "on track" during the day go by own actions only.
--- * The last call names the prayers still unticked, to the member ("Jumu'ah or Dhuhr" on a Friday); the 8pm nudge counts
+-- * The last call names the prayers still unticked, to the member ("Jumu'ah (or Dhuhr)" on a Friday); the 8pm nudge counts
 --   own actions; both are worked out only inside their windows. The morning of the start date, one notice (Claude 4's
 --   words). set_task_done answers with own actions.
 -- * "Make this prayer a MUST" (set_salah_must) refuses once a start date is set.
@@ -200,14 +202,14 @@ as $$
 $$;
 revoke all on function private.my_missed_reason(public.day_results) from public, anon, authenticated;
 
--- A prayer's name on a day: "Jumu'ah or Dhuhr" on a Friday, as Today says it.
+-- A prayer's name on a day: "Jumu'ah (or Dhuhr)" on a Friday.
 create function private.prayer_name(p_key text, p_day date)
 returns text
 language sql
 immutable
 set search_path = ''
 as $$
-  select case when p_key = 'dhuhr' and extract(isodow from p_day) = 5 then 'Jumu''ah or Dhuhr' else initcap(p_key) end
+  select case when p_key = 'dhuhr' and extract(isodow from p_day) = 5 then 'Jumu''ah (or Dhuhr)' else initcap(p_key) end
 $$;
 revoke all on function private.prayer_name(text, date) from public, anon, authenticated;
 
@@ -243,9 +245,7 @@ as $$
 $$;
 revoke all on function private.compulsory_left(public.day_results) from public, anon, authenticated;
 
--- 3b. pct and must_missed: the member's alone ----------------------------------------------------------------------------
-revoke select (pct, must_missed) on public.day_results from authenticated;
-
+-- 3b. Reading pct without the table: the member's own, and an admin's (the revoke is 20270222997900) ----------------------
 -- Her own days, for her history (src/lib/history.ts).
 create function public.my_day_results(p_space uuid)
 returns table (day date, status public.day_status, pct smallint)
@@ -345,24 +345,36 @@ $n$    when r.must_missed and (coalesce((select s.non_negotiable_miss_is_missed_
                             or r.pct >= coalesce((select s.daily_standard_pct from public.space_settings s
                                                    where s.space_id = r.space_id), 80)) then 'must'   -- PRAYERS-APART$n$);
 
--- 4b2. The admin's missed days and the Undo page: the same one form.
-select pg_temp.pa_patch('public.missed_days_for_admin(uuid)',
-$o$                 'day', r.day, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed, 'reason', private.missed_reason(r),$o$,
-$n$                 'day', r.day,
-                 'pct', case when private.compulsory_left(r) then null else r.pct end,   -- PRAYERS-APART
-                 'blocked', r.blocked,
-                 'must_missed', case when private.compulsory_left(r) then null else r.must_missed end,
-                 'reason', case when private.compulsory_left(r) then 'compulsory' else private.missed_reason(r) end,$n$);
-
 -- 4c. Today.
 select pg_temp.pa_patch('public.my_day(uuid)',
 $o$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.missed_reason(r)) from public.day_results r$o$,
 $n$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.my_missed_reason(r)) from public.day_results r$n$);
 
 select pg_temp.pa_patch('public.my_day(uuid)',
+$o$  v_family jsonb;
+begin$o$,
+$n$  v_family jsonb;
+  v_prayers jsonb;   -- PRAYERS-APART
+begin$n$);
+
+select pg_temp.pa_patch('public.my_day(uuid)',
+$o$  v_next := (date_trunc('month', v_day) + interval '1 month')::date;
+$o$,
+$n$  v_next := (date_trunc('month', v_day) + interval '1 month')::date;
+  v_prayers := private.prayers_apart_block(p_space, v_user, v_day);   -- PRAYERS-APART
+$n$);
+
+-- Yesterday's app counts every action in the 80% and knows nothing of prayers apart: an unticked compulsory prayer is a
+-- MUST to it, so it never says she's on track while one is open. Today's app reads the prayers block instead.
+select pg_temp.pa_patch('public.my_day(uuid)',
+$o$           'must', t.must, 'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,$o$,
+$n$           'must', t.must or (t.builtin is not null and coalesce((v_prayers ->> 'compulsory')::boolean, false)),   -- PRAYERS-APART
+           'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,$n$);
+
+select pg_temp.pa_patch('public.my_day(uuid)',
 $o$    'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS$o$,
 $n$    'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS
-    'prayers', private.prayers_apart_block(p_space, v_user, v_day),   -- PRAYERS-APART$n$);
+    'prayers', v_prayers,   -- PRAYERS-APART$n$);
 
 select pg_temp.pa_patch('public.my_day(uuid)',
 $o$                                 from private.tasks_on(p_space, fm.user_id, v_day) t
@@ -438,21 +450,18 @@ $n$  v_reason := private.missed_reason(v_was);
   end if;$n$);
 
 select pg_temp.pa_patch('public.missed_day_page(uuid, date, uuid)',
-$o$  -- An admin looked at a member's day: who, whose and which day. Never which actions.$o$,
-$n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
-  if private.compulsory_left(r) then
-    v_page := (v_page - 'pct' - 'done' - 'total' - 'tasks') || jsonb_build_object('reason', 'compulsory');
-  end if;
-
-  -- An admin looked at a member's day: who, whose and which day. Never which actions.$n$);
-
-select pg_temp.pa_patch('public.missed_day_page(uuid, date, uuid)',
 $o$    return v_page || jsonb_build_object(
       'undone',$o$,
 $n$    return v_page || jsonb_build_object(
       'prayers', case when v_dp.day is not null then jsonb_build_object('due', v_dp.due, 'done', v_dp.done,
                    'left', to_jsonb(v_dp.left_prayers), 'compulsory', v_dp.compulsory) end,   -- PRAYERS-APART
       'undone',$n$);
+
+select pg_temp.pa_patch('public.missed_day_page(uuid, date, uuid)',
+$o$           'title', c.title, 'must', c.must, 'anchor', c.anchor,$o$,
+$n$           'title', c.title,
+           'must', c.must or (v_own and c.apart_prayer and (c.late or not c.done) and coalesce(v_dp.compulsory, false)),   -- PRAYERS-APART: for yesterday's app
+           'anchor', c.anchor,$n$);
 
 -- 4f. I slept off: the reopened day's prayers, for the member.
 select pg_temp.pa_patch('public.slept_off_day(uuid, date)',
@@ -527,3 +536,6 @@ $n$  v_out := v_out || jsonb_build_object('day_prayers', (   -- PRAYERS-APART
                                                  'left', x.left_prayers) order by x.day), '[]'::jsonb)
       from private.day_prayers x where x.user_id = v_user));
   v_out := v_out || jsonb_build_object('missed_day_undos', ($n$);
+
+-- The helper goes, so a later update in the same session can make its own.
+drop function pg_temp.pa_patch(regprocedure, text, text);

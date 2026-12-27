@@ -1,5 +1,6 @@
 -- PRAYERS-APART undo (20270222997500), by itself. Staging first; on production only with Muheez.
--- The two screens' reads of pct go back to the table (src/lib/history.ts, adminMissed.ts must be reverted with it).
+-- Revert src/lib/history.ts and src/lib/adminMissed.ts with it: they call my_day_results and admin_day_pcts.
+-- Undo 20270222997900 first if it was applied.
 -- Each patched function goes back to its body before the update: every patch is reversed from the live body, and refuses
 -- if the body has changed since. Then the new functions, the trigger, the table and the two settings go.
 -- What stays: days closed under the rule keep the status they were given (nothing is recounted). A day can be closed again
@@ -21,6 +22,7 @@ begin
   execute replace(v_def, p_new, p_old);
 end;
 $$;
+
 
 
 select pg_temp.pa_unpatch('public.export_my_data()',
@@ -93,21 +95,18 @@ $n$    'tasks', v_tasks,
 $o$    'tasks', v_tasks);$o$);
 
 select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
+$n$           'title', c.title,
+           'must', c.must or (v_own and c.apart_prayer and (c.late or not c.done) and coalesce(v_dp.compulsory, false)),   -- PRAYERS-APART: for yesterday's app
+           'anchor', c.anchor,$n$,
+$o$           'title', c.title, 'must', c.must, 'anchor', c.anchor,$o$);
+
+select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
 $n$    return v_page || jsonb_build_object(
       'prayers', case when v_dp.day is not null then jsonb_build_object('due', v_dp.due, 'done', v_dp.done,
                    'left', to_jsonb(v_dp.left_prayers), 'compulsory', v_dp.compulsory) end,   -- PRAYERS-APART
       'undone',$n$,
 $o$    return v_page || jsonb_build_object(
       'undone',$o$);
-
-select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
-$n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
-  if private.compulsory_left(r) then
-    v_page := (v_page - 'pct' - 'done' - 'total' - 'tasks') || jsonb_build_object('reason', 'compulsory');
-  end if;
-
-  -- An admin looked at a member's day: who, whose and which day. Never which actions.$n$,
-$o$  -- An admin looked at a member's day: who, whose and which day. Never which actions.$o$);
 
 select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
 $n$  v_reason := private.missed_reason(v_was);
@@ -182,20 +181,31 @@ $o$                                 from private.tasks_on(p_space, fm.user_id, v
 
 select pg_temp.pa_unpatch('public.my_day(uuid)',
 $n$    'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS
-    'prayers', private.prayers_apart_block(p_space, v_user, v_day),   -- PRAYERS-APART$n$,
+    'prayers', v_prayers,   -- PRAYERS-APART$n$,
 $o$    'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS$o$);
+
+select pg_temp.pa_unpatch('public.my_day(uuid)',
+$n$           'must', t.must or (t.builtin is not null and coalesce((v_prayers ->> 'compulsory')::boolean, false)),   -- PRAYERS-APART
+           'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,$n$,
+$o$           'must', t.must, 'goal_id', t.goal_id, 'pillar', coalesce(g.pillar, 'faith'), 'builtin', t.builtin,$o$);
+
+select pg_temp.pa_unpatch('public.my_day(uuid)',
+$n$  v_next := (date_trunc('month', v_day) + interval '1 month')::date;
+  v_prayers := private.prayers_apart_block(p_space, v_user, v_day);   -- PRAYERS-APART
+$n$,
+$o$  v_next := (date_trunc('month', v_day) + interval '1 month')::date;
+$o$);
+
+select pg_temp.pa_unpatch('public.my_day(uuid)',
+$n$  v_family jsonb;
+  v_prayers jsonb;   -- PRAYERS-APART
+begin$n$,
+$o$  v_family jsonb;
+begin$o$);
 
 select pg_temp.pa_unpatch('public.my_day(uuid)',
 $n$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.my_missed_reason(r)) from public.day_results r$n$,
 $o$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.missed_reason(r)) from public.day_results r$o$);
-
-select pg_temp.pa_unpatch('public.missed_days_for_admin(uuid)',
-$n$                 'day', r.day,
-                 'pct', case when private.compulsory_left(r) then null else r.pct end,   -- PRAYERS-APART
-                 'blocked', r.blocked,
-                 'must_missed', case when private.compulsory_left(r) then null else r.must_missed end,
-                 'reason', case when private.compulsory_left(r) then 'compulsory' else private.missed_reason(r) end,$n$,
-$o$                 'day', r.day, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed, 'reason', private.missed_reason(r),$o$);
 
 select pg_temp.pa_unpatch('private.missed_reason(public.day_results)',
 $n$    when r.must_missed and (coalesce((select s.non_negotiable_miss_is_missed_day from public.space_settings s
@@ -246,7 +256,6 @@ begin$n$,
 $o$  v_blocked boolean := false;
 begin$o$);
 
-grant select (pct, must_missed) on public.day_results to authenticated;
 drop function public.admin_day_pcts(uuid, uuid[], date[]);
 drop function public.my_day_results(uuid);
 drop function private.compulsory_left(public.day_results);
