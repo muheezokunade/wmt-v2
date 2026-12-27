@@ -15,9 +15,9 @@ set local search_path = extensions, public;
 select plan(34);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
-create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9150000-0000-4000-8000-0000000000e' || n)::uuid $$;
-create function pg_temp.s() returns uuid language sql immutable as $$ select 'f9150000-0000-4000-8000-0000000000a1'::uuid $$;
-create function pg_temp.t(k int) returns uuid language sql immutable as $$ select ('f9150000-0000-4000-8000-0000000c' || lpad(k::text, 4, '0'))::uuid $$;
+create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f8970000-0000-4000-8000-0000000000e' || n)::uuid $$;
+create function pg_temp.s() returns uuid language sql immutable as $$ select 'f8970000-0000-4000-8000-0000000000a1'::uuid $$;
+create function pg_temp.t(k int) returns uuid language sql immutable as $$ select ('f8970000-0000-4000-8000-0000000c' || lpad(k::text, 4, '0'))::uuid $$;
 create function pg_temp.series(variadic k int[]) returns uuid[] language sql as $$
   select array_agg(series_id) from public.tasks where id in (select pg_temp.t(x) from unnest(k) x)
 $$;
@@ -32,14 +32,14 @@ insert into public.memberships (space_id, user_id, role)
 select pg_temp.s(), pg_temp.u(n), (case when n = 0 then 'admin' else 'member' end)::public.space_role
   from unnest(array[0, 1, 2, 3, 4, 5, 6, 7, 9]) n;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
-select ('f9150000-0000-4000-8000-0000000000b' || n)::uuid, pg_temp.s(), pg_temp.u(n), date '2027-03-01', 'faith'::public.pillar, 'March goal', 30, 'days'
+select ('f8970000-0000-4000-8000-0000000000b' || n)::uuid, pg_temp.s(), pg_temp.u(n), date '2027-03-01', 'faith'::public.pillar, 'March goal', 30, 'days'
   from unnest(array[1, 2, 3, 4, 5, 6, 7]) n
 union all
-select ('f9150000-0000-4000-8000-000000000fb' || n)::uuid, pg_temp.s(), pg_temp.u(n), date '2027-02-01', 'faith'::public.pillar, 'February goal', 28, 'days'
+select ('f8970000-0000-4000-8000-000000000fb' || n)::uuid, pg_temp.s(), pg_temp.u(n), date '2027-02-01', 'faith'::public.pillar, 'February goal', 28, 'days'
   from unnest(array[6, 9]) n;
 insert into public.tasks (id, space_id, owner_id, goal_id, title, schedule, days, excused, effective_from, effective_to)
 select pg_temp.t(k), pg_temp.s(), pg_temp.u(n),
-       (case when feb then 'f9150000-0000-4000-8000-000000000fb' else 'f9150000-0000-4000-8000-0000000000b' end || n)::uuid,
+       (case when feb then 'f8970000-0000-4000-8000-000000000fb' else 'f8970000-0000-4000-8000-0000000000b' end || n)::uuid,
        title, (case when days is null then 'daily' else 'days' end)::public.task_schedule, days, excused,
        case when feb then date '2027-02-01' else coalesce(starts, date '2027-03-01') end,
        case when feb then date '2027-02-28' else ends end
