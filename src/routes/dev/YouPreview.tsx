@@ -27,6 +27,7 @@ import { seedMemberDays } from './missedDaySample';
 import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
+import { spaceRulesKey, type SpaceRules } from '../../lib/onboarding';
 import { setSampleNumber } from '../../lib/memberWhatsapp';
 
 /**
@@ -210,6 +211,9 @@ export function YouPreview() {
       ] : []),
     ]);
     qc.setQueryData(['admin-members', SPACE.id], sampleMembers);
+    // PARDON-NO-PANEL: ?nopanel, pardons on with one member (Abdullah) on the panel, so the admin home says so.
+    if (params.has('nopanel')) qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
+      pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
     qc.setQueryData(['admin-members', SPACE.id, 'numbers'], sampleMembers.map((r) => ({ ...r, whatsapp: NUMBERS[String((r as Record<string, unknown>).user_id)] ?? null })));
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });

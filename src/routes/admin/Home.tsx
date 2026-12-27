@@ -1,9 +1,11 @@
+import { Link } from 'react-router-dom';
 import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { useSpace } from '../../app/space';
 import { CODES_WARN, DAILY_EMAILS, adminGroupsFor, needsYou, useAdminCounts, useSignInCodes } from '../../lib/adminPages';
 import { noFamilyCount, unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+import { useSpaceRules } from '../../lib/onboarding';
 import s from './Home.module.css';
 
 /**
@@ -21,6 +23,10 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
   const unpaired = members.data ? unpairedCount(members.data) : 0;
   const { rows, complete } = needsYou(counts.data, who, members.data ? noFamilyCount(members.data, who.wmt) : members.isError ? null : 0);
   const waiting = rows.reduce((n, r) => n + r.count, 0);
+  // PARDON-NO-PANEL (Reviewer, #830 27 Dec c663): with pardons on, a panel of fewer than three who can vote means nobody
+  // can ask for one. Said once, here, with the way to Members.
+  const rules = useSpaceRules(space.id);
+  const panel = members.data ? members.data.filter((m) => m.pardon_reviewer && m.status !== 'inactive').length : null;
   return (
     <>
       <SubHeader title="Admin" subline={space.name} backTo={href('/you')} />
@@ -31,6 +37,12 @@ export function Component({ href = (to: string) => to }: { href?: (to: string) =
           <p className={s.codes} role="status">
             <b>Sign-in emails are running low.</b> {codes} people were sent a code in the last 24 hours, and about{' '}
             {DAILY_EMAILS} emails can go in a day. Ask newcomers to tap Continue with Google: it needs no email.
+          </p>
+        )}
+        {who.admin && rules.data?.pardon && panel !== null && panel < 3 && (
+          <p className={s.codes} role="status">
+            <b>Pardons need a panel of 3.</b> {panel === 0 ? 'Nobody is' : panel === 1 ? 'One member is' : 'Two members are'} on it now, so
+            nobody can ask for a pardon. <Link to={href('/admin/members')}>Choose them in Members</Link>.
           </p>
         )}
         {who.admin && (
