@@ -143,11 +143,12 @@ select is((pg_temp.sub()).status::text || ' attempt ' || (pg_temp.sub()).failed_
 select is((select count(*)::int from public.claim_renewals(20) c where c.subscription_id = (pg_temp.sub()).id), 0,
   'F18-P1 repeats: claiming again right away does nothing');
 select is(pg_temp.audits('subscription.renewal_missed'), 1, 'F18-P1 audit: the missed renewal is audited once');
-select set_config('wmt.test_now', '2027-04-16 10:00+00', true) is null;
+-- FEE-DEADLINE: the grace ends at the 5th day's close (11pm in her zone, UTC here).
+select set_config('wmt.test_now', '2027-04-16 23:01+00', true) is null;
 select private.block_lapsed_memberships();
 select is((pg_temp.sub()).status::text, 'blocked', 'F18-P1 blocking: after the 5 days'' grace she''s blocked');
 select is(private.block_lapsed_memberships(), 0, 'F18-P1 repeats: blocking again does nothing');
-select is(pg_temp.pay('2027-04-16 10:05+00'), 'applied', 'F18-P1 blocking: she pays from Membership');
+select is(pg_temp.pay('2027-04-16 23:05+00'), 'applied', 'F18-P1 blocking: she pays from Membership');
 select is((pg_temp.sub()).status::text || ' to ' || to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon') ||
           ', grace ' || coalesce((pg_temp.sub()).grace_ends_at::text, 'cleared'), 'active to 16 May, grace cleared',
   'F18-P1 blocking: paying unblocks her for a month from the payment');

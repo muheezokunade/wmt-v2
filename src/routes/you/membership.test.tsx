@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as membership from '../../lib/membership';
@@ -33,7 +33,9 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.openPopup).mockResolvedValue('closed');
     open({ subscription: null, plan: PLAN, card: null, payments: [] });
     expect(await screen.findByText('MEMBERSHIP · NOT STARTED YET')).toBeTruthy();
-    expect(screen.getByText('₦5,000')).toBeTruthy();
+    // FEE-WORDS: before the 10 days, the big words are the days; the fee is in the line and on Pay.
+    expect(screen.getByText('10')).toBeTruthy();
+    expect(screen.getByText(/administrative fee of ₦5,000 a month/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pay ₦5,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id);
     expect(membership.openPopup).toHaveBeenCalledWith('ACCESS_test');
@@ -50,7 +52,8 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.fetchMembership).mockResolvedValue(WAITING);
     open(WAITING);
     expect(await screen.findByText(/^You started a payment (today|yesterday) at .* don’t pay again/)).toBeTruthy();
-    expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open');
+    // The line shows first and Paystack is asked just after, in the effect (Reviewer, #830 26 Dec: main went red once here).
+    await waitFor(() => expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_open'));
     // They may not have sent it, so Pay stays, but the line is read first and Pay is the lighter button.
     const pay = screen.getByRole('button', { name: 'Pay ₦5,000' });
     const line = screen.getByText(/^You started a payment/);
@@ -136,9 +139,34 @@ describe('Membership: join and pay (PAY-02)', () => {
 
   it('M-53, M-54: a late payment asks for more time in its own card, and Add a card says what it costs', async () => {
     open({ subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: null, grace_ends_at: inDays(3) }, plan: PLAN, card: null, payments: [] });
-    expect(await screen.findByText(/Pay by .* to keep ticking\. Your history stays safe either way\./)).toBeTruthy();
+    expect(await screen.findByText(/Pay ₦5,000 by .* to keep ticking\. Your history stays safe either way\./)).toBeTruthy();
     expect(await screen.findByText('Need a few more days? Ask, and the owner will decide.')).toBeTruthy();
     expect(screen.getByText(/^Add a card: we charge ₦50 once to check it\./)).toBeTruthy();
+  });
+
+  it('NO-FEE: a member the owner made free reads why, with no Pay, card, longer plan or "Ask for more time"', async () => {
+    open({ subscription: null, plan: PLAN, card: null, payments: [], noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByText('The owner has made your membership free. You do everything every member does.')).toBeTruthy();
+    expect(screen.queryByText('Owners and admins of a group have no membership fee.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pay|Add a card|Ask/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Card' })).toBeNull();
+    // Never paid: no empty Payments section.
+    expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull();
+  });
+
+  it('NO-FEE: when whether she pays can\'t be read, Membership says it couldn\'t load, never a price and Pay', async () => {
+    vi.mocked(membership.fetchMembership).mockRejectedValue(new Error('Failed to fetch'));
+    renderApp('/you/membership');
+    expect(await screen.findByText(/We couldn.t load your membership/, undefined, { timeout: 8_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+  });
+
+  it('NO-FEE: made free after paying, her receipts are still listed', async () => {
+    open({ ...ACTIVE, subscription: null, card: null, noFee: true });
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Payments' })).toBeTruthy();
+    expect(screen.getByText('Receipt')).toBeTruthy();
   });
 
   it('paid up for more than a week: no Pay button', async () => {
@@ -248,7 +276,7 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
     open({ subscription: { id: 's2', status: 'trialing', trial_ends_at: inDays(4), current_period_end: null, next_charge_at: null }, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
     const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
-    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your free trial");
+    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your 10 days");
     expect(within(sheet).queryByText('No refund')).toBeNull();
     // No card saved, so nothing is said about one.
     expect(sheet.textContent).not.toMatch(/card/);
