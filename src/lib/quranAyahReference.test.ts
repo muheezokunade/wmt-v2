@@ -8,8 +8,8 @@ import { pageForAyah } from './quranIndex';
 
 // FOCUS-NIGHT: private.quran_ayahs is made from the metadata the app ships, never typed. This keeps the migration's
 // arrays and the app's metadata the same.
-describe('the ayah reference in 20270222900000', () => {
-  const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20270222900000_focus_night.sql'), 'utf8');
+describe('the ayah reference in 20270223008000', () => {
+  const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20270223008000_focus_night.sql'), 'utf8');
   const inSql = (name: string) => sql.split(`${name} int[] := array[`)[1]!.split(']')[0]!.split(',').map(Number);
   const a = arrays(pathToFileURL(join(process.cwd(), '/'))) as { surahStarts: number[]; surahLengths: number[]; pageFirst: number[]; juzFirst: number[] };
   it('holds the app\'s own surah, page and juz starts', () => {
