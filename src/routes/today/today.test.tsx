@@ -225,6 +225,30 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('TICK-STILL: a tick still waiting after 5 seconds moves no action: it stays with the done ones, and the line is under the list', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      const openRows = () => screen.queryAllByRole('checkbox').filter((c) => !c.closest('[data-done-rows]')).map((c) => c.getAttribute('aria-label') ?? '');
+      const before = openRows();
+      expect(before.some((n) => /Read 2 pages/.test(n))).toBe(false);
+      // Offline (flushTicks is mocked so): about 5 seconds later the tick is "waiting". The screen's clock moves once a second.
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      const line = await screen.findByText('1 tick hasn’t reached us yet. Keep WMT open until they do.');
+      expect(openRows()).toEqual(before);   // nothing came back into the list, so nothing below it moved
+      expect(screen.queryByText('Waiting to send')).toBeNull();
+      const last = screen.getByRole('checkbox', { name: /Walk 6,000 steps/ });
+      expect(last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // under the actions
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('counts down the last hour on the one card', async () => {
     const user = userEvent.setup();
     open(day({}, '2027-03-10T21:29:30Z'));
