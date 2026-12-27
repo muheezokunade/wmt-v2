@@ -89,7 +89,8 @@ test.describe('Rewards under rapid tapping', () => {
     for (let i = 0; i < 20; i += 1) {
       const on = (await action.getAttribute('aria-checked')) === 'true';
       // TODAY-BACK: the row can sit just where the sheet's button was, and a quicker second tap there is ignored (lib/secondTap.ts).
-      if (i > 0) await page.waitForTimeout(450);
+      // UNTICK: and a tap on the row just ticked waits 1.5 seconds (Today's UNTICK_PAUSE_MS).
+      if (i > 0) await page.waitForTimeout(on ? 1600 : 450);
       await action.click();
       await answerSheet(page, on ? 'Yes, uncheck it' : 'Yes, Alhamdulillah');
       if (!on) await showDone(page);

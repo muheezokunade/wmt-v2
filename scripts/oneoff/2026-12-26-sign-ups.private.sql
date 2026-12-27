@@ -23,7 +23,7 @@ select to_char(u.created_at at time zone 'Africa/Lagos', 'Dy HH24:MI') as made, 
        (select string_agg(m.status::text, ',') from public.memberships m where m.user_id = u.id) as member,
        (select max(to_char(c.accepted_at at time zone 'Africa/Lagos', 'Dy HH24:MI')) from public.covenant_acceptances c where c.user_id = u.id) as rules,
        (select count(*) from public.goals g where g.owner_id = u.id) as goals,
-       (select r.first_day from private.rules_first r where r.user_id = u.id limit 1) as first_day,
+       (select private.first_counted_day(r.space_id, r.user_id) from private.rules_first r where r.user_id = u.id limit 1) as first_counted_day,
        (select string_agg(s.status::text || coalesce(' to ' || s.trial_ends_at::date, ''), ',') from public.subscriptions s where s.user_id = u.id) as membership
   from auth.users u left join public.profiles p on p.id = u.id
  where u.created_at >= '2026-12-26 00:00+01'
