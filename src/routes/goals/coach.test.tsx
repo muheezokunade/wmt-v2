@@ -398,3 +398,14 @@ it('“Start again” brings back the first message and what they were typing, w
   fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
   return waitFor(() => expect(box().value).toBe(`${first}\n${typed}`));
 });
+
+it('resting: no day is promised, because the testing pot doesn’t refill', async () => {
+  show(open);
+  api.ask.mockRejectedValueOnce(new CoachError('resting'));
+  write('I want to read');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('It has reached its limit for now, for everyone. What you typed is kept.')).toBeTruthy();
+  cleanup();
+  show(open);
+  expect(box().value).toBe('I want to read');
+});

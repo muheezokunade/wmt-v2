@@ -262,7 +262,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
 
   if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
   if (failed === 'today') return wrap('Plan with me', <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
-  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
+  if (failed === 'resting') return wrap('Plan with me', <Ended title="The coach is resting" editor={editor}>It has reached its limit for now, for everyone. What you typed is kept.</Ended>);
   if (failed === 'closed' || failed === 'not_agreed') return wrap('Plan with me', <Ended title="The coach is closed for now" editor={editor}>You can still write a goal yourself. Everything else in WMT works as usual.</Ended>);
   if (plan && session && (last?.kind === 'plan' ? !talking : back)) {
     return wrap('Your plan', (
@@ -356,7 +356,6 @@ const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'stuck') return STUCK;
   return reply.kind === 'ask' || reply.kind === 'plan' ? reply.say : '';
 };
-const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
 function Start({ areas, onAreas, goals, included, onIncluded, month }: {
   areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string;
