@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
@@ -33,7 +33,7 @@ export function Component() {
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
-  const [saved, setSaved] = useState<{ month: string } | null>(null);
+  const [saved, setSaved] = useState<{ month: string; goal: string } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
@@ -45,7 +45,7 @@ export function Component() {
   let body: ReactNode;
   if (stopped) body = <Stopped editor={editor} />;
   else if (young) body = <Young {...young} />;
-  else if (saved) body = <Saved month={saved.month} onAgain={() => setSaved(null)} again={state?.open === true} />;
+  else if (saved) body = <Saved {...saved} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
   else if (state.shut) body = <Young deleted shut />;
@@ -62,7 +62,7 @@ export function Component() {
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => change({ session })}
-        onSaved={(m) => { change({ session: null }); setSaved({ month: m }); }} />
+        onSaved={(m, goal) => { change({ session: null }); setSaved({ month: m, goal }); }} />
     );
   }
   return (
@@ -152,7 +152,7 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
 
 function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
-  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
+  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -264,12 +264,14 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
     return wrap('Your plan', (
       <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} />
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} />
     ));
   }
 
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
+  // They wrote, and the coach had no answer. The same line as on Ended, in the same place: the foot of the screen.
+  const unanswered = !sending && (Boolean(failed) || last?.kind === 'stuck');
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>
@@ -334,6 +336,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
             {session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
         )}
+        {unanswered && <Quiet />}
       </div>
       {sheet}
     </div>
@@ -417,6 +420,7 @@ const Ended = ({ title, editor, children }: { title: string; editor: string; chi
   <End title={title} lead={children} quiet>
     <ButtonLink to={editor} block>Write my own goal</ButtonLink>
     <p className={s.under}><Link to="/goals" className={g.textLink}>Back to Goals</Link></p>
+    <Quiet />
   </End>
 );
 
@@ -445,11 +449,12 @@ const Young = ({ deleted, shut }: { deleted: boolean; shut: boolean }) => (
   </End>
 );
 
-function Saved({ month, again, onAgain }: { month: string; again: boolean; onAgain: () => void }) {
+function Saved({ month, goal, again, onAgain }: { month: string; goal: string; again: boolean; onAgain: () => void }) {
   const { starts } = goalChange(new Date(), month, undefined);
   return (
     <End title={`Saved to ${monthName(month)}, in shaa Allaah`} lead={`It starts on ${shortDay(starts)}. You’ll tick these actions on Today, like any other.`}>
-      <ButtonLink to="/goals" block>See my goals</ButtonLink>
+      {/* Goals shows this month, so a goal for next month isn't there yet: open the goal itself. */}
+      {month === monthStart(new Date()) ? <ButtonLink to="/goals" block>See my goals</ButtonLink> : <ButtonLink to={`/goals/${goal}/edit?month=${month}`} block>See this goal</ButtonLink>}
       {again && <p className={s.under}><TextButton onClick={onAgain}>Plan another goal</TextButton></p>}
     </End>
   );
@@ -461,6 +466,17 @@ const Contact = () => (
   <div className={s.contact}>
     <a className={buttonClass('primary', true)} href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Message {DISTRESS_CONTACT.who} on WhatsApp</a>
     <a className={buttonClass('secondary', true)} href={DISTRESS_CONTACT.call}>Call {DISTRESS_CONTACT.who}</a>
+  </div>
+);
+
+/** One calm line and two ways to reach a person. The links carry no words, and nothing is sent or kept. */
+const Quiet = () => (
+  <div className={s.person} role="group" aria-label={`Talk to ${DISTRESS_CONTACT.who}`}>
+    <p><span>{QUIET[0]}</span> <span>{QUIET[1]}</span></p>
+    <div>
+      <a href={DISTRESS_CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a href={DISTRESS_CONTACT.call}>Call</a>
+    </div>
   </div>
 );
 
