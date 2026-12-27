@@ -8,6 +8,10 @@ import { LAGOS_TIMES, answerPrayerTimes } from './prayerTimes';
  * on the other action. Now the order is chosen once, from today's times or the last ones this phone had for the same place,
  * and when today's arrive only the words change. Made-up times; the sample page.
  */
+// The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its
+// requests): WebKit showed the real times now and then. These tests answer them, so it's kept out.
+test.use({ serviceWorkers: 'block' });
+
 const OPEN = '/dev/today?at=12:00';
 const CACHE = 'wmt.prayer-times.v1';
 const timeShown = (page: Page) => page.locator('section[aria-label*="·"]').first();
@@ -128,6 +132,8 @@ async function answerByPlace(page: Page) {
   }));
 }
 async function keep(page: Page, values: { times?: Record<string, unknown>; places?: Record<string, string> }) {
+  // On a plain file of the same address, so no Today page is still running to write over it.
+  await page.goto('/robots.txt');
   await page.evaluate(({ values, CACHE, PLACES }) => {
     window.localStorage.clear();
     if (values.times) window.localStorage.setItem(CACHE, JSON.stringify(values.times));
@@ -138,7 +144,9 @@ const asSaved = (t: Record<string, string>) => ({ day: '2000-01-01', fajr: t.Faj
 /** Open Today with the location late; the order and layout when the list first shows, and once everything has arrived. */
 async function openLate(page: Page) {
   await page.goto(LATE);
-  await page.getByRole('button', { name: /^\d+ done/ }).click();
+  const doneLine = page.getByRole('button', { name: /^\d+ done/ });
+  await doneLine.click();
+  await expect(doneLine).toHaveAttribute('aria-expanded', 'true');
   await page.waitForTimeout(250);
   const first = { order: await order(page), layout: await layout(page) };
   await page.waitForTimeout(2500);   // the location (1.5 s), then its times

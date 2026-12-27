@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerPrayerTimes } from './prayerTimes';
 
+// The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its
+// requests): WebKit showed the real times now and then. These tests answer them, so it's kept out.
+test.use({ serviceWorkers: 'block' });
+
 /**
  * TICK-STILL (Reviewer, #830 27 Dec 11:13 and 12:30): a tick that hasn't reached the server by about 5 seconds used to come
  * back into the list with "Waiting to send" under it, and a line came above the list. Every action below jumped down (149 px

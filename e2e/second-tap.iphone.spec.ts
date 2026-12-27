@@ -26,6 +26,11 @@ const tap = async (page: Page, on: Locator) => {
 
 test.skip(({ hasTouch }) => !hasTouch, 'taps on the screen: the laptop width has none');
 
+// The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its
+// requests): WebKit showed the real times now and then. These tests answer them, so it's kept out.
+test.use({ serviceWorkers: 'block' });
+
+
 test('a double tap on "Use 100 coins instead" only asks', async ({ page }) => {
   await page.goto('/dev/looks/missed/note?coins');
   const ask = page.getByRole('button', { name: 'Use 100 coins instead' });
@@ -153,6 +158,8 @@ for (const late of PRAYER_TIMES) test(`a tick, then two more taps on the same sp
   await page.goto('/dev/today?at=12:00');
   const doneLine = page.getByRole('button', { name: /^\d+ done/ });
   await doneLine.click();
+  await expect(doneLine).toHaveAttribute('aria-expanded', 'true');   // open, so the next row doesn't slide down under the tap
+  await page.waitForTimeout(250);
   const checkedIds = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('data-task')!));
   const before = await checkedIds();
   const open = page.getByRole('checkbox', { checked: false }).first();
