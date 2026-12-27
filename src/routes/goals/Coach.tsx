@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, LoadError, Sheet, SubHeader, TextButton } from '../../components/ui';
@@ -10,7 +10,7 @@ import { cleaned, distressed, underage } from '../../lib/coachText';
 import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
-import { goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
+import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
 import { FOCUS } from '../../lib/starterPlan';
@@ -193,6 +193,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
     if (count || sending || aside) end.current?.scrollIntoView?.({ block: 'end' });
   }, [count, sending, aside]);
 
+  // Nothing they typed, pasted or spoke is ever cut: past the limit the words stay, and Send waits.
+  const tooLong = useMemo(() => overBy(text), [text]);
   const type = (value: string) => {
     setText(value);
     keepWords(userId, value);
@@ -208,6 +210,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
       return setHurting(true);
     }
     if (underage(said)) return tooYoung();
+    // Only now: a line of distress gets our screen however long the message is.
+    if (overBy(said)) return box.current?.focus();
     const { text: clean, private: hid } = cleaned(said);
     if (!clean) {
       type('');
@@ -307,13 +311,13 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
         )}
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <p className={s.hidden} role="status">{tooLong > 0 ? 'Your message is too long to send.' : sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
             <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : 'That’s the end of this chat. Start again and your first message is kept, or write the goal yourself.'}</p>
             {plan && <div className={s.first}><Button block onClick={() => setBack(true)}>See your plan</Button></div>}
-            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n').slice(0, LONGEST))}>Start again</Button>
+            <Button block variant={plan ? 'secondary' : undefined} onClick={() => void leave([turns[0]?.said, text.trim()].filter(Boolean).join('\n'))}>Start again</Button>
             <p className={s.under}><Link to={editor} className={g.textLink}>Write my own goal</Link></p>
           </>
         ) : (
@@ -327,11 +331,12 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
             )}
             <label className={s.hidden} htmlFor="coach-words">{first ? ASK_FIRST : 'Your answer'}</label>
             <div className={s.box}>
-              <textarea ref={box} id="coach-words" rows={first ? 2 : 1} maxLength={LONGEST} value={sending ? '' : text} disabled={Boolean(sending)}
+              <textarea ref={box} id="coach-words" rows={first ? 2 : 1} aria-invalid={tooLong > 0} aria-describedby={tooLong ? 'coach-too-long' : undefined} value={sending ? '' : text} disabled={Boolean(sending)}
                 placeholder={first ? ASK_FIRST : quick.length > 0 ? 'Or type your answer' : 'Type your answer'} onChange={(e) => type(e.target.value)} />
-              <button type="submit" className={s.send} aria-label="Send" disabled={!text.trim() || Boolean(sending)}><CoachIcon name="send" /></button>
+              <button type="submit" className={s.send} aria-label="Send" aria-disabled={tooLong > 0} disabled={!text.trim() || Boolean(sending)}><CoachIcon name="send" /></button>
             </div>
-            {session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
+            {tooLong > 0 ? <p id="coach-too-long" className={s.tooLong}>One message holds up to {withCommas(LONGEST)} characters. Yours is {withCommas(tooLong)} over, and all of it is still here.</p>
+              : session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
         )}
       </div>
@@ -339,6 +344,12 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
     </div>
   );
 }
+
+/** How many characters a message is over. What is sent can be longer than what they typed: a short email becomes "[left out]". */
+const overBy = (words: string): number => {
+  const typed = words.trim().length - LONGEST;
+  return typed > 0 ? typed : Math.max(0, cleaned(words).text.length - LONGEST);
+};
 
 const replyWords = (reply: CoachReply): string => {
   if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
