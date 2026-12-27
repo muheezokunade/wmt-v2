@@ -46,3 +46,6 @@ $n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a pray
 
   -- An admin looked at a member's day: who, whose and which day. Never which actions.$n$);
 
+
+-- The helper goes, so a later update in the same session can make its own.
+drop function pg_temp.pa_patch(regprocedure, text, text);
