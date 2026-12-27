@@ -25,13 +25,10 @@ import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useM
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
-import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
-import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
@@ -48,6 +45,11 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// TODAY-ROOM (Reviewer, #830 27 Dec): two cards only some members see, fetched once the page has painted.
+const PlaceActionsCard = quietLazy(() => import('./PlaceActionsCard').then((m) => m.PlaceActionsCard));
+const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
+// And "Watch how", with its video sheet, fetched once the page has painted.
+const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
   failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
@@ -144,7 +146,7 @@ export function Component() {
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
   // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
-  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
+  useEffect(() => { if (later) { void TickSheet.load().catch(() => undefined); void WatchHow.load().catch(() => undefined); } }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -373,6 +375,9 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
+  // TODAY-ROOM: their files come as soon as the page has painted, only for those who will see them.
+  useEffect(() => { if (later && placeOpen) void PlaceActionsCard.load().catch(() => undefined); }, [later, placeOpen]);
+  useEffect(() => { if (later && sister) void ExcusedDays.load().catch(() => undefined); }, [later, sister]);
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
     if (userId) savePlaceCard(userId);
