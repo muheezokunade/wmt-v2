@@ -14,8 +14,8 @@ const draft: DraftSession = {
 };
 const load: typeof readerContent = async <T,>(path: string) => (path === '/v1/reciters' ? [] : {
   page: 1, juz: 1, verses: [
-    { key: '1:1', text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', audio: null },
-    { key: '1:2', text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ', audio: null },
+    { key: '1:1', text: 'شاشة سرير محطة كرسي', audio: null },
+    { key: '1:2', text: 'طريق جسر طاولة لوحة', audio: null },
   ],
 }) as T;
 
@@ -55,7 +55,7 @@ describe('Focus session', () => {
 
   it('plays the selected ayah the chosen number of times', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    const verse = { key: '1:2', text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ', audio: 'https://example.test/ayah.mp3' };
+    const verse = { key: '1:2', text: 'طريق جسر طاولة لوحة', audio: 'https://example.test/ayah.mp3' };
     const view = render(<FocusCard preview page={{ page: 1, juz: 1, verses: [verse] }} verse={verse}
       settings={defaultReaderSettings} onSwipe={vi.fn()}
       actions={{ addRevision: vi.fn(), readNote: async () => '', saveNote: vi.fn() }} />);

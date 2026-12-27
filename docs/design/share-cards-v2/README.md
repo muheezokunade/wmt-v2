@@ -23,4 +23,4 @@ There are 15 pictures (1080 × 1920). They replace the ivory G-11 cards. Muheez 
 - **Worship cards:** humble wording, never shared automatically. "Don't offer me worship share cards" turns them off. No prayer stats anywhere on any card.
 - **Giving:** the community total only. **Family:** first names or initials only.
 
-`reference-markup.py` is the HTML the pictures were drawn from.
+The HTML the pictures were drawn from held ayah text, so it was taken out of the repository (QURAN-TEXT-OUT, 27 Dec); the pictures stay.

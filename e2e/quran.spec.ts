@@ -89,7 +89,7 @@ test('verse mode shows the translation by default', async ({ page }) => {
   await page.getByRole('button', { name: 'Reading settings' }).click();
   await page.getByRole('radio', { name: 'Verse by verse' }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByText('Say: He is Allah, the One.')).toBeVisible();
+  await expect(page.getByText('Preview: the translation of 112:1 shows here.')).toBeVisible();
 });
 
 // G-15c c1: nothing but the page while reading; Translation only; sepia and dark; the screen kept awake.
@@ -109,7 +109,7 @@ test('reading view: tap to hide the controls, Translation only, and dark', async
   await settings.getByRole('radio', { name: 'Translation only' }).click();
   await settings.getByLabel('Theme', { exact: true }).selectOption('dark');
   await settings.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByLabel(/^Page \d+ translation$/).first()).toContainText('Say: He is Allah, the One.');
+  await expect(page.getByLabel(/^Page \d+ translation$/).first()).toContainText('Preview: the translation of 112:1 shows here.');
   // What's behind the words: the whole page in Plain, the card they're on in Dawn and Dusk (Dusk's own card colour, M-44).
   const dusk = await page.evaluate(() => document.documentElement.dataset.look === 'dusk');
   expect(await page.getByLabel(/^Page \d+ translation$/).first().evaluate((el) => {
