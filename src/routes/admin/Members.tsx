@@ -267,7 +267,8 @@ export function Component() {
                   {m.avg7 === null ? "—" : `${m.avg7}%`}
                 </span>
                 <span className={s.badge}>
-                  <span className={`${s.status} ${TONE[statusChip(m).tone]}`}>{statusChip(m).label}</span>
+                  {/* ADMIN-QUIET: away all day shows no chip; the row already says "Paused to 3 Jan" or "All actions paused". */}
+                  {m.status !== "paused" && <span className={`${s.status} ${TONE[statusChip(m).tone]}`}>{statusChip(m).label}</span>}
                 </span>
                 <span className={s.badge}>{membershipLabel(m).short}</span>
               </button>

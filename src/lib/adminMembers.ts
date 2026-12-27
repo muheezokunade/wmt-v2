@@ -5,7 +5,8 @@ import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /** The admin Members screen (A-02; 07 C21; canvas AdminMembers): admin_members() in one read. */
-export type MemberStatus = 'on_track' | 'at_risk' | 'blocked' | 'quiet' | 'inactive';
+/** ADMIN-QUIET (998200): 'paused' is away all day today (a full pause, or every action paused); it shows no chip. */
+export type MemberStatus = 'on_track' | 'at_risk' | 'blocked' | 'quiet' | 'paused' | 'inactive';
 export type AdminMember = {
   user_id: string;
   first_name: string | null;
@@ -182,7 +183,7 @@ export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days' | 'joine
   }
 }
 
-const NEED: Record<MemberStatus, number> = { blocked: 0, at_risk: 1, quiet: 2, on_track: 3, inactive: 4 };
+const NEED: Record<MemberStatus, number> = { blocked: 0, at_risk: 1, quiet: 2, on_track: 3, paused: 3, inactive: 4 };
 /** M-58: blocked first, then at risk, then quiet (the longest first), then on track; by name within each. */
 export function byNeed(a: AdminMember, b: AdminMember): number {
   return NEED[a.status] - NEED[b.status]
