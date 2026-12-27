@@ -10,6 +10,9 @@
 --    them are put right as "Undo a missed day" does it: private.undo_day's two steps are now shared, not copied.
 -- 4. What was owed: the close already cancels open and submitted items and refunds a bail-out when the day counts; anything
 --    confirmed stays. The member and the buddy get the two notices "Undo a missed day" sends.
+-- 5. A late change never costs anyone (Reviewer, c598): if a change that reaches us after the lock would turn a met or perfect
+--    day into a missed one, it's refused with day_locked and the day stays as it was (raised after the close, so nothing
+--    half-lands). This holds from the first minute after the lock.
 --
 -- Bodies patched from the live ones (20270221454000 for the lock, 20270222060000 and later for undo and set_task_done).
 -- Undo by itself: scripts/oneoff/2026-12-27-sync-later-undo.sql puts the four bodies back as they were.
@@ -199,6 +202,7 @@ declare
   v_blocked jsonb;
   v_owed uuid[];
   v_status public.day_status;
+  v_before public.day_status;
   v_batch uuid;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
@@ -218,10 +222,16 @@ begin
   end if;
 
   perform private.lock_member_day(v_task.space_id, v_user, p_day);
-  -- SYNC-LATER: a missed day that late ticks may turn round. What it blocked, and the buddy notes still owed, are read
-  -- before the close cancels its items.
-  if private.rules_now() >= v_lock_at and exists (select 1 from public.day_results
-       where space_id = v_task.space_id and user_id = v_user and day = p_day and status = 'missed') then
+  -- SYNC-LATER: after the lock, the day as it stands before this change (closed now if the closer hasn't reached it yet).
+  if private.rules_now() >= v_lock_at then
+    select status into v_before from public.day_results where space_id = v_task.space_id and user_id = v_user and day = p_day;
+    if not found then
+      v_before := private.close_member_day(v_task.space_id, v_user, p_day);
+    end if;
+  end if;
+  -- A missed day that late ticks may turn round: what it blocked, and the buddy notes still owed, are read before the close
+  -- cancels its items.
+  if v_before = 'missed' then
     v_was_missed := true;
     v_blocked := private.days_blocked_by(v_task.space_id, v_user, p_day);
     select coalesce(array_agg(i.id), '{}') into v_owed from public.miss_items i
@@ -240,6 +250,13 @@ begin
       or exists (select 1 from public.day_results
                  where space_id = v_task.space_id and user_id = v_user and day = p_day)) then
       v_status := private.close_member_day(v_task.space_id, v_user, p_day);
+      -- SYNC-LATER 5: a change that reaches us after the lock never turns a day that counted into a missed one. Raised here,
+      -- it undoes this whole call: the tick, the close and anything the close did.
+      -- (A day reopened by I slept off is open again, so it isn't held here.)
+      if v_before in ('met', 'perfect') and v_status = 'missed'
+         and not private.slept_off_open(v_task.space_id, v_user, p_day, private.rules_now()) then
+        raise exception 'day_locked' using errcode = 'P0001';
+      end if;
       -- SYNC-LATER: the day counts now, so the days it blocked are put right, and the member and the buddy hear it.
       if v_was_missed and v_status in ('met', 'perfect') then
         v_batch := gen_random_uuid();

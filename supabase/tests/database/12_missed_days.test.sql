@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(38);
+select plan(39);
 
 insert into auth.users (id, email) values
   ('d5000000-0000-4000-8000-0000000000e1', 'd5-u1@example.test'),
@@ -184,12 +184,18 @@ select is((select sum(amount)::int from public.coin_ledger where user_id = 'd500
             and key like 'bail:' || (pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-12', 'donation')).id || '%'), 0,
   'and the bail-out coins come back');
 
--- ...and an offline untick from before the cutoff makes it missed again: the items open again
--- clean (no stale bail-out or submission hiding them), and a second bail-out is charged once.
+-- ...and an offline untick from before the cutoff. SYNC-LATER: one that reaches us after the lock can't make a counted day
+-- missed, so it's refused. The engine's own re-close is still tested: the untick is written as a correction, then the day is
+-- judged again. The items open again clean (no stale bail-out or submission hiding them), and a second bail-out is charged once.
 select pg_temp.act_as('d5000000-0000-4000-8000-0000000000e1');
-select public.set_task_done('d5000000-0000-4000-8000-0000000000c2'::uuid, '2027-03-12'::date, false, gen_random_uuid(),
-                            '2027-03-12 21:30+00'::timestamptz);
+select throws_ok($$ select public.set_task_done('d5000000-0000-4000-8000-0000000000c2'::uuid, '2027-03-12'::date, false, gen_random_uuid(),
+                            '2027-03-12 21:30+00'::timestamptz) $$, 'P0001', 'day_locked', 'SYNC-LATER: a late untick that would make it missed is refused');
 reset role;
+alter table public.task_days disable trigger task_days_lock;
+update public.task_days set done = false, ticked_at = '2027-03-12 21:30+00'
+ where task_id = 'd5000000-0000-4000-8000-0000000000c2' and day = '2027-03-12';
+alter table public.task_days enable trigger task_days_lock;
+select private.close_member_day('d5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', '2027-03-12');
 select is((select (status::text, bailed_at is null, submitted_at is null)::text from public.miss_items
             where member_id = 'd5000000-0000-4000-8000-0000000000e1' and day = '2027-03-12' and kind = 'donation'),
   '(open,t,t)', 'missed again: the donation opens again with no stale bail-out');
