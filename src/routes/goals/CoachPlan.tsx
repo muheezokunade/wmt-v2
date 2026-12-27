@@ -73,6 +73,8 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
   const [draft, setDraft] = useState<PlanDraft>(() => (keptNewGoal(keepAs, month) as PlanDraft | null) ?? planDraft(plan, month));
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // What they had when they tapped Save: their goals come back with this one in them before the next screen does.
+  const [had, setHad] = useState<string[] | null>(null);
   const [sheet, setSheet] = useState<'goal' | 'target' | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -84,13 +86,14 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
   };
   const setActions = (actions: PlanDraft['actions']) => update(recounted({ ...draft, actions }));
   const { starts } = goalChange(new Date(), month, undefined);
-  const notes = planNotes(draft, already);
+  const notes = planNotes(draft, had ?? already);
 
   async function save() {
     const found = draftProblems(draft);
     setProblems(found);
     if (found.length) return;
     setBusy(true);
+    setHad(already);
     // OWN-IDS: the same goal however many times it's sent.
     const own = withOwnId(draft as GoalDraft) as PlanDraft;
     setDraft(own);
@@ -98,11 +101,11 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
     try {
       await api.save(spaceId, own as GoalDraft);
       dropGoalDraft(keepAs);
-      await api.finish(sessionId, true).catch(() => undefined);
-      await queryClient.invalidateQueries({ queryKey: ['goals'] });
+      await Promise.all([api.finish(sessionId, true).catch(() => undefined), queryClient.invalidateQueries({ queryKey: ['goals'] })]);
       onSaved();
     } catch (error) {
       setProblems([(error instanceof GoalError && WHY[error.reason]) || 'We couldn’t save it just now. Your plan is still here. Try again.']);
+      setHad(null);
       setBusy(false);
     }
   }

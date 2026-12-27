@@ -71,6 +71,17 @@ describe('EXCUSED-2 on Today', () => {
     expect(excused.startExcused).toHaveBeenCalledWith('2027-03-17');
   });
 
+  it('PAUSE-PRAYERS-UI-4: with every action paused, the prayers are paused too, and she can still start her excused days', async () => {
+    const paused = (t: MyDay['tasks'][number]) => ({ id: t.id, title: t.title, anchor: t.anchor, at_time: t.at_time, must: t.must,
+      goal_id: t.goal_id, pillar: t.pillar, builtin: t.builtin, why: 'paused' as const });
+    const all = day();
+    open({ ...all, tasks: [], set_aside: [...all.tasks.filter((t) => t.builtin), ...all.tasks.filter((t) => !t.builtin)].map(paused) });
+    const aside = await screen.findByRole('region', { name: 'Paused today' });
+    expect(within(aside).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fajr', 'Asr', 'Walk 6,000 steps']);
+    expect(within(aside).queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
+  });
+
   it('EXCUSED-2-UI-3: End now ends it', async () => {
     const user = userEvent.setup();
     open(day(onExcused()));
