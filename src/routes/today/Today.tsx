@@ -700,7 +700,6 @@ export function Component() {
           setConfirm({ id: t.id, done: t.done });
         }}
         onRetry={unsaved.has(t.id) ? flush : undefined}
-        waiting={waiting.has(t.id)}
       />
     );
   };
@@ -741,9 +740,14 @@ export function Component() {
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
   // that isn't saved yet stays where it is (the live page's rule, cbb2893a), so nothing jumps away under the finger.
-  // TICK-WAITING: a tick still on its way stays in the list, with "Waiting to send" under it, until the server has it.
-  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id) || waiting.has(t.id);
+  // TICK-STILL (Reviewer, #830 27 Dec 11:13): a tick still on its way stays where the tick put it. Brought back into the list
+  // about 5 seconds later, with a line under it, it pushed every action below down 83 px (and the line above the list 60 px
+  // more) at a moment no thumb could see coming, so a tap meant for the next action landed on another one. The line under
+  // the actions says how many are still waiting.
+  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
   const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
+  const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
   const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
@@ -913,17 +917,6 @@ export function Component() {
 
         <div className={s.list} ref={listRef} tabIndex={-1}>
           <p className={s.said} role="status">{said}</p>
-          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
-          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
-          {earlier.map((e) => (
-            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
-              <span>{earlierWords(e.n, e.day, data.day)}</span>
-              <button type="button" onClick={() => void flush()}>Try again</button>
-            </p>
-          ))}
-          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
-            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
-          ))}
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
             <>
@@ -985,7 +978,13 @@ export function Component() {
                   <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
                     <span className={s.doneMark} aria-hidden="true"><Tick /></span>
                     {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
-                    <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
+                    {/* TICK-STILL (Reviewer, 12:30): "3 done · 1 sending" in the row's own line, which doesn't wrap, so the row keeps its
+                        height; when they're sent the words go and nothing moves. A screen reader hears "3 done, 1 still sending". */}
+                    {/* The screen reader hears one sentence; the line on screen is hidden from it (Reviewer, 13:26). */}
+                    <span className={s.doneText}>
+                      <span aria-hidden="true"><b>{finished.length} done</b>{sendingDone > 0 && ` · ${sendingDone} sending`}</span>
+                      <span className={s.said}>{`${finished.length} done${sendingDone > 0 ? `, ${sendingDone} still sending` : ''} · ${doneLine}`}</span>
+                    </span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
                   {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
@@ -1038,6 +1037,21 @@ export function Component() {
               )}
             </>
           )}
+          {/* TICK-STILL (Reviewer, #830 27 Dec 11:13): under the actions, where it moves none of them. It comes about 5 seconds
+              after a tick, when a thumb may be on its way to the next action. */}
+          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
+          {/* TICK-STILL: SYNC-LATER part B's lines come and go during a visit too (a tick from an earlier day reaching us), so
+              they're here with it, where they move no action. */}
+          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
+          {earlier.map((e) => (
+            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
+              <span>{earlierWords(e.n, e.day, data.day)}</span>
+              <button type="button" onClick={() => void flush()}>Try again</button>
+            </p>
+          ))}
+          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
+            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
+          ))}
 
           {/* After closing: tomorrow, with its plan a tap away. */}
           {closedAs && total > 0 && !preview && (
@@ -1187,7 +1201,7 @@ const Lock = () => (
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While ticking is paused it
  *  stays readable (aria-disabled, not disabled) but shows a lock and does nothing. TODAY-BACK: the row as before #789,
  *  struck through in place once done, with the words since (MUST, "Asr time", "or Dhuhr"). */
-function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, waiting }: {
+function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry }: {
   id: string;
   title: string;
   /** "Asr time" on an excused day, "or Dhuhr" on a Friday. */
@@ -1205,8 +1219,6 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   onTick: () => void;
   /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
   onRetry?: () => Promise<void>;
-  /** TICK-WAITING: this tap is on the phone and has waited about 5 seconds to reach the server. */
-  waiting?: boolean;
 }) {
   const inactive = paused || locked;
   const or = note?.startsWith('or ');
@@ -1239,7 +1251,7 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
   return <>
     {row}
-    {notSaved ?? (waiting && <p className={s.waitingTick}>Waiting to send</p>)}
+    {notSaved}
   </>;
 }
 
