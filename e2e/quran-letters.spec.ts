@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { asMembersSeeIt, EVERY_CLUSTER, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
 
-// #27, 17 Dec: on page 604, قُلۡ showed as قُ. The text was right; the machine's own Arabic font had drawn it, and has no shape
+// #27, 17 Dec: on page 604, a word with the Qur'an's sukun (U+06E1) lost its last letter. The text was right; the machine's own Arabic font had drawn it, and has no shape
 // for a letter with the Qur'an's sukun. No font of the machine's may ever draw the Qur'an, whatever happens to the network.
 const WORDS = '[data-line] [data-key]';
 const machineFonts = async (page: Page, selector: string) => (await fontsThatDrew(page, selector)).filter((f) => !f.own);
@@ -57,7 +57,7 @@ test('with Quran Foundation’s own Hafs font, page 604 is whole too', async ({ 
   await page.goto('/dev/quran/read?page=604');
   await expect(page.locator(WORDS).first()).toBeVisible();
   const came = await page.evaluate(() => Promise.race([
-    document.fonts.load("28px 'Quran Foundation Hafs'", 'قُلۡ').then((f) => f.length > 0, () => false),
+    document.fonts.load("28px 'Quran Foundation Hafs'", '\u0628\u06e1').then((f) => f.length > 0, () => false),
     new Promise<boolean>((done) => { setTimeout(() => done(false), 20_000); }),
   ]));
   test.skip(!came, 'Quran Foundation’s font host can’t be reached from here');

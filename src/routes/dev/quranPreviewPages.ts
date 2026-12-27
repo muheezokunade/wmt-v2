@@ -1,96 +1,97 @@
-// The full text of pages 604 and 1 for the reader preview (#99 follow-up 1: a whole page, not one
-// ayah), as Quran.com's public API gives it (text_uthmani). No provider credentials are used.
+// Pages 604 and 1 for the reader preview (#99 follow-up 1: a whole page, not one ayah), in the Worker's shape. QURAN-TEXT-OUT
+// (Reviewer, #830 27 Dec 15:00): stand-ins, not the Qur'an. Each word is a plain everyday word and each translation says it's a
+// preview; the app reads the real text from the Qur'an Worker only.
 import type { MushafPage, MushafVerse } from '../../lib/quranReader';
 
 export const PREVIEW_PAGES: Record<number, MushafVerse[]> = {
   "604": [
     {
       "key": "112:1",
-      "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
-      "translation": "Say: He is Allah, the One.",
+      "text": "مكتبة حديقة تفاح جريدة",
+      "translation": "Preview: the translation of 112:1 shows here.",
       "audio": null
     },
     {
       "key": "112:2",
-      "text": "ٱللَّهُ ٱلصَّمَدُ",
+      "text": "تفاح حليب",
       "translation": null,
       "audio": null
     },
     {
       "key": "112:3",
-      "text": "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+      "text": "مفتاح معطف قهوة كرسي",
       "translation": null,
       "audio": null
     },
     {
       "key": "112:4",
-      "text": "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+      "text": "قهوة هاتف شارع خبز طريق",
       "translation": null,
       "audio": null
     },
     {
       "key": "113:1",
-      "text": "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ",
+      "text": "مكتبة معطف طائرة مدينة",
       "translation": null,
       "audio": null
     },
     {
       "key": "113:2",
-      "text": "مِن شَرِّ مَا خَلَقَ",
+      "text": "مكتب كرة صيدلية طاولة",
       "translation": null,
       "audio": null
     },
     {
       "key": "113:3",
-      "text": "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ",
+      "text": "مطبخ كرة غرفة نافذة مفتاح",
       "translation": null,
       "audio": null
     },
     {
       "key": "113:4",
-      "text": "وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ",
+      "text": "مطبخ كرة قلم مساء تفاح",
       "translation": null,
       "audio": null
     },
     {
       "key": "113:5",
-      "text": "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+      "text": "مطبخ كرة صورة نافذة قميص",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:1",
-      "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+      "text": "مكتبة معطف طائرة خبز",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:2",
-      "text": "مَلِكِ ٱلنَّاسِ",
+      "text": "ملعب خبز",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:3",
-      "text": "إِلَـٰهِ ٱلنَّاسِ",
+      "text": "جسر خبز",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:4",
-      "text": "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ",
+      "text": "مكتب كرة متجر رسالة",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:5",
-      "text": "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ",
+      "text": "بيت نافذة مساء دراجة خبز",
       "translation": null,
       "audio": null
     },
     {
       "key": "114:6",
-      "text": "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ",
+      "text": "برتقال قميص معطف",
       "translation": null,
       "audio": null
     }
@@ -98,43 +99,43 @@ export const PREVIEW_PAGES: Record<number, MushafVerse[]> = {
   "1": [
     {
       "key": "1:1",
-      "text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
-      "translation": "In the name of Allah, the Most Compassionate, the Most Merciful.",
+      "text": "شاشة سرير صورة كرسي",
+      "translation": "Preview: the translation of 1:1 shows here.",
       "audio": null
     },
     {
       "key": "1:2",
-      "text": "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ",
+      "text": "طريق جسر طاولة سوق",
       "translation": null,
       "audio": null
     },
     {
       "key": "1:3",
-      "text": "ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
+      "text": "صورة كرسي",
       "translation": null,
       "audio": null
     },
     {
       "key": "1:4",
-      "text": "مَـٰلِكِ يَوْمِ ٱلدِّينِ",
+      "text": "قلم مفتاح ملعب",
       "translation": null,
       "audio": null
     },
     {
       "key": "1:5",
-      "text": "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+      "text": "بيت ساعة طالب مجلة",
       "translation": null,
       "audio": null
     },
     {
       "key": "1:6",
-      "text": "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ",
+      "text": "خبز قلم صباح",
       "translation": null,
       "audio": null
     },
     {
       "key": "1:7",
-      "text": "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
+      "text": "متجر جسر حافلة جريدة مكتبة طريق جريدة كرة حافلة",
       "translation": null,
       "audio": null
     }
@@ -146,28 +147,28 @@ export const PREVIEW_SURAHS: Record<number, NonNullable<MushafPage['surahs']>> =
   "604": [
     {
       "key": "112:1",
-      "name": "الإخلاص",
-      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+      "name": "سيارة",
+      "bismillah": "شاشة سرير صورة كرسي"
     },
     {
       "key": "113:1",
-      "name": "الفلق",
-      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+      "name": "جريدة",
+      "bismillah": "شاشة سرير صورة كرسي"
     },
     {
       "key": "114:1",
-      "name": "الناس",
-      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+      "name": "قميص",
+      "bismillah": "شاشة سرير صورة كرسي"
     }
   ],
   "1": [
     {
       "key": "1:1",
-      "name": "الفاتحة",
+      "name": "رسالة",
       "bismillah": null
     }
   ]
 };
 // The printed layout of each preview page (Bug 5: 15 lines that never wrap), from Quran.com's public API
 // (code_v2, text_qpc_hafs, line_number) and its chapter data, filled as the Worker fills them.
-export const PREVIEW_LAYOUT: Record<number, Pick<MushafPage, 'lines' | 'headings'>> = {"604": {"lines": [[{"key": "112:1", "glyph": "ﱁ", "text": "قُلۡ", "n": 1}, {"key": "112:1", "glyph": "ﱂ", "text": "هُوَ", "n": 2}, {"key": "112:1", "glyph": "ﱃ", "text": "ٱللَّهُ", "n": 3}, {"key": "112:1", "glyph": "ﱄ", "text": "أَحَدٌ", "n": 4}, {"key": "112:1", "glyph": "ﱅ", "text": "١"}, {"key": "112:2", "glyph": "ﱆ", "text": "ٱللَّهُ", "n": 1}, {"key": "112:2", "glyph": "ﱇ", "text": "ٱلصَّمَدُ", "n": 2}, {"key": "112:2", "glyph": "ﱈ", "text": "٢"}, {"key": "112:3", "glyph": "ﱉ", "text": "لَمۡ", "n": 1}, {"key": "112:3", "glyph": "ﱊ", "text": "يَلِدۡ", "n": 2}, {"key": "112:3", "glyph": "ﱋ", "text": "وَلَمۡ", "n": 3}, {"key": "112:3", "glyph": "ﱌ", "text": "يُولَدۡ", "n": 4}, {"key": "112:3", "glyph": "ﱍ", "text": "٣"}], [{"key": "112:4", "glyph": "ﱎ", "text": "وَلَمۡ", "n": 1}, {"key": "112:4", "glyph": "ﱏ", "text": "يَكُن", "n": 2}, {"key": "112:4", "glyph": "ﱐ", "text": "لَّهُۥ", "n": 3}, {"key": "112:4", "glyph": "ﱑ", "text": "كُفُوًا", "n": 4}, {"key": "112:4", "glyph": "ﱒ", "text": "أَحَدُۢ", "n": 5}, {"key": "112:4", "glyph": "ﱓ", "text": "٤"}], [{"key": "113:1", "glyph": "ﱔ", "text": "قُلۡ", "n": 1}, {"key": "113:1", "glyph": "ﱕ", "text": "أَعُوذُ", "n": 2}, {"key": "113:1", "glyph": "ﱖ", "text": "بِرَبِّ", "n": 3}, {"key": "113:1", "glyph": "ﱗ", "text": "ٱلۡفَلَقِ", "n": 4}, {"key": "113:1", "glyph": "ﱘ", "text": "١"}, {"key": "113:2", "glyph": "ﱙ", "text": "مِن", "n": 1}, {"key": "113:2", "glyph": "ﱚ", "text": "شَرِّ", "n": 2}, {"key": "113:2", "glyph": "ﱛ", "text": "مَا", "n": 3}, {"key": "113:2", "glyph": "ﱜ", "text": "خَلَقَ", "n": 4}, {"key": "113:2", "glyph": "ﱝ", "text": "٢"}, {"key": "113:3", "glyph": "ﱞ", "text": "وَمِن", "n": 1}, {"key": "113:3", "glyph": "ﱟ", "text": "شَرِّ", "n": 2}], [{"key": "113:3", "glyph": "ﱠ", "text": "غَاسِقٍ", "n": 3}, {"key": "113:3", "glyph": "ﱡ", "text": "إِذَا", "n": 4}, {"key": "113:3", "glyph": "ﱢ", "text": "وَقَبَ", "n": 5}, {"key": "113:3", "glyph": "ﱣ", "text": "٣"}, {"key": "113:4", "glyph": "ﱤ", "text": "وَمِن", "n": 1}, {"key": "113:4", "glyph": "ﱥ", "text": "شَرِّ", "n": 2}, {"key": "113:4", "glyph": "ﱦ", "text": "ٱلنَّفَّٰثَٰتِ", "n": 3}, {"key": "113:4", "glyph": "ﱧ", "text": "فِي", "n": 4}, {"key": "113:4", "glyph": "ﱨ", "text": "ٱلۡعُقَدِ", "n": 5}, {"key": "113:4", "glyph": "ﱩ", "text": "٤"}], [{"key": "113:5", "glyph": "ﱪ", "text": "وَمِن", "n": 1}, {"key": "113:5", "glyph": "ﱫ", "text": "شَرِّ", "n": 2}, {"key": "113:5", "glyph": "ﱬ", "text": "حَاسِدٍ", "n": 3}, {"key": "113:5", "glyph": "ﱭ", "text": "إِذَا", "n": 4}, {"key": "113:5", "glyph": "ﱮ", "text": "حَسَدَ", "n": 5}, {"key": "113:5", "glyph": "ﱯ", "text": "٥"}], [{"key": "114:1", "glyph": "ﱰ", "text": "قُلۡ", "n": 1}, {"key": "114:1", "glyph": "ﱱ", "text": "أَعُوذُ", "n": 2}, {"key": "114:1", "glyph": "ﱲ", "text": "بِرَبِّ", "n": 3}, {"key": "114:1", "glyph": "ﱳ", "text": "ٱلنَّاسِ", "n": 4}, {"key": "114:1", "glyph": "ﱴ", "text": "١"}, {"key": "114:2", "glyph": "ﱵ", "text": "مَلِكِ", "n": 1}, {"key": "114:2", "glyph": "ﱶ", "text": "ٱلنَّاسِ", "n": 2}, {"key": "114:2", "glyph": "ﱷ", "text": "٢"}, {"key": "114:3", "glyph": "ﱸ", "text": "إِلَٰهِ", "n": 1}], [{"key": "114:3", "glyph": "ﱹ", "text": "ٱلنَّاسِ", "n": 2}, {"key": "114:3", "glyph": "ﱺ", "text": "٣"}, {"key": "114:4", "glyph": "ﱻ", "text": "مِن", "n": 1}, {"key": "114:4", "glyph": "ﱼ", "text": "شَرِّ", "n": 2}, {"key": "114:4", "glyph": "ﱽ", "text": "ٱلۡوَسۡوَاسِ", "n": 3}, {"key": "114:4", "glyph": "ﱾ", "text": "ٱلۡخَنَّاسِ", "n": 4}, {"key": "114:4", "glyph": "ﱿ", "text": "٤"}, {"key": "114:5", "glyph": "ﲀ", "text": "ٱلَّذِي", "n": 1}], [{"key": "114:5", "glyph": "ﲁ", "text": "يُوَسۡوِسُ", "n": 2}, {"key": "114:5", "glyph": "ﲂ", "text": "فِي", "n": 3}, {"key": "114:5", "glyph": "ﲃ", "text": "صُدُورِ", "n": 4}, {"key": "114:5", "glyph": "ﲄ", "text": "ٱلنَّاسِ", "n": 5}, {"key": "114:5", "glyph": "ﲅ", "text": "٥"}], [{"key": "114:6", "glyph": "ﲆ", "text": "مِنَ", "n": 1}, {"key": "114:6", "glyph": "ﲇ", "text": "ٱلۡجِنَّةِ", "n": 2}, {"key": "114:6", "glyph": "ﲈ", "text": "وَٱلنَّاسِ", "n": 3}, {"key": "114:6", "glyph": "ﲉ", "text": "٦"}]], "headings": [{"before": 0, "text": "الإخلاص", "kind": "surah"}, {"before": 0, "text": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "kind": "bismillah"}, {"before": 2, "text": "الفلق", "kind": "surah"}, {"before": 2, "text": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "kind": "bismillah"}, {"before": 5, "text": "الناس", "kind": "surah"}, {"before": 5, "text": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "kind": "bismillah"}]}, "1": {"lines": [[{"key": "1:1", "glyph": "ﱁ", "text": "بِسۡمِ", "n": 1}, {"key": "1:1", "glyph": "ﱂ", "text": "ٱللَّهِ", "n": 2}, {"key": "1:1", "glyph": "ﱃ", "text": "ٱلرَّحۡمَٰنِ", "n": 3}, {"key": "1:1", "glyph": "ﱄ", "text": "ٱلرَّحِيمِ", "n": 4}, {"key": "1:1", "glyph": "ﱅ", "text": "١"}], [{"key": "1:2", "glyph": "ﱆ", "text": "ٱلۡحَمۡدُ", "n": 1}, {"key": "1:2", "glyph": "ﱇ", "text": "لِلَّهِ", "n": 2}, {"key": "1:2", "glyph": "ﱈ", "text": "رَبِّ", "n": 3}, {"key": "1:2", "glyph": "ﱉ", "text": "ٱلۡعَٰلَمِينَ", "n": 4}, {"key": "1:2", "glyph": "ﱊ", "text": "٢"}], [{"key": "1:3", "glyph": "ﱋ", "text": "ٱلرَّحۡمَٰنِ", "n": 1}, {"key": "1:3", "glyph": "ﱌ", "text": "ٱلرَّحِيمِ", "n": 2}, {"key": "1:3", "glyph": "ﱍ", "text": "٣"}, {"key": "1:4", "glyph": "ﱎ", "text": "مَٰلِكِ", "n": 1}, {"key": "1:4", "glyph": "ﱏ", "text": "يَوۡمِ", "n": 2}, {"key": "1:4", "glyph": "ﱐ", "text": "ٱلدِّينِ", "n": 3}, {"key": "1:4", "glyph": "ﱑ", "text": "٤"}], [{"key": "1:5", "glyph": "ﱒ", "text": "إِيَّاكَ", "n": 1}, {"key": "1:5", "glyph": "ﱓ", "text": "نَعۡبُدُ", "n": 2}, {"key": "1:5", "glyph": "ﱔ", "text": "وَإِيَّاكَ", "n": 3}, {"key": "1:5", "glyph": "ﱕ", "text": "نَسۡتَعِينُ", "n": 4}, {"key": "1:5", "glyph": "ﱖ", "text": "٥"}, {"key": "1:6", "glyph": "ﱗ", "text": "ٱهۡدِنَا", "n": 1}], [{"key": "1:6", "glyph": "ﱘ", "text": "ٱلصِّرَٰطَ", "n": 2}, {"key": "1:6", "glyph": "ﱙ", "text": "ٱلۡمُسۡتَقِيمَ", "n": 3}, {"key": "1:6", "glyph": "ﱚ", "text": "٦"}, {"key": "1:7", "glyph": "ﱛ", "text": "صِرَٰطَ", "n": 1}, {"key": "1:7", "glyph": "ﱜ", "text": "ٱلَّذِينَ", "n": 2}, {"key": "1:7", "glyph": "ﱝ", "text": "أَنۡعَمۡتَ", "n": 3}], [{"key": "1:7", "glyph": "ﱞ", "text": "عَلَيۡهِمۡ", "n": 4}, {"key": "1:7", "glyph": "ﱟ", "text": "غَيۡرِ", "n": 5}, {"key": "1:7", "glyph": "ﱠ", "text": "ٱلۡمَغۡضُوبِ", "n": 6}, {"key": "1:7", "glyph": "ﱡ", "text": "عَلَيۡهِمۡ", "n": 7}], [{"key": "1:7", "glyph": "ﱢ", "text": "وَلَا", "n": 8}, {"key": "1:7", "glyph": "ﱣ", "text": "ٱلضَّآلِّينَ", "n": 9}, {"key": "1:7", "glyph": "ﱤ", "text": "٧"}]], "headings": [{"before": 0, "text": "الفاتحة", "kind": "surah"}]}};
+export const PREVIEW_LAYOUT: Record<number, Pick<MushafPage, 'lines' | 'headings'>> = {"604": {"lines": [[{"key": "112:1", "glyph": "مكتب", "text": "معطف", "n": 1}, {"key": "112:1", "glyph": "زهرة", "text": "حديقة", "n": 2}, {"key": "112:1", "glyph": "بيت", "text": "تفاح", "n": 3}, {"key": "112:1", "glyph": "قبعة", "text": "جريدة", "n": 4}, {"key": "112:1", "glyph": "تفاح", "text": "١"}, {"key": "112:2", "glyph": "برتقال", "text": "تفاح", "n": 1}, {"key": "112:2", "glyph": "غرفة", "text": "حليب", "n": 2}, {"key": "112:2", "glyph": "كرسي", "text": "٢"}, {"key": "112:3", "glyph": "مستشفى", "text": "نافذة", "n": 1}, {"key": "112:3", "glyph": "مفتاح", "text": "مصباح", "n": 2}, {"key": "112:3", "glyph": "سرير", "text": "حذاء", "n": 3}, {"key": "112:3", "glyph": "شاي", "text": "هاتف", "n": 4}, {"key": "112:3", "glyph": "برتقال", "text": "٣"}], [{"key": "112:4", "glyph": "صيدلية", "text": "حذاء", "n": 1}, {"key": "112:4", "glyph": "قبعة", "text": "هاتف", "n": 2}, {"key": "112:4", "glyph": "سيارة", "text": "شارع", "n": 3}, {"key": "112:4", "glyph": "كرسي", "text": "خبز", "n": 4}, {"key": "112:4", "glyph": "طالب", "text": "تفاح", "n": 5}, {"key": "112:4", "glyph": "رسالة", "text": "٤"}], [{"key": "113:1", "glyph": "قهوة", "text": "معطف", "n": 1}, {"key": "113:1", "glyph": "مكتب", "text": "معطف", "n": 2}, {"key": "113:1", "glyph": "مفتاح", "text": "طائرة", "n": 3}, {"key": "113:1", "glyph": "مكتب", "text": "سوق", "n": 4}, {"key": "113:1", "glyph": "رسالة", "text": "١"}, {"key": "113:2", "glyph": "زهرة", "text": "مكتب", "n": 1}, {"key": "113:2", "glyph": "قميص", "text": "كرة", "n": 2}, {"key": "113:2", "glyph": "مساء", "text": "صيدلية", "n": 3}, {"key": "113:2", "glyph": "طالب", "text": "طاولة", "n": 4}, {"key": "113:2", "glyph": "كتاب", "text": "٢"}, {"key": "113:3", "glyph": "مستشفى", "text": "مطبخ", "n": 1}, {"key": "113:3", "glyph": "حديقة", "text": "كرة", "n": 2}], [{"key": "113:3", "glyph": "صباح", "text": "غرفة", "n": 3}, {"key": "113:3", "glyph": "سوق", "text": "نافذة", "n": 4}, {"key": "113:3", "glyph": "بريد", "text": "مفتاح", "n": 5}, {"key": "113:3", "glyph": "مطار", "text": "٣"}, {"key": "113:4", "glyph": "حليب", "text": "مطبخ", "n": 1}, {"key": "113:4", "glyph": "هاتف", "text": "كرة", "n": 2}, {"key": "113:4", "glyph": "هاتف", "text": "حليب", "n": 3}, {"key": "113:4", "glyph": "مدرسة", "text": "حاسوب", "n": 4}, {"key": "113:4", "glyph": "طاولة", "text": "جسر", "n": 5}, {"key": "113:4", "glyph": "مدينة", "text": "٤"}], [{"key": "113:5", "glyph": "لوحة", "text": "مطبخ", "n": 1}, {"key": "113:5", "glyph": "مكتب", "text": "كرة", "n": 2}, {"key": "113:5", "glyph": "متجر", "text": "صورة", "n": 3}, {"key": "113:5", "glyph": "مفتاح", "text": "نافذة", "n": 4}, {"key": "113:5", "glyph": "سيارة", "text": "قميص", "n": 5}, {"key": "113:5", "glyph": "صباح", "text": "٥"}], [{"key": "114:1", "glyph": "مكتب", "text": "معطف", "n": 1}, {"key": "114:1", "glyph": "صورة", "text": "معطف", "n": 2}, {"key": "114:1", "glyph": "برتقال", "text": "طائرة", "n": 3}, {"key": "114:1", "glyph": "مصباح", "text": "خبز", "n": 4}, {"key": "114:1", "glyph": "زهرة", "text": "١"}, {"key": "114:2", "glyph": "مطبخ", "text": "ملعب", "n": 1}, {"key": "114:2", "glyph": "حذاء", "text": "خبز", "n": 2}, {"key": "114:2", "glyph": "قهوة", "text": "٢"}, {"key": "114:3", "glyph": "غرفة", "text": "مجلة", "n": 1}], [{"key": "114:3", "glyph": "حافلة", "text": "خبز", "n": 2}, {"key": "114:3", "glyph": "مساء", "text": "٣"}, {"key": "114:4", "glyph": "سيارة", "text": "مكتب", "n": 1}, {"key": "114:4", "glyph": "دراجة", "text": "كرة", "n": 2}, {"key": "114:4", "glyph": "معطف", "text": "شارع", "n": 3}, {"key": "114:4", "glyph": "كتاب", "text": "رسالة", "n": 4}, {"key": "114:4", "glyph": "حقيبة", "text": "٤"}, {"key": "114:5", "glyph": "كرة", "text": "جسر", "n": 1}], [{"key": "114:5", "glyph": "معطف", "text": "جريدة", "n": 2}, {"key": "114:5", "glyph": "حاسوب", "text": "حاسوب", "n": 3}, {"key": "114:5", "glyph": "مخبز", "text": "دراجة", "n": 4}, {"key": "114:5", "glyph": "مستشفى", "text": "خبز", "n": 5}, {"key": "114:5", "glyph": "طاولة", "text": "٥"}], [{"key": "114:6", "glyph": "حذاء", "text": "برتقال", "n": 1}, {"key": "114:6", "glyph": "حليب", "text": "حاسوب", "n": 2}, {"key": "114:6", "glyph": "ساعة", "text": "معطف", "n": 3}, {"key": "114:6", "glyph": "متجر", "text": "٦"}]], "headings": [{"before": 0, "text": "سيارة", "kind": "surah"}, {"before": 0, "text": "مدرسة سرير غرفة كرسي", "kind": "bismillah"}, {"before": 2, "text": "جريدة", "kind": "surah"}, {"before": 2, "text": "مدرسة سرير غرفة كرسي", "kind": "bismillah"}, {"before": 5, "text": "قميص", "kind": "surah"}, {"before": 5, "text": "مدرسة سرير غرفة كرسي", "kind": "bismillah"}]}, "1": {"lines": [[{"key": "1:1", "glyph": "مكتب", "text": "مدرسة", "n": 1}, {"key": "1:1", "glyph": "زهرة", "text": "سرير", "n": 2}, {"key": "1:1", "glyph": "بيت", "text": "غرفة", "n": 3}, {"key": "1:1", "glyph": "قبعة", "text": "كرسي", "n": 4}, {"key": "1:1", "glyph": "تفاح", "text": "١"}], [{"key": "1:2", "glyph": "برتقال", "text": "كرسي", "n": 1}, {"key": "1:2", "glyph": "غرفة", "text": "جسر", "n": 2}, {"key": "1:2", "glyph": "كرسي", "text": "طاولة", "n": 3}, {"key": "1:2", "glyph": "مستشفى", "text": "كرسي", "n": 4}, {"key": "1:2", "glyph": "مفتاح", "text": "٢"}], [{"key": "1:3", "glyph": "سرير", "text": "غرفة", "n": 1}, {"key": "1:3", "glyph": "شاي", "text": "كرسي", "n": 2}, {"key": "1:3", "glyph": "برتقال", "text": "٣"}, {"key": "1:4", "glyph": "صيدلية", "text": "محطة", "n": 1}, {"key": "1:4", "glyph": "قبعة", "text": "بريد", "n": 2}, {"key": "1:4", "glyph": "سيارة", "text": "ملعب", "n": 3}, {"key": "1:4", "glyph": "كرسي", "text": "٤"}], [{"key": "1:5", "glyph": "طالب", "text": "بيت", "n": 1}, {"key": "1:5", "glyph": "رسالة", "text": "مدينة", "n": 2}, {"key": "1:5", "glyph": "قهوة", "text": "طالب", "n": 3}, {"key": "1:5", "glyph": "مكتب", "text": "ملعب", "n": 4}, {"key": "1:5", "glyph": "مفتاح", "text": "٥"}, {"key": "1:6", "glyph": "مكتب", "text": "شارع", "n": 1}], [{"key": "1:6", "glyph": "رسالة", "text": "قلم", "n": 2}, {"key": "1:6", "glyph": "زهرة", "text": "صباح", "n": 3}, {"key": "1:6", "glyph": "قميص", "text": "٦"}, {"key": "1:7", "glyph": "مساء", "text": "متجر", "n": 1}, {"key": "1:7", "glyph": "طالب", "text": "جسر", "n": 2}, {"key": "1:7", "glyph": "كتاب", "text": "مطبخ", "n": 3}], [{"key": "1:7", "glyph": "مستشفى", "text": "مكتب", "n": 4}, {"key": "1:7", "glyph": "حديقة", "text": "مصباح", "n": 5}, {"key": "1:7", "glyph": "صباح", "text": "جريدة", "n": 6}, {"key": "1:7", "glyph": "سوق", "text": "مكتب", "n": 7}], [{"key": "1:7", "glyph": "بريد", "text": "كرة", "n": 8}, {"key": "1:7", "glyph": "مطار", "text": "حافلة", "n": 9}, {"key": "1:7", "glyph": "حليب", "text": "٧"}]], "headings": [{"before": 0, "text": "رسالة", "kind": "surah"}]}};

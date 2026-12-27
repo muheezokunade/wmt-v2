@@ -129,7 +129,7 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   const sheetLoad: typeof readerContent = async <T,>(path: string, signal: AbortSignal) => {
     paths.push(path);
     if (path === '/v1/ayah/1:2/translation/yo') return { text: 'Ọpẹ́ ni fún Allāhu', language: 'yo', name: 'Yoruba translation', source: 'QuranEnc.com', version: '1.0.2' } as T;
-    if (path === '/v1/ayah/1:2/tafsir/ibn-kathir') return { text: '<p>Praise belongs to Allah.</p><script>alert(1)</script>', name: 'Ibn Kathir (Abridged)', language: 'en' } as T;
+    if (path === '/v1/ayah/1:2/tafsir/ibn-kathir') return { text: '<p>A made-up tafsir passage for 1:2.</p><script>alert(1)</script>', name: 'Ibn Kathir (Abridged)', language: 'en' } as T;
     return load<T>(path, signal);
   };
   const onSaveAyah = vi.fn(async () => undefined);
@@ -149,7 +149,7 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   expect(paths.some((p) => p.includes('/tafsir/'))).toBe(false);
   await user.click(screen.getByRole('button', { name: 'Tafsir' }));
   expect(screen.getAllByRole('radio').map((option) => option.textContent)).toEqual(['Ibn Kathir', 'As-Sa’di']);
-  expect(await screen.findByText('Praise belongs to Allah.')).toBeTruthy();
+  expect(await screen.findByText('A made-up tafsir passage for 1:2.')).toBeTruthy();
   expect(screen.getByText('Ibn Kathir (Abridged) · Quran Foundation')).toBeTruthy();
   expect(document.querySelector('dialog script')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Save for revision' }));

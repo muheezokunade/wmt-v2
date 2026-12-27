@@ -137,6 +137,8 @@
 .field select { padding-right: 40px; }
 
 .bismillah { display: none; }
+/* QURAN-TEXT-OUT: from the Worker; its place is kept while it comes, so nothing below moves. */
+.bismillah { line-height: 1.6; min-height: 1.6em; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="quran"]) .bismillah {
   display: block;
   margin: 0 0 .625rem;

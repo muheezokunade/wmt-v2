@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useBismillah } from '../../lib/quranBismillah';
 import { notLoaded } from '../../lib/loaded';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -124,6 +125,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   khatm?: MyShareCards['khatm'];
   sample?: CardPerson;
 }) {
+  const bismillah = useBismillah();
   const { share, sheet } = useShareCard(sample);
   const [reading, setReading] = useState(false);
   const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
@@ -138,7 +140,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
     <>
       <div data-sky-end="" ref={skyEnd} className={s.hero}>
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
-        <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'YOUR KHATM · JUZ ' + juzAt(progress.page) + ' OF 30'} value={<>{progress.page}<span className={s.heroUnit}>of 604 pages</span></>} tone="good"
+        <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl" translate="no" aria-hidden={bismillah ? undefined : true}>{bismillah ?? '\u00a0'}</p>} label={'YOUR KHATM · JUZ ' + juzAt(progress.page) + ' OF 30'} value={<>{progress.page}<span className={s.heroUnit}>of 604 pages</span></>} tone="good"
           progress={progress.page / 604 * 100} progressLabel={`${Math.floor(progress.page / 604 * 100)}% of the Qur’an read`}>
           {/* UX-GROW (Qur'an home board): where she is, then this month against her goal. */}
           <p>{surah ? `Surah ${surah} · ` : ''}{progress.month_pages} of {progress.monthly_goal} pages this month</p>

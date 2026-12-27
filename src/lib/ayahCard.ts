@@ -205,7 +205,7 @@ function ayahLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
 const fonts = () => Promise.all([
   loadHafs(),
   // If that can't be reached, this draws the ayah, never the phone's own font (routes/quran/quranFont.css).
-  document.fonts?.load("40px 'Amiri'", 'قُلۡ').catch(() => undefined),
+  document.fonts?.load("40px 'Amiri'", 'ب ت').catch(() => undefined),
   loadCardFonts(),
 ]);
 

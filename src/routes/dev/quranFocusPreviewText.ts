@@ -1,60 +1,32 @@
 import type { MushafVerse } from '../../lib/quranReader';
 
-/*
-# PLEASE DO NOT REMOVE OR CHANGE THIS COPYRIGHT BLOCK
-#====================================================================
-#
-#  Tanzil Quran Text (Uthmani, Version 1.1)
-#  Copyright (C) 2007-2026 Tanzil Project
-#  License: Creative Commons Attribution 3.0
-#
-#  This copy of the Quran text is carefully produced, highly
-#  verified and continuously monitored by a group of specialists
-#  at Tanzil Project.
-#
-#  TERMS OF USE:
-#
-#  - Permission is granted to copy and distribute verbatim copies
-#    of this text, but CHANGING IT IS NOT ALLOWED.
-#
-#  - This Quran text can be used in any website or application,
-#    provided that its source (Tanzil Project) is clearly indicated,
-#    and a link is made to tanzil.net to enable users to keep
-#    track of changes.
-#
-#  - This copyright notice shall be included in all verbatim copies
-#    of the text, and shall be reproduced appropriately in all files
-#    derived from or containing substantial portion of this text.
-#
-#  Please check updates at: http://tanzil.net/updates/
-#
-#====================================================================
-*/
+// Pages 1 and 604 for the Focus preview. QURAN-TEXT-OUT (Reviewer, #830 27 Dec 15:00): stand-ins, not the Qur'an: plain everyday words, and the app reads the real text from
+// the Qur'an Worker only.
 export const focusPreviewPages: Record<number, MushafVerse[]> = {
   1: [
-    { key: "1:1", text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", audio: null },
-    { key: "1:2", text: "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ", audio: null },
-    { key: "1:3", text: "ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", audio: null },
-    { key: "1:4", text: "مَٰلِكِ يَوْمِ ٱلدِّينِ", audio: null },
-    { key: "1:5", text: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", audio: null },
-    { key: "1:6", text: "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ", audio: null },
-    { key: "1:7", text: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ", audio: null },
+    { key: "1:1", text: "شاشة سرير محطة كرسي", audio: null },
+    { key: "1:2", text: "طريق جسر طاولة لوحة", audio: null },
+    { key: "1:3", text: "محطة كرسي", audio: null },
+    { key: "1:4", text: "محطة مفتاح ملعب", audio: null },
+    { key: "1:5", text: "بيت ساعة طالب مجلة", audio: null },
+    { key: "1:6", text: "خبز قلم صباح", audio: null },
+    { key: "1:7", text: "متجر جسر حافلة جريدة مكتبة طريق جريدة كرة حافلة", audio: null },
   ],
   604: [
-    { key: "112:1", text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ", audio: null },
-    { key: "112:2", text: "ٱللَّهُ ٱلصَّمَدُ", audio: null },
-    { key: "112:3", text: "لَمْ يَلِدْ وَلَمْ يُولَدْ", audio: null },
-    { key: "112:4", text: "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ", audio: null },
-    { key: "113:1", text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ", audio: null },
-    { key: "113:2", text: "مِن شَرِّ مَا خَلَقَ", audio: null },
-    { key: "113:3", text: "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ", audio: null },
-    { key: "113:4", text: "وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ", audio: null },
-    { key: "113:5", text: "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ", audio: null },
-    { key: "114:1", text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", audio: null },
-    { key: "114:2", text: "مَلِكِ ٱلنَّاسِ", audio: null },
-    { key: "114:3", text: "إِلَٰهِ ٱلنَّاسِ", audio: null },
-    { key: "114:4", text: "مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ", audio: null },
-    { key: "114:5", text: "ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ", audio: null },
-    { key: "114:6", text: "مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ", audio: null },
+    { key: "112:1", text: "شاشة سرير محطة كرسي مكتبة حديقة تفاح جريدة", audio: null },
+    { key: "112:2", text: "تفاح حليب", audio: null },
+    { key: "112:3", text: "مفتاح معطف قهوة كرسي", audio: null },
+    { key: "112:4", text: "قهوة هاتف شارع خبز طريق", audio: null },
+    { key: "113:1", text: "شاشة سرير محطة كرسي مكتبة معطف طائرة مدينة", audio: null },
+    { key: "113:2", text: "مكتب كرة صيدلية طاولة", audio: null },
+    { key: "113:3", text: "مطبخ كرة غرفة نافذة مفتاح", audio: null },
+    { key: "113:4", text: "مطبخ كرة حليب مساء تفاح", audio: null },
+    { key: "113:5", text: "مطبخ كرة صورة نافذة قميص", audio: null },
+    { key: "114:1", text: "شاشة سرير محطة كرسي مكتبة معطف طائرة خبز", audio: null },
+    { key: "114:2", text: "ملعب خبز", audio: null },
+    { key: "114:3", text: "مجلة خبز", audio: null },
+    { key: "114:4", text: "مكتب كرة متجر رسالة", audio: null },
+    { key: "114:5", text: "بيت نافذة مساء دراجة خبز", audio: null },
+    { key: "114:6", text: "برتقال قميص معطف", audio: null },
   ],
 };

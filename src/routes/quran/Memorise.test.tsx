@@ -12,24 +12,24 @@ afterEach(cleanup);
 
 it('keeps unrevealed words out of the page and resets practice when switching method', async () => {
   const load: typeof readerContent = async <T,>() => ({
-    page: 1, juz: 1, verses: [{ key: '1:1', text: 'بِسْمِ ٱللَّهِ', audio: null }],
+    page: 1, juz: 1, verses: [{ key: '1:1', text: 'شاشة سرير', audio: null }],
   }) as T;
   const user = userEvent.setup();
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <Memorise initialPage={1} backTo="/grow/quran" load={load} />
   </MemoryRouter></QueryClientProvider>);
   await user.click(await screen.findByRole('button', { name: 'Reveal Al-Fatihah, ayah 1' }));
-  expect(screen.getByText('بِسْمِ ٱللَّهِ')).toBeTruthy();
+  expect(screen.getByText('شاشة سرير')).toBeTruthy();
   await user.click(screen.getByRole('tab', { name: 'By word' }));
-  expect(screen.queryByText('بِسْمِ ٱللَّهِ')).toBeNull();
+  expect(screen.queryByText('شاشة سرير')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Reveal word 1 of Al-Fatihah, ayah 1' }));
-  expect(screen.getByText('بِسْمِ')).toBeTruthy();
-  expect(screen.queryByText('ٱللَّهِ')).toBeNull();
+  expect(screen.getByText('شاشة')).toBeTruthy();
+  expect(screen.queryByText('سرير')).toBeNull();
 });
 
 it('N-63: one list that says how much is revealed, with Reveal all until something is', async () => {
   const load: typeof readerContent = async <T,>() => ({
-    page: 604, juz: 30, verses: [{ key: '112:1', text: 'قُلْ هُوَ', audio: null }, { key: '113:1', text: 'قُلْ أَعُوذُ', audio: null }],
+    page: 604, juz: 30, verses: [{ key: '112:1', text: 'مكتبة حديقة', audio: null }, { key: '113:1', text: 'مكتبة معطف', audio: null }],
   }) as T;
   const user = userEvent.setup();
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
@@ -42,7 +42,7 @@ it('N-63: one list that says how much is revealed, with Reveal all until somethi
   await user.click(screen.getByRole('button', { name: 'Reveal Al-Falaq, ayah 1' }));
   expect(screen.getByText('1 of 2 revealed')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Hide all' }));
-  expect(screen.queryByText('قُلْ أَعُوذُ')).toBeNull();
+  expect(screen.queryByText('مكتبة معطف')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Reveal all' }));
   expect(screen.getByText('2 of 2 revealed')).toBeTruthy();
   await user.click(screen.getByRole('tab', { name: 'By word' }));
@@ -77,7 +77,7 @@ it('logs a revision once, from any page of the portion', async () => {
   const user = userEvent.setup();
   const save = vi.fn(async () => undefined);
   practise(async <T,>(path: string) => ({ page: path.endsWith('/2') ? 2 : 3, juz: 1,
-    verses: [{ key: path.endsWith('/2') ? '2:5' : '2:6', text: 'نص', audio: null }] }) as T, save);
+    verses: [{ key: path.endsWith('/2') ? '2:5' : '2:6', text: 'طالب', audio: null }] }) as T, save);
   await screen.findByText('0 of 1 revealed');
   await user.click(screen.getByRole('radio', { name: /Firm$/ }));
   await user.click(screen.getByRole('button', { name: 'Log revision' }));

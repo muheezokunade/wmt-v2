@@ -67,13 +67,13 @@ it('serves one ayah’s translation in the member’s language and its tafsir (G
     urls.push(url);
     if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
     if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
-    if (url.includes('/verses/by_key/2:255?translations=131,85')) return Response.json({ verse: { verse_key: '2:255', translations: [{ resource_id: 131, text: 'Allah! There is no god except Him.' }] } });
+    if (url.includes('/verses/by_key/2:255?translations=131,85')) return Response.json({ verse: { verse_key: '2:255', translations: [{ resource_id: 131, text: 'A made-up English translation of 2:255.' }] } });
     // Pre-live carries only Abdel Haleem (85) in English.
-    if (url.includes('/verses/by_key/2:256?translations=131,85')) return Response.json({ verse: { verse_key: '2:256', translations: [{ resource_id: 85, text: 'There is no compulsion in religion.' }] } });
+    if (url.includes('/verses/by_key/2:256?translations=131,85')) return Response.json({ verse: { verse_key: '2:256', translations: [{ resource_id: 85, text: 'A made-up English translation of 2:256.' }] } });
     if (url.includes('/verses/by_key/2:257?translations=131,85')) return Response.json({ verse: { verse_key: '2:257', translations: [] } });
     if (url.includes('/resources/tafsirs?language=ar')) return Response.json({ tafsirs: [{ id: 170, name: 'Al-Saddi', author_name: 'Saddi', slug: 'ru-tafseer-al-saddi', language_name: 'russian' }] });
     if (url.includes('quranenc.com/api/v1/translations/list/yo')) return Response.json({ translations: [{ key: 'yoruba_mikail', version: '1.0.2', title: 'Yoruba translation' }] });
-    if (url.includes('quranenc.com/api/v1/translation/aya/yoruba_mikail/2/255')) return Response.json({ result: { sura: '2', aya: '255', translation: 'Allahu, kò sí ọlọ́hun kan...', footnotes: '' } });
+    if (url.includes('quranenc.com/api/v1/translation/aya/yoruba_mikail/2/255')) return Response.json({ result: { sura: '2', aya: '255', translation: 'A made-up Yoruba translation of 2:255.', footnotes: '' } });
     if (url.includes('/tafsirs/169/by_ayah/2:255')) return Response.json({ tafsir: { text: '<p>The greatest ayah.</p>', resource_name: 'Ibn Kathir (Abridged)' } });
     throw new Error('unexpected ' + url);
   }));
@@ -84,7 +84,7 @@ it('serves one ayah’s translation in the member’s language and its tafsir (G
     headers: { Origin: 'https://app.wemovetomorrow.com', Authorization: 'Bearer app-token' },
   }), env, { waitUntil: vi.fn() }, cache);
 
-  expect(await (await call('/v1/ayah/2:255/translation/en')).json()).toMatchObject({ text: 'Allah! There is no god except Him.', name: 'The Clear Quran · Mustafa Khattab', language: 'en', source: 'Quran Foundation' });
+  expect(await (await call('/v1/ayah/2:255/translation/en')).json()).toMatchObject({ text: 'A made-up English translation of 2:255.', name: 'The Clear Quran · Mustafa Khattab', language: 'en', source: 'Quran Foundation' });
   expect(await (await call('/v1/ayah/2:256/translation/en')).json()).toMatchObject({ name: 'The Qur’an · M.A.S. Abdel Haleem', language: 'en' });
   const missing = await call('/v1/ayah/2:257/translation/en');
   expect([missing.status, missing.headers.get('X-Reader-Error')]).toEqual([404, 'not_available:translation']);

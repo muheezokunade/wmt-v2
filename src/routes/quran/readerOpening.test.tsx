@@ -9,9 +9,10 @@ import type { readerContent, ReaderProgress } from '../../lib/quranReader';
 beforeEach(() => window.localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.localStorage.clear(); });
 
+// The isti'adha isn't an ayah, so the app keeps it written in (QURAN-TEXT-OUT, Reviewer 27 Dec 15:00).
 const ISTIADHA = 'أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيْطَٰنِ ٱلرَّجِيمِ';
 // Stand-in for the QPC Hafs words the reader API sends: the opening has to show these characters, unchanged.
-const API_BISMILLAH = 'ﭑ ﭒ ﭓ ﭔ';
+const API_BISMILLAH = 'رسالة كرسي سيارة مكتبة';
 const data: ReaderProgress = {
   progress: { today: '2026-12-17', page: 1, start_page: 1, today_pages: 0, month_pages: 0, monthly_goal: 60,
     focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0 },
