@@ -172,9 +172,9 @@ revoke all on function private.late_change_before(uuid, uuid, date) from public,
 
 -- After the change: close the day again. SYNC-LATER 5: a day that counted never turns into a missed one; raised, it undoes
 -- the caller's change (reopen_excused catches it per day and keeps the better result). A missed day that now counts: the
--- days it blocked are put right, and the member and the buddy hear it in the usual words. p_reason shows to admins on the
--- days put right, so it never names why (excused days stay private).
-create function private.late_change_after(p_space uuid, p_user uuid, p_day date, p_was jsonb, p_reason text, p_action text)
+-- days it blocked are put right, and the member and the buddy hear it in the usual words. One reason and one log action for
+-- every caller (Reviewer, #830 27 Dec 19:58), so nothing tells a late tick from excused days put back.
+create function private.late_change_after(p_space uuid, p_user uuid, p_day date, p_was jsonb)
 returns public.day_status
 language plpgsql
 security definer
@@ -182,6 +182,7 @@ set search_path = ''
 as $$
 declare
   v_before text := p_was ->> 'before';
+  v_reason constant text := 'The day counts now';
   v_status public.day_status;
   v_batch uuid;
 begin
@@ -193,19 +194,19 @@ begin
   end if;
   if v_before = 'missed' and v_status in ('met', 'perfect') then
     v_batch := gen_random_uuid();
-    perform private.follow_blocked(p_space, p_was -> 'blocked', p_reason, null, v_batch);
+    perform private.follow_blocked(p_space, p_was -> 'blocked', v_reason, null, v_batch);
     perform private.tell_days_cleared(p_space,
       jsonb_build_array(jsonb_build_object('user', p_user, 'day', p_day))
         || (select coalesce(jsonb_agg(jsonb_build_object('user', u.user_id, 'day', u.day)), '[]'::jsonb)
               from public.missed_day_undos u where u.space_id = p_space and u.batch = v_batch),
       array(select jsonb_array_elements_text(p_was -> 'owed')::uuid), v_batch::text);
     insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
-    values (p_space, null, p_action, 'day_results', p_user, jsonb_build_object('day', p_day, 'to', v_status, 'batch', v_batch));
+    values (p_space, null, 'day.counted_late', 'day_results', p_user, jsonb_build_object('day', p_day, 'to', v_status, 'batch', v_batch));
   end if;
   return v_status;
 end;
 $$;
-revoke all on function private.late_change_after(uuid, uuid, date, jsonb, text, text) from public, anon, authenticated;
+revoke all on function private.late_change_after(uuid, uuid, date, jsonb) from public, anon, authenticated;
 
 -- set_task_done uses them, so both callers take the same steps.
 do $$
@@ -255,7 +256,7 @@ begin
         values (v_task.space_id, null, ''day.counted_late'', ''day_results'', v_user,
                 jsonb_build_object(''day'', p_day, ''to'', v_status, ''batch'', v_batch));
       end if;', '      -- SYNC-LATER 5 and the days put right, in the step reopen_excused shares (LONGER-EXCUSED).
-      v_status := private.late_change_after(v_task.space_id, v_user, p_day, v_was, ''Late ticks reached us'', ''day.counted_late'');');
+      v_status := private.late_change_after(v_task.space_id, v_user, p_day, v_was);');
   if v_new = v_old or position('late_change_before' in v_new) = 0 or position('late_change_after' in v_new) = 0
      or position('days_blocked_by' in v_new) > 0 then
     raise exception 'set_task_done is not as expected';
@@ -276,12 +277,14 @@ as $$
    where x.user_id = p_user and x.ended_early_on is null and not x.reopened and not x.reopen_declined
      and x.ends_on <= p_today and x.ends_on >= p_today - 7
      and not exists (select 1 from public.excused_periods y where y.user_id = p_user and y.starts_on >= x.ends_on)
-     and private.excused_most_days(x.long) is not null and x.starts_on + private.excused_most_days(x.long) > p_today
+     -- Within its most days, or (a short one, with the longer number set) within the longer choice's (Reviewer 19:58).
+     and (x.starts_on + private.excused_most_days(x.long) > p_today
+          or (not x.long and x.starts_on + private.excused_most_days(true) > p_today))
    order by x.ends_on desc limit 1
 $$;
 revoke all on function private.excused_reopenable(uuid, date) from public, anon, authenticated;
 
-create function public.reopen_excused(p_back_on date)
+create function public.reopen_excused(p_back_on date, p_long boolean default false)
 returns jsonb
 language plpgsql
 security definer
@@ -295,16 +298,21 @@ declare
   d date;
   v_was jsonb;
   v_kept integer := 0;
+  v_long boolean;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   v_today := private.member_today(v_user);
   perform private.lock_excused(v_user);
   e := private.excused_reopenable(v_user, v_today);
   if e.id is null then raise exception 'not_reopenable' using errcode = 'P0001'; end if;
-  if p_back_on is null or p_back_on <= v_today or p_back_on > e.starts_on + private.excused_most_days(e.long) then
+  v_long := e.long or coalesce(p_long, false);
+  if v_long and not e.long and private.excused_most_days(true) is null then
+    raise exception 'no_longer_choice' using errcode = '22023';
+  end if;
+  if p_back_on is null or p_back_on <= v_today or p_back_on > e.starts_on + private.excused_most_days(v_long) then
     raise exception 'bad_back_date' using errcode = '22023';
   end if;
-  update public.excused_periods set ends_on = p_back_on, reopened = true where id = e.id;
+  update public.excused_periods set ends_on = p_back_on, reopened = true, long = v_long where id = e.id;
   -- The days that closed since it ran out close again, now inside it, in every Space she's in, with everything a late tick
   -- does: each day's lock, and a missed day that now counts puts right the days it blocked. Never worse: a day that counted
   -- and would now be missed (a ticked action set aside leaves the count) keeps its result, as SYNC-LATER 5 does.
@@ -314,7 +322,7 @@ begin
               order by r.day loop
       v_was := private.late_change_before(m.space_id, v_user, d);
       begin
-        perform private.late_change_after(m.space_id, v_user, d, v_was, 'The day counts now', 'day.counted_again');
+        perform private.late_change_after(m.space_id, v_user, d, v_was);
       exception when sqlstate 'P0001' then
         if sqlerrm <> 'day_locked' then raise; end if;
         v_kept := v_kept + 1;               -- this day's close is undone; the day stays as it was
@@ -324,8 +332,8 @@ begin
   return jsonb_build_object('ends_on', p_back_on);
 end;
 $$;
-revoke all on function public.reopen_excused(date) from public, anon;
-grant execute on function public.reopen_excused(date) to authenticated;
+revoke all on function public.reopen_excused(date, boolean) from public, anon;
+grant execute on function public.reopen_excused(date, boolean) to authenticated;
 
 -- "They've finished": the put-back box closes for good.
 create function public.decline_reopen_excused()
@@ -350,7 +358,8 @@ revoke all on function public.decline_reopen_excused() from public, anon;
 grant execute on function public.decline_reopen_excused() to authenticated;
 
 -- 6. What her own excused-days row needs ------------------------------------------------------------------------------
--- {longest: n or null, current: {starts_on, ends_on, long, latest} or null, reopen: {ended_on, latest} or null}.
+-- {longest: n or null, current: {starts_on, ends_on, long, latest} or null, reopen: {ended_on, starts_on, long, latest} or null}.
+-- reopen.latest can be today or earlier when only the longer choice still reaches past today.
 create function public.my_excused_options()
 returns jsonb
 language plpgsql
@@ -376,7 +385,8 @@ begin
       'starts_on', e.starts_on, 'ends_on', coalesce(e.ended_early_on, e.ends_on), 'long', e.long,
       'latest', e.starts_on + private.excused_most_days(e.long)) end,
     'reopen', case when e.id is not null or r.id is null then null else jsonb_build_object(
-      'ended_on', r.ends_on, 'latest', r.starts_on + private.excused_most_days(r.long)) end);
+      'ended_on', r.ends_on, 'starts_on', r.starts_on, 'long', r.long,
+      'latest', r.starts_on + private.excused_most_days(r.long)) end);
 end;
 $$;
 revoke all on function public.my_excused_options() from public, anon;

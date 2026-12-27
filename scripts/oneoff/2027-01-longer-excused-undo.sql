@@ -115,11 +115,11 @@ begin
 end;
 $function$
 ;
-drop function private.late_change_after(uuid, uuid, date, jsonb, text, text);
+drop function private.late_change_after(uuid, uuid, date, jsonb);
 drop function private.late_change_before(uuid, uuid, date);
 drop function public.decline_reopen_excused();
 drop function public.my_excused_options();
-drop function public.reopen_excused(date);
+drop function public.reopen_excused(date, boolean);
 drop function private.excused_reopenable(uuid, date);
 drop function public.extend_excused(date, boolean);
 drop function public.start_excused(date, boolean);

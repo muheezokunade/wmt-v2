@@ -59,7 +59,8 @@ export function excusedMessage(error: unknown, lastDay?: string): string {
 export type ExcusedOptions = {
   longest: number | null;
   current: { starts_on: string; ends_on: string; long: boolean; latest: string } | null;
-  reopen: { ended_on: string; latest: string } | null;
+  /** latest can be today or earlier: then only the longer choice (from starts_on) can still put them back. */
+  reopen: { ended_on: string; latest: string; starts_on?: string; long?: boolean } | null;
 } | null;
 export const excusedOptionsKey = (userId: string | null) => ['excused-options', userId ?? 'none'] as const;
 /** Null on a database without it (before 20270222997600): the row is then exactly as before. */
@@ -88,8 +89,8 @@ export async function extendExcused(backOn: string, long = false): Promise<void>
 }
 
 /** LONGER-EXCUSED: they ran out and she hadn't finished: once, the end put back over the days since. */
-export async function reopenExcused(backOn: string): Promise<void> {
-  const { error } = await supabase().rpc('reopen_excused', { p_back_on: backOn });
+export async function reopenExcused(backOn: string, long = false): Promise<void> {
+  const { error } = await supabase().rpc('reopen_excused', long ? { p_back_on: backOn, p_long: true } : { p_back_on: backOn });
   if (error) throw new Error(error.message);
 }
 

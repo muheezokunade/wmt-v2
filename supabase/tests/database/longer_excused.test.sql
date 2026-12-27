@@ -112,7 +112,7 @@ select private.close_member_day(pg_temp.sp('aa'), pg_temp.u('51'), d::date) from
 select is((select string_agg(status::text, ',' order by day) from public.day_results where user_id = pg_temp.u('51') and space_id = pg_temp.sp('aa') and day >= '2027-03-12'),
   'missed,missed', 'LE-19: the two days after they ran out closed as missed (prayers due)');
 select is(pg_temp.try('51', '2027-03-14 09:00+00', $$ select public.my_excused_options() -> 'reopen' $$),
-  'ok {"latest": "2027-03-25", "ended_on": "2027-03-12"}', 'LE-20: her Today can offer to put the end back');
+  'ok {"long": false, "latest": "2027-03-25", "ended_on": "2027-03-12", "starts_on": "2027-03-10"}', 'LE-20: her Today can offer to put the end back');
 select is(pg_temp.try('51', '2027-03-14 09:00+00', $$ select public.reopen_excused('2027-03-26') $$), 'bad_back_date', 'LE-21: not past 15 days from its start');
 select is(pg_temp.try('51', '2027-03-14 09:00+00', $$ select public.reopen_excused('2027-03-17') $$), 'ok 2027-03-17', 'LE-22: put back to the 17th');
 select is((select string_agg(status::text, ',' order by day) from public.day_results where user_id = pg_temp.u('51') and space_id = pg_temp.sp('aa') and day >= '2027-03-12'),

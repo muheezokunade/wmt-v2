@@ -159,4 +159,17 @@ describe('LONGER-EXCUSED on Today', () => {
     expect(excused.declineReopenExcused).toHaveBeenCalledTimes(1);
     expect(excused.reopenExcused).not.toHaveBeenCalled();
   });
+
+  // Reviewer 19:58: 15 days used and three days late, with the number set: put back with the longer choice.
+  it('putting back after all 15 days offers the longer choice, already chosen', async () => {
+    const user = userEvent.setup();
+    open(day(), { ...none, longest: 40, reopen: { ended_on: '2027-03-07', latest: '2027-03-07', starts_on: '2027-02-20', long: false } });
+    await user.click(await screen.findByRole('button', { name: 'Put them back' }));
+    expect((screen.getByRole('radio', { name: /Up to 15 days \(reached\)/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('radio', { name: 'After giving birth, up to 40 days from Sat 20 Feb' }) as HTMLInputElement).checked).toBe(true);
+    const back = screen.getByLabelText('Back on') as HTMLInputElement;
+    expect([back.min, back.max, back.value]).toEqual(['2027-03-11', '2027-04-01', '2027-03-17']);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Put them back' }));
+    expect(excused.reopenExcused).toHaveBeenCalledWith('2027-03-17', true);
+  });
 });
