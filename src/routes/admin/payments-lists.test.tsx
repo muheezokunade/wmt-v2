@@ -144,6 +144,8 @@ describe('LAUNCH-EVENING: a transfer the owner marked paid by hand, that then ar
   const open = async (payments: AdminPayment[], members = samplePayments.members) => {
     const user = userEvent.setup();
     render(<MemoryRouter><PaymentsScreen data={{ ...samplePayments, members, payments }} owner actions={actions} onExport={vi.fn()} /></MemoryRouter>);
+    // PAYMENTS-ACTIVE: someone inactive is under the closed "Inactive" row.
+    if (!screen.queryByRole('button', { name: /^Mariam/ })) await user.click(screen.getByRole('button', { name: /^Inactive/ }));
     await user.click(screen.getByRole('button', { name: /^Mariam/ }));
     return user;
   };
@@ -182,5 +184,28 @@ describe('LAUNCH-EVENING: a transfer the owner marked paid by hand, that then ar
     expect(screen.getByText('Nothing is charged while they’re inactive. The paid time they had left is kept for when they come back.')).toBeTruthy();
     expect(screen.queryByText(/^Next payment \d/)).toBeNull();
     expect(screen.queryByText(/^Paid until/)).toBeNull();
+  });
+
+  it('PAYMENTS-ACTIVE: "Active members" counts as Admin › Members does; the rest are under a closed "Inactive" row; search finds both', async () => {
+    const user = userEvent.setup();
+    const one = samplePayments.members[0]!;
+    const members = [
+      { ...one, id: 'm1', name: 'Mariam' }, { ...one, id: 'm2', name: 'Amina' },
+      { ...one, id: 'm3', name: 'Halimah', membership: 'deactivated', subscription: 'paused' },
+      { ...one, id: 'm4', name: 'Yusuf', membership: 'left', subscription: 'ended' },
+    ];
+    render(<MemoryRouter><PaymentsScreen data={{ ...samplePayments, members, payments: [] }} owner actions={actions} onExport={vi.fn()} /></MemoryRouter>);
+    const list = within(screen.getByRole('region', { name: 'Members' }));
+    expect(list.getByRole('heading', { level: 2 }).textContent).toBe('Active members 2');
+    const fold = list.getByRole('button', { name: /^Inactive 2/ });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(list.queryByRole('button', { name: /^Halimah/ })).toBeNull();
+    await user.click(fold);
+    expect(list.getByRole('button', { name: /^Halimah/ }).textContent).toContain('Inactive');
+    expect(list.getByRole('button', { name: /^Yusuf/ }).textContent).toContain('Left');
+    await user.click(fold);
+    await user.type(screen.getByLabelText('Find a member'), 'yus');
+    expect(list.getByRole('button', { name: /^Yusuf/ })).toBeTruthy();
+    expect(list.getByText('1 match this search')).toBeTruthy();
   });
 });
