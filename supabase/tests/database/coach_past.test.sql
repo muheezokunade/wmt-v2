@@ -73,6 +73,22 @@ select is(pg_temp.rows_of(1), '[]'::jsonb, 'a goal they dropped gives no line');
 update public.goals set dropped_from = null where id = (select id from kept where name = 'read');
 select ok(pg_temp.rows_of(1)::text !~ '[0-9]', 'no number anywhere');
 
+-- A tick switched off by accident and put back: the day as it stands now, never as it was first counted --------------------
+insert into kept select 'back', pg_temp.a_goal(2, '2026-11-01', 'Walk every day');
+insert into kept select 'back1', pg_temp.an_action(2, (select id from kept where name = 'back'), 'Walk', 'any_time');
+select pg_temp.closed(2, '2026-11-01', '2026-11-10');
+select pg_temp.ticked((select id from kept where name = 'back1'), '2026-11-01', '2026-11-08');
+select is(pg_temp.rows_of(2) -> 0 ->> 'word', 'well', 'before: 8 of 10 went well');
+update public.task_days set done = false where task_id = (select id from kept where name = 'back1') and day in ('2026-11-07', '2026-11-08');
+update public.day_results set status = 'missed', tasks_done = 0, pct = 0 where user_id = pg_temp.uid(2) and day in ('2026-11-07', '2026-11-08');
+select is(pg_temp.rows_of(2) -> 0 ->> 'word', 'mostly', 'two ticks switched off, and the days closed as missed: 6 of 10');
+update public.task_days set done = true where task_id = (select id from kept where name = 'back1') and day in ('2026-11-07', '2026-11-08');
+select is(pg_temp.rows_of(2) -> 0 ->> 'word', 'well', 'put back: as before, at once, even while the days still say missed');
+update public.day_results set status = 'met', tasks_done = 1, pct = 100 where user_id = pg_temp.uid(2) and day in ('2026-11-07', '2026-11-08');
+select is(pg_temp.rows_of(2) -> 0 ->> 'word', 'well', 'and the same once they''re counted again');
+delete from public.goals where owner_id = pg_temp.uid(2);
+delete from public.day_results where user_id = pg_temp.uid(2);
+
 -- Part of the day and the harder weekday -----------------------------------------------------------------------------------
 delete from public.goals where owner_id = pg_temp.uid(1);
 delete from public.day_results where user_id = pg_temp.uid(1);
