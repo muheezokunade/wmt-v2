@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
+
+// Right after a member opens, a click can come too soon to open a section (a person is never that quick; at 390 the
+// press and release land but no click follows). Try again until it opens, closing nothing that already had.
+const openSection = async (page: Page, summary: string, inside: ReturnType<Page['getByRole']>) => {
+  await expect(async () => {
+    if (!(await inside.isVisible())) await page.getByText(summary).click();
+    await expect(inside).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+};
 
 test('admin payments fit and an early-exit fee can be recorded', async ({ page }) => {
   const errors: string[] = [];
@@ -9,7 +18,7 @@ test('admin payments fit and an early-exit fee can be recorded', async ({ page }
   await page.getByLabel('Find a member', { exact: true }).fill('Yus');
   await page.getByRole('button', { name: /Yusuf.*Past due/i }).click();
   await expect(page.getByRole('heading', { name: 'Early-exit charges' })).toBeVisible();
-  await page.getByText('Record fee collected').click();
+  await openSection(page, 'Record fee collected', page.getByRole('textbox', { name: 'Payment reference' }));
   await page.getByRole('textbox', { name: 'Payment reference' }).fill('fixture-exit');
   await page.getByRole('button', { name: 'Record collected fee' }).click();
   await expect(page.getByText('Collected · 18 Dec 2026')).toBeVisible();
@@ -70,6 +79,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('region', { name: 'Members' }).getByRole('button').first()).toContainText('Safiyyah');
     await checkScreen(page, testInfo, seen, `payments-${look}`, 'Payments');
 
+    // PAYMENTS-ACTIVE: Abdullah has left, so he is under the closed "Inactive" row.
+    await page.getByRole('button', { name: /^Inactive/ }).click();
     const row = page.getByRole('button', { name: /^Abdullah/ });
     await row.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);
