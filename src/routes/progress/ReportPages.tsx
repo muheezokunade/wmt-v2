@@ -65,7 +65,7 @@ function Calendar({ r, f, m, total }: Ctx) {
       </div>
     </div>
     <div className={s.tiles}>
-      <div><strong>{f.best}</strong><span>{f.best === 1 ? 'day' : 'days in a row'}, your longest run this month</span></div>
+      <div><strong>{f.best}</strong><span>Longest run in {m.month}</span></div>
       <div><strong>{f.mean}%</strong><span>of your actions done on an average day</span></div>
     </div>
     <Foot m={m} n={2} total={total} />
@@ -173,7 +173,7 @@ function Since({ r, f, m, total }: Ctx) {
     <div className={`${s.tiles} ${r.since.pages ? s.three : ''}`}>
       <div><strong>{r.since.counted}</strong><span>{r.since.counted === 1 ? 'day' : 'days'} counted</span></div>
       {r.since.pages > 0 && <div><strong>{r.since.pages}</strong><span>pages of Qur’an</span></div>}
-      <div><strong>{r.since.best}</strong><span>{r.since.best === 1 ? 'day' : 'days'}, your best run</span></div>
+      <div><strong>{r.since.best}</strong><span>Your longest streak</span></div>
     </div>
     {r.belts.length > 0 && <div className={`${s.card} ${s.belts}`}>
       <h3 className={s.cardTitle}>Your belts</h3>

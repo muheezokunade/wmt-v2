@@ -44,3 +44,9 @@ it('MY-PROGRESS: the report is for last month unless the address names one', () 
   expect(reportMonth('2026-11')).toBe('2026-11-01');
   expect(reportMonth('2026-13', new Date('2027-02-03T10:00:00Z'))).toBe('2027-01-01');
 });
+
+it('MY-PROGRESS: the two streak labels (Reviewer, #830 13:29)', () => {
+  render(<ReportPages rows={sampleProgress()} />);
+  expect(screen.getByText('Longest run in January')).toBeTruthy();
+  expect(screen.getByText('Your longest streak')).toBeTruthy();
+});
