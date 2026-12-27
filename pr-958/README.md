@@ -1,6 +1,6 @@
 # Pull request #958
 
-Commit `e7ae0f2a369a1f42551c122b0bba1af15b2cf242`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52074458892
+Commit `19bab4a0ba86fef44a4e76653d985da4cf21fa09`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52079323616
 
 ## 390 px
 
@@ -433,6 +433,9 @@ Commit `e7ae0f2a369a1f42551c122b0bba1af15b2cf242`, run https://github.com/muheez
 - [pause-requests-admin-plain](390/pause-requests-admin-plain.png)
 - [payments-dawn](390/payments-dawn.png)
 - [payments-dusk](390/payments-dusk.png)
+- [payments-member-dawn](390/payments-member-dawn.png)
+- [payments-member-dusk](390/payments-member-dusk.png)
+- [payments-member-plain](390/payments-member-plain.png)
 - [payments-plain](390/payments-plain.png)
 - [place-actions-card-dawn](390/place-actions-card-dawn.png)
 - [place-actions-card-dusk](390/place-actions-card-dusk.png)
@@ -1092,6 +1095,9 @@ Commit `e7ae0f2a369a1f42551c122b0bba1af15b2cf242`, run https://github.com/muheez
 - [pause-requests-admin-plain](820/pause-requests-admin-plain.png)
 - [payments-dawn](820/payments-dawn.png)
 - [payments-dusk](820/payments-dusk.png)
+- [payments-member-dawn](820/payments-member-dawn.png)
+- [payments-member-dusk](820/payments-member-dusk.png)
+- [payments-member-plain](820/payments-member-plain.png)
 - [payments-plain](820/payments-plain.png)
 - [plans-choose-dawn](820/plans-choose-dawn.png)
 - [plans-choose-dusk](820/plans-choose-dusk.png)
@@ -1686,6 +1692,9 @@ Commit `e7ae0f2a369a1f42551c122b0bba1af15b2cf242`, run https://github.com/muheez
 - [pause-requests-admin-plain](1440/pause-requests-admin-plain.png)
 - [payments-dawn](1440/payments-dawn.png)
 - [payments-dusk](1440/payments-dusk.png)
+- [payments-member-dawn](1440/payments-member-dawn.png)
+- [payments-member-dusk](1440/payments-member-dusk.png)
+- [payments-member-plain](1440/payments-member-plain.png)
 - [payments-plain](1440/payments-plain.png)
 - [plans-admin-dawn](1440/plans-admin-dawn.png)
 - [plans-admin-dusk](1440/plans-admin-dusk.png)
