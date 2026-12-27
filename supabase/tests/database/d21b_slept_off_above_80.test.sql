@@ -90,8 +90,9 @@ select is(pg_temp.bail_net(1) || '/' || pg_temp.bail_net(2), '-50/-50', 'D-21b: 
 
 -- They use I slept off: nothing is voided by the voucher itself ----------------------------------
 select pg_temp.act_as(1);
-select throws_ok($$ select pg_temp.tick(1, 1, '2027-03-10') $$, 'P0001', 'ticking_blocked',
-  'D-21b: (setup) before the voucher, the overdue note blocks ticking');
+-- SYNC-LATER: for the locked 10th, what's overdue no longer refuses it first; a tick made now, after the lock, is refused.
+select throws_ok($$ select pg_temp.tick(1, 1, '2027-03-10') $$, 'P0001', 'day_locked',
+  'D-21b: (setup) before the voucher, a tick made now for the 10th is refused');
 select public.use_slept_off('d21b0000-0000-4000-8000-0000000000a1', '2027-03-10');
 select pg_temp.act_as(2);
 select public.use_slept_off('d21b0000-0000-4000-8000-0000000000a1', '2027-03-10');
