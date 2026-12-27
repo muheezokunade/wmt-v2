@@ -20,7 +20,7 @@ import c from './Challenges.module.css';
 import rs from './Ramadan.module.css';
 
 /**
- * RAMADAN (pictures on c4-ramadan-pictures; database 20270223002000). The family sees who has finished each juz, never
+ * RAMADAN (pictures on c4-ramadan-pictures; database 20270223011000). The family sees who has finished each juz, never
  * who hasn't, and never who took a juz that isn't finished. No streak and no reward words; the dates follow the moon.
  *   /grow/quran/ramadan                Ramadan: the countdown, their plan, the family khatm, the last ten nights
  *   /grow/quran/ramadan/khatm          The family khatm: 30 juz, finished by name, being read, or open

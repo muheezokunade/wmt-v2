@@ -5,7 +5,7 @@ import type { QuranPlanState } from './quranPlan';
 
 /**
  * RAMADAN (Claude 4's plan, accepted 26 Dec 22:35; the pictures on c4-ramadan-pictures): the countdown, the member's plan,
- * a family khatm and the last ten nights, from my_ramadan (20270223002000). On in previews and production unless the
+ * a family khatm and the last ten nights, from my_ramadan (20270223011000). On in previews and production unless the
  * repository variable RAMADAN_OFF is true; the Reviewer merges it only on its day, after Muheez's yes. Off, nothing
  * calls its functions.
  */
