@@ -1,4 +1,4 @@
--- The coach: seven counts before it's built (Muheez said yes on 26 Dec). Changes nothing: its helper is
+-- The coach: seven counts from before it was built, and an eighth: what it has spent (Muheez said yes on 26 Dec). Changes nothing: its helper is
 -- temporary and everything is rolled back. Totals only: no names, emails, ids or
 -- free text, and a number of people from 1 to 4 is shown as "under 5". Excused days are never counted or mentioned.
 begin transaction isolation level repeatable read;
@@ -31,4 +31,10 @@ select pg_temp.few(count(*)) as with_a_buddy from who w
 select percentile_cont(0.5) within group (order by n) as middle, percentile_cont(0.9) within group (order by n) as nine_in_ten_have_at_most
   from (select w.user_id, count(t.id) as n from who w left join public.tasks t on t.owner_id = w.user_id and t.space_id = w.space_id and t.builtin is null
           and t.effective_from <= current_date and (t.effective_to is null or t.effective_to >= current_date) group by 1) x;
+\echo '8. What the coach has spent, in dollars, and what is left, to the nearest ten cents. One still running, or whose cost isn''t known, counts as the most it could be:'
+select s.budget_period as pot_lasts, round(s.budget_micros / 1e6, 2) as pot, round(c.used / 1e6, 1) as used, round((s.budget_micros - c.used) / 1e6, 1) as "left",
+       (select count(*) from private.coach_people) as people_on_the_list, s.max_members as places
+  from private.coach_settings s,
+       lateral (select coalesce(sum(coalesce(cost_micros, reserved_micros)), 0) as used from private.coach_calls
+                 where s.budget_period = 'ever' or started_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') c;
 rollback;
