@@ -17,6 +17,7 @@ vi.mock('../../lib/pauseRequests', async (importOriginal) => {
     cancelBookedPause: vi.fn().mockResolvedValue(null),
     decidePauseRequest: vi.fn().mockResolvedValue(null),
     adminCreatePause: vi.fn().mockResolvedValue('r-admin'),
+    adminEndPause: vi.fn().mockResolvedValue({ started: true, counted: 1, kept: 1 }),
   };
 });
 afterEach(() => vi.clearAllMocks());
@@ -238,12 +239,67 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{ user_id: 'u3', first_name: 'Bilal' }]);
+    view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 0, yesterday: 0 });
     await user.selectOptions(await screen.findByLabelText('Member'), 'u3');
     await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    // END-PAUSE (c591): nothing is saved until the check is answered.
+    const sheet = within(await screen.findByRole('dialog', { name: 'Pause Bilal?' }));
+    expect(pauses.adminCreatePause).not.toHaveBeenCalled();
+    expect(sheet.queryByRole('alert')).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Yes, pause Bilal' }));
     await waitFor(() => expect(pauses.adminCreatePause).toHaveBeenCalledWith({
       spaceId: TEST_SPACE.id, memberId: 'u3', start: today, end: pauses.addDays(today, 2), reason: 'Raised on WhatsApp: his phone was stolen.',
     }));
+  });
+
+  it('END-PAUSE-UI-1: the check names a member who ticked today, and "Choose someone else" keeps the dates and reason', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{ user_id: 'u3', first_name: 'Bilal', family_name: 'Sabr' }]);
+    view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'u3'), { today: 7, yesterday: 9 });
+    await user.selectOptions(await screen.findByLabelText('Member'), 'u3');
+    await user.selectOptions(screen.getByLabelText('For'), '5');
+    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
+    await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Pause Bilal?' }));
+    expect(sheet.getByText('Bilal · Sabr')).toBeTruthy();
+    expect(sheet.getByRole('alert').textContent).toBe('Bilal ticked 7 actions today. Are you sure this is the right person?');
+    expect(sheet.getByText(/The app won’t count their five daily prayers on those days either\./)).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Choose someone else' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((screen.getByLabelText('Member') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('For') as HTMLSelectElement).value).toBe('5');
+    expect((screen.getByLabelText(/^Reason/) as HTMLTextAreaElement).value).toBe('Raised on WhatsApp: his phone was stolen.');
+    expect(pauses.adminCreatePause).not.toHaveBeenCalled();
+  });
+
+  it('END-PAUSE-UI-2: ending a running pause: two ways, what each does, and a reason of 10 characters', async () => {
+    const user = userEvent.setup();
+    const running: pauses.AdminPauseRequest = {
+      ...waiting, id: 'r9', status: 'approved', all_actions: true, start_day: pauses.addDays(today, -2), effective_from: pauses.addDays(today, -2),
+      end_day: pauses.addDays(today, 4), decided_at: new Date().toISOString(), ending: { today },
+    };
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [running]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
+    view.queryClient.setQueryData(pauses.endPreviewKey('r9'), {
+      today, fee_now: null,
+      end: { started: true, counted: 0, kept: 2, fee_after: null }, mistake: { started: true, counted: 2, kept: 0, fee_after: null },
+    });
+    await user.click(await screen.findByRole('button', { name: 'End this pause' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'End Aisha’s pause?' }));
+    expect(sheet.getByText(/The days already paused stay paused/)).toBeTruthy();
+    await user.click(sheet.getByRole('radio', { name: 'It was a mistake: count the days too' }));
+    expect(sheet.getByText('2 days will count. 0 stay paused.')).toBeTruthy();
+    const endIt = sheet.getByRole('button', { name: 'End the pause' }) as HTMLButtonElement;
+    await user.type(sheet.getByLabelText(/^Reason/), 'Too short');
+    expect(endIt.disabled).toBe(true);
+    await user.type(sheet.getByLabelText(/^Reason/), ' and now long enough');
+    await user.click(endIt);
+    await waitFor(() => expect(pauses.adminEndPause).toHaveBeenCalledWith('r9', true, 'Too short and now long enough'));
+    expect(await screen.findByText('Ended. 1 day counts again, and they’ve been told.')).toBeTruthy();
   });
 
   it('PAUSE-PRAYERS-UI-2: the admin\'s card says whether the five prayers are paused too', async () => {

@@ -43,11 +43,11 @@ export type AdminPauseRequest = {
   member: { id: string; first_name: string | null; time_zone: string | null; gender?: 'brother' | 'sister' | null };
   family: string | null;
   actions: string[];
-  /**
-   * END-PAUSE: for an approved pause that hasn't ended, the member's today and their fee date now and after ending it (null
-   * with no fee), so the sheet says what will happen before anything changes.
-   */
-  ending?: { today: string; fee_now: string | null; fee_after: string | null } | null;
+  /** END-PAUSE: the member's today while the pause can still be ended or cancelled; null once it can't. */
+  ending?: { today: string } | null;
+  /** END-PAUSE: the day an admin ended it, and how many past days counted again ("it was a mistake"). */
+  ended_early_on?: string | null;
+  end_counted?: number | null;
   /** PAUSE-PRAYERS: every one of the member's actions in its dates (or all of them), so the prayers are paused too. */
   prayers_too?: boolean;
   /** PAUSE-OVERDUE: what she owes now, by kind only, while the request waits. */
@@ -175,8 +175,35 @@ export const adminCreatePause = (args: { spaceId: string; memberId: string; star
     p_task_ids: [], p_reason: args.reason.trim(),
   });
 
-/** END-PAUSE: an admin ends a pause (or cancels one that hasn't started). Waits for its database update (number to come). */
-export const adminEndPause = (request: string) => rpc<void>('admin_end_pause', { p_request: request });
+/** END-PAUSE: what one way of ending would do, from the server's dry run. */
+export type EndWay = { started: boolean; counted: number; kept: number; fee_after: string | null };
+/** END-PAUSE: the member's today, their fee date now, and each way: null where that way can't be used. */
+export type EndPreview = { today: string; fee_now: string | null; end: EndWay | null; mistake: EndWay | null };
+export const endPreviewKey = (request: string) => ['pause-requests', 'end-preview', request] as const;
+export function useEndPreview(request: string | null) {
+  return useQuery({
+    queryKey: endPreviewKey(request ?? ''),
+    enabled: Boolean(request),
+    staleTime: 0,
+    queryFn: () => rpc<EndPreview>('admin_end_pause_preview', { p_request: request }),
+  });
+}
+
+/** END-PAUSE (20270222899000): an admin ends a pause (or cancels one that hasn't started), with a reason. */
+export const adminEndPause = (request: string, mistake: boolean, reason: string) =>
+  rpc<{ started: boolean; counted: number; kept: number }>('admin_end_pause', { p_request: request, p_mistake: mistake, p_reason: reason.trim() });
+
+/** END-PAUSE: before an admin's pause is saved, how many actions the member ticked today and yesterday (counts only). */
+export type MemberTicks = { today: number; yesterday: number };
+export const memberTicksKey = (spaceId: string, member: string) => ['pause-requests', 'member-ticks', spaceId, member] as const;
+export function useMemberTicks(spaceId: string, member: string | null) {
+  return useQuery({
+    queryKey: memberTicksKey(spaceId, member ?? ''),
+    enabled: Boolean(member),
+    staleTime: 0,
+    queryFn: () => rpc<MemberTicks>('admin_member_ticks', { p_space: spaceId, p_member: member }),
+  });
+}
 
 /** "Tue 3 Mar", or "Tue 3 Mar to Thu 5 Mar". */
 export function pauseDates(start: string, end: string): string {
@@ -272,6 +299,8 @@ const FAILURES: Record<string, string> = {
   not_a_member: 'They aren’t a member of this group.',
   not_allowed: 'Only the group’s admins can do that.',
   not_found: 'That request is no longer there.',
+  not_running: 'That pause has already ended, so there’s nothing left to end.',
+  not_for_some_actions: 'A pause of some actions can only be ended from today.',
   too_large: 'That photo is over 10 MB.',
   invalid_file: 'That file can’t be used. Send a photo or a PDF.',
 };

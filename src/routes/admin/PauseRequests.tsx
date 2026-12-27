@@ -9,7 +9,7 @@ import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
+  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
 import {
@@ -185,6 +185,8 @@ function PauseAMember() {
   const [confirming, setConfirming] = useState(sample);
   const end = addDays(start || today, days - 1);
   const chosen = members.data?.find((m) => m.user_id === member);
+  // END-PAUSE (c591): what they ticked today and yesterday, the best sign of a wrong name. Asked when the sheet opens.
+  const ticks = useMemberTicks(space.id, confirming ? member || null : null);
 
   async function create() {
     setBusy(true);
@@ -232,10 +234,12 @@ function PauseAMember() {
       </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
       {error && !confirming && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-      {confirming && (
-        <ConfirmPauseSheet name={chosen?.first_name ?? null} family={chosen?.family_name ?? null} gender={chosen?.gender} start={start} end={end}
-          feeDate={chosen?.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
-          busy={busy} error={error} onPause={() => void create()} onClose={() => { if (!busy) setConfirming(false); }} />
+      {confirming && chosen && (
+        <ConfirmPauseSheet name={chosen.first_name} label={memberOption(chosen, members.data ?? [])} gender={chosen.gender} start={start} end={end}
+          feeDate={chosen.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
+          ticks={ticks.data ?? null} busy={busy} error={error} onPause={() => void create()}
+          // "Choose someone else": back to the list with the dates and reason kept, and no member chosen.
+          onChooseAgain={() => { if (!busy) { setConfirming(false); setMember(''); setError(null); } }} />
       )}
     </section>
   );
@@ -259,23 +263,31 @@ function DecidedPause({ r }: { r: AdminPauseRequest }) {
   const queryClient = useQueryClient();
   const space = useSpace();
   const [open, setOpen] = useState(() => previewParam('end') === r.id);
+  const [mistake, setMistake] = useState(() => previewParam('mistake') !== null);
+  const [reason, setReason] = useState(() => (previewParam('end') === r.id ? 'Paused by mistake: it was meant for another member.' : ''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const line = [r.all_actions ? 'All actions' : r.actions.join(', '), r.by_admin ? 'set up by an admin' : '', r.note ? `“${r.note}”` : '']
+  const line = [r.all_actions ? 'All actions' : r.actions.join(', '), r.by_admin ? 'set up by an admin' : '',
+    r.ended_early_on ? `ended early${r.end_counted ? `, ${r.end_counted === 1 ? '1 day' : `${r.end_counted} days`} counted again` : ''}` : '',
+    r.note ? `“${r.note}”` : '']
     .filter(Boolean).join(' · ');
   const start = r.effective_from ?? r.start_day;
-  // END-PAUSE: an approved pause that hasn't ended, by the member's own today (the server says it).
-  const ending = r.status === 'approved' && r.ending && r.end_day > r.ending.today ? r.ending : null;
+  // END-PAUSE: one that can still be ended or cancelled, by the member's own today (the server says it).
+  const ending = r.status === 'approved' && r.ending ? r.ending : null;
   const started = Boolean(ending && start <= ending.today);
+  const preview = useEndPreview(open && ending ? r.id : null);
   async function end() {
     setBusy(true);
     setError(null);
     try {
-      await adminEndPause(r.id);
+      const byMistake = mistake || !preview.data?.end;
+      const result = await adminEndPause(r.id, Boolean(byMistake && preview.data?.mistake && r.all_actions), reason);
       await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
       setOpen(false);
-      setDone(started ? 'Ended. Their actions count again from tomorrow, and they’ve been told.' : 'Cancelled, and they’ve been told.');
+      setDone(!result.started ? 'Cancelled, and they’ve been told.'
+        : result.counted > 0 ? `Ended. ${result.counted === 1 ? '1 day counts' : `${result.counted} days count`} again, and they’ve been told.`
+          : 'Ended. Their actions count again from tomorrow, and they’ve been told.');
     } catch (err) {
       setError(pauseMessage(err));
     } finally {
@@ -293,7 +305,8 @@ function DecidedPause({ r }: { r: AdminPauseRequest }) {
         )} />
       {open && ending && (
         <EndPauseSheet name={r.member.first_name} family={r.family} gender={r.member.gender} start={start} end={r.end_day} allActions={r.all_actions}
-          ending={ending} busy={busy} error={error} onEnd={() => void end()} onClose={() => { if (!busy) setOpen(false); }} />
+          preview={preview.data ?? null} mistake={mistake} reason={reason} busy={busy} error={error ?? (preview.isError && !preview.data ? pauseMessage(preview.error) : null)}
+          onMistake={setMistake} onReason={setReason} onEnd={() => void end()} onClose={() => { if (!busy) setOpen(false); }} />
       )}
     </>
   );

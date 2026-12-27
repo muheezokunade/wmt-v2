@@ -1,18 +1,21 @@
--- END-PAUSE (Reviewer, #830 26 Dec 23:21): an admin ends a pause that has started, or cancels one that hasn't. Made-up
--- people, rolled back. Aisha (e1) is in Lagos with three daily actions from 10 March, a paid membership due 9 April and
--- leave booked on 16 and 17 March. Hafsa (e2) is in her family. Bilal (e3) is a member. Omar (e4) is an admin.
+-- END-PAUSE (Reviewer, #830 27 Dec 06:31, c591): an admin ends a pause that has started ("End it from today", or "It was
+-- a mistake: count the days too"), or cancels one that hasn't. Made-up people, rolled back. Aisha (e1) is in Lagos with
+-- three daily actions from 10 March, a paid membership due 9 April and leave booked on 16 and 17 March. Hafsa (e2) is in
+-- her family. Bilal (e3) is a member. Omar (e4) is an admin. Yusuf (e5) is an admin of another Space.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(30);
+select plan(44);
 
 insert into auth.users (id, email)
-select ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid, 'ep-' || n || '@example.test' from generate_series(1, 4) n;
+select ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid, 'ep-' || n || '@example.test' from generate_series(1, 5) n;
 update public.profiles set first_name = x.name, gender = x.g
-  from (values ('e1', 'Aisha', 'sister'), ('e2', 'Hafsa', 'sister'), ('e3', 'Bilal', 'brother'), ('e4', 'Omar', 'brother')) x (k, name, g)
+  from (values ('e1', 'Aisha', 'sister'), ('e2', 'Hafsa', 'sister'), ('e3', 'Bilal', 'brother'), ('e4', 'Omar', 'brother'), ('e5', 'Yusuf', 'brother')) x (k, name, g)
  where id = ('e9d00000-0000-4000-8000-0000000000' || x.k)::uuid;
-insert into public.spaces (id, slug, name) values ('e9d00000-0000-4000-8000-0000000000a1', 'end-pause', 'End a pause');
+insert into public.spaces (id, slug, name) values ('e9d00000-0000-4000-8000-0000000000a1', 'end-pause', 'End a pause'),
+  ('e9d00000-0000-4000-8000-0000000000a2', 'end-pause-2', 'Another Space');
+insert into public.memberships (space_id, user_id, role) values ('e9d00000-0000-4000-8000-0000000000a2', 'e9d00000-0000-4000-8000-0000000000e5', 'admin');
 insert into public.space_settings (space_id, miss_reflection_note, miss_buddy_note, blocked_day_is_missed, leave_credits_per_month)
 values ('e9d00000-0000-4000-8000-0000000000a1', true, false, false, 3);
 insert into public.memberships (space_id, user_id, created_at, role)
@@ -51,12 +54,31 @@ create function pg_temp.result(p_day text) returns text language sql as $$
   select status::text from public.day_results where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and day = p_day::date $$;
 create function pg_temp.actions(p_day text) returns int language sql as $$
   select count(*)::int from private.tasks_on('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', p_day::date) $$;
-create function pg_temp.end_as(p_user text, p_request uuid) returns void language plpgsql as $$
+create function pg_temp.end_as(p_user text, p_request uuid, p_mistake boolean default false,
+                               p_reason text default 'Raised on WhatsApp: back sooner.') returns jsonb language plpgsql as $$
+declare v jsonb;
 begin
   perform pg_temp.act_as(p_user);
-  perform public.admin_end_pause(p_request);
+  v := public.admin_end_pause(p_request, p_mistake, p_reason);
   reset role;
+  return v;
 end $$;
+create function pg_temp.preview(p_request uuid) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.act_as('e4');
+  v := public.admin_end_pause_preview(p_request);
+  reset role;
+  return v;
+end $$;
+create function pg_temp.tick(p_day text, variadic p_n int[]) returns void language sql as $$
+  insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  select 'e9d00000-0000-4000-8000-0000000000a1', ('e9d00000-0000-4000-8000-0000000000c' || n)::uuid,
+         'e9d00000-0000-4000-8000-0000000000e1', p_day::date, true, now(), gen_random_uuid() from unnest(p_n) n
+$$;
+create function pg_temp.live(p_user text) returns text language sql as $$
+  select string_agg(start_day || '>' || end_day, ',' order by start_day) from public.pauses
+   where user_id = ('e9d00000-0000-4000-8000-0000000000' || p_user)::uuid and cancelled_at is null $$;
 create function pg_temp.pause_as(p_member text, p_start text, p_end text) returns void language plpgsql as $$
 begin
   perform pg_temp.act_as('e4');
@@ -66,6 +88,7 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
+-- Leave booked first, then an admin pauses Aisha from the 12th to the 18th: the fee moves 7 days, the leave is given back.
 -- Leave booked first, then an admin pauses Aisha from the 12th to the 18th: the fee moves 7 days, the leave is given back.
 select pg_temp.at('2027-03-11 09:00+00');
 insert into public.leave_days (space_id, user_id, day) values
@@ -81,60 +104,62 @@ select pg_temp.close('2027-03-12');
 select pg_temp.close('2027-03-13');
 select is(pg_temp.result('2027-03-13'), 'paused', 'EP-3: the 12th and 13th closed as paused');
 
--- What the admin is shown first: the member's today (already the 14th in Lagos), and the fee date now and after.
+-- What the admin is shown first: the member's today (already the 14th in Lagos), and what each way would do.
 select pg_temp.at('2027-03-13 23:30+00');
 select pg_temp.act_as('e4');
 select is((select x -> 'ending' from jsonb_array_elements(public.pause_requests_for_admin('e9d00000-0000-4000-8000-0000000000a1')) x
-            where x ->> 'id' = pg_temp.req('e1')::text),
-  '{"today": "2027-03-14", "fee_now": "2027-04-16", "fee_after": "2027-04-12"}'::jsonb,
-  'EP-4: the sheet is told the member''s today and the fee date before and after');
+            where x ->> 'id' = pg_temp.req('e1')::text), '{"today": "2027-03-14"}'::jsonb, 'EP-4: the list says it can be ended, by the member''s today');
 select is((select x -> 'member' ->> 'gender' from jsonb_array_elements(public.pause_requests_for_admin('e9d00000-0000-4000-8000-0000000000a1')) x
             where x ->> 'id' = pg_temp.req('e1')::text), 'sister', 'EP-5: and how to say her');
 reset role;
+select is(pg_temp.preview(pg_temp.req('e1')),
+  '{"end": {"kept": 2, "counted": 0, "started": true, "fee_after": "2027-04-12"}, "today": "2027-03-14", "fee_now": "2027-04-16",
+    "mistake": {"kept": 2, "counted": 0, "started": true, "fee_after": "2027-04-12"}}'::jsonb,
+  'EP-6: the sheet is told each way first: she ticked nothing, so as a mistake both past days would stay paused');
+select is(pg_temp.fee() || ' ' || pg_temp.live('e1') || ' ' || pg_temp.result('2027-03-12'), '2027-04-16 2027-03-12>2027-03-18 paused',
+  'EP-7: and showing it changed nothing');
 
--- Only an admin ends one.
-select throws_ok($$ select pg_temp.end_as('e3', pg_temp.req('e1')) $$, '42501', null, 'EP-6: a member can''t end someone''s pause');
+-- Only an admin of this Space ends one, with a reason.
+select throws_ok($$ select pg_temp.end_as('e3', pg_temp.req('e1')) $$, '42501', null, 'EP-8: a member can''t end someone''s pause');
+select throws_ok($$ select pg_temp.end_as('e5', pg_temp.req('e1')) $$, '42501', null, 'EP-9: nor can an admin of another Space');
+select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e1'), false, 'Too short') $$, '22023', 'reason_too_short',
+  'EP-10: a reason of 10 characters or more');
 
 -- Omar ends it at 00:30 on the 14th, Lagos time: the 14th stays paused, the 15th counts.
-select pg_temp.end_as('e4', pg_temp.req('e1'));
-select is((select end_day || '|' || ended_early_on || '|' || ended_from from public.pause_requests where id = pg_temp.req('e1')),
-  '2027-03-14|2027-03-14|2027-03-18', 'EP-7: it ends with the member''s today, not the server''s (13th in UTC)');
-select is((select end_day::text from public.pauses where user_id = 'e9d00000-0000-4000-8000-0000000000e1'), '2027-03-14', 'EP-8: the pause itself too');
-select is(pg_temp.fee(), '2027-04-12', 'EP-9: the fee date moves back by the 4 days she won''t use');
+select is(pg_temp.end_as('e4', pg_temp.req('e1')), '{"kept": 2, "counted": 0, "started": true}'::jsonb, 'EP-11: "End it from today"');
+select is((select end_day || '|' || ended_early_on || '|' || ended_from || '|' || end_reason from public.pause_requests where id = pg_temp.req('e1')),
+  '2027-03-14|2027-03-14|2027-03-18|Raised on WhatsApp: back sooner.', 'EP-12: it ends with the member''s today, not the server''s (13th in UTC)');
+select is(pg_temp.live('e1'), '2027-03-12>2027-03-14', 'EP-13: the days it ran, and today, stay one pause');
+select is(pg_temp.fee(), '2027-04-12', 'EP-14: the fee date moves back by the 4 days she won''t use, through the app''s own trigger');
 select is((select count(*)::int from public.leave_days where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and status = 'booked'), 2,
-  'EP-10: the leave days after the new end are booked again');
+  'EP-15: the leave days after the new end are booked again');
 select is((select title || ' / ' || body from public.notifications where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and dedupe_key like 'pause-ended:%'),
-  'Your pause has ended / An admin ended it. Your actions count again from tomorrow, Mon 15 Mar. Days already paused stay paused.',
-  'EP-11: she''s told, in those words');
+  'Your pause has ended / An admin ended it. Today stays paused. Your actions count again from tomorrow, Mon 15 Mar.',
+  'EP-16: she''s told, in those words');
 select is((select count(*)::int from public.notifications where dedupe_key like 'pause-ended:%' and user_id <> 'e9d00000-0000-4000-8000-0000000000e1'), 0,
-  'EP-12: nobody else is');
-select is((select details ->> 'end_was' || '>' || (details ->> 'end') from public.audit_log where action = 'pause.ended_by_admin'), '2027-03-18>2027-03-14',
-  'EP-13: audit-logged');
-select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e1')) $$, 'P0001', 'not_running', 'EP-14: a second end changes nothing');
-select is(pg_temp.fee(), '2027-04-12', 'EP-15: and the fee moved once');
-
--- The days: closed paused days stay paused; the 14th is paused; the 15th counts.
-select is(pg_temp.result('2027-03-12') || ',' || pg_temp.result('2027-03-13'), 'paused,paused', 'EP-16: the days already closed stay paused');
+  'EP-17: nobody else is');
+select is((select details ->> 'end_was' || '>' || (details ->> 'end') || ' ' || (details ->> 'reason') from public.audit_log where action = 'pause.ended_by_admin'),
+  '2027-03-18>2027-03-14 Raised on WhatsApp: back sooner.', 'EP-18: logged, with the reason');
+select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e1')) $$, 'P0001', 'not_running', 'EP-19: a second tap changes nothing');
+select is(pg_temp.fee(), '2027-04-12', 'EP-20: and the fee moved once');
+select is(pg_temp.result('2027-03-12') || ',' || pg_temp.result('2027-03-13'), 'paused,paused', 'EP-21: the days already closed stay paused');
 select pg_temp.at('2027-03-14 22:30+00');
 select pg_temp.close('2027-03-14');
-select is(pg_temp.result('2027-03-14'), 'paused', 'EP-17: today stayed paused');
-select is(pg_temp.actions('2027-03-15'), 3, 'EP-18: tomorrow her actions are back');
+select is(pg_temp.result('2027-03-14'), 'paused', 'EP-22: today stayed paused');
 select pg_temp.at('2027-03-15 22:30+00');
 select pg_temp.close('2027-03-15');
-select is(pg_temp.result('2027-03-15'), 'missed', 'EP-19: and tomorrow counts');
+select is(pg_temp.actions('2027-03-15') || ' ' || pg_temp.result('2027-03-15'), '3 missed', 'EP-23: and tomorrow counts');
 
 -- A pause that hasn't started: cancelled, as if it never was.
 select pg_temp.at('2027-03-15 09:00+00');
 select pg_temp.pause_as('e2', '2027-03-20', '2027-03-22');
 select pg_temp.end_as('e4', pg_temp.req('e2'));
-select is((select status from public.pause_requests where id = pg_temp.req('e2')), 'cancelled', 'EP-20: one that hasn''t started is cancelled');
-select ok((select cancelled_at is not null from public.pauses where user_id = 'e9d00000-0000-4000-8000-0000000000e2'), 'EP-21: and its pause with it');
+select is((select status from public.pause_requests where id = pg_temp.req('e2')), 'cancelled', 'EP-24: a booked one is cancelled');
+select ok((select bool_and(cancelled_at is not null) from public.pauses where user_id = 'e9d00000-0000-4000-8000-0000000000e2'), 'EP-25: and its pause with it');
 select is((select title from public.notifications where user_id = 'e9d00000-0000-4000-8000-0000000000e2' and dedupe_key like 'pause-ended:%'),
-  'Your pause is cancelled', 'EP-22: she''s told');
-select is((select action from public.audit_log where target_id = pg_temp.req('e2') and action in ('pause.cancelled_by_admin', 'pause.ended_by_admin')),
-  'pause.cancelled_by_admin', 'EP-23: audit-logged as cancelled');
+  'Your pause is cancelled', 'EP-26: she''s told');
 
--- A partial pause (some actions) ends the same way.
+-- A partial pause (some actions) ends from today; there's nothing to count again.
 select pg_temp.at('2027-03-18 09:00+00');
 select pg_temp.act_as('e1');
 select public.request_pause('e9d00000-0000-4000-8000-0000000000a1', '2027-03-20', '2027-03-25', false,
@@ -144,24 +169,58 @@ select pg_temp.act_as('e4');
 select public.decide_pause_request(pg_temp.req('e1'), true, null);
 reset role;
 select pg_temp.at('2027-03-21 09:00+00');
-select is(pg_temp.actions('2027-03-22'), 2, 'EP-24: while the partial pause runs, Action 2 is set aside');
+select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e1'), true) $$, 'P0001', 'not_for_some_actions',
+  'EP-27: "a mistake" is for a pause of all actions only');
 select pg_temp.end_as('e4', pg_temp.req('e1'));
-select is((select end_day::text from public.pause_requests where id = pg_temp.req('e1')), '2027-03-21', 'EP-25: a partial pause ends with today');
-select is(pg_temp.actions('2027-03-21') || ',' || pg_temp.actions('2027-03-22'), '2,3', 'EP-26: today still set aside, tomorrow back');
-select is(pg_temp.fee(), '2027-04-12', 'EP-27: and it never moves the fee');
+select is((select end_day::text from public.pause_requests where id = pg_temp.req('e1')), '2027-03-21', 'EP-28: a partial pause ends with today');
+select is(pg_temp.actions('2027-03-21') || ',' || pg_temp.actions('2027-03-22') || ' ' || pg_temp.fee(), '2,3 2027-04-12',
+  'EP-29: today still set aside, tomorrow back, and the fee never moves');
 
--- One that ends today anyway has nothing to end, and the list offers nothing.
+-- It was a mistake: Aisha is paused 27 to 31 March, but carries on. Perfect on the 27th, 2 of 3 on the 28th, perfect on
+-- the 29th. On the 30th Omar says it was a mistake.
+select pg_temp.at('2027-03-26 09:00+00');
+select pg_temp.pause_as('e1', '2027-03-27', '2027-03-31');
+select is(pg_temp.fee(), '2027-04-17', 'EP-30: the pause moved the fee 5 days');
+select pg_temp.at('2027-03-27 12:00+00'); select pg_temp.tick('2027-03-27', 1, 2, 3);
+select pg_temp.at('2027-03-28 12:00+00'); select pg_temp.tick('2027-03-28', 1, 2);
+select pg_temp.at('2027-03-29 12:00+00'); select pg_temp.tick('2027-03-29', 1, 2, 3);
+select pg_temp.at('2027-03-29 22:30+00');
+select pg_temp.close(d::text) from generate_series(date '2027-03-27', date '2027-03-29', interval '1 day') d;
+select pg_temp.at('2027-03-30 09:00+00');
+select pg_temp.act_as('e4');
+select is(public.admin_member_ticks('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1'), '{"today": 0, "yesterday": 3}'::jsonb,
+  'EP-31: the check before a pause counts her ticks today and yesterday, counts only');
+reset role;
+select is(pg_temp.preview(pg_temp.req('e1')) -> 'mistake', '{"kept": 1, "counted": 2, "started": true, "fee_after": "2027-04-14"}'::jsonb,
+  'EP-32: "2 days will count. 1 stays paused."');
+select is(pg_temp.end_as('e4', pg_temp.req('e1'), true, 'Meant for another member.'), '{"kept": 1, "counted": 2, "started": true}'::jsonb,
+  'EP-33: "It was a mistake: count the days too"');
+select is(pg_temp.result('2027-03-27') || ',' || pg_temp.result('2027-03-28') || ',' || pg_temp.result('2027-03-29'), 'perfect,paused,perfect',
+  'EP-34: each past day closed again from her ticks; the one that would be missed stays paused');
+select is(pg_temp.live('e1'), '2027-03-12>2027-03-14,2027-03-28>2027-03-28,2027-03-30>2027-03-30', 'EP-35: and so do the 28th and today, as pauses');
+select is(pg_temp.fee(), '2027-04-14', 'EP-36: the fee date: moved for the 2 days still paused, no more');
+select is((select count(*)::int from public.miss_items where member_id = 'e9d00000-0000-4000-8000-0000000000e1' and day between '2027-03-27' and '2027-03-30'), 0,
+  'EP-37: she owes nothing because of an admin''s mistake');
+select is((select body from public.notifications where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and dedupe_key = 'pause-ended:' || pg_temp.req('e1')),
+  'An admin ended it: it was a mistake. 2 past days now count, from what you ticked. 1 stays paused. Your actions count again from tomorrow, Wed 31 Mar.',
+  'EP-38: she''s told');
+select is((select end_counted from public.pause_requests where id = pg_temp.req('e1')), 2, 'EP-39: and the request remembers it');
+
+-- The first day: ended the day it starts, only that day stays paused.
 select pg_temp.at('2027-03-25 09:00+00');
+select pg_temp.pause_as('e3', '2027-03-25', '2027-03-28');
+select pg_temp.end_as('e4', pg_temp.req('e3'));
+select is(pg_temp.live('e3'), '2027-03-25>2027-03-25', 'EP-40: ended on its first day, only that day stays paused');
+-- The last day: "End it from today" has nothing to end, but a mistake can still be put right.
 select pg_temp.pause_as('e2', '2027-03-25', '2027-03-26');
 select pg_temp.at('2027-03-26 09:00+00');
-select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e2')) $$, 'P0001', 'not_running', 'EP-28: a pause that ends today can''t be ended');
-select pg_temp.act_as('e4');
-select is((select jsonb_typeof(x -> 'ending') from jsonb_array_elements(public.pause_requests_for_admin('e9d00000-0000-4000-8000-0000000000a1')) x
-            where x ->> 'id' = pg_temp.req('e2')::text), 'null', 'EP-29: and the list offers nothing to end');
-reset role;
+select throws_ok($$ select pg_temp.end_as('e4', pg_temp.req('e2')) $$, 'P0001', 'not_running', 'EP-41: on its last day there''s nothing to end from today');
+select is(pg_temp.preview(pg_temp.req('e2')) ->> 'end', null, 'EP-42: so the sheet offers only "a mistake"');
+select is(pg_temp.end_as('e4', pg_temp.req('e2'), true, 'Meant for another member.') ->> 'counted', '1', 'EP-43: which counts the 25th');
 
--- Only authenticated admins can call it at all.
-select ok(not has_function_privilege('anon', 'public.admin_end_pause(uuid)', 'execute'), 'EP-30: not for anyone signed out');
+select ok(not has_function_privilege('anon', 'public.admin_end_pause(uuid, boolean, text)', 'execute')
+          and not has_function_privilege('anon', 'public.admin_end_pause_preview(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.admin_member_ticks(uuid, uuid)', 'execute'), 'EP-44: not for anyone signed out');
 
 select * from finish();
 rollback;

@@ -3,7 +3,7 @@ import { adminMembersKey, type AdminMember } from '../../lib/adminMembers';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
 import { adminActionRequestsKey, waitingActionRequestsKey, type AdminActionRequest } from '../../lib/actionRequests';
 import {
-  addDays, adminPauseRequestsKey, bookedPausesKey, myPauseRequestsKey, waitingPauseRequestsKey, type AdminPauseRequest, type BookedPause, type MyPauseRequest,
+  addDays, adminPauseRequestsKey, bookedPausesKey, endPreviewKey, memberTicksKey, myPauseRequestsKey, waitingPauseRequestsKey, type EndPreview, type AdminPauseRequest, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 
 /** END-PAUSE: the member chosen in "Pause a member" (?confirm), made up. */
@@ -81,7 +81,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), decided_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), by_admin: true,
       member: { id: 'u6', first_name: 'Zainab', time_zone: 'Africa/Lagos', gender: 'sister' }, family: 'Sabr', actions: [],
       history: { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 },
-      ending: { today, fee_now: addDays(today, 49), fee_after: addDays(today, 45) },
+      ending: { today },
     },
     {
       id: 'p5', status: 'approved', start_day: addDays(today, 3), end_day: addDays(today, 7), effective_from: addDays(today, 3), all_actions: true,
@@ -89,10 +89,19 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       created_at: new Date(Date.now() - 86_400_000).toISOString(), decided_at: new Date(Date.now() - 86_400_000).toISOString(), by_admin: false,
       member: { id: 'u7', first_name: 'Ibrahim', time_zone: 'Africa/Lagos', gender: 'brother' }, family: 'Al-Noor', actions: [],
       history: { pauses: [], partial_pauses: 0, leave_days: 1, pardons: 0, missed_days: 0 },
-      ending: { today, fee_now: addDays(today, 30), fee_after: addDays(today, 25) },
+      ending: { today },
     },
   ];
   qc.setQueryData(adminPauseRequestsKey(spaceId), admin);
+  // END-PAUSE: the dry runs the sheets show. p4 started two days ago: as a mistake, 1 day would count and 1 stay paused.
+  qc.setQueryData(endPreviewKey('p4'), {
+    today, fee_now: addDays(today, 49),
+    end: { started: true, counted: 0, kept: 2, fee_after: addDays(today, 45) },
+    mistake: { started: true, counted: 1, kept: 1, fee_after: addDays(today, 44) },
+  } satisfies EndPreview);
+  qc.setQueryData(endPreviewKey('p5'), {
+    today, fee_now: addDays(today, 30), end: { started: false, counted: 0, kept: 0, fee_after: addDays(today, 25) }, mistake: null,
+  } satisfies EndPreview);
   qc.setQueryData(waitingPauseRequestsKey(spaceId), admin.filter((r) => r.status === 'waiting').length);
   // CHANGE-REQUEST: a change and a delete waiting, and a change approved last week, in the same Requests list.
   const read = { title: "Read 2 pages of Qur'an", schedule: 'daily' as const, days: null, anchor: 'after_fajr' as const, at_time: null, must: true, amount: 1, target: null };
@@ -122,6 +131,10 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   qc.setQueryData(adminActionRequestsKey(spaceId), changes);
   qc.setQueryData(waitingActionRequestsKey(spaceId), changes.filter((r) => r.status === 'waiting').length);
   // END-PAUSE: ?confirm has a member to pause, with their family.
-  if (params.has('confirm')) qc.setQueryData(adminMembersKey(spaceId), [SAMPLE_MEMBER]);
+  if (params.has('confirm')) {
+    qc.setQueryData(adminMembersKey(spaceId), [SAMPLE_MEMBER]);
+    // ?ticked: they ticked 7 actions today, the sign of a wrong name.
+    qc.setQueryData(memberTicksKey(spaceId, SAMPLE_MEMBER.user_id), { today: params.has('ticked') ? 7 : 0, yesterday: params.has('ticked') ? 9 : 0 });
+  }
   else if (!qc.getQueryData(adminMembersKey(spaceId))) qc.setQueryData(adminMembersKey(spaceId), []);
 }

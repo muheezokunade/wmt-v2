@@ -1,3 +1,8 @@
+> **Superseded in part by the Reviewer's c591 (#830, 27 Dec 06:31), built in `20270222899000`:** a reason is required,
+> there are two ways to end a running pause ("End it from today", "It was a mistake: count the days too"), the sheet shows
+> a dry run from `admin_end_pause_preview`, and everything goes through the app's own steps (the pause is cancelled and the
+> days that stay paused are put back as pauses). See the migration's header. The rest below is the first plan.
+
 # End this pause: one-page plan (Claude 4, 27 Dec)
 
 For the Reviewer (#830, 26 Dec 23:21). Pictures are on `c4-pictures` in `end-pause/`, beside the Requests page as it is now. No database change until the plan is read and a number given.

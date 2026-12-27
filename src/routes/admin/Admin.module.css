@@ -279,3 +279,11 @@
 /* END-PAUSE: the action under a pause that can still be ended. Soft grey, no line, 18px corners. */
 .endPauseRow { display: grid; gap: 6px; margin-top: 8px; justify-items: start; }
 .endPauseRow .endPause, :global(html[data-look]) .endPauseRow .endPause { min-height: 44px; border-radius: 18px; border: none; box-shadow: none; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+
+/* END-PAUSE (c591): the check before a pause is saved, and the two ways to end one. Shades, not outlines; 18px corners. */
+.sheetPerson { display: flex; align-items: center; gap: 12px; }
+.sheetPerson .sheetWho { margin: 0; }
+.sheetWarn { margin: 12px 0 0; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--ink); font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
+.endChoices { display: grid; gap: 8px; margin: 12px 0 0; }
+.endChoice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-size: 0.9375rem; line-height: 1.375rem; cursor: pointer; }
+.endChoice input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }

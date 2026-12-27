@@ -27,7 +27,7 @@ set local role authenticated;
 select public.admin_create_pause('$sp', '$A', '2027-03-12', '2027-03-18', true, '{}', 'Raised on WhatsApp: a family emergency.') is null;
 SQL
   req=$(run -c "select id from public.pause_requests where user_id = '$A'")
-  as() { echo "begin; select set_config('wmt.test_now', '2027-03-14 21:30+00', true) is null; select set_config('request.jwt.claims', '{\"sub\":\"$1\",\"role\":\"authenticated\"}', true) is null; set local role authenticated; select public.admin_end_pause('$req') is null; commit;"; }
+  as() { echo "begin; select set_config('wmt.test_now', '2027-03-14 21:30+00', true) is null; select set_config('request.jwt.claims', '{\"sub\":\"$1\",\"role\":\"authenticated\"}', true) is null; set local role authenticated; select public.admin_end_pause('$req', false, 'Raised on WhatsApp: back sooner.') is null; commit;"; }
   o1=$(mktemp); o2=$(mktemp)
   if [ $((i % 2)) -eq 1 ]; then
     # 1. Two admins at once.
