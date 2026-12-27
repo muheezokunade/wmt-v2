@@ -54,6 +54,8 @@ const MISSED: Record<string, { undone: string[]; pct: number }> = {
   must: { undone: ['t4', 't5'], pct: 80 },
   overdue: { undone: [], pct: 100 },
   under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
+  // PRAYERS-APART: ?apart&locked=prayer, every own action done and Isha left.
+  prayer: { undone: ['salah-isha'], pct: 100 },
 };
 function closedAsMissed(data: MyDay): MyDay {
   const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
@@ -198,10 +200,7 @@ function withPrayersApart(d: MyDay): MyDay {
     compulsory: !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
   // As the server sends it, for yesterday's app: an unticked compulsory prayer is a MUST (today's app ignores it).
   const tasks = d.tasks.map((t) => (t.builtin && block.compulsory && !t.done ? { ...t, must: true } : t));
-  const result = params.get('locked') === 'prayer'
-    ? { status: 'missed' as const, pct: block.own_total ? Math.floor((block.own_done * 100) / block.own_total) : 0, reason: 'prayer' as const }
-    : d.result;
-  return { ...d, tasks, prayers: block, result };
+  return { ...d, tasks, prayers: block };
 }
 
 export function TodayPreview() {

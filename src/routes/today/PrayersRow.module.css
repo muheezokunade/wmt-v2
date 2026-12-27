@@ -24,3 +24,15 @@
 /* Larger text: two rows of prayers rather than words cut short. */
 @container (max-width: 300px) { .row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .wrap { container-type: inline-size; }
+/* All five ticked: one line, like the done row. */
+.foldedGroup { padding: 0; background: color-mix(in srgb, var(--belt-green) 12%, var(--surface)); }
+.fold {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: none; background: transparent;
+  color: var(--ink); font: inherit; font-size: 0.9375rem; line-height: 1.25rem; text-align: left; cursor: pointer;
+}
+.fold:focus-visible { outline: 2px solid currentColor; border-radius: 18px; }
+.foldMark { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--belt-green); color: #fff; }
+.foldText { flex: 1; min-width: 0; }
+.foldText b { font-weight: 600; }
+.foldShow { flex: none; font-size: 0.875rem; font-weight: 600; }
+.foldTiles { padding: 0 12px 12px; }

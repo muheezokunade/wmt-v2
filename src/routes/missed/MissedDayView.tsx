@@ -12,7 +12,8 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
   const left = leftUndone(page);
   const done = page.tasks.filter((t) => t.state === 'done' && !isApartPrayer(page, t));
   // PRAYERS-APART: on her own page, the prayers as their own short list; an admin never sees them.
-  const prayers = page.prayers ? page.tasks.filter((t) => isApartPrayer(page, t)) : [];
+  // The ones left first, each with "Not ticked" where the time goes (Reviewer, c679).
+  const prayers = page.prayers ? page.tasks.filter((t) => isApartPrayer(page, t)).sort((a, b) => Number(a.state === 'done') - Number(b.state === 'done')) : [];
   const compulsory = isCompulsoryForm(page);
   const aside = page.set_aside ?? [];
   const pardoned = page.status === 'pardoned';
@@ -23,7 +24,7 @@ export function MissedDayView({ page, items }: { page: MissedDayPage; items?: st
         {compulsory
           ? <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={missedDayName(page.day)} />
           : <Hero sky tint="neutral" label={pardoned ? 'NO LONGER MISSED' : 'MISSED'} value={page.pct} unit="%"
-              line={`${page.done} of ${page.total} done${page.prayers ? ' of your own' : ''}`} />}
+              line={page.prayers ? `${page.done} of ${page.total} actions done` : `${page.done} of ${page.total} done`} />}
       </div>
       <div className={s.body}>
         {why && <p className={s.why}>{why}</p>}
@@ -80,6 +81,7 @@ function Line({ task: t, page }: { task: MissedDayTask; page: MissedDayPage }) {
   return (
     <li className={s.row}>
       {t.state === 'done' && t.ticked_at && <span className={s.when}>{clockOn(t.ticked_at, page)}</span>}
+      {t.state !== 'done' && isApartPrayer(page, t) && !page.excused && <span className={s.when}>Not ticked</span>}
       <span className={s.what}>
         <span className={s.title}>{remember ? 'Remember Allaah' : t.title}</span>
         {remember && <span className={s.sub}>{t.title} time</span>}

@@ -503,10 +503,9 @@ export function Component() {
         : 'No actions today yet.';
   } else if (sc.perfect) subline = 'Perfect day · +20 XP';
   else if (sc.met) subline = 'The day counts · +10 XP';
-  else if (apart && total === 0) subline = `of your prayers · ${prayersWord} left`;
-  else if (apart && own0.met && prayersLeft > 0) subline = `of your own · ${prayersWord} left`;
-  else if (mustOnly) subline = `of ${apart ? 'your own' : 'today'} · tick your MUST ${mustWords} for the day to count`;
-  else subline = `of ${apart ? 'your own' : 'today'} · ${sc.need} more for ${data.standard_pct}%`;
+  else if (apart && prayersLeft > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
+  else if (mustOnly) subline = `of ${apart ? 'actions' : 'today'} · tick your MUST ${mustWords} for the day to count`;
+  else subline = `of ${apart ? 'actions' : 'today'} · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
@@ -779,10 +778,10 @@ export function Component() {
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
       : listed === 0 || noFirstDay ? null
         : sc.met ? 'On track'
-          : apart && prayersLeft > 0 && (own0.met || total === 0) ? prayersWord
+          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320.
+          : apart && prayersLeft > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
             : mustOnly ? 'MUST open'
-              : apart && prayersLeft > 0 ? `${sc.need} to go · ${prayersWord}`
-                : `${sc.need} to go`;
+              : `${sc.need + prayersLeft} to go`;
   const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
     : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
       : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
@@ -836,6 +835,7 @@ export function Component() {
             figure={preview ? preview.length : (closedAs?.pct ?? sc.pct)}
             unit={preview ? undefined : '%'}
             subline={subline}
+            narrow={Boolean(apart)}
             closes={listed === 0 || practiceDay ? undefined : lockLabel}
           />
           {themed && prayerNote}
@@ -967,7 +967,7 @@ export function Component() {
               {/* PRAYERS-APART: the five prayers as their own small group, above her own actions. */}
               {apart && prayerTasks.length > 0 && (
                 <PrayersRow
-                  tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, when: taskWhen(t, prayers), done: t.done }))}
+                  tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, spoken: t.title, when: taskWhen(t, prayers), done: t.done }))}
                   remember={remember}
                   inactive={locked || blocked}
                   onTick={(id, isDone) => {
@@ -1054,7 +1054,7 @@ export function Component() {
               {open && tasks.some((t) => t.builtin) && (
                 <div className={s.salah}>
                   <div className={s.salahHead}>
-                    <span className={s.salahLabel}>{!locked && profile.data && !place ? <Link to="/you/settings">Set your city to see prayer times</Link> : apart ? 'The five prayers don’t count towards the 80%. Leave one and the day is missed.' : 'Fajr, Dhuhr, Asr, Maghrib and Isha are built in.'}</span>
+                    <span className={s.salahLabel}>{!locked && profile.data && !place ? <Link to="/you/settings">Set your city to see prayer times</Link> : apart?.compulsory ? 'The five prayers don’t count towards the 80%. Leave one and the day is missed.' : apart ? 'The five prayers don’t count towards the 80%.' : 'Fajr, Dhuhr, Asr, Maghrib and Isha are built in.'}</span>
                     <HelpButton about="the five prayers">
                       They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
                       they count toward your day like any action. To make one MUST, use Settings.
