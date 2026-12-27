@@ -154,3 +154,62 @@ test('a tick, then two more taps on the same spot: it stays ticked', async ({ pa
   await page.waitForTimeout(300);
   await expect(action).toHaveAttribute('aria-checked', 'true');
 });
+
+for (const extra of [0, 3] as const) {
+  test(`quick taps down the list, done group open with ${7 + extra} done: a tap meant for the next task never unticks one already done`, async ({ page }) => {
+    // #830 (Reviewer, 27 Dec): a member had five ticks switched off within two minutes. With the done group open, the row
+    // just ticked landed in the same spot, so the rhythm "tap the row, tap Yes" ticked, then unticked, actions. Now ticking
+    // closes the group (DONE-CLOSES), the row waits 1.5 s, and the untick sheet leads with "Keep it checked".
+    await page.goto('/dev/today?at=12:00');
+    const doneLine = page.getByRole('button', { name: /^\d+ done/ });
+    await expect(doneLine).toBeVisible();
+    for (let i = 0; i < extra; i += 1) {
+      await page.locator('section [role=checkbox][aria-checked=false]').first().click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    await doneLine.click();
+    await expect(doneLine).toHaveAttribute('aria-expanded', 'true');
+    const checkedNow = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('aria-label')!));
+    const before = await checkedNow();
+    expect(before).toHaveLength(7 + extra);
+    const open = page.locator('section [role=checkbox][aria-checked=false]');
+    const first = open.first();
+    const name = (await first.getAttribute('aria-label'))!;
+    const nextName = (await open.nth(1).getAttribute('aria-label'))!;
+    const next = page.getByRole('checkbox', { name: nextName, exact: true });
+    await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = (await first.boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // The first round: the tick closes the group, and the next action doesn't move under the finger.
+    await page.touchscreen.tap(at.x, at.y);
+    const yesButton = page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' });
+    const b = (await yesButton.boundingBox())!;
+    const yes = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const nextTop = (await next.boundingBox())!.y;
+    await page.touchscreen.tap(yes.x, yes.y);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Where the page has room, the group closes and the next action stays where it was on the screen. Near the top of a tall
+    // screen it stays open instead, as before, so that no tap is ever ignored.
+    if ((await doneLine.getAttribute('aria-expanded')) === 'false') {
+      await expect(next).toBeFocused();
+      expect(Math.abs((await next.boundingBox())!.y - nextTop), 'the next action stays where it was').toBeLessThan(2);
+    } else {
+      expect(test.info().project.name, 'at 390 there is always room').not.toBe('390');
+    }
+    // Then the same rhythm, five more times.
+    for (let i = 0; i < 5; i += 1) {
+      await page.waitForTimeout(350);
+      await page.touchscreen.tap(at.x, at.y);
+      await page.waitForTimeout(350);
+      if (await page.getByRole('dialog').isVisible()) await page.touchscreen.tap(yes.x, yes.y);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    // A quick tap may have folded the list or ticked the next action; none may have unticked anything.
+    const listHead = page.getByRole('button', { name: /Today's actions/ });
+    if ((await listHead.getAttribute('aria-expanded')) !== 'true') await listHead.click();
+    if ((await doneLine.getAttribute('aria-expanded')) !== 'true') await doneLine.click();
+    const after = await checkedNow();
+    expect(before.concat(name).filter((x) => !after.includes(x)), 'unticked').toEqual([]);
+  });
+}
