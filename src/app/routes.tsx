@@ -92,6 +92,7 @@ const pages: RouteObject[] = [
           { handle: { title: "What happened · Admin" }, path: '/admin/missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') },
           // UNDO-MISS: a day that wrongly counted as missed.
           { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
+          { handle: { title: "Ticks that arrived late · Admin" }, path: '/admin/missed-days/late', lazy: () => import('../routes/admin/LateTicks') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.

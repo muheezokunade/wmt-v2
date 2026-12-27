@@ -695,6 +695,10 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
       await user.click(await screen.findByRole('button', { name: /^1 done/ }));
       await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
       await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      // c609: the keyboard moves to the next action one frame after the tick; a person can't tap again before that.
+      await waitFor(() => expect(document.activeElement?.textContent ?? '').toContain('Walk 6,000 steps'));
+      // DONE-CLOSES: the tick folded it away; "Show" brings it back.
+      await user.click(screen.getByRole('button', { name: /^2 done/ }));
       expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
       now += 600;
       await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
@@ -710,6 +714,22 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  it('DONE-CLOSES: ticking closes the done group; unticking inside it keeps it open', async () => {
+    const user = userEvent.setup();
+    open(day());
+    const doneLine = await screen.findByRole('button', { name: /^1 done/ });
+    await user.click(doneLine);
+    expect(doneLine.getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByRole('button', { name: /^2 done/ }).getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('button', { name: /^2 done/ }));
+    const ticked = screen.getAllByRole('checkbox').filter((c) => c.getAttribute('aria-checked') === 'true');
+    await user.click(ticked.find((c) => !/Read 2 pages/.test(c.getAttribute('aria-label') ?? ''))!);
+    await user.click(await screen.findByRole('button', { name: 'Yes, uncheck it' }));
+    expect(screen.getByRole('button', { name: /^1 done/ }).getAttribute('aria-expanded')).toBe('true');
   });
 
   it('keeps focus inside the sheet', async () => {
@@ -1038,5 +1058,27 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
     view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], '2027-03-01');
     const link = await screen.findByRole('link', { name: /Your week is ready/ });
     expect(link.textContent).toBe(`Your week is ready${line ?? ''}`);
+  });
+});
+
+describe('SYNC-LATER part B: ticks from an earlier day', () => {
+  it('says what still waits, by day, with Try again; once they reach us, says so, and that the day counts now', async () => {
+    const user = userEvent.setup();
+    const t = (id: string, taskId: string) => ({ id, userId: TEST_USER.id, taskId, day: '2027-03-08', done: true, tickedAt: '2027-03-08T19:00:00.000Z', spaceId: TEST_SPACE.id });
+    window.localStorage.setItem('wmt.pending-ticks.v1', JSON.stringify([t('00000000-0000-4000-8000-000000000001', 'x1'), t('00000000-0000-4000-8000-000000000002', 'x2')]));
+    vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    open(day());
+    const line = await screen.findByText('2 ticks from Monday haven’t reached us yet.');
+    vi.mocked(ticks.flushTicks).mockImplementation(async () => {
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      return { sent: 2, refused: [], offline: false, days: [{ day: '2027-03-08', sent: 2, status: 'met' }] };
+    });
+    try {
+      await user.click(within(line.parentElement!).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('Monday’s 2 ticks reached us. The day counts now.')).toBeTruthy();
+      expect(screen.queryByText(/haven’t reached us yet/)).toBeNull();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
   });
 });

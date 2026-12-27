@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, FAILURES, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
@@ -31,7 +31,7 @@ const api = {
   save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
 };
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.agree.mockResolvedValue(undefined); api.finish.mockResolvedValue(undefined); api.ask.mockResolvedValue({ session_id: 'c1', said: 'I want to read', reply: ASK, turns_left: 7 }); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 function show(state: CoachState, screenOf = <Coach />) {
   api.state.mockResolvedValue(state);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -43,6 +43,7 @@ function show(state: CoachState, screenOf = <Coach />) {
     <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
       <MemoryRouter initialEntries={['/goals/coach']}><Routes><Route path="/goals/coach" element={screenOf} /><Route path="*" element={<p>elsewhere</p>} /></Routes></MemoryRouter>
     </CoachApiContext.Provider></SpaceContext.Provider></AuthContext.Provider></QueryClientProvider>);
+  return client;
 }
 const say = (words: string) => { fireEvent.change(screen.getByRole('textbox'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })); };
 
@@ -207,6 +208,58 @@ it('a plan: saved only on their tap, through the goal editor’s save, with no M
   await waitFor(() => expect(api.finish).toHaveBeenCalledWith('c1', true));
 });
 
+/** Their goals for the plan's month, as the database gives them. */
+const asKept = (draft: GoalDraft, id: string) => ({ ...draft, id, position: 0, dropped_from: null, actions: draft.actions.map((a, i) => ({ ...a, id: `${id}-${i}` })) });
+const soon = () => new Promise((done) => { setTimeout(done, 20); });
+
+it.each([
+  ['next month', '2027-03-01', 'See this goal', '/goals/g1/edit?month=2027-03-01'],
+  ['this month', '2027-02-01', 'See my goals', '/goals'],
+])('saved to %s: the button opens where the goal is', async (_when, month, name, to) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-10T12:00:00+01:00') });
+  const now = talking(PLAN, 5);
+  show({ ...now, session: { ...now.session!, month } });
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  expect((await screen.findByRole('link', { name: /^See / })).textContent).toBe(name);
+  expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(to);
+});
+
+it('while it saves, their new goal is never taken for one they already had', async () => {
+  let ended = (): void => undefined;
+  api.finish.mockReturnValue(new Promise((done) => { ended = () => done(undefined); }));
+  const month = nextMonthStart(new Date());
+  const client = show(talking(PLAN, 5));
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.finish).toHaveBeenCalled());
+  // On a slow phone their goals come back, with the new one in them, before the next screen.
+  const saved = api.save.mock.calls[0]![1];
+  await act(async () => { client.setQueryData(goalsKey(SPACE.id, USER.id, month), [asKept(saved, 'g1')]); await soon(); });
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeTruthy();
+  expect(document.body.textContent).not.toContain('You already have');
+  act(() => ended());
+  expect(await screen.findByRole('heading', { name: /^Saved to / })).toBeTruthy();
+});
+
+it('an action they really had before is still offered as "keep both": the same one line until it’s saved, then gone', async () => {
+  let ended = (): void => undefined;
+  api.finish.mockReturnValue(new Promise((done) => { ended = () => done(undefined); }));
+  const month = nextMonthStart(new Date());
+  const client = show(talking(PLAN, 5));
+  const older = { month, title: 'My mornings', pillar: 'learning', why: null, target_value: 30, target_unit: 'days',
+    actions: [{ title: 'Read 2 pages', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false }] } as GoalDraft;
+  await act(async () => { client.setQueryData(goalsKey(SPACE.id, USER.id, month), [asKept(older, 'g0')]); await soon(); });
+  const lines = () => [...document.querySelectorAll('p')].map((p) => p.textContent).filter((words) => words?.startsWith('You already have'));
+  const one = ['You already have “Read 2 pages”. Remove it here, or keep both.'];
+  expect(lines()).toEqual(one);
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  await waitFor(() => expect(api.finish).toHaveBeenCalled());
+  await act(async () => { client.setQueryData(goalsKey(SPACE.id, USER.id, month), [asKept(older, 'g0'), asKept(api.save.mock.calls[0]![1], 'g1')]); await soon(); });
+  expect(lines()).toEqual(one);
+  act(() => ended());
+  expect(await screen.findByRole('heading', { name: /^Saved to / })).toBeTruthy();
+  expect(lines()).toEqual([]);
+});
+
 it('the plan: the goal, why, target and each action open when tapped, in the order of the day', async () => {
   show(talking({ ...PLAN, plan: { ...PLAN.plan, actions: [...PLAN.plan.actions].reverse() } } as CoachReply, 5));
   const steps = () => screen.getAllByRole('listitem').map((li) => li.textContent);
@@ -293,4 +346,39 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// The quiet line: words we leave to the model must still meet a person's number when the model isn't there.
+const quiet = () => {
+  for (const words of QUIET) expect(screen.getAllByText(words)).toHaveLength(1);
+  const line = within(screen.getByRole('group', { name: `Talk to ${DISTRESS_CONTACT.who}` }));
+  expect(line.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe(DISTRESS_CONTACT.whatsapp);
+  expect(line.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe(DISTRESS_CONTACT.call);
+  expect(DISTRESS_CONTACT.whatsapp).not.toContain('?');
+};
+it.each(FAILURES.flatMap((reason) => [[reason, 'the first message', open], [reason, 'later on', talking(ASK)]] as const))('no answer (%s), %s: the contact is there', async (reason, _, state) => {
+  show(state);
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+  api.ask.mockRejectedValueOnce(new CoachError(reason));
+  say('I’m going to end it');
+  await screen.findByText(QUIET[0]);
+  quiet();
+});
+
+/** Every kind of reply, and what it leaves them with. A new kind doesn't compile until it's put here. */
+const ENDS: Record<CoachReply['kind'], 'an answer' | 'the line' | 'its own screen'> = {
+  ask: 'an answer', plan: 'an answer', refer: 'an answer', private: 'an answer', unread: 'an answer', stuck: 'the line', distress: 'its own screen', minor: 'its own screen',
+};
+const NO_ANSWER = (Object.keys(ENDS) as Array<CoachReply['kind']>).filter((kind) => ENDS[kind] === 'the line');
+it.each(NO_ANSWER.flatMap((kind) => [[kind, 7], [kind, 0]] as const))('a reply we couldn’t show (%s), with %s answers left: the contact is there', (kind, left) => {
+  show(talking({ kind } as CoachReply, left));
+  quiet();
+});
+it.each([['closed', { ...open, open: false }], ['full', { ...open, agreed: null, full: true }]] as const)('%s before they could write: the contact is there', (_, state) => {
+  show(state);
+  quiet();
+});
+it('an ordinary chat doesn’t have it', () => {
+  show(talking(ASK));
+  expect(screen.queryByText(QUIET[0])).toBeNull();
 });

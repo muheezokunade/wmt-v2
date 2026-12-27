@@ -7,9 +7,10 @@ import { supabase } from './supabase';
  * its own mutation id and the time it was made, so it survives a refresh or going offline; the
  * app sends it with set_task_done (D-03), which ignores a mutation id it has already seen.
  *
- * The server's cutoff (AUD-01): a tick made before the day's lock is taken if it arrives within 2 hours
- * of the lock; after that it's refused as day_locked, unless "I slept off" reopened the day. The 14 days
- * below only clear out what the phone still holds.
+ * The server's cutoff (AUD-01, SYNC-LATER): a tick made before the day's lock is taken if it arrives within 14 days of the
+ * lock; after that it's refused as day_locked, unless "I slept off" reopened the day. SYNC-LATER part B: each send carries
+ * the phone's present time (p_phone_now), so the server can tell a wrong clock from a late tick; an app that doesn't send it
+ * keeps the old 2 hours. A waiting tick stays here until it's sent or 14 days old, and is never dropped for something overdue.
  *
  * TICK-STORAGE (second audit): the phone's storage can be full or blocked. A tap that can't be written there
  * is kept in memory and sent straight away, and `unsavedFor` tells the screen to say "Not saved" until the
@@ -108,6 +109,13 @@ export function waitingFor(userId: string, day: string, ms: number, now = Date.n
 
 /** Whether this member has any tick, of any day, that the server doesn't have yet. */
 export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
+
+/** SYNC-LATER part B: ticks still waiting for days before `day`, counted by day (oldest first), for Today to say so. */
+export function waitingBefore(userId: string, day: string): Array<{ day: string; n: number }> {
+  const n = new Map<string, number>();
+  for (const t of read()) if (t.userId === userId && t.day < day) n.set(t.day, (n.get(t.day) ?? 0) + 1);
+  return [...n].sort(([a], [b]) => a.localeCompare(b)).map(([d, count]) => ({ day: d, n: count }));
+}
 /** The same, without the ones held because something is overdue: those wait for that, not for the connection. */
 export const waitingToSend = (userId: string): boolean => read().some((t) => t.userId === userId && !isHeld(t));
 
@@ -138,7 +146,9 @@ export function onTicksElsewhere(userId: string, changed: (gone: PendingTick[]) 
   return () => window.removeEventListener('storage', hear);
 }
 
-export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; reason: string }>; offline: boolean };
+/** SYNC-LATER part B: for each day a tick went for, how many reached us and the day as the server last gave it back. */
+export type SentDay = { day: string; sent: number; status: string | null };
+export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; reason: string }>; offline: boolean; days?: SentDay[] };
 
 // What the database refuses for good. Anything else (no connection, a lapsed sign-in) waits.
 const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allowed', 'ticking_blocked', 'space_paused'];
@@ -180,6 +190,7 @@ export const AT_ONCE = 4;
 
 async function send(userId: string, now: number, onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const result: FlushResult = { sent: 0, refused: [], offline: false };
+  const days = new Map<string, SentDay>();
   storeMemory();
   const list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
   // Groups found paused in this run: their other held ticks wait for the next one.
@@ -207,13 +218,15 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
       return 'next';
     } else {
       let error: { message: string } | null;
+      let data: unknown = null;
       try {
-        ({ error } = await answered(supabase().rpc('set_task_done', {
+        ({ data, error } = await answered(supabase().rpc('set_task_done', {
           p_task: tick.taskId,
           p_day: tick.day,
           p_done: tick.done,
           p_mutation: tick.id,
           p_ticked_at: tick.tickedAt,
+          p_phone_now: new Date().toISOString(),
         })));
       } catch (err) {
         error = { message: err instanceof Error ? err.message : 'offline' };
@@ -235,6 +248,9 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
         }
       } else {
         result.sent += 1;
+        const was = days.get(tick.day) ?? { day: tick.day, sent: 0, status: null };
+        const status = (data as { status?: unknown } | null)?.status;
+        days.set(tick.day, { day: tick.day, sent: was.sent + 1, status: typeof status === 'string' ? status : was.status });
         try {
           await onSent?.(tick);
         } catch {
@@ -259,6 +275,7 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, worker));
   result.refused.sort((a, b) => a.tick.tickedAt.localeCompare(b.tick.tickedAt));
+  if (days.size) result.days = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
   return result;
 }
 
@@ -284,7 +301,7 @@ export function sendTicksOnClose(userId: string, now = Date.now(), send: typeof 
         method: 'POST',
         keepalive: true,
         headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_task: tick.taskId, p_day: tick.day, p_done: tick.done, p_mutation: tick.id, p_ticked_at: tick.tickedAt }),
+        body: JSON.stringify({ p_task: tick.taskId, p_day: tick.day, p_done: tick.done, p_mutation: tick.id, p_ticked_at: tick.tickedAt, p_phone_now: new Date(now).toISOString() }),
       }).catch(() => undefined);
     } catch {
       // A browser that refuses keepalive here: the next open sends it.
