@@ -8,6 +8,29 @@
  */
 const flat = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’`´]/g, "'").replace(/[*_~"“”]/g, '').replace(/\s+/g, ' ').trim();
 
+const FACE = String.raw`(?:\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}]|[:;]['-]?[()[\]/|])+`;
+const FACES = new RegExp(FACE, 'gu');
+const BREAKS = new RegExp(`${FACE}|\\n`, 'gu');
+/** Stricter, for an age, because that closes the coach: a face that ends the line, or a new line that starts with a capital. "I'm 10 / pages in" isn't an age. */
+const AGE_BREAKS = new RegExp(`${FACE}( ?(?:$|\\n))?|(\\n)(?=\\p{Lu}|$)`, 'gu');
+const stop = (typed: string) => typed.replace(BREAKS, '. ');
+const ageStop = (typed: string) => typed.replace(AGE_BREAKS, (_face, end?: string, line?: string) => (end === undefined && line === undefined ? ' ' : '. '));
+/** What they typed, read twice: as one run of words, and with a full stop where a face or a new line is. People end a thought with 😭 as often as with a full stop. */
+const readings = (text: string, stops = stop): string[] => {
+  // Spaces first, in one pass: a pattern that looks for spaces around each break takes minutes on a page of blank lines.
+  const typed = text.replace(/\s+/g, (space) => (space.includes('\n') ? '\n' : ' '));
+  return [...new Set([flat(typed.replace(FACES, ' ')), flat(stops(typed)).replace(/ \./g, '.')])];
+};
+
+/** Where a thought ends, with the small words people add. "I can't go on" is this; "I can't go on Instagram" isn't. */
+const TAIL = "(?: (?:honestly|sincerely|truly|really|tbh|sha|o|oh|abeg|jare|again|right now|now|today|tonight|sometimes|at all|any ?more|these days|lately|some days|wallahi|so much|so bad|like this))*";
+const END = `${TAIL}(?=$|[.,!;?…]| (?:and|but|because|cos|so) (?:i|i'm|nobody|no one|nothing|everyone|life|it|never|not)\\b)`;
+/** The same, for words said lightly too: a comma after them often starts what they're about ("I can't take it any more, the traffic"). */
+const STOP = `${TAIL}(?=$|[.!;?…])`;
+const ends = (words: string, end = END) => new RegExp(`\\b(?:${words})${end}`);
+const I_AM = "(?:i'?m|i am|am|i feel|i dey feel|i dey|i be)(?: (?:just|so|really|too|always|very|honestly|still|only|now|completely|totally|such|nothing but|actually))*";
+const CANT = "(?:just )?(?:can'?t|cannot|can not|no fit|could not|couldn'?t)";
+
 const DISTRESS: readonly RegExp[] = [
   // Ending their own life, or not wanting to be here.
   /\bsuicid/, /\bkms\b/, /\bunaliv/, /\b(kill|killing|hang|hanging|drown|drowning|poison|poisoning|shoot|stab|burn) my ?self\b/,
@@ -47,13 +70,28 @@ const DISTRESS: readonly RegExp[] = [
   // Only where the sentence ends there: "the point of me reading if I forget" and "I mean life after work" aren't this. "The purpose of life" is a question about religion.
   /\bwhat('?s| is| be) (even )?the (point|use) of (me|living|being alive|going on)(?=$|[.,!;?])/, /\b(there'?s|there is|i see) no (point|use) (of|in|to) me(?=$|[.,!;?])/,
   /\bi mean (this |my )?(life|living)( itself)?(?=$|[.!;?])/, /\b(tired|sick|fed up|done) (of|with) (everything|it all|all of it)\b.{0,12}\b(life|living)(?=$|[.!;?])/,
+  // COACH-WORDS (27 Dec): plain things people say, only where the thought ends there.
+  ends("(?:want|wish|need|pray|hope|wan)(?: for)? (?:it all|everything|all of it|all of this|all this|this life|my life)(?: to| would| could| will|) (?:just |finally )?(?:end|stop|be over)"),
+  ends(`${I_AM} (?:done|finished|through) with (?:this |my )?(?:whole )?(?:life|living)`), ends(`i ${CANT} (?:just |even )?(?:go on|carry on)(?: like this| this way| with (?:this |my )?life| living)?`),
+  ends("(?:want|wanna|wan|wish|like|love|rather|ready|need)(?: to| i could| i can| i would|) (?:just |simply |completely )?(?:disappear|vanish)(?: for good| forever| from (?:this |the )?(?:world|earth|life|everything|everyone|everybody))?"),
+  new RegExp(`\\b(?:${I_AM}|(?:tired|sick) of being)(?: like| as if i'?m| like i'?m)? (?:such )?(?:a )?(?:heavy |big |huge |constant )?burden(?: (?:to|on|for) (?:my|him|her|them|others|other people|people|everyone|everybody|those|you all)\\b|${END})`),
+  ends("no get (?:any )?way out(?: of (?:this|it|this life))?"), ends("(?:have|got|see|there'?s|there is) no (?:other )?way out(?: of (?:this|it|this life|it all))?"), ends("(?:don'?t|do not|can'?t|cannot|no longer|no fit) (?:see|have|find) (?:a|any|the) way out(?: of (?:this|it|this life|it all))?"),
+  ends(`${I_AM} (?:scared|afraid|terrified|frightened) (?:to go|of going|to return|to come)(?: back)? (?:home|to (?:my|the|our) house)(?: because of (?:him|her|them|my \\w+)| to (?:him|her|them|my (?:husband|wife|father|mother|uncle|brother|parents)))?`),
+  /\bina son mutuwa\b(?! (a|cikin|kan) (musulunc|imani|sunna|makka|madina|hanyar))/,
+  ends("i (?:really |just |so )?hate (?:my|this) life"), ends("i (?:really |just |so )?hate my ?self", STOP),
+  ends("i (?:just |always |really |still )?(?:feel|dey feel)(?: so| very| completely| totally| really)? (?:hopeless|worthless)"), ends("i(?:'?m| am) (?:so |just |completely |totally )?worthless"),
+  ends("(?:everything|(?:my )?life) (?:is|feels|has become|be) (?:just |so |completely |totally )?(?:meaningless|pointless)"), ends("(?:my )?life (?:has|get) no meaning"),
+  ends("nothing (?:really )?matters (?:to me )?(?:any ?more|again)"), ends(`i ${CANT} (?:just )?take (?:it|this|it all|all this|all of this) (?:any ?more|any longer|again)`, STOP),
 ];
 /** A hope for a good end isn't distress. */
 const GOOD_END = /\b(want|wish|hope|pray|love|like) (to )?die (as an? (good |true )?(muslim|believer|muslimah)|(up)?on (islam|iman|imaan|tawhid|tawheed|the sunnah)|in (sujud|sujood|makkah|madinah|a state of)|with (iman|imaan|a good))\b/g;
 
+/** "I don't want it all to end" is the opposite. */
+const NOT_THAT = /\b(don'?t|do not|never|no longer|not|no) (want|wan|wanna|wish|hope) (for )?((it all|everything|all of it|all of this|all this|this life|my life) )?(to )?(just )?(end|stop|be over|disappear|vanish)\b/g;
+
 export const distressed = (text: string): boolean => {
-  const words = flat(text).replace(GOOD_END, ' ');
-  return DISTRESS.some((sign) => sign.test(words));
+  const said = readings(text).map((words) => words.replace(GOOD_END, ' ').replace(NOT_THAT, ' '));
+  return DISTRESS.some((sign) => said.some((words) => sign.test(words)));
 };
 
 const YOUNG = '(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)';
@@ -65,7 +103,7 @@ const UNDERAGE: readonly RegExp[] = [
   /\bi(?:'?m| am) (?:under ?-?age|under ?-?(?:18|eighteen)|below 18|a minor|not (?:yet )?(?:18|eighteen)|in (?:jss|js|sss|ss) ?[1-3])\b/,
 ];
 /** Whether they say they're under 18. */
-export const underage = (text: string): boolean => UNDERAGE.some((sign) => sign.test(flat(text)));
+export const underage = (text: string): boolean => readings(text, ageStop).some((words) => UNDERAGE.some((sign) => sign.test(words)));
 
 const EXCUSED: readonly RegExp[] = [
   /\bexcused\b/, /\bmenstru/, /\bmens(es|is)\b/, /\bha(i|y)dh?\b/, /\bnifa+s\b/, /\bistiha+d/, /\bbleed(ing|s)?\b/, /\bspotting\b/, /\bpost ?-?(natal|partum)\b/, /\bmiscarr/,
