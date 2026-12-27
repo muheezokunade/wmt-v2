@@ -141,3 +141,22 @@ describe('COACH: under 18', () => {
 });
 
 it('COACH: every phone can read the patterns: no lookbehind', () => expect(readFileSync('src/lib/coachText.ts', 'utf8')).not.toMatch(/\(\?<[=!]/));
+
+describe('COACH: a message that starts with If, When, So or As', () => {
+  const OPENINGS = ['When I get home I’m tired', 'If I miss Fajr I feel bad all day', 'So I work nights', 'As a nurse I work shifts', 'While my baby sleeps I can read', 'Because I work nights I sleep late', 'Since June I have a new job'];
+  const PRIVATE = ['I’m on my period', 'my menses started', 'I can’t pray this week', 'I’m on excused days'];
+  it.each(OPENINGS)('nothing private: it stays as typed: “%s”', (text) => expect(cleaned(text)).toEqual({ text, private: false }));
+
+  it.each(OPENINGS)('something private around it goes, and only that: “%s”', (text) => {
+    const rest = text.replace(/^\w+ /, '');
+    for (const secret of PRIVATE) {
+      for (const after of [`${text}. ${secret}`, `${text}, ${secret}`, `${text}\n${secret}`]) expect(cleaned(after)).toEqual({ text: after.startsWith(`${text}.`) ? `${text}.` : text, private: true });
+      // First, the joining word would point at what was taken out, so it goes too.
+      for (const before of [`${secret}. ${text}`, `${secret}, ${text}`, `${secret}\n${text}`]) expect(cleaned(before)).toEqual({ text: rest, private: true });
+      for (const around of [`${secret}. ${text}. ${secret}`, `${text} ${secret}`]) expect(aboutExcused(cleaned(around).text)).toBe(false);
+    }
+  });
+
+  it.each(['When I’m on my period I read less', 'If my period starts I stop', 'So I can’t touch the mushaf', 'As I’m bleeding I can’t pray', 'While I’m excused I want to do dhikr', 'If it’s that time I’m not fasting', 'So it’s that time and I’m not fasting. When I get home I’m tired'])(
+    'private from its first word: nothing is left of “%s”', (text) => expect(cleaned(text)).toEqual({ text: '', private: true }));
+});

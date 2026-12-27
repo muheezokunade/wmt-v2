@@ -26,7 +26,7 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
  */
 export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
   plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
-  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void;
+  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: (goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
@@ -63,10 +63,10 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
     setDraft(own);
     keepGoalDraft(keepAs, own as GoalDraft);
     try {
-      await api.save(spaceId, own as GoalDraft);
+      const goal = await api.save(spaceId, own as GoalDraft);
       dropGoalDraft(keepAs);
       await Promise.all([api.finish(sessionId, true).catch(() => undefined), queryClient.invalidateQueries({ queryKey: ['goals'] })]);
-      onSaved();
+      onSaved(goal);
     } catch (error) {
       setProblems([(error instanceof GoalError && WHY[error.reason]) || 'We couldn’t save it just now. Your plan is still here. Try again.']);
       setHad(null);
