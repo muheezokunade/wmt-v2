@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(66);
+select plan(70);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -272,6 +272,39 @@ select set_config('wmt.test_now', '2027-03-10 06:30+00', true); select private.q
 select set_config('wmt.test_now', '2027-03-11 06:30+00', true); select private.queue_due_notifications();
 select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = pg_temp.u(6) and dedupe_key like 'prayers-apart-day:%'),
   'prayers-apart-day:2027-03-10 Your five prayers stand on their own from today', 'PA-51: the morning of the start date, one notice, and not on the days beside it');
+-- Back from a pause (Reviewer, c695): told once, on the first morning they're back, within 90 days; only members from
+-- before the start date. u10 paused 8 to 12 March; u11 joined on 11 March; u12 away (deactivated) until June, back after 90
+-- days; u6 was told on the 10th and her notices have since been pruned.
+insert into auth.users (id, email) select ('f9975000-0000-4000-8000-0000000000c' || n)::uuid, 'pa-back-' || n || '@example.test' from generate_series(0, 2) n;
+update public.profiles set gender = 'brother', first_name = 'Member' where id::text like 'f9975000-0000-4000-8000-0000000000c_';
+insert into public.memberships (space_id, user_id, role, created_at)
+select pg_temp.s(), ('f9975000-0000-4000-8000-0000000000c' || n)::uuid, 'member', case n when 1 then timestamptz '2027-03-11 10:00+00' else timestamptz '2027-02-01 10:00+00' end
+  from generate_series(0, 2) n;
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+select ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, pg_temp.s(), ('f9975000-0000-4000-8000-0000000000c' || n)::uuid, date '2027-03-01', 'faith'::public.pillar, 'Goal', 30, 'days'
+  from generate_series(0, 2) n;
+insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
+select pg_temp.s(), ('f9975000-0000-4000-8000-0000000000c' || n)::uuid, ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, 'Action', date '2027-03-01'
+  from generate_series(0, 2) n;
+insert into public.pauses (space_id, user_id, start_day, end_day) values
+  (pg_temp.s(), 'f9975000-0000-4000-8000-0000000000c0', '2027-03-08', '2027-03-12');
+update public.memberships set status = 'deactivated' where user_id = 'f9975000-0000-4000-8000-0000000000c2';
+delete from public.notifications where user_id = pg_temp.u(6) and dedupe_key like 'prayers-apart-day:%';
+select set_config('wmt.test_now', '2027-03-12 06:30+00', true); select private.queue_due_notifications();
+select set_config('wmt.test_now', '2027-03-13 06:30+00', true); select private.queue_due_notifications(); select private.queue_due_notifications();
+select set_config('wmt.test_now', '2027-03-14 06:30+00', true); select private.queue_due_notifications();
+update public.memberships set status = 'active' where user_id = 'f9975000-0000-4000-8000-0000000000c2';
+select set_config('wmt.test_now', '2027-06-21 06:30+00', true); select private.queue_due_notifications();
+select is((select string_agg(dedupe_key || ' ' || title || ' / ' || body, ' | ') from public.notifications
+            where user_id = 'f9975000-0000-4000-8000-0000000000c0' and dedupe_key like 'prayers-apart-day:%'),
+  'prayers-apart-day:2027-03-13 Your five prayers stand on their own now / Tick all five. Your 80% is your own actions only.',
+  'PA-51b: paused over the start date: told once, on the first morning back');
+select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c1' and dedupe_key like 'prayers-apart-day:%'), 0,
+  'PA-51c: joined after the start date: not told');
+select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c2' and dedupe_key like 'prayers-apart-day:%'), 0,
+  'PA-51d: back more than 90 days after the start date: not told');
+select is((select string_agg(distinct n.user_id::text, ',') from public.notifications n where n.space_id = pg_temp.s() and n.title = 'Your five prayers stand on their own now'),
+  'f9975000-0000-4000-8000-0000000000c0', 'PA-51e: nobody else, not even a member told on the start date whose notice was pruned');
 
 -- 11. Setting the date on the release evening (Thursday 31 December, 23:10 Lagos = 22:10 UTC) --------------------------
 create function pg_temp.r() returns uuid language sql immutable as $$ select 'f9975000-0000-4000-8000-0000000000a3'::uuid $$;

@@ -1,4 +1,4 @@
--- PRAYERS-APART undo (20270222997500), by itself. Staging first; on production only with Muheez.
+-- PRAYERS-APART undo (20270222997500, with Claude 4's rules version 20270222997550 that reads its date), by itself. Staging first; on production only with Muheez.
 -- Revert src/lib/history.ts and src/lib/adminMissed.ts with it: they call my_day_results and admin_day_pcts.
 -- Undo 20270222997900 first if it was applied.
 -- Each patched function goes back to its body before the update: every patch is reversed from the live body, and refuses
@@ -6,6 +6,7 @@
 -- What stays: days closed under the rule keep the status they were given (nothing is recounted). A day can be closed again
 -- with private.close_member_day(space, member, day) after the undo, which uses the old rule. private.day_prayers is
 -- dropped with its rows: those numbers were kept only for the members' own screens.
+-- private.prayers_apart_told (who had the morning notice) goes too.
 begin;
 
 create function pg_temp.pa_unpatch(p_fn regprocedure, p_new text, p_old text)
@@ -79,6 +80,19 @@ $n$      -- PRAYERS-APART: from the start date the nudge and the last call count
          and (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
         perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own from today',
           'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
+        v_queued := v_queued + 1;
+      -- Reviewer, c695: a member from before the start date who wasn't told that morning (paused, on leave, a free day)
+      -- is told once, on the first morning they're back, for 90 days. Not a member who joined after it.
+      elsif v_local::time >= time '05:30' and v_local::time < time '09:00'
+         and exists (select 1 from public.space_settings s where s.space_id = m.space_id
+                       and v_day > s.prayers_apart_from and v_day <= s.prayers_apart_from + 90)
+         and not exists (select 1 from private.prayers_apart_told t where t.space_id = m.space_id and t.user_id = m.user_id)
+         and (select (ms.created_at at time zone v_tz)::date from public.memberships ms where ms.space_id = m.space_id and ms.user_id = m.user_id)
+             < (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own now',
+          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
         v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.$n$,
@@ -259,6 +273,63 @@ begin$o$);
 drop function public.admin_day_pcts(uuid, uuid[], date[]);
 drop function public.my_day_results(uuid);
 drop function private.compulsory_left(public.day_results);
+-- The rules version (20270222997550, Claude 4, in this same release) reads prayers_apart_from, so it goes first: the two
+-- functions it replaced get their bodies from before it, and its helper goes. Refuses if any has changed since.
+do $$ begin
+  if md5(pg_get_functiondef('public.accept_covenant(uuid)'::regprocedure)) <> 'ba74efdd6fb0240cffc96235cee0f32e'
+     or md5(pg_get_functiondef('public.complete_onboarding(uuid)'::regprocedure)) <> '0a81618826cd0956cf8dab41f32cf6c2'
+     or md5(pg_get_functiondef('private.covenant_version(uuid,uuid)'::regprocedure)) <> '736fc322625a79541879f121f8630f58' then
+    raise exception 'PRAYERS-APART undo: the rules version''s functions have changed since 20270222997550; nothing was undone';
+  end if;
+end $$;
+CREATE OR REPLACE FUNCTION public.accept_covenant(p_space uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_user uuid := private.current_user_id();
+  v_at timestamptz;
+begin
+  if v_user is null or not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  insert into public.covenant_acceptances (space_id, user_id, version)
+  values (p_space, v_user, private.covenant_version())
+  on conflict (space_id, user_id, version) do update set version = excluded.version
+  returning accepted_at into v_at;
+  return v_at;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.complete_onboarding(p_space uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_user uuid := private.current_user_id();
+  p public.profiles;
+  v_at timestamptz;
+begin
+  if v_user is null or not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  select * into p from public.profiles where id = v_user;
+  if coalesce(btrim(p.first_name), '') = '' then raise exception 'name_needed' using errcode = 'P0001'; end if;
+  if p.gender is null then raise exception 'gender_needed' using errcode = 'P0001'; end if;
+  if p.adult_confirmed_at is null then raise exception 'adult_needed' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.covenant_acceptances
+                  where space_id = p_space and user_id = v_user and version = private.covenant_version()) then
+    raise exception 'covenant_needed' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.memberships where space_id = p_space and user_id = v_user and status = 'active' and family_visibility_at is not null) then raise exception 'consent_needed' using errcode = 'P0001'; end if;
+  insert into public.onboarding as o (space_id, user_id, step, completed_at)
+  values (p_space, v_user, 6, now())
+  on conflict (space_id, user_id) do update set step = 6, completed_at = coalesce(o.completed_at, now())
+  returning completed_at into v_at;
+  return v_at;
+end;
+$function$;
+drop function private.covenant_version(uuid, uuid);
+
 drop function private.last_call_words(text[], boolean, integer, date);
 drop function private.prayer_name(text, date);
 drop function private.my_missed_reason(public.day_results);
@@ -267,6 +338,7 @@ drop function private.prayers_apart_judge(uuid, uuid, date, boolean);
 drop function private.prayers_apart_counts(uuid, uuid, date);
 drop function private.prayers_apart_on(uuid, date);
 drop table private.day_prayers;
+drop table private.prayers_apart_told;
 drop trigger space_settings_prayers_apart_date on public.space_settings;
 drop function private.prayers_apart_date_guard();
 alter table public.space_settings drop column prayers_apart_from, drop column prayers_compulsory;

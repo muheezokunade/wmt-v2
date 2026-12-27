@@ -151,8 +151,10 @@ select pg_temp.at('2026-12-01 09:00+00');
 insert into public.spaces (id, slug, name) select 'fc000000-0000-4000-8000-0000000000aa', 'wmt', 'Made-up WMT'
  where not exists (select 1 from public.spaces where slug = 'wmt');
 insert into public.space_settings (space_id) select pg_temp.s() on conflict do nothing;
-update public.space_settings set salah_built_in = true, miss_reflection_note = true, miss_buddy_note = false, miss_pledge_kobo = 500000,
-       blocked_day_is_missed = true, slept_off = true, prayers_apart_from = null
+-- WMT's rules, as the pretend day has them (Reviewer, c694): built-in prayers, the voice note and the buddy note, the
+-- donation, a blocked day missed, Slept off, notes on WhatsApp.
+update public.space_settings set salah_built_in = true, miss_reflection_note = true, miss_buddy_note = true, miss_pledge_kobo = 500000,
+       blocked_day_is_missed = true, slept_off = true, miss_notes_whatsapp = true, prayers_apart_from = null
  where space_id = pg_temp.s();
 insert into auth.users (id, email) select pg_temp.u(n), 'changeover-' || n || '@example.test' from kinds where k <> 'new';
 update public.profiles p set first_name = 'Member', gender = k.gender, time_zone = k.tz from kinds k where p.id = pg_temp.u(k.n);
@@ -262,6 +264,7 @@ select pg_temp.note('london', 'refused ticks 1st', pg_temp.tick('london', '2027-
 select pg_temp.sweep('2027-01-01 11:30+00', '6:30am Toronto');                                  -- 6:30am in Toronto
 select pg_temp.at('2027-01-01 17:00+00');
 select pg_temp.note('toronto', 'refused ticks 1st', pg_temp.tick('toronto', '2027-01-01', 3, 4));
+create temp table before_close on commit drop as select id from public.notifications;   -- notices carry the real clock
 select pg_temp.closes('2027-01-01 22:05+00');                                                   -- Lagos's 1st closes
 select pg_temp.closes('2027-01-01 23:05+00');                                                   -- London's 1st closes
 -- After Lagos's 1st closed missed for Isha: only she is told which prayer. Everything anyone else is sent or shown about her
@@ -271,9 +274,6 @@ select pg_temp.note('lagos', 'her own page names', (select (p -> 'prayers' ->> '
 reset role;
 create temp table others_see (who text, what text) on commit drop;
 grant insert, select on others_see to authenticated;
-insert into others_see select 'notice to ' || k.k, n.title || ' ' || coalesce(n.body, '')
-  from public.notifications n join kinds k on k.n = (select n2 from (select n as n2, pg_temp.u(n) as id from kinds) x where x.id = n.user_id)
- where n.space_id = pg_temp.s() and n.user_id <> pg_temp.who('lagos') and n.created_at >= timestamptz '2027-01-01 22:00+00';
 -- Their own Today names their own prayers, so only what it says of her: her place in the family and the buddy card.
 select pg_temp.as_member('london');   -- her buddy, in her family
 insert into others_see select 'buddy''s Today, of her', coalesce((select m::text from jsonb_array_elements(d -> 'family' -> 'members') m where m ->> 'user_id' = pg_temp.who('lagos')::text), '')
@@ -288,12 +288,34 @@ select pg_temp.as_member('admin');
 insert into others_see select 'admin''s missed list', public.missed_days_for_admin(pg_temp.s())::text;
 insert into others_see select 'admin''s page of her day', public.missed_day_page(pg_temp.s(), '2027-01-01', pg_temp.who('lagos'))::text;
 reset role;
-select pg_temp.note('lagos', 'others told or shown a prayer', coalesce((select string_agg(distinct who, ', ') from others_see
-  where what ~* '(fajr|dhuhr|asr|maghrib|isha|jumu|prayer)'), 'nobody'));
-select pg_temp.note('lagos', 'what was searched', (select count(*)::text || ' notices and answers' from others_see));
 -- 01:30 Lagos on the 2nd, after the 1st has closed: late_after's fourth prayer for the 31st arrives, made at 9pm on the 31st.
 select pg_temp.at('2027-01-02 00:30+00');
 select pg_temp.note('late_after', 'refused ticks 31st (the late one)', pg_temp.tick('late_after', '2026-12-31', 0, 1, '2026-12-31 20:00+00', false, 0, 3));
+-- The morning of the 2nd: her buddy is reminded of the note he owes her (due 9am).
+select pg_temp.sweep('2027-01-02 05:00+00', '6am Lagos on the 2nd');
+select pg_temp.sweep('2027-01-02 07:30+00', '8:30am Lagos on the 2nd');
+-- Every notice sent since her close to her buddy, her family or an admin (but their own morning plan), and the buddy's
+-- own item page for her.
+insert into others_see select 'notice to ' || k.k, n.title || ' ' || coalesce(n.body, '')
+  from public.notifications n join kinds k on pg_temp.u(k.n) = n.user_id
+ where n.space_id = pg_temp.s() and k.k in ('london', 'toronto', 'admin') and n.id not in (select id from before_close)
+   and n.dedupe_key not like 'morning:%';   -- their own morning plan names their own first action, a prayer for most
+select pg_temp.as_member('london');
+insert into others_see select 'buddy''s item page', row_to_json(i)::text from public.miss_items i where i.member_id = pg_temp.who('lagos') and i.kind = 'buddy_note';
+insert into others_see select 'buddy''s overdue list', public.my_overdue_items(pg_temp.s())::text;
+reset role;
+select pg_temp.note('lagos', 'others told or shown a prayer', coalesce((select string_agg(distinct who, ', ') from others_see
+  where what ~* '(fajr|dhuhr|asr|maghrib|isha|jumu|prayer)'), 'nobody'));
+select pg_temp.note('lagos', 'what was searched', (select string_agg(w, ', ' order by w) from (select who || ' ' || count(*) as w from others_see group by who) x));
+select pg_temp.note('london', 'owes a buddy note for her 1st', (select count(*)::text from public.miss_items where member_id = pg_temp.who('lagos') and kind = 'buddy_note' and day = '2027-01-01'));
+-- The 4th, the first morning paused_on is back (Reviewer, c695): told once, that morning; nobody else.
+select pg_temp.sweep('2027-01-03 05:00+00', '6am Lagos on the 3rd');
+select pg_temp.sweep('2027-01-04 05:00+00', '6am Lagos on the 4th');
+select pg_temp.sweep('2027-01-05 05:00+00', '6am Lagos on the 5th');
+select pg_temp.note('paused_on', 'told when back', (select string_agg(dedupe_key || ' · ' || title, ' | ') from public.notifications
+  where user_id = pg_temp.who('paused_on') and dedupe_key like 'prayers-apart-day:%'));
+select pg_temp.note('admin', 'told "now", anyone', (select string_agg(k.k, ',' order by k.k) from public.notifications n join kinds k on pg_temp.u(k.n) = n.user_id
+  where n.space_id = pg_temp.s() and n.title = 'Your five prayers stand on their own now'));
 select pg_temp.closes('2027-01-02 04:05+00');                                                   -- Toronto's 1st closes
 
 -- What we saw.
@@ -326,9 +348,12 @@ insert into want values
   ('admin', 'date at 18:35', 'none', 'Its way back clears it before 1 January has closed anywhere.'),
   ('admin', 'date at 18:40', '2027-01-01', 'And it can be set again.'),
   ('admin', 'evening notices', '13', 'Everyone active is told once (twelve members and the admin), but the one paused over 1 January.'),
-  ('paused_on', 'evening notice', '0', 'Paused over 1 January: told when he comes back, not now.'),
+  ('paused_on', 'evening notice', '0', 'Paused over 1 January: told when he comes back (the 4th), not now.'),
   ('lagos', 'her own page names', '["isha"] · prayer', 'Her own missed-day page names the prayer left.'),
   ('lagos', 'others told or shown a prayer', 'nobody', 'Nothing sent or shown to her buddy, her family or an admin names a prayer or says "prayer".'),
+  ('paused_on', 'told when back', 'prayers-apart-day:2027-01-04 · Your five prayers stand on their own now', 'Back on the 4th: told once, that morning (not the 3rd, not again the 5th).'),
+  ('admin', 'told "now", anyone', 'paused_on', 'Nobody else is told as if back from a pause.'),
+  ('london', 'owes a buddy note for her 1st', '1', 'The buddy note is on, as in WMT: her buddy owes one for her missed 1st.'),
   ('returning', 'evening notice', '1', 'Her pause ends on the 31st, so she is told.'),
   ('lagos', 'Today at 19:00, prayers block', 'null', 'The date is set but hasn''t come: Today counts as before.'),
   ('late_after', '31st at its close', 'missed 75%', 'At its close, 6 of 8 under the old rule.'),

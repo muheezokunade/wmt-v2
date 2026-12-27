@@ -9,6 +9,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
   - It sets WMT's date to 2027-01-01, and only that date, and prints before and after.
   - It refuses if the update isn't there, if a date is already set, or if any day from 1 January has closed.
   - Between then and midnight, every screen and the close of 31 December follow the old rule (PA-53b to PA-53d). The one exception is the prayer MUST switch, which is refused once the date is set. Today's app hides it with a plain line; yesterday's app can only show its general error.
+- **Friday 1 January, 5:30 to 9am where each member is:** "Your five prayers stand on their own from today", once. A member from before the 1st who wasn't told that morning (paused, on leave, a free day) gets "Your five prayers stand on their own now" once, on the first morning they're back, for 90 days; not someone who joined after the 1st. `private.prayers_apart_told` keeps who was told, since notices are pruned after 30 days.
 - **Thursday, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
 - **The way back:** `scripts/oneoff/prayers-apart-date-back.sql` clears the date. It works only until the first day from 1 January closes in WMT.
 - **Saturday 2 January, after the 1st has closed everywhere (Auckland to Toronto):** the first-closes check, below.
@@ -44,6 +45,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
 
 ## Undo
 - **Run** `scripts/oneoff/2027-01-prayers-apart-undo.sql`, and revert `src/lib/history.ts` and `src/lib/adminMissed.ts` with it (they call `my_day_results` and `admin_day_pcts`). It reverses every patch from the live function bodies, so it refuses if any of them has changed since.
+- **It undoes Claude 4's rules version too** (`20270222997550`), first, because it reads the date: `accept_covenant` and `complete_onboarding` get their bodies from before it.
 - **After it,** functions, grants, policies and triggers are identical to before the update. This was checked against #908's head, and re-applying the update gives 0 differences.
 - **Days already closed** keep their status. To recount one under the old rule, call `private.close_member_day(space, member, day)` once for each day.
 
