@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet } from '../../components/ui';
+import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet, Failure } from '../../components/ui';
 import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { notLoaded } from '../../lib/loaded';
 import { useFileLink } from '../../lib/files';
@@ -104,7 +104,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
                 </div>
               )}
               {note.mine && starredIds.data?.includes(note.id) && <p className={s.kept}>Kept after 90 days, until you unstar or delete it.</p>}
-              {starFailed === note.id && <p className={s.error} role="alert">That didn&apos;t work. Check your connection and try again.</p>}
+              {starFailed === note.id && <Failure className={s.error}>That didn&apos;t work. Check your connection and try again.</Failure>}
               <Player note={note} label={labelOf(note)} />
             </li>
           ))}
@@ -119,7 +119,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
       {asking && (
         <Sheet title={asking.mine ? 'Delete your voice note?' : `Remove ${asking.name ?? 'this member'}'s voice note?`} closeLabel="Cancel" onClose={close}>
           <p className={s.sheetText}>It can&apos;t be brought back. Someone who already has it open can play it for up to 10 more minutes. The missed day stays as it is.</p>
-          {remove.isError && <p className={s.error} role="alert">That didn&apos;t work. Check your connection and try again.</p>}
+          {remove.isError && <Failure className={s.error}>That didn&apos;t work. Check your connection and try again.</Failure>}
           <HoldButton block disabled={remove.isPending}
             onConfirm={() => remove.mutate(asking.id, { onSuccess: () => { setNotice(asking.mine ? 'Your voice note was deleted.' : 'The voice note was removed.'); close(); } })}>
             {remove.isPending ? 'Deleting…' : asking.mine ? 'Delete' : 'Remove'}

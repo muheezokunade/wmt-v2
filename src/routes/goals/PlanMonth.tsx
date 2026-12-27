@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMyDay } from '../../lib/today';
 import { keepPlan, keptPlan, type PlanDraft } from '../../lib/planDraft';
 import { SLOW_AFTER_MS } from '../../lib/slowReads';
-import { Button, Hero, SubHeader, LoadError } from '../../components/ui';
+import { Button, Hero, SubHeader, LoadError, Failure } from '../../components/ui';
 import { CoachOffer } from '../../components/CoachOffer';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -204,11 +204,7 @@ export function Component() {
             {counts.keep} kept · {counts.change} to change · {counts.drop} dropped
           </p>
         )}
-        {error && (
-          <p className={s.errors} role="alert">
-            {error}
-          </p>
-        )}
+        {error && <Failure className={s.errors}>{error}</Failure>}
         {/* With no goals last month there's nothing to keep or drop: a new one is saved on its own page. */}
         {win.open && !(goals.data && list.length === 0) && (
           <div className={s.save}>

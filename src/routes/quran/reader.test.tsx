@@ -95,6 +95,23 @@ it('opens on the saved page, wraps to page one and saves two pages with one acti
   expect(onSave).toHaveBeenCalledExactlyOnceWith(data.progress, expect.any(String), 2);
 });
 
+it('a new page starts at its top, wherever the last one was read down or across to (c4-mushaf-next)', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  renderReader();
+  const user = userEvent.setup();
+  expect(await screen.findByText(/· Juz 30 · Page 604$/)).toBeTruthy();
+  scrolled.mockClear();
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(await screen.findByText(/· Juz 1 · Page 1$/)).toBeTruthy();
+  expect(scrolled).toHaveBeenCalledWith({ top: 0, left: 0 });
+  scrolled.mockClear();
+  await user.click(screen.getByRole('button', { name: 'Previous page' }));
+  expect(await screen.findByText(/· Juz 30 · Page 604$/)).toBeTruthy();
+  expect(scrolled).toHaveBeenCalledWith({ top: 0, left: 0 });
+  scrolled.mockRestore();
+});
+
 it('finds the word being recited from the segment timings (#99 follow-up 2)', () => {
   const segments: [number, number, number][] = [[1, 0, 800], [2, 800, 1500], [3, 1500, 2600]];
   expect(wordAt(segments, 0)).toBe(1);

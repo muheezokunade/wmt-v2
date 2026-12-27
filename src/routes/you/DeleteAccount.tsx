@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, HoldButton, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, HoldButton, SubHeader, Failure } from '../../components/ui';
 import { SpaceContext } from '../../app/space';
 import { signOut, signOutEverywhere, useAuth } from '../../lib/auth';
 import { useMyCertificates } from '../../lib/certificates';
@@ -129,9 +129,9 @@ export function Component() {
           </div>
         </section>
         {error && (
-          <p className={s.error} role="alert">
+          <Failure className={s.error}>
             {error}
-          </p>
+          </Failure>
         )}
         {!ready && <p className={d.wakes}>The button wakes up when you type DELETE.</p>}
         <div className={s.actions}>

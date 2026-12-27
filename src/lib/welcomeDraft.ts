@@ -8,9 +8,11 @@ import { goalDraftKey, readKept, writeKept } from './goalDrafts';
 export type WelcomeDraft = {
   name?: string; gender?: 'brother' | 'sister'; adult?: boolean; zone?: string;
   focus?: string[]; blockers?: string[]; plan?: string[];
+  /** FREE-NAME: each name offered and the name typed it was offered for, so after a reload the next offer starts from what they typed. */
+  offered?: Array<[string, string]>;
 };
 /** What each step asks for. The rules and the family consent aren't kept: each needs its own tap. */
-const STEP_PARTS: Record<number, Array<keyof WelcomeDraft>> = { 1: ['name', 'gender', 'adult', 'zone'], 2: ['focus'], 3: ['blockers'], 4: ['plan'] };
+const STEP_PARTS: Record<number, Array<keyof WelcomeDraft>> = { 1: ['name', 'gender', 'adult', 'zone', 'offered'], 2: ['focus'], 3: ['blockers'], 4: ['plan'] };
 
 const keyFor = (userId: string, spaceId: string) => goalDraftKey(userId, spaceId, 'welcome');
 

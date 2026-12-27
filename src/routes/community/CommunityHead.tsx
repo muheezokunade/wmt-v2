@@ -1,6 +1,6 @@
 import { TabHeader, Tabs } from '../../components/ui';
 import { useGroupWord } from '../../app/space';
-import { SaveIcon } from '../../components/ui/icons';
+import { SaveIcon } from '../../components/ui/feedIcons';
 import type { ReactNode } from 'react';
 import { TabletColumn } from './TabletColumn';
 import s from './CommunityHead.module.css';

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, SubHeader } from '../../components/ui';
+import { Button, SegmentedControl, SubHeader, Failure } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { amountOk, monthStart, useGoals, type Action } from '../../lib/goals';
@@ -9,6 +9,7 @@ import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
   requestActionChange, shapeOf, useMyActionRequests, type ChangeKind, type MyActionRequest,
 } from '../../lib/actionRequests';
+import { changeDraftKey, dropChange, keepChange, keptChange } from '../../lib/changeDraft';
 import { ActionEditor } from './GoalEditor';
 import g from './Goals.module.css';
 import s from '../grace/Grace.module.css';
@@ -17,6 +18,7 @@ import c from './ChangeRequest.module.css';
 /** Old and new side by side: only the fields that change. */
 export function BeforeAfter({ rows, caption }: { rows: Array<{ label: string; before: string; after: string }>; caption: string }) {
   return (
+    <div className={c.compareBox}>
     <table className={c.compare}>
       <caption className={c.caption}>{caption}</caption>
       <thead>
@@ -24,10 +26,11 @@ export function BeforeAfter({ rows, caption }: { rows: Array<{ label: string; be
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.label}><th scope="row">{r.label}</th><td>{r.before}</td><td className={c.after}>{r.after}</td></tr>
+          <tr key={r.label}><th scope="row">{r.label}</th><td data-label="Now">{r.before}</td><td data-label="After" className={c.after}>{r.after}</td></tr>
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -81,6 +84,24 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // REQUEST-KEPT: what was typed comes back after Back or a reload, and is kept as it changes, until it's sent.
+  const key = userId && taskId ? changeDraftKey(userId, space.id, taskId) : null;
+  const restored = useRef(false);
+  // Before the screen is painted, so the action's saved value never shows for a moment first (and a test reading the box
+  // right away sees what was kept: #940's run, 26 Dec).
+  useLayoutEffect(() => {
+    if (restored.current || !key || !action) return;
+    restored.current = true;
+    const kept = keptChange(key, action);
+    if (!kept) return;
+    setKind(kept.kind);
+    setDraft(kept.draft);
+    setReason(kept.reason);
+  }, [key, action]);
+  useEffect(() => {
+    if (restored.current && key && action) keepChange(key, action, { kind, draft, reason });
+  }, [key, action, kind, draft, reason]);
+
   if (!action || !goal) {
     return (
       <>
@@ -109,9 +130,11 @@ export function Component() {
     setNotice(null);
     try {
       await requestActionChange({ spaceId: space.id, taskId: action!.id!, kind, after: kind === 'edit' ? after : null, reason, photo });
+      if (key) dropChange(key);
       await refresh();
       setNotice('Sent. An admin will look at it, and you’ll see the answer here.');
       setReason('');
+      setKind('edit'); // a new request starts as a change, as the page does
       setPhoto(null);
       setPhotoBox((n) => n + 1);
       setDraft(null);
@@ -144,11 +167,13 @@ export function Component() {
           Goals change in the month-end window. Outside it, ask here: an admin approves or doesn&apos;t, and an approved change starts the next day.
         </p>
         <h2 className={`${s.h2} ${c.name}`}>{action.title}</h2>
+        <div className={c.summaryBox}>
         <dl className={c.summary}>
           {describe(before).slice(1).map((row) => (
             <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>
           ))}
         </dl>
+        </div>
 
         {mine.length > 0 && (
           <>
@@ -206,7 +231,7 @@ export function Component() {
           </>
         )}
         {notice && <p className={s.notice} role="status">{notice}</p>}
-        {error && <p className={s.error} role="alert">{error}</p>}
+        {error && <Failure className={s.error}>{error}</Failure>}
       </div>
     </>
   );

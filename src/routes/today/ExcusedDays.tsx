@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
-import { Button, FieldHelp, Sheet } from '../../components/ui';
+import { Button } from '../../components/ui/Button';
+import { FieldHelp } from '../../components/ui/WhatsThis';
+import { Sheet } from '../../components/ui/Sheet';
 import { EXCUSED_MAX_DAYS, backDateRange, endExcused, excusedMessage, shortDay, startExcused, type ExcusedState } from '../../lib/excused';
 import s from './ExcusedDays.module.css';
 

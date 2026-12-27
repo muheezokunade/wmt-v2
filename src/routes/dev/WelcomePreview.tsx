@@ -12,6 +12,7 @@ import { profileKey, type Profile } from '../../lib/you';
  * WHATSAPP-LAST-STEP: /dev/welcome/whatsapp, Message Muheez on WhatsApp
  * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
  * QA-1f: /dev/welcome/6?none, no family yet (what happens next starts with "Within 24 hours").
+ * SMALL-FOUR 6: /dev/welcome/4?goals-loading, step 4 while the goals she has are on their way.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -28,7 +29,10 @@ export function WelcomePreview() {
     // WHATSAPP-LAST-STEP: /dev/welcome/whatsapp is the page after the manifesto, so joining is finished there.
     const lastStep = window.location.pathname.endsWith('/whatsapp');
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: lastStep ? '2026-12-26T09:00:00Z' : null } satisfies Onboarding);
-    qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
+    // ?goals-loading: step 4 on another phone while the goals she has are still on their way (SMALL-FOUR 6).
+    if (!new URLSearchParams(window.location.search).has('goals-loading')) {
+      qc.setQueryData(['goals', 'titles', SPACE.id, USER.id, startingGoalMonths(PROFILE.time_zone).join()], ["Read Qur'an every day", 'Walk every day', 'Sleep earlier']); // what she chose on step 4
+    }
     qc.setQueryData(spaceRulesKey(SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
     qc.setQueryData(['rules-accepted', SPACE.id, USER.id], new Date().toISOString());
     // NEWCOMERS: ?practise, a first counted day on 1 January (the season's first day); else none (their days count).

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
+import { LoadError, Button, Hero, HoldButton, SubHeader, Failure } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { groupWord, useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -353,9 +353,9 @@ export function Component() {
           </p>
         )}
         {error && (
-          <p className={s.error} role="alert">
+          <Failure className={s.error}>
             {error}
-          </p>
+          </Failure>
         )}
 
         {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && owed && (
@@ -480,9 +480,9 @@ export function Component() {
               </>
             )}
             {cancelError && (
-              <p className={s.error} role="alert">
+              <Failure className={s.error}>
                 {cancelError}
-              </p>
+              </Failure>
             )}
           </section>
         )}
@@ -562,7 +562,7 @@ function YourPlan({ spaceId, mine, next, plans, monthlyKobo, from, onChanged }: 
         </>
       )}
       {message && <p className={s.notice} role="status">{message}</p>}
-      {failure && <p className={s.error} role="alert">{failure}</p>}
+      {failure && <Failure className={s.error}>{failure}</Failure>}
     </section>
   );
 }

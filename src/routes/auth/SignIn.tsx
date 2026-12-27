@@ -6,7 +6,7 @@ import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
-import { errorId, useFormErrors } from '../../components/ui';
+import { errorId, useFormErrors } from '../../components/ui/formErrors';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Button, FieldHelp, Sheet } from '../../components/ui';
+import { Button, FieldHelp, Sheet, Failure } from '../../components/ui';
 import { screenName } from '../../app/screenName';
 import { lastScreen, problemMessage, reportProblem } from '../../lib/problems';
 import s from './You.module.css';
@@ -71,9 +71,9 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
             {screen ? `We'll add the screen you were on (${screenName(screen)}), ` : "We'll add "}the app version and the time. Nothing else.
           </p>
           {error && (
-            <p className={s.error} role="alert">
+            <Failure className={s.error}>
               {error}
-            </p>
+            </Failure>
           )}
           <div className={s.actions}>
             <Button block disabled={busy || message.trim().length < 3} onClick={() => void send()}>
