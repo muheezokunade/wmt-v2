@@ -7,7 +7,6 @@ import { useAuth } from '../../lib/auth';
 import { notLoaded } from '../../lib/loaded';
 import { myProgressEnabled } from '../../lib/myProgress/switch';
 import type { MyProgressRows } from '../../lib/myProgress/types';
-import { supabase } from '../../lib/supabase';
 import { monthWords } from '../../lib/myProgress/findings';
 import { ReportPages } from './ReportPages';
 import s from './MyProgress.module.css';
@@ -67,14 +66,12 @@ export function Component() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
   const p_month = reportMonth(month);
-  // Private (rule 1): the function answers only for the signed-in member; nothing is stored (rule 9).
+  // The numbers come from Claude 4's public.my_progress(p_month) (20270223006000, #977), for the signed-in member only
+  // (rule 1), read fresh each time (rule 9). It isn't on main yet, so the call joins this page when it is: the schema check
+  // fails any app call to a function the database doesn't have. Until then, with the switch on, the page says it's coming.
   const report = useQuery({
     queryKey: ['my-progress', space, user, p_month], enabled: myProgressEnabled && Boolean(user), retry: false,
-    queryFn: async () => {
-      const { data, error } = await supabase().rpc('my_progress', { p_month });
-      if (error) throw error;
-      return (data ?? null) as MyProgressRows | null;
-    },
+    queryFn: async (): Promise<MyProgressRows | null> => null,
   });
   if (!myProgressEnabled) return <Navigate to="/you" replace />;
   return <>
