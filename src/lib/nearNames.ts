@@ -19,8 +19,9 @@ export function nameDistance(a: string, b: string): number {
 export const nearlySameName = (a: string | null, b: string | null) => Boolean(a && b && a.trim() && b.trim() && nameDistance(a, b) <= 2);
 
 /** The other members whose names are nearly the same as this one's. */
-export const similarNames = (m: AdminMember, all: AdminMember[]) =>
-  all.filter((x) => x.user_id !== m.user_id && nearlySameName(x.first_name, m.first_name)).map((x) => x.first_name ?? 'A member');
+export const similarMembers = (m: AdminMember, all: AdminMember[]) =>
+  all.filter((x) => x.user_id !== m.user_id && nearlySameName(x.first_name, m.first_name));
+export const similarNames = (m: AdminMember, all: AdminMember[]) => similarMembers(m, all).map((x) => x.first_name ?? 'A member');
 
 const joined = (iso: string | null | undefined) => {
   const when = iso ? new Date(iso) : null;
@@ -37,4 +38,22 @@ export const tellApart = (m: AdminMember): string | null => m.email ?? (joined(m
 export function memberDetails(m: AdminMember): string {
   const role = m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : null;
   return [role, tellApart(m)].filter(Boolean).join(' · ');
+}
+
+/** "(Sabr, joined Nov 2026)": what sets one member apart, in brackets. */
+export function apartWords(m: AdminMember, familyWord: (name: string) => string): string {
+  return `(${[m.family_name ? familyWord(m.family_name) : 'no family', tellApart(m)].filter(Boolean).join(', ')})`;
+}
+
+/**
+ * c605: "Zaynab has a similar name (Sabr, joined Nov 2026). You've chosen Zainab (Sabr, joined Dec 2026)." Null when no
+ * other name is near.
+ */
+export function similarLine(m: AdminMember, all: AdminMember[], familyWord: (name: string) => string): string | null {
+  const others = similarMembers(m, all);
+  if (!others.length) return null;
+  const chosen = `You’ve chosen ${m.first_name ?? 'this member'} ${apartWords(m, familyWord)}.`;
+  if (others.length === 1) return `${others[0]!.first_name ?? 'A member'} has a similar name ${apartWords(others[0]!, familyWord)}. ${chosen}`;
+  const listed = others.map((x) => `${x.first_name ?? 'A member'} ${apartWords(x, familyWord)}`);
+  return `${listed.slice(0, -1).join(', ')} and ${listed[listed.length - 1]} have similar names. ${chosen}`;
 }

@@ -79,7 +79,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       id: 'p4', status: 'approved', start_day: addDays(today, -2), end_day: addDays(today, 4), effective_from: addDays(today, -2), all_actions: true,
       reason: 'Raised on WhatsApp: in hospital this week, with her mother.', note: null, photo_file_id: null,
       created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), decided_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), by_admin: true,
-      member: { id: 'u6', first_name: 'Zainab', time_zone: 'Africa/Lagos', gender: 'sister' }, family: 'Sabr', actions: [],
+      member: { id: 'u5', first_name: 'Zainab', time_zone: 'Africa/Lagos', gender: 'sister' }, family: 'Sabr', actions: [],
       history: { pauses: [], partial_pauses: 0, leave_days: 0, pardons: 0, missed_days: 0 },
       ending: { today },
     },
@@ -92,6 +92,11 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       ending: { today },
     },
   ];
+  // c605: ?covered: the member chosen in "Pause a member" (?confirm) is already paused with all actions on those days.
+  if (params.has('covered')) {
+    admin.push({ ...admin.find((r) => r.id === 'p4')!, id: 'p7', member: { id: 'u6', first_name: 'Zainab', time_zone: 'Africa/Lagos', gender: 'sister' },
+      start_day: today, effective_from: today, end_day: addDays(today, 9), ending: { today } });
+  }
   qc.setQueryData(adminPauseRequestsKey(spaceId), admin);
   // END-PAUSE: the dry runs the sheets show. p4 started two days ago: as a mistake, 1 day would count and 1 stay paused.
   qc.setQueryData(endPreviewKey('p4'), {

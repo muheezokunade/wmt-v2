@@ -5,7 +5,7 @@ import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../
 import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
-import { memberDetails, similarNames, tellApart } from '../../lib/nearNames';
+import { memberDetails, similarLine, similarNames, tellApart } from '../../lib/nearNames';
 import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -197,11 +197,17 @@ function PauseAMember() {
   const ticks = useMemberTicks(space.id, confirming ? member || null : null);
   // c599: a pause they already have on some of those days (waiting or approved), from the list this page already has.
   const requests = useAdminPauseRequests(space.id, true);
-  const overlapping = (requests.data ?? []).find((r) => r.member.id === member && (r.status === 'approved' || r.status === 'waiting')
+  // c605: covered (all actions, every chosen day: nothing to add), refused (the app won't add an overlapping one: any waiting
+  // request, or a pause of all actions), or replaces (an approved pause of some actions, which a full one replaces).
+  const overlaps = (requests.data ?? []).filter((r) => r.member.id === member && (r.status === 'approved' || r.status === 'waiting')
     && (r.effective_from ?? r.start_day) <= end && r.end_day >= start);
-  const alreadyPaused = overlapping
-    ? `${pauseDates(overlapping.effective_from ?? overlapping.start_day, overlapping.end_day)}, ${overlapping.all_actions ? 'all actions' : 'some actions'}${overlapping.status === 'waiting' ? ' (waiting for an answer)' : ''}`
-    : null;
+  const dates = (r: AdminPauseRequest) => pauseDates(r.effective_from ?? r.start_day, r.end_day);
+  const covering = overlaps.find((r) => r.status === 'approved' && r.all_actions && (r.effective_from ?? r.start_day) <= start && r.end_day >= end);
+  const refusing = overlaps.find((r) => r.status === 'waiting' || r.all_actions);
+  const replacing = overlaps.find((r) => r.status === 'approved' && !r.all_actions);
+  const alreadyPaused = covering ? { kind: 'covered' as const, dates: dates(covering) }
+    : refusing ? { kind: 'refused' as const, dates: dates(refusing) }
+      : replacing ? { kind: 'replaces' as const, dates: dates(replacing) } : null;
 
   async function create() {
     setBusy(true);
@@ -251,8 +257,7 @@ function PauseAMember() {
       {error && !confirming && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       {confirming && chosen && (
         <ConfirmPauseSheet name={chosen.first_name} label={memberOption(chosen, members.data ?? [])} gender={chosen.gender} start={start} end={end}
-          details={memberDetails(chosen)} family={chosen.family_name ? familyName(chosen.family_name) : 'no family'}
-          similar={similarNames(chosen, members.data ?? [])} already={alreadyPaused}
+          details={memberDetails(chosen)} similar={similarLine(chosen, members.data ?? [], familyName)} already={alreadyPaused}
           feeDate={chosen.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
           ticks={ticks.data ?? null} busy={busy} error={error} onPause={() => void create()}
           // "Choose someone else": back to the list with the dates and reason kept, and no member chosen.
