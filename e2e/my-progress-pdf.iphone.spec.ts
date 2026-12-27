@@ -16,7 +16,7 @@ for (const look of ['dawn', 'dusk'] as const) {
       page.waitForEvent('download', { timeout: 60_000 }),
       page.getByRole('button', { name: 'Save as PDF' }).click(),
     ]);
-    expect(download.suggestedFilename()).toBe('WMT My progress January 2027.pdf');
+    expect(download.suggestedFilename()).toBe('WMT-My-progress-January-2027.pdf');
     const pdf = await readFile((await download.path())!);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.toString('latin1').match(/\/Type \/Page /g)).toHaveLength(6);

@@ -32,7 +32,7 @@ function SaveShare({ rows, pages }: { rows: MyProgressRows; pages: React.RefObje
     try {
       const { reportPdf } = await import('../../lib/myProgress/makePdf');
       const file = await reportPdf([...pages.current.querySelectorAll('section')] as HTMLElement[],
-        `My progress, ${m.month} ${m.year}`, `WMT My progress ${m.month} ${m.year}.pdf`, setDone);
+        `My progress, ${m.month} ${m.year}`, `WMT-My-progress-${m.month}-${m.year}.pdf`, setDone);
       if (how === 'share') await navigator.share({ files: [file], title: `My progress, ${m.month} ${m.year}` });
       else {
         const url = URL.createObjectURL(file), a = document.createElement('a');
