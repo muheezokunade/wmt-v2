@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(52);
+select plan(55);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -226,6 +226,32 @@ select is((public.today_start(null, null) ->> 'unread')::int,
 select is((select enabled from public.notification_settings where user_id = pg_temp.u(4) and topic = 'salah'), false,
   'SA-40: the member sees their own');
 reset role;
+
+-- The daily limit (Reviewer, #830 27 Dec 17:00, point 5): the five alerts never use up a member's ordinary notices, and the
+-- last call still comes. Five alerts and two ordinary notices sent today; the third ordinary one goes, the fourth stops at
+-- the limit of 3, and the last call (urgent, as queue_due_notifications sends it) goes all the same.
+delete from public.notifications where user_id = pg_temp.u(4);
+insert into public.notifications (space_id, user_id, kind, topic, title, body, dedupe_key, urgent, send_after, push_status, sent_at)
+select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'salah', 'salah', p, 'Fixture', 'salah:2027-03-11:' || p, false,
+       private.rules_now() - interval '1 hour', 'sent', private.rules_now() - interval '1 hour'
+  from unnest(array['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) p;
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, urgent, send_after, push_status, sent_at)
+select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'system', 'Sent ' || n, 'Fixture', 'sa-limit-sent-' || n, false,
+       private.rules_now() - interval '2 hours', 'sent', private.rules_now() - interval '2 hours' from generate_series(1, 2) n;
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, urgent, send_after)
+values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'system', 'Third', 'Fixture', 'sa-limit-third', false, private.rules_now());
+select is((select count(*)::int from public.claim_notification_batch(50) where title = 'Third'), 1,
+  'SA-53: after five alerts and two others today, a third ordinary notice still goes');
+update public.notifications set push_status = 'sent', sent_at = private.rules_now() where dedupe_key = 'sa-limit-third';
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, urgent, send_after)
+values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'system', 'Fourth', 'Fixture', 'sa-limit-fourth', false, private.rules_now());
+select private.queue_notification('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(4), 'last_call', 'One hour to the lock',
+  '2 more and today counts.', '/today', 'lastcall:sa-limit', true);
+create temp table limited as select * from public.claim_notification_batch(50);
+select results_eq($$ select title from limited order by title $$, $$ values ('One hour to the lock') $$,
+  'SA-54: the last call goes all the same; the fourth ordinary one doesn''t');
+select is((select push_status from public.notifications where dedupe_key = 'sa-limit-fourth'), 'capped',
+  'SA-55: the fourth stops at the limit of 3, counting only ordinary notices');
 
 select * from finish();
 rollback;

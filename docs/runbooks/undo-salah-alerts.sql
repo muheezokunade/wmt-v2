@@ -1,4 +1,4 @@
--- Undo SALAH-ALERTS (20270223004000) by itself, after the PR's code is reverted (the app and the notify Worker): the
+-- Undo SALAH-ALERTS (20270222997800) by itself, after the PR's code is reverted (the app and the notify Worker): the
 -- sweep queues no salah alert, the bell counts every unread notice again, the claim is main's one-argument claim, and every
 -- salah table, function, queued alert and the salah_alerts flag go. The members' own "salah" switches
 -- (notification_settings, topic 'salah') are deleted too: without the feature they mean nothing.

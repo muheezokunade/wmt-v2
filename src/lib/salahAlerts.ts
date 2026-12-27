@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
  * SALAH-ALERTS (Muheez's decisions on #830; Reviewer, 25 Dec 19:26 and 20:26): an alert at each salah, sent by the notify
- * Worker from times worked out on our side (20270223004000_salah_alerts.sql). On for whoever gets notifications, off in
+ * Worker from times worked out on our side (20270222997800_salah_alerts.sql). On for whoever gets notifications, off in
  * one tap: the member's own notification_settings row, topic 'salah' (a missing row means on). Everything waits behind
  * the platform flag `salah_alerts` until Muheez turns it on.
  */
