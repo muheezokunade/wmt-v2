@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: ['390', '820', iphone]
+        project: [iphone]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,4 +35,4 @@ jobs:
       - name: Both files, 10 times each
         env:
           PREVIEW_URL: http://127.0.0.1:4173
-        run: npx playwright test e2e/second-tap.iphone.spec.ts e2e/prayer-still.iphone.spec.ts e2e/tick-still.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
+        run: npx playwright test e2e/probe/located-log.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=12 --workers=3 --retries=0 --reporter=line
