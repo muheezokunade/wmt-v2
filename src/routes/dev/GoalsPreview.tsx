@@ -1,3 +1,4 @@
+import { prayersApartKey } from '../../lib/prayersApartDay';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -117,6 +118,8 @@ function sampleWeek(today: Date, state: string): WeeklyReview {
 export function GoalsPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
+    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
     const today = new Date();
     const moved = new URLSearchParams(window.location.search).has('moved');
     const big = new URLSearchParams(window.location.search).has('big');
