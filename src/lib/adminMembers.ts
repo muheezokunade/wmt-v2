@@ -38,8 +38,11 @@ export type AdminMember = {
   set_up?: boolean;
   /** MEMBERS-FILTERS (897600): the last day of today's full pause; null when not on one. */
   paused_until?: string | null;
-  /** MEMBERS-FILTERS: an active member with no tick yet today, in their own day. No reason is given. */
-  nothing_today?: boolean;
+  /**
+   * MEMBERS-FILTERS: an active member, not on a full pause, with no action or prayer to tick today, and why where admins
+   * may know it. Null when they have something to tick (or when their own excused days set it aside: nobody is told).
+   */
+  nothing_to_tick?: { why: 'no_goals' | 'starts' | 'paused' | null; on?: string | null } | null;
   /** MEMBERS-FILTERS: the owner's Members screen only (numbers = true); the read is logged. Null: no number. */
   whatsapp?: string | null;
   status: MemberStatus;
@@ -70,9 +73,19 @@ export const isNew = (m: Pick<AdminMember, 'status' | 'joined_at'>, now = Date.n
   m.status !== 'inactive' && now - Date.parse(m.joined_at) < NEW_DAYS * 86_400_000;
 /** MEMBERS-FILTERS: on a full pause today. */
 export const isPaused = (m: Pick<AdminMember, 'status' | 'paused_until'>) => m.status !== 'inactive' && Boolean(m.paused_until);
-/** MEMBERS-FILTERS: nothing ticked yet today (not someone still setting up). */
-export const isNothingToday = (m: Pick<AdminMember, 'status' | 'nothing_today' | 'set_up'>) =>
-  m.status !== 'inactive' && m.nothing_today === true && m.set_up !== false;
+/** MEMBERS-FILTERS: nothing to tick today (not someone still setting up, who has their own filter). */
+export const isNothingToTick = (m: Pick<AdminMember, 'status' | 'nothing_to_tick' | 'set_up' | 'paused_until'>) =>
+  m.status !== 'inactive' && Boolean(m.nothing_to_tick) && m.set_up !== false && !m.paused_until;
+/** Why, where admins may know it: "No goals yet", "Starts Mon 28 Dec", "All actions paused"; null otherwise. */
+export function nothingToTickReason(m: Pick<AdminMember, 'nothing_to_tick'>): string | null {
+  const n = m.nothing_to_tick;
+  if (!n) return null;
+  if (n.why === 'no_goals') return 'No goals yet';
+  if (n.why === 'paused') return 'All actions paused';
+  if (n.why === 'starts' && n.on)
+    return `Starts ${new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${n.on}T12:00:00Z`)).replace(',', '')}`;
+  return null;
+}
 /** "Paused to 3 Jan". */
 export const pausedToLabel = (until: string) =>
   `Paused to ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${until}T12:00:00Z`))}`;

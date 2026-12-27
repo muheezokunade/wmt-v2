@@ -21,7 +21,8 @@ import {
   isUnpaired,
   isNew,
   isPaused,
-  isNothingToday,
+  isNothingToTick,
+  nothingToTickReason,
   pausedToLabel,
   numberLabel,
   whatsappLink,
@@ -113,7 +114,7 @@ export function Component() {
       setup: c((m) => m.status !== "inactive" && m.set_up === false),
       new: c((m) => isNew(m)),
       paused: c(isPaused),
-      nothing: c(isNothingToday),
+      nothing: c(isNothingToTick),
     };
   }, [all]);
 
@@ -154,7 +155,7 @@ export function Component() {
                 : filter === "paused"
                   ? !isPaused(m)
                   : filter === "nothing"
-                    ? !isNothingToday(m)
+                    ? !isNothingToTick(m)
                     : m.status !== filter
     )
       return false;
@@ -170,19 +171,19 @@ export function Component() {
   shown.sort(filter === "unpaired" ? byFamily : byNeed);
   const current = all.find((m) => m.user_id === selected) ?? null;
 
+  // MEMBERS-FILTERS (Reviewer, 08:47): the ones Muheez looks for first, the same for admins.
   const FILTERS: Array<[Filter, string, number]> = [
     ["all", "Active", counts.all],
-    // MEMBERS-FILTERS
     ["new", "New", counts.new],
     ["paused", "Paused", counts.paused],
-    ["nothing", "Nothing today", counts.nothing],
+    ["nothing", "Nothing to tick", counts.nothing],
+    ["inactive", "Inactive", counts.inactive],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
     ["trial", "On trial", counts.trial],
     ["unpaired", "No buddy", counts.unpaired],
     ...(counts.setup || filter === "setup" ? [["setup", "Not set up", counts.setup] as [Filter, string, number]] : []),
-    ["inactive", "Inactive", counts.inactive],
   ];
 
   return (
@@ -251,8 +252,9 @@ export function Component() {
                     <span className={`${s.itemLine} ${s.dotted}`}>
                       <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
                       {unpaired(m) && <><span>No buddy</span>{" "}</>}
-                      {/* MEMBERS-FILTERS: a pause is the one reason the list gives. */}
+                      {/* MEMBERS-FILTERS: a pause, or why there's nothing to tick where admins may know it. Never excused days. */}
                       {isPaused(m) && m.paused_until && <><span>{pausedToLabel(m.paused_until)}</span>{" "}</>}
+                      {isNothingToTick(m) && nothingToTickReason(m) && <><span>{nothingToTickReason(m)}</span>{" "}</>}
                       <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
                     {owner && <span className={s.numberSpace} aria-hidden="true" />}

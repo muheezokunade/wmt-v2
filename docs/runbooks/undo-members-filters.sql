@@ -1,5 +1,5 @@
 -- Undo MEMBERS-FILTERS (20270222897600) by itself: admin_members goes back to main's exactly (one argument, STABLE, no
--- paused_until, nothing_today or numbers, and no log line), and the Join form's email index goes. The log lines already
+-- paused_until, nothing_to_tick or numbers, and no log line), and the Join form's email index goes. The log lines already
 -- written stay. Undo the screen with the PR's revert first, so no build asks for the second argument.
 -- Run as one transaction. It stops, changing nothing, if a later update has changed admin_members since.
 begin;
@@ -25,13 +25,14 @@ begin$a$],
     array['  return coalesce((', '  v_out := coalesce(('],
     array[$a$               private.on_full_pause(p_space, m.user_id) as paused,
 $a$, $a$               private.on_full_pause(p_space, m.user_id) as paused,
-               -- MEMBERS-FILTERS: the last day of today's full pause; whether they've ticked nothing yet today; the owner's numbers.
+               -- MEMBERS-FILTERS: the last day of today's full pause; why there's nothing to tick today; the owner's numbers.
                (select max(pz.end_day) from public.pauses pz
                  where pz.space_id = p_space and pz.user_id = m.user_id and pz.cancelled_at is null
                    and d.today between pz.start_day and pz.end_day) as paused_until,
-               (m.status = 'active' and not exists (
-                  select 1 from public.task_days td
-                   where td.owner_id = m.user_id and td.day = d.today and td.space_id = p_space and td.done)) as nothing_today,
+               case when m.status = 'active' and not exists (
+                      select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = m.user_id and pz.cancelled_at is null
+                         and d.today between pz.start_day and pz.end_day)
+                    then private.nothing_to_tick(p_space, m.user_id, d.today) end as nothing_to_tick,
                case when v_owner and p_numbers then coalesce(
                  (select c.phone from public.whatsapp_contacts c
                    where c.user_id = m.user_id and c.verified_at is not null and c.stopped_at is null),
@@ -64,5 +65,6 @@ end $undo$;
 revoke all on function public.admin_members(uuid) from public, anon;
 grant execute on function public.admin_members(uuid) to authenticated, service_role;
 drop index if exists public.website_registrations_space_email_lower;
+drop function private.nothing_to_tick(uuid, uuid, date);
 
 commit;

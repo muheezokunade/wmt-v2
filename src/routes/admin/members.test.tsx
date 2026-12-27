@@ -193,15 +193,18 @@ describe('Admin members (A-02)', () => {
   });
 });
 
-describe('MEMBERS-FILTERS: New, Paused, Nothing today, and the owner\'s numbers', () => {
+describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s numbers', () => {
   const DAY = 86_400_000;
   const when = (d: number) => new Date(Date.now() + d * DAY).toISOString();
   const LIST: adminMembers.AdminMember[] = [
-    { ...base, user_id: 'n', first_name: 'Nafisa', joined_at: when(-3), nothing_today: true, whatsapp: '+2348000000011' },
-    { ...base, user_id: 'p', first_name: 'Rahma', paused_until: when(4).slice(0, 10), nothing_today: true, whatsapp: null },
-    { ...base, user_id: 't', first_name: 'Ticked', nothing_today: false, whatsapp: '+447700900123' },
-    { ...base, user_id: 's', first_name: 'Setting', set_up: false, nothing_today: true, joined_at: when(-1) },
-    { ...base, user_id: 'x', first_name: 'Xavier', membership_status: 'left', status: 'inactive', joined_at: when(-2), nothing_today: false, paused_until: null },
+    { ...base, user_id: 'n', first_name: 'Nafisa', joined_at: when(-3), nothing_to_tick: { why: 'starts', on: '2027-01-04' }, whatsapp: '+2348000000011' },
+    { ...base, user_id: 'p', first_name: 'Rahma', paused_until: when(4).slice(0, 10), nothing_to_tick: null, whatsapp: null },
+    { ...base, user_id: 't', first_name: 'Ticked', nothing_to_tick: null, whatsapp: '+447700900123' },
+    { ...base, user_id: 's', first_name: 'Setting', set_up: false, nothing_to_tick: { why: 'starts', on: null }, joined_at: when(-1) },
+    { ...base, user_id: 'g', first_name: 'Goalless', nothing_to_tick: { why: 'no_goals' } },
+    { ...base, user_id: 'q', first_name: 'Quietened', nothing_to_tick: { why: 'paused' } },
+    { ...base, user_id: 'w', first_name: 'Weekend', nothing_to_tick: { why: null } },
+    { ...base, user_id: 'x', first_name: 'Xavier', membership_status: 'left', status: 'inactive', joined_at: when(-2), nothing_to_tick: null, paused_until: null },
   ];
   const row = (name: string) => screen.queryByText(name)?.closest('button') ?? null;
   const asOwner = { spaces: [{ ...TEST_SPACE, role: 'owner' as const }] };
@@ -227,14 +230,24 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing today, and the owner\'s numbers'
     expect(row('Nafisa')).toBeNull();
   });
 
-  it('Nothing today: no tick yet, not someone still setting up, and no reason but a pause', async () => {
+  it('Nothing to tick: why, where admins may know it; not someone setting up or on a full pause', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);
-    await user.click(await screen.findByRole('button', { name: 'Nothing today 2' }));
-    expect(row('Nafisa')?.textContent).not.toMatch(/excused|sick|travel|reason|Paused/i);
-    expect(row('Rahma')?.textContent).toContain('Paused to');
+    await user.click(await screen.findByRole('button', { name: 'Nothing to tick 4' }));
+    expect(row('Nafisa')?.textContent).toContain('Starts Mon 4 Jan');
+    expect(row('Goalless')?.textContent).toContain('No goals yet');
+    expect(row('Quietened')?.textContent).toContain('All actions paused');
+    expect(row('Weekend')?.textContent).not.toMatch(/Starts|No goals|paused|excused/i);
+    expect(row('Rahma')).toBeNull();
     expect(row('Ticked')).toBeNull();
     expect(row('Setting')).toBeNull();
+  });
+
+  it('the filters come in the order Muheez looks for them, for admins too', async () => {
+    renderApp('/admin/members', asAdmin);
+    const group = await screen.findByRole('group', { name: 'Show' });
+    expect(within(group).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/\s*[\d\u2007]+$/, ''))).toEqual(
+      ['Active', 'New', 'Paused', 'Nothing to tick', 'Inactive', 'At risk', 'Blocked', 'Quiet', 'On trial', 'No buddy', 'Not set up']);
   });
 
   it('the owner: the number under each name as a WhatsApp link, "No number" otherwise; the list asks for numbers', async () => {
@@ -243,7 +256,7 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing today, and the owner\'s numbers'
     expect(link.getAttribute('href')).toBe('https://wa.me/2348000000011');
     expect(link.closest('button')).toBeNull();
     expect(screen.getByRole('link', { name: 'WhatsApp Ticked: +447700900123' }).getAttribute('href')).toBe('https://wa.me/447700900123');
-    expect(screen.getAllByText('No number').length).toBe(2);   // Rahma, Setting (Xavier is under Inactive)
+    expect(screen.getAllByText('No number').length).toBe(5);   // Rahma, Setting, Goalless, Quietened, Weekend (Xavier is under Inactive)
     expect(vi.mocked(adminMembers.useAdminMembers)).toHaveBeenCalledWith(TEST_SPACE.id, true, true);
   });
 

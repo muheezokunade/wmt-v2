@@ -277,8 +277,11 @@
    can't be inside one), over a line the row keeps free for it. */
 .memberWrap { position: relative; }
 .numberSpace { display: block; height: 1.125rem; }
-.memberNumber { position: absolute; left: calc(12px + 36px + 12px); bottom: 12px; max-width: calc(100% - 72px); overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.memberNumber { position: absolute; left: calc(12px + 36px + 12px); bottom: 0; box-sizing: border-box; height: 44px; padding-bottom: 12px;
+  display: inline-flex; align-items: flex-end; max-width: calc(100% - 72px); overflow: hidden; white-space: nowrap;
+  font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+/* 44 px to tap, the row no taller: the box runs from the row's bottom edge up over the line above, on the number's own
+   width only, so a tap beside it still opens the member. */
 .memberNumber:hover { text-decoration: underline; }
 .memberNoNumber { font-weight: 400; color: var(--ink-muted); pointer-events: none; }
 @container members-list (min-width: 580px) { .memberNumber { max-width: calc(40% - 110px); } }
