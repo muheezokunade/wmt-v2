@@ -9,7 +9,7 @@
 --     decide what to do about each one's next payment.
 --   * memberships.solo_since (920000) stays. Nothing reads it, so a member made solo shows as having no family, as on main,
 --     and an admin can put them in one. Pairs without a family stay in buddy_pairs (family_id stays nullable, with its
---     check and its two indexes); under main's policy only admins can read those pairs, so the two members don't see each
+--     check and its two indexes), and family_nudges.family_id stays nullable too; under main's policy only admins can read those pairs, so the two members don't see each
 --     other's day until an admin pairs them inside a family.
 --   * subscriptions.unpaid_since (940000) stays, unused.
 --   * 950000 (fee words) and 960000 (donation day) changed only functions, which go back below.
