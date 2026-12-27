@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Button, ButtonLink, TextButton } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
 import { CoachApiContext, type RamadanDays } from '../../lib/coach';
-import { monthEnd, monthName, monthStart } from '../../lib/goals';
+import { monthEnd, monthName } from '../../lib/goals';
+import { ramadanMonth } from '../../lib/ramadanPlans';
 import { CoachIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
@@ -15,8 +16,6 @@ import s from './Coach.module.css';
 const on = (iso: string) => new Date(`${iso}T12:00:00`);
 const longDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(on(iso)).replace(',', '');
 const cellDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(on(iso)).replace(',', '');
-/** The month a plan is saved in: the one its first day is in. The database makes the rest of it when that month ends. */
-export const ramadanMonth = (days: RamadanDays) => monthStart(on(days.starts));
 
 export function Crescent({ title, children, headingRef, onChange }: {
   title: ReactNode; children: ReactNode; headingRef?: Ref<HTMLHeadingElement>; /** The whole card opens this, and what a screen reader calls it. */ onChange?: { label: string; open: () => void };

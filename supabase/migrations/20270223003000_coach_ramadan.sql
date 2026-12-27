@@ -3,6 +3,26 @@
 -- a plan that hasn't started moves with them, and so does the end. The actions are ordinary ones in every other way.
 -- For every other goal, everything here does exactly what it did before.
 
+-- People are ticking while this runs: both tables together, before anything else (docs/engineering/busy-tables.md).
+do $$
+declare
+  v_before text := current_setting('lock_timeout');
+  v_until timestamptz := clock_timestamp() + interval '60 seconds';
+begin
+  loop
+    begin
+      perform set_config('lock_timeout', '2s', true);     -- nothing is held yet; but everyone who asks after this waits behind it
+      lock table public.tasks in access exclusive mode;
+      lock table public.goals in access exclusive mode nowait;  -- at once, or let go: someone may hold it and be waiting for us
+      exit;
+    exception when lock_not_available then
+      if clock_timestamp() > v_until then raise exception 'COACH-RAMADAN: the tables stayed in use too long; run this update again'; end if;
+      perform pg_sleep(0.1);
+    end;
+  end loop;
+  perform set_config('lock_timeout', v_before, true);
+end $$;
+
 select private.allow_feature_flag('coach_ramadan', 'COACH-RAMADAN: off until Muheez has approved the plan for Ramadan');
 
 alter table public.goals

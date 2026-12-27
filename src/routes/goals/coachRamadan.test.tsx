@@ -150,7 +150,8 @@ it('fasting with an illness is for their doctor and someone of knowledge; elsewh
   show(talking({ kind: 'refer', about: 'health' }));
   expect(screen.getByText(REFER_FASTING)).toBeTruthy();
   cleanup();
-  const { ramadan: _, ...session } = talking({ kind: 'refer', about: 'health' }).session!;
+  const session = talking({ kind: 'refer', about: 'health' }).session!;
+  delete session.ramadan;
   show({ ...open, session }, '/goals/coach');
   expect(screen.getByText(REFER.health)).toBeTruthy();
 });
