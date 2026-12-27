@@ -536,3 +536,6 @@ $n$  v_out := v_out || jsonb_build_object('day_prayers', (   -- PRAYERS-APART
                                                  'left', x.left_prayers) order by x.day), '[]'::jsonb)
       from private.day_prayers x where x.user_id = v_user));
   v_out := v_out || jsonb_build_object('missed_day_undos', ($n$);
+
+-- The helper goes, so a later update in the same session can make its own.
+drop function pg_temp.pa_patch(regprocedure, text, text);

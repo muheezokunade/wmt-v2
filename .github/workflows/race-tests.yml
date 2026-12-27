@@ -52,6 +52,14 @@ jobs:
       - name: Pretend day (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: bash scripts/pretend-day/run.sh
+      # PRAYERS-APART (Reviewer, c676): the same day with the group's date set, where the update is in.
+      - name: Pretend day with PRAYERS-APART switched on (made-up members, rolled back)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: PRETEND_APART=1 bash scripts/pretend-day/run.sh
+      # PRAYERS-APART (Reviewer, c676): the script that sets the date, and its way back, every case rolled back.
+      - name: The date script and its way back (made-up members, rolled back)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: bash scripts/oneoff/prayers-apart-date.test.sh
       # PRAYERS-APART (Reviewer, c675): the evening notice's one-off script, on this database, every case rolled back.
       - name: The evening notice script (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}

@@ -10,9 +10,14 @@
 \else
   \set no_skips 0
 \endif
+\if :{?apart}
+\else
+  \set apart 0
+\endif
 begin;
 set local search_path = public, extensions;
 select set_config('pretend.no_skips', :'no_skips', true) is null;
+select set_config('pretend.apart', :'apart', true) is null;
 
 create temp table seen (member text, what text, value text) on commit drop;
 create temp table told_before (id uuid) on commit drop;
@@ -60,9 +65,11 @@ create function pg_temp.members() returns setof kinds language sql as $$ select 
 create function pg_temp.solo_in() returns boolean language sql as $$ select to_regproc('public.set_member_solo') is not null $$;
 create function pg_temp.no_fee_in() returns boolean language sql as $$ select to_regproc('public.set_fee_free') is not null $$;
 create function pg_temp.deadline_in() returns boolean language sql as $$ select to_regproc('private.fee_deadline') is not null $$;
--- PRAYERS-APART (20270222997500): where the release has it, the group's prayers stand apart from 12 January (the day before), as WMT's do
--- from 1 January. Where it doesn't, the old rule, and its kinds are skipped.
-create function pg_temp.apart_in() returns boolean language sql as $$ select to_regproc('private.prayers_apart_judge') is not null $$;
+-- PRAYERS-APART (20270222997500): asleep by default, as it goes live (no date set), and then every answer is as before.
+-- With psql variable apart=1 (PRETEND_APART=1) and the update in, the group's prayers stand apart from 12 January (the day
+-- before), as WMT's do from 1 January; without either, its kinds are skipped.
+create function pg_temp.apart_in() returns boolean language sql as $$
+  select to_regproc('private.prayers_apart_judge') is not null and current_setting('pretend.apart') = '1' $$;
 
 -- The group: WMT's rules (built-in prayers, 80% by 11pm, voice notes by 9am, a donation, ticking paused by anything overdue).
 select pg_temp.at('2026-12-01 09:00+00');
@@ -496,7 +503,7 @@ insert into skip select k, 'SOLO (20270222920000) is not in this release' from k
 insert into skip select k, 'NO-FEE (20270222930000) is not in this release' from kinds where k in ('no_fee', 'solo_no_fee') and not pg_temp.no_fee_in();
 insert into skip select 'solo_no_fee', 'SOLO (20270222920000) is not in this release' where not pg_temp.solo_in() and pg_temp.no_fee_in();
 insert into skip select 'fee_last_day', 'FEE-DEADLINE (20270222940000) is not in this release' where not pg_temp.deadline_in();
-insert into skip select k, 'PRAYERS-APART (20270222997500) is not in this release' from kinds
+insert into skip select k, 'PRAYERS-APART is asleep (no date set) or not in this release: PRETEND_APART=1 switches it on' from kinds
  where k in ('prayer_left', 'only_prayers', 'excused_nothing') and not pg_temp.apart_in();
 delete from skip where current_setting('pretend.no_skips') = '1';
 
