@@ -34,7 +34,7 @@ jobs:
       - name: Build and serve
         run: |
           VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY=local-test npx vite build --logLevel warn
-          nohup npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done; cat preview.log; exit 1
       - name: Thirty runs, three at a time as CI runs them
         env:
