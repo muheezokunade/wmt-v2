@@ -635,9 +635,13 @@ export function Component() {
       r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
       r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
+    // PRAYERS-APART (SAYS-OTHERWISE 9, Reviewer c692): from the start date, by their first day (tomorrow), the day also needs
+    // all five prayers. Before it, the two lines read as they do now.
+    const apart = prayersApartNow(new Date(Date.now() + 86_400_000));
     const list: Array<[string, ReactNode]> = [
-      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
-      [`Under ${r.standard}%? That’s a missed day.`,
+      [apart ? `All five prayers and ${r.standard}% of your actions by ${lock}? You’re good.` : `${r.standard}% by ${lock}? You’re good.`,
+        <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
+      [apart ? `A prayer left, or under ${r.standard}%? That’s a missed day.` : `Under ${r.standard}%? That’s a missed day.`,
         owed.length
           ? <>You owe {owed[0]}{owed[1] && <>, and {owed[1]}</>}. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
