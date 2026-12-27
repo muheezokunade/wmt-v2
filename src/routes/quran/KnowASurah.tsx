@@ -94,6 +94,25 @@ function Question({ entry, q, index, total, choices, answered, verses, reads, on
   </section>;
 }
 
+/** After the score: each question they missed, its right answer, and a tap that opens its ayah (or the introduction). */
+function Missed({ entry, verses, missed }: { entry: KnownSurah; verses: Map<number, MushafVerse>; missed: SurahQuestion[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return <section aria-labelledby="know-again">
+    <h3 id="know-again" className={s.heading}>Look at these again</h3>
+    <ul className={s.list}>
+      {missed.map((q, i) => <li key={i} className={s.again}>
+        <p className={s.againQuestion}>{q.question}</p>
+        <p className={s.againAnswer}>{q.answer}</p>
+        <button type="button" className={s.againOpen} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+          {q.ayah === null ? 'About this surah' : `Ayah ${q.ayah}`}
+        </button>
+        {open === i && (q.ayah === null ? <About entry={entry} />
+          : <ol className={s.list}><Ayah number={q.ayah} verse={verses.get(q.ayah)} explanation={entry.explanations[q.ayah - 1]!} /></ol>)}
+      </li>)}
+    </ul>
+  </section>;
+}
+
 export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
   entry: KnownSurah; load?: typeof readerContent; language?: QuranLanguage;
 }) {
@@ -125,7 +144,8 @@ export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
         onPick={(choice) => setAnswers((done) => [...done.slice(0, index), { picked: choice, right: choice === entry.questions[index]!.answer }])}
         onNext={() => { if (index + 1 < total) setIndex(index + 1); else setStep('done'); top(); }} />}
       {step === 'done' && <section className={s.done} aria-labelledby="know-done">
-        <h2 id="know-done" className={s.questionText}>You got {right} of {total}.</h2>
+        <h2 id="know-done" className={s.questionText}>{right === total ? `You got all ${total}. Maa shaa Allaah.` : `You got ${right} of ${total}.`}</h2>
+        {right < total && <Missed entry={entry} verses={verses} missed={entry.questions.filter((_, i) => !answers[i]?.right)} />}
         <Button block className={s.button} onClick={() => { setAnswers([]); setIndex(0); setStep('learn'); top(); }}>Go through it again</Button>
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}

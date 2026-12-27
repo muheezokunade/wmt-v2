@@ -85,3 +85,33 @@ it('KNOW-A-SURAH: the list has every surah in the file', () => {
   expect(screen.getByRole('link', { name: /Al-‘Asr/ }).getAttribute('href')).toBe('/grow/quran/know/103');
   expect(screen.getByRole('link', { name: /Al-Ikhlaas/ })).toBeTruthy();
 });
+
+it('KNOW-A-SURAH: after the score, the missed questions with their answers, each opening its ayah; none missed says so', async () => {
+  const asr = knownSurah(103)!;
+  const two = { ...asr, questions: asr.questions.slice(0, 2) };
+  const user = userEvent.setup();
+  shown(<KnowASurah entry={two} load={load} />);
+  await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+  await user.click(screen.getByRole('button', { name: two.questions[0]!.wrong[0] }));
+  await user.click(screen.getByRole('button', { name: 'Next question' }));
+  await user.click(screen.getByRole('button', { name: two.questions[1]!.answer }));
+  await user.click(screen.getByRole('button', { name: 'See how you did' }));
+  expect(screen.getByRole('heading', { name: 'You got 1 of 2.' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Look at these again' })).toBeTruthy();
+  expect(screen.getByText(two.questions[0]!.question)).toBeTruthy();
+  expect(screen.queryByText(two.questions[1]!.question)).toBeNull();
+  const open = screen.getByRole('button', { name: `Ayah ${two.questions[0]!.ayah}` });
+  expect(open.getAttribute('aria-expanded')).toBe('false');
+  await user.click(open);
+  expect(screen.getByText(asr.explanations[two.questions[0]!.ayah! - 1]!)).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/points|stars|reward/i);
+
+  await user.click(screen.getByRole('button', { name: 'Go through it again' }));
+  await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+  for (const [i, q] of two.questions.entries()) {
+    await user.click(screen.getByRole('button', { name: q.answer }));
+    await user.click(screen.getByRole('button', { name: i === 1 ? 'See how you did' : 'Next question' }));
+  }
+  expect(screen.getByRole('heading', { name: 'You got all 2. Maa shaa Allaah.' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Look at these again' })).toBeNull();
+});
