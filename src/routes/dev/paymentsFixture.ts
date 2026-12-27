@@ -22,6 +22,8 @@ export const previewPayments: AdminPayments = {
     { id: 'halimah', name: 'Halimah', membership: 'active', subscription: 'active', paid_until: '2027-01-12', next_payment: '2027-01-12' },
     { id: 'safiyyah', name: 'Safiyyah', membership: 'active', subscription: 'blocked', paid_until: '2026-12-02', next_payment: null },
     { id: 'abdullah', name: 'Abdullah', membership: 'left', subscription: 'cancelled', paid_until: null, next_payment: null },
+    // PAYMENTS-ACTIVE: one switched off, for the "Inactive" row.
+    { id: 'zainab', name: 'Zainab', membership: 'deactivated', subscription: 'paused', paid_until: '2027-02-03', next_payment: null },
   ],
   payments: [
     ...samplePayments.payments,
