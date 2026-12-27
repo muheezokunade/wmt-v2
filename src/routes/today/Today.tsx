@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
@@ -23,8 +23,9 @@ import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTi
 import { holdUpdates } from '../../app/appUpdate';
 import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
-import { inZone, isFriday, lastKnownTimes, prayerPlaceKey, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
-import { asksForLocation, usePrayerLocation, usePrayerPlace } from '../../lib/prayerLocation';
+import { hasCoords, inZone, isFriday, lastKnownTimes, lastKnownTimesFor, prayerPlaceKey, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { usePrayerLocation, usePrayerPlace } from '../../lib/prayerLocation';
+import { rememberPlace, rememberedPlace } from '../../lib/prayerPlaceMemory';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
@@ -230,18 +231,28 @@ export function Component() {
   // today's times if this phone has them, otherwise the last ones it had for this same place (a minute or two out). When
   // today's arrive later, only the words change; the rows don't move under a finger. A new order comes the next time
   // Today opens, when the day changes, or when the member sets an action's time here (placeVersion).
+  // While a member's saved location is still loading (Today opened from another page first), the place they last used on
+  // this phone stands in for it (Reviewer, 15:21): the same place, as nearly always, and nothing moves when it loads.
   const location = usePrayerLocation(userId);
-  const placeSettled = profile.data !== undefined && !(asksForLocation(userId) && location.isPending && location.fetchStatus !== 'idle');
+  const locating = location.data === undefined && location.fetchStatus !== 'idle';
+  const placeSettled = profile.data !== undefined && !locating;
   const placeId = prayerPlaceKey(place);
-  const orderSeed = (): PrayerHours | null => {
-    if (pt) return hoursOf(pt);
-    const known = lastKnownTimes(place);
-    return known && data ? hoursOf(inZone(known, data.time_zone)) : null;
-  };
+  const keptPlace = useMemo(() => (profile.data !== undefined && locating ? rememberedPlace(userId) : null), [userId, profile.data, locating]);
+  useEffect(() => {
+    if (userId && placeSettled) rememberPlace(userId, place && hasCoords(place) ? placeId : null);
+  }, [userId, placeSettled, placeId, place]);
+  const orderPlace = placeSettled ? placeId : keptPlace;
+  const inZoneHours = (t: PrayerTimes | null) => (t && data ? hoursOf(inZone(t, data.time_zone)) : null);
+  const orderSeed = (): PrayerHours | null =>
+    placeSettled ? (pt ? hoursOf(pt) : inZoneHours(lastKnownTimes(place))) : inZoneHours(lastKnownTimesFor(keptPlace));
   const [order, setOrder] = useState<{ day: string; place: string | null; version: number; hours: PrayerHours | null } | null>(null);
-  const orderNow = Boolean(order && data && order.day === data.day && order.place === placeId && order.version === placeVersion);
-  if (data && placeSettled && !orderNow) setOrder({ day: data.day, place: placeId, version: placeVersion, hours: orderSeed() });
-  const orderHours = orderNow ? order!.hours : orderSeed();
+  const seed = orderSeed();
+  const sameRun = Boolean(order && data && order.day === data.day && order.version === placeVersion);
+  const orderNow = sameRun && order!.place === orderPlace;
+  // The location turned out to be another place than last time: its order comes once its times are known, in one change.
+  const waitForPlace = sameRun && !orderNow && seed === null;
+  if (data && (placeSettled || keptPlace) && !orderNow && !waitForPlace) setOrder({ day: data.day, place: orderPlace, version: placeVersion, hours: seed });
+  const orderHours = orderNow || waitForPlace ? order!.hours : seed;
 
   /** The unsent ticks on the screen now: action, and the day it's for. */
   const shownPending = useRef(new Map<string, string>());

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answerPrayerTimes } from './prayerTimes';
+import { LAGOS_TIMES, answerPrayerTimes } from './prayerTimes';
 
 /**
  * PRAYER-STILL (Reviewer, #830 27 Dec 14:54): Today's list was put in order by the prayer times, and those come from an
@@ -109,5 +109,72 @@ test('another place\'s saved times are never used', async ({ page }) => {
   await page.waitForTimeout(250);
   expect(await order(page)).toEqual(plain);
   await expect(page.locator('section[aria-label*="·"]')).toHaveCount(0);
+  await expect(page.getByText(/7:00AM/)).toHaveCount(0);
+});
+
+/*
+ * Today opened from another page first: the member's saved location loads after the day (here 1.5 s later). Until then
+ * the place they last used on this phone stands in for it (Reviewer, 15:21). The city's times and the location's differ
+ * here on purpose: by the city, "Morning adhkar, 6:00am" comes before Fajr; by the location, after it.
+ */
+const HERE = '@6.45,3.39|3';
+const CITY_TIMES = { Fajr: '06:10', Dhuhr: '12:55', Asr: '16:20', Maghrib: '18:55', Isha: '20:05' };
+const PLACES = 'wmt.prayer-place.v1';
+const LATE = '/dev/today?at=12:00&located=late';
+async function answerByPlace(page: Page) {
+  await page.route(/api\.aladhan\.com/, (route) => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 200, data: { timings: /timingsByCity/.test(route.request().url()) ? CITY_TIMES : LAGOS_TIMES, meta: { timezone: 'Africa/Lagos' } } }),
+  }));
+}
+async function keep(page: Page, values: { times?: Record<string, unknown>; places?: Record<string, string> }) {
+  await page.evaluate(({ values, CACHE, PLACES }) => {
+    window.localStorage.clear();
+    if (values.times) window.localStorage.setItem(CACHE, JSON.stringify(values.times));
+    if (values.places) window.localStorage.setItem(PLACES, JSON.stringify(values.places));
+  }, { values, CACHE, PLACES });
+}
+const asSaved = (t: Record<string, string>) => ({ day: '2000-01-01', fajr: t.Fajr, dhuhr: t.Dhuhr, asr: t.Asr, maghrib: t.Maghrib, isha: t.Isha });
+/** Open Today with the location late; the order and layout when the list first shows, and once everything has arrived. */
+async function openLate(page: Page) {
+  await page.goto(LATE);
+  await page.getByRole('button', { name: /^\d+ done/ }).click();
+  await page.waitForTimeout(250);
+  const first = { order: await order(page), layout: await layout(page) };
+  await page.waitForTimeout(2500);   // the location (1.5 s), then its times
+  await expect(page.getByRole('checkbox', { name: /^Fajr, 5:41am/ })).toHaveCount(1);
+  return { first, last: { order: await order(page), layout: await layout(page) } };
+}
+
+test('location 1.5 s late, the same place as last time: no row moves', async ({ page }) => {
+  await answerByPlace(page);
+  await page.goto(OPEN);
+  await keep(page, { times: { [HERE]: asSaved(LAGOS_TIMES) }, places: { me: HERE } });
+  const { first, last } = await openLate(page);
+  expect(last.order).toEqual(first.order);
+  expect(moved(first.layout, last.layout), 'what moved').toEqual([]);
+});
+
+test('location 1.5 s late, a different place from last time: the right order once it loads, and never the old place\'s times', async ({ page }) => {
+  await answerByPlace(page);
+  await page.goto(OPEN);
+  await keep(page, { times: { [HERE]: asSaved(LAGOS_TIMES) }, places: { me: HERE } });
+  const { last: right } = await openLate(page);
+  await keep(page, { times: { '@9.00,7.00|3': asSaved({ Fajr: '07:00', Dhuhr: '13:30', Asr: '17:00', Maghrib: '19:30', Isha: '21:00' }) }, places: { me: '@9.00,7.00|3' } });
+  const { last } = await openLate(page);
+  expect(last.order).toEqual(right.order);
+  await expect(page.getByText(/7:00AM/)).toHaveCount(0);
+  expect(await page.evaluate((k) => window.localStorage.getItem(k), PLACES)).toBe(JSON.stringify({ me: HERE }));   // now kept
+});
+
+test('a second member on the same phone never gets the last person\'s place', async ({ page }) => {
+  await answerByPlace(page);
+  await page.goto(OPEN);
+  await keep(page, {});
+  const { first: plain } = await openLate(page);   // nothing kept for this member
+  // The last person used a place whose times would put Fajr after "Morning adhkar, 6:00am" and everything later.
+  await keep(page, { times: { '@9.00,7.00|3': asSaved({ Fajr: '07:00', Dhuhr: '13:30', Asr: '17:00', Maghrib: '19:30', Isha: '21:00' }) }, places: { 'someone-else': '@9.00,7.00|3' } });
+  const { first } = await openLate(page);
+  expect(first.order).toEqual(plain.order);
   await expect(page.getByText(/7:00AM/)).toHaveCount(0);
 });

@@ -46,6 +46,8 @@ import { addDays } from '../../lib/excused';
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
+/** PRAYER-STILL: a made-up saved location near Lagos, for ?located. */
+const DEV_LOCATION = { lat: 6.45, lng: 3.39, label: 'Near you', tz: 'Africa/Lagos' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
 
 /** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
@@ -205,8 +207,13 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
-    // SALAH-LOC: the sample member has no saved location (no request is made for it).
-    qc.setQueryData(prayerLocationKey(USER.id), null);
+    // SALAH-LOC: the sample member has no saved location (no request is made for it). PRAYER-STILL: ?located gives them one
+    // (made up, near Lagos), and ?located=late brings it 1.5 seconds after the page opens, as when Today is opened from
+    // another page first.
+    const located = new URLSearchParams(window.location.search).get('located');
+    if (located === 'late') {
+      void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
+    } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as

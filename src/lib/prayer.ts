@@ -109,8 +109,13 @@ export const prayerPlaceKey = (place: PrayerPlace | null): string | null => (pla
  * today's. Another place's times are never used.
  */
 export function lastKnownTimes(place: PrayerPlace | null): PrayerTimes | null {
-  if (!place) return null;
-  const known = readCache()[placeKey(place)];
+  return lastKnownTimesFor(prayerPlaceKey(place));
+}
+
+/** The same, by the place's key (a remembered place, before the location has loaded). */
+export function lastKnownTimesFor(key: string | null): PrayerTimes | null {
+  if (!key) return null;
+  const known = readCache()[key];
   return known?.fajr && known.isha ? { ...known, stale: true } : null;
 }
 
