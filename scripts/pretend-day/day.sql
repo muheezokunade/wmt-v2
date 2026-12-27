@@ -466,7 +466,7 @@ insert into want values
   ('prayer_left', 'streak', '0', 'A missed day takes the streak back to nothing.'),
   ('prayer_left', 'told', 'One hour to the lock | Your day is ready', 'Own actions done by noon, so no nudge; Isha unticked in the last hour, so the last call.'),
   ('prayer_left', 'last call', 'Isha still unticked.', 'The last call names the prayer still unticked, to her alone.'),
-  ('prayer_left', 'admin sees', 'compulsory, shown: none', 'An admin reads "a compulsory action was left undone", with no %, counts, list or prayer.'),
+  ('prayer_left', 'admin sees', 'must, shown: done,pct,tasks,total', 'An admin reads it as a MUST left, with her own actions and never a prayer (the one "compulsory" form comes with 20270222997900).'),
   ('only_prayers', 'refused ticks', '-', 'Ticks before the lock always count.'),
   ('only_prayers', '04:30 list', '5 to tick, 0 set aside', 'No actions of her own: the five prayers are her day.'),
   ('only_prayers', 'day', 'perfect 100%', 'PRAYERS-APART: with no own actions the prayers decide it; all five is perfect.'),

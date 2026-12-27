@@ -18,7 +18,8 @@ From a start date, the five prayers are compulsory and are no longer part of the
 
 ## Checking
 - **The pretend day** (`scripts/pretend-day/run.sh`) gives the pretend group the same rule from 13 January. Three kinds check it: `prayer_left`, `only_prayers` and `excused_nothing`. Other kinds' answers switch to "own actions only" where the release has the update.
-- **Who sees what:** only the member sees which prayer was left. From the start date, anyone else sees a day missed for a compulsory item (an own MUST or a prayer) as "compulsory", with no %, counts, list or MUST flag. `pct` and `must_missed` on `day_results` are the member's alone (`my_day_results`, `admin_day_pcts`). `private.day_prayers` has no grants. To check a member's day by hand, use the service role only:
+- **Who sees what:** only the member sees which prayer was left; anyone else reads a day missed for a prayer as a MUST left, with her own actions and never a prayer. `private.day_prayers` has no grants. A week later, `20270222997900` takes `pct` and `must_missed` on `day_results` away from members and gives admins one "compulsory" form with no %, counts or list; it waits so that yesterday's app, which reads those, has gone.
+- **Yesterday's app** (a phone that hasn't taken the new version): it sees every unticked compulsory prayer as a MUST, on Today and on the member's missed-day page, so it never says she's on track while a prayer is open. It still counts the prayers in its own %, so with every prayer ticked and her own actions under 80% it can show "on track" until the close. The close and every result come from the server and are right. To check a member's day by hand, use the service role only:
   ```sql
   select * from private.day_prayers where space_id = '<space>' and day = '<day>';
   ```

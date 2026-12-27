@@ -158,6 +158,8 @@ select is((select (p ->> 'done') || '/' || (p ->> 'total') || ' ' || (p ->> 'pct
   '5/5 100', 'PA-27: and her own actions, counted apart');
 select is((select count(*)::int from jsonb_array_elements(public.missed_day_page(pg_temp.s(), '2027-03-10') -> 'tasks') t where t ->> 'builtin' is not null),
   5, 'PA-28: her own page lists the five prayers');
+select is((select string_agg(t ->> 'title', ',') from jsonb_array_elements(public.missed_day_page(pg_temp.s(), '2027-03-10') -> 'tasks') t where (t ->> 'must')::boolean),
+  'Isha', 'PA-28b: for yesterday''s app, the prayer left is a MUST ("“Isha” is a MUST, and it wasn''t ticked")');
 select is((public.my_day(pg_temp.s()) -> 'yesterday' ->> 'status'), 'missed', 'PA-29: Today: yesterday was missed');
 select ok((select x ->> 'day' = '2027-03-10' and x ->> 'left' = '["isha"]' from jsonb_array_elements(public.export_my_data() -> 'day_prayers') x limit 1),
   'PA-30: her export has the prayers apart');
@@ -174,20 +176,18 @@ reset role;
 select pg_temp.as_user(9);   -- the owner
 set local role authenticated;
 select throws_ok($$select * from private.day_prayers$$, '42501', null, 'PA-34: the owner can''t read the prayers apart');
-select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'compulsory',
-  'PA-35: an admin''s missed-day page: a compulsory action was left undone');
-select ok((select not (p ?| array['prayers', 'pct', 'done', 'total', 'tasks']) from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
-  'PA-36: with no %, no counts, no list and no prayer');
-select is((select m - 'member' - 'own' - 'pardon_open' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
-            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'),
-  '{"day": "2027-03-10", "pct": null, "reason": "compulsory", "blocked": false, "must_missed": null}'::jsonb,
-  'PA-37: the admin list and the Undo page: the same one form, no % and no MUST flag');
+select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'must',
+  'PA-35: an admin''s missed-day page reads it as a MUST left (the one "compulsory" form is 20270222997900)');
+select ok((select not (p ? 'prayers') and not exists (select 1 from jsonb_array_elements(p -> 'tasks') t where t ->> 'builtin' is not null)
+             and p ->> 'total' = '5' from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
+  'PA-36: and no prayer at all, only her five own actions');
+select is((select m ->> 'reason' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
+            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'), 'must',
+  'PA-37: the admin list says MUST too, as yesterday''s app can show it');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(1), pg_temp.u(2)], array[date '2027-03-10']) order by pct nulls first limit 1), null::smallint,
-  'PA-37b: and no % beside her owed items');
+  'PA-37b: no % beside her owed items');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(2)], array[date '2027-03-10'])), 60::smallint,
   'PA-37c: a day missed for being under 80% keeps its %');
-select throws_ok($$select pct from public.day_results$$, '42501', null, 'PA-37d: an admin can''t read pct from the table');
-select throws_ok($$select must_missed from public.day_results$$, '42501', null, 'PA-37e: nor must_missed');
 select ok(not exists (select 1 from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
                        where m -> 'member' ->> 'id' = pg_temp.u(5)::text),
   'PA-38: the excused day without actions isn''t among an admin''s missed days: it closed like any day that counted');
@@ -207,6 +207,9 @@ set local role authenticated;
 select is((select p ->> 'due' || ' ' || (p ->> 'done') || ' ' || (p ->> 'left') || ' ' || (p ->> 'own_done') || '/' || (p ->> 'own_total')
              from (select public.my_day(pg_temp.s()) -> 'prayers' p) x), '5 3 ["maghrib", "isha"] 3/5',
   'PA-39: Today: the prayers apart from her own actions');
+select is((select string_agg(t ->> 'builtin', ',' order by t ->> 'builtin') from jsonb_array_elements(public.my_day(pg_temp.s()) -> 'tasks') t
+            where (t ->> 'must')::boolean), 'asr,dhuhr,fajr,isha,maghrib',
+  'PA-39b: for yesterday''s app, every compulsory prayer is a MUST, so it can''t say she''s on track while one is open');
 reset role;
 select pg_temp.as_user(1);
 set local role authenticated;
@@ -256,8 +259,8 @@ select is((select (x ->> 'done') || '/' || (x ->> 'total') || ' ' || (x ->> 'pct
 reset role;
 
 -- 10. Fridays and the morning notice ---------------------------------------------------------------------------------
-select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'), 'Jumu''ah or Dhuhr and Isha still unticked.',
-  'PA-49: on a Friday the last call says "Jumu''ah or Dhuhr", as Today does');
+select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'), 'Jumu''ah (or Dhuhr) and Isha still unticked.',
+  'PA-49: on a Friday the last call says "Jumu''ah (or Dhuhr)"');
 select is(private.last_call_words(array['fajr', 'dhuhr', 'isha'], true, 2, '2027-03-11'), 'Fajr, Dhuhr and Isha still unticked, and 2 more of your own.',
   'PA-50: three prayers and own actions short');
 -- The start date is 10 March: the notice that morning, once, and not on the days beside it.
