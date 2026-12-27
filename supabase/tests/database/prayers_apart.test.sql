@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(70);
+select plan(75);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -272,6 +272,16 @@ select set_config('wmt.test_now', '2027-03-10 06:30+00', true); select private.q
 select set_config('wmt.test_now', '2027-03-11 06:30+00', true); select private.queue_due_notifications();
 select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = pg_temp.u(6) and dedupe_key like 'prayers-apart-day:%'),
   'prayers-apart-day:2027-03-10 Your five prayers stand on their own from today', 'PA-51: the morning of the start date, one notice, and not on the days beside it');
+-- SAYS-OTHERWISE 2 and 3 (Reviewer, c697): the morning plan counts the prayers apart from the start date (as before the day
+-- before, and on excused days); the prayers' first day "starts" them.
+select is((select body from public.notifications where user_id = pg_temp.u(6) and dedupe_key = 'morning:2027-03-09') like '10 actions today. First up: %', true,
+  'PA-51f: the day before the start date, the morning plan as before ("10 actions")');
+select is((select regexp_replace(body, 'First up: .*$', 'First up: …') from public.notifications where user_id = pg_temp.u(6) and dedupe_key = 'morning:2027-03-11'),
+  '5 prayers and 5 actions today. First up: …', 'PA-51g: from the start date, "5 prayers and 5 actions"');
+select is((select regexp_replace(body, 'First up: .*$', 'First up: …') from public.notifications where user_id = pg_temp.u(3) and dedupe_key = 'morning:2027-03-11'),
+  '5 prayers today. First up: …', 'PA-51h: none of her own: "5 prayers"');
+select is((select body ~ '^[0-9]+ actions? today\. First up: ' from public.notifications where user_id = pg_temp.u(4) and dedupe_key = 'morning:2027-03-11'), true,
+  'PA-51i: on excused days exactly as before');
 -- Back from a pause (Reviewer, c695): told once, on the first morning they're back, within 90 days; only members from
 -- before the start date. u10 paused 8 to 12 March; u11 joined on 11 March; u12 away (deactivated) until June, back after 90
 -- days; u6 was told on the 10th and her notices have since been pruned.
@@ -305,6 +315,8 @@ select is((select count(*)::int from public.notifications where user_id = 'f9975
   'PA-51d: back more than 90 days after the start date: not told');
 select is((select string_agg(distinct n.user_id::text, ',') from public.notifications n where n.space_id = pg_temp.s() and n.title = 'Your five prayers stand on their own now'),
   'f9975000-0000-4000-8000-0000000000c0', 'PA-51e: nobody else, not even a member told on the start date whose notice was pruned');
+select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c1' and dedupe_key like 'prayers-first:%'),
+  'prayers-first:2027-03-12 Your five daily prayers start today', 'PA-51j: a member''s first prayers day after the start date says they start, once');
 
 -- 11. Setting the date on the release evening (Thursday 31 December, 23:10 Lagos = 22:10 UTC) --------------------------
 create function pg_temp.r() returns uuid language sql immutable as $$ select 'f9975000-0000-4000-8000-0000000000a3'::uuid $$;

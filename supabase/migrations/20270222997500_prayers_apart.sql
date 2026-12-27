@@ -288,6 +288,31 @@ $$;
 revoke all on function public.admin_day_pcts(uuid, uuid[], date[]) from public, anon;
 grant execute on function public.admin_day_pcts(uuid, uuid[], date[]) to authenticated;
 
+-- SAYS-OTHERWISE 3 (Reviewer, c697): the morning plan's count. From the start date the prayers aren't actions: "5 prayers
+-- and 3 actions", "5 prayers" with none of her own. Before it, and on excused days, exactly as before: "8 actions".
+create function private.morning_count_words(p_space uuid, p_user uuid, p_day date, p_total integer)
+returns text
+language plpgsql
+stable security definer
+set search_path = ''
+as $$
+declare
+  v_prayers integer;
+  v_own integer;
+begin
+  if not private.prayers_apart_on(p_space, p_day) or private.is_excused(p_user, p_day) then
+    return format('%s action%s', p_total, case when p_total = 1 then '' else 's' end);
+  end if;
+  select count(*) filter (where t.builtin in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')),
+         count(*) filter (where t.builtin is null or t.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha'))
+    into v_prayers, v_own
+    from private.tasks_on(p_space, p_user, p_day) t;
+  return format('%s prayer%s', v_prayers, case when v_prayers = 1 then '' else 's' end)
+      || case when v_own > 0 then format(' and %s action%s', v_own, case when v_own = 1 then '' else 's' end) else '' end;
+end;
+$$;
+revoke all on function private.morning_count_words(uuid, uuid, date, integer) from public, anon, authenticated;
+
 -- 4. Patches, each from the live body ---------------------------------------------------------------------------------
 create function pg_temp.pa_patch(p_fn regprocedure, p_old text, p_new text)
 returns void
@@ -531,6 +556,18 @@ $n$      if v_paused is null and v_now >= v_lock - interval '1 hour'
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
           private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need, v_day), '/today', 'lastcall:' || v_day, true);$n$);
+
+-- 4g1. SAYS-OTHERWISE 2 and 3 (Reviewer, c697): the morning plan counts prayers apart from actions, and the prayers' first
+-- day says they "start", since "count" would read as the 80%. Before the start date, exactly as before.
+select pg_temp.pa_patch('private.queue_due_notifications()',
+$o$          left(format('%s action%s today. First up: %s.', v_total, case when v_total = 1 then '' else 's' end, v_first), 200),$o$,
+$n$          left(format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first), 200),   -- PRAYERS-APART$n$);
+
+select pg_temp.pa_patch('private.queue_due_notifications()',
+$o$        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',$o$,
+$n$        perform private.queue_notification(m.space_id, m.user_id, 'system',
+          case when private.prayers_apart_on(m.space_id, v_day) then 'Your five daily prayers start today'   -- PRAYERS-APART
+               else 'Your five daily prayers count from today' end,$n$);
 
 -- 4g2. A tick's answer: own actions, from the start date (the phone's "x of y" after a tick).
 select pg_temp.pa_patch('public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone)',

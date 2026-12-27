@@ -53,6 +53,16 @@ $o$  select count(*), count(*) filter (where d.done) into v_total, v_done
   -- SYNC-LATER part B$o$);
 
 select pg_temp.pa_unpatch('private.queue_due_notifications()',
+$n$        perform private.queue_notification(m.space_id, m.user_id, 'system',
+          case when private.prayers_apart_on(m.space_id, v_day) then 'Your five daily prayers start today'   -- PRAYERS-APART
+               else 'Your five daily prayers count from today' end,$n$,
+$o$        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',$o$);
+
+select pg_temp.pa_unpatch('private.queue_due_notifications()',
+$n$          left(format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first), 200),   -- PRAYERS-APART$n$,
+$o$          left(format('%s action%s today. First up: %s.', v_total, case when v_total = 1 then '' else 's' end, v_first), 200),$o$);
+
+select pg_temp.pa_unpatch('private.queue_due_notifications()',
 $n$      if v_paused is null and v_now >= v_lock - interval '1 hour'
          and (v_done * 100 < v_standard * v_total or cardinality(v_pleft) > 0)   -- PRAYERS-APART
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
@@ -331,6 +341,7 @@ $function$;
 drop function private.covenant_version(uuid, uuid);
 
 drop function private.last_call_words(text[], boolean, integer, date);
+drop function private.morning_count_words(uuid, uuid, date, integer);
 drop function private.prayer_name(text, date);
 drop function private.my_missed_reason(public.day_results);
 drop function private.prayers_apart_block(uuid, uuid, date);
