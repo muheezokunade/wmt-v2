@@ -1,5 +1,8 @@
+import { onTrackMeans, onTrackOnly, perfectMeans } from './monthReview';
+import { perfectDayCard } from './shareCard';
+import { buddyToday } from './youFacts';
 import { describe, expect, it } from 'vitest';
-import { apartOn, everyPrayerLine, prayerName, prayersLeftWords } from './prayersApartDay';
+import { apartOn, everyPrayerLine, familyCountWords, howToApartLine, prayerName, prayersAndActions, prayersLeftWords, reachedWord } from './prayersApartDay';
 import { compulsoryForm, whyMissed, type MissedDay } from './undoMissed';
 import { missedLine } from './today';
 import { whyLine, type MissedDayPage } from './missedDay';
@@ -51,5 +54,37 @@ describe('PRAYERS-APART: the missed-day page', () => {
   });
   it('one line for anyone else', () => {
     expect(whyLine(page({ own: false, reason: 'compulsory', prayers: undefined }))).toBe('A compulsory action was left undone.');
+  });
+});
+
+describe('SAYS-OTHERWISE (Reviewer, #830 27 Dec 21:28): words true from the start date', () => {
+  it('3: the morning plan counts prayers apart', () => {
+    expect(prayersAndActions(5, 3)).toBe('5 prayers and 3 actions');
+    expect(prayersAndActions(5, 0)).toBe('5 prayers');
+    expect(prayersAndActions(1, 1)).toBe('1 prayer and 1 action');
+  });
+  it('4 and 5: on track and perfect', () => {
+    expect(onTrackMeans(true)).toBe('On track: you did enough of your actions that day, and every MUST. Perfect: you did them all.');
+    expect(onTrackMeans(true, true)).toBe('On track: all five prayers, enough of your own actions, and every MUST done. Perfect: all five prayers and every action.');
+    expect(onTrackMeans(true, true, true)).toBe('On track: all five prayers (none on excused days), enough of your own actions, and every MUST done. Perfect: everything due that day.');
+    expect(onTrackOnly(false, true)).toBe('On track: all five prayers, enough of your own actions.');
+    expect(perfectMeans(false)).toBe('Perfect: you did all of your actions that day.');
+    expect(perfectMeans(true)).toBe('Perfect: everything due that day.');
+  });
+  it('6: a perfect day of prayers only is the five prayers', () => {
+    expect(perfectDayCard('2027-01-04', 0, {}, 5).line).toBe('All five prayers done. Alhamdulillah.');
+    expect(perfectDayCard('2027-01-04', 3, {}, 0).line).toBe('All 3 actions done. Alhamdulillah.');
+  });
+  it('7: the buddy is never "on track" before the close', () => {
+    expect(buddyToday(100)).toBe('on track today');
+    expect(buddyToday(100, true)).toBe('100% today');
+  });
+  it('8: the family has "reached 80%"', () => {
+    expect(familyCountWords(3, 5, 80, false)).toBe('3 of 5 on track');
+    expect(familyCountWords(3, 5, 80, true)).toBe('3 of 5 have reached 80%');
+    expect(reachedWord(80)).toBe('reached 80%');
+  });
+  it('the How-to line', () => {
+    expect(howToApartLine('2027-01-01')).toBe('Since 1 January, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.');
   });
 });

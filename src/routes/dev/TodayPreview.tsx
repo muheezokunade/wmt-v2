@@ -1,3 +1,4 @@
+import { prayersApartKey } from '../../lib/prayersApartDay';
 import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -206,6 +207,8 @@ function withPrayersApart(d: MyDay): MyDay {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
+    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
+    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
     const sampled = withPrayersApart(closedAsMissed(sample()));
     // PAUSE-PRAYERS: ?pausedall is a day inside a pause of every action: the five prayers are paused with them.
     const first = new URLSearchParams(window.location.search).has('pausedall')

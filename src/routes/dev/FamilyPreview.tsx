@@ -1,3 +1,4 @@
+import { prayersApartKey } from '../../lib/prayersApartDay';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -40,6 +41,8 @@ const FAMILY: Family = {
 export function FamilyPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
+    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
     const ask = new URLSearchParams(window.location.search);
     const solo = ask.has('solo'), out = ask.has('buddyout');
     qc.setQueryData(['my-family', SPACE.id, USER.id], ask.has('none') || solo ? null : out ? { ...FAMILY, pairs: FAMILY.pairs.filter((p) => p.a !== 'me') } : FAMILY);

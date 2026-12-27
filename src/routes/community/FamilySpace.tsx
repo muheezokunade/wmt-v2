@@ -11,6 +11,8 @@ import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useSpaceRules } from '../../lib/onboarding';
+import { apartOn, reachedWord, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { isoDate } from '../../lib/goals';
 import { useAuth } from '../../lib/auth';
 import { buddyAction, owedNote, type Buddy } from '../../lib/buddy';
 import { useMyBuddy } from '../../lib/myBuddy';
@@ -69,6 +71,7 @@ function dayIn(at: Date, timeZone?: string) {
 export function FamilyPanel() {
   const space = useSpace();
   const standard = useSpaceRules(space.id).data?.standard;
+  const apart = apartOn(usePrayersApartFrom(space.id).data, isoDate(new Date()));   // SAYS-OTHERWISE 8
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
@@ -207,7 +210,9 @@ export function FamilyPanel() {
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
-        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
+        {live.data ? <p className={s.hero}>{apart
+          ? <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> <span className={s.nowrap}>have {reachedWord(standard)}</span></>
+          : <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</>}</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}
         <ul className={s.people} aria-label="Family members">
@@ -229,7 +234,7 @@ export function FamilyPanel() {
                   </span>
                   {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
                     : mustLeft ? <span className={`${s.status} ${s.bad}`}>{st?.pct}% · {mustLeft}</span>
-                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : wordFor(status)}</span>}
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : status === 'behind' ? 'Not yet on track' : status === 'onTrack' && apart ? `Reached ${standard ?? 80}%` : wordFor(status)}</span>}
                 </div>
                 {missed ? (
                   <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>

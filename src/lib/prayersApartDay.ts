@@ -36,6 +36,27 @@ export function everyPrayerLine(from: string, today: string): string {
   return `Every prayer is a must from ${on}.`;
 }
 
+/**
+ * SAYS-OTHERWISE 8 (Reviewer, #830 27 Dec 21:28): from the start date nobody else is told that a prayer is still open, so
+ * a family member at the standard has "reached 80%", never "on track", until the day closes.
+ */
+export const reachedWord = (standard = 80) => `reached ${standard}%`;
+export function familyCountWords(n: number, total: number, standard: number | undefined, apart: boolean): string {
+  return apart ? `${n} of ${total} have ${reachedWord(standard)}` : `${n} of ${total} on track`;
+}
+
+/** SAYS-OTHERWISE 3 and 6: "5 prayers and 3 actions", "5 prayers", "1 prayer and 1 action". */
+export function prayersAndActions(prayers: number, actions: number): string {
+  const p = `${prayers} ${prayers === 1 ? 'prayer' : 'prayers'}`;
+  return actions > 0 ? `${p} and ${actions} ${actions === 1 ? 'action' : 'actions'}` : p;
+}
+
+/** SAYS-OTHERWISE, the How-to page from the start date: the videos were made before the prayers stood apart. */
+export function howToApartLine(from: string): string {
+  const on = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
+  return `Since ${on}, your five prayers stand on their own: tick all five, and your 80% is your own actions. These videos were made before that.`;
+}
+
 export const prayersApartKey = (spaceId: string) => ['prayers-apart-from', spaceId] as const;
 
 /** The Space's start date, or null (none set, or a database without the update: then nothing changes). */

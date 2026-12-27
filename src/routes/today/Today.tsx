@@ -29,7 +29,7 @@ import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { PrayersRow } from './PrayersRow';
-import { isPrayerKey, prayersLeftWords } from '../../lib/prayersApartDay';
+import { familyCountWords, isPrayerKey, prayersLeftWords, reachedWord } from '../../lib/prayersApartDay';
 import { BuddyCard } from './BuddyCard';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
@@ -629,8 +629,11 @@ export function Component() {
     }
   // CARD-02: something worth sharing, as a card for WhatsApp status.
   // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
-  if (data.result ? data.result.status === 'perfect' : sc.perfect) {
-    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(async () => (await shareCards()).perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
+  // SAYS-OTHERWISE 6: from the start date, with none of her own the card is the five prayers; with neither (excused, no
+  // actions) there's nothing to show, so no card.
+  const cardPrayers = apart && total === 0 && prayersAll ? prayerTasks.length : 0;
+  if ((data.result ? data.result.status === 'perfect' : sc.perfect) && (!apart || total > 0 || cardPrayers > 0)) {
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(async () => (await shareCards()).perfectDayCard(data.day, apart ? done : done || total, { streak: data.stats.streak, xp: data.stats.xp }, cardPrayers)) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
     cards.push({
@@ -892,7 +895,7 @@ export function Component() {
             <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
           </section>
         ) : (
-          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue} apart={Boolean(apart)}
             asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
 
@@ -1056,8 +1059,9 @@ export function Component() {
                   <div className={s.salahHead}>
                     <span className={s.salahLabel}>{!locked && profile.data && !place ? <Link to="/you/settings">Set your city to see prayer times</Link> : apart?.compulsory ? 'The five prayers don’t count towards the 80%. Leave one and the day is missed.' : apart ? 'The five prayers don’t count towards the 80%.' : 'Fajr, Dhuhr, Asr, Maghrib and Isha are built in.'}</span>
                     <HelpButton about="the five prayers">
-                      They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
-                      they count toward your day like any action. To make one MUST, use Settings.
+                      They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed{apart ? '.' : ';'}
+                      {apart?.compulsory ? ' They don’t count towards the 80%, but leave one unticked and the day is missed.'
+                        : apart ? ' They don’t count towards the 80%.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
                       {sister ? ` ${SISTER_LINE}` : ''}
                       {/* P-07: the word on the list, explained where the list is. */}
                       {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}
@@ -1105,7 +1109,7 @@ export function Component() {
             <Link to="/community/family" className={s.family}>
               <span className={s.familyHead}>
                 <span className={s.familyName}>{familyTitle(family.name)}</span>{' '}
-                <span className={s.familyCount}>{onTrack} of {family.members.length} on track</span>
+                <span className={s.familyCount}>{familyCountWords(onTrack, family.members.length, data.standard_pct, Boolean(apart))}</span>
               </span>
               {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
               {mustOpen.length > 0 && !buddySaysIt && (
@@ -1133,7 +1137,8 @@ export function Component() {
                   return (
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
                     <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
-                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined} />
+                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined}
+                      {...(apart && !ended ? { onTrackWord: reachedWord(data.standard_pct) } : {})} />
                   );
                 })}
               </span>
