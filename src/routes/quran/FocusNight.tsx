@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Navigate, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, LoadError, SubHeader, TextLink } from '../../components/ui';
@@ -9,12 +8,9 @@ import {
   useMarkFocusReading, useSetFocusNight, type FocusNight as Night, type FocusReading,
 } from '../../lib/focusNight';
 import { notLoaded } from '../../lib/loaded';
-import { writeQuran } from '../../lib/quran';
-import { useQuranLanguage } from '../../lib/quranAyah';
 import { ayahAtOrdinal } from '../../lib/quranFocusMetadata';
-import { pageForAyah } from '../../lib/quranIndex';
-import { defaultReaderSettings, readerContent, type MushafPage, type ReaderProgress, type Reciter } from '../../lib/quranReader';
 import { ReaderText } from './ReaderText';
+import { timeOf, useAyahPage } from './focusAyah';
 import q from './Quran.module.css';
 import s from './FocusNight.module.css';
 
@@ -54,19 +50,16 @@ export function Component() {
 
 const dayTitle = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-/** "9:42pm" on her phone's clock. */
-const timeOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)).replace(/\s/g, '').toLowerCase();
 const ayat = (n: number) => `${n} ${n === 1 ? 'ayah' : 'ayat'}`;
 const listNames = (night: FocusReading[]) => {
   const names = night.map(readingName);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!.replace(/^The /, 'the ')}` : names[0] ?? '';
 };
 
-function Tick({ size = 16 }: { size?: number }) {
+export function Tick({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 }
-function Play() {
+export function Play() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
 }
 /** The licensed photo for each reading (public/img/focus/CREDITS.md), under the 60% to 0% shade; the evening sky if none. */
@@ -123,29 +116,6 @@ export function Tonight({ data }: { data: Night }) {
       <TextLink to="/grow/quran/tonight/settings">Change tonight&apos;s recitation</TextLink>
     </main>
   </>;
-}
-
-/** The ayah and its translation exactly as the source gives them, drawn by the reader. */
-function useAyahPage(space: string, user: string | undefined, key: string) {
-  const language = useQuranLanguage(space, user);
-  const prefs = useQuery({
-    queryKey: ['quran-reader', space, user] as const, enabled: Boolean(user),
-    queryFn: async () => await writeQuran('my_quran_reader', { p_space: space }) as ReaderProgress, retry: false,
-  });
-  const settings = prefs.data?.preferences ?? defaultReaderSettings;
-  const reciters = useQuery({
-    queryKey: ['quran-recitation-list'], staleTime: 3_600_000, retry: false,
-    queryFn: ({ signal }) => readerContent<Reciter[]>('/v1/reciters', signal),
-  });
-  const reciter = reciters.data?.find((r) => r.id === settings.reciter) ?? reciters.data?.[0];
-  const page = pageForAyah(key)?.page ?? 1;
-  const lang = language.data ?? 'en';
-  const content = useQuery({
-    queryKey: ['mushaf-page', page, reciter?.id, lang],
-    queryFn: ({ signal }) => readerContent<MushafPage>('/v1/mushaf/' + page + '?lang=' + lang + (reciter ? '&reciter=' + reciter.id : ''), signal),
-    enabled: !reciters.isPending, staleTime: 3_600_000, retry: false,
-  });
-  return { content, settings };
 }
 
 export function OneAyah({ data, reading }: { data: Night; reading: FocusReading }) {

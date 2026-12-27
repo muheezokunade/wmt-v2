@@ -127,6 +127,9 @@ const pages: RouteObject[] = [
       // FOCUS-NIGHT (behind VITE_FOCUS_NIGHT): tonight's recitation, one ayah at a time, and Friday's Al-Kahf.
       { handle: { title: "Tonight · Qur'an · Grow" }, path: '/grow/quran/tonight/:reading?', lazy: () => import('../routes/quran/FocusNight') },
       { handle: { title: "Friday · Qur'an · Grow" }, path: '/grow/quran/friday', lazy: () => import('../routes/quran/FocusNight') },
+      // FOCUS-CHALLENGES (behind VITE_FOCUS_CHALLENGES): choose one, today's part, one ayah at a time, alone or together.
+      { handle: { title: "Challenges · Qur'an · Grow" }, path: '/grow/quran/challenges/:reading?', lazy: () => import('../routes/quran/Challenges') },
+      { handle: { title: "Today's part · Qur'an · Grow" }, path: '/grow/quran/challenges/:reading/read', lazy: () => import('../routes/quran/Challenges') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },
       { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/find', lazy: () => import('../routes/quran/ReaderIndex') },
