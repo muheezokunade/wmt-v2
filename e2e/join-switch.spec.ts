@@ -25,7 +25,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/join/2027?closed&friend=k7mq2rxa');
     await expect(page.getByRole('heading', { level: 1, name: /^Sign-ups open/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign up today' })).toHaveAttribute('href', 'https://wemovetomorrow.com/2027');
+    // The old app stopped taking sign-ups at 12:00 Lagos on 27 December (oldSignUpOpen), so its link is gone for good.
+    await expect(page.getByRole('link', { name: 'Sign up today' })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByText(/friend’s invite is saved/)).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.friend'))).toContain('"code":"K7MQ2RXA"');
