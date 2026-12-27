@@ -34,7 +34,7 @@ begin
   perform set_config('lock_timeout', v_before, true);
 end $$;
 
-create table private.fee_free (
+create table if not exists private.fee_free (  -- if not exists: the undo (docs/runbooks/undo-monday.sql) keeps this table and its rows
   space_id uuid not null references public.spaces (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   since timestamptz not null,
