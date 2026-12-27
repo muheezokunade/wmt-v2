@@ -8,41 +8,31 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Tap probe, ${{ matrix.build }}
+    name: Tap probe, ${{ matrix.project }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        build: [main, fix]
+        project: ['390', '820', '1440', iphone]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: The app with TICK-STILL (c4-tick-waiting-still)
-        if: matrix.build == 'fix'
-        run: |
-          git checkout --quiet 3c159034 -- src e2e/tick-still.iphone.spec.ts
+      - name: The app and tests at #975's head (3a8f6322)
+        run: git checkout --quiet 3a8f6322 -- src e2e public index.html package.json package-lock.json vite.config.ts playwright.config.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: npm ci --silent
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps ${{ matrix.project == 'iphone' && 'webkit' || 'chromium' }}
       - name: Build and serve
         run: |
           VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY=local-test npx vite build --logLevel warn
           nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done; cat preview.log; exit 1
-      - name: Thirty runs, three at a time as CI runs them
+      - name: Both files, 10 times each
         env:
           PREVIEW_URL: http://127.0.0.1:4173
-          PROBE_BUILD: ${{ matrix.build }}
-        run: npx playwright test e2e/probe/tap-probe.iphone.spec.ts --project=iphone --repeat-each=30 --workers=3 --retries=0 --reporter=list || true
-      - name: The real test, 30 times, and the new one (fix only)
-        if: matrix.build == 'fix'
-        env:
-          PREVIEW_URL: http://127.0.0.1:4173
-        run: |
-          npx playwright test e2e/second-tap.iphone.spec.ts:63 --project=iphone --repeat-each=30 --workers=3 --retries=0 --reporter=line || true
-          npx playwright test e2e/tick-still.iphone.spec.ts --project=iphone --repeat-each=10 --workers=3 --retries=0 --reporter=line || true
+        run: npx playwright test e2e/tick-still.iphone.spec.ts e2e/second-tap.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
