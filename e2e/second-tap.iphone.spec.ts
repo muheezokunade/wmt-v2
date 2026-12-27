@@ -139,20 +139,32 @@ test('typing the sign-in code', async ({ page }) => {
 test('a tick, then two more taps on the same spot: it stays ticked', async ({ page }) => {
   // UNTICK (#830, 26 Dec): with the done group open, the row just ticked can sit where "Yes, Alhamdulillah" was. A tap
   // there within 1.5 seconds doesn't open "Uncheck this task?", and if the sheet does open, its main button keeps the tick.
+  // TICK-STILL (Reviewer, 27 Dec 13:26): the ticked action now stays with the done ones (it used to come back into the list
+  // after five seconds), so it's looked for there, in the done group, with every other done action.
   await page.goto('/dev/today?at=12:00');
-  await page.getByRole('button', { name: /^\d+ done/ }).click();
+  const doneLine = page.getByRole('button', { name: /^\d+ done/ });
+  await doneLine.click();
+  const checkedNames = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('aria-label')!.split(',')[0]));
+  const before = await checkedNames();
   const open = page.getByRole('checkbox', { checked: false }).first();
   const name = (await open.getAttribute('aria-label'))!.split(',')[0];
   const action = page.getByRole('checkbox', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
   await tap(page, open);
   const at = await tap(page, page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }));
-  await expect(action).toHaveAttribute('aria-checked', 'true');
   await page.waitForTimeout(600);
   await page.touchscreen.tap(at.x, at.y);
   await page.waitForTimeout(600);
   await page.touchscreen.tap(at.x, at.y);
   await page.waitForTimeout(300);
+  // Close any sheet those taps opened, without answering it.
+  if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The done group, open: the action is ticked there, and no other action was unticked.
+  if ((await doneLine.getAttribute('aria-expanded')) !== 'true') await doneLine.click();
   await expect(action).toHaveAttribute('aria-checked', 'true');
+  const after = await checkedNames();
+  for (const was of before) expect(after, `${was} is still ticked`).toContain(was);
+  expect(after).toContain(name);
 });
 
 for (const extra of [0, 3] as const) {

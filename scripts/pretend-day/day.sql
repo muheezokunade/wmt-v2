@@ -26,7 +26,7 @@ insert into kinds values
   ('fully_paused', 6, 'sister', 'a pause of everything; nothing ticked'),
   ('excused', 7, 'sister', 'on her excused days: one action skipped then, the rest and Remember Allaah ticked'),
   ('no_buddy', 8, 'brother', 'no family, no buddy; ticks one action'),
-  ('solo', 9, 'brother', 'a family of one (Monday''s update)'),
+  ('solo', 9, 'brother', 'made solo by an admin, no buddy (Monday''s update); ticks one action'),
   ('late_ticks', 10, 'brother', 'ticks everything at 10:30pm offline; it reaches us at 11:30pm, after the close'),
   ('tick_off_and_back', 11, 'sister', 'ticks everything, switches one off and on again'),
   ('fee_due', 12, 'brother', 'the membership fee is past due and its grace has ended'),
@@ -35,7 +35,13 @@ insert into kinds values
   ('ended_as_mistake', 15, 'sister', 'paused 11 to 15 Jan, ticked on the 11th and 12th; an admin ends it as a mistake at 8:30am'),
   ('returning', 16, 'brother', 'paused 5 to 12 Jan, back today; ticks everything'),
   ('phone_tick_next_morning', 17, 'brother', 'ticks everything at 10:30pm; the phone sends it at 9am the next day'),
-  ('admin', 18, 'brother', 'an admin who ends a pause');
+  ('admin', 18, 'brother', 'an admin who ends a pause'),
+  ('solo_buddy_a', 19, 'brother', 'solo, with a solo buddy outside any family (Monday''s update); ticks one action'),
+  ('solo_buddy_b', 20, 'brother', 'solo, the buddy of solo_buddy_a; ticks everything'),
+  ('no_fee', 21, 'sister', 'pays no fee (the owner''s choice, Monday''s update); a fee date passes; ticks everything'),
+  ('solo_no_fee', 22, 'sister', 'solo and pays no fee (Monday''s update); ticks everything'),
+  ('fee_last_day', 23, 'brother', 'the fee''s last day is today, unpaid (FEE-DEADLINE, Monday''s update); ticks everything'),
+  ('owner', 24, 'sister', 'the group''s owner, who chooses who pays no fee');
 
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('fd000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.who(p_k text) returns uuid language sql as $$ select pg_temp.u(n) from kinds where k = p_k $$;
@@ -45,7 +51,12 @@ create function pg_temp.note(p_k text, p_what text, p_value text) returns void l
 create function pg_temp.has(p_fn text, p_marker text) returns boolean language sql as $$
   select coalesce((select position(p_marker in pg_get_functiondef(p.oid)) > 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                     where n.nspname || '.' || p.proname = p_fn limit 1), false) $$;
-create function pg_temp.members() returns setof kinds language sql as $$ select * from kinds where k not in ('solo', 'admin') $$;
+create function pg_temp.members() returns setof kinds language sql as $$ select * from kinds where k not in ('admin', 'owner') $$;
+-- Monday's update (920000 SOLO, 930000 NO-FEE, 940000 FEE-DEADLINE): its kinds are set up through its own calls where the
+-- release has them; where it doesn't, they're ordinary members and their checks are skipped with the reason.
+create function pg_temp.solo_in() returns boolean language sql as $$ select to_regproc('public.set_member_solo') is not null $$;
+create function pg_temp.no_fee_in() returns boolean language sql as $$ select to_regproc('public.set_fee_free') is not null $$;
+create function pg_temp.deadline_in() returns boolean language sql as $$ select to_regproc('private.fee_deadline') is not null $$;
 
 -- The group: WMT's rules (built-in prayers, 80% by 11pm, voice notes by 9am, a donation, ticking paused by anything overdue).
 select pg_temp.at('2026-12-01 09:00+00');
@@ -55,21 +66,21 @@ values (pg_temp.s(), true, true, true, 500000, true, true);
 insert into auth.users (id, email) select pg_temp.u(n), 'pretend-' || n || '@example.test' from kinds where k <> 'new_today';
 update public.profiles p set first_name = 'Member', gender = k.gender, time_zone = 'Africa/Lagos' from kinds k where p.id = pg_temp.u(k.n);
 insert into public.memberships (space_id, user_id, created_at, role)
-select pg_temp.s(), pg_temp.u(n), '2026-12-01 09:00+00', (case when k = 'admin' then 'admin' else 'member' end)::public.space_role
+select pg_temp.s(), pg_temp.u(n), '2026-12-01 09:00+00', (case when k in ('admin', 'owner') then k else 'member' end)::public.space_role
   from kinds where k <> 'new_today';
 update public.tasks set effective_from = case when owner_id = pg_temp.who('prayers_first_day') then date '2027-01-13' else date '2026-12-02' end
  where space_id = pg_temp.s() and builtin is not null;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
-select gen_random_uuid(), pg_temp.s(), pg_temp.u(n), date '2027-01-01', 'faith'::public.pillar, 'Goal', 30, 'days' from kinds where k not in ('new_today', 'admin');
+select gen_random_uuid(), pg_temp.s(), pg_temp.u(n), date '2027-01-01', 'faith'::public.pillar, 'Goal', 30, 'days' from kinds where k not in ('new_today', 'admin', 'owner');
 insert into public.tasks (space_id, owner_id, goal_id, title, effective_from, excused, must)
 select g.space_id, g.owner_id, g.id, 'Action ' || x, date '2027-01-01', g.owner_id = pg_temp.who('excused') and x = 1,
        g.owner_id = pg_temp.who('missed_must') and x = 1
   from public.goals g cross join lateral generate_series(1, case when g.owner_id = pg_temp.who('missed_must') then 5 else 3 end) x
  where g.space_id = pg_temp.s();
--- Families: ordinary and misses_with_buddy are buddies; everyone else but no_buddy and solo is in the family.
+-- Families: ordinary and misses_with_buddy are buddies; everyone else but no_buddy and the solo kinds is in the family.
 insert into public.buddy_families (id, space_id, name) values ('fd000000-0000-4000-8000-0000000000f1', pg_temp.s(), 'Sabr');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
-select pg_temp.s(), 'fd000000-0000-4000-8000-0000000000f1', pg_temp.u(n), '2026-12-02' from kinds where k not in ('no_buddy', 'solo', 'new_today', 'admin');
+select pg_temp.s(), 'fd000000-0000-4000-8000-0000000000f1', pg_temp.u(n), '2026-12-02' from kinds where k not in ('no_buddy', 'solo', 'solo_buddy_a', 'solo_buddy_b', 'solo_no_fee', 'new_today', 'admin', 'owner');
 insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
 values (pg_temp.s(), 'fd000000-0000-4000-8000-0000000000f1', pg_temp.who('ordinary'), pg_temp.who('misses_with_buddy'), 'buddy', '2026-12-02');
 -- History: 1 to 12 Jan, counted days behind everyone (paused days where a pause covered them).
@@ -78,11 +89,11 @@ select pg_temp.s(), pg_temp.u(n), d::date,
        case when (k = 'ended_as_mistake' and d >= '2027-01-11') or (k = 'returning' and d >= '2027-01-05') or (k = 'fully_paused' and d >= '2027-01-12')
             then 'paused' else 'met' end::public.day_status,
        8, 7, 87, false, false
-  from kinds cross join generate_series(date '2027-01-06', date '2027-01-12', interval '1 day') d where k not in ('new_today', 'admin');
+  from kinds cross join generate_series(date '2027-01-06', date '2027-01-12', interval '1 day') d where k not in ('new_today', 'admin', 'owner');
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
 select pg_temp.s(), pg_temp.who('returning'), d::date, 'met', 8, 7, 87, false, false
   from generate_series(date '2027-01-01', date '2027-01-04', interval '1 day') d;
-select private.refresh_streak(pg_temp.s(), pg_temp.u(n)) is null from kinds where k not in ('new_today', 'admin');
+select private.refresh_streak(pg_temp.s(), pg_temp.u(n)) is null from kinds where k not in ('new_today', 'admin', 'owner');
 -- Pauses, through the app's own calls (Reviewer, 07:17: yesterday's fault came in by inserting rows): a member's request
 -- of some actions that an admin approves; an admin's pause of everything; one made on the 10th that an admin will end as a
 -- mistake; and one that ended yesterday.
@@ -134,6 +145,37 @@ insert into public.member_plans (id, space_id, name, amount_kobo) values ('fd000
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, grace_ends_at)
 values (pg_temp.s(), pg_temp.who('fee_due'), 'fd000000-0000-4000-8000-0000000000ab', 'past_due', '2026-12-10 10:00+00', '2027-01-10 10:00+00',
         '2027-01-10 10:00+00', '2027-01-12 10:00+00');
+
+-- Monday's update, through its own calls (an admin and the owner, on 1 December).
+create function pg_temp.as_staff(p_k text, p_sql text, variadic p_args uuid[] default '{}') returns void language plpgsql as $$
+begin
+  perform pg_temp.as_user(p_k);
+  execute p_sql using p_args[1], p_args[2], p_args[3];
+  execute 'reset role';
+end $$;
+select pg_temp.at('2026-12-01 10:00+00');
+select pg_temp.as_staff('admin', 'select public.set_member_solo($1, $2, true)', pg_temp.s(), pg_temp.who(k))
+  from kinds where pg_temp.solo_in() and k in ('solo', 'solo_buddy_a', 'solo_buddy_b', 'solo_no_fee');
+select pg_temp.at('2026-12-02 10:00+00');
+select pg_temp.as_staff('admin', 'select public.pair_buddies($1, $2, $3)', pg_temp.s(), pg_temp.who('solo_buddy_a'), pg_temp.who('solo_buddy_b'))
+ where pg_temp.solo_in();
+select pg_temp.as_staff('owner', 'select public.set_fee_free($1, $2, true, ''Helps run the group''''s classes.'')', pg_temp.s(), pg_temp.who(k))
+  from kinds where pg_temp.no_fee_in() and k in ('no_fee', 'solo_no_fee');
+-- No fee: a fee falls due and its grace ends, as it does for fee_due (NO-FEE leaves a new one out, so none starts).
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, grace_ends_at)
+select pg_temp.s(), pg_temp.who(k), 'fd000000-0000-4000-8000-0000000000ab', 'past_due', '2026-12-10 10:00+00', '2027-01-10 10:00+00',
+       '2027-01-10 10:00+00', '2027-01-12 10:00+00'
+  from kinds where k in ('no_fee', 'solo_no_fee');
+-- The fee's last day: due on 8 January, so the last moment to pay is 11pm today, the 13th (FEE-DEADLINE).
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, grace_ends_at)
+values (pg_temp.s(), pg_temp.who('fee_last_day'), 'fd000000-0000-4000-8000-0000000000ab', 'past_due', '2026-12-07 23:00+00', '2027-01-07 23:00+00',
+        '2027-01-07 23:00+00', '2027-01-13 22:00+00');
+do $$ begin
+  if pg_temp.deadline_in() then   -- the column comes with FEE-DEADLINE
+    execute 'update public.subscriptions set unpaid_since = $1 where space_id = $2 and user_id = $3'
+      using timestamptz '2027-01-07 23:00+00', pg_temp.s(), pg_temp.who('fee_last_day');
+  end if;
+end $$;
 
 -- As a member, through the app's own calls.
 create function pg_temp.as_member(p_k text) returns void language plpgsql as $$
@@ -226,7 +268,23 @@ select pg_temp.note('tick_off_and_back', 'refused ticks again', coalesce(pg_temp
 select pg_temp.note('fee_due', 'refused ticks', pg_temp.tick('fee_due', array['Action 1', 'Action 2', 'Action 3', 'prayers']));
 select pg_temp.note('missed_must', 'refused ticks', pg_temp.tick('missed_must', array['Action 2', 'Action 3', 'Action 4', 'Action 5', 'prayers']));
 select pg_temp.note('returning', 'refused ticks', pg_temp.tick('returning', array['everything']));
+select pg_temp.note('solo', 'refused ticks', pg_temp.tick('solo', array['Action 1']));
+select pg_temp.note('solo_buddy_a', 'refused ticks', pg_temp.tick('solo_buddy_a', array['Action 1']));
+select pg_temp.note(k, 'refused ticks', pg_temp.tick(k, array['everything'])) from kinds where k in ('solo_buddy_b', 'no_fee', 'solo_no_fee', 'fee_last_day');
 select pg_temp.look(k, '12:00') from pg_temp.members();
+-- 12:00: what each solo buddy sees of the other, and whether Today names a family (SOLO's my_buddy, where it's in the release).
+create function pg_temp.buddy_seen(p_k text) returns text language plpgsql as $$
+declare b jsonb; d jsonb;
+begin
+  if to_regproc('public.my_buddy') is null then return null; end if;
+  perform pg_temp.as_member(p_k);
+  execute 'select public.my_buddy($1)' into b using pg_temp.s();
+  d := public.my_day(pg_temp.s());
+  execute 'reset role';
+  return 'buddy at ' || coalesce(b -> 'buddy' ->> 'pct', '-') || '%, family: '
+      || coalesce(b -> 'buddy' ->> 'family_name', nullif(d -> 'family', 'null'::jsonb)::text, '-');
+end $$;
+select pg_temp.note(k, '12:00 buddy', pg_temp.buddy_seen(k)) from kinds where k in ('solo_buddy_a', 'solo_buddy_b');
 select pg_temp.sweep('2027-01-13 19:30+00');
 select pg_temp.sweep('2027-01-13 21:15+00');
 
@@ -252,6 +310,8 @@ select pg_temp.sweep('2027-01-14 06:00+00');
 select pg_temp.note(k, 'next 07:00 told', pg_temp.told(k)) from pg_temp.members();
 select pg_temp.at('2027-01-14 07:00+00');
 select pg_temp.note('ordinary', 'next 08:00 refused ticks', pg_temp.tick('ordinary', array['Action 1'], true, null, '2027-01-14'));
+select pg_temp.note('fee_last_day', 'next 08:00 refused ticks', pg_temp.tick('fee_last_day', array['Action 1'], true, null, '2027-01-14'));
+select pg_temp.note('no_fee', 'next 08:00 refused ticks', pg_temp.tick('no_fee', array['Action 1'], true, null, '2027-01-14'));
 select pg_temp.at('2027-01-14 08:00+00');
 select pg_temp.note('phone_tick_next_morning', 'refused ticks', pg_temp.tick('phone_tick_next_morning', array['everything'], true, '2027-01-13 21:30+00'));
 select pg_temp.note('phone_tick_next_morning', 'next 09:00 day', pg_temp.day('phone_tick_next_morning'));
@@ -338,14 +398,41 @@ insert into want values
   ('returning', '04:30 list', '8 to tick, 0 set aside', 'The day after a pause ends, everything is back.'),
   ('returning', 'day', 'perfect 100%', 'Everything ticked.'),
   ('returning', 'streak', '5', 'The pause froze the streak at four; it carries on.'),
-  ('solo', 'day', 'not checked yet', 'Families of one.');
+  ('solo', 'refused ticks', '-', 'Ticks before the lock always count.'),
+  ('solo', 'day', 'missed 12%', 'One of eight is under 80%: a missed day.'),
+  ('solo', 'owes', 'donation,reflection_note', 'Solo with no buddy: a missed day asks for their own two only, nobody owes them a note.'),
+  ('solo_buddy_a', '12:00 buddy', 'buddy at 100%, family: -', 'Solo buddies see each other''s day, and nothing names a family.'),
+  ('solo_buddy_a', 'day', 'missed 12%', 'One of eight is under 80%: a missed day.'),
+  ('solo_buddy_a', 'owes', 'donation,reflection_note', 'A missed day asks for their own voice note and the donation.'),
+  ('solo_buddy_b', '12:00 buddy', 'buddy at 12%, family: -', 'Solo buddies see each other''s day, and nothing names a family.'),
+  ('solo_buddy_b', 'day', 'perfect 100%', 'Everything ticked is a perfect day.'),
+  ('solo_buddy_b', 'owes', 'buddy_note', 'The buddy of someone who missed owes them a voice note, family or not.'),
+  ('no_fee', 'refused ticks', '-', 'Someone who pays no fee: the fee''s date passing never pauses ticking.'),
+  ('no_fee', 'day', 'perfect 100%', 'The day closes as usual.'),
+  ('no_fee', 'owes', '-', 'Not missed, so nothing owed.'),
+  ('no_fee', 'told', 'Your day is ready', 'No fee notice and no "Ticking is paused": the usual morning plan only.'),
+  ('no_fee', 'next 08:00 refused ticks', '-', 'Still nothing overdue the next day.'),
+  ('solo_no_fee', 'refused ticks', '-', 'Solo and pays no fee: ticking goes on.'),
+  ('solo_no_fee', 'day', 'perfect 100%', 'The day closes as usual.'),
+  ('solo_no_fee', 'owes', '-', 'Not missed, so nothing owed.'),
+  ('solo_no_fee', 'told', 'Your day is ready', 'No fee notice and no "Ticking is paused".'),
+  ('fee_last_day', 'refused ticks', '-', 'On the fee''s last day, ticks count until 11pm.'),
+  ('fee_last_day', 'day', 'perfect 100%', 'That day closes from what was ticked.'),
+  ('fee_last_day', 'owes', '-', 'Not missed, so nothing owed.'),
+  ('fee_last_day', 'next 08:00 refused ticks', 'ticking_blocked', 'After 11pm the fee is overdue, so ticking pauses.');
+-- FEE-DEADLINE: "Ticking is still paused" is only for the days after the first; on the day it starts, "Ticking is paused" once.
+update want set value = 'Ticking is paused', rule = 'They''re told why: "Ticking is paused" once on the first day; "still paused" only on later days (FEE-DEADLINE).'
+ where member = 'fee_due' and what = 'told' and to_regproc('private.paused_started_before_today') is not null;
 
 -- Live since 27 Dec (895000 SYNC-LATER, 897000 PAUSE-PRAYERS): no skip; a release without them fails (Reviewer, 08:18).
 create temp table skip (member text, why text) on commit drop;
 insert into skip select 'prayers_first_day', 'FIRST-PRAYERS (20270222898000) is not in this release' where to_regproc('private.is_first_prayer_day') is null;
 insert into skip select 'ended_as_mistake', 'END-PAUSE (20270222899000) is not in this release' where to_regproc('public.admin_end_pause_preview') is null;
-insert into skip values ('solo', 'families of one come with Monday''s update; their checks come with it');
-delete from skip where current_setting('pretend.no_skips') = '1' and member <> 'solo';
+insert into skip select k, 'SOLO (20270222920000) is not in this release' from kinds where k in ('solo', 'solo_buddy_a', 'solo_buddy_b') and not pg_temp.solo_in();
+insert into skip select k, 'NO-FEE (20270222930000) is not in this release' from kinds where k in ('no_fee', 'solo_no_fee') and not pg_temp.no_fee_in();
+insert into skip select 'solo_no_fee', 'SOLO (20270222920000) is not in this release' where not pg_temp.solo_in() and pg_temp.no_fee_in();
+insert into skip select 'fee_last_day', 'FEE-DEADLINE (20270222940000) is not in this release' where not pg_temp.deadline_in();
+delete from skip where current_setting('pretend.no_skips') = '1';
 
 select '1..' || count(*) from want;
 select case when k.why is not null then 'ok ' || row_number() over (order by w.member, w.what) || ' - ' || w.member || ' · ' || w.what || ' # SKIP ' || k.why
