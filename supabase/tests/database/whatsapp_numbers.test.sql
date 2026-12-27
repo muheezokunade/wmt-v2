@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(29);
+select plan(38);
 set local wmt.test_now = '2027-03-01T09:00:00Z';
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('89750000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -45,6 +45,15 @@ select is(private.whatsapp_e164('2348031234567'), '+2348031234567', '234… with
 select is(private.whatsapp_e164('(0803)-123-4567'), '+2348031234567', 'with brackets and dashes');
 select is(private.whatsapp_e164('0044 20 7946 0958'), '+442079460958', '00… abroad');
 select is(private.whatsapp_e164('+1 415 555 0100'), '+14155550100', 'already international');
+select is(private.whatsapp_e164('8031234567'), '+2348031234567', 'ten digits with the first 0 missing');
+select is(private.whatsapp_e164('+234 (0) 803 123 4567'), '+2348031234567', '+234 with a 0 kept in brackets');
+select is(private.whatsapp_e164('+2348031234567'), '+2348031234567', '+234 and ten digits, as most are');
+select is(private.whatsapp_e164('08031234567 / 08097654321 (WhatsApp)'), '+2348097654321', 'two in one box: the one marked WhatsApp');
+select is(private.whatsapp_e164('WhatsApp: 0809 765 4321, calls 0803 123 4567'), '+2348097654321', 'marked first, in words');
+select is(private.whatsapp_e164('08031234567, 08097654321'), '+2348031234567', 'two unmarked: the first');
+select is(private.whatsapp_e164('none / 0809 765 4321'), '+2348097654321', 'else the first that can be read');
+select is(private.whatsapp_e164('0803 123 4567 or 0809 765 4321'), '+2348031234567', 'written with "or"');
+select is(private.whatsapp_e164('n/a'), null, 'n/a: none');
 select is(private.whatsapp_e164('12345'), null, 'too short: none');
 select is(private.whatsapp_e164(null), null, 'nothing: none');
 
