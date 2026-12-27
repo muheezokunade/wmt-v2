@@ -10,18 +10,18 @@ jobs:
   probe:
     name: Tap probe, ${{ matrix.project }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        project: [iphone]
+        project: ['390', '820', iphone]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: The app and tests at #981's head (3ac5d2c1)
-        run: git checkout --quiet 3ac5d2c1 -- . ':!.github'
+      - name: The app and tests at #981's head (cd109764)
+        run: git checkout --quiet cd109764 -- . ':!.github'
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -35,7 +35,7 @@ jobs:
       - name: Both files, 10 times each
         env:
           PREVIEW_URL: http://127.0.0.1:4173
-        run: npx playwright test e2e/prayer-still.iphone.spec.ts -g 'location 1.5|second member' --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
+        run: npx playwright test e2e/second-tap.iphone.spec.ts e2e/prayer-still.iphone.spec.ts e2e/tick-still.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
       - name: What the page looked like at each failure
         if: failure()
         run: for f in $(find test-results -name error-context.md | head -8); do echo "=== $f"; head -c 6000 "$f"; echo; done
