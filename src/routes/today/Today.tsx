@@ -19,25 +19,24 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingFor, waitingToSend, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
+import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
-import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
-import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import howToStyle from '../../components/HowTo.module.css';
+import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
@@ -48,6 +47,16 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
+const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
+// And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
+// moves when it comes (Reviewer, 10:04).
+const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
+  <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
+    {label ?? 'Watch how (48s)'}
+  </span>
+));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
   failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
@@ -144,7 +153,7 @@ export function Component() {
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
   // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
-  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
+  useEffect(() => { if (later) { void TickSheet.load().catch(() => undefined); void WatchHow.load().catch(() => undefined); } }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -238,6 +247,8 @@ export function Component() {
     );
   }, [queryClient, space.id, userId]);
 
+  // SYNC-LATER part B: ticks for an earlier day that reached us in this visit, said once above the list.
+  const [landed, setLanded] = useState<SentDay[]>([]);
   const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
@@ -246,6 +257,9 @@ export function Component() {
     // asleep, it may not have been told.
     const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
     const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
+    const sentDays = result.days ?? [];
+    // Kept for every day; the page shows only the earlier ones.
+    if (sentDays.length) setLanded((was) => [...was.filter((w) => !sentDays.some((d) => d.day === w.day)), ...sentDays.map((d) => ({ ...d, sent: d.sent + (was.find((w) => w.day === d.day)?.sent ?? 0) }))]);
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -356,6 +370,7 @@ export function Component() {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [pending.size]);
+  const earlier = data && userId ? waitingBefore(userId, data.day) : [];
   const waiting = data && userId ? new Set([...waitingFor(userId, data.day, WAIT_SAY_MS, clock)].filter((id) => !unsaved.has(id))) : new Set<string>();
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
@@ -373,6 +388,8 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
+  // TODAY-ROOM: its file comes as soon as the page has painted, only for those who will see it.
+  useEffect(() => { if (later && sister) void ExcusedDays.load().catch(() => undefined); }, [later, sister]);
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
     if (userId) savePlaceCard(userId);
@@ -748,6 +765,15 @@ export function Component() {
     </svg>
   );
 
+
+  // G-17 (audit, 6 Dec): never silently without prayer times. PRAYER-NOTE (Reviewer, #830 27 Dec): the times can fail
+  // seconds after the list shows, so the note takes no room above the list. In Dawn and Dusk it sits in the hero's
+  // skyline band, which is there anyway; in Plain it goes after everything on Today, where nothing below it moves.
+  const prayerNote = place && prayerTimes.isError ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+  ) : prayerTimes.data?.stale ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
+  ) : null;
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -785,13 +811,7 @@ export function Component() {
             subline={subline}
             closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
-          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
-          {place && prayerTimes.isError && (
-            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
-          )}
-          {prayerTimes.data?.stale && (
-            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
-          )}
+          {themed && prayerNote}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
               Your prayer {place?.lat !== undefined ? 'location' : 'city'} is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
@@ -940,6 +960,10 @@ export function Component() {
                   }}
                 />
               )}
+              {/* FIRST-PRAYERS: the morning the prayers first count, one quiet line above them, that day only. */}
+              {open && !closedAs && data.prayers_first && tasks.some((t) => t.builtin) && (
+                <p className={s.empty}>{FIRST_PRAYERS_LINE}</p>
+              )}
               {open && total === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
               )}
@@ -1006,6 +1030,18 @@ export function Component() {
           {/* TICK-STILL (Reviewer, #830 27 Dec 11:13): under the actions, where it moves none of them. It comes about 5 seconds
               after a tick, when a thumb may be on its way to the next action. */}
           {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
+          {/* TICK-STILL: SYNC-LATER part B's lines come and go during a visit too (a tick from an earlier day reaching us), so
+              they're here with it, where they move no action. */}
+          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
+          {earlier.map((e) => (
+            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
+              <span>{earlierWords(e.n, e.day, data.day)}</span>
+              <button type="button" onClick={() => void flush()}>Try again</button>
+            </p>
+          ))}
+          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
+            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
+          ))}
 
           {/* After closing: tomorrow, with its plan a tap away. */}
           {closedAs && total > 0 && !preview && (
@@ -1107,8 +1143,10 @@ export function Component() {
                   const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
                   if (closing) setShowDone(false);
                   window.requestAnimationFrame(() => {
-                    // The page scrolls in the window on a phone and inside the app's own box on wider screens.
+                    // The page scrolls in the window on a phone and inside the app's own box on wider screens. #961's scroll
+                    // first; then (c609) if a sheet has opened since (a quick second tap), the focus stays in it.
                     if (anchor?.isConnected) (scrollerOf(anchor) ?? window).scrollBy({ top: anchor.getBoundingClientRect().top - anchorTop, behavior: 'instant' });
+                    if (document.querySelector('[role="dialog"]')) return;
                     const el = rowOf(confirm.done ? t.id : after?.id);
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
                   });
@@ -1120,6 +1158,7 @@ export function Component() {
           })()}
 
 
+        {!themed && prayerNote}
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
         {myBelt.data?.unseen && !confirm && (
           <Suspense fallback={null}>
@@ -1211,6 +1250,18 @@ const UNTICK_PAUSE_MS = 1500;
 /** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
 const WAIT_SAY_MS = 5000;
 /** "3 ticks haven't reached us yet. Keep WMT open until they do." */
+/** SYNC-LATER part B: "Friday" within the last six days, "Fri 18 Dec" before that. */
+const dayName = (day: string, today: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  const ago = Math.round((Date.parse(`${today}T12:00:00Z`) - d.getTime()) / 86_400_000);
+  return ago <= 6
+    ? d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+    : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+};
+const earlierWords = (n: number, day: string, today: string) =>
+  `${n === 1 ? '1 tick' : `${n} ticks`} from ${dayName(day, today)} ${n === 1 ? 'hasn’t' : 'haven’t'} reached us yet.`;
+const landedWords = (l: SentDay, today: string) =>
+  `${dayName(l.day, today)}’s ${l.sent === 1 ? 'tick' : `${l.sent} ticks`} reached us.${l.status === 'met' || l.status === 'perfect' ? ' The day counts now.' : ''}`;
 const waitingWords = (n: number) => `${n === 1 ? '1 tick hasn’t' : `${n} ticks haven’t`} reached us yet. Keep WMT open until they do.`;
 
 /** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */

@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cspPlugin } from './scripts/security/csp';
 import { screenPreload } from './scripts/build/screenPreload';
+import { authUnused, routerBuild } from './scripts/build/todayRoom';
 
 // TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
 const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
@@ -15,6 +16,7 @@ let buildEnv: Record<string, string | undefined> = {};
 export default defineConfig({
   plugins: [
     react(),
+    authUnused(),
     {
       name: 'wmt-looks-flag',
       configResolved(config) {
@@ -72,7 +74,10 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: unusedSupabase.map((find) => ({ find, replacement: fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url)) })),
+    alias: [
+      ...unusedSupabase.map((find) => ({ find, replacement: fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url)) })),
+      ...routerBuild(process.argv.includes('build')),
+    ],
   },
   build: {
     target: 'es2022',

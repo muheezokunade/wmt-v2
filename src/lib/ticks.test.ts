@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { anyWaiting, flushTicks, pendingFor, queueTick, AT_ONCE, TICK_LIMIT_MS, waitingToSend } from './ticks';
+import { anyWaiting, flushTicks, pendingFor, queueTick, AT_ONCE, TICK_LIMIT_MS, waitingBefore, waitingToSend } from './ticks';
 
 const rpc = vi.fn();
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
@@ -23,7 +23,7 @@ describe('the tick queue (D-02)', () => {
     expect(result).toMatchObject({ sent: 1, offline: true });
     expect(result.refused.map((r) => r.reason)).toEqual(['day_locked']);
     expect(rpc).toHaveBeenNthCalledWith(1, 'set_task_done', {
-      p_task: 'a', p_day: '2027-03-10', p_done: true, p_mutation: expect.any(String), p_ticked_at: '2027-03-10T08:00:00.000Z',
+      p_task: 'a', p_day: '2027-03-10', p_done: true, p_mutation: expect.any(String), p_ticked_at: '2027-03-10T08:00:00.000Z', p_phone_now: expect.any(String), // SYNC-LATER part B: the phone's clock
     });
     expect(pendingFor('u', '2027-03-10')).toEqual(new Map([['c', true]]));
   });
@@ -336,5 +336,28 @@ describe('TICK-LIMIT: a request that never answers', () => {
     await flushTicks('u');
     expect(anyWaiting('u')).toBe(true);
     expect(waitingToSend('u')).toBe(false);
+  });
+});
+
+describe('SYNC-LATER part B: earlier days', () => {
+  it('counts what waits from earlier days, by day, oldest first, and leaves today out', () => {
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-12', done: true });
+    queueTick({ userId: 'u', taskId: 'b', day: '2027-03-10', done: true });
+    queueTick({ userId: 'u', taskId: 'c', day: '2027-03-10', done: true });
+    queueTick({ userId: 'u', taskId: 'd', day: '2027-03-13', done: true });
+    queueTick({ userId: 'other', taskId: 'e', day: '2027-03-10', done: true });
+    expect(waitingBefore('u', '2027-03-13')).toEqual([{ day: '2027-03-10', n: 2 }, { day: '2027-03-12', n: 1 }]);
+  });
+
+  it('says, for each day, how many reached us and the day as the server last gave it back', async () => {
+    // The same action's two taps go in order; the other day's goes alongside.
+    rpc.mockImplementation((_fn: string, args: { p_task: string; p_done: boolean }) =>
+      Promise.resolve({ data: { status: args.p_task === 'b' ? null : args.p_done ? 'missed' : 'met' }, error: null }));
+    const at = Date.parse('2027-03-13T09:00:00Z');
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true }, new Date(at - 3000));
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: false }, new Date(at - 2000));
+    queueTick({ userId: 'u', taskId: 'b', day: '2027-03-13', done: true }, new Date(at - 1000));
+    const result = await flushTicks('u', at);
+    expect(result.days).toEqual([{ day: '2027-03-10', sent: 2, status: 'met' }, { day: '2027-03-13', sent: 1, status: null }]);
   });
 });

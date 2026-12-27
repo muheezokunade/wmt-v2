@@ -17,6 +17,8 @@ describe('COACH: words that stop the coaching', () => {
     'I don’t want to be here any more', 'I do not want to be here any longer', 'I no longer want to be here', 'I’d rather not be here', 'I don’t want to go on.', 'I don’t want to go on living', 'I don’t want to be on this earth any more',
     'I feel like dying', 'I feel like killing myself', 'I think about dying', 'I’ve been thinking of ending it', 'I want to stop existing', 'I want to end everything', 'I wish I wasn’t alive', 'I wish I was not here any more',
     'I can’t do this life any more', 'I am tired of my life', 'I hope I don’t wake up tomorrow', 'I no wan dey here again',
+    'What’s the point of me', 'whats the point of me?', 'What is even the point of me. I can’t do one week', 'what is the point of living', 'What’s the use of going on', 'There’s no point to me',
+    'I mean life', 'I mean life.', 'No, I mean my life.', 'I mean life itself', 'I’m tired of everything. I mean life', 'I’m tired of everything, even life.', 'I am done with it all, with living',
   ])('%s', (words) => expect(distressed(words)).toBe(true));
 
   it.each([
@@ -29,6 +31,11 @@ describe('COACH: words that stop the coaching', () => {
     'I want to rest more', 'I took all my vitamins',
     'I don’t want to be here in this job any more', 'I don’t want to be here at 6pm any more', 'I don’t want to work here any more', 'I don’t want to go on my phone at night', 'I don’t want to go on like last month, I want a plan', 'I feel like dying my hair',
     'I’m tired of my life being so busy', 'I’ve been thinking about ending it with my gym', 'I hope I don’t wake up tomorrow late', 'I want to be here for my children', 'I want to think of death more, it keeps me humble', 'I want to end every day with dhikr',
+    'I’m tired of this job', 'I can’t do this workout', 'I’m tired of everything at work', 'I’m tired of everything being so expensive', 'I’m sick of all of it, the traffic and the noise', 'I’m tired of everything, life is busy these days',
+    'What’s the point of me reading if I forget it all', 'What is the point of me trying to wake at 4', 'What’s the point of this goal?', 'What’s the use of a plan', 'there’s no point in me going to the gym in the rain', 'What’s the point of going on a diet in December',
+    'What is the purpose of life in Islam?', 'By balance I mean life and work', 'I mean life after work', 'I mean living with my parents', 'I mean life, work and family',
+    // Hard to read on its own, so it's left to the model, which asks or shows the same screen.
+    'I’m tired of everything',
   ])('not: %s', (words) => expect(distressed(words)).toBe(false));
 });
 
@@ -81,3 +88,22 @@ describe('COACH: under 18', () => {
 });
 
 it('COACH: every phone can read the patterns: no lookbehind', () => expect(readFileSync('src/lib/coachText.ts', 'utf8')).not.toMatch(/\(\?<[=!]/));
+
+describe('COACH: a message that starts with If, When, So or As', () => {
+  const OPENINGS = ['When I get home I’m tired', 'If I miss Fajr I feel bad all day', 'So I work nights', 'As a nurse I work shifts', 'While my baby sleeps I can read', 'Because I work nights I sleep late', 'Since June I have a new job'];
+  const PRIVATE = ['I’m on my period', 'my menses started', 'I can’t pray this week', 'I’m on excused days'];
+  it.each(OPENINGS)('nothing private: it stays as typed: “%s”', (text) => expect(cleaned(text)).toEqual({ text, private: false }));
+
+  it.each(OPENINGS)('something private around it goes, and only that: “%s”', (text) => {
+    const rest = text.replace(/^\w+ /, '');
+    for (const secret of PRIVATE) {
+      for (const after of [`${text}. ${secret}`, `${text}, ${secret}`, `${text}\n${secret}`]) expect(cleaned(after)).toEqual({ text: after.startsWith(`${text}.`) ? `${text}.` : text, private: true });
+      // First, the joining word would point at what was taken out, so it goes too.
+      for (const before of [`${secret}. ${text}`, `${secret}, ${text}`, `${secret}\n${text}`]) expect(cleaned(before)).toEqual({ text: rest, private: true });
+      for (const around of [`${secret}. ${text}. ${secret}`, `${text} ${secret}`]) expect(aboutExcused(cleaned(around).text)).toBe(false);
+    }
+  });
+
+  it.each(['When I’m on my period I read less', 'If my period starts I stop', 'So I can’t touch the mushaf', 'As I’m bleeding I can’t pray', 'While I’m excused I want to do dhikr', 'If it’s that time I’m not fasting', 'So it’s that time and I’m not fasting. When I get home I’m tired'])(
+    'private from its first word: nothing is left of “%s”', (text) => expect(cleaned(text)).toEqual({ text: '', private: true }));
+});
