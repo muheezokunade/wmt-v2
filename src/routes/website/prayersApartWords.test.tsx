@@ -22,7 +22,7 @@ const NEW = {
   '/rules': /A day counts when you tick all five daily prayers that are due and at least 80% of your own actions by 11pm\./,
 } as const;
 type Path = keyof typeof OLD;
-const text = (_path: Path) => document.body.textContent!.replace(/\s+/g, ' ');
+const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 describe('PRAYERS-APART: the website', () => {
   for (const path of Object.keys(OLD) as Path[]) {
@@ -36,8 +36,8 @@ describe('PRAYERS-APART: the website', () => {
         at(now);
         const view = renderApp(path, signedOut);
         await screen.findAllByRole('heading', { level: 1 });
-        expect(text(path), now).toMatch(words);
-        expect(text(path)).not.toMatch(gone);
+        expect(text(), now).toMatch(words);
+        expect(text()).not.toMatch(gone);
         view.unmount();
         vi.useRealTimers();
       }
@@ -48,9 +48,9 @@ describe('PRAYERS-APART: the website', () => {
     at('2027-01-02T12:00:00Z');
     renderApp('/rules', signedOut);
     await screen.findAllByRole('heading', { level: 1 });
-    expect(text('/rules')).toMatch(/The prayers aren’t part of the 80%: they stand on their own\./);
-    expect(text('/rules')).toMatch(/Leave a prayer or a MUST unticked and the day is missed\./);
-    expect(text('/rules')).toMatch(/Sisters who aren’t praying are covered: they turn on Excused days, and only they can see it\./);
+    expect(text()).toMatch(/The prayers aren’t part of the 80%: they stand on their own\./);
+    expect(text()).toMatch(/Leave a prayer or a MUST unticked and the day is missed\./);
+    expect(text()).toMatch(/Sisters who aren’t praying are covered: they turn on Excused days, and only they can see it\./);
   });
 });
 
