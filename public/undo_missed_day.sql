@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222060000_undo_missed_day.sql
 --   20270222670000_undo_tells_buddy.sql
+--   20270222895000_sync_later.sql
 
 CREATE OR REPLACE FUNCTION public.undo_missed_day(p_space uuid, p_user uuid, p_day date, p_reason text)
  RETURNS jsonb
@@ -39,25 +40,10 @@ begin
 
   v_kept := private.undo_day(p_space, p_user, p_day, v_reason, v_admin, v_batch, false);
 
-  -- One notice each, however many days.
-  perform private.queue_notification(p_space, d.user_id, 'system', 'A missed day was undone',
-            left(case when d.n = 1 then to_char(d.first_day, 'Dy FMDD Mon') || ' no longer counts as missed'
-                      else d.n || ' days from ' || to_char(d.first_day, 'Dy FMDD Mon') || ' no longer count as missed' end
-                 || '. Your streak is kept, and what was owed for ' || case when d.n = 1 then 'it' else 'them' end || ' is cancelled.', 200),
-            '/today', 'miss-undone:' || v_batch || ':' || d.user_id, true)
-     from (select u.user_id, count(*) as n, min(u.day) as first_day from public.missed_day_undos u
-            where u.space_id = p_space and u.batch = v_batch group by u.user_id) d;
-
-  -- UNDO-TELLS-BUDDY: and whoever still owed a voice note for one of those days.
-  perform private.queue_notification(p_space, d.owner_id, 'system',
-            case when d.n = 1 then 'Voice note cleared for ' || to_char(d.first_day, 'Dy FMDD Mon') else d.n || ' voice notes cleared' end,
-            case when d.n = 1 then 'You no longer owe it. It was for your buddy''s missed day.'
-                 else 'You no longer owe them. They were for missed days from ' || to_char(d.first_day, 'Dy FMDD Mon') || '.' end,
-            '/today', 'miss-undone-note:' || v_batch || ':' || d.owner_id)
-     from (select i.owner_id, count(*) as n, min(i.day) as first_day
-             from public.miss_items i
-            where i.id = any (v_owed) and i.status = 'void' and i.submitted_at is null
-            group by i.owner_id) d;
+  perform private.tell_days_cleared(p_space,
+    (select coalesce(jsonb_agg(jsonb_build_object('user', u.user_id, 'day', u.day)), '[]'::jsonb)
+       from public.missed_day_undos u where u.space_id = p_space and u.batch = v_batch),
+    v_owed, v_batch::text);
 
   return jsonb_build_object('kept_own', (select coalesce(jsonb_agg(distinct k), '[]'::jsonb) from unnest(v_kept) k), 'undone', (
     select jsonb_agg(jsonb_build_object('user_id', u.user_id, 'first_name', p.first_name, 'day', u.day, 'followed', u.followed) order by u.followed, u.day, p.first_name)

@@ -6,6 +6,7 @@
 --   20270128094000_jumuah_taraweeh.sql
 --   20270221220000_a01_day_close_sync.sql
 --   20270221454000_aud01_backdated_ticks.sql
+--   20270222895000_sync_later.sql
 
 CREATE OR REPLACE FUNCTION public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS jsonb
@@ -20,13 +21,22 @@ declare
   v_lock_at timestamptz;
   v_total integer;
   v_done integer;
+  v_was_missed boolean := false;
+  v_blocked jsonb;
+  v_owed uuid[];
+  v_status public.day_status;
+  v_before public.day_status;
+  v_batch uuid;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   select * into v_task from public.tasks where id = p_task and owner_id = v_user;
   if v_task.id is null then raise exception 'not_allowed' using errcode = '42501'; end if;
-  -- C5: while a missed-day item is overdue, ticking is blocked. AUD-01: judged when the tick reaches us,
-  -- not at the time the phone claims, so a tick stamped before a deadline can't slip past it.
-  if exists (select 1 from private.overdue_items(v_task.space_id, v_user, private.rules_now())) then
+  v_lock_at := private.effective_lock_at(v_task.space_id, v_user, p_day);
+  -- C5: while a missed-day item is overdue, ticking is blocked. AUD-01: judged when the tick reaches us, not at the time the
+  -- phone claims. SYNC-LATER: only for a day that hasn't locked yet. A late tick for a locked day gets in; that day still
+  -- closes as missed if it was blocked at its own lock (DEC-21).
+  if private.rules_now() < v_lock_at
+     and exists (select 1 from private.overdue_items(v_task.space_id, v_user, private.rules_now())) then
     raise exception 'ticking_blocked' using errcode = 'P0001';
   end if;
   if not exists (select 1 from private.tasks_on(v_task.space_id, v_user, p_day) t where t.id = p_task)
@@ -34,8 +44,23 @@ begin
     raise exception 'task_not_on_day' using errcode = 'P0001';
   end if;
 
-  v_lock_at := private.effective_lock_at(v_task.space_id, v_user, p_day);
   perform private.lock_member_day(v_task.space_id, v_user, p_day);
+  -- SYNC-LATER: after the lock, the day as it stands before this change (closed now if the closer hasn't reached it yet).
+  if private.rules_now() >= v_lock_at then
+    select status into v_before from public.day_results where space_id = v_task.space_id and user_id = v_user and day = p_day;
+    if not found then
+      v_before := private.close_member_day(v_task.space_id, v_user, p_day);
+    end if;
+  end if;
+  -- A missed day that late ticks may turn round: what it blocked, and the buddy notes still owed, are read before the close
+  -- cancels its items.
+  if v_before = 'missed' then
+    v_was_missed := true;
+    v_blocked := private.days_blocked_by(v_task.space_id, v_user, p_day);
+    select coalesce(array_agg(i.id), '{}') into v_owed from public.miss_items i
+     where i.space_id = v_task.space_id and i.day >= p_day and i.kind = 'buddy_note' and i.status = 'open';
+  end if;
+
   if not exists (select 1 from public.task_days where mutation_id = p_mutation) then
     insert into public.task_days as d (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
     values (v_task.space_id, p_task, v_user, p_day, p_done, v_at, p_mutation)
@@ -47,7 +72,27 @@ begin
     if found and ((v_at < v_lock_at and private.rules_now() >= v_lock_at)
       or exists (select 1 from public.day_results
                  where space_id = v_task.space_id and user_id = v_user and day = p_day)) then
-      perform private.close_member_day(v_task.space_id, v_user, p_day);
+      v_status := private.close_member_day(v_task.space_id, v_user, p_day);
+      -- SYNC-LATER 5: a change that reaches us after the lock never turns a day that counted into a missed one. Raised here,
+      -- it undoes this whole call: the tick, the close and anything the close did.
+      -- (A day reopened by I slept off is open again, so it isn't held here.)
+      if v_before in ('met', 'perfect') and v_status = 'missed'
+         and not private.slept_off_open(v_task.space_id, v_user, p_day, private.rules_now()) then
+        raise exception 'day_locked' using errcode = 'P0001';
+      end if;
+      -- SYNC-LATER: the day counts now, so the days it blocked are put right, and the member and the buddy hear it.
+      if v_was_missed and v_status in ('met', 'perfect') then
+        v_batch := gen_random_uuid();
+        perform private.follow_blocked(v_task.space_id, v_blocked, 'Late ticks reached us', null, v_batch);
+        perform private.tell_days_cleared(v_task.space_id,
+          jsonb_build_array(jsonb_build_object('user', v_user, 'day', p_day))
+            || (select coalesce(jsonb_agg(jsonb_build_object('user', u.user_id, 'day', u.day)), '[]'::jsonb)
+                  from public.missed_day_undos u where u.space_id = v_task.space_id and u.batch = v_batch),
+          v_owed, v_batch::text);
+        insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+        values (v_task.space_id, null, 'day.counted_late', 'day_results', v_user,
+                jsonb_build_object('day', p_day, 'to', v_status, 'batch', v_batch));
+      end if;
     end if;
   end if;
 
