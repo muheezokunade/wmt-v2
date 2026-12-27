@@ -1,7 +1,7 @@
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { knownSurah } from '../../lib/knowASurah';
 import type { readerContent } from '../../lib/quranReader';
-import { KnowASurah, KnowASurahList } from '../quran/KnowASurah';
+import { KnowASurah, KnowASurahList, ReturnQuiz } from '../quran/KnowASurah';
 
 // KNOW-A-SURAH's preview, whatever the switch: the approved words, and clearly marked stand-ins where the Worker's
 // ayaat and translations go (no Qur'an text in the repo).
@@ -16,6 +16,12 @@ const load: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { surah } = useParams();
+  const [q] = useSearchParams();
+  // KNOW-AGAIN: /dev/know?again shows the list's line; /dev/know/again, three made-up questions coming back.
+  if (surah === 'again') {
+    const items = [[103, 0], [108, 3], [112, 1]].map(([s, i]) => ({ entry: knownSurah(s!)!, q: knownSurah(s!)!.questions[i!]!, key: '' }));
+    return <ReturnQuiz items={items} load={load} />;
+  }
   const entry = surah ? knownSurah(Number(surah)) : null;
-  return entry ? <KnowASurah key={entry.surah} entry={entry} load={load} /> : <KnowASurahList />;
+  return entry ? <KnowASurah key={entry.surah} entry={entry} load={load} /> : <KnowASurahList again={q.has('again') ? 3 : 0} />;
 }

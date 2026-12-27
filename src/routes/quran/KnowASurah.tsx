@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, LoadError, Row, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { choicesFor, knowSurahEnabled, shownSurahs, surahPages, type KnownSurah, type SurahQuestion } from '../../lib/knowASurah';
 import { notLoaded } from '../../lib/loaded';
+import { myReturns, recordAnswers, surahReturnsKey, todaysReturns, type ReturnItem } from '../../lib/knowAgain';
 import { useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { mushafNumber } from '../../lib/surahNames';
@@ -28,17 +29,22 @@ function plainText(html: string) {
 }
 
 /** The surah's ayaat from the Worker (the reader's own pages, so they're shared with it and kept offline the same way). */
-function useSurahAyaat(entry: KnownSurah, language: QuranLanguage, load: typeof readerContent) {
+function useAyaatOf(entries: KnownSurah[], language: QuranLanguage, load: typeof readerContent) {
   const source = load === readerContent ? 'member' : 'preview';
-  const reads = useQueries({ queries: surahPages(entry).map((page) => mushafPageQuery(load, source, page, language)) });
-  const verses = new Map<number, MushafVerse>();
+  const pages = [...new Set(entries.flatMap(surahPages))];
+  const reads = useQueries({ queries: pages.map((page) => mushafPageQuery(load, source, page, language)) });
+  const bySurah = new Map<number, Map<number, MushafVerse>>(entries.map((e) => [e.surah, new Map()]));
   for (const read of reads) {
     for (const verse of (read.data as MushafPage | undefined)?.verses ?? []) {
       const [surah, ayah] = verse.key.split(':').map(Number);
-      if (surah === entry.surah && ayah) verses.set(ayah, verse);
+      if (surah && ayah) bySurah.get(surah)?.set(ayah, verse);
     }
   }
-  return { reads, verses };
+  return { reads, bySurah };
+}
+function useSurahAyaat(entry: KnownSurah, language: QuranLanguage, load: typeof readerContent) {
+  const { reads, bySurah } = useAyaatOf([entry], language, load);
+  return { reads, verses: bySurah.get(entry.surah) ?? new Map<number, MushafVerse>() };
 }
 type SurahReads = ReturnType<typeof useSurahAyaat>['reads'];
 
@@ -64,13 +70,15 @@ function About({ entry }: { entry: KnownSurah }) {
 
 type Answered = { picked: string; right: boolean };
 
-function Question({ entry, q, index, total, choices, answered, verses, reads, onPick, onNext }: {
+function Question({ entry, q, index, total, choices, answered, verses, reads, onPick, onNext, named }: {
   entry: KnownSurah; q: SurahQuestion; index: number; total: number; choices: string[]; answered: Answered | null;
   verses: Map<number, MushafVerse>; reads: SurahReads; onPick: (choice: string) => void; onNext: () => void;
+  /** KNOW-AGAIN: questions from several surahs, so each says which one it's about. */
+  named?: boolean;
 }) {
   const failed = reads.some(notLoaded);
   return <section className={s.question} aria-labelledby="know-question">
-    <p className={s.count}>Question {index + 1} of {total}</p>
+    <p className={s.count}>{named ? `${entry.name} · ` : ''}Question {index + 1} of {total}</p>
     <h2 id="know-question" className={s.questionText}>{q.question}</h2>
     <div className={s.choices} role="group" aria-labelledby="know-question">
       {choices.map((choice) => {
@@ -113,8 +121,10 @@ function Missed({ entry, verses, missed }: { entry: KnownSurah; verses: Map<numb
   </section>;
 }
 
-export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
+export function KnowASurah({ entry, load = readerContent, language = 'en', onFinished }: {
   entry: KnownSurah; load?: typeof readerContent; language?: QuranLanguage;
+  /** KNOW-AGAIN: every answer, when the last question is done (the questions come back after 1, 3, 7 and 30 days). */
+  onFinished?: (answers: Array<{ q: SurahQuestion; right: boolean }>) => void;
 }) {
   const [step, setStep] = useState<'learn' | 'quiz' | 'done'>('learn');
   const [index, setIndex] = useState(0);
@@ -142,7 +152,11 @@ export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
       {step === 'quiz' && <Question key={index} entry={entry} q={entry.questions[index]!} index={index} total={total}
         choices={order[index]!} answered={answers[index] ?? null} verses={verses} reads={reads}
         onPick={(choice) => setAnswers((done) => [...done.slice(0, index), { picked: choice, right: choice === entry.questions[index]!.answer }])}
-        onNext={() => { if (index + 1 < total) setIndex(index + 1); else setStep('done'); top(); }} />}
+        onNext={() => {
+          if (index + 1 < total) setIndex(index + 1);
+          else { setStep('done'); onFinished?.(entry.questions.map((q, i) => ({ q, right: Boolean(answers[i]?.right) }))); }
+          top();
+        }} />}
       {step === 'done' && <section className={s.done} aria-labelledby="know-done">
         <h2 id="know-done" className={s.questionText}>{right === total ? `You got all ${total}. Maa shaa Allaah.` : `You got ${right} of ${total}.`}</h2>
         {right < total && <Missed entry={entry} verses={verses} missed={entry.questions.filter((_, i) => !answers[i]?.right)} />}
@@ -153,12 +167,43 @@ export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
   </>;
 }
 
-export function KnowASurahList() {
+/** KNOW-AGAIN: today's questions that come back, one after another, each wrong one opening its ayah as in a surah's quiz. */
+export function ReturnQuiz({ items, load = readerContent, language = 'en', onFinished }: {
+  items: ReturnItem[]; load?: typeof readerContent; language?: QuranLanguage;
+  onFinished?: (answers: Array<{ item: ReturnItem; right: boolean }>) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Answered[]>([]);
+  const [order] = useState(() => items.map((it) => choicesFor(it.q)));
+  const [done, setDone] = useState(false);
+  const { reads, bySurah } = useAyaatOf([...new Map(items.map((it) => [it.entry.surah, it.entry])).values()], language, load);
+  const total = items.length, item = items[index];
+  return <>
+    <SubHeader title="Look at these again" subline="Know a surah" backTo={HOME} />
+    <main className={s.page}>
+      {!done && item && <Question key={index} entry={item.entry} q={item.q} index={index} total={total} choices={order[index]!}
+        answered={answers[index] ?? null} verses={bySurah.get(item.entry.surah) ?? new Map()} reads={reads} named
+        onPick={(choice) => setAnswers((a) => [...a.slice(0, index), { picked: choice, right: choice === item.q.answer }])}
+        onNext={() => {
+          if (index + 1 < total) setIndex(index + 1);
+          else { setDone(true); onFinished?.(items.map((it, i) => ({ item: it, right: Boolean(answers[i]?.right) }))); }
+          window.scrollTo?.({ top: 0 });
+        }} />}
+      {(done || !item) && <section className={s.done} aria-labelledby="know-again-done">
+        <h2 id="know-again-done" className={s.questionText}>{total ? `You looked at ${plural(total, 'question', 'questions')} again.` : 'Nothing to look at again today.'}</h2>
+        <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
+      </section>}
+    </main>
+  </>;
+}
+
+export function KnowASurahList({ again = 0 }: { again?: number }) {
   const list = shownSurahs();
   return <>
     <SubHeader title="Know a surah" backTo="/grow/quran" />
     <main className={s.page}>
       <p className={s.intro}>Short surahs: what each ayah means, then a few questions.</p>
+      {again > 0 && <ButtonLink block className={s.button} to={`${HOME}/again`}>{plural(again, 'question', 'questions')} to look at again</ButtonLink>}
       <div className={s.rows}>
         {list.map((entry) => <Row key={entry.surah} title={entry.name} chevron to={`${HOME}/${entry.surah}`}
           subline={plural(entry.explanations.length, 'ayah', 'ayaat') + ' · ' + plural(entry.questions.length, 'question', 'questions')} />)}
@@ -167,14 +212,35 @@ export function KnowASurahList() {
   </>;
 }
 
+function useTodaysReturns(space: string, user?: string) {
+  return useQuery({
+    queryKey: [...surahReturnsKey(space, user), 'today'], enabled: knowSurahEnabled && Boolean(user), retry: false,
+    queryFn: async () => todaysReturns(await myReturns(space)),
+  });
+}
+
 export function Component() {
   const { surah } = useParams();
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
   const language = useQuranLanguage(space, user);
+  const cache = useQueryClient();
+  const returns = useTodaysReturns(space, user);
+  const refresh = () => void cache.invalidateQueries({ queryKey: surahReturnsKey(space, user) });
   if (!knowSurahEnabled) return <Navigate to="/grow/quran" replace />;
-  if (!surah) return <KnowASurahList />;
+  if (!surah) return <KnowASurahList again={returns.data?.length ?? 0} />;
+  if (surah === 'again') {
+    if (!returns.data) return <><SubHeader title="Look at these again" backTo={HOME} /><main className={s.page}>
+      {notLoaded(returns) ? <LoadError what="your questions" reads={[returns]} /> : <p role="status">Getting your questions…</p>}</main></>;
+    return <ReturnQuiz key={returns.dataUpdatedAt} items={returns.data} language={language.data ?? 'en'} onFinished={(answers) => {
+      // One call for each surah, in the background; private, and nothing counts for anything else.
+      const bySurah = new Map<number, Array<{ q: SurahQuestion; right: boolean }>>();
+      for (const { item, right } of answers) bySurah.set(item.entry.surah, [...(bySurah.get(item.entry.surah) ?? []), { q: item.q, right }]);
+      void Promise.allSettled([...bySurah].map(([n, list]) => recordAnswers(space, n, list))).then(refresh);
+    }} />;
+  }
   const entry = shownSurahs().find((item) => String(item.surah) === surah);
   if (!entry) return <Navigate to={HOME} replace />;
-  return <KnowASurah key={entry.surah} entry={entry} language={language.data ?? 'en'} />;
+  return <KnowASurah key={entry.surah} entry={entry} language={language.data ?? 'en'}
+    onFinished={(answers) => { if (user) void recordAnswers(space, entry.surah, answers).then(refresh, () => undefined); }} />;
 }

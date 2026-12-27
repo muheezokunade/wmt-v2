@@ -116,3 +116,41 @@ it('KNOW-A-SURAH: after the score, the missed questions with their answers, each
   expect(screen.getByRole('heading', { name: 'You got all 2. Maa shaa Allaah.' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Look at these again' })).toBeNull();
 });
+
+it('KNOW-AGAIN: the list says how many come back today, and the short quiz asks just those, then reports each answer', async () => {
+  const { KnowASurahList, ReturnQuiz } = await import('./KnowASurah');
+  shown(<KnowASurahList again={3} />);
+  expect(screen.getByRole('link', { name: '3 questions to look at again' }).getAttribute('href')).toBe('/grow/quran/know/again');
+  cleanup();
+  shown(<KnowASurahList again={0} />);
+  expect(screen.queryByText(/to look at again/)).toBeNull();
+  cleanup();
+  const asr = knownSurah(103)!;
+  const items = [{ entry: asr, q: asr.questions[0]!, key: 'a'.repeat(16) }, { entry: asr, q: asr.questions[2]!, key: 'b'.repeat(16) }];
+  const got: Array<{ right: boolean }> = [];
+  const user = userEvent.setup();
+  shown(<ReturnQuiz items={items} load={load} onFinished={(a) => got.push(...a)} />);
+  expect(screen.getByText(`${asr.name} · Question 1 of 2`)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: items[0]!.q.wrong[0] }));
+  expect(screen.getByText(asr.explanations[items[0]!.q.ayah! - 1]!)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Next question' }));
+  await user.click(screen.getByRole('button', { name: items[1]!.q.answer }));
+  await user.click(screen.getByRole('button', { name: 'See how you did' }));
+  expect(screen.getByRole('heading', { name: 'You looked at 2 questions again.' })).toBeTruthy();
+  expect(got.map((a) => a.right)).toEqual([false, true]);
+  expect(document.body.textContent).not.toMatch(/points|stars|reward|streak/i);
+});
+
+it('KNOW-AGAIN: a surah’s quiz reports every answer when it ends', async () => {
+  const asr = knownSurah(103)!;
+  const two = { ...asr, questions: asr.questions.slice(0, 2) };
+  const got: Array<{ right: boolean }> = [];
+  const user = userEvent.setup();
+  shown(<KnowASurah entry={two} load={load} onFinished={(a) => got.push(...a)} />);
+  await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+  await user.click(screen.getByRole('button', { name: two.questions[0]!.answer }));
+  await user.click(screen.getByRole('button', { name: 'Next question' }));
+  await user.click(screen.getByRole('button', { name: two.questions[1]!.wrong[0] }));
+  await user.click(screen.getByRole('button', { name: 'See how you did' }));
+  expect(got.map((a) => a.right)).toEqual([true, false]);
+});
