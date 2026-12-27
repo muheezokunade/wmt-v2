@@ -225,6 +225,51 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('TICK-STILL: a tick still waiting after 5 seconds moves no action: it stays with the done ones, and the line is under the list', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      const openRows = () => screen.queryAllByRole('checkbox').filter((c) => !c.closest('[data-done-rows]')).map((c) => c.getAttribute('aria-label') ?? '');
+      const before = openRows();
+      expect(before.some((n) => /Read 2 pages/.test(n))).toBe(false);
+      // Offline (flushTicks is mocked so): about 5 seconds later the tick is "waiting". The screen's clock moves once a second.
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      const line = await screen.findByText('1 tick hasn’t reached us yet. Keep WMT open until they do.');
+      expect(openRows()).toEqual(before);   // nothing came back into the list, so nothing below it moved
+      expect(screen.queryByText('Waiting to send')).toBeNull();
+      const last = screen.getByRole('checkbox', { name: /Walk 6,000 steps/ });
+      expect(last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // under the actions
+      // The done row says it in its own line, and a screen reader hears it (Reviewer, 12:30).
+      const doneRow = screen.getByRole('button', { name: /^2 done, 1 still sending/ });
+      expect(doneRow.textContent).toContain('2 done · 1 sending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('TICK-STILL: when the first tick of the day is the one waiting, the done row is there: "1 done · 1 sending"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const fresh = day();
+      open({ ...fresh, tasks: fresh.tasks.map((t) => ({ ...t, done: false })) });
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      expect(screen.getByRole('button', { name: /^1 done ·/ })).toBeTruthy();
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      expect((await screen.findByRole('button', { name: /^1 done, 1 still sending/ })).textContent).toContain('1 done · 1 sending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('counts down the last hour on the one card', async () => {
     const user = userEvent.setup();
     open(day({}, '2027-03-10T21:29:30Z'));
@@ -864,11 +909,11 @@ describe('A missed renewal (PAY-04)', () => {
   it('during the grace: a Renew card, and ticking still works', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z' },
       plan, card: null, payments: [],
     });
     // PAY-BETA-3: no saved card (moved from the old app, or pays by transfer): nothing was charged, so it's due.
-    expect(await screen.findByText('Your membership is due. Pay ₦5,000 by Mon 15 Mar to keep ticking.')).toBeTruthy();
+    expect(await screen.findByText('Your membership is due. Pay ₦5,000 by 11pm on Monday 15 March to keep ticking.')).toBeTruthy();
     expect(screen.queryByText(/didn't go through/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
@@ -877,10 +922,10 @@ describe('A missed renewal (PAY-04)', () => {
   it('REFUND-TOLD: after a full refund, says that, even with the card still saved', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z', refunded_kobo: 500000 },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z', refunded_kobo: 500000 },
       plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
     });
-    expect(await screen.findByText('Your ₦5,000 was refunded. To keep ticking, pay by Mon 15 Mar.')).toBeTruthy();
+    expect(await screen.findByText('Your ₦5,000 was refunded. To keep ticking, pay by 11pm on Monday 15 March.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.queryByText(/didn't go through|is due/)).toBeNull();
   });
@@ -888,10 +933,10 @@ describe('A missed renewal (PAY-04)', () => {
   it('during the grace, with a saved card that was refused: the payment didn\'t go through', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, {
-      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T22:00:00Z' },
       plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
     });
-    expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
+    expect(await screen.findByText('This month’s ₦5,000 didn’t go through. Renew by 11pm on Monday 15 March to keep ticking.')).toBeTruthy();
   });
 
   it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
@@ -900,7 +945,7 @@ describe('A missed renewal (PAY-04)', () => {
       subscription: { id: 's1', status: 'blocked', trial_ends_at: null, current_period_end: '2027-03-01T10:00:00Z', next_charge_at: null, grace_ends_at: '2027-03-06T10:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText('Ticking is paused until your membership is renewed.')).toBeTruthy();
+    expect(await screen.findByText('Ticking is paused until the ₦5,000 fee is paid.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
@@ -919,7 +964,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('from day 8, asked to pay, with the end date and the fee', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
+    expect(await screen.findByText('Your 10 days end Fri 12 Mar. If WMT is working for you, stay with us: ₦5,000 a month keeps the platform and community running. Pay now, and your month starts when your 10 days end.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
   });
@@ -928,7 +973,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-16T22:00:00Z'), plan, card: null, payments: [] });
     expect(await screen.findByRole('checkbox', { name: /Read 2 pages/ })).toBeTruthy();
-    expect(screen.queryByText(/Your free trial ends/)).toBeNull();
+    expect(screen.queryByText(/Your free days end/)).toBeNull();
   });
 
   it('MT-05: a Space that was free gets a price: told from the start of the notice, not only its last days', async () => {
@@ -944,7 +989,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
       subscription: { id: 's1', status: 'past_due', trial_ends_at: '2027-03-09T22:00:00Z', current_period_end: null, next_charge_at: null, grace_ends_at: '2027-03-14T22:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText('Your free trial has ended. Pay ₦5,000 by Sun 14 Mar to keep ticking.')).toBeTruthy();
+    expect(await screen.findByText('Your 10 days have ended. To stay with us, pay ₦5,000 by 11pm on Sunday 14 March and keep ticking.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 });
@@ -1058,5 +1103,31 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
     view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], '2027-03-01');
     const link = await screen.findByRole('link', { name: /Your week is ready/ });
     expect(link.textContent).toBe(`Your week is ready${line ?? ''}`);
+  });
+});
+
+describe('SYNC-LATER part B: ticks from an earlier day', () => {
+  it('says what still waits, by day, with Try again; once they reach us, says so, and that the day counts now', async () => {
+    const user = userEvent.setup();
+    const t = (id: string, taskId: string) => ({ id, userId: TEST_USER.id, taskId, day: '2027-03-08', done: true, tickedAt: '2027-03-08T19:00:00.000Z', spaceId: TEST_SPACE.id });
+    window.localStorage.setItem('wmt.pending-ticks.v1', JSON.stringify([t('00000000-0000-4000-8000-000000000001', 'x1'), t('00000000-0000-4000-8000-000000000002', 'x2')]));
+    vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    open(day());
+    const line = await screen.findByText('2 ticks from Monday haven’t reached us yet.');
+    // TICK-STILL: under the actions, since it comes and goes during a visit and must move none of them.
+    const lastAction = screen.getAllByRole('checkbox').at(-1)!;
+    expect(lastAction.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.mocked(ticks.flushTicks).mockImplementation(async () => {
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      return { sent: 2, refused: [], offline: false, days: [{ day: '2027-03-08', sent: 2, status: 'met' }] };
+    });
+    try {
+      await user.click(within(line.parentElement!).getByRole('button', { name: 'Try again' }));
+      const landed = await screen.findByText('Monday’s 2 ticks reached us. The day counts now.');
+      expect(screen.getAllByRole('checkbox').at(-1)!.compareDocumentPosition(landed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByText(/haven’t reached us yet/)).toBeNull();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
   });
 });

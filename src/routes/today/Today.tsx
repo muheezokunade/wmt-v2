@@ -14,12 +14,12 @@ import { missCard, useMyMissItems, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
+import { deadlineWords, isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingFor, waitingToSend, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -173,7 +173,7 @@ export function Component() {
   const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
-  const buddy = myBuddy(query.data?.family);
+  const buddy = myBuddy(query.data);
   const noteForMe = useBuddyNoteForMe(space.id, userId, later ? (buddy?.userId ?? null) : null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
@@ -249,6 +249,8 @@ export function Component() {
     );
   }, [queryClient, space.id, userId]);
 
+  // SYNC-LATER part B: ticks for an earlier day that reached us in this visit, said once above the list.
+  const [landed, setLanded] = useState<SentDay[]>([]);
   const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
@@ -257,6 +259,9 @@ export function Component() {
     // asleep, it may not have been told.
     const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
     const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
+    const sentDays = result.days ?? [];
+    // Kept for every day; the page shows only the earlier ones.
+    if (sentDays.length) setLanded((was) => [...was.filter((w) => !sentDays.some((d) => d.day === w.day)), ...sentDays.map((d) => ({ ...d, sent: d.sent + (was.find((w) => w.day === d.day)?.sent ?? 0) }))]);
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -367,6 +372,7 @@ export function Component() {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [pending.size]);
+  const earlier = data && userId ? waitingBefore(userId, data.day) : [];
   const waiting = data && userId ? new Set([...waitingFor(userId, data.day, WAIT_SAY_MS, clock)].filter((id) => !unsaved.has(id))) : new Set<string>();
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
@@ -498,7 +504,8 @@ export function Component() {
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
-  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
+  // FEE-DEADLINE: overdue after the deadline (the close of its day), not at it.
+  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) < now)));
   // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
@@ -518,24 +525,28 @@ export function Component() {
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership?.plan ? naira(membership.plan.amount_kobo) : null;
+  // FEE-WORDS (Muheez, 25 Dec): "your 10 days", from the group's own number.
+  const tenDays = membership?.plan?.trial_days ? `${membership.plan.trial_days} days` : 'free days';
   if (sub && feeDue) {
     const graceOver = feeOverdue;
-    const by = sub.grace_ends_at ? shortDate(sub.grace_ends_at) : null;
+    const by = sub.grace_ends_at ? deadlineWords(sub.grace_ends_at, data.time_zone) : null;
     // PAY-07: a trial that ended unpaid has never had a paid month.
     const afterTrial = !sub.current_period_end;
     cards.push({
       id: 'fee',
       text: graceOver
         ? afterTrial
-          ? 'Ticking is paused until your membership is paid.'
-          : 'Ticking is paused until your membership is renewed.'
+          ? `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
+          : `Ticking is paused until the${fee ? ` ${fee}` : ''} fee is paid.`
         : afterTrial
-          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? sub.under_notice ? `${space.name} isn’t free any more. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+            : `Your ${tenDays} have ended. To stay with us, pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} and keep ticking.`
           : sub.refunded_kobo
             ? `Your ${naira(sub.refunded_kobo)} was refunded. To keep ticking, pay${by ? ` by ${by}` : ' now'}.`
           : membership?.card
-            ? `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
+            ? `This month’s${fee ? ` ${fee}` : ' fee'} didn’t go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`
             : // PAY-BETA-3: no saved card, so nothing was tried: it's simply due.
+              // FEE-WORDS (Reviewer, 12:42): a month due keeps its plain words.
               `Your membership is due. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial || sub.refunded_kobo ? 'Pay' : 'Renew', to: '/you/membership' },
     });
@@ -548,7 +559,7 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
+        : `Your ${tenDays} end ${shortDate(sub.trial_ends_at)}. If WMT is working for you, stay with us:${fee ? ` ${fee} a month` : ' the fee'} keeps the platform and community running. Pay now, and your month starts when your ${tenDays} end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
@@ -691,7 +702,6 @@ export function Component() {
           setConfirm({ id: t.id, done: t.done });
         }}
         onRetry={unsaved.has(t.id) ? flush : undefined}
-        waiting={waiting.has(t.id)}
       />
     );
   };
@@ -732,9 +742,14 @@ export function Component() {
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
   // that isn't saved yet stays where it is (the live page's rule, cbb2893a), so nothing jumps away under the finger.
-  // TICK-WAITING: a tick still on its way stays in the list, with "Waiting to send" under it, until the server has it.
-  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id) || waiting.has(t.id);
+  // TICK-STILL (Reviewer, #830 27 Dec 11:13): a tick still on its way stays where the tick put it. Brought back into the list
+  // about 5 seconds later, with a line under it, it pushed every action below down 83 px (and the line above the list 60 px
+  // more) at a moment no thumb could see coming, so a tap meant for the next action landed on another one. The line under
+  // the actions says how many are still waiting.
+  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
   const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
+  const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
   const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
@@ -757,6 +772,15 @@ export function Component() {
     </svg>
   );
 
+
+  // G-17 (audit, 6 Dec): never silently without prayer times. PRAYER-NOTE (Reviewer, #830 27 Dec): the times can fail
+  // seconds after the list shows, so the note takes no room above the list. In Dawn and Dusk it sits in the hero's
+  // skyline band, which is there anyway; in Plain it goes after everything on Today, where nothing below it moves.
+  const prayerNote = place && prayerTimes.isError ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+  ) : prayerTimes.data?.stale ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
+  ) : null;
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -794,13 +818,7 @@ export function Component() {
             subline={subline}
             closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
-          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
-          {place && prayerTimes.isError && (
-            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
-          )}
-          {prayerTimes.data?.stale && (
-            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
-          )}
+          {themed && prayerNote}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
               Your prayer {place?.lat !== undefined ? 'location' : 'city'} is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
@@ -847,7 +865,8 @@ export function Component() {
         </section>
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        {!family && (tmr?.first_day || practise) ? (
+        {/* SOLO: a solo member isn't waiting for a family: only the buddy card. NEWCOMERS: or while they practise. */}
+        {!family && !data.solo && (tmr?.first_day || practise) ? (
           <section className={s.familySoon} aria-label="Your buddy and family">
             <h2 className={s.familySoonTitle}>Your buddy and family</h2>
             <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
@@ -900,7 +919,6 @@ export function Component() {
 
         <div className={s.list} ref={listRef} tabIndex={-1}>
           <p className={s.said} role="status">{said}</p>
-          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
             <>
@@ -969,7 +987,13 @@ export function Component() {
                   <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
                     <span className={s.doneMark} aria-hidden="true"><Tick /></span>
                     {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
-                    <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
+                    {/* TICK-STILL (Reviewer, 12:30): "3 done · 1 sending" in the row's own line, which doesn't wrap, so the row keeps its
+                        height; when they're sent the words go and nothing moves. A screen reader hears "3 done, 1 still sending". */}
+                    {/* The screen reader hears one sentence; the line on screen is hidden from it (Reviewer, 13:26). */}
+                    <span className={s.doneText}>
+                      <span aria-hidden="true"><b>{finished.length} done</b>{sendingDone > 0 && ` · ${sendingDone} sending`}</span>
+                      <span className={s.said}>{`${finished.length} done${sendingDone > 0 ? `, ${sendingDone} still sending` : ''} · ${doneLine}`}</span>
+                    </span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
                   {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
@@ -1022,6 +1046,21 @@ export function Component() {
               )}
             </>
           )}
+          {/* TICK-STILL (Reviewer, #830 27 Dec 11:13): under the actions, where it moves none of them. It comes about 5 seconds
+              after a tick, when a thumb may be on its way to the next action. */}
+          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
+          {/* TICK-STILL: SYNC-LATER part B's lines come and go during a visit too (a tick from an earlier day reaching us), so
+              they're here with it, where they move no action. */}
+          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
+          {earlier.map((e) => (
+            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
+              <span>{earlierWords(e.n, e.day, data.day)}</span>
+              <button type="button" onClick={() => void flush()}>Try again</button>
+            </p>
+          ))}
+          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
+            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
+          ))}
 
           {/* After closing: tomorrow, with its plan a tap away. */}
           {closedAs && total > 0 && !preview && (
@@ -1081,7 +1120,7 @@ export function Component() {
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}
-        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} /></Suspense>}
+        {later && <Suspense fallback={null}><TodayMore spaceId={space.id} userId={userId ?? undefined} voiceTo={voiceTo} closed={Boolean(closedToday.data)} solo={data.solo} /></Suspense>}
 
         {confirm &&
           (() => {
@@ -1138,6 +1177,7 @@ export function Component() {
           })()}
 
 
+        {!themed && prayerNote}
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
         {myBelt.data?.unseen && !confirm && (
           <Suspense fallback={null}>
@@ -1170,7 +1210,7 @@ const Lock = () => (
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While ticking is paused it
  *  stays readable (aria-disabled, not disabled) but shows a lock and does nothing. TODAY-BACK: the row as before #789,
  *  struck through in place once done, with the words since (MUST, "Asr time", "or Dhuhr"). */
-function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, waiting }: {
+function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry }: {
   id: string;
   title: string;
   /** "Asr time" on an excused day, "or Dhuhr" on a Friday. */
@@ -1188,8 +1228,6 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   onTick: () => void;
   /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
   onRetry?: () => Promise<void>;
-  /** TICK-WAITING: this tap is on the phone and has waited about 5 seconds to reach the server. */
-  waiting?: boolean;
 }) {
   const inactive = paused || locked;
   const or = note?.startsWith('or ');
@@ -1222,7 +1260,7 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
   return <>
     {row}
-    {notSaved ?? (waiting && <p className={s.waitingTick}>Waiting to send</p>)}
+    {notSaved}
   </>;
 }
 
@@ -1231,6 +1269,18 @@ const UNTICK_PAUSE_MS = 1500;
 /** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
 const WAIT_SAY_MS = 5000;
 /** "3 ticks haven't reached us yet. Keep WMT open until they do." */
+/** SYNC-LATER part B: "Friday" within the last six days, "Fri 18 Dec" before that. */
+const dayName = (day: string, today: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  const ago = Math.round((Date.parse(`${today}T12:00:00Z`) - d.getTime()) / 86_400_000);
+  return ago <= 6
+    ? d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+    : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+};
+const earlierWords = (n: number, day: string, today: string) =>
+  `${n === 1 ? '1 tick' : `${n} ticks`} from ${dayName(day, today)} ${n === 1 ? 'hasn’t' : 'haven’t'} reached us yet.`;
+const landedWords = (l: SentDay, today: string) =>
+  `${dayName(l.day, today)}’s ${l.sent === 1 ? 'tick' : `${l.sent} ticks`} reached us.${l.status === 'met' || l.status === 'perfect' ? ' The day counts now.' : ''}`;
 const waitingWords = (n: number) => `${n === 1 ? '1 tick hasn’t' : `${n} ticks haven’t`} reached us yet. Keep WMT open until they do.`;
 
 /** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */

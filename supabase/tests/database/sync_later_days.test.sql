@@ -15,7 +15,7 @@ begin
   execute 'set local role authenticated';
 end $$;
 create function pg_temp.tick(p_task text, p_day text, p_made text, p_done boolean default true) returns jsonb language sql as $$
-  select public.set_task_done(pg_temp.id(p_task), p_day::date, p_done, gen_random_uuid(), p_made::timestamptz) $$;
+  select public.set_task_done(pg_temp.id(p_task), p_day::date, p_done, gen_random_uuid(), p_made::timestamptz, private.rules_now()) $$;  -- part B: the phone's clock is right
 create function pg_temp.try(p_task text, p_day text, p_made text) returns text language plpgsql as $$
 begin perform pg_temp.tick(p_task, p_day, p_made); return 'taken'; exception when others then return sqlerrm; end $$;
 create function pg_temp.close(p_user text, p_day text) returns text language sql as $$

@@ -1,3 +1,4 @@
+import { noFeeKey } from '../../lib/noFee';
 import { coachKey, type CoachState } from '../../lib/coach';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { salahMustKey } from '../../lib/prayer';
@@ -28,6 +29,7 @@ import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
 import { setSampleNumber } from '../../lib/memberWhatsapp';
+import { myBuddyKey } from '../../lib/myBuddy';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -73,6 +75,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), ['lagos', 'off'].includes(new URLSearchParams(window.location.search).get('salah') ?? '') ? { ...PROFILE, prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 } : PROFILE); // SALAH-ALERTS: ?salah=lagos has a city
+    // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
+    if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
@@ -83,13 +87,17 @@ export function YouPreview() {
       ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });
     qc.setQueryData(certificatesKey(USER.id), params.has('zero') ? []
       : [cert('c2', 'streak', '30 days in a row', '2026-11-30T09:00:00Z'), cert('c1', 'belt', 'Yellow belt', '2026-10-12T09:00:00Z')]);
+    // SOLO: You reads the buddy from my_day (as Today does), so the sample's day says who it is: Abdullah, in Ihsan, as the
+    // family below; ?nobuddy and ?support have none.
+    const buddyRow = params.has('nobuddy') || params.has('support') ? null
+      : { user_id: 'u1', first_name: 'Abdullah', family_name: 'Ihsan', same_family: true, pct: 100, must_left: null };
     if (params.has('week') && !params.has('zero')) {
       // A Thursday, so the seven boxes show closed days, today and days to come.
       const day = '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 },
-        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, has_goals: true, plan_month: null,
+        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, buddy: buddyRow, has_goals: true, plan_month: null,
       } satisfies MyDay);
       if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], [{ day: '2026-12-11', status: 'met' }, { day: '2026-12-12', status: 'leave' }, { day: '2026-12-13', status: 'met' }, { day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
@@ -98,7 +106,7 @@ export function YouPreview() {
       const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: params.has('new'), plan_month: null,
+        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, buddy: buddyRow, has_goals: params.has('new'), plan_month: null,
       } satisfies MyDay);
       // B-01: ?weekfail leaves the last 7 days unread, so the card says so and shows no count.
       if (!params.has('weekfail')) qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], []);
@@ -125,9 +133,22 @@ export function YouPreview() {
           }
         : params.has('renewal')
         ? {
-            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
+            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: `${inDays(3).slice(0, 10)}T22:00:00Z` },
             plan, card: null, payments: [],
           }
+        // FEE-WORDS: the fee's other states, for pictures.
+        : params.has('trialsoon')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${inDays(13).slice(0, 10)}T22:00:00Z`, free_from: `${inDays(3).slice(0, 10)}T23:00:00Z`, current_period_end: null, next_charge_at: null },
+            plan, card: null, payments: [] }
+        : params.has('trialended')
+        ? { subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: inDays(-1), current_period_end: null, next_charge_at: null, grace_ends_at: `${inDays(4).slice(0, 10)}T22:00:00Z` },
+            plan, card: null, payments: [] }
+        : params.has('refused')
+        ? { subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-1), next_charge_at: inDays(1), grace_ends_at: `${inDays(4).slice(0, 10)}T22:00:00Z`, failed_attempts: 1 },
+            plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, refused: true, payments: [] }
+        : params.has('blocked')
+        ? { subscription: { id: 'sub-1', status: 'blocked', trial_ends_at: null, current_period_end: inDays(-7), next_charge_at: null, grace_ends_at: `${inDays(-2).slice(0, 10)}T22:00:00Z` },
+            plan, card: null, payments: [] }
         : (params.has('plans') || params.has('trial')) && !params.has('paid')
         ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(params.has('trial') ? 7 : 3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
@@ -139,6 +160,9 @@ export function YouPreview() {
             card: { card_brand: 'visa', last4: '4081', channel: 'card' },
             payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001' }],
           }
+        : params.has('nofee')
+        // NO-FEE (930000): the owner has made her membership free.
+        ? { subscription: null, plan, card: null, payments: [], noFee: true }
         : { subscription: null, plan, card: null, payments: [] },
     );
     if (params.has('plans')) {
@@ -190,12 +214,16 @@ export function YouPreview() {
     // MEMBERS-FILTERS: made-up numbers (+234 800 000 00…), for the owner's list only, as the database gives them.
     const NUMBERS: Record<string, string | null> = { ib: '+2348000000018', su: null, h: '+2348000000011', t: '+2348000000012', k: null, z: '+2348000000014', a: '+2348000000015', ab: null, m: '+2348000000017', x: null, ru: null, n1: null, n2: null };
     const sampleMembers = asAdmin([
-      member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
+      member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab', fee_free: params.get('nofee') === 'on' }),
       member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
       member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
       member('z', 'Zainab', 'sister', { avg7: null, quiet_days: 3, status: 'quiet', buddy_id: 'h', buddy_name: 'Halimah', paused_until: ahead(4) }),
       member('a', 'Aisha', 'sister', { family_id: 'fam-4', family_name: 'Noor', avg7: 86, joined_at: ahead(-3) + 'T09:00:00Z', subscription_status: 'trialing', trial_ends_at: ahead(7) + 'T09:00:00Z' }),
       member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
+      ...(params.has('solo') ? [
+        member('s', 'Safiya', 'sister', { avg7: 72, buddy_id: 'so', buddy_name: 'Sumayyah' }),
+        member('so', 'Sumayyah', 'sister', { family_id: null, family_name: null, solo: true, avg7: 80, buddy_id: 's', buddy_name: 'Safiya' }),
+      ] : []),
       member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88, nothing_to_tick: { why: 'no_goals' } }),
       // MEMBERS-FILTERS: nothing to tick today, and why.
       member('ib', 'Ibrahim', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: null, joined_at: ahead(-2) + 'T09:00:00Z', nothing_to_tick: { why: 'starts', on: ahead(1) } }),
@@ -211,10 +239,20 @@ export function YouPreview() {
     ]);
     qc.setQueryData(['admin-members', SPACE.id], sampleMembers);
     qc.setQueryData(['admin-members', SPACE.id, 'numbers'], sampleMembers.map((r) => ({ ...r, whatsapp: NUMBERS[String((r as Record<string, unknown>).user_id)] ?? null })));
+    if (params.has('nofee')) qc.setQueryData(['fee-status', SPACE.id, USER.id], 'no_fee');
+    // NO-FEE: what the owner reads on Halimah's sheet (?nofee=on, ?nofee=paid; ?nofee alone, the ordinary sheet).
+    if (params.has('nofee')) {
+      const on = params.get('nofee') === 'on';
+      qc.setQueryData(noFeeKey(SPACE.id, 'h'), {
+        on, since: on ? ahead(-6) : null, reason: on ? 'Helps the sisters’ circle with its classes' : null,
+        paid_until: params.get('nofee') === 'paid' ? ahead(19) : null, open_request: params.get('nofee') === 'paid', fee_block: false,
+        starts_on: ahead(0), amount_kobo: 500000, grace_until: ahead(5),
+      });
+    }
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });
     // HIDE-ALL: ?posted (Tunde posted a lot today), ?posted=hidden (and an admin hid it).
-    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'ib', 'su', 'x', 'ru', 'n1', 'n2']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
+    for (const id of ['h', 't', 'k', 'z', 'a', 'ab', 'm', 'ib', 'su', 'x', 'ru', 's', 'so', 'n1', 'n2']) qc.setQueryData(['recent-posts', SPACE.id, id], { total: 0, sets: [] });
     if (params.has('posted')) {
       const many = { total: 59 };
       qc.setQueryData(['recent-posts', SPACE.id, 't'], params.get('posted') === 'hidden' ? { total: 0, sets: [{ id: 'set-1', hidden_at: '2026-12-31T19:05:00Z', ...many }] } : { ...many, sets: [] });
