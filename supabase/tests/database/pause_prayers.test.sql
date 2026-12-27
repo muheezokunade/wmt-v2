@@ -8,11 +8,12 @@
 --   u6: a sister whose only March action is skipped on excused days; a February action is "paused" 1 to 5 March.
 --   u7: a sister: one action skipped on excused days, one paused 10 to 16 March; excused 11 to 13 March.
 --   u9: no March actions at all; a February action is "paused" 1 to 5 March.    u0: an admin.
+--   m1 to m5: one daily action each, paused 25 to 31 March (m5 also on 22 March), for the admin's full pauses.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(34);
+select plan(41);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f8970000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -65,6 +66,17 @@ insert into public.excused_periods (user_id, starts_on, ends_on) values
   (pg_temp.u(6), '2027-03-02', '2027-03-06'),
   (pg_temp.u(7), '2027-03-11', '2027-03-14');
 
+create function pg_temp.m(n int) returns uuid language sql immutable as $$ select ('f9150000-0000-4000-8000-0000000001e' || n)::uuid $$;
+insert into auth.users (id, email) select pg_temp.m(n), 'pp-m' || n || '@example.test' from generate_series(1, 5) n;
+update public.profiles set gender = 'brother', first_name = 'Member' where id in (select pg_temp.m(n) from generate_series(1, 5) n);
+insert into public.memberships (space_id, user_id) select pg_temp.s(), pg_temp.m(n) from generate_series(1, 5) n;
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+select ('f9150000-0000-4000-8000-0000000001b' || n)::uuid, pg_temp.s(), pg_temp.m(n), date '2027-03-01', 'faith'::public.pillar, 'March goal', 30, 'days'
+  from generate_series(1, 5) n;
+insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from)
+select pg_temp.t(100 + n), pg_temp.s(), pg_temp.m(n), ('f9150000-0000-4000-8000-0000000001b' || n)::uuid, 'M action', date '2027-03-01'
+  from generate_series(1, 5) n;
+
 -- An approved pause of some actions, as an admin's approval leaves it.
 create function pg_temp.pause(n int, p_start date, p_end date, p_series uuid[]) returns uuid language sql as $$
   insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, series_ids, reason, status, effective_from)
@@ -80,6 +92,11 @@ select pg_temp.pause(5, '2027-03-08', '2027-03-14', pg_temp.series(51));
 select pg_temp.pause(6, '2027-03-01', '2027-03-05', pg_temp.series(61));
 select pg_temp.pause(7, '2027-03-10', '2027-03-16', pg_temp.series(72));
 select pg_temp.pause(9, '2027-03-01', '2027-03-05', pg_temp.series(91));
+insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, series_ids, reason, status, effective_from)
+select pg_temp.s(), pg_temp.m(n), d.s, d.e, false, pg_temp.series(100 + n), 'A made-up reason for these test days.', 'approved', d.s
+  from generate_series(1, 5) n
+ cross join lateral (values (date '2027-03-25', date '2027-03-31'), (date '2027-03-22', date '2027-03-22')) d (s, e)
+ where d.s = date '2027-03-25' or n = 5;
 
 -- How many prayers count that day, and what Today lists as set aside.
 create function pg_temp.prayers(n int, p_day date) returns int language sql as $$
@@ -87,6 +104,9 @@ create function pg_temp.prayers(n int, p_day date) returns int language sql as $
 $$;
 create function pg_temp.counted(n int, p_day date) returns int language sql as $$
   select count(*)::int from private.tasks_on(pg_temp.s(), pg_temp.u(n), p_day)
+$$;
+create function pg_temp.counted_m(n int, p_day date) returns int language sql as $$
+  select count(*)::int from private.tasks_on(pg_temp.s(), pg_temp.m(n), p_day)
 $$;
 create function pg_temp.aside(n int, p_day date) returns text language sql as $$
   select string_agg((e ->> 'title') || ':' || (e ->> 'why'), ', ' order by o)
@@ -181,6 +201,40 @@ select is((select string_agg(status || ' ' || end_day, ', ' order by start_day) 
   'PP-33: the running one ends the day before, and one that hadn''t started is cancelled');
 select is((select start_day || ' ' || end_day from public.pauses where user_id = pg_temp.u(2) and cancelled_at is null),
   '2027-03-12 2027-03-25', 'PP-34: and the full pause is in place from that day');
+
+-- The full pause shorter than the smaller one: the days after it stay paused (Reviewer, #830 06:25).
+create function pg_temp.full(n int, p_start date, p_end date) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(0), 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_create_pause(pg_temp.s(), pg_temp.m(n), p_start, p_end, true, '{}', 'A made-up emergency raised on WhatsApp today.');
+  execute 'reset role';
+end $$;
+create function pg_temp.some(n int) returns text language sql as $$
+  select string_agg(status || ' ' || effective_from || ' ' || end_day, ', ' order by effective_from, created_at, status desc)
+    from public.pause_requests where user_id = pg_temp.m(n) and not all_actions
+$$;
+select set_config('wmt.test_now', '2027-03-20 09:00+00', true);
+select pg_temp.full(1, '2027-03-27', '2027-03-28');
+select pg_temp.full(2, '2027-03-25', '2027-03-26');
+select pg_temp.full(3, '2027-03-30', '2027-04-02');
+select pg_temp.full(4, '2027-03-24', '2027-04-01');
+select pg_temp.full(5, '2027-03-22', '2027-03-27');
+select is(pg_temp.some(1), 'approved 2027-03-25 2027-03-26, approved 2027-03-29 2027-03-31',
+  'PP-35: a full pause in the middle: the days before and after it stay paused');
+select is(pg_temp.some(2), 'cancelled 2027-03-25 2027-03-31, approved 2027-03-27 2027-03-31',
+  'PP-36: at the start: the smaller one is replaced, and the days after the full pause stay paused');
+select is(pg_temp.some(3), 'approved 2027-03-25 2027-03-29', 'PP-37: at the end, running past it: the smaller one ends the day before');
+select is(pg_temp.some(4), 'cancelled 2027-03-25 2027-03-31', 'PP-38: covering it all: the smaller one is cancelled');
+select is(pg_temp.some(5), 'cancelled 2027-03-22 2027-03-22, cancelled 2027-03-25 2027-03-31, approved 2027-03-28 2027-03-31',
+  'PP-39: two smaller ones under one full pause: both replaced, and the days after it stay paused');
+select is((select count(*)::int from public.pause_requests a join public.pause_requests b on b.user_id = a.user_id
+            where a.user_id = pg_temp.m(1) and a.effective_from = '2027-03-29' and b.effective_from = '2027-03-25'
+              and a.series_ids = b.series_ids and a.reason = b.reason) || ' ' || pg_temp.counted_m(1, '2027-03-29'),
+  '1 0', 'PP-40: the days after keep the same actions and reason, and the prayers stay paused with them');
+select is((select string_agg(action, ', ' order by action) from public.audit_log
+            where details ->> 'member' = pg_temp.m(1)::text and action like 'pause.%' and action <> 'pause.created_by_admin'),
+  'pause.kept_after_full, pause.replaced_by_full', 'PP-41: each change has its own line in the log');
 
 select * from finish();
 rollback;

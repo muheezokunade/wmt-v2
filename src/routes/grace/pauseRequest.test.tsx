@@ -255,18 +255,18 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     ]);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     expect(within(await screen.findByRole('region', { name: 'Aisha: pause request' })).getByText(pauses.PRAYERS_COUNT)).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Hafsa: pause request' })).getByText(pauses.PRAYERS_TOO)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Hafsa: pause request' })).getByText(pauses.PRAYERS_TOO_ADMIN)).toBeTruthy();
     // An older server sends no answer: the card says nothing rather than guess.
     const older = within(screen.getByRole('region', { name: 'Maryam: pause request' }));
-    expect(older.queryByText(pauses.PRAYERS_TOO) ?? older.queryByText(pauses.PRAYERS_COUNT)).toBeNull();
+    expect(older.queryByText(pauses.PRAYERS_TOO_ADMIN) ?? older.queryByText(pauses.PRAYERS_COUNT)).toBeNull();
   });
 
-  it('PAUSE-PRAYERS-UI-3: an admin\'s own pause says it pauses the five prayers too', async () => {
+  it('PAUSE-PRAYERS-UI-3: an admin\'s own pause says the app won\'t count their prayers either', async () => {
     const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     const pausing = within(await screen.findByRole('region', { name: 'Pause a member' }));
-    expect(pausing.getByText(/It pauses all their actions and moves their fee\. This pauses the five daily prayers too\./)).toBeTruthy();
+    expect(pausing.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
   });
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {

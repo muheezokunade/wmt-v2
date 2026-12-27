@@ -96,8 +96,9 @@ export function Component() {
   const list = requests.data ?? [];
   const reasonOk = reason.trim().length >= MIN_REASON;
   const ready = Boolean(start) && start >= tomorrow && reasonOk && (scope === 'all' || chosen.length > 0);
-  const allIds = groups.flatMap((g) => g.actions.map((a) => a.id).filter((id): id is string => Boolean(id)));
-  const everyAction = scope === 'all' || (allIds.length > 0 && allIds.every((id) => chosen.includes(id)));
+  // An action without an id (never the case for saved actions, which this page reads) counts as not chosen.
+  const allActions = (goals.data ?? []).flatMap((g) => g.actions);
+  const everyAction = scope === 'all' || (allActions.length > 0 && allActions.every((a) => Boolean(a.id) && chosen.includes(a.id as string)));
   const prayersLine = everyAction ? PRAYERS_TOO : scope === 'some' && chosen.length > 0 ? PRAYERS_COUNT : null;
 
   async function run(action: () => Promise<unknown>, done: string) {

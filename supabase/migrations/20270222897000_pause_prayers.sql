@@ -16,7 +16,7 @@
 -- * An action set aside for a sister's excused days counts as set aside, not as still counting; excused days alone never
 --   pause the prayers, so at least one due action must be set aside by the pause itself.
 -- * Paused prayers can't be ticked: they leave tasks_on like any paused action, and show under "Paused today".
--- * An admin's full pause replaces an approved pause of some actions from its first day on (it ended them before).
+-- * An admin's full pause replaces an approved pause of some actions on the days they share; days after it stay paused.
 -- * Days already closed don't change.
 
 -- 1. The rule -----------------------------------------------------------------------------------------------------
@@ -157,8 +157,10 @@ begin
   execute v_new;
 end $$;
 
--- 5. Overlap: an admin's full pause replaces an approved pause of some actions from its first day on. One that hasn't
--- started by then is cancelled; one already running ends the day before. Anything else that overlaps still refuses.
+-- 5. Overlap: an admin's full pause replaces an approved pause of some actions on the days they share. One that hasn't
+-- started by then is cancelled; one already running ends the day before. Days after the full pause stay paused, as a new
+-- approved pause of the same actions with the same reason (Reviewer, #830 06:25), so nothing counts again unannounced.
+-- Each change has its own line in audit_log. Anything else that overlaps still refuses.
 create function private.full_pause_replaces_some(p_space uuid, p_user uuid, p_start date, p_end date, p_by uuid)
 returns void
 language plpgsql
@@ -167,12 +169,24 @@ set search_path = ''
 as $$
 declare
   r public.pause_requests;
+  v_after uuid;
 begin
   for r in select * from public.pause_requests
             where space_id = p_space and user_id = p_user and status = 'approved' and not all_actions
               and effective_from <= p_end and end_day >= p_start
+            order by effective_from
             for update
   loop
+    if r.end_day > p_end then
+      insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, task_ids, series_ids, reason,
+                                         photo_file_id, status, effective_from, created_by, decided_by, decided_at, note)
+      values (r.space_id, r.user_id, p_end + 1, r.end_day, false, r.task_ids, r.series_ids, r.reason,
+              r.photo_file_id, 'approved', p_end + 1, r.created_by, p_by, now(), r.note)
+      returning id into v_after;
+      insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+      values (p_space, p_by, 'pause.kept_after_full', 'pause_requests', v_after,
+              jsonb_build_object('member', p_user, 'from_request', r.id, 'from', p_end + 1, 'end', r.end_day));
+    end if;
     if r.effective_from >= p_start then
       update public.pause_requests set status = 'cancelled' where id = r.id;
     else
