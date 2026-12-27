@@ -17,7 +17,7 @@ begin
 end $$;
 -- A tick as the phone sends it: its own id, and the time the phone says it was made.
 create function pg_temp.tick(p_task text, p_day text, p_made text, p_mutation uuid default gen_random_uuid()) returns jsonb language sql as $$
-  select public.set_task_done(pg_temp.id(p_task), p_day::date, true, p_mutation, p_made::timestamptz) $$;
+  select public.set_task_done(pg_temp.id(p_task), p_day::date, true, p_mutation, p_made::timestamptz, private.rules_now()) $$;  -- part B: the phone's clock is right
 create function pg_temp.close(p_user text, p_day text) returns text language sql as $$
   select private.close_member_day(pg_temp.id('a1'), pg_temp.id(p_user), p_day::date)::text $$;
 create function pg_temp.status(p_user text, p_day text) returns text language sql as $$

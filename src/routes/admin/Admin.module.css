@@ -197,11 +197,17 @@
 @media (max-width: 1023px) { .wideOnly { display: none; } }
 
 .undoRow { margin-top: 16px; }
+/* SYNC-LATER part B: late ticks, a quiet list under "Undo a missed day". */
+.lateTicks { margin-top: 20px; }
+.lateHead { margin: 0; font-size: var(--fs-label, 0.875rem); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); }
+.lateNote { margin: 4px 0 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.lateList { list-style: none; margin: 0; padding: 0; }
+.lateRow { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 /* M-64: in a narrow column a chosen item is a page of its own; with room (N-124: 900px of column) it sits beside the list. */
 @container (max-width: 899.98px) {
   .pages:not([data-open]) .detail { display: none; }
   .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
-  .pages[data-open] :is(.tiles, .undoRow, .filters, .summary, .lookList) { display: none; }
+  .pages[data-open] :is(.tiles, .undoRow, .lateTicks, .filters, .summary, .lookList) { display: none; }
 }
 .toList { margin: -10px 0 4px; }
 .toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }

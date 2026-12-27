@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
-import { formatDateTimeIn } from '../../lib/time';
+import { formatDateTimeIn, formatTimeIn } from '../../lib/time';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
@@ -69,7 +69,10 @@ export function Component() {
   const userId = useAuth().user?.id ?? null;
   const queue = useMissedQueue(space.id);
   // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
-  const missedDays = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin').data?.missed;
+  const missedRead = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin');
+  const missedDays = missedRead.data?.missed;
+  // SYNC-LATER part B: ticks that reached us after their day's lock (by the phone's own clock), newest first.
+  const late = missedRead.data?.late ?? [];
   const reasons = useMemo(() => new Map((missedDays ?? []).map((d) => [`${d.member.id}:${d.day}`, d.reason ?? null])), [missedDays]);
   const whyOf = (i: QueueItem) => reasons.get(`${i.member_id}:${i.day}`) ?? null;
   const arrived = useNavigationType();
@@ -213,6 +216,24 @@ export function Component() {
 
         {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
         <div className={s.undoRow}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
+
+        {late.length > 0 && (
+          <section className={s.lateTicks} aria-labelledby="late-ticks">
+            <h2 id="late-ticks" className={s.lateHead}>Ticks that arrived late</h2>
+            <p className={s.lateNote}>Made before the day closed, by the phone&apos;s own clock, and sent later.</p>
+            <ul className={s.lateList}>
+              {late.slice(0, 20).map((l) => (
+                <li key={`${l.member.id} ${l.day}`} className={s.lateRow}>
+                  <span className={s.itemName}>{l.member.first_name ?? 'A member'} · {shortDay(l.day)}</span>
+                  <span className={s.itemLine}>
+                    {l.ticks === 1 ? '1 tick' : `${l.ticks} ticks`} · made {formatTimeIn(new Date(l.made_from))}{l.made_to !== l.made_from ? `–${formatTimeIn(new Date(l.made_to))}` : ''} · arrived {formatDateTimeIn(new Date(l.arrived))}
+                    {l.status === 'met' || l.status === 'perfect' ? ' · the day counts' : l.status === 'missed' ? ' · still missed' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (

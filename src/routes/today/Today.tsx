@@ -19,7 +19,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingFor, waitingToSend, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -238,6 +238,8 @@ export function Component() {
     );
   }, [queryClient, space.id, userId]);
 
+  // SYNC-LATER part B: ticks for an earlier day that reached us in this visit, said once above the list.
+  const [landed, setLanded] = useState<SentDay[]>([]);
   const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
@@ -246,6 +248,9 @@ export function Component() {
     // asleep, it may not have been told.
     const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
     const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
+    const sentDays = result.days ?? [];
+    // Kept for every day; the page shows only the earlier ones.
+    if (sentDays.length) setLanded((was) => [...was.filter((w) => !sentDays.some((d) => d.day === w.day)), ...sentDays.map((d) => ({ ...d, sent: d.sent + (was.find((w) => w.day === d.day)?.sent ?? 0) }))]);
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -356,6 +361,7 @@ export function Component() {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [pending.size]);
+  const earlier = data && userId ? waitingBefore(userId, data.day) : [];
   const waiting = data && userId ? new Set([...waitingFor(userId, data.day, WAIT_SAY_MS, clock)].filter((id) => !unsaved.has(id))) : new Set<string>();
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
@@ -888,6 +894,16 @@ export function Component() {
         <div className={s.list} ref={listRef} tabIndex={-1}>
           <p className={s.said} role="status">{said}</p>
           {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
+          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
+          {earlier.map((e) => (
+            <p key={e.day} className={`${s.waitingLine} ${s.earlierLine}`} role="status">
+              <span>{earlierWords(e.n, e.day, data.day)}</span>
+              <button type="button" onClick={() => void flush()}>Try again</button>
+            </p>
+          ))}
+          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
+            <p key={`landed-${l.day}`} className={s.waitingLine} role="status">{landedWords(l, data.day)}</p>
+          ))}
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
             <>
@@ -1186,6 +1202,18 @@ const UNTICK_PAUSE_MS = 1500;
 /** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
 const WAIT_SAY_MS = 5000;
 /** "3 ticks haven't reached us yet. Keep WMT open until they do." */
+/** SYNC-LATER part B: "Friday" within the last six days, "Fri 18 Dec" before that. */
+const dayName = (day: string, today: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  const ago = Math.round((Date.parse(`${today}T12:00:00Z`) - d.getTime()) / 86_400_000);
+  return ago <= 6
+    ? d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+    : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+};
+const earlierWords = (n: number, day: string, today: string) =>
+  `${n === 1 ? '1 tick' : `${n} ticks`} from ${dayName(day, today)} ${n === 1 ? 'hasn’t' : 'haven’t'} reached us yet.`;
+const landedWords = (l: SentDay, today: string) =>
+  `${dayName(l.day, today)}’s ${l.sent === 1 ? 'tick' : `${l.sent} ticks`} reached us.${l.status === 'met' || l.status === 'perfect' ? ' The day counts now.' : ''}`;
 const waitingWords = (n: number) => `${n === 1 ? '1 tick hasn’t' : `${n} ticks haven’t`} reached us yet. Keep WMT open until they do.`;
 
 /** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */

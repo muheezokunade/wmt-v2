@@ -1040,3 +1040,25 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
     expect(link.textContent).toBe(`Your week is ready${line ?? ''}`);
   });
 });
+
+describe('SYNC-LATER part B: ticks from an earlier day', () => {
+  it('says what still waits, by day, with Try again; once they reach us, says so, and that the day counts now', async () => {
+    const user = userEvent.setup();
+    const t = (id: string, taskId: string) => ({ id, userId: TEST_USER.id, taskId, day: '2027-03-08', done: true, tickedAt: '2027-03-08T19:00:00.000Z', spaceId: TEST_SPACE.id });
+    window.localStorage.setItem('wmt.pending-ticks.v1', JSON.stringify([t('00000000-0000-4000-8000-000000000001', 'x1'), t('00000000-0000-4000-8000-000000000002', 'x2')]));
+    vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    open(day());
+    const line = await screen.findByText('2 ticks from Monday haven’t reached us yet.');
+    vi.mocked(ticks.flushTicks).mockImplementation(async () => {
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      return { sent: 2, refused: [], offline: false, days: [{ day: '2027-03-08', sent: 2, status: 'met' }] };
+    });
+    try {
+      await user.click(within(line.parentElement!).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('Monday’s 2 ticks reached us. The day counts now.')).toBeTruthy();
+      expect(screen.queryByText(/haven’t reached us yet/)).toBeNull();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
+  });
+});
