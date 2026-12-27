@@ -54,6 +54,17 @@ select public.set_task_done('$(task "$2")', '$3', $4, gen_random_uuid(), '$5');
 commit;
 SQL
 }
+# SYNC-LATER: a member's own late untick can't make a counted day missed any more, so the engine's take-back is tested with
+# the untick written as a correction (the lock's trigger off for that one statement); the day is judged again by its caller.
+correct_untick() { # $1 task no, $2 day, $3 ticked_at
+  run >/dev/null <<SQL
+begin;
+alter table public.task_days disable trigger task_days_lock;
+update public.task_days set done = false, ticked_at = '$3' where task_id = '$(task "$1")' and day = '$2';
+alter table public.task_days enable trigger task_days_lock;
+commit;
+SQL
+}
 close_day() { run -c "begin; select set_config('wmt.test_now', '$3', true) is null; select private.close_member_day('$sp', '$1', '$2'); commit;" >/dev/null; }
 # Reconstruction for this Space: every balance equals its ledger sum, none is negative, and every
 # day and buddy key nets to what day_results says.
@@ -128,16 +139,27 @@ clean() { ! grep -qiE 'deadlock|could not serialize|timeout|duplicate key' <<<"$
 # ---------------------------------------------------------------------------------------------
 # Group 1: day and buddy awards and their corrections.
 g1() {
-  # 1a. The same closed day corrected by two late syncs at once (both of A's actions unticked offline).
+  # 1a. SYNC-LATER: two late unticks of the same counted day at once, each of which would make it missed: both are refused and
+  # nothing changes.
   new_space
   tick "$A" 1 2030-01-10 true '2030-01-10 12:00+00'; tick "$A" 2 2030-01-10 true '2030-01-10 12:00+00'
   close_day "$A" 2030-01-10 '2030-01-10 23:10+00'
-  # AUD-01: a late sync counts only within 2 hours of the 23:00 lock, so it lands at 00:10.
-  two_at_once g1a "public.set_task_done('$(task 1)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" \
-                  "public.set_task_done('$(task 2)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:30+00')" "$A" '2030-01-11 00:10+00'
+  two_at_once g1a-refused "public.set_task_done('$(task 1)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" \
+                          "public.set_task_done('$(task 2)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:30+00')" "$A" '2030-01-11 00:10+00'
   local st; st=$(run -c "select status from public.day_results where space_id='$sp' and user_id='$A' and day='2030-01-10'")
+  local kept; kept=$(run -c "select count(*) from public.task_days where task_id in ('$(task 1)', '$(task 2)') and day='2030-01-10' and done")
+  if grep -q day_locked <<<"$one_out" && grep -q day_locked <<<"$two_out" && clean && [ "$st" = perfect ] && [ "$kept" = 2 ] \
+     && [ "$(reconstruction_errors)" = 0 ] && [ "$(coins "$A")/$(coins "$B")" = 3/1 ]; then
+    ok "SYNC-LATER: two late unticks at once that would each make a counted day missed are both refused; the day, its ticks and the coins stay"
+  else not_ok "SYNC-LATER: two late unticks at once (status $st, still ticked $kept of 2, coins A $(coins "$A") B $(coins "$B"), reconstruction errors $(reconstruction_errors))"; fi
+
+  # The same closed day corrected, and judged again by two sessions at once.
+  correct_untick 1 2030-01-10 '2030-01-10 20:00+00'; correct_untick 2 2030-01-10 '2030-01-10 20:30+00'
+  two_at_once g1a "private.close_member_day('$sp', '$A', '2030-01-10')" system \
+                  "private.close_member_day('$sp', '$A', '2030-01-10')" system '2030-01-11 00:10+00'
+  st=$(run -c "select status from public.day_results where space_id='$sp' and user_id='$A' and day='2030-01-10'")
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && clean && [ "$st" = missed ] && [ "$(reconstruction_errors)" = 0 ] && [ "$(coins "$A")/$(coins "$B")" = 0/0 ]; then
-    ok "F18-G1 lock: two late corrections of the same day at once both apply once; the day is missed, +3 and the buddy's +1 are taken back"
+    ok "F18-G1 lock: a corrected day judged again twice at once is corrected once; the day is missed, +3 and the buddy's +1 are taken back"
   else not_ok "F18-G1 lock: two corrections at once (status $st, coins A $(coins "$A") B $(coins "$B"), reconstruction errors $(reconstruction_errors))"; fi
 
   # 1b. A correction that takes back B's buddy coin while B spends at the same moment.
@@ -147,7 +169,8 @@ g1() {
   credit "$B" 99                                             # B: 100
   local item; item=$(run -c "insert into public.miss_items (space_id, member_id, owner_id, day, kind, due_at, min_seconds)
     values ('$sp', '$B', '$B', '2030-01-09', 'reflection_note', '2030-01-20', 300) returning id")
-  two_at_once g1b "public.set_task_done('$(task 1)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" \
+  correct_untick 1 2030-01-10 '2030-01-10 20:00+00'
+  two_at_once g1b "private.close_member_day('$sp', '$A', '2030-01-10')" system \
                   "public.bail_out_miss_item('$item')" "$B" '2030-01-11 00:10+00'
   # Either order is fine as long as nothing is overdrawn and the ledger rebuilds the balance. If the
   # take-back lands first B has 99 and the 100-coin bail-out is refused; if the spend lands first
