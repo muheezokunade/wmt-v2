@@ -1,15 +1,16 @@
 import { notLoaded } from '../../lib/loaded';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, ScreenSkeleton, SubHeader, EmptyState } from '../../components/ui';
 import { StillTaps } from '../../components/StillTaps';
 import { useSpace } from '../../app/space';
-import { memberOption, useAdminMembers } from '../../lib/adminMembers';
+import { memberOption, useAdminMembers, type AdminMember } from '../../lib/adminMembers';
+import { memberDetails, similarLine, similarNames, tellApart } from '../../lib/nearNames';
 import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
+  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminEndPause, adminPauseRequestsKey, useEndPreview, useMemberTicks, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
 import {
@@ -18,7 +19,11 @@ import {
 } from '../../lib/actionRequests';
 import { capital, pronouns } from '../../lib/pronouns';
 import { BeforeAfter } from '../goals/ChangeRequest';
+import { ConfirmPauseSheet, EndPauseSheet } from './PauseSheets';
 import s from './Admin.module.css';
+
+/** Pictures only: /dev/you/requests?end=<id> opens that pause's End sheet, ?confirm the check before a pause is saved. */
+const previewParam = (key: string) => (typeof window !== 'undefined' && window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get(key) : null);
 
 const STATUS = { approved: 'APPROVED', not_approved: 'NOT APPROVED', cancelled: 'CANCELLED', waiting: 'WAITING' } as const;
 
@@ -79,6 +84,8 @@ function Request({ r }: { r: AdminPauseRequest }) {
       <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${familyName(r.family)}` : ''}</p>
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
+      {/* PAUSE-PRAYERS */}
+      {r.prayers_too !== undefined && <p className={s.detailLine}>{r.prayers_too ? PRAYERS_TOO_ADMIN : PRAYERS_COUNT}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <Overdue kinds={r.overdue ?? []} />
@@ -161,20 +168,46 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
   );
 }
 
+/** c599: in "Choose a member", what tells apart every name that has a near match, not only identical ones. */
+function choiceLabel(m: AdminMember, all: AdminMember[]): string {
+  const label = memberOption(m, all);
+  const apart = tellApart(m);
+  return apart && similarNames(m, all).length > 0 && !label.endsWith(apart) ? `${label} · ${apart}` : label;
+}
+
 /** An emergency raised on WhatsApp: pause a member's whole day directly, from today, with a reason. */
 function PauseAMember() {
   const space = useSpace();
   const queryClient = useQueryClient();
   const members = useAdminMembers(space.id, true);
   const today = isoDate(new Date());
-  const [member, setMember] = useState('');
+  const sample = previewParam('confirm') !== null;
+  const [member, setMember] = useState(() => (sample ? members.data?.[0]?.user_id ?? '' : ''));
   const [start, setStart] = useState(today);
   const [days, setDays] = useState(3);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(() => (sample ? 'Raised on WhatsApp: in hospital this week, with her mother.' : ''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // END-PAUSE: the member's name, family and dates once more before anything is saved.
+  const [confirming, setConfirming] = useState(sample);
   const end = addDays(start || today, days - 1);
+  const chosen = members.data?.find((m) => m.user_id === member);
+  // END-PAUSE (c591): what they ticked today and yesterday, the best sign of a wrong name. Asked when the sheet opens.
+  const ticks = useMemberTicks(space.id, confirming ? member || null : null);
+  // c599: a pause they already have on some of those days (waiting or approved), from the list this page already has.
+  const requests = useAdminPauseRequests(space.id, true);
+  // c605: covered (all actions, every chosen day: nothing to add), refused (the app won't add an overlapping one: any waiting
+  // request, or a pause of all actions), or replaces (an approved pause of some actions, which a full one replaces).
+  const overlaps = (requests.data ?? []).filter((r) => r.member.id === member && (r.status === 'approved' || r.status === 'waiting')
+    && (r.effective_from ?? r.start_day) <= end && r.end_day >= start);
+  const dates = (r: AdminPauseRequest) => pauseDates(r.effective_from ?? r.start_day, r.end_day);
+  const covering = overlaps.find((r) => r.status === 'approved' && r.all_actions && (r.effective_from ?? r.start_day) <= start && r.end_day >= end);
+  const refusing = overlaps.find((r) => r.status === 'waiting' || r.all_actions);
+  const replacing = overlaps.find((r) => r.status === 'approved' && !r.all_actions);
+  const alreadyPaused = covering ? { kind: 'covered' as const, dates: dates(covering) }
+    : refusing ? { kind: 'refused' as const, dates: dates(refusing) }
+      : replacing ? { kind: 'replaces' as const, dates: dates(replacing) } : null;
 
   async function create() {
     setBusy(true);
@@ -188,6 +221,7 @@ function PauseAMember() {
       setNotice(`${who ? memberOption(who, members.data ?? []) : 'The member'}: paused ${pauseDates(start, end)}, and ${subject}${subject === 'they' ? "'ve" : "'s"} been told.`);
       setReason('');
       setMember('');
+      setConfirming(false);
     } catch (err) {
       setError(pauseMessage(err));
     } finally {
@@ -198,12 +232,12 @@ function PauseAMember() {
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-labelledby="pause-member-title">
       <p className={s.detailTitle} id="pause-member-title">Pause a member</p>
-      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee.</p>
+      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. {PRAYERS_TOO_ADMIN}</p>
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
         {(members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => (
-          <option key={m.user_id} value={m.user_id}>{memberOption(m, members.data ?? [])}</option>
+          <option key={m.user_id} value={m.user_id}>{choiceLabel(m, members.data ?? [])}</option>
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-start">Starts</label>
@@ -217,21 +251,30 @@ function PauseAMember() {
       <label className={s.label} htmlFor="pause-member-reason">Reason (at least {MIN_REASON} characters)</label>
       <textarea id="pause-member-reason" className={s.textarea} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       <div style={{ marginTop: 12 }}>
-        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => { setError(null); setNotice(null); setConfirming(true); }}>Pause them</Button>
       </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
-      {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {error && !confirming && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      {confirming && chosen && (
+        <ConfirmPauseSheet name={chosen.first_name} label={memberOption(chosen, members.data ?? [])} gender={chosen.gender} start={start} end={end}
+          details={memberDetails(chosen)} similar={similarLine(chosen, members.data ?? [], familyName)} already={alreadyPaused}
+          feeDate={chosen.subscription_status === 'active' ? chosen.current_period_end?.slice(0, 10) ?? null : null}
+          ticks={ticks.data ?? null} busy={busy} error={error} onPause={() => void create()}
+          // "Choose someone else": back to the list with the dates and reason kept, and no member chosen.
+          onChooseAgain={() => { if (!busy) { setConfirming(false); setMember(''); setError(null); } }} />
+      )}
     </section>
   );
 }
 
-function Decided({ name, title, line, status }: { name: string | null; title: string; line: string; status: keyof typeof STATUS }) {
+function Decided({ name, title, line, status, action }: { name: string | null; title: string; line: string; status: keyof typeof STATUS; action?: ReactNode }) {
   return (
     <div className={s.item}>
       <span className={s.ini} aria-hidden="true">{initials(name)}</span>
       <div className={s.itemBody}>
         <div className={s.itemName}>{name ?? 'A member'} · {title}</div>
         <div className={s.itemLine}>{line}</div>
+        {action}
       </div>
       <span className={`${s.badge} ${status === 'approved' ? s.badgeOk : status === 'not_approved' ? s.badgeBad : ''}`}>{STATUS[status]}</span>
     </div>
@@ -239,9 +282,56 @@ function Decided({ name, title, line, status }: { name: string | null; title: st
 }
 
 function DecidedPause({ r }: { r: AdminPauseRequest }) {
-  const line = [r.all_actions ? 'All actions' : r.actions.join(', '), r.by_admin ? 'set up by an admin' : '', r.note ? `“${r.note}”` : '']
+  const queryClient = useQueryClient();
+  const space = useSpace();
+  const [open, setOpen] = useState(() => previewParam('end') === r.id);
+  const [mistake, setMistake] = useState(() => previewParam('mistake') !== null);
+  const [reason, setReason] = useState(() => (previewParam('end') === r.id ? 'Paused by mistake: it was meant for another member.' : ''));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const line = [r.all_actions ? 'All actions' : r.actions.join(', '), r.by_admin ? 'set up by an admin' : '',
+    r.ended_early_on ? `ended early${r.end_counted ? `, ${r.end_counted === 1 ? '1 day' : `${r.end_counted} days`} counted again` : ''}` : '',
+    r.note ? `“${r.note}”` : '']
     .filter(Boolean).join(' · ');
-  return <Decided name={r.member.first_name} title={pauseDates(r.effective_from ?? r.start_day, r.end_day)} line={line} status={r.status} />;
+  const start = r.effective_from ?? r.start_day;
+  // END-PAUSE: one that can still be ended or cancelled, by the member's own today (the server says it).
+  const ending = r.status === 'approved' && r.ending ? r.ending : null;
+  const started = Boolean(ending && start <= ending.today);
+  const preview = useEndPreview(open && ending ? r.id : null);
+  async function end() {
+    setBusy(true);
+    setError(null);
+    try {
+      const byMistake = mistake || !preview.data?.end;
+      const result = await adminEndPause(r.id, Boolean(byMistake && preview.data?.mistake && r.all_actions), reason);
+      await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
+      setOpen(false);
+      setDone(!result.started ? 'Cancelled, and they’ve been told.'
+        : result.counted > 0 ? `Ended. ${result.counted === 1 ? '1 day counts' : `${result.counted} days count`} again, and they’ve been told.`
+          : 'Ended. Their actions count again from tomorrow, and they’ve been told.');
+    } catch (err) {
+      setError(pauseMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Decided name={r.member.first_name} title={pauseDates(start, r.end_day)} line={line} status={r.status}
+        action={(ending || done) && (
+          <div className={s.endPauseRow}>
+            {ending && <Button variant="secondary" className={s.endPause} onClick={() => setOpen(true)}>{started ? 'End this pause' : 'Cancel this pause'}</Button>}
+            {done && <p className={s.itemLine} role="status">{done}</p>}
+          </div>
+        )} />
+      {open && ending && (
+        <EndPauseSheet name={r.member.first_name} family={r.family} gender={r.member.gender} start={start} end={r.end_day} allActions={r.all_actions}
+          preview={preview.data ?? null} mistake={mistake} reason={reason} busy={busy} error={error ?? (preview.isError && !preview.data ? pauseMessage(preview.error) : null)}
+          onMistake={setMistake} onReason={setReason} onEnd={() => void end()} onClose={() => { if (!busy) setOpen(false); }} />
+      )}
+    </>
+  );
 }
 
 function DecidedChange({ r }: { r: AdminActionRequest }) {

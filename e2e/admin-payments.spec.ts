@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
+// SECOND-TAP: a second tap within 0.4 s and 24 px is ignored when a different button is now under the finger
+// (lib/secondTap.ts). Opening a member puts "Record fee collected" where the row was, so wait as a person would.
+const PERSON = 450;
+
 test('admin payments fit and an early-exit fee can be recorded', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -9,6 +13,7 @@ test('admin payments fit and an early-exit fee can be recorded', async ({ page }
   await page.getByLabel('Find a member', { exact: true }).fill('Yus');
   await page.getByRole('button', { name: /Yusuf.*Past due/i }).click();
   await expect(page.getByRole('heading', { name: 'Early-exit charges' })).toBeVisible();
+  await page.waitForTimeout(PERSON);
   await page.getByText('Record fee collected').click();
   await page.getByRole('textbox', { name: 'Payment reference' }).fill('fixture-exit');
   await page.getByRole('button', { name: 'Record collected fee' }).click();
@@ -70,6 +75,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('region', { name: 'Members' }).getByRole('button').first()).toContainText('Safiyyah');
     await checkScreen(page, testInfo, seen, `payments-${look}`, 'Payments');
 
+    // PAYMENTS-ACTIVE: Abdullah has left, so he is under the closed "Inactive" row.
+    await page.getByRole('button', { name: /^Inactive/ }).click();
     const row = page.getByRole('button', { name: /^Abdullah/ });
     await row.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);
