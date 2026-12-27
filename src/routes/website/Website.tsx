@@ -10,6 +10,7 @@ import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 import { JoinLink } from './JoinLink';
+import { EXCUSED_LINE, prayersApartNow } from '../../lib/prayersApart';
 
 export function Home() {
   return <RoutedLinks link={RouterLink}><Landing /></RoutedLinks>;
@@ -51,9 +52,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         </p>
         <img className={s.band} src="/img/website/family-1x.webp" srcSet={imageSet('family')} sizes="(min-width: 720px) 626px, 100vw" alt="" />
         <h2>What we do</h2>
-        <p>
-          Each member picks small daily actions and ticks them off around the five prayers. A day counts at 80% by 11pm.
-        </p>
+        <WhatWeDo />
         <h2>Who you do it with</h2>
         <p>
           You join a family of up to ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
@@ -80,8 +79,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           <li>Your family of up to ten keeps you going.</li>
         </ol>
         <InfoSection photo="day" title="Your day" id="day">
-          Choose small daily actions across faith, health, learning and work.
-          Tick them off around your prayers. Aim for at least 80% by 11pm.
+          <YourDay />
         </InfoSection>
         <InfoSection photo="family" title="Families" id="families">
           Your family has ten members. One buddy checks in with you, and your
@@ -104,10 +102,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
     body: (
       <>
         <h2>What counts</h2>
-        <p>
-          A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
-          Some actions you mark as MUST. Miss one of those and the day is missed.
-        </p>
+        <WhatCounts />
         <p>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
         <h2>If you miss a day</h2>
         <ol className={s.steps}>
@@ -178,5 +173,54 @@ export function ManifestoPage() {
         <JoinLink className={s.button} />
       </ManifestoText>
     </WebsitePage>
+  );
+}
+
+/*
+ * PRAYERS-APART: from the start date (lib/prayersApart), the five prayers stand on their own and the 80% is your own
+ * actions. Before it, and while no date is set, the words are exactly as they were.
+ */
+function WhatWeDo() {
+  return prayersApartNow() ? (
+    <p>
+      Each member prays the five daily prayers and picks small daily actions around them. A day counts when all five
+      prayers are ticked and at least 80% of your own actions by 11pm.
+    </p>
+  ) : (
+    <p>
+      Each member picks small daily actions and ticks them off around the five prayers. A day counts at 80% by 11pm.
+    </p>
+  );
+}
+
+function YourDay() {
+  return prayersApartNow() ? (
+    <>
+      Your five prayers come first: tick each one after you pray it. Around them, choose small daily actions across
+      faith, health, learning and work, and tick off at least 80% of them by 11pm. {EXCUSED_LINE}
+    </>
+  ) : (
+    <>
+      Choose small daily actions across faith, health, learning and work.
+      Tick them off around your prayers. Aim for at least 80% by 11pm.
+    </>
+  );
+}
+
+function WhatCounts() {
+  return prayersApartNow() ? (
+    <>
+    <p>
+      A day counts when you tick <strong>all five daily prayers</strong> that are due and at least <strong>80%</strong>{' '}
+      of your own actions by <strong>11pm</strong>. The prayers aren’t part of the 80%: they stand on their own. Some
+      actions you mark as MUST. Leave a prayer or a MUST unticked and the day is missed.
+    </p>
+    <p>{EXCUSED_LINE}</p>
+    </>
+  ) : (
+    <p>
+      A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
+      Some actions you mark as MUST. Miss one of those and the day is missed.
+    </p>
   );
 }
