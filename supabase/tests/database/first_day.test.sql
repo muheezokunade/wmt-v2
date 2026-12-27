@@ -187,9 +187,10 @@ select is((select array_agg(body) from public.notifications where user_id = pg_t
 select ok(not exists (select 1 from public.notifications where user_id in (pg_temp.u(5), pg_temp.u(8), pg_temp.u(2)) and title = 'Tomorrow counts'),
   'FD-36: not to those already counting, nor to one who hasn''t accepted');
 
--- 1 January counts.
-select pg_temp.at('2027-01-02 07:00+00');
-select is(pg_temp.close(1, '2027-01-01'), 'missed', 'FD-23: from 1 January, it counts');
+-- 1 January counts. FIRST-PRAYERS (20270222898000): it's also their first day with prayers, and they have no actions of
+-- their own, so with no prayer ticked it's "nothing to do" rather than missed. 2 January counts as always.
+select pg_temp.at('2027-01-03 07:00+00');
+select is(pg_temp.close(1, '2027-01-01') || ' ' || pg_temp.close(1, '2027-01-02'), 'no_tasks missed', 'FD-23: from 1 January, it counts');
 select ok(pg_temp.owes(1) > 0, 'FD-24: and a missed day asks for its voice note and donation');
 
 -- Put off: reminded the day after (27th), and three days later (30th), at 10am Lagos; never on the 28th.
