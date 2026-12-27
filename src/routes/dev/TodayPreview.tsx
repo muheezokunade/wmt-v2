@@ -22,7 +22,7 @@ import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
-import { addDays } from '../../lib/excused';
+import { addDays, excusedOptionsKey } from '../../lib/excused';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -128,7 +128,8 @@ function sample(): MyDay {
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
     // EXCUSED-2: ?excused (with ?sister) is a sister on excused days: back in three days, two actions set aside.
-    excused: params.has('excused') ? { ends_on: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) } : null,
+    // LONGER-EXCUSED: ?excused=lastday ends tomorrow.
+    excused: params.has('excused') ? { ends_on: new Date(Date.now() + (params.get('excused') === 'lastday' ? 1 : 3) * 86_400_000).toISOString().slice(0, 10) } : null,
     set_aside: params.has('excused')
       ? [
           { id: 'x1', title: "Read 2 pages of Qur'an from the Mushaf", anchor: 'after_fajr', at_time: null, must: false, goal_id: 'g1', pillar: 'faith' },
@@ -211,6 +212,17 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
+    // LONGER-EXCUSED: ?longer sets the longer choice's most days (40, for pictures only); with ?excused she can extend to
+    // 15 days from three days ago; ?reopen, not excused, her days ran out two days ago and can be put back.
+    {
+      const p = new URLSearchParams(window.location.search);
+      const ends = day.excused?.ends_on ?? null;
+      qc.setQueryData(excusedOptionsKey(USER.id), {
+        longest: p.has('longer') ? 40 : null,
+        current: ends ? { starts_on: addDays(day.day, -3), ends_on: ends, long: false, latest: addDays(day.day, 12) } : null,
+        reopen: !ends && p.has('reopen') ? { ended_on: addDays(day.day, -2), latest: addDays(day.day, 10) } : null,
+      });
+    }
     // SALAH-LOC: the sample member has no saved location (no request is made for it).
     qc.setQueryData(prayerLocationKey(USER.id), null);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
