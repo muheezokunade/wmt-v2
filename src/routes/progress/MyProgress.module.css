@@ -80,7 +80,9 @@
 .sal small { display: block; margin-top: 7px; font-size: .75rem; color: var(--mp-muted); }
 .goal { margin-top: .95rem; }
 .goal p { display: flex; justify-content: space-between; gap: .625rem; margin: 0; font-size: .84rem; font-weight: 700; }
-.goal small { margin-left: .5rem; font-size: .75rem; font-weight: 500; color: var(--mp-muted); }
+.goalName { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; min-width: 0; }
+.goal small { white-space: nowrap; font-size: .75rem; font-weight: 500; color: var(--mp-muted); }
+.up, .down { white-space: nowrap; }
 .up, .down { flex: none; font-size: .75rem; font-weight: 700; }
 .up { color: var(--mp-perfect); }
 .down { color: #8f4407; }

@@ -21,7 +21,7 @@ function Cover({ r, f, m }: Ctx) {
   const counted = f.on.length, of = f.c.length, more = r.prev_counted == null ? null : counted - r.prev_counted;
   const a = Math.PI * (1 - (of ? counted / of : 0)), ex = 170 + 142 * Math.cos(a), ey = 168 - 142 * Math.sin(a);
   const line = !r.first_month && !f.heavy && more != null && more > 0
-    ? `${plural(more, 'day')} more than ${m.prev}. Maa shaa Allaah.` : `${plural(counted, 'day')} you showed up for.`;
+    ? `${plural(more, 'day')} more than ${m.prev}. Maa\u00a0shaa\u00a0Allaah.` : `${plural(counted, 'day')} you showed up for.`;
   return <section className={`${s.page} ${s.cover}`} aria-labelledby="mp-1">
     <img className={s.logo} src={logo} alt="WMT" width={56} height={56} />
     <p className={s.kick}>My progress</p>
@@ -120,7 +120,7 @@ function Week({ f, m, total }: Ctx) {
 function GoalRow({ g, slip, compare }: { g: GoalFinding; slip: boolean; compare: boolean }) {
   const last = g.before[1], d = last == null ? null : g.v - last;
   return <div className={s.goal}>
-    <p><span>{g.title}<small>{g.n} of {g.of}</small></span>
+    <p><span className={s.goalName}><span>{g.title}</span><small>{g.n} of {g.of}</small></span>
       {compare && d != null && <span className={d < 0 ? s.down : s.up}>{d < 0 ? 'Down' : 'Up'} from {last}%</span>}</p>
     <div className={s.meter} role="img" aria-label={`${g.v}%`}><u style={{ width: g.v + '%' }} className={slip ? s.warm : undefined} /></div>
   </div>;
@@ -171,7 +171,7 @@ function Since({ r, f, m, total }: Ctx) {
       </svg>
     </div>
     <div className={`${s.tiles} ${r.since.pages ? s.three : ''}`}>
-      <div><strong>{r.since.counted}</strong><span>{r.since.counted === 1 ? 'day' : 'days'} counted</span></div>
+      <div><strong>{r.since.counted}</strong><span>{r.since.counted === 1 ? 'day' : 'days'} counted since {m.joined}</span></div>
       {r.since.pages > 0 && <div><strong>{r.since.pages}</strong><span>pages of Qur’an</span></div>}
       <div><strong>{r.since.best}</strong><span>Your longest streak</span></div>
     </div>
@@ -206,7 +206,7 @@ function Carry({ r, f, m, total }: Ctx) {
     {(slip || f.low) && <div className={`${s.card} ${s.dark}`}>
       <h3 className={s.cardTitle}>{m.next}’s one focus</h3>
       <strong>{slip ? slip.title : `${f.low!.n}s`}</strong>
-      <p>{slip ? `${slip.n} of ${slip.of} this month. Aim for ${Math.min(slip.of, slip.n + 2)} in ${m.next}, in shaa Allaah.` : 'Keep going, in shaa Allaah.'}</p>
+      <p>{slip ? `${slip.n} of ${slip.of} this month. Aim for ${Math.min(slip.of, slip.n + 2)} in ${m.next}, in\u00a0shaa\u00a0Allaah.` : 'Keep going, in\u00a0shaa\u00a0Allaah.'}</p>
     </div>}
     <p className={s.private}>Only you can see this report, unless you share it.</p>
     <Foot m={m} n={total} total={total} />

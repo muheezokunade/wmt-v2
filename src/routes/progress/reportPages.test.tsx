@@ -14,6 +14,10 @@ it('MY-PROGRESS: six pages with the drawing’s words, numbered 1 to 6', () => {
     'Your strongest goal: read 2 pages of Qur’an', 'A long way since August', 'One thing to carry into February',
   ]);
   expect(screen.getByText('3 days more than December. Maa shaa Allaah.')).toBeTruthy();
+  expect(document.body.textContent).toContain('Maa\u00a0shaa\u00a0Allaah');
+  expect(document.body.textContent).toContain('in\u00a0shaa\u00a0Allaah');
+  expect(screen.getByText('days counted since August')).toBeTruthy();
+  expect(screen.getByText('15 of 19')).toBeTruthy();
   expect(screen.getByText('6 of 6')).toBeTruthy();
   expect(screen.getByText('Only you can see this report, unless you share it.')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/excus|hasanat|reward|coach|rank/i);
