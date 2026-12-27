@@ -82,7 +82,7 @@ grant execute on all functions in schema pg_temp to authenticated;
 -- Authorisation
 select ok(not has_function_privilege('authenticated', 'private.close_member_day(uuid,uuid,date)', 'execute')
       and not has_function_privilege('authenticated', 'private.settle(text,uuid,uuid,text,integer,text,date)', 'execute')
-      and not has_function_privilege('anon', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz)', 'execute'),
+      and not has_function_privilege('anon', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz,timestamptz)', 'execute'),
   'F18-G1 auth: members cannot call the day engine or settle; signed-out callers cannot tick');
 
 -- A ticks both actions on 10 Jan (before the lock), then the day closes as the schedule does.

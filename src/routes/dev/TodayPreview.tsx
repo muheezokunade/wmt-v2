@@ -118,6 +118,7 @@ function sample(): MyDay {
       ],
     },
     has_goals: true,
+    prayers_first: params.has('prayersfirst'), // FIRST-PRAYERS: ?prayersfirst, the first day the prayers count
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
     // EXCUSED-2: ?excused (with ?sister) is a sister on excused days: back in three days, two actions set aside.

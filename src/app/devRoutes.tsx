@@ -96,6 +96,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') }, // MISSED-DAY-PAGE
       { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS
+      { path: 'missed-days/late', lazy: () => import('../routes/admin/LateTicks') }, // SYNC-LATER part B
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       // PAUSE-REQUEST: asking for a pause, and the admins' list.

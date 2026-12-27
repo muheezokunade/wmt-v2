@@ -246,6 +246,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   // in it. Kept out of the address: that can be shared, and this says whose payments were being looked at.
   const selected = (location.state as { member?: string } | null)?.member;
   const [search, setSearch] = useState('');
+  const [inactiveOpen, setInactiveOpen] = useState(false);
   const [view, setView] = useState<'members' | 'payments'>('members');
   const [filter, setFilter] = useState<PaymentFilter>('all');
   const [pages, setPages] = useState(1);
@@ -276,6 +277,26 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   const members = standings.filter(({ item }) => item.name.toLowerCase().includes(wanted)
     || data.payments.some((payment) => payment.user === item.id && payment.reference.toLowerCase().includes(wanted)))
     .sort((one, two) => one.at.rank - two.at.rank);
+  // PAYMENTS-ACTIVE: members whose membership is active, as on Admin › Members; the rest under "Inactive". Search finds both.
+  const activeCount = data.members.filter((item) => item.membership === 'active').length;
+  const inactiveCount = data.members.length - activeCount;
+  const activeShown = members.filter(({ item }) => item.membership === 'active');
+  const inactiveShown = members.filter(({ item }) => item.membership !== 'active');
+  // A search that finds inactive members opens the list itself; then the row can't close it, so it shows no "Hide".
+  const searchOpened = Boolean(wanted) && inactiveShown.length > 0;
+  const showInactive = inactiveOpen || searchOpened;
+  const memberRow = ({ item, at }: (typeof members)[number]) => {
+    const last = lastPaid.get(item.id);
+    const active = paying(item);
+    return <button key={item.id} type="button" className={`${s.row} ${s.memberRow}`} aria-current={item.id === openId || undefined} onClick={() => open(item.id)}>
+      <span className={s.rowBody}><span className={s.rowName}>{item.name}</span>
+        {at.fact && <span className={`${s.rowFact} ${s.narrow}`}>{at.fact}</span>}</span>
+      <span className={TONE[at.tone]}>{at.word}</span>
+      <span className={s.wide}>{active && item.paid_until ? formatDate(paidTo(item.paid_until)) : '–'}</span>
+      <span className={s.wide}>{active && item.next_payment ? formatDate(item.next_payment) : '–'}</span>
+      <span className={s.wide}>{last ? formatDate(last) : '–'}</span>
+    </button>;
+  };
   const listed = filterPayments(data.payments, filter).filter((payment) =>
     nameOf(payment).toLowerCase().includes(wanted) || payment.reference.toLowerCase().includes(wanted));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
@@ -332,22 +353,21 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
         </Button>}
       </section>}
       {view === 'members' && <section className={`${s.lookPanel} ${s.list}`} aria-label="Members">
-        <h2>Members <span className={s.total}>{data.members.length}</span></h2>
+        {/* PAYMENTS-ACTIVE (Reviewer, #830 06:40): the same number Admin › Members shows under Active; the rest folded below. */}
+        <h2>Active members <span className={s.total}>{activeCount}</span></h2>
         {attention > 0 && <p className={s.attention}>{attention} need{attention === 1 ? 's' : ''} attention</p>}
         <div className={`${s.row} ${s.head}`} aria-hidden="true"><span>NAME</span><span>STATUS</span><span>PAID UP TO</span><span>NEXT PAYMENT</span><span>LAST PAYMENT</span></div>
-        {members.map(({ item, at }) => {
-          const last = lastPaid.get(item.id);
-          const active = paying(item);
-          return <button key={item.id} type="button" className={`${s.row} ${s.memberRow}`} aria-current={item.id === openId || undefined} onClick={() => open(item.id)}>
-            <span className={s.rowBody}><span className={s.rowName}>{item.name}</span>
-              {at.fact && <span className={`${s.rowFact} ${s.narrow}`}>{at.fact}</span>}</span>
-            <span className={TONE[at.tone]}>{at.word}</span>
-            <span className={s.wide}>{active && item.paid_until ? formatDate(paidTo(item.paid_until)) : '–'}</span>
-            <span className={s.wide}>{active && item.next_payment ? formatDate(item.next_payment) : '–'}</span>
-            <span className={s.wide}>{last ? formatDate(last) : '–'}</span>
-          </button>;
-        })}
+        {activeShown.map(memberRow)}
         {members.length === 0 && <p>No members match this search.</p>}
+        {inactiveCount > 0 && <>
+          <button type="button" className={`${s.row} ${s.inactiveRow}`} aria-expanded={showInactive} aria-controls="payments-inactive"
+            onClick={() => { if (!searchOpened) setInactiveOpen((v) => !v); }}>
+            <span className={s.rowBody}><span className={s.rowName}>Inactive <span className={s.total}>{inactiveCount}</span></span>
+              {wanted && <span className={s.rowFact}>{inactiveShown.length === 0 ? 'None match this search' : `${inactiveShown.length} match this search`}</span>}</span>
+            {!searchOpened && <span className={s.quiet} aria-hidden="true">{showInactive ? 'Hide' : 'Show'}</span>}
+          </button>
+          {showInactive && <div id="payments-inactive">{inactiveShown.map(memberRow)}</div>}
+        </>}
       </section>}
       {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <div className={s.back}><TextButton onClick={() => navigate(-1)}>Back to the list</TextButton></div>

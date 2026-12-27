@@ -157,7 +157,7 @@ select is((select count(*)::int from public.coin_ledger where space_id = 'f18200
 select set_config('wmt.test_now', '2030-01-13 09:00+00', true) is null;
 -- SYNC-LATER (was AUD-01's refusal): within 14 days of the lock she can send it herself, 2 days late.
 select pg_temp.as_user('f1820000-0000-4000-8000-0000000000a1');
-select lives_ok($$ select public.set_task_done('f1820000-0000-4000-8000-0000000000c1', '2030-01-11', true, gen_random_uuid(), '2030-01-11 20:00+00') $$,
+select lives_ok($$ select public.set_task_done('f1820000-0000-4000-8000-0000000000c1', '2030-01-11', true, gen_random_uuid(), '2030-01-11 20:00+00', private.rules_now()) $$,
   'SYNC-LATER: a tick for 11 Jan sent on the 13th, stamped before the lock, is taken');
 reset role;
 -- So the correction arrives as the engine sees one (a tick on the day, then the day judged again).
