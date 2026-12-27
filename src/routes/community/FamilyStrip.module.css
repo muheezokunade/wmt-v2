@@ -20,3 +20,6 @@
 .list a > span:last-child { color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; font-weight: 600; }
 .list a > .good:last-child { color: var(--look-accent-text, var(--accent)); }
 .list a > .bad:last-child { color: var(--danger); }
+
+/* SAYS-OTHERWISE 8: "2 of 5 have reached 80%" moves to the next line as one, never leaving "80%" alone. */
+.nowrap { white-space: nowrap; }

@@ -41,7 +41,9 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
   return (
     <section className={wide ? `${s.strip} ${s.card}` : s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
-        <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? ` · ${familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}` : ''}</h2>
+        <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? (apart
+          ? <> · <span className={s.nowrap}>{familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}</span></>
+          : ` · ${familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}`) : ''}</h2>
         <Link to={to}>Open family</Link>
       </div>
       {wide && ready ? (
