@@ -786,7 +786,9 @@ export function Component() {
         initials={initials(profile.data?.first_name ?? null)}
         subline={
           <>
-            {dayTitle(data.day, themed ? 'short' : 'long')}
+            {/* HEADER-320: beside the logo on a 320px phone, "Sun 27 Dec", so the line never wraps to one starting with "·". */}
+            <span className={s.dayLong}>{dayTitle(data.day, themed ? 'short' : 'long')}</span>
+            <span className={s.dayShort}>{new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${data.day}T12:00:00Z`))}</span>
             {!data.day_off && (remember ? ' · Excused day' : isFriday(data.day) ? " · Jumu'ah" : '')}
             {headStatus && (
               <>

@@ -59,7 +59,10 @@
 .tabHeader > .actions { margin-left: auto; }
 /* TODAY-BACK: Today's logo before the title, in Dawn and Dusk, as before #789. Beside the laptop menu, which has it, it isn't repeated. */
 .logo { flex: none; }
-.logo + div { flex: 1 1 9rem; min-width: 0; }
+/* HEADER-320 (Reviewer, #830 27 Dec 19:52): with the logo, 46 + 9rem + the two 44px slots and their gaps came to 290px, 2 more
+   than a 320px phone has, so the bell and avatar went to a second row. From 8rem they stay beside the title; the date line
+   wraps under it instead. At much larger text they still move under the title, as before. */
+.logo + div { flex: 1 1 8rem; min-width: 0; container-type: inline-size; }
 :global(#main[data-beside-menu]) .logo { display: none; }
 .title {
   margin: 0;

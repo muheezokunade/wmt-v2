@@ -149,7 +149,8 @@ describe('Today (D-02)', () => {
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
     expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Wednesday 10 March · 2 to go')).toBeTruthy(); // TODAY-BACK: the old header
+    // TODAY-BACK: the old header. HEADER-320: the date is there long and short; the styles show one (jsdom has no container queries).
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Wednesday 10 MarchWed 10 Mar · 2 to go')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
     expect(screen.getByText('Yellow')).toBeTruthy();
