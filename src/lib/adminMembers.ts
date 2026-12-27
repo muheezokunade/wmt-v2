@@ -36,22 +36,65 @@ export type AdminMember = {
   pardon_reviewer: boolean;
   /** NEWCOMERS (890000): false while they haven't finished setting up (the rules not accepted). Undefined before it. */
   set_up?: boolean;
+  /** MEMBERS-FILTERS (897600): the last day of today's full pause; null when not on one. */
+  paused_until?: string | null;
+  /**
+   * MEMBERS-FILTERS: an active member, not on a full pause, with no action or prayer to tick today, and why where admins
+   * may know it. Null when they have something to tick (or when their own excused days set it aside: nobody is told).
+   */
+  nothing_to_tick?: { why: 'no_goals' | 'starts' | 'paused' | null; on?: string | null } | null;
+  /** MEMBERS-FILTERS: the owner's Members screen only (numbers = true); the read is logged. Null: no number. */
+  whatsapp?: string | null;
   status: MemberStatus;
 };
 
 export const adminMembersKey = (spaceId: string) => ['admin-members', spaceId] as const;
 
-export function useAdminMembers(spaceId: string, enabled = true) {
+/**
+ * MEMBERS-FILTERS: `numbers` asks for the WhatsApp numbers too (the owner's Members screen). The database gives them to
+ * the owner only and logs each such read, so that list is read when the screen opens and after a change, not on refocus.
+ */
+export function useAdminMembers(spaceId: string, enabled = true, numbers = false) {
   return useQuery({
-    queryKey: adminMembersKey(spaceId),
+    queryKey: numbers ? [...adminMembersKey(spaceId), 'numbers'] : adminMembersKey(spaceId),
     enabled,
+    ...(numbers ? { refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     queryFn: async (): Promise<AdminMember[]> => {
-      const { data, error } = await supabase().rpc('admin_members', { p_space: spaceId });
+      const { data, error } = await supabase().rpc('admin_members', numbers ? { p_space: spaceId, p_numbers: true } : { p_space: spaceId });
       if (error) throw error;
       return (data ?? []) as AdminMember[];
     },
   });
 }
+
+/** MEMBERS-FILTERS: joined in the last 14 days. */
+export const NEW_DAYS = 14;
+export const isNew = (m: Pick<AdminMember, 'status' | 'joined_at'>, now = Date.now()) =>
+  m.status !== 'inactive' && now - Date.parse(m.joined_at) < NEW_DAYS * 86_400_000;
+/** MEMBERS-FILTERS: on a full pause today. */
+export const isPaused = (m: Pick<AdminMember, 'status' | 'paused_until'>) => m.status !== 'inactive' && Boolean(m.paused_until);
+/** MEMBERS-FILTERS: nothing to tick today (not someone still setting up, who has their own filter). */
+export const isNothingToTick = (m: Pick<AdminMember, 'status' | 'nothing_to_tick' | 'set_up' | 'paused_until'>) =>
+  m.status !== 'inactive' && Boolean(m.nothing_to_tick) && m.set_up !== false && !m.paused_until;
+/** Why, where admins may know it: "No goals yet", "Starts Mon 28 Dec", "All actions paused"; null otherwise. */
+export function nothingToTickReason(m: Pick<AdminMember, 'nothing_to_tick'>): string | null {
+  const n = m.nothing_to_tick;
+  if (!n) return null;
+  if (n.why === 'no_goals') return 'No goals yet';
+  if (n.why === 'paused') return 'All actions paused';
+  if (n.why === 'starts' && n.on)
+    return `Starts ${new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${n.on}T12:00:00Z`)).replace(',', '')}`;
+  return null;
+}
+/** "Paused to 3 Jan". */
+export const pausedToLabel = (until: string) =>
+  `Paused to ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${until}T12:00:00Z`))}`;
+/** A number to read: +234 803 123 4567 for a Nigerian one, else as it is. */
+export const numberLabel = (phone: string) => {
+  const ng = /^\+234(\d{3})(\d{3})(\d{4})$/.exec(phone);
+  return ng ? `+234 ${ng[1]} ${ng[2]} ${ng[3]}` : phone;
+};
+export const whatsappLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '')}`;
 
 /** Dec-57: an active member in a family with no buddy yet (the Members screen's "No buddy" chip). */
 export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_id'>) => m.status !== 'inactive' && m.family_id !== null && m.buddy_id === null;

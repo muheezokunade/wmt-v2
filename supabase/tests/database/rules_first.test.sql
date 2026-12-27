@@ -79,10 +79,12 @@ select is((select count(*)::int from public.subscriptions where user_id = pg_tem
 select pg_temp.at('2027-03-03 05:00+00');
 select is(pg_temp.close(2, '2027-03-02'), 'no_tasks', 'u2''s day closes as nothing to do');
 select is(pg_temp.owes(2), 0, 'and she owes nothing');
-select is(pg_temp.close(3, '2027-03-02'), 'missed', 'the moved member''s day is missed, as before');
-select is(pg_temp.close(1, '2027-03-02'), 'missed', 'u1 accepted, so hers is too');
+-- FIRST-PRAYERS (20270222898000): 2 March is u1's and u3's first day with prayers, and they have only the prayers, so an
+-- untouched day is "nothing to do", not missed. u1's first missed day is the Friday, below.
+select is(pg_temp.close(3, '2027-03-02'), 'no_tasks', 'the moved member''s day counts as before: their first day with prayers');
+select is(pg_temp.close(1, '2027-03-02'), 'no_tasks', 'u1 accepted, so hers counts too, the same way');
 select is((select string_agg(kind::text, ',' order by kind::text) from public.miss_items where member_id = pg_temp.u(1) and day = '2027-03-02'),
-  'donation,reflection_note', 'u1 owes her own two; u2, her buddy, isn''t asked for a voice note yet');
+  null, 'u1 owes nothing for it, and u2, her buddy, isn''t asked for a voice note');
 
 -- u4 is moved from the old app after signing up ----------------------------------------------------
 select is(pg_temp.asks(4, '2027-03-03'), 0, 'u4 waits');
