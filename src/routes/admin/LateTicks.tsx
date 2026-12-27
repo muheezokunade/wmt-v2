@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { lateLine } from '../../lib/lateTicks';
+import { lateLines } from '../../lib/lateTicks';
 import { shortDay, useMissedDays } from '../../lib/undoMissed';
 import s from './Admin.module.css';
 
@@ -32,10 +32,11 @@ export function Component() {
           </>
         ) : (
           <>
-            <p className={s.itemLine}>Each tick was made before its day closed, by the phone&apos;s own clock, and reached us after. The last 90 days.</p>
+            <p className={s.itemLine}>The last 90 days.</p>
             {late.length === 0 && <p className={s.empty}>No ticks arrived late in the last 90 days.</p>}
             {shown.length > 0 && <div className={s.lookGroup}>{shown.map((l) => (
-              <Row key={`${l.member.id}:${l.day}`} title={`${l.member.first_name ?? 'A member'} · ${shortDay(l.day)}`} subline={lateLine(l)} />
+              <Row key={`${l.member.id}:${l.day}`} title={`${l.member.first_name ?? 'A member'} · ${shortDay(l.day)}`}
+                subline={<>{lateLines(l)[0]}<br />{lateLines(l)[1]}</>} />
             ))}</div>}
             {late.length > shown.length && (
               <Button variant="secondary" block onClick={() => setPages((n) => n + 1)}>Show {Math.min(PAGE, late.length - shown.length)} more of {late.length - shown.length}</Button>

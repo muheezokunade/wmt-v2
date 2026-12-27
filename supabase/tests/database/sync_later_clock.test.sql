@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(15);
+select plan(18);
 
 create function pg_temp.id(x text) returns uuid language sql as $$ select ('5c500000-0000-4000-8000-0000000000' || x)::uuid $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
@@ -70,13 +70,22 @@ select pg_temp.act_as('e2');
 create temp table late as select x from jsonb_array_elements(public.missed_days_for_admin(pg_temp.id('a1')) -> 'late') x;
 reset role;
 select is((select count(*)::int from late), 2, 'two lines: the member''s 10th and 11th');
+create temp table late0 as select * from late;
 delete from late where x ->> 'day' <> '2027-03-10';
 select is((select x ->> 'ticks' from late), '4', 'with the four ticks that came after the lock (22:00:05, 22:40, and two on the 13th)');
 select is((select (x ->> 'made_from')::timestamptz from late), '2027-03-10 21:00+00'::timestamptz, 'made from 21:00');
 select is((select (x ->> 'arrived')::timestamptz from late), '2027-03-13 09:00+00'::timestamptz, 'the last arrived on the 13th');
-select is((select x ->> 'status' from late), 'perfect', 'and the day as it stands');
+select is((select x ->> 'status' from late), 'counts', 'and only whether the day counts, not its score');
+select is((select x ->> 'status' from late0 where x ->> 'day' = '2027-03-11'), null,
+  'the 11th, put right when the 10th counted (pardoned), shows neither: nothing else leaves the database');
 select pg_temp.act_as('e1');
 select throws_ok($$ select public.missed_days_for_admin(pg_temp.id('a1')) $$, '42501', null, 'a member can''t read it');
+-- An untick that reaches us late isn't a late tick: the 11th's one tick is taken back (the day was missed anyway), and its line goes.
+select lives_ok($$ select public.set_task_done(pg_temp.id('c4'), '2027-03-11', false, gen_random_uuid(), '2027-03-11 21:30+00', '2027-03-13 09:00+00') $$,
+  'a late untick on the missed 11th is taken');
+select pg_temp.act_as('e2');
+select is((select count(*)::int from jsonb_array_elements(public.missed_days_for_admin(pg_temp.id('a1')) -> 'late') x where x ->> 'day' = '2027-03-11'), 0,
+  'and the 11th has no late-tick line now: only ticks count, not unticks');
 reset role;
 
 select * from finish();

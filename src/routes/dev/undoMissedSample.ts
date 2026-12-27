@@ -21,7 +21,7 @@ export function seedUndoMissed(qc: QueryClient, spaceId: string, params: URLSear
     ],
     // SYNC-LATER part B: ?late shows ticks that reached us after their day's lock.
     late: params.has('late') ? [
-      { day: ago(2), ticks: 4, made_from: `${ago(2)}T18:10:00Z`, made_to: `${ago(2)}T20:40:00Z`, arrived: new Date(Date.now() - 3 * 3_600_000).toISOString(), status: 'met', member: { id: 'y', first_name: 'Yusuf' } },
+      { day: ago(2), ticks: 4, made_from: `${ago(2)}T18:10:00Z`, made_to: `${ago(2)}T20:40:00Z`, arrived: new Date(Date.now() - 3 * 3_600_000).toISOString(), status: 'counts', member: { id: 'y', first_name: 'Yusuf' } },
       { day: ago(4), ticks: 1, made_from: `${ago(4)}T21:30:00Z`, made_to: `${ago(4)}T21:30:00Z`, arrived: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'missed', member: { id: 'h', first_name: 'Halimah' } },
     ] : [],
   };

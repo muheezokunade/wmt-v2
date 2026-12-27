@@ -3,8 +3,8 @@
 --    tick's time is moved by that difference, so a wrong clock neither loses an honest tick nor lets in a late one. Under 5
 --    minutes it's left as the phone gave it: that difference is mostly the time the request spent on its way (Reviewer,
 --    c607). Every call keeps part A's 14 days, with or without p_phone_now. It also returns the day's status once closed.
--- 7. missed_days_for_admin adds "late": ticks that reached us after their day's lock, by member and day, for 90 days: how
---    many, made at (first and last) and arrived at. Worked out from task_days (synced_at is when a tick reached us), so
+-- 7. missed_days_for_admin adds "late": ticks made before their day's lock that reached us after it, by member and day, for
+--    90 days: how many, made at (first and last), arrived at, and only "counts", "missed" or nothing for the day. Worked out from task_days (synced_at is when a tick reached us), so
 --    there's no new table to prune; the member's own download already has task_days.
 -- Needs 20270222895000 first. Undo by itself: scripts/oneoff/2026-12-27-sync-later-b-undo.sql.
 
@@ -142,11 +142,15 @@ begin
               where u.space_id = p_space and u.undone_at > private.rules_now() - interval '31 days'),
     -- SYNC-LATER part B: ticks that reached us after their day's lock, by member and day, for 90 days.
     'late', (select coalesce(jsonb_agg(jsonb_build_object('day', l.day, 'ticks', l.n, 'made_from', l.made_from, 'made_to', l.made_to,
-                 'arrived', l.arrived, 'status', r.status, 'member', jsonb_build_object('id', l.owner_id, 'first_name', p.first_name))
+                 'arrived', l.arrived,
+                 -- Only what the page shows (Reviewer, c614): the day counts, it's still missed, or nothing.
+                 'status', case when r.status in ('met', 'perfect') then 'counts' when r.status = 'missed' then 'missed' end, 'member', jsonb_build_object('id', l.owner_id, 'first_name', p.first_name))
                  order by l.arrived desc, p.first_name), '[]'::jsonb)
                from (select t.owner_id, t.day, count(*)::int as n, min(t.ticked_at) as made_from, max(t.ticked_at) as made_to, max(t.synced_at) as arrived
                        from public.task_days t
                       where t.space_id = p_space and t.synced_at > private.rules_now() - interval '90 days'
+                        -- A tick (not an untick), made before its day closed, that reached us after (c614).
+                        and t.done and t.ticked_at < private.lock_at(t.space_id, t.owner_id, t.day)
                         and t.synced_at > private.lock_at(t.space_id, t.owner_id, t.day)
                       group by t.owner_id, t.day) l
                join public.profiles p on p.id = l.owner_id

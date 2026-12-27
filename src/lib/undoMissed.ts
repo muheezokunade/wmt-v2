@@ -18,7 +18,7 @@ export type MissedDay = {
 };
 export type UndoneDay = { day: string; reason: string; followed: boolean; undone_at: string; by: string | null; member: Person };
 /** SYNC-LATER part B: ticks that reached us after their day's lock, by member and day (90 days). */
-export type LateTicks = { day: string; ticks: number; made_from: string; made_to: string; arrived: string; status: string | null; member: Person };
+export type LateTicks = { day: string; ticks: number; made_from: string; made_to: string; arrived: string; status: 'counts' | 'missed' | null; member: Person };
 export type MissedDays = { missed: MissedDay[]; undone: UndoneDay[]; late?: LateTicks[] };
 export type UndoResult = {
   undone: Array<{ user_id: string; first_name: string | null; day: string; followed: boolean }>;
