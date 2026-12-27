@@ -384,4 +384,15 @@ select case when s.value is not distinct from w.value then 'ok ' || row_number()
                  || E'\n#   got:  ' || coalesce(s.value, '(nothing)') || E'\n#   want: ' || w.value end
   from want w left join seen s on s.member = w.member and s.what = w.what
  order by w.member, w.what;
+
+-- FIRST-CLOSES (prayers-apart-first-closes.test.sh): the read-only check, on the closes this run made. fc_spoil first
+-- changes one stored day, to show the check finds it.
+\if :{?first_closes}
+\if :{?fc_spoil}
+update public.day_results set status = 'met' where space_id = pg_temp.s() and user_id = pg_temp.who('lagos') and day = '2027-01-01';
+update private.day_prayers set done = done - 1 where space_id = pg_temp.s() and user_id = pg_temp.who('london') and day = '2027-01-01';
+\endif
+\set fc_list 1
+\ir ../oneoff/prayers-apart-first-closes-body.sql
+\endif
 rollback;

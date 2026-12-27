@@ -12,6 +12,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
 - **Friday 1 January, 5:30 to 9am where each member is:** "Your five prayers stand on their own from today", once. A member from before the 1st who wasn't told that morning (paused, on leave, a free day) gets "Your five prayers stand on their own now" once, on the first morning they're back, for 90 days; not someone who joined after the 1st. `private.prayers_apart_told` keeps who was told, since notices are pruned after 30 days.
 - **Thursday, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
 - **The way back:** `scripts/oneoff/prayers-apart-date-back.sql` clears the date. It works only until the first day from 1 January closes in WMT.
+- **Saturday 2 January, after the 1st has closed everywhere (Auckland to Toronto):** the first-closes check, below.
 - **Friday 8 January:** #989 (`20270222997900`).
 
 ## Turning it on
@@ -35,6 +36,9 @@ From a start date, the five prayers are compulsory and are no longer part of the
   select * from private.day_prayers where space_id = '<space>' and day = '<day>';
   ```
   This is for counts only. Never paste a row or a member's name on the board.
+
+- **The first closes** (`scripts/oneoff/prayers-apart-first-closes.sql`): read-only. The Reviewer runs it through go-live's `oneoff` step (script `prayers-apart-first-closes.sql`), as with the other read-only checks; it is merged from main ahead of the update, and says "not in yet" and stops with an error on a database without it. It works out every day closed in WMT from the start date again, by its own arithmetic (the rule is written out in the file, not called), and compares it with what the close stored: the status, her own numbers and %, MUST missed and the member's prayers row. It prints right and wrong, by day and by reason, and how many days before the start date the close changed after the release (by the old rule, and whether any has a prayers row). The release time defaults to Wednesday 30 December 23:10 Lagos (`-v fc_released=` overrides it; empty stops with an error). Excused days are never shown: they have no reason of their own, and nothing printed counts them.
+  If any day is wrong, `prayers-apart-first-closes.private.sql` (go-live encrypts its output to the Reviewer) lists each by member id and day, with the stored status and the right one, nothing more. Recount a wrong day with `private.close_member_day(space, member, day)` once the cause is fixed. The race tests run it on the pretend New Year, and on one with two days spoiled to show it finds them (`prayers-apart-first-closes.test.sh`), and check its two stops (`prayers-apart-first-closes-guard.test.sh`).
 
 ## Undo
 - **Run** `scripts/oneoff/2027-01-prayers-apart-undo.sql`, and revert `src/lib/history.ts` and `src/lib/adminMissed.ts` with it (they call `my_day_results` and `admin_day_pcts`). It reverses every patch from the live function bodies, so it refuses if any of them has changed since.
