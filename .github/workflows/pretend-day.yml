@@ -1,0 +1,30 @@
+name: Pretend day
+# PRETEND-DAY (Reviewer, #830 27 Dec 07:12): one full made-up day on the release's own database, before every release.
+# Manual only, on one machine: it never runs on a push. Made-up members, one transaction, rolled back.
+on:
+  workflow_dispatch:
+    inputs:
+      no_skips:
+        description: Check every kind, even one whose feature isn't in this release (to prove it finds faults)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  day:
+    name: Pretend day
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: The release's migrations on a fresh local database
+        run: supabase db start
+      - name: The day
+        env:
+          PRETEND_NO_SKIPS: ${{ inputs.no_skips && '1' || '0' }}
+        run: bash scripts/pretend-day/run.sh | tee -a "$GITHUB_STEP_SUMMARY"

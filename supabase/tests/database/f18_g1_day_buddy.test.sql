@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('f1810000-0000-4000-8000-0000000000a1', 'f18-g1-a@example.test'),
@@ -82,7 +82,7 @@ grant execute on all functions in schema pg_temp to authenticated;
 -- Authorisation
 select ok(not has_function_privilege('authenticated', 'private.close_member_day(uuid,uuid,date)', 'execute')
       and not has_function_privilege('authenticated', 'private.settle(text,uuid,uuid,text,integer,text,date)', 'execute')
-      and not has_function_privilege('anon', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz)', 'execute'),
+      and not has_function_privilege('anon', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz,timestamptz)', 'execute'),
   'F18-G1 auth: members cannot call the day engine or settle; signed-out callers cannot tick');
 
 -- A ticks both actions on 10 Jan (before the lock), then the day closes as the schedule does.
@@ -130,10 +130,18 @@ values ('f1810000-0000-4000-8000-000000000001', 'f1810000-0000-4000-8000-0000000
 
 -- Correction: an untick A made offline at 20:00 (before the 23:00 lock) syncs 40 minutes after the lock
 -- (within AUD-01's 2 hours), so 10 Jan is 50%: missed, not perfect (DEC-22).
+-- SYNC-LATER: an untick that reaches us after the lock can't make a counted day missed, so the member's own sync is refused;
+-- the engine's correction path is still tested, with the untick written as a correction and the day judged again.
 select set_config('wmt.test_now', '2030-01-10 23:40+00', true);
 select pg_temp.as_user('f1810000-0000-4000-8000-0000000000a1');
-select public.set_task_done('f1810000-0000-4000-8000-0000000000e2', '2030-01-10', false, 'f1810000-0000-4000-8000-0000000001a3', '2030-01-10 20:00+00');
+select throws_ok($$ select public.set_task_done('f1810000-0000-4000-8000-0000000000e2', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00') $$,
+  'P0001', 'day_locked', 'SYNC-LATER: A''s late untick that would make 10 Jan missed is refused');
 reset role;
+alter table public.task_days disable trigger task_days_lock;
+update public.task_days set done = false, ticked_at = '2030-01-10 20:00+00', mutation_id = 'f1810000-0000-4000-8000-0000000001a3'
+ where task_id = 'f1810000-0000-4000-8000-0000000000e2' and day = '2030-01-10';
+alter table public.task_days enable trigger task_days_lock;
+select private.close_member_day('f1810000-0000-4000-8000-000000000001', 'f1810000-0000-4000-8000-0000000000a1', '2030-01-10');
 select is((select status from public.day_results where user_id = 'f1810000-0000-4000-8000-0000000000a1' and day = '2030-01-10'),
   'missed'::public.day_status, 'F18-G1 correction: the late untick re-closes 10 Jan as missed');
 select is(pg_temp.net('f1810000-0000-4000-8000-0000000000a1', 'day:2030-01-10'), 0, 'F18-G1 correction: A''s +3 is taken back (net 0)');
