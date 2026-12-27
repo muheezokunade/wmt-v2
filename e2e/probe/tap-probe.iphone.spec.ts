@@ -12,7 +12,15 @@ const tap = async (page: Page, on: Locator) => {
   await on.scrollIntoViewIfNeeded();
   let at = await middle(on);
   for (let before = { x: -1, y: -1 }; before.x !== at.x || before.y !== at.y;) { before = at; await page.waitForTimeout(60); at = await middle(on); }
-  await page.evaluate(() => (window as unknown as { __mark: () => void }).__mark());
+  const box = (await on.boundingBox())!;
+  await page.evaluate(([y, top, bottom]) => {
+    const w = window as unknown as { __mark: () => void; __ev: unknown[] };
+    w.__mark();
+    const vv = window.visualViewport!;
+    w.__ev.push({ k: 'aim', y: Math.round(y), top: Math.round(top), bottom: Math.round(bottom), innerH: innerHeight, clientH: document.documentElement.clientHeight,
+      vvH: Math.round(vv.height), vvTop: Math.round(vv.offsetTop), scale: vv.scale, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth,
+      scrollY: Math.round(scrollY), under: (() => { const el = document.elementFromPoint(innerWidth / 2, y); return el ? el.tagName + ':' + (el.textContent ?? '').trim().slice(0, 24) : '-'; })() });
+  }, [at.y, box.y, box.y + box.height] as const);
   await page.touchscreen.tap(at.x, at.y);
   return at;
 };
@@ -67,7 +75,10 @@ test('probe: thirteen quick ticks, every tap logged', async ({ page }, info) => 
   const ev = await page.evaluate(() => (window as unknown as { __ev: Record<string, unknown>[] }).__ev);
   const downs = ev.filter((e) => e.k === 'down') as Array<{ gap: number | null; dist: number | null }>;
   const near = downs.filter((d) => d.dist !== null && d.dist < 24);
+  const aims = ev.filter((e) => e.k === 'aim') as Array<{ y: number; bottom: number; innerH: number; vvH: number; scale: number; scrollW: number }>;
   console.log(`TAPPROBE ${JSON.stringify({ build: process.env.PROBE_BUILD, run: info.repeatEachIndex, failed, taps: downs.length,
-    quickest: Math.min(...downs.filter((d) => d.gap !== null).map((d) => d.gap!)), sameSpot: near.map((d) => d.gap) })}`);
-  if (failed) console.log(`TAPPROBE-FAIL ${JSON.stringify(ev.slice(-16))}`);
+    quickest: Math.min(...downs.filter((d) => d.gap !== null).map((d) => d.gap!)), sameSpot: near.map((d) => d.gap),
+    offscreen: aims.filter((a) => a.y > a.vvH).length, partlyHidden: aims.filter((a) => a.bottom > a.vvH).length,
+    viewports: [...new Set(aims.map((a) => `${a.innerH}/${a.vvH}@${a.scale} w${a.scrollW}`))] })}`);
+  if (failed) console.log(`TAPPROBE-FAIL ${JSON.stringify(ev.slice(-10))}`);
 });
