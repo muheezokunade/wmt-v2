@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(75);
+select plan(76);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -317,6 +317,8 @@ select is((select string_agg(distinct n.user_id::text, ',') from public.notifica
   'f9975000-0000-4000-8000-0000000000c0', 'PA-51e: nobody else, not even a member told on the start date whose notice was pruned');
 select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c1' and dedupe_key like 'prayers-first:%'),
   'prayers-first:2027-03-12 Your five daily prayers start today', 'PA-51j: a member''s first prayers day after the start date says they start, once');
+select is(private.morning_count_words(pg_temp.s(), 'f9975000-0000-4000-8000-0000000000c1', '2027-03-11', 1), '1 action',
+  'PA-51k: no prayers on her list yet (her five begin tomorrow): "1 action", as before, never "0 prayers and 1 action"');
 
 -- 11. Setting the date on the release evening (Thursday 31 December, 23:10 Lagos = 22:10 UTC) --------------------------
 create function pg_temp.r() returns uuid language sql immutable as $$ select 'f9975000-0000-4000-8000-0000000000a3'::uuid $$;

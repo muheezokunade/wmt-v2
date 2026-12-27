@@ -289,7 +289,8 @@ revoke all on function public.admin_day_pcts(uuid, uuid[], date[]) from public, 
 grant execute on function public.admin_day_pcts(uuid, uuid[], date[]) to authenticated;
 
 -- SAYS-OTHERWISE 3 (Reviewer, c697): the morning plan's count. From the start date the prayers aren't actions: "5 prayers
--- and 3 actions", "5 prayers" with none of her own. Before it, and on excused days, exactly as before: "8 actions".
+-- and 3 actions", "5 prayers" with none of her own. Before it, on excused days, and with no prayers on the list that day
+-- (her five begin tomorrow), exactly as before: "8 actions".
 create function private.morning_count_words(p_space uuid, p_user uuid, p_day date, p_total integer)
 returns text
 language plpgsql
@@ -307,6 +308,9 @@ begin
          count(*) filter (where t.builtin is null or t.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha'))
     into v_prayers, v_own
     from private.tasks_on(p_space, p_user, p_day) t;
+  if v_prayers = 0 then
+    return format('%s action%s', p_total, case when p_total = 1 then '' else 's' end);
+  end if;
   return format('%s prayer%s', v_prayers, case when v_prayers = 1 then '' else 's' end)
       || case when v_own > 0 then format(' and %s action%s', v_own, case when v_own = 1 then '' else 's' end) else '' end;
 end;
