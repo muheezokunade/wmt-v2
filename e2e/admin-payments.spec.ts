@@ -1,14 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
-// Right after a member opens, a click can come too soon to open a section (a person is never that quick; at 390 the
-// press and release land but no click follows). Try again until it opens, closing nothing that already had.
-const openSection = async (page: Page, summary: string, inside: ReturnType<Page['getByRole']>) => {
-  await expect(async () => {
-    if (!(await inside.isVisible())) await page.getByText(summary).click();
-    await expect(inside).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-};
+// SECOND-TAP: a second tap within 0.4 s and 24 px is ignored when a different button is now under the finger
+// (lib/secondTap.ts). Opening a member puts "Record fee collected" where the row was, so wait as a person would.
+const PERSON = 450;
 
 test('admin payments fit and an early-exit fee can be recorded', async ({ page }) => {
   const errors: string[] = [];
@@ -18,7 +13,8 @@ test('admin payments fit and an early-exit fee can be recorded', async ({ page }
   await page.getByLabel('Find a member', { exact: true }).fill('Yus');
   await page.getByRole('button', { name: /Yusuf.*Past due/i }).click();
   await expect(page.getByRole('heading', { name: 'Early-exit charges' })).toBeVisible();
-  await openSection(page, 'Record fee collected', page.getByRole('textbox', { name: 'Payment reference' }));
+  await page.waitForTimeout(PERSON);
+  await page.getByText('Record fee collected').click();
   await page.getByRole('textbox', { name: 'Payment reference' }).fill('fixture-exit');
   await page.getByRole('button', { name: 'Record collected fee' }).click();
   await expect(page.getByText('Collected · 18 Dec 2026')).toBeVisible();
