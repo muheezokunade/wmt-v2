@@ -38,6 +38,7 @@ insert into kinds values
   ('blocked',   10, 'Africa/Lagos',      'brother', 'missed the 30th and never sent its voice note: ticking is blocked on the 31st and the 1st'),
   ('returning', 11, 'Africa/Lagos',      'sister',  'paused from the 28th to the 31st; everything on the 1st'),
   ('new',       12, 'Africa/Lagos',      'sister',  'joins and accepts the rules on the 31st: the 1st is her first day; no actions yet, all five prayers'),
+  ('paused_on', 14, 'Africa/Lagos',      'brother', 'paused from the 30th to the 3rd: told nothing on the evening or the morning'),
   ('admin',     13, 'Africa/Lagos',      'brother', 'an admin');
 
 -- The plan: for each member and day, how many actions they have and how many of those and of the prayers end up ticked.
@@ -58,7 +59,8 @@ insert into plan (k, day, own_n, own_t, pr_t, excused, paused, blocked, first) v
   ('excused', '2026-12-31', 3, 3, 5, true, false, false, false), ('excused', '2027-01-01', 3, 3, 0, true, false, false, false),
   ('blocked', '2026-12-31', 3, 0, 0, false, false, true, false), ('blocked', '2027-01-01', 3, 0, 0, false, false, true, false),
   ('returning', '2026-12-31', 3, 0, 0, false, true, false, false), ('returning', '2027-01-01', 3, 3, 5, false, false, false, false),
-  ('new', '2027-01-01', 0, 0, 5, false, false, false, true);
+  ('new', '2027-01-01', 0, 0, 5, false, false, false, true),
+  ('paused_on', '2026-12-31', 3, 0, 0, false, true, false, false), ('paused_on', '2027-01-01', 3, 0, 0, false, true, false, false);
 
 -- What the day should be, by its own arithmetic (the rules as written in the plan and the runbook, not the code):
 -- before 1 January every action and the five prayers are in the 80%; from it the five prayers are apart and compulsory,
@@ -125,6 +127,18 @@ begin
   perform private.enqueue_day_closes(private.rules_now(), 60, 500, pg_temp.s());
   perform private.process_day_close_batch(private.rules_now(), 500, pg_temp.s());
 end $$;
+-- The notice sweep, as the minute job runs it. Notices carry the real clock, so each sweep notes who first has the morning
+-- notice after it: that is the morning it went at.
+create temp table morning (k text primary key, at text) on commit drop;
+grant select, insert on morning to authenticated;
+create function pg_temp.sweep(p_ts text, p_label text) returns void language plpgsql as $$
+begin
+  perform pg_temp.at(p_ts);
+  for i in 1..3 loop perform private.queue_due_notifications(); end loop;
+  insert into morning select k.k, p_label from kinds k
+   where exists (select 1 from public.notifications n where n.user_id = pg_temp.u(k.n) and n.dedupe_key = 'prayers-apart-day:2027-01-01')
+  on conflict do nothing;
+end $$;
 create function pg_temp.day(p_k text, p_day date) returns text language sql as $$
   select status || case when status in ('perfect', 'met', 'missed') then ' ' || pct || '%' else '' end
     from public.day_results where space_id = pg_temp.s() and user_id = pg_temp.who(p_k) and day = p_day $$;
@@ -153,11 +167,19 @@ select g.space_id, g.owner_id, g.id, 'Action ' || x, g.month, false from public.
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
 select pg_temp.s(), pg_temp.u(n), d::date, 'met', 8, 7, 87, false, false
   from kinds cross join generate_series(date '2026-12-23', date '2026-12-30', interval '1 day') d
- where k not in ('new', 'admin') and not (k = 'blocked' and d = '2026-12-30') and not (k = 'returning' and d >= '2026-12-28');
+ where k not in ('new', 'admin') and not (k = 'blocked' and d = '2026-12-30') and not (k = 'returning' and d >= '2026-12-28')
+   and not (k = 'paused_on' and d >= '2026-12-30');
+-- Lagos and London are buddies in one family, with Toronto: what they see of each other after the 1st closes.
+insert into public.buddy_families (id, space_id, name) values ('fc000000-0000-4000-8000-0000000000f1', pg_temp.s(), 'Sabr');
+insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+select pg_temp.s(), 'fc000000-0000-4000-8000-0000000000f1', pg_temp.who(k), '2026-12-02' from unnest(array['lagos', 'london', 'toronto']) k;
+insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)
+values (pg_temp.s(), 'fc000000-0000-4000-8000-0000000000f1', pg_temp.who('lagos'), pg_temp.who('london'), 'buddy', '2026-12-02');
 insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.who('excused'), '2026-12-29', '2027-01-04');
 select pg_temp.at('2026-12-27 09:00+00');
 select pg_temp.as_member('admin');
 select public.admin_create_pause(pg_temp.s(), pg_temp.who('returning'), '2026-12-28', '2026-12-31', true, '{}', 'A made-up reason for these test days.') is null;
+select public.admin_create_pause(pg_temp.s(), pg_temp.who('paused_on'), '2026-12-30', '2027-01-03', true, '{}', 'A made-up reason for these test days.') is null;
 reset role;
 select private.refresh_streak(pg_temp.s(), pg_temp.u(n)) is null from kinds where k not in ('new', 'admin');
 -- The 30th: blocked ticked nothing; his day closes as missed and asks for a voice note by 9am on the 31st.
@@ -204,6 +226,7 @@ select pg_temp.as_member('lagos');
 select pg_temp.note('lagos', 'Today at 19:00, prayers block', coalesce((public.my_day(pg_temp.s()) -> 'prayers')::text, 'none'));
 reset role;
 
+select pg_temp.sweep('2026-12-31 18:30+00', '7:30am Auckland');                                -- 7:30am on the 1st in Auckland
 select pg_temp.closes('2026-12-31 22:05+00');                                                   -- Lagos's 31st closes
 select pg_temp.note('late_after', '31st at its close', pg_temp.day('late_after', '2026-12-31'));
 select pg_temp.note('slept', '31st at its close', pg_temp.day('slept', '2026-12-31'));
@@ -215,6 +238,8 @@ select pg_temp.at('2026-12-31 23:30+00');
 select pg_temp.note('late', 'refused ticks 31st', pg_temp.tick('late', '2026-12-31', 3, 5, '2026-12-31 20:30+00'));
 select pg_temp.closes('2027-01-01 04:05+00');                                                   -- Toronto's 31st closes
 
+select pg_temp.sweep('2027-01-01 05:00+00', '6am Lagos');                                       -- 6am on the 1st in Lagos
+select pg_temp.sweep('2027-01-01 06:00+00', '6am London');                                      -- 6am in London
 -- 9am Lagos on the 1st: I slept off on the 31st, then the rest of the 31st.
 select pg_temp.at('2027-01-01 07:30+00');
 select pg_temp.as_member('slept');
@@ -234,16 +259,51 @@ select pg_temp.note(k, 'refused ticks 1st', pg_temp.tick(k, '2027-01-01', o, p))
   ('lagos', 3, 4), ('late', 3, 5), ('late_after', 3, 5), ('slept', 3, 5), ('excused', 3, 0), ('blocked', 3, 5), ('returning', 3, 5), ('new', 0, 5)) v (k, o, p);
 select pg_temp.at('2027-01-01 12:00+00');
 select pg_temp.note('london', 'refused ticks 1st', pg_temp.tick('london', '2027-01-01', 2, 5));
+select pg_temp.sweep('2027-01-01 11:30+00', '6:30am Toronto');                                  -- 6:30am in Toronto
 select pg_temp.at('2027-01-01 17:00+00');
 select pg_temp.note('toronto', 'refused ticks 1st', pg_temp.tick('toronto', '2027-01-01', 3, 4));
 select pg_temp.closes('2027-01-01 22:05+00');                                                   -- Lagos's 1st closes
 select pg_temp.closes('2027-01-01 23:05+00');                                                   -- London's 1st closes
+-- After Lagos's 1st closed missed for Isha: only she is told which prayer. Everything anyone else is sent or shown about her
+-- day is searched for the five names and "prayer".
+select pg_temp.as_member('lagos');
+select pg_temp.note('lagos', 'her own page names', (select (p -> 'prayers' ->> 'left') || ' · ' || (p ->> 'reason') from public.missed_day_page(pg_temp.s(), '2027-01-01') p));
+reset role;
+create temp table others_see (who text, what text) on commit drop;
+grant insert, select on others_see to authenticated;
+insert into others_see select 'notice to ' || k.k, n.title || ' ' || coalesce(n.body, '')
+  from public.notifications n join kinds k on k.n = (select n2 from (select n as n2, pg_temp.u(n) as id from kinds) x where x.id = n.user_id)
+ where n.space_id = pg_temp.s() and n.user_id <> pg_temp.who('lagos') and n.created_at >= timestamptz '2027-01-01 22:00+00';
+-- Their own Today names their own prayers, so only what it says of her: her place in the family and the buddy card.
+select pg_temp.as_member('london');   -- her buddy, in her family
+insert into others_see select 'buddy''s Today, of her', coalesce((select m::text from jsonb_array_elements(d -> 'family' -> 'members') m where m ->> 'user_id' = pg_temp.who('lagos')::text), '')
+                                                       || ' ' || coalesce((d -> 'buddy')::text, '') from (select public.my_day(pg_temp.s()) as d) x;
+insert into others_see select 'buddy''s family page, of her', m::text from jsonb_array_elements(public.family_space(pg_temp.s()) -> 'members') m where m ->> 'user_id' = pg_temp.who('lagos')::text;
+reset role;
+select pg_temp.as_member('toronto');  -- her family
+insert into others_see select 'family''s Today, of her', m::text from jsonb_array_elements(public.my_day(pg_temp.s()) -> 'family' -> 'members') m where m ->> 'user_id' = pg_temp.who('lagos')::text;
+insert into others_see select 'family page, of her', m::text from jsonb_array_elements(public.family_space(pg_temp.s()) -> 'members') m where m ->> 'user_id' = pg_temp.who('lagos')::text;
+reset role;
+select pg_temp.as_member('admin');
+insert into others_see select 'admin''s missed list', public.missed_days_for_admin(pg_temp.s())::text;
+insert into others_see select 'admin''s page of her day', public.missed_day_page(pg_temp.s(), '2027-01-01', pg_temp.who('lagos'))::text;
+reset role;
+select pg_temp.note('lagos', 'others told or shown a prayer', coalesce((select string_agg(distinct who, ', ') from others_see
+  where what ~* '(fajr|dhuhr|asr|maghrib|isha|jumu|prayer)'), 'nobody'));
+select pg_temp.note('lagos', 'what was searched', (select count(*)::text || ' notices and answers' from others_see));
 -- 01:30 Lagos on the 2nd, after the 1st has closed: late_after's fourth prayer for the 31st arrives, made at 9pm on the 31st.
 select pg_temp.at('2027-01-02 00:30+00');
-select pg_temp.note('late_after', 'refused ticks 31st', pg_temp.tick('late_after', '2026-12-31', 0, 1, '2026-12-31 20:00+00', false, 0, 3));
+select pg_temp.note('late_after', 'refused ticks 31st (the late one)', pg_temp.tick('late_after', '2026-12-31', 0, 1, '2026-12-31 20:00+00', false, 0, 3));
 select pg_temp.closes('2027-01-02 04:05+00');                                                   -- Toronto's 1st closes
 
 -- What we saw.
+-- The morning of the 1st: the notice once each, at their own morning, and the morning plan still.
+insert into seen select k, 'morning notice', (select count(*)::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'prayers-apart-day:2027-01-01')
+                                             || ' at ' || coalesce((select at from morning m where m.k = kinds.k), '-')
+  from kinds where k not in ('admin');
+insert into seen select k, 'morning plan', (select count(*)::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'morning:2027-01-01')
+  from kinds where k in ('lagos', 'london', 'toronto', 'auckland');
+insert into seen select 'paused_on', 'evening notice', (select count(*)::text from public.notifications where user_id = pg_temp.who('paused_on') and dedupe_key = 'prayers-apart-eve:2026-12-31');
 select '# ' || member || ' · ' || what || ': ' || value from seen order by member, what;
 
 -- The checks: every planned day against its own arithmetic, then the moments in between.
@@ -265,7 +325,10 @@ insert into want values
   ('admin', 'date at 18:30', '2027-01-01', 'prayers-apart-date.sql sets 1 January.'),
   ('admin', 'date at 18:35', 'none', 'Its way back clears it before 1 January has closed anywhere.'),
   ('admin', 'date at 18:40', '2027-01-01', 'And it can be set again.'),
-  ('admin', 'evening notices', '13', 'Everyone active is told once (twelve members and the admin): nobody is paused over 1 January.'),
+  ('admin', 'evening notices', '13', 'Everyone active is told once (twelve members and the admin), but the one paused over 1 January.'),
+  ('paused_on', 'evening notice', '0', 'Paused over 1 January: told when he comes back, not now.'),
+  ('lagos', 'her own page names', '["isha"] · prayer', 'Her own missed-day page names the prayer left.'),
+  ('lagos', 'others told or shown a prayer', 'nobody', 'Nothing sent or shown to her buddy, her family or an admin names a prayer or says "prayer".'),
   ('returning', 'evening notice', '1', 'Her pause ends on the 31st, so she is told.'),
   ('lagos', 'Today at 19:00, prayers block', 'null', 'The date is set but hasn''t come: Today counts as before.'),
   ('late_after', '31st at its close', 'missed 75%', 'At its close, 6 of 8 under the old rule.'),
@@ -276,6 +339,16 @@ insert into want select k, 'refused ticks ' || w, '-', 'Ticks before the lock, o
   from (values ('lagos', '31st'), ('lagos', '1st'), ('london', '31st'), ('london', '1st'), ('toronto', '1st'), ('auckland', '31st'), ('auckland', '1st'),
                ('late', '31st'), ('late', '1st'), ('late_after', '31st'), ('late_after', '1st'), ('slept', '31st'), ('slept', '31st (reopened)'), ('slept', '1st'),
                ('old_app', '31st'), ('old_app', '1st'), ('excused', '31st'), ('excused', '1st'), ('returning', '1st'), ('new', '1st'), ('toronto', '31st')) v (k, w);
+insert into want values ('late_after', 'refused ticks 31st (the late one)', '-', 'A tick made before the lock reaches us within the 14 days: it counts.');
+-- Each at their own morning (5:30 to 9am where they are), once; nobody paused over the 1st.
+insert into want select k, 'morning notice', '1 at ' || t, 'The morning of the start date, once, at their own morning'
+  from (values ('lagos', '6am Lagos'), ('london', '6am London'), ('toronto', '6:30am Toronto'), ('auckland', '7:30am Auckland'), ('late', '6am Lagos'),
+               ('late_after', '6am Lagos'), ('slept', '6am Lagos'), ('old_app', '6am Lagos'), ('excused', '6am Lagos'), ('blocked', '6am Lagos'),
+               ('returning', '6am Lagos'), ('new', '6am Lagos')) v (k, t);
+insert into want values ('paused_on', 'morning notice', '0 at -', 'Paused over the 1st: no notice.');
+insert into want select k, 'morning plan', '1', 'The ordinary morning plan still goes that morning.' from unnest(array['lagos', 'london', 'toronto', 'auckland']) k;
+insert into want select 'paused_on', d, 'paused', 'Paused over both days' from unnest(array['31st Dec', '1st Jan']) d
+ where false;   -- (the plan already has these two)
 update want set value = 'ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked',
        rule = 'The 31st''s voice note is overdue from 9am on the 1st, so ticking is blocked (it was never sent).'
  where member = 'late_after' and what = 'refused ticks 1st';
