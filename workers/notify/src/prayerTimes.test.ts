@@ -52,7 +52,7 @@ describe('salah alert times (SALAH-ALERTS)', () => {
     const device = { endpoint: 'https://push.example.test/1', p256dh: 'k', auth: 'a' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.endsWith('/rpc/claim_notification_batch')
       ? JSON.stringify([
-        { id: 's1', user_id: 'u1', title: 'Dhuhr · 12:58pm', body: 'Tap to tick it on Today.', url: '/today', urgent: false, devices: [device], kind: 'salah' },
+        { id: 's1', user_id: 'u1', title: 'Dhuhr · 12:58pm', body: 'It’s time to pray. Tick it when you’ve prayed.', url: '/today', urgent: false, devices: [device], kind: 'salah' },
         { id: 'n1', user_id: 'u1', title: 'Your day is ready', body: 'x', url: '/today', urgent: false, devices: [device], kind: 'morning' },
       ])
       : '')));

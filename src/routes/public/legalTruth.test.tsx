@@ -38,7 +38,7 @@ describe('PRIVACY-TRUTH: Privacy', () => {
     expect(privacy).not.toMatch(/only the city and calculation method are sent/);
     // What the app sends Aladhan: latitude and longitude to 2 decimals.
     // SALAH-ALERTS: the server asks for the place's times too, and only the place.
-    expect(privacy).toContain('For salah alerts, our server asks Aladhan for the same place’s times, without saying who they are for.');
+    expect(privacy).toContain('For Salah alerts, our server asks Aladhan for the same place’s times, without saying who they are for.');
     expect(readFileSync('src/lib/prayerUrl.ts', 'utf8')).toMatch(/latitude=\$\{place\.lat\.toFixed\(2\)\}&longitude=\$\{place\.lng\.toFixed\(2\)\}/);
   });
 

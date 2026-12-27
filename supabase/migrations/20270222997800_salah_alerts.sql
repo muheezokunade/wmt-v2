@@ -207,7 +207,7 @@ begin
     insert into public.notifications (space_id, user_id, kind, title, body, url, dedupe_key, urgent, send_after, push_status, topic)
     values (p_space, p_user, 'salah',
             v_prayer.label || ' · ' || to_char(((v_day + v_prayer.at) at time zone v_times.tz) at time zone v_tz, 'FMHH12:MIam'),  -- the prayer's own minute
-            'Tap to tick it on Today.', '/today', 'salah:' || v_day || ':' || v_prayer.key, false, v_at, 'queued', 'salah')
+            'It’s time to pray. Tick it when you’ve prayed.', '/today', 'salah:' || v_day || ':' || v_prayer.key, false, v_at, 'queued', 'salah')
     on conflict (space_id, user_id, dedupe_key) do nothing;
     v_count := v_count + 1;
   end loop;

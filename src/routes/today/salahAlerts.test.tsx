@@ -25,7 +25,7 @@ describe('salah alerts on Today', () => {
 
   it('with no place, it asks, and says the phone will ask about notifications next', () => {
     const calls = card({ place: null, push: 'off' });
-    expect(screen.getByRole('heading').textContent).toBe('Get an alert at each salah?');
+    expect(screen.getByRole('heading').textContent).toBe('Get an alert at each Salah?');
     expect(screen.getByText(/Then your phone asks if WMT may send notifications/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Type a city' }).getAttribute('href')).toBe('/you/settings');
     fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));

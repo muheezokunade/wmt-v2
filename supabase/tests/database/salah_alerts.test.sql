@@ -84,7 +84,7 @@ select results_eq(
             ('Maghrib · 6:50pm', '2027-03-11 18:50+01'::timestamptz, '/today', false, 'salah', 'salah:2027-03-11:maghrib'),
             ('Isha · 8:00pm', '2027-03-11 20:00+01'::timestamptz, '/today', false, 'salah', 'salah:2027-03-11:isha') $$,
   'SA-12: each at its prayer''s minute, with the time as Today writes it; Fajr is not moved out of quiet hours');
-select is((select distinct body from public.notifications where user_id = pg_temp.u(1)), 'Tap to tick it on Today.',
+select is((select distinct body from public.notifications where user_id = pg_temp.u(1)), 'It’s time to pray. Tick it when you’ve prayed.',
   'SA-13: the words Muheez saw, with no reward words or streak');
 select is(pg_temp.queue(1), 0, 'SA-14: the next sweep the same day queues nothing more');
 delete from private.salah_queued where user_id = pg_temp.u(1);
@@ -180,10 +180,10 @@ delete from public.notifications;
 delete from private.salah_queue_days;
 select set_config('wmt.test_now', '2027-03-12 17:50+00', true);
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after, topic)
-select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'salah', 'Maghrib · 6:50pm', 'Tap to tick it on Today.', 'salah:2027-03-12:maghrib',
+select '5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(n), 'salah', 'Maghrib · 6:50pm', 'It’s time to pray. Tick it when you’ve prayed.', 'salah:2027-03-12:maghrib',
        '2027-03-12 17:50+00', 'salah' from generate_series(1, 6) n;
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, send_after, topic)
-values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(1), 'salah', 'Isha · 8:00pm', 'Tap to tick it on Today.', 'salah:2027-03-12:isha', '2027-03-12 17:50+00', 'salah'),
+values ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(1), 'salah', 'Isha · 8:00pm', 'It’s time to pray. Tick it when you’ve prayed.', 'salah:2027-03-12:isha', '2027-03-12 17:50+00', 'salah'),
        ('5a1a0000-0000-4000-8000-0000000000a1', pg_temp.u(2), 'system', 'Other', 'Fixture', 'sa-other-2', '2027-03-12 17:49+00', null);
 select is(public.salah_fanout(60, 2000), 3, 'SA-42: one queued run for every three devices with a salah alert due (7 devices: 3)');
 select is(public.salah_fanout(2, 2000), 2, 'SA-43: never more than asked for');

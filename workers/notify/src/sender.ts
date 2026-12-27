@@ -16,7 +16,7 @@ export interface Env {
   SEND_ENABLED?: string;
 }
 
-/** kind: 'salah' for a salah alert (SALAH-ALERTS), which lives 20 minutes and offers "Turn off salah alerts". */
+/** kind: 'salah' for a salah alert (SALAH-ALERTS), which lives 20 minutes and offers "Turn off Salah alerts". */
 export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[]; kind?: string };
 
 /** SALAH-ALERTS: a salah alert that can't reach the phone within 20 minutes is never shown late (Reviewer, #830 25 Dec 19:26). */

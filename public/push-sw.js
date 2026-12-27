@@ -32,8 +32,8 @@ self.addEventListener('push', (event) => {
         icon: '/icons/icon-192.png',
         badge: '/icons/badge-96.png',
         data: { url: data.url || '/today', kind: data.kind },
-        // SALAH-ALERTS: "Turn off salah alerts" on the alert itself, where the browser shows actions.
-        ...(data.kind === 'salah' ? { actions: [{ action: 'salah-off', title: 'Turn off salah alerts' }] } : {}),
+        // SALAH-ALERTS: "Turn off Salah alerts" on the alert itself, where the browser shows actions.
+        ...(data.kind === 'salah' ? { actions: [{ action: 'salah-off', title: 'Turn off Salah alerts' }] } : {}),
       }),
       // G-20 (audit, 6 Dec): an open app updates the bell's count now, not at its next minute check.
       self.clients.matchAll({ type: 'window', includeUncontrolled: true })

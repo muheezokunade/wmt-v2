@@ -9,7 +9,7 @@ import type { PushNow } from '../../lib/salahAlertsCard';
  * everyone who gets notifications. Muheez has seen the pictures (Reviewer, 26 Dec 15:06); it shows once the salah_alerts flag
  * is on. Nobody is told alerts are on unless they can really come:
  *  - a place and notifications on: simply on. One line, on the first day only, and how to turn them off;
- *  - no place: "Get an alert at each salah?", and Use my location leads on to the phone's own question about notifications;
+ *  - no place: "Get an alert at each Salah?", and Use my location leads on to the phone's own question about notifications;
  *  - a place but notifications off on this phone: the same question, with "Turn on notifications";
  *  - notifications refused before: where to allow them, as the phone can't ask again.
  */
@@ -36,7 +36,7 @@ export function SalahAlertsCard({ place, push, busy = false, note, onLocation, o
   const blocked = push === 'blocked';
   return (
     <section className={s.card} aria-labelledby="salah-ask-h">
-      <h2 id="salah-ask-h" className={s.title}>Get an alert at each salah?</h2>
+      <h2 id="salah-ask-h" className={s.title}>Get an alert at each Salah?</h2>
       <p className={s.text}>
         {place
           ? `One at each prayer time, for ${place}, with your phone's own sound.`

@@ -99,7 +99,7 @@ export function Component() {
   const methodNow = useRef(3);
   const prayerLocation = usePrayerLocation(userId);
   // SALAH-ALERTS: one switch for all five (their own notification_settings row, topic 'salah'), once the flag is on.
-  // "Turn off salah alerts" on an alert opens /you/settings?salah=off: off at once, and said here.
+  // "Turn off Salah alerts" on an alert opens /you/settings?salah=off: off at once, and said here.
   const salahPreview = window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah');
   const salahFlag = useSalahAlertsFlag(salahPreview ? null : space.id);
   const salahShown = salahPreview || salahFlag.data === true;
@@ -108,7 +108,7 @@ export function Component() {
   // Opened from the alert, the switch and what happened are brought into view: they sit far down the page.
   const showSalahSwitch = () => window.setTimeout(() => document.getElementById('salah-alerts')?.scrollIntoView({ block: 'center' }), 300);
   useEffect(() => {
-    // The preview draws the moment after the alert's "Turn off salah alerts" (?salah=off), saving nothing.
+    // The preview draws the moment after the alert's "Turn off Salah alerts" (?salah=off), saving nothing.
     if (salahOffAsked.current && salahPreview) {
       setSalahPreviewOff(true);
       setNote('salah-alerts', { text: 'Salah alerts are off. You can turn them on again here.' });
@@ -122,7 +122,7 @@ export function Component() {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     setTopic.mutate({ topic: SALAH_TOPIC, on: false }, {
       onSuccess: () => { setNote('salah-alerts', { text: 'Salah alerts are off. You can turn them on again here.' }); showSalahSwitch(); },
-      onError: () => setNote('salah-alerts', { text: "We couldn't turn salah alerts off. Please try again.", bad: true }),
+      onError: () => setNote('salah-alerts', { text: "We couldn't turn Salah alerts off. Please try again.", bad: true }),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
