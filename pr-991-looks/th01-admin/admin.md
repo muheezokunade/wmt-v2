@@ -54,16 +54,16 @@
 | Extensions | 390 | plain | ✅ |
 | Extensions, as an admin | 390 | plain | ✅ |
 | Problems | 390 | plain | ✅ |
-| Extensions, as an admin | 390 | dawn | ✅ |
 | Extensions | 390 | dawn | ✅ |
+| Extensions, as an admin | 390 | dawn | ✅ |
 | Problems | 390 | dawn | ✅ |
-| Extensions, as an admin | 390 | dusk | ✅ |
 | Extensions | 390 | dusk | ✅ |
+| Extensions, as an admin | 390 | dusk | ✅ |
 | Problems | 390 | dusk | ✅ |
 | Problems, handled | 390 | plain (off) | ✅ |
 | Payments, with the nightly check | 390 | plain (off) | ✅ |
-| Payments, a member open with refund and mark paid | 390 | plain (off) | ✅ |
 | Problems, handled | 390 | plain | ✅ |
+| Payments, a member open with refund and mark paid | 390 | plain (off) | ✅ |
 | Payments, with the nightly check | 390 | plain | ✅ |
 | Problems, handled | 390 | dawn | ✅ |
 | Payments, a member open with refund and mark paid | 390 | plain | ✅ |
@@ -80,17 +80,17 @@
 | Payments, early-exit fee | 390 | dawn | ✅ |
 | Payments, no match | 390 | plain | ✅ |
 | Payments, as an admin | 390 | dawn | ✅ |
-| Payments, no match | 390 | dawn | ✅ |
 | Payments, early-exit fee | 390 | dusk | ✅ |
+| Payments, no match | 390 | dawn | ✅ |
 | Payments, as an admin | 390 | dusk | ✅ |
 | Payments, no match | 390 | dusk | ✅ |
 | Payments, CSV downloaded | 390 | plain (off) | ✅ |
 | Payments, All payments | 390 | plain (off) | ✅ |
-| Payments, Possible duplicates | 390 | plain (off) | ✅ |
 | Payments, CSV downloaded | 390 | plain | ✅ |
+| Payments, Possible duplicates | 390 | plain (off) | ✅ |
 | Payments, All payments | 390 | plain | ✅ |
-| Payments, Possible duplicates | 390 | plain | ✅ |
 | Payments, CSV downloaded | 390 | dawn | ✅ |
+| Payments, Possible duplicates | 390 | plain | ✅ |
 | Payments, All payments | 390 | dawn | ✅ |
 | Payments, Possible duplicates | 390 | dawn | ✅ |
 | Payments, CSV downloaded | 390 | dusk | ✅ |
@@ -98,8 +98,8 @@
 | Payments, Possible duplicates | 390 | dusk | ✅ |
 | Payments, Refunds | 390 | plain (off) | ✅ |
 | Payments, Disputes | 390 | plain (off) | ✅ |
-| Payments, Pending or failed | 390 | plain (off) | ✅ |
 | Payments, Refunds | 390 | plain | ✅ |
+| Payments, Pending or failed | 390 | plain (off) | ✅ |
 | Payments, Disputes | 390 | plain | ✅ |
 | Payments, Pending or failed | 390 | plain | ✅ |
 | Payments, Refunds | 390 | dawn | ✅ |
@@ -111,33 +111,33 @@
 | Second step, code asked | 390 | plain (off) | ✅ |
 | Members | 820 | plain (off) | ✅ |
 | Second step, code asked | 390 | plain | ✅ |
-| Members, one open | 820 | plain (off) | ✅ |
 | Members | 820 | plain | ✅ |
 | Second step, code asked | 390 | dawn | ✅ |
+| Members, one open | 820 | plain (off) | ✅ |
 | Members | 820 | dawn | ✅ |
 | Second step, code asked | 390 | dusk | ✅ |
 | Members, one open | 820 | plain | ✅ |
 | Members | 820 | dusk | ✅ |
 | Members, one open | 820 | dawn | ✅ |
 | Members, long name open | 820 | plain (off) | ✅ |
-| Members, one open | 820 | dusk | ✅ |
 | Members, no match | 820 | plain (off) | ✅ |
-| Members, long name open | 820 | plain | ✅ |
+| Members, one open | 820 | dusk | ✅ |
 | Members, no match | 820 | plain | ✅ |
-| Families | 820 | plain (off) | ✅ |
+| Members, long name open | 820 | plain | ✅ |
 | Members, no match | 820 | dawn | ✅ |
+| Families | 820 | plain (off) | ✅ |
 | Members, long name open | 820 | dawn | ✅ |
-| Families | 820 | plain | ✅ |
 | Members, no match | 820 | dusk | ✅ |
+| Families | 820 | plain | ✅ |
 | Members, long name open | 820 | dusk | ✅ |
 | Families | 820 | dawn | ✅ |
-| Families | 820 | dusk | ✅ |
 | Missed days, to confirm | 820 | plain (off) | ✅ |
+| Families | 820 | dusk | ✅ |
 | Missed days, note playing | 820 | plain (off) | ✅ |
 | Missed days, to confirm | 820 | plain | ✅ |
 | Missed days, note playing | 820 | plain | ✅ |
-| Missed days, overdue | 820 | plain (off) | ✅ |
 | Missed days, to confirm | 820 | dawn | ✅ |
+| Missed days, overdue | 820 | plain (off) | ✅ |
 | Missed days, note playing | 820 | dawn | ✅ |
 | Missed days, overdue | 820 | plain | ✅ |
 | Missed days, to confirm | 820 | dusk | ✅ |
@@ -149,11 +149,11 @@
 | Missed days, all | 820 | plain | ✅ |
 | Missed days, donations | 820 | plain | ✅ |
 | Free days | 820 | plain (off) | ✅ |
-| Missed days, all | 820 | dawn | ✅ |
 | Missed days, donations | 820 | dawn | ✅ |
+| Missed days, all | 820 | dawn | ✅ |
 | Free days | 820 | plain | ✅ |
-| Missed days, all | 820 | dusk | ✅ |
 | Missed days, donations | 820 | dusk | ✅ |
+| Missed days, all | 820 | dusk | ✅ |
 | Free days | 820 | dawn | ✅ |
 | Free days | 820 | dusk | ✅ |
 | Free days, remove asked | 820 | plain (off) | ✅ |
@@ -172,11 +172,11 @@
 | Problems, handled | 820 | plain (off) | ✅ |
 | Problems | 820 | plain | ✅ |
 | Payments, with the nightly check | 820 | plain (off) | ✅ |
-| Problems | 820 | dawn | ✅ |
 | Problems, handled | 820 | plain | ✅ |
+| Problems | 820 | dawn | ✅ |
 | Payments, with the nightly check | 820 | plain | ✅ |
-| Problems | 820 | dusk | ✅ |
 | Problems, handled | 820 | dawn | ✅ |
+| Problems | 820 | dusk | ✅ |
 | Payments, with the nightly check | 820 | dawn | ✅ |
 | Problems, handled | 820 | dusk | ✅ |
 | Payments, with the nightly check | 820 | dusk | ✅ |
@@ -199,8 +199,8 @@
 | Payments, CSV downloaded | 820 | plain | ✅ |
 | Payments, no match | 820 | dawn | ✅ |
 | Payments, All payments | 820 | plain | ✅ |
-| Payments, CSV downloaded | 820 | dawn | ✅ |
 | Payments, no match | 820 | dusk | ✅ |
+| Payments, CSV downloaded | 820 | dawn | ✅ |
 | Payments, All payments | 820 | dawn | ✅ |
 | Payments, CSV downloaded | 820 | dusk | ✅ |
 | Payments, All payments | 820 | dusk | ✅ |
@@ -217,8 +217,8 @@
 | Payments, Refunds | 820 | dusk | ✅ |
 | Payments, Disputes | 820 | dusk | ✅ |
 | Payments, Pending or failed | 820 | plain (off) | ✅ |
-| Payments, Pending or failed | 820 | plain | ✅ |
 | Second step, code asked | 820 | plain (off) | ✅ |
+| Payments, Pending or failed | 820 | plain | ✅ |
 | Members | 1440 | plain (off) | ✅ |
 | Second step, code asked | 820 | plain | ✅ |
 | Payments, Pending or failed | 820 | dawn | ✅ |
@@ -238,8 +238,8 @@
 | Members, long name open | 1440 | dawn | ✅ |
 | Members, no match | 1440 | dawn | ✅ |
 | Members, one open | 1440 | dusk | ✅ |
-| Members, no match | 1440 | dusk | ✅ |
 | Members, long name open | 1440 | dusk | ✅ |
+| Members, no match | 1440 | dusk | ✅ |
 | Families | 1440 | plain (off) | ✅ |
 | Missed days, to confirm | 1440 | plain (off) | ✅ |
 | Missed days, note playing | 1440 | plain (off) | ✅ |
@@ -273,66 +273,66 @@
 | Extensions | 1440 | plain | ✅ |
 | Free days, remove asked | 1440 | dawn | ✅ |
 | Free days | 1440 | dusk | ✅ |
-| Extensions | 1440 | dawn | ✅ |
 | Free days, remove asked | 1440 | dusk | ✅ |
-| Extensions | 1440 | dusk | ✅ |
+| Extensions | 1440 | dawn | ✅ |
 | Extensions, as an admin | 1440 | plain (off) | ✅ |
+| Extensions | 1440 | dusk | ✅ |
 | Problems | 1440 | plain (off) | ✅ |
 | Extensions, as an admin | 1440 | plain | ✅ |
-| Problems, handled | 1440 | plain (off) | ✅ |
 | Problems | 1440 | plain | ✅ |
+| Problems, handled | 1440 | plain (off) | ✅ |
 | Extensions, as an admin | 1440 | dawn | ✅ |
-| Problems, handled | 1440 | plain | ✅ |
-| Extensions, as an admin | 1440 | dusk | ✅ |
 | Problems | 1440 | dawn | ✅ |
-| Problems, handled | 1440 | dawn | ✅ |
+| Extensions, as an admin | 1440 | dusk | ✅ |
+| Problems, handled | 1440 | plain | ✅ |
 | Problems | 1440 | dusk | ✅ |
+| Problems, handled | 1440 | dawn | ✅ |
 | Problems, handled | 1440 | dusk | ✅ |
 | Payments, with the nightly check | 1440 | plain (off) | ✅ |
-| Payments, with the nightly check | 1440 | plain | ✅ |
 | Payments, a member open with refund and mark paid | 1440 | plain (off) | ✅ |
-| Payments, early-exit fee | 1440 | plain (off) | ✅ |
-| Payments, with the nightly check | 1440 | dawn | ✅ |
+| Payments, with the nightly check | 1440 | plain | ✅ |
 | Payments, a member open with refund and mark paid | 1440 | plain | ✅ |
-| Payments, early-exit fee | 1440 | plain | ✅ |
-| Payments, with the nightly check | 1440 | dusk | ✅ |
+| Payments, with the nightly check | 1440 | dawn | ✅ |
+| Payments, early-exit fee | 1440 | plain (off) | ✅ |
 | Payments, a member open with refund and mark paid | 1440 | dawn | ✅ |
-| Payments, early-exit fee | 1440 | dawn | ✅ |
+| Payments, with the nightly check | 1440 | dusk | ✅ |
+| Payments, early-exit fee | 1440 | plain | ✅ |
 | Payments, a member open with refund and mark paid | 1440 | dusk | ✅ |
+| Payments, early-exit fee | 1440 | dawn | ✅ |
 | Payments, as an admin | 1440 | plain (off) | ✅ |
 | Payments, early-exit fee | 1440 | dusk | ✅ |
-| Payments, as an admin | 1440 | plain | ✅ |
 | Payments, no match | 1440 | plain (off) | ✅ |
-| Payments, CSV downloaded | 1440 | plain (off) | ✅ |
-| Payments, as an admin | 1440 | dawn | ✅ |
+| Payments, as an admin | 1440 | plain | ✅ |
 | Payments, no match | 1440 | plain | ✅ |
-| Payments, CSV downloaded | 1440 | plain | ✅ |
-| Payments, as an admin | 1440 | dusk | ✅ |
+| Payments, as an admin | 1440 | dawn | ✅ |
+| Payments, CSV downloaded | 1440 | plain (off) | ✅ |
 | Payments, no match | 1440 | dawn | ✅ |
-| Payments, CSV downloaded | 1440 | dawn | ✅ |
+| Payments, as an admin | 1440 | dusk | ✅ |
+| Payments, CSV downloaded | 1440 | plain | ✅ |
 | Payments, no match | 1440 | dusk | ✅ |
-| Payments, CSV downloaded | 1440 | dusk | ✅ |
+| Payments, CSV downloaded | 1440 | dawn | ✅ |
 | Payments, All payments | 1440 | plain (off) | ✅ |
-| Payments, All payments | 1440 | plain | ✅ |
+| Payments, CSV downloaded | 1440 | dusk | ✅ |
 | Payments, Possible duplicates | 1440 | plain (off) | ✅ |
-| Payments, Refunds | 1440 | plain (off) | ✅ |
-| Payments, All payments | 1440 | dawn | ✅ |
+| Payments, All payments | 1440 | plain | ✅ |
 | Payments, Possible duplicates | 1440 | plain | ✅ |
-| Payments, Refunds | 1440 | plain | ✅ |
-| Payments, All payments | 1440 | dusk | ✅ |
+| Payments, All payments | 1440 | dawn | ✅ |
+| Payments, Refunds | 1440 | plain (off) | ✅ |
 | Payments, Possible duplicates | 1440 | dawn | ✅ |
-| Payments, Refunds | 1440 | dawn | ✅ |
+| Payments, All payments | 1440 | dusk | ✅ |
+| Payments, Refunds | 1440 | plain | ✅ |
 | Payments, Possible duplicates | 1440 | dusk | ✅ |
-| Payments, Refunds | 1440 | dusk | ✅ |
+| Payments, Refunds | 1440 | dawn | ✅ |
 | Payments, Disputes | 1440 | plain (off) | ✅ |
-| Payments, Disputes | 1440 | plain | ✅ |
-| Second step, code asked | 1440 | plain (off) | ✅ |
+| Payments, Refunds | 1440 | dusk | ✅ |
 | Payments, Pending or failed | 1440 | plain (off) | ✅ |
-| Payments, Disputes | 1440 | dawn | ✅ |
-| Second step, code asked | 1440 | plain | ✅ |
+| Payments, Disputes | 1440 | plain | ✅ |
 | Payments, Pending or failed | 1440 | plain | ✅ |
-| Payments, Disputes | 1440 | dusk | ✅ |
-| Second step, code asked | 1440 | dawn | ✅ |
+| Payments, Disputes | 1440 | dawn | ✅ |
+| Second step, code asked | 1440 | plain (off) | ✅ |
 | Payments, Pending or failed | 1440 | dawn | ✅ |
-| Second step, code asked | 1440 | dusk | ✅ |
+| Second step, code asked | 1440 | plain | ✅ |
+| Payments, Disputes | 1440 | dusk | ✅ |
 | Payments, Pending or failed | 1440 | dusk | ✅ |
+| Second step, code asked | 1440 | dawn | ✅ |
+| Second step, code asked | 1440 | dusk | ✅ |
