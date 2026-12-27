@@ -4,6 +4,7 @@
 --   20270222060000_undo_missed_day.sql
 --   20270222555007_reads_through_functions_undo_counts.sql
 --   20270222660000_why_missed.sql
+--   20270222918000_sync_later_b.sql
 
 CREATE OR REPLACE FUNCTION public.missed_days_for_admin(p_space uuid)
  RETURNS jsonb
@@ -26,6 +27,21 @@ begin
               select coalesce(jsonb_agg(jsonb_build_object('day', u.day, 'reason', w.reason, 'followed', u.followed, 'undone_at', u.undone_at,
                  'by', a.first_name, 'member', jsonb_build_object('id', u.user_id, 'first_name', p.first_name)) order by u.undone_at desc, u.followed, u.day), '[]'::jsonb)
                from public.missed_day_undos u join public.profiles p on p.id = u.user_id left join why w on w.batch = u.batch::text left join public.profiles a on a.id = w.actor_id
-              where u.space_id = p_space and u.undone_at > private.rules_now() - interval '31 days'));
+              where u.space_id = p_space and u.undone_at > private.rules_now() - interval '31 days'),
+    -- SYNC-LATER part B: ticks that reached us after their day's lock, by member and day, for 90 days.
+    'late', (select coalesce(jsonb_agg(jsonb_build_object('day', l.day, 'ticks', l.n, 'made_from', l.made_from, 'made_to', l.made_to,
+                 'arrived', l.arrived,
+                 -- Only what the page shows (Reviewer, c614): the day counts, it's still missed, or nothing.
+                 'status', case when r.status in ('met', 'perfect') then 'counts' when r.status = 'missed' then 'missed' end, 'member', jsonb_build_object('id', l.owner_id, 'first_name', p.first_name))
+                 order by l.arrived desc, p.first_name), '[]'::jsonb)
+               from (select t.owner_id, t.day, count(*)::int as n, min(t.ticked_at) as made_from, max(t.ticked_at) as made_to, max(t.synced_at) as arrived
+                       from public.task_days t
+                      where t.space_id = p_space and t.synced_at > private.rules_now() - interval '90 days'
+                        -- A tick (not an untick), made before its day closed, that reached us after (c614).
+                        and t.done and t.ticked_at < private.lock_at(t.space_id, t.owner_id, t.day)
+                        and t.synced_at > private.lock_at(t.space_id, t.owner_id, t.day)
+                      group by t.owner_id, t.day) l
+               join public.profiles p on p.id = l.owner_id
+               left join public.day_results r on r.space_id = p_space and r.user_id = l.owner_id and r.day = l.day));
 end;
 $function$;

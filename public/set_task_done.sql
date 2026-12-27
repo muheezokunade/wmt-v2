@@ -1,4 +1,4 @@
--- public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone)
+-- public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone, p_phone_now timestamp with time zone)
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20261209090000_day_engine.sql
@@ -7,8 +7,9 @@
 --   20270221220000_a01_day_close_sync.sql
 --   20270221454000_aud01_backdated_ticks.sql
 --   20270222895000_sync_later.sql
+--   20270222918000_sync_later_b.sql
 
-CREATE OR REPLACE FUNCTION public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.set_task_done(p_task uuid, p_day date, p_done boolean, p_mutation uuid, p_ticked_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_phone_now timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -17,7 +18,11 @@ AS $function$
 declare
   v_user uuid := private.current_user_id();
   v_task public.tasks;
-  v_at timestamptz := least(coalesce(p_ticked_at, private.rules_now()), private.rules_now());
+  -- SYNC-LATER part B: the phone says what its clock reads now, so its tick time is moved by the same difference. A wrong
+  -- clock then neither loses an honest tick nor lets in a late one.
+  v_at timestamptz := least(coalesce(p_ticked_at + case when abs(extract(epoch from private.rules_now() - p_phone_now)) > 300
+                                                          then private.rules_now() - p_phone_now else interval '0' end,
+                                       private.rules_now()), private.rules_now());
   v_lock_at timestamptz;
   v_total integer;
   v_done integer;
@@ -62,10 +67,11 @@ begin
   end if;
 
   if not exists (select 1 from public.task_days where mutation_id = p_mutation) then
-    insert into public.task_days as d (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
-    values (v_task.space_id, p_task, v_user, p_day, p_done, v_at, p_mutation)
+    -- SYNC-LATER part B: synced_at is when it reached us, by the rules' own clock (what admins' "arrived at" reads).
+    insert into public.task_days as d (space_id, task_id, owner_id, day, done, ticked_at, mutation_id, synced_at)
+    values (v_task.space_id, p_task, v_user, p_day, p_done, v_at, p_mutation, private.rules_now())
     on conflict (task_id, day) do update
-      set done = excluded.done, ticked_at = excluded.ticked_at, synced_at = now(), mutation_id = excluded.mutation_id
+      set done = excluded.done, ticked_at = excluded.ticked_at, synced_at = excluded.synced_at, mutation_id = excluded.mutation_id
       where d.ticked_at <= excluded.ticked_at;
     -- Re-evaluate a legitimate offline tick even if the scheduled closer has
     -- not yet produced a visible result. Ignore stale writes and duplicate mutations.
@@ -99,7 +105,9 @@ begin
   select count(*), count(*) filter (where d.done) into v_total, v_done
     from private.tasks_on(v_task.space_id, v_user, p_day) t
     left join public.task_days d on d.task_id = t.id and d.day = p_day;
+  -- SYNC-LATER part B: and the day as it now stands, once it has closed, for the phone to say "The day counts now".
   return jsonb_build_object('day', p_day, 'done', v_done, 'total', v_total,
-                            'pct', case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end);
+                            'pct', case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end,
+                            'status', (select status from public.day_results where space_id = v_task.space_id and user_id = v_user and day = p_day));
 end;
 $function$;
