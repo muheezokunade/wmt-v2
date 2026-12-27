@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // TODAY-ROOM (#965, Reviewer 27 Dec): the sign-in client is trimmed at build time (scripts/build/todayRoom.ts), so the
 // BUILT app has to do the three things that use it, against the real local Supabase: sign in with an emailed code, set
-// up an authenticator app, and sign out (with the server forgetting the session). Local stack only: a made-up owner at
+// up an authenticator app, and sign out (with the server forgetting the session). Local stack only: a made-up admin (a Space has one owner) at
 // @example.test, the code read from the local mail catcher (Mailpit), never staging or production.
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: anon, SUPABASE_SERVICE_KEY: service, DB_URL: db } = process.env;
 const MAIL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
@@ -27,20 +27,20 @@ function totp(secret: string, at = Date.now()): string {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
-async function makeOwner(email: string): Promise<void> {
+async function makeAdmin(email: string): Promise<void> {
   const res = await fetch(`${url}/auth/v1/admin/users`, {
     method: 'POST',
     headers: { apikey: service!, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, email_confirm: true }),
   });
-  if (!res.ok) throw new Error(`Making the test owner failed: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Making the test admin failed: HTTP ${res.status}`);
   const { id } = (await res.json()) as { id: string };
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Unexpected user id');
   execFileSync('psql', [db!, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', `
     update public.profiles set first_name = 'Amina', gender = 'sister', adult_confirmed_at = now(), time_zone = 'Africa/Lagos',
            family_visibility_at = now() where id = '${id}';
-    insert into public.memberships (space_id, user_id, role, status) select s.id, '${id}', 'owner', 'active' from public.spaces s where s.slug = 'wmt'
-      on conflict (user_id, space_id) do update set role = 'owner', status = 'active';
+    insert into public.memberships (space_id, user_id, role, status) select s.id, '${id}', 'admin', 'active' from public.spaces s where s.slug = 'wmt'
+      on conflict (user_id, space_id) do update set role = 'admin', status = 'active';
     insert into public.onboarding (space_id, user_id, step, completed_at) select s.id, '${id}', 6, now() from public.spaces s where s.slug = 'wmt'
       on conflict (space_id, user_id) do update set step = 6, completed_at = now();`]);
 }
@@ -69,7 +69,7 @@ test.describe('the built app’s sign-in client, on the local stack', () => {
     test.skip(testInfo.project.name !== '390', 'one sign-in is enough: the client is the same at every width');
     test.setTimeout(120_000);
     const email = `qa-e2e-auth-${Date.now().toString(36)}@example.test`;
-    await makeOwner(email);
+    await makeAdmin(email);
 
     // 1. A code by email.
     await page.goto('/signin');
