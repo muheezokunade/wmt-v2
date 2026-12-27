@@ -7,9 +7,10 @@ import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage, worn } from '../../lib/coachText';
-import { BACK_BUILT, CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
+import { RAMADAN_BUILT } from '../../lib/ramadanPlans';
+import { BACK_BUILT, CoachApiContext, CoachError, coachKey, keepWords, keptWords, PAST_BUILT, REPORT_BUILT, useCoach, type CoachFailure, type CoachSession, type CoachState, type CoachTurn, type RamadanDays } from '../../lib/coach';
 import { coachMonth, stepDay, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
-import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_BACK, privateWords, REFER, REFUSED_CONTACT, STUCK, UNREAD_BACK, unreadWords } from '../../lib/coachWords';
+import { COACH_VERSION, DISTRESS_CONTACT, PRIVATE_BACK, privateWords, REFER, REFER_FASTING, REFUSED_CONTACT, STUCK, UNREAD_BACK, unreadWords } from '../../lib/coachWords';
 import { addStarts, goalChange, monthName, monthStart, shortDay, useGoals, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST, NEW_ACTIONS } from '../../lib/coachShape';
@@ -19,6 +20,7 @@ import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { CoachNewActions } from './CoachActions';
 import { BackRest, BackRow, BackStep, ChooseGoal, StartBack } from './CoachBack';
+import { RamadanOver, RamadanRow, ramadanMonth, SavedRamadan, StartRamadan } from './CoachRamadan';
 import { ReportAnswer } from './CoachReport';
 import { PastLines, PastRow } from './CoachPast';
 import { Bubble, CoachIcon, Fact, Quiet, Sky, areaIcon } from './CoachParts';
@@ -37,7 +39,7 @@ export function Component() {
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
-  const [saved, setSaved] = useState<{ month: string; added?: { title: string; count: number; from: Date } } | null>(null);
+  const [saved, setSaved] = useState<{ month: string; added?: { title: string; count: number; from: Date }; ramadan?: RamadanDays } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   // COACH-PAST: the lines that went with this chat's first message, while this screen is open. Never kept: a chat opened again goes on without them.
   const [carried, setCarried] = useState<string[]>([]);
@@ -53,11 +55,14 @@ export function Component() {
   const goal = goals.data?.find((x) => x.id === about) ?? null;
   // COACH-BACK: "It's been a hard week". The open chat is one, or they've just picked it.
   const back = state?.session ? state.session.back === true : state?.back === true && params.has('back');
+  // COACH-RAMADAN: the same, for "Plan for Ramadan". Its days are read again after a save, so a change of the moon shows.
+  const moon = (state?.session ? state.session.ramadan === true : params.has('ramadan')) ? state?.ramadan : undefined;
   const editor = goal ? `/goals/${goal.id}/edit?month=${goal.month}` : `/goals/new?month=${state?.session?.month ?? month}${out === '/goals/plan' ? '&from=plan' : ''}`;
 
   let body: ReactNode;
   if (stopped) body = <Stopped editor={editor} />;
   else if (young) body = <Young {...young} />;
+  else if (saved?.ramadan) body = <SavedRamadan days={state?.ramadan ?? saved.ramadan} onAgain={() => { setSaved(null); navigate('/goals/coach', { replace: true }); }} again={state?.open === true} />;
   else if (saved) body = <Saved month={saved.month} added={saved.added} onAgain={() => { setSaved(null); if (from) navigate('/goals/coach', { replace: true }); }} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
@@ -71,22 +76,23 @@ export function Component() {
       : <Agreement editor={editor} onAgreed={() => { change({ agreed: COACH_VERSION }); if (PAST_BUILT) void coach.refetch(); }} />;
   } else if (state.session && from && from !== about) {
     body = <OtherChat about={goal?.title ?? null} sessionId={state.session.id} onCarryOn={() => navigate('/goals/coach', { replace: true })} onEnded={() => { keepWords(userId, ''); setCarried([]); change({ session: null }); }} />;
-  } else if (about && notLoaded(goals)) body = <LoadError what="your goal" reads={[goals]} />;
+  } else if (state.session?.ramadan && !moon) body = <RamadanOver sessionId={state.session.id} onEnded={() => { change({ session: null }); navigate('/goals/coach', { replace: true }); }} />;
+  else if (about && notLoaded(goals)) body = <LoadError what="your goal" reads={[goals]} />;
   else if (about && !goals.data) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
   else if (about && !goal) body = <GoalGone sessionId={state.session?.id ?? null} onEnded={() => change({ session: null })} />;
   else {
     body = (
-      <Chat goal={goal} hard={back} offerBack={state.back === true} key={state.session?.id ?? (back ? 'back' : 'new')} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
+      <Chat goal={goal} hard={back} offerBack={state.back === true} moon={moon} offerMoon={state.ramadan} key={state.session?.id ?? (moon ? 'ramadan' : back ? 'back' : 'new')} userId={userId} spaceId={space.id} month={moon ? ramadanMonth(moon) : state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
         past={state.past} onPast={(past) => change({ past })} carried={carried} onCarried={setCarried}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => { if (!session) setCarried([]); change({ session }); }}
-        onSaved={(m, added) => { setCarried([]); change({ session: null }); setSaved({ month: m, ...(added ? { added } : {}) }); }} />
+        onSaved={(m, added) => { setCarried([]); change({ session: null }); setSaved({ month: m, ...(added ? { added } : {}), ...(moon ? { ramadan: moon } : {}) }); if (moon) void coach.refetch(); }} />
     );
   }
   return (
     <div className={s.look}>
-      {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved && !young && (!about || goal) && !(from && from !== about)) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
+      {!(state?.open && state.agreed === COACH_VERSION && !stopped && !saved && !young && (!about || goal) && !(from && from !== about) && !(state.session?.ramadan && !moon)) && <SubHeader title="Plan with me" onBack={() => navigate(out)} />}
       {body}
     </div>
   );
@@ -148,7 +154,7 @@ function WhatIsSent() {
       <dt>You’ll be talking to an AI, not a person</dt>
       <dd>It can be wrong, so check what it says. It doesn’t give religious rulings, or medical, legal or money advice.</dd>
       <dt>What is sent</dt>
-      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}{BACK_BUILT && ' If you tap “It’s been a hard week”, that you did.'}</dd>
+      <dd>What you type here, the areas you pick, the titles of any goals you choose to include, and the most actions to suggest, which is lower if you already have many.{PAST_BUILT && ' If you turn on “Use how my past goals went”, a few short lines about that too. You see each one first.'}{BACK_BUILT && ' If you tap “It’s been a hard week”, that you did.'}{RAMADAN_BUILT && ' If you tap “Plan for Ramadan”, that you did.'}</dd>
       <dt>Who gets it</dt>
       <dd>Anthropic, the company whose AI writes the replies. It’s outside Nigeria. It deletes messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years.</dd>
       <dt>What WMT never adds</dt>
@@ -163,6 +169,7 @@ function WhatIsSent() {
 
 const ASK_FIRST = 'What do you want, and what are your days like?';
 const ASK_BACK = 'What would help tomorrow?';
+const ASK_RAMADAN = 'What would you like to do, and when are your days quiet?';
 const ASK_GOAL = 'What would help, and when are you free?';
 const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not_agreed' | 'ended' | 'goal_gone'>, string> = {
   network: 'We couldn’t reach the coach. What you typed is still here.',
@@ -172,9 +179,10 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onYoung, onSession, onSaved }: {
+function Chat({ goal, hard, offerBack, moon, offerMoon, userId, spaceId, month, session, editor, report, past, onPast, carried, onCarried, onStop, onYoung, onSession, onSaved }: {
   /** COACH-CHANGE: the goal they already have that this chat is about. */ goal: Goal | null;
   /** COACH-BACK: this chat is "Back on track", and whether it can be offered. */ hard: boolean; offerBack: boolean;
+  /** COACH-RAMADAN: the days of the plan this chat is for, and whether there's one to offer. */ moon: RamadanDays | undefined; offerMoon: RamadanDays | undefined;
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
   past: boolean | undefined; onPast: (on: boolean) => void; carried: string[]; onCarried: (lines: string[]) => void;
   onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, added?: { title: string; count: number; from: Date }) => void;
@@ -199,7 +207,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
 
   // COACH-PAST: asked only here, before the first message, and only once they've turned it on.
-  const lines = useQuery({ queryKey: ['coach-past', userId, spaceId], enabled: past === true && !session && !goal && !hard, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.past(spaceId) });
+  const lines = useQuery({ queryKey: ['coach-past', userId, spaceId], enabled: past === true && !session && !goal && !hard && !moon, staleTime: 0, gcTime: 0, retry: false, queryFn: () => api.past(spaceId) });
   const [left, setLeft] = useState<string[]>([]);
   const shown = lines.isError ? null : lines.data;
 
@@ -237,7 +245,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     setText(value);
     keepWords(userId, value);
   };
-  const asideWords = (hid: boolean) => (hard ? (hid ? PRIVATE_BACK : UNREAD_BACK) : (hid ? privateWords : unreadWords)(monthName(month)));
+  const asideWords = (hid: boolean) => (hard ? (hid ? PRIVATE_BACK : UNREAD_BACK) : (hid ? privateWords : unreadWords)(moon ? 'Ramadan' : monthName(month)));
   async function send(words: string) {
     const said = words.trim();
     if (!said || sending) return;
@@ -259,9 +267,9 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     again.current = turn;
     setSending(turn);
     setFailed(null);
-    const going = goal || hard ? [] : session ? carried : past ? (shown ?? []).filter((l) => !left.includes(l)) : [];
+    const going = goal || hard || moon ? [] : session ? carried : past ? (shown ?? []).filter((l) => !left.includes(l)) : [];
     try {
-      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, past: going, ...(goal && !session ? { goalId: goal.id } : {}), ...(hard && !session ? { back: true } : {}), text: clean });
+      const answer = await api.ask({ spaceId, sessionId: session?.id ?? null, turnId: turn.id, month, areas, goalIds: included, past: going, ...(goal && !session ? { goalId: goal.id } : {}), ...(hard && !session ? { back: true } : {}), ...(moon && !session ? { ramadan: true } : {}), text: clean });
       if (answer.session_id) onCarried(going);
       again.current = null;
       type('');
@@ -270,7 +278,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
       if (answer.reply.kind === 'minor') return await tooYoung();
       if (answer.reply.kind === 'distress') setHurting(true);
       else if (answer.reply.kind === 'private' || !answer.session_id || answer.turns_left === null) setAside(asideWords(answer.reply.kind !== 'unread'));
-      else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left, ...(goal ? { goal: goal.id } : {}), ...(hard ? { back: true } : {}) });
+      else onSession({ id: answer.session_id, month, turns: [...turns, { id: turn.id, said: answer.said, reply: answer.reply }], turns_left: answer.turns_left, ...(goal ? { goal: goal.id } : {}), ...(hard ? { back: true } : {}), ...(moon ? { ramadan: true } : {}) });
       // Theirs to change and send again.
       if (answer.reply.kind === 'stuck') type(said);
     } catch (error) {
@@ -293,6 +301,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     // COACH-CHANGE: the next one is about the same goal, wherever this one was opened from.
     if (goal) navigate(`/goals/coach?goal=${goal.id}&month=${goal.month}`, { replace: true });
     else if (hard) navigate('/goals/coach?back', { replace: true });
+    else if (moon) navigate('/goals/coach?ramadan', { replace: true });
     onSession(null);
     setHurting(false);
   }
@@ -307,7 +316,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
 
-  const name = hard ? 'Back on track' : 'Plan with me';
+  const name = hard ? 'Back on track' : moon ? 'Ramadan' : 'Plan with me';
   if (hurting || last?.kind === 'distress') return wrap(name, <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
   if (failed === 'today') return wrap(name, <Ended title="That’s all for today" editor={editor}>You’ve used today’s time with the coach. It’s back tomorrow, and this chat will be here. What you typed is kept too.</Ended>);
   if (failed === 'resting') return wrap(name, <Ended title="The coach is resting" editor={editor}>It has reached its limit for this month, for everyone. It opens again on {shortDay(nextFirst())}. What you typed is kept.</Ended>);
@@ -337,12 +346,12 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
     return wrap('Your plan', (
       <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} report={reportOn(turns[planAt]!)} />
+        {...(moon ? { ramadan: moon } : {})} canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} report={reportOn(turns[planAt]!)} />
     ));
   }
 
   const own = goal ? 'Add an action myself' : 'Write my own goal';
-  const ask = hard ? ASK_BACK : goal ? ASK_GOAL : ASK_FIRST;
+  const ask = hard ? ASK_BACK : goal ? ASK_GOAL : moon ? ASK_RAMADAN : ASK_FIRST;
   const over = failed === 'ended' || (session !== null && session.turns_left <= 0);
   const first = turns.length === 0 && !sending;
   // They wrote, and the coach had no answer, or it's been too much for them. The same line as on Ended, in the same place: the foot of the screen.
@@ -350,22 +359,23 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   const quick = last?.kind === 'ask' && !sending ? last.choices : [];
   return (
     <div className={s.page}>
-      {header(name, () => (talking ? setTalking(false) : navigate(hard && first ? '/goals/coach' : '/goals')))}
+      {header(name, () => (talking ? setTalking(false) : navigate((hard || moon) && first ? '/goals/coach' : '/goals')))}
       <div className={`${g.body} ${s.chat}`}>
         {goal && first && <StartGoal goal={goal} />}
         {goal && !first && <p className={s.pastNote}>About “{goal.title}”</p>}
         {hard && first && <StartBack goals={mine} about={included[0] ?? null} onAbout={(id) => setIncluded(id ? [id] : [])} />}
-        {!goal && !hard && first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month}>
+        {moon && first && <StartRamadan days={moon} />}
+        {!goal && !hard && !moon && first && <Start areas={areas} onAreas={setAreas} goals={mine} included={included} onIncluded={setIncluded} month={month} top={offerMoon && <RamadanRow days={offerMoon} />}>
           {offerBack && <BackRow />}
           {past !== undefined && <PastRow spaceId={spaceId} on={past} onChange={onPast} />}
         </Start>}
-        {!goal && !hard && first && past && <PastLines lines={shown} left={left} onLeft={setLeft} />}
+        {!goal && !hard && !moon && first && past && <PastLines lines={shown} left={left} onLeft={setLeft} />}
         <ol className={s.turns} aria-label="Your chat with the coach">
           {turns.map((turn) => (
             <li key={turn.id}>
               <p className={s.said}><span className={s.hidden}>You: </span>{turn.said}</p>
               <Bubble>
-                <p>{replyWords(turn.reply)}</p>
+                <p>{replyWords(turn.reply, Boolean(moon))}</p>
                 {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
               </Bubble>
               {reportOn(turn)}
@@ -392,7 +402,7 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
         )}
         <div ref={end} className={s.end} />
       </div>
-      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
+      <p className={s.hidden} role="status">{sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last, Boolean(moon))}` : ''}</p>
       <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
@@ -426,15 +436,16 @@ function Chat({ goal, hard, offerBack, userId, spaceId, month, session, editor, 
   );
 }
 
-const replyWords = (reply: CoachReply): string => {
+const replyWords = (reply: CoachReply, fasting: boolean): string => {
+  if (reply.kind === 'refer' && reply.about === 'health' && fasting) return REFER_FASTING;
   if (reply.kind === 'refer') return REFER[reply.about === 'refused' ? 'other' : reply.about];
   if (reply.kind === 'stuck') return STUCK;
   return 'say' in reply ? reply.say : '';
 };
 const nextFirst = () => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
 
-function Start({ areas, onAreas, goals, included, onIncluded, month, children }: {
-  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string; children?: ReactNode;
+function Start({ areas, onAreas, goals, included, onIncluded, month, top, children }: {
+  areas: string[]; onAreas: (areas: string[]) => void; goals: Goal[]; included: string[]; onIncluded: (ids: string[]) => void; month: string; /** COACH-RAMADAN: above the goals they have, while there's a Ramadan to plan. */ top?: ReactNode; children?: ReactNode;
 }) {
   const [telling, setTelling] = useState(false);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -444,6 +455,7 @@ function Start({ areas, onAreas, goals, included, onIncluded, month, children }:
       <div className={s.areas} role="group" aria-label="Areas">
         {FOCUS.map((f) => <button key={f.id} type="button" className={s.area} aria-pressed={areas.includes(f.id)} onClick={() => onAreas(flip(areas, f.id))}><CoachIcon name={areaIcon(f.id)} />{f.label}</button>)}
       </div>
+      {top}
       {goals.length > 0 && (
         <button type="button" className={s.row} onClick={() => setTelling(true)}>
           <span className={s.icon}><CoachIcon name="goal" /></span>

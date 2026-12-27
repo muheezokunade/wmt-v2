@@ -20,11 +20,13 @@ export function coachMonth(timeZone: string | null | undefined, now = new Date()
   return left < FEW_DAYS ? nextMonthStart(new Date(y, m - 1, d)) : newGoalMonth(timeZone);
 }
 
+/** COACH-RAMADAN: a plan with its own first and last day. Its target is for the part in its own month; the database counts the rest. */
+export type Within = { starts: string; ends: string };
 /** How many days an action falls on, from the goal's first day to the month's last. */
-export function daysOf(action: Pick<Action, 'schedule' | 'days'>, month: string, now = new Date()): number {
-  const { starts } = goalChange(now, month, undefined);
+export function daysOf(action: Pick<Action, 'schedule' | 'days'>, month: string, now = new Date(), within?: Within): number {
+  const starts = within ? new Date(`${within.starts}T12:00:00`) : goalChange(now, month, undefined).starts;
   if (monthStart(starts) !== month) return 0;
-  const last = monthEnd(month);
+  const last = within && within.ends < monthEnd(month) ? within.ends : monthEnd(month);
   let count = 0;
   for (let day = starts; isoDate(day) <= last; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
     const w = day.getDay();
@@ -34,8 +36,8 @@ export function daysOf(action: Pick<Action, 'schedule' | 'days'>, month: string,
 }
 
 /** The month's target, worked out by the app: every tick these actions can earn (each tick counts as its own amount). */
-export const targetOf = (actions: Action[], month: string, now = new Date()): number =>
-  actions.reduce((sum, a) => sum + daysOf(a, month, now) * (a.amount ?? 1), 0);
+export const targetOf = (actions: Action[], month: string, now = new Date(), within?: Within): number =>
+  actions.reduce((sum, a) => sum + daysOf(a, month, now, within) * (a.amount ?? 1), 0);
 
 /** Where in the day an action falls, in minutes: the plan reads from morning to night. Prayer times are rough, only for the order. */
 const AT: Record<Exclude<Action['anchor'], 'at_time'>, number> = { after_fajr: 330, morning: 480, after_zuhr: 790, after_asr: 970, after_maghrib: 1130, evening: 1170, after_isha: 1210, any_time: 1440 };
@@ -72,17 +74,17 @@ export function stepDay(on: string, timeZone: string | null | undefined, now = n
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The coach's plan as a goal to edit. Nothing in it is a MUST, whatever came. */
-export function planDraft(plan: CoachPlan, month: string, now = new Date()): PlanDraft {
+export function planDraft(plan: CoachPlan, month: string, now = new Date(), within?: Within): PlanDraft {
   const actions: PlanAction[] = inDayOrder(plan.actions.slice(0, MOST_ACTIONS)).map((a) => ({
     title: a.title, reason: a.reason, schedule: a.schedule, days: a.schedule === 'days' ? a.days : null,
     anchor: a.anchor, at_time: a.anchor === 'at_time' ? a.at_time : null, must: false, amount: 1,
   }));
-  return { month, pillar: plan.pillar, title: plan.goal, why: plan.why ?? '', target_value: targetOf(actions, month, now), target_unit: 'actions', actions };
+  return { month, pillar: plan.pillar, title: plan.goal, why: plan.why ?? '', target_value: targetOf(actions, month, now, within), target_unit: 'actions', actions };
 }
 
 /** After a change to the actions the app counts again, unless the member has typed a target of their own. */
-export const recounted = (draft: PlanDraft, now = new Date()): PlanDraft =>
-  draft.ownTarget ? draft : { ...draft, target_value: targetOf(draft.actions, draft.month, now) };
+export const recounted = (draft: PlanDraft, now = new Date(), within?: Within): PlanDraft =>
+  draft.ownTarget ? draft : { ...draft, target_value: targetOf(draft.actions, draft.month, now, within) };
 
 /** COACH-CHANGE: what stops new actions from going on a goal. The database refuses a name the goal already has, so it's said here, by name. */
 export function newActionProblems(actions: PlanAction[], has: string[]): string[] {

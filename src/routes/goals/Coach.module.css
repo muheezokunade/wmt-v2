@@ -181,5 +181,6 @@ textarea.line { min-height: var(--tap); padding-block: 10px; resize: vertical; }
 /* COACH-RAMADAN: the same crescent as the Ramadan page in Qur'an. White words on a dark foot in every look. */
 .night { position: relative; min-height: 188px; display: flex; align-items: flex-end; border-radius: 18px; overflow: hidden; background: #10202c image-set(url('/img/focus/crescent-1x.webp') 1x, url('/img/focus/crescent-2x.webp') 2x) center 30% / cover no-repeat; color: #fff; }
 .night > div { width: 100%; padding: 44px 18px 16px; background: linear-gradient(to bottom, rgba(8, 12, 18, 0), rgba(8, 12, 18, .78) 60%); }
+.night h2:focus { outline: none; }
 .night h2 { margin: 0; font-size: 1.375rem; line-height: 1.75rem; font-weight: 700; text-wrap: balance; }
 .night p { text-wrap: balance; margin: 4px 0 0; font-size: var(--fs-body); line-height: 1.375rem; }

@@ -502,7 +502,8 @@ function actionFields(a: Action) {
 /** OWN-IDS: a new goal's own id, given before it's first sent, so the same one sent again is never a second goal. */
 export const withOwnId = (draft: GoalDraft): GoalDraft => (draft.id || draft.new_id ? draft : { ...draft, new_id: newId() });
 
-export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
+/** `as`: COACH-RAMADAN's own save is this one, with Ramadan's days put on it. */
+export async function saveGoal(spaceId: string, draft: GoalDraft, as: 'save_goal' | 'save_ramadan_plan' = 'save_goal'): Promise<string> {
   const payload = {
     id: draft.id ?? '',
     ...(draft.new_id ? { new_id: draft.new_id } : {}),
@@ -515,7 +516,7 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
     target_unit: draft.target_unit.trim(),
     actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
-  const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
+  const { data, error, status } = await supabase().rpc(as, { p: payload });
   if (error) throw toGoalError(error, status);
   return data as string;
 }

@@ -8,11 +8,14 @@ import { pastLines } from './coachPast';
 import { timeLimit } from './timeLimit';
 import { appVersion } from './problems';
 import type { CoachReply } from './coachPlan';
+import { RAMADAN_BUILT } from './ramadanPlans';
 import type { ReportReason } from './coachReport';
 
 /** COACH: "Plan with me". The database says whether it's open and holds the chat; the coach Worker talks to the model. */
 export type CoachTurn = { id: string; said: string; reply: CoachReply };
-export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null; /** COACH-BACK: it began with "It's been a hard week". */ back?: boolean };
+export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null; /** COACH-BACK: it began with "It's been a hard week". */ back?: boolean; /** COACH-RAMADAN: it's a plan for Ramadan. */ ramadan?: boolean };
+/** COACH-RAMADAN: the days a plan made now would have ('2027-02-08'), from the database. `begun`: Ramadan has, so the plan starts tomorrow. */
+export type RamadanDays = { starts: string; ends: string; begun: boolean };
 export type CoachState = {
   open: boolean;
   /** The version of the agreement they accepted and haven't stopped, or null. */
@@ -29,9 +32,11 @@ export type CoachState = {
   change?: boolean;
   /** COACH-BACK: "Back on track" can be started. */
   back?: boolean;
+  /** COACH-RAMADAN: there's a Ramadan to plan. Not there when there isn't, or it isn't offered. */
+  ramadan?: RamadanDays;
   session: CoachSession | null;
 };
-export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-BACK: a new chat is "Back on track". */ back?: boolean; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
+export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-BACK: a new chat is "Back on track". */ back?: boolean; /** COACH-RAMADAN: a new chat is a plan for Ramadan. */ ramadan?: boolean; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
@@ -96,7 +101,7 @@ async function post(path: string, message: unknown): Promise<Response> {
 
 async function ask(turn: CoachAsk): Promise<CoachAnswer> {
   if (!coachUrl) throw new CoachError('closed');
-  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), ...(turn.back ? { back: true } : {}), text: turn.text });
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), ...(turn.back ? { back: true } : {}), ...(turn.ramadan ? { ramadan: true } : {}), text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');
@@ -130,6 +135,8 @@ const live = {
   ask,
   report,
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
+  /** COACH-RAMADAN: the same save, with Ramadan's days put on it by the database. */
+  saveRamadan: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft, 'save_ramadan_plan'),
   /** COACH-CHANGE: the same as adding an action by hand. It can't change one they already have. */
   add: (goalId: string, actions: Action[]) => addGoalActions(goalId, actions),
 };
@@ -145,7 +152,7 @@ export function useCoach(userId: string | null) {
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
     queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
-    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined, back: (BACK_BUILT || api !== live) && state.back === true }),
+    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined, back: (BACK_BUILT || api !== live) && state.back === true, ramadan: RAMADAN_BUILT || api !== live ? state.ramadan : undefined }),
   });
 }
 

@@ -4,7 +4,7 @@
  *
  * For 390 and 1440 px, in Chromium and in Safari's engine (WebKit), a new made-up member each time:
  *   finds the offer on Goals, ticks both boxes and agrees; chats with the coach until there's a plan (two messages or more);
- *   changes one action, saves, and opens the goal in its month; asks about a goal they already have and adds what it suggests; takes one small step from "Back on track"; stops, and the chats are gone from the database; agrees again,
+ *   changes one action, saves, and opens the goal in its month; asks about a goal they already have and adds what it suggests; takes one small step from "Back on track"; plans for Ramadan, when it's near; stops, and the chats are gone from the database; agrees again,
  *   types a line of distress and gets our screen, with the right contact and nothing sent.
  * Then two others: one who isn't on the list sees nothing and gets nothing, by the screens or by asking directly, and one who
  * is on it sees none of anybody else's chat.
@@ -315,6 +315,33 @@ async function walk(browser, who, width, member) {
       must(tasks() === was, 'something was added');
       must(ask(`select count(*) from public.coach_sessions where user_id = '${member.id}' and state = 'open'`) === '0', 'the chat is still open');
     });
+    const moon = ask(`select to_regprocedure('private.coach_ramadan(uuid)') is not null`) === 't' ? moonFor(member.id) : null;
+    if (moon) await on('a plan for Ramadan: saved with Ramadan’s own days, nothing on the days before, and no date sent', async () => {
+      await page.goto('/goals/coach');
+      await page.getByRole('link', { name: /Plan for Ramadan/ }).click();
+      await page.getByRole('heading', { name: 'Plan for Ramadan' }).waitFor();
+      await picture('6g-ramadan');
+      const sent = seen.turnBodies.length;
+      const save = page.getByRole('button', { name: 'Save my Ramadan plan' });
+      for (const words of ['I want to read a little, and call my mother.', 'The house is quiet before suhoor. I’m up by 4:30.', 'Just make the plan please.', 'Make the plan now please.']) {
+        if (await save.isVisible()) break;
+        await send(words);
+      }
+      must(await save.isVisible(), 'no plan');
+      const all = seen.turnBodies.slice(sent).map((b) => JSON.parse(b));
+      const bodies = all.filter((b, i) => all.findIndex((c) => c.turn === b.turn) === i);
+      must(bodies[0].ramadan === true && bodies.slice(1).every((b) => !('ramadan' in b)), 'what kind of chat it is was not said once, on the first message');
+      must(bodies.every((b) => !b.past && !b.goals.length && !b.areas.length && !JSON.stringify(b).includes(moon.starts) && !JSON.stringify(b).includes(moon.ends)), 'a date, an area, a goal or a past goal was sent');
+      await picture('6h-ramadan-plan');
+      const plans = () => ask(`select count(*) from public.goals where owner_id = '${member.id}' and ramadan_year is not null`);
+      must(plans() === '0', 'something was saved before the tap');
+      await save.click();
+      await page.getByRole('heading', { name: 'Saved, in shaa Allaah' }).waitFor({ timeout: 20_000 });
+      await picture('6i-ramadan-saved');
+      const [starts, ends, actions, early, musts] = ask(`select g.starts_on, g.ends_on, count(t.id), count(*) filter (where t.effective_from < g.starts_on), count(*) filter (where t.must)
+        from public.goals g join public.tasks t on t.goal_id = g.id where g.owner_id = '${member.id}' and g.ramadan_year is not null group by g.id`).split('|');
+      must(starts === moon.starts && ends === moon.ends && Number(actions) >= 1 && early === '0' && musts === '0', 'its days are not Ramadan’s, an action starts too early, or one is a MUST');
+    });
     await on('Stop: the chats are gone, and the goal stays', async () => {
       must(count('coach_turns', member.id) >= 2, 'there was no chat to delete');
       await page.goto('/you/settings');
@@ -415,6 +442,8 @@ async function others(browser) {
 const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
 // COACH-CHANGE too. On a month's last day a new action has no day left to start on, so there's no way in.
 const changes = ask(`select enabled and extract(day from (now() at time zone 'Africa/Lagos')::date + 1) <> 1 from public.platform_flags where key = 'coach_change'`) === 't';
+/** Only from the month Ramadan starts in: before that there's nothing on the screen to walk. */
+const moonFor = (id) => JSON.parse(ask(`select coalesce(private.coach_ramadan('${id}')::text, 'null')`));
 const backs = ask(`select enabled from public.platform_flags where key = 'coach_back'`) === 't';
 const failed = [];
 let nth = 0;

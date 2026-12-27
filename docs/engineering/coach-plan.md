@@ -88,6 +88,17 @@ On the coach's first screen a member can tap "It's been a hard week". A short ch
 - **"I'm tired of everything"** isn't distress by itself, so the coach answers, and our quiet line is on the screen from then on. A darker next message gets the distress screen.
 - **To try it:** 47 conversations, group B in `workers/coach/evals/cases.ts` (`coach-back-conversations`, at most $1.50). The six marked `alone` run twice, the first time with our own word lists off.
 
+## A plan for Ramadan (after "Back on track")
+From the month Ramadan starts in until its last day, the coach's first screen has "Plan for Ramadan": a few small daily actions that start on 1 Ramadan and end with Ramadan.
+
+- **Off** until the flag `coach_ramadan` is on. Without a row for the year in `private.ramadan_periods` the way in isn't there.
+- **What is sent:** what they type, and that it's a plan for Ramadan. Never a date, areas, goals or past goals. The coach is told that it doesn't know when Ramadan starts, and the app writes every date.
+- **It never** says how or whether to fast, names a reward, a night or a ruling, makes fasting, Taraweeh or a prayer an action, or repeats anything about days without fasting. `checkRamadan` in `workers/coach/src/check.ts` holds that beside every rule of the ordinary coach. Fasting with an illness gets "your doctor and someone of knowledge".
+- **A goal with its own days:** `goals.ramadan_year`, `starts_on` and `ends_on`, set only by `save_ramadan_plan`. Its actions aren't on Today, in the percentage or missed before the first day or after the last. If the dates change, `private.ramadan_periods` moves them: nothing is added to a day that has begun.
+- **It goes into the next month by itself** when Ramadan does, with its target for the days left, and never past its end. For every other goal the month's carry does what it did: 200 made-up people, old function against new, every row the same.
+- **"Plan the month"** shows an ended plan with "It ended with Ramadan." and nothing to choose.
+- **To try it:** 44 conversations, group L in `workers/coach/evals/cases.ts` (`coach-ramadan-conversations`, at most $1.50).
+
 ## Dates (Lagos)
 | When | What |
 | --- | --- |

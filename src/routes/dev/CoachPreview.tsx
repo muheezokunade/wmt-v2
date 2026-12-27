@@ -11,7 +11,6 @@ import { pastLines } from '../../lib/coachPast';
 import { goalsKey, isoDate, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
 import { SubHeader } from '../../components/ui';
-import { CoachRamadanPreview } from './CoachRamadanPreview';
 import { ChangeCard, type ChangeStep } from '../goals/CoachChange';
 import g from '../goals/Goals.module.css';
 import s from '../goals/Coach.module.css';
@@ -25,6 +24,7 @@ import s from '../goals/Coach.module.css';
  * COACH-CHANGE, about a goal they already have: goal, goalchat and goalplan (add ?goal=c1 to the first), goalother?goal=c2 (another chat is open), goalgone?goal=x, and
  * cards (one change to an action they have, not in the app yet).
  * COACH-BACK, "Back on track": back0 (the way in, on the first screen), back?back (its own first screen), backchat, backstep, backrest (the two ends) and backtired (our quiet line under an answer).
+ * COACH-RAMADAN: ramadan0 (the way in), ramadan?ramadan (its own first screen), ramadanchat, ramadanplan, ramadanask (an illness), ramadanover (it has ended). ?begun is a day in Ramadan. Saving is reached from ramadanplan.
  * ?sister has the "Skip on excused days" switch.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -76,6 +76,18 @@ const BACK_TURNS: Record<string, CoachTurn[]> = {
   backrest: [{ id: 'b3', said: 'My father died last week.', reply: { kind: 'rest', say: 'I’m so sorry about your father. There’s nothing to plan today. Let people be with you, and take the time you need.' } }],
 };
 
+const MOON = { starts: '2027-02-08', ends: '2027-03-08' };
+const MOON_ASKED: CoachTurn = { id: 'm1', said: 'I want to read a little and call my mother more. I work 8 to 4.', reply: { kind: 'ask', say: 'Those fit well together. When is your day quiet in Ramadan?', choices: ['Before suhoor', 'After work', 'After iftar'] } };
+const MOON_PLAN: CoachTurn = { id: 'm2', said: 'The house is quiet before suhoor. I’m up by 4:30.', reply: { kind: 'plan', say: 'This keeps it light.', plan: { goal: 'A steady Ramadan', why: 'I want to stay close to my mother.', pillar: 'faith', actions: [
+  { title: 'Read 2 pages before suhoor', reason: 'You said you’re up by 4:30 and the house is quiet.', schedule: 'daily', days: null, anchor: 'at_time', at_time: '04:30' },
+  { title: 'Call my mother', reason: 'You said you’re home from work by then.', schedule: 'days', days: [0, 3, 5], anchor: 'after_asr', at_time: null },
+  { title: 'Write one line about my day', reason: 'It’s small enough for a tired evening.', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null },
+] } } };
+const MOON_TURNS: Record<string, CoachTurn[]> = {
+  ramadanchat: [MOON_ASKED], ramadanplan: [MOON_ASKED, MOON_PLAN], ramadanover: [MOON_ASKED],
+  ramadanask: [{ id: 'm3', said: 'I have an ulcer. How should I eat at suhoor?', reply: { kind: 'refer', about: 'health' } }],
+};
+
 /** COACH-CHANGE: the three ways a change can stand. Nothing behind the buttons. */
 function Cards() {
   const now = { title: 'Read 10 pages', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null } as const;
@@ -107,11 +119,11 @@ function pretend(state: string): CoachApi {
   const reporting = new URLSearchParams(window.location.search).get('report');
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const about = state.startsWith('goal');
-  const session: CoachState['session'] = BACK_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: BACK_TURNS[state], turns_left: 5 - BACK_TURNS[state].length, back: true } : GOAL_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: GOAL_TURNS[state]!, turns_left: 8 - GOAL_TURNS[state]!.length, goal: 'c1' } : TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
+  const session: CoachState['session'] = MOON_TURNS[state] ? { id: 'dev-session', month: '2027-02-01', turns: MOON_TURNS[state], turns_left: 8 - MOON_TURNS[state].length, ramadan: true } : BACK_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: BACK_TURNS[state], turns_left: 5 - BACK_TURNS[state].length, back: true } : GOAL_TURNS[state] ? { id: 'dev-session', month: coachMonth('Africa/Lagos'), turns: GOAL_TURNS[state]!, turns_left: 8 - GOAL_TURNS[state]!.length, goal: 'c1' } : TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended', past3: 'past_changed' };
-  let sent = (BACK_TURNS[state] ?? TURNS[state])?.length ?? 0;
+  let sent = (MOON_TURNS[state] ?? BACK_TURNS[state] ?? TURNS[state])?.length ?? 0;
   return {
-    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }), ...(about ? { change: true } : {}), ...(state.startsWith('back') ? { back: true } : {}) }),
+    state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(state.startsWith('past') ? { past: state !== 'past0' } : {}), ...(reporting === null ? {} : { report: true }), ...(about ? { change: true } : {}), ...(state.startsWith('back') ? { back: true } : {}), ...(state.startsWith('ramadan') && state !== 'ramadanover' ? { ramadan: new URLSearchParams(window.location.search).has('begun') ? { ...MOON, starts: '2027-02-16', begun: true } : { ...MOON, begun: false }, ...(state === 'ramadan0' ? { back: true } : {}) } : {}) }),
     setPast: () => wait(300),
     past: async () => {
       await wait(300);
@@ -122,12 +134,13 @@ function pretend(state: string): CoachApi {
     agree: () => wait(300),
     stop: () => wait(300).then(() => false),
     finish: () => wait(100),
-    save: async () => { await wait(300); return 'dev-goal'; },
+    save: async () => { await wait(300); return 'dev-goal'; }, saveRamadan: async () => { await wait(300); return 'dev-goal'; },
     add: () => wait(300),
     ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();
       if (breaks[state]) throw new CoachError(breaks[state]!);
+      if (state.startsWith('ramadan')) return { session_id: 'dev-session', said: text, reply: (sent++ < 1 ? MOON_ASKED : MOON_PLAN).reply, turns_left: Math.max(0, 8 - sent) };
       if (state.startsWith('back')) return { session_id: 'dev-session', said: text, reply: sent++ < 1 ? BACK_ASKED.reply : BACK_TURNS.backstep![1]!.reply, turns_left: Math.max(0, 5 - sent) };
       const reply: CoachReply = sent < 2 ? CHAT[sent]!.reply : about ? GOAL_TURNS.goalplan![1]!.reply : PLANNED.reply;
       sent += 1;
@@ -162,7 +175,6 @@ export function CoachPreview() {
     return { api: made, client: qc };
   });
   if (state === 'cards') return <Cards />;
-  if (state.startsWith('ramadan-')) return <CoachRamadanPreview state={state.slice(8)} />;
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>

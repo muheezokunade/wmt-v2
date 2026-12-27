@@ -30,7 +30,7 @@ const api = {
   state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn<(version: string, adult: boolean) => Promise<undefined>>(), stop: vi.fn<(young?: boolean) => Promise<boolean>>(async () => false),
   finish: vi.fn<(session: string, saved: boolean) => Promise<undefined>>(), ask: vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>(),
   report: vi.fn<(r: CoachReport) => Promise<'sent' | 'distress' | 'minor'>>(async () => 'sent'),
-  save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
+  save: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'), saveRamadan: vi.fn<(space: string, draft: GoalDraft) => Promise<string>>(async () => 'g1'),
   add: vi.fn<(goal: string, actions: Action[]) => Promise<undefined>>(async () => undefined),
   setPast: vi.fn<(space: string, on: boolean, version: string) => Promise<undefined>>(async () => undefined), past: vi.fn<(space: string) => Promise<string[]>>(async () => []),
 };

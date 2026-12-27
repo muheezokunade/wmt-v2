@@ -9,6 +9,7 @@ import { CoachOffer } from '../../components/CoachOffer';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { useEndedPlans } from '../../lib/ramadanPlans';
 import {
   GOAL_TEMPLATES,
   GoalError,
@@ -65,7 +66,10 @@ export function Component() {
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, thisMonth);
   const pct = goals.data && progress.data ? monthPercent(goals.data, progress.data) : null;
 
-  const list = goals.data ?? [];
+  // COACH-RAMADAN: a plan that ended with Ramadan is shown, with nothing to choose: it doesn't go on.
+  const ended = useEndedPlans(space.id, userId, thisMonth, next);
+  const all = goals.data ?? [];
+  const list = all.filter((g) => !ended.has(g.id));
   // Already confirmed: a goal with no copy in the new month was dropped, and still shows so. Copies the job made at noon
   // (`plan_carried`) aren't a plan yet, so until they confirm, everything starts on Keep.
   const copied = new Set((nextGoals.data ?? []).flatMap((g) => (g.kept_from ? [g.kept_from] : [])));
@@ -139,15 +143,16 @@ export function Component() {
         </div>
         {goals.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
         {stuck && <LoadError what={`your ${monthName(notLoaded(goals) ? thisMonth : next)} goals`} reads={[again]} />}
-        {goals.data && list.length === 0 && <p className={s.empty}>No goals in {monthName(thisMonth)}. Start {monthName(next)} with a new one.</p>}
-        {list.map((g) => (
+        {goals.data && all.length === 0 && <p className={s.empty}>No goals in {monthName(thisMonth)}. Start {monthName(next)} with a new one.</p>}
+        {all.map((g) => (
           <div key={g.id} className={s.planGoal}>
             <div className={s.planTitle}>
               <span className={`${s.dot} ${s[g.pillar]}`} aria-hidden="true" />
               <span>{g.title}</span>
               {progress.data && <span className={s.planPct}>{goalPercent(progress.data.get(g.id) ?? 0, g.target_value)}%</span>}
             </div>
-            {win.open && !reading && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
+            {ended.has(g.id) && <p className={s.goalSub}>It ended with Ramadan.</p>}
+            {win.open && !reading && !ended.has(g.id) && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
                 // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
                 <label key={c.id} className={s.choiceBox}>

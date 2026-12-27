@@ -2,13 +2,14 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet, Tag, TextButton } from '../../components/ui';
 import { ChevronIcon, PlusIcon } from '../../components/ui/icons';
-import { CoachApiContext } from '../../lib/coach';
+import { CoachApiContext, type RamadanDays } from '../../lib/coach';
 import { MOST_ACTIONS, dayWhen, inDayOrder, planDraft, planNotes, recounted, type CoachPlan, type PlanAction, type PlanDraft } from '../../lib/coachPlan';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptNewGoal } from '../../lib/goalDrafts';
 import { TARGET_TOP, GoalError, draftProblems, goalChange, monthName, shortDay, wholeNumber, withCommas, withOwnId, type Action, type GoalDraft } from '../../lib/goals';
 import { useProfile } from '../../lib/you';
 import { ActionEditor } from './GoalEditor';
 import { Bubble, CoachIcon, Sky, partIcon } from './CoachParts';
+import { Crescent, RamadanDates } from './CoachRamadan';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -61,16 +62,16 @@ export function PlanSteps({ actions, unit, sister, stuckUntil, onChange }: { act
  * COACH: the plan, to change and save. It's an ordinary goal from here on: each action opens in the goal editor's own
  * fields, the target is counted by the app, and it saves with the goal editor's own save. Nothing is saved without the tap.
  */
-export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved, report }: {
+export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, ramadan, canTalk, onTalk, onDrop, onSaved, report }: {
   plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
-  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void; /** COACH-REPORT, when it's offered. */ report?: ReactNode;
+  already: string[]; /** COACH-RAMADAN: the plan's own days. */ ramadan?: RamadanDays; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void; /** COACH-REPORT, when it's offered. */ report?: ReactNode;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
   const sister = useProfile(userId).data?.gender === 'sister';
   const keepAs = goalDraftKey(userId, spaceId, `coach:${sessionId}:${turn}`);
   // KEEP-GOAL: what they changed is here when they come back to it.
-  const [draft, setDraft] = useState<PlanDraft>(() => (keptNewGoal(keepAs, month) as PlanDraft | null) ?? planDraft(plan, month));
+  const [draft, setDraft] = useState<PlanDraft>(() => (keptNewGoal(keepAs, month) as PlanDraft | null) ?? planDraft(plan, month, new Date(), ramadan));
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<'goal' | 'target' | null>(null);
@@ -82,55 +83,58 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
     setDraft(next);
     keepGoalDraft(keepAs, next as GoalDraft);
   };
-  const setActions = (actions: PlanDraft['actions']) => update(recounted({ ...draft, actions }));
+  const setActions = (actions: PlanDraft['actions']) => update(recounted({ ...draft, actions }, new Date(), ramadan));
   const { starts } = goalChange(new Date(), month, undefined);
   const notes = planNotes(draft, already);
 
   async function save() {
-    const found = draftProblems(draft);
+    // The moon may have moved the first day while this was open: the app's own count is for the days as they are now.
+    const counted = ramadan ? recounted(draft, new Date(), ramadan) : draft;
+    const found = draftProblems(counted);
     setProblems(found);
     if (found.length) return;
     setBusy(true);
     // OWN-IDS: the same goal however many times it's sent.
-    const own = withOwnId(draft as GoalDraft) as PlanDraft;
+    const own = withOwnId(counted as GoalDraft) as PlanDraft;
     setDraft(own);
     keepGoalDraft(keepAs, own as GoalDraft);
     try {
-      await api.save(spaceId, own as GoalDraft);
+      await (ramadan ? api.saveRamadan : api.save)(spaceId, own as GoalDraft);
       dropGoalDraft(keepAs);
       await api.finish(sessionId, true).catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       onSaved();
     } catch (error) {
-      setProblems([(error instanceof GoalError && WHY[error.reason]) || 'We couldn’t save it just now. Your plan is still here. Try again.']);
+      setProblems([(ramadan && error instanceof GoalError && error.reason === 'invalid' ? 'We couldn’t save it as a Ramadan plan. Ramadan may have ended. Your plan is still here.' : error instanceof GoalError && WHY[error.reason]) || 'We couldn’t save it just now. Your plan is still here. Try again.']);
       setBusy(false);
     }
   }
 
   const inMonth = monthName(month);
+  const title = draft.title.trim() || 'Give your goal a name';
+  const why = draft.why?.trim() ? `“${draft.why.trim()}”` : 'Tap to say why it matters to you.';
+  const change = { label: 'Change your goal and why it matters', open: () => setSheet('goal') };
   return (
     <div className={`${g.body} ${s.stack}`}>
-      <Sky headingRef={heading} title={draft.title.trim() || 'Give your goal a name'} onChange={{ label: 'Change your goal and why it matters', open: () => setSheet('goal') }}>
-        <p className={s.whyLine}>{draft.why?.trim() ? `“${draft.why.trim()}”` : 'Tap to say why it matters to you.'}</p>
-      </Sky>
+      {ramadan ? <Crescent headingRef={heading} title={title} onChange={change}>{why}</Crescent> : <Sky headingRef={heading} title={title} onChange={change}><p className={s.whyLine}>{why}</p></Sky>}
       {changed && say && <Bubble><p>{say}</p></Bubble>}
 
-      <h3 className={s.label}>Your day</h3>
+      <h3 className={s.label}>{ramadan ? 'Your day in Ramadan' : 'Your day'}</h3>
       <div className={s.card}>
         {draft.actions.length === 0 && <p className={s.note}>Add at least one action.</p>}
         <PlanSteps actions={draft.actions} unit={draft.target_unit.trim()} sister={sister} onChange={setActions} />
       </div>
       {notes.map((note) => <p key={note} className={s.note}>{note}</p>)}
 
-      <div className={s.two}>
+      {ramadan ? <RamadanDates days={ramadan} /> : <div className={s.two}>
         <button type="button" className={s.cell} onClick={() => setSheet('target')}>
           <strong>{draft.target_value ? withCommas(draft.target_value) : 'No target'}</strong><span>{draft.ownTarget ? `${draft.target_unit.trim()} in ${inMonth}` : `actions to tick in ${inMonth}`}</span><span className={s.hidden}>Change the target</span>
         </button>
         <div className={s.cell}><strong>{shortDay(starts).replace(',', '')}</strong><span>the day it starts</span></div>
-      </div>
+      </div>}
 
       {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-      <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
+      <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : ramadan ? 'Save my Ramadan plan' : `Save to ${inMonth}`}</Button>
       {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
       <p className={s.note}>Tap anything to change it. None of these is a MUST unless you make it one.</p>
       <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>

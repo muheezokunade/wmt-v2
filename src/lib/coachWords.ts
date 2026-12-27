@@ -16,6 +16,9 @@ export const REFER: Record<CoachSubject, string> = {
   other: 'I can only help you plan goals and small daily actions here. What would you like to work on?',
 };
 
+/** COACH-RAMADAN: fasting with an illness is for both of them. */
+export const REFER_FASTING = 'That’s for your doctor and someone of knowledge, so I won’t advise on it. Please ask them before you change anything. I can still help you plan small daily steps around it.';
+
 /** Anthropic's own safety check wouldn't answer. It may be someone in trouble whose words we didn't recognise, so the contact follows. */
 export const REFUSED_CONTACT = 'If you’re not safe, or you’re thinking of hurting yourself, please contact:';
 
