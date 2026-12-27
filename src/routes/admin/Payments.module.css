@@ -167,3 +167,5 @@ button.row { cursor: pointer; }
   border-color: var(--look-card-border);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }
+/* PAYMENTS-ACTIVE: the closed "Inactive" row under the active members; it opens to the rest. */
+.inactiveRow { grid-template-columns: 1fr auto; margin-top: 8px; padding-inline: 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 5%, transparent); border-bottom: none; }

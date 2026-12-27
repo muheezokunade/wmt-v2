@@ -10,6 +10,7 @@ import { clearable, groupQueue, isOwnItem, itemState, namesOnce, unsettled, useM
 import { initials } from '../../lib/families';
 import { naira } from '../../lib/missed';
 import { formatDateTimeIn } from '../../lib/time';
+import { lateThisWeek } from '../../lib/lateTicks';
 import { ClearOwedSheet } from './ClearOwedSheet';
 import { MissItemDetail, SeeDay } from './MissItemDetail';
 import { useMissedDays } from '../../lib/undoMissed';
@@ -69,7 +70,10 @@ export function Component() {
   const userId = useAuth().user?.id ?? null;
   const queue = useMissedQueue(space.id);
   // WHY-MISSED: the reason, from the admins' own list of missed days (31 days). Without it a row reads as before.
-  const missedDays = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin').data?.missed;
+  const missedRead = useMissedDays(space.id, space.role === 'owner' || space.role === 'admin');
+  const missedDays = missedRead.data?.missed;
+  // SYNC-LATER part B: ticks that reached us after their day's lock (by the phone's own clock), newest first.
+  const late = missedRead.data?.late ?? [];
   const reasons = useMemo(() => new Map((missedDays ?? []).map((d) => [`${d.member.id}:${d.day}`, d.reason ?? null])), [missedDays]);
   const whyOf = (i: QueueItem) => reasons.get(`${i.member_id}:${i.day}`) ?? null;
   const arrived = useNavigationType();
@@ -212,7 +216,12 @@ export function Component() {
         </div>
 
         {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
-        <div className={s.undoRow}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
+        <div className={s.undoRow}><div className={s.lookGroup}>
+          <Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" />
+          {/* SYNC-LATER part B: one row, opening its own page; none when nothing arrived late in the last 90 days. */}
+          {late.length > 0 && <Row title="Ticks that arrived late" subline={`${lateThisWeek(late)} this week`} to="/admin/missed-days/late" />}
+        </div></div>
+
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (

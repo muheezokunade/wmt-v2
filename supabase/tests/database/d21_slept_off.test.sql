@@ -78,8 +78,9 @@ select pg_temp.at('2027-03-11 09:00+00');
 select pg_temp.act_as('d2100000-0000-4000-8000-0000000000e1');
 select is(public.slept_off_state('d2100000-0000-4000-8000-0000000000a1') - 'month',
   '{"enabled": true, "available": true, "used": null}'::jsonb, 'D-21: this month''s voucher is there');
+-- SYNC-LATER: for the locked 10th, what's overdue no longer refuses it first; a tick made now, after the lock, is refused.
 select throws_ok($$ select pg_temp.tick('d2100000-0000-4000-8000-0000000000c1', '2027-03-10') $$,
-  'P0001', 'ticking_blocked', 'D-21: before the voucher, her overdue note blocks ticking');
+  'P0001', 'day_locked', 'D-21: before the voucher, a tick made now for her 10th is refused');
 select throws_ok($$ select public.use_slept_off('d2100000-0000-4000-8000-0000000000a1', '2027-03-09') $$,
   'P0001', 'not_missed', 'D-21: a day with no result can''t use it');
 select is(public.use_slept_off('d2100000-0000-4000-8000-0000000000a1', '2027-03-10') ->> 'open_until',
