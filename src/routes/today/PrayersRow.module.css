@@ -34,5 +34,8 @@
 .foldMark { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--belt-green); color: #fff; }
 .foldText { flex: 1; min-width: 0; }
 .foldText b { font-weight: 600; }
-.foldShow { flex: none; font-size: 0.875rem; font-weight: 600; }
+.foldShow { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 0.875rem; font-weight: 600; }
+.chev { transition: transform .2s; }
+.chevOpen { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 .foldTiles { padding: 0 12px 12px; }

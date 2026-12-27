@@ -21,7 +21,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
+import { FIRST_PRAYERS_APART_LINE, FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -1003,7 +1003,7 @@ export function Component() {
               )}
               {/* FIRST-PRAYERS: the morning the prayers first count, one quiet line above them, that day only. */}
               {open && !closedAs && data.prayers_first && tasks.some((t) => t.builtin) && (
-                <p className={s.empty}>{FIRST_PRAYERS_LINE}</p>
+                <p className={s.empty}>{apart ? FIRST_PRAYERS_APART_LINE : FIRST_PRAYERS_LINE}</p>
               )}
               {open && listed === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
@@ -1158,6 +1158,7 @@ export function Component() {
                 mode={confirm.done ? 'untick' : 'tick'}
                 title={t.title}
                 excusedPrayer={t.builtin && remember ? t.title : null}
+                apartPrayer={apart && isPrayerKey(t.builtin) && !remember ? (apart.compulsory ? 'compulsory' : 'open') : null}
                 onYes={() => {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);

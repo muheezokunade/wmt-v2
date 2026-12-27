@@ -12,11 +12,13 @@ type Props = {
   title: string;
   /** A sister's Excused days (Dec-38): the built-in prayer becomes "remember Allaah at Fajr time". */
   excusedPrayer?: string | null;
+  /** PRAYERS-APART: unticking a prayer on a day they stand apart; 'compulsory' when leaving it would miss the day. */
+  apartPrayer?: 'compulsory' | 'open' | null;
   onYes: () => void;
   onNo: () => void;
 };
 
-export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
+export function TickSheet({ mode, title, excusedPrayer, apartPrayer = null, onYes, onNo }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,7 +75,12 @@ export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
             </>
           ) : (
             <>
-              This will remove <strong>{title}</strong> from today&apos;s completed tasks and may lower your percentage.
+              {/* PRAYERS-APART (Reviewer, c681): a prayer is never in the percentage on those days. */}
+              {apartPrayer ? (
+                <>This will remove <strong>{title}</strong> from today&apos;s prayers.{apartPrayer === 'compulsory' && ' If it stays unticked, the day is missed.'}</>
+              ) : (
+                <>This will remove <strong>{title}</strong> from today&apos;s completed tasks and may lower your percentage.</>
+              )}
             </>
           )}
         </p>

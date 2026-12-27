@@ -62,7 +62,9 @@ export function PrayersRow({ tasks, remember, inactive, onTick }: {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
           </span>
           <span className={s.foldText}><b>{tasks.length} prayers done</b></span>
-          <span className={s.foldShow}>{shown ? 'Hide' : 'Show'}</span>
+          <span className={s.foldShow}>{shown ? 'Hide' : 'Show'}
+            <svg className={`${s.chev} ${shown ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </span>
         </button>
         {shown && <div className={s.foldTiles}>{tiles}</div>}
       </section>

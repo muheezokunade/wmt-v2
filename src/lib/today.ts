@@ -100,6 +100,8 @@ export function useMyDay(spaceId: string, userId: string | null) {
 
 /** FIRST-PRAYERS: Today's line on the first day the prayers count. */
 export const FIRST_PRAYERS_LINE = 'Your five daily prayers count from today. Tick each one after you pray it.';
+/** PRAYERS-APART: on the prayers' first day once they stand apart, "count" would read as the 80% (Reviewer, c681). */
+export const FIRST_PRAYERS_APART_LINE = 'Your five daily prayers start today. Tick each one after you pray it.';
 
 /** D-16: the day after the open day, for an empty day's preview; first_day until a day with actions. */
 export type MyTomorrow = { day: string; tasks: DayTask[]; first_day: boolean };
