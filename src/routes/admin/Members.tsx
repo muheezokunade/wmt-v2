@@ -19,6 +19,12 @@ import {
   statusChip,
   useAdminMembers,
   isUnpaired,
+  isNew,
+  isPaused,
+  isNothingToday,
+  pausedToLabel,
+  numberLabel,
+  whatsappLink,
   type AdminMember,
   type MemberStatus,
   type Tone,
@@ -49,7 +55,7 @@ import { ScreenSkeleton } from '../../components/ui';
  * (DEC-18). Families are built on /admin/families and free days on /admin/free-days.
  */
 
-type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "setup";
+type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "setup" | "new" | "paused" | "nothing";
 
 // Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
 // lists its members without a buddy first, with Brother/Sister; families in name order.
@@ -70,7 +76,9 @@ const sinceLabel = (iso: string) =>
 export function Component() {
   const space = useSpace();
   const queryClient = useQueryClient();
-  const members = useAdminMembers(space.id);
+  // MEMBERS-FILTERS: the owner's list carries each member's WhatsApp number (the read is logged).
+  const owner = space.role === "owner";
+  const members = useAdminMembers(space.id, true, owner);
   const families = useFamiliesAdmin(space.id);
   const me = useAuth().user?.id;
   // N-119: /admin/members?member=… (from Problems) opens that member. ADMIN-WAITING: ?show=unpaired (from Admin home) opens on "No buddy".
@@ -103,6 +111,9 @@ export function Component() {
       inactive: c((m) => m.status === "inactive"),
       unpaired: c(unpaired),
       setup: c((m) => m.status !== "inactive" && m.set_up === false),
+      new: c((m) => isNew(m)),
+      paused: c(isPaused),
+      nothing: c(isNothingToday),
     };
   }, [all]);
 
@@ -138,7 +149,13 @@ export function Component() {
             ? !unpaired(m)
             : filter === "setup"
               ? m.status === "inactive" || m.set_up !== false
-              : m.status !== filter
+              : filter === "new"
+                ? !isNew(m)
+                : filter === "paused"
+                  ? !isPaused(m)
+                  : filter === "nothing"
+                    ? !isNothingToday(m)
+                    : m.status !== filter
     )
       return false;
     return (
@@ -155,6 +172,10 @@ export function Component() {
 
   const FILTERS: Array<[Filter, string, number]> = [
     ["all", "Active", counts.all],
+    // MEMBERS-FILTERS
+    ["new", "New", counts.new],
+    ["paused", "Paused", counts.paused],
+    ["nothing", "Nothing today", counts.nothing],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
@@ -214,8 +235,8 @@ export function Component() {
               <p className={s.empty}>Nobody here.</p>
             )}
             {shown.map((m) => (
+              <div key={m.user_id} className={s.memberWrap}>
               <button
-                key={m.user_id}
                 type="button"
                 className={`${s.item} ${s.memberRow} ${m.user_id === selected ? s.itemOn : ""}`}
                 aria-pressed={m.user_id === selected}
@@ -230,8 +251,11 @@ export function Component() {
                     <span className={`${s.itemLine} ${s.dotted}`}>
                       <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
                       {unpaired(m) && <><span>No buddy</span>{" "}</>}
+                      {/* MEMBERS-FILTERS: a pause is the one reason the list gives. */}
+                      {isPaused(m) && m.paused_until && <><span>{pausedToLabel(m.paused_until)}</span>{" "}</>}
                       <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
+                    {owner && <span className={s.numberSpace} aria-hidden="true" />}
                   </span>
                 </span>
                 <span className={s.itemLine} title={m.family_name ? familyName(m.family_name) : undefined}>
@@ -245,6 +269,12 @@ export function Component() {
                 </span>
                 <span className={s.badge}>{membershipLabel(m).short}</span>
               </button>
+              {/* MEMBERS-FILTERS: the owner's only. Beside the row, not in it: a link can't sit inside a button. */}
+              {owner && (m.whatsapp
+                ? <a className={s.memberNumber} href={whatsappLink(m.whatsapp)} target="_blank" rel="noreferrer"
+                    aria-label={`WhatsApp ${m.first_name ?? "this member"}: ${numberLabel(m.whatsapp)}`}>{numberLabel(m.whatsapp)}</a>
+                : <span className={`${s.memberNumber} ${s.memberNoNumber}`}>No number</span>)}
+              </div>
             ))}
             {!members.isPending && <p className={s.summary}>
               {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}

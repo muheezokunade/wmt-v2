@@ -192,3 +192,66 @@ describe('Admin members (A-02)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+describe('MEMBERS-FILTERS: New, Paused, Nothing today, and the owner\'s numbers', () => {
+  const DAY = 86_400_000;
+  const when = (d: number) => new Date(Date.now() + d * DAY).toISOString();
+  const LIST: adminMembers.AdminMember[] = [
+    { ...base, user_id: 'n', first_name: 'Nafisa', joined_at: when(-3), nothing_today: true, whatsapp: '+2348000000011' },
+    { ...base, user_id: 'p', first_name: 'Rahma', paused_until: when(4).slice(0, 10), nothing_today: true, whatsapp: null },
+    { ...base, user_id: 't', first_name: 'Ticked', nothing_today: false, whatsapp: '+447700900123' },
+    { ...base, user_id: 's', first_name: 'Setting', set_up: false, nothing_today: true, joined_at: when(-1) },
+    { ...base, user_id: 'x', first_name: 'Xavier', membership_status: 'left', status: 'inactive', joined_at: when(-2), nothing_today: false, paused_until: null },
+  ];
+  const row = (name: string) => screen.queryByText(name)?.closest('button') ?? null;
+  const asOwner = { spaces: [{ ...TEST_SPACE, role: 'owner' as const }] };
+
+  beforeEach(() => vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: LIST, isPending: false, isError: false } as never));
+
+  it('New: joined in the last 14 days, active only', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: 'New 2' }));
+    expect(row('Nafisa')).toBeTruthy();
+    expect(row('Setting')).toBeTruthy();
+    expect(row('Xavier')).toBeNull();
+    expect(row('Ticked')).toBeNull();
+  });
+
+  it('Paused: with the last day', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: 'Paused 1' }));
+    const last = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${when(4).slice(0, 10)}T12:00:00Z`));
+    expect(row('Rahma')?.textContent).toContain(`Paused to ${last}`);
+    expect(row('Nafisa')).toBeNull();
+  });
+
+  it('Nothing today: no tick yet, not someone still setting up, and no reason but a pause', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: 'Nothing today 2' }));
+    expect(row('Nafisa')?.textContent).not.toMatch(/excused|sick|travel|reason|Paused/i);
+    expect(row('Rahma')?.textContent).toContain('Paused to');
+    expect(row('Ticked')).toBeNull();
+    expect(row('Setting')).toBeNull();
+  });
+
+  it('the owner: the number under each name as a WhatsApp link, "No number" otherwise; the list asks for numbers', async () => {
+    renderApp('/admin/members', asOwner);
+    const link = await screen.findByRole('link', { name: 'WhatsApp Nafisa: +234 800 000 0011' });
+    expect(link.getAttribute('href')).toBe('https://wa.me/2348000000011');
+    expect(link.closest('button')).toBeNull();
+    expect(screen.getByRole('link', { name: 'WhatsApp Ticked: +447700900123' }).getAttribute('href')).toBe('https://wa.me/447700900123');
+    expect(screen.getAllByText('No number').length).toBe(2);   // Rahma, Setting (Xavier is under Inactive)
+    expect(vi.mocked(adminMembers.useAdminMembers)).toHaveBeenCalledWith(TEST_SPACE.id, true, true);
+  });
+
+  it('an admin: no numbers, and the list doesn\'t ask for them', async () => {
+    renderApp('/admin/members', asAdmin);
+    await screen.findByText('Nafisa');
+    expect(screen.queryByRole('link', { name: /^WhatsApp/ })).toBeNull();
+    expect(screen.queryByText('No number')).toBeNull();
+    expect(vi.mocked(adminMembers.useAdminMembers)).toHaveBeenCalledWith(TEST_SPACE.id, true, false);
+  });
+});

@@ -272,3 +272,14 @@
 
 /* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
 .tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }
+
+/* MEMBERS-FILTERS: the owner sees each member's WhatsApp number under the name. The link sits beside the row's button (a link
+   can't be inside one), over a line the row keeps free for it. */
+.memberWrap { position: relative; }
+.numberSpace { display: block; height: 1.125rem; }
+.memberNumber { position: absolute; left: calc(12px + 36px + 12px); bottom: 12px; max-width: calc(100% - 72px); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.memberNumber:hover { text-decoration: underline; }
+.memberNoNumber { font-weight: 400; color: var(--ink-muted); pointer-events: none; }
+@container members-list (min-width: 580px) { .memberNumber { max-width: calc(40% - 110px); } }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .memberNumber { left: calc(8px + 36px + 12px); }

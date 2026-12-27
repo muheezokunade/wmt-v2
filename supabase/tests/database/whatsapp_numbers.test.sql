@@ -93,7 +93,7 @@ select is((select count(*)::int from public.whatsapp_messages where user_id in (
 select is((select count(*)::int from public.claim_whatsapp(50) c where c::text like '%+23480222%' or c::text like '%+23481300%' or c::text like '%+23480666%'), 0, 'and the sender is never handed one');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('public', 'private') and p.prosrc ~ 'moved_whatsapp'
-              and p.proname not in ('member_whatsapp', 'export_my_data')), 0, 'only the admin look and Download my data read the moved numbers');
+              and p.proname not in ('member_whatsapp', 'export_my_data', 'admin_members')), 0, 'only the admin look, the owner''s Members list and Download my data read the moved numbers');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('public', 'private') and p.prosrc ~ 'whatsapp_messages'
               and (p.prosrc ~ 'moved_whatsapp' or p.prosrc ~ 'website_registrations')), 0, 'nothing that queues or sends a message reads either');
