@@ -26,6 +26,15 @@ begin
              then 'An admin ended your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.'
              else 'You cancelled your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.' end,$o$,
      $n$'You cancelled your pause, and your leave for that day couldn''t be booked again: no leave days are left that month.',$n$),
+    ('private.queue_due_notifications()', $o$      -- FIRST-PRAYERS (Reviewer, c602): on the prayers' first day the evening notices count only their own actions,
+      -- so neither is sent once those are enough, and "You need 4 more" never counts a prayer.
+      if v_local::time >= time '20:00' and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
+        select count(*) filter (where t.builtin is null), count(*) filter (where t.builtin is null and d.done) into v_total, v_done
+          from private.tasks_on(m.space_id, m.user_id, v_day) t
+          left join public.task_days d on d.task_id = t.id and d.day = v_day;
+        v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+      end if;
+$o$, ''),
     ('public.pause_requests_for_admin(uuid)',
      $o$'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone, 'gender', pr.gender),
              -- END-PAUSE: the member's today while it can still be ended (running, booked, or "a mistake" on its last day).

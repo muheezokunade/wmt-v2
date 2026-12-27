@@ -19,17 +19,19 @@ const actionsWord = (n: number) => (n === 1 ? '1 action' : `${n} actions`);
  * as the list shows it, family, the dates and what it does. If they ticked something today or yesterday, that's the best
  * sign of a wrong name, so it says so (counts only). "Choose someone else" goes back with the dates and reason kept.
  */
-export function ConfirmPauseSheet({ name, label, details, family, similar, already, gender, start, end, feeDate, ticks, busy, error, onPause, onChooseAgain }: {
+export function ConfirmPauseSheet({ name, label, details, similar, already, gender, start, end, feeDate, ticks, busy, error, onPause, onChooseAgain }: {
   name: string | null;
   /** The name as the list shows it: first name · family (· email when two are alike). */
   label: string;
   /** Under the name: Admin if they are one, and what tells them apart (email for the owner, or when they joined). */
   details: string;
-  family: string;
-  /** Other members whose names are one or two letters away (c599). */
-  similar: string[];
-  /** A pause they already have on some of those days, as words ("Mon 28 Dec to Thu 31 Dec, some actions"). */
-  already: string | null;
+  /** c605: other members whose names are one or two letters away, and how they differ; null when none. */
+  similar: string | null;
+  /**
+   * A pause they already have on those days: "covered" (all actions on every chosen day: nothing to add), "refused" (the
+   * app won't add an overlapping one), or "replaces" (a pause of some actions, which this one replaces on the shared days).
+   */
+  already: { kind: 'covered' | 'refused' | 'replaces'; dates: string } | null;
   gender: Gender; start: string; end: string;
   /** Their next fee date, if they pay one now; it moves by the pause's days. */
   feeDate: string | null;
@@ -53,20 +55,26 @@ export function ConfirmPauseSheet({ name, label, details, family, similar, alrea
           {details && <p className={s.sheetDetails}>{details}</p>}
         </div>
       </div>
-      {similar.length > 0 && (
-        <p className={s.sheetLine}>
-          {similar.length === 1 ? `${similar[0]} has a similar name.` : `${similar.slice(0, -1).join(', ')} and ${similar[similar.length - 1]} have similar names.`}
-          {' '}You’ve chosen {[name ?? 'this member', details, family].filter(Boolean).join(', ')}.
-        </p>
-      )}
+      {similar && <p className={s.sheetWarn}>{similar}</p>}
       {ticked && <p className={s.sheetWarn} role="alert">{name ?? 'They'} ticked {ticked}. Are you sure this is the right person?</p>}
       <p className={s.sheetLine}>All {p.possessive} actions, {pauseDates(start, end)} ({daysWord(days)}). {prayersTooFor(p.possessive)}</p>
-      {feeDate && <p className={s.sheetLine}>{capital(p.possessive)} fee date moves {daysWord(days)} later, from {date(feeDate)} to {date(addDays(feeDate, days))}.</p>}
-      <p className={s.sheetLine}>{capital(p.subject)}{p.subject === 'they' ? '’re' : '’s'} told at once.</p>
-      {already && <p className={s.sheetWarn}>{name ?? 'They'} already {p.subject === 'they' ? 'have' : 'has'} a pause on those days: {already}.</p>}
-      <div ref={foot} className={s.pickFoot}>
+      {/* Nothing will be added when they're already paused, or the app won't add another: no fee or notice line then. */}
+      {(!already || already.kind === 'replaces') && feeDate && (
+        <p className={s.sheetLine}>{capital(p.possessive)} fee date moves {daysWord(days)} later, from {date(feeDate)} to {date(addDays(feeDate, days))}.</p>
+      )}
+      {(!already || already.kind === 'replaces') && <p className={s.sheetLine}>{capital(p.subject)}{p.subject === 'they' ? '’re' : '’s'} told at once.</p>}
+      {already?.kind === 'covered' && <p className={s.sheetWarn}>{name ?? 'They'} {p.subject === 'they' ? 'are' : 'is'} already paused on all of these days.</p>}
+      {already?.kind === 'refused' && (
+        <p className={s.sheetWarn}>{name ?? 'They'} already {p.subject === 'they' ? 'have' : 'has'} a pause or a request on some of these days ({already.dates}), so the app can’t add another. End that one first, or choose other days.</p>
+      )}
+      {already?.kind === 'replaces' && (
+        <p className={s.sheetWarn}>{name ?? 'They'} already {p.subject === 'they' ? 'have' : 'has'} a pause of some actions ({already.dates}). This one replaces it on the days they share.</p>
+      )}
+      <div ref={foot} className={`${s.pickFoot} ${s.sheetFoot}`}>
         {error && <p className={s.errors} role="alert">{error}</p>}
-        <Button block disabled={busy} onClick={onPause}>{busy ? 'Pausing…' : `Yes, pause ${shown}`}</Button>
+        {(!already || already.kind === 'replaces') && (
+          <Button block disabled={busy} onClick={onPause}>{busy ? 'Pausing…' : `Yes, pause ${shown}`}</Button>
+        )}
       </div>
     </Sheet>
   );

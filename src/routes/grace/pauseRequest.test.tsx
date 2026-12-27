@@ -216,9 +216,30 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     await user.click(screen.getByRole('button', { name: 'Pause them' }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Pause Zainab?' }));
     expect(sheet.getByText('Admin · joined Nov 2026')).toBeTruthy();
-    expect(sheet.getByText('Zaynab has a similar name. You’ve chosen Zainab, Admin · joined Nov 2026, Sabr.')).toBeTruthy();
+    expect(sheet.getByText('Zaynab has a similar name (Sabr, joined Dec 2026). You’ve chosen Zainab (Sabr, joined Nov 2026).')).toBeTruthy();
     expect(sheet.getByText(/The app won’t count her five daily prayers on those days either\./)).toBeTruthy();
-    expect(sheet.getByText(/^Zainab already has a pause on those days: .*, some actions\.$/)).toBeTruthy();
+    expect(sheet.getByText(/^Zainab already has a pause of some actions \(.*\)\. This one replaces it on the days they share\.$/)).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Yes, pause Zainab' })).toBeTruthy();
+  });
+
+  it('END-PAUSE-UI-4: already paused with all actions on every chosen day: nothing to add, so no button', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [{
+      ...waiting, id: 'r8', status: 'approved', all_actions: true, effective_from: today, start_day: today, end_day: pauses.addDays(today, 9),
+      member: { id: 'z1', first_name: 'Zainab', time_zone: 'Africa/Lagos' },
+    }]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
+      { user_id: 'z1', first_name: 'Zainab', family_name: 'Sabr', role: 'member', joined_at: '2026-11-03T10:00:00Z', email: null, gender: 'sister' },
+    ]);
+    view.queryClient.setQueryData(pauses.memberTicksKey(TEST_SPACE.id, 'z1'), { today: 0, yesterday: 0 });
+    await user.selectOptions(await screen.findByLabelText('Member'), 'z1');
+    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: in hospital this week.');
+    await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Pause Zainab?' }));
+    expect(sheet.getByText('Zainab is already paused on all of these days.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Yes, pause Zainab' })).toBeNull();
+    expect(sheet.getByRole('button', { name: 'Choose someone else' })).toBeTruthy();
   });
 
 

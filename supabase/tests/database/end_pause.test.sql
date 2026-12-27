@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(53);
+select plan(57);
 
 insert into auth.users (id, email)
 select ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid, 'ep-' || n || '@example.test' from generate_series(1, 5) n;
@@ -253,6 +253,45 @@ select pg_temp.at('2027-04-06 09:00+00');
 select is(coalesce(pg_temp.preview(pg_temp.req('e2')) ->> 'mistake', 'none'), 'none', 'EP-52: made yesterday and started today: "a mistake" isn''t offered');
 select is((pg_temp.end_as('e4', pg_temp.req('e2')) ->> 'kept') || ' ' || (pg_temp.live('e2') like '%2027-04-06>2027-04-06%')::text, '0 true',
   'EP-53: ended from today, today stays paused');
+
+-- FIRST-PRAYERS in the evening (Reviewer, c602 point 2): on the prayers' first day the 8:30pm and 10pm notices count only
+-- their own actions. Two members of a group with built-in prayers, whose prayers count from Sat 10 Apr: Rafiq (e6) has
+-- ticked his three actions, Sadiq (e7) one of his three. Neither has ticked a prayer.
+select pg_temp.at('2027-04-01 09:00+00');
+insert into auth.users (id, email) values ('e9d00000-0000-4000-8000-0000000000e6', 'ep-6@example.test'), ('e9d00000-0000-4000-8000-0000000000e7', 'ep-7@example.test');
+update public.profiles set first_name = 'Member', gender = 'brother', time_zone = 'Africa/Lagos' where id in ('e9d00000-0000-4000-8000-0000000000e6', 'e9d00000-0000-4000-8000-0000000000e7');
+insert into public.spaces (id, slug, name) values ('e9d00000-0000-4000-8000-0000000000a3', 'end-pause-3', 'Prayers');
+insert into public.space_settings (space_id, salah_built_in, blocked_day_is_missed) values ('e9d00000-0000-4000-8000-0000000000a3', true, false);
+insert into public.memberships (space_id, user_id) values ('e9d00000-0000-4000-8000-0000000000a3', 'e9d00000-0000-4000-8000-0000000000e6'),
+  ('e9d00000-0000-4000-8000-0000000000a3', 'e9d00000-0000-4000-8000-0000000000e7');
+update public.tasks set effective_from = '2027-04-10' where space_id = 'e9d00000-0000-4000-8000-0000000000a3' and builtin is not null;
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+select ('e9d00000-0000-4000-8000-0000000000d' || n)::uuid, 'e9d00000-0000-4000-8000-0000000000a3', ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid,
+       '2027-04-01', 'faith', 'Goal', 30, 'days' from unnest(array[6, 7]) n;
+insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
+select 'e9d00000-0000-4000-8000-0000000000a3', ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid, ('e9d00000-0000-4000-8000-0000000000d' || n)::uuid,
+       'Action ' || k, '2027-04-01' from unnest(array[6, 7]) n cross join generate_series(1, 3) k;
+select pg_temp.at('2027-04-10 12:00+00');
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+select space_id, id, owner_id, '2027-04-10', true, now(), gen_random_uuid() from public.tasks
+ where space_id = 'e9d00000-0000-4000-8000-0000000000a3' and builtin is null
+   and (owner_id = 'e9d00000-0000-4000-8000-0000000000e6' or title = 'Action 1');
+select pg_temp.at('2027-04-10 19:30+00');
+select private.queue_due_notifications() from generate_series(1, 3);
+select pg_temp.at('2027-04-10 21:15+00');
+select private.queue_due_notifications() from generate_series(1, 3);
+create function pg_temp.evening(n int) returns text language sql as $$
+  select coalesce(string_agg(title || ': ' || body, ' / ' order by title), 'none') from public.notifications
+   where user_id = ('e9d00000-0000-4000-8000-0000000000e' || n)::uuid and kind in ('nudge', 'last_call') $$;
+select ok(private.is_first_prayer_day('e9d00000-0000-4000-8000-0000000000a3', 'e9d00000-0000-4000-8000-0000000000e6', '2027-04-10'),
+  'EP-54: it is their first day with prayers');
+select is(pg_temp.evening(6), 'none', 'EP-55: their own actions are enough, so neither evening notice is sent');
+select is(pg_temp.evening(7), 'One hour to the lock: 2 more and today counts. / Still time today: 2 actions left. You need 2 more for 80%.',
+  'EP-56: otherwise they count only their own actions');
+select pg_temp.at('2027-04-11 19:30+00');
+select private.queue_due_notifications() from generate_series(1, 3);
+select is((select count(*)::int from public.notifications where user_id = 'e9d00000-0000-4000-8000-0000000000e6' and kind = 'nudge'), 1,
+  'EP-57: the next evening, the prayers count in the notices again');
 
 select ok(not has_function_privilege('anon', 'public.admin_end_pause(uuid, boolean, text)', 'execute')
           and not has_function_privilege('anon', 'public.admin_end_pause_preview(uuid)', 'execute')

@@ -300,3 +300,24 @@ $n$'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 't
   if v_new = v_old then raise exception 'END-PAUSE: pause_requests_for_admin has changed; update this migration'; end if;
   execute v_new;
 end $$;
+
+-- 8. The prayers' first day, in the evening (Reviewer, #830 07:17, c602 point 2; here so that #949 doesn't restart).
+do $$
+declare
+  f regprocedure := 'private.queue_due_notifications()'::regprocedure;
+  v_old text := pg_get_functiondef(f);
+  v_mark text := '      -- 8pm nudge if under 50%: 8pm to 9pm.';
+  v_new text;
+begin
+  v_new := replace(v_old, v_mark, $b$      -- FIRST-PRAYERS (Reviewer, c602): on the prayers' first day the evening notices count only their own actions,
+      -- so neither is sent once those are enough, and "You need 4 more" never counts a prayer.
+      if v_local::time >= time '20:00' and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
+        select count(*) filter (where t.builtin is null), count(*) filter (where t.builtin is null and d.done) into v_total, v_done
+          from private.tasks_on(m.space_id, m.user_id, v_day) t
+          left join public.task_days d on d.task_id = t.id and d.day = v_day;
+        v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+      end if;
+$b$ || v_mark);
+  if v_new = v_old then raise exception 'END-PAUSE: private.queue_due_notifications has changed; update this migration'; end if;
+  execute v_new;
+end $$;
