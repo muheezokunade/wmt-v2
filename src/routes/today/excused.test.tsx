@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as excused from '../../lib/excused';
-import { myDayKey, type MyDay } from '../../lib/today';
+import { FIRST_PRAYERS_LINE, myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -80,6 +80,15 @@ describe('EXCUSED-2 on Today', () => {
     expect(within(aside).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fajr', 'Asr', 'Walk 6,000 steps']);
     expect(within(aside).queryAllByRole('checkbox')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
+  });
+
+  it('FIRST-PRAYERS-UI-1: the first day the prayers count, one quiet line above the list; not on other days', async () => {
+    const view = open(day({ prayers_first: true }), 'brother');
+    expect(await screen.findByText(FIRST_PRAYERS_LINE)).toBeTruthy();
+    view.unmount();
+    open(day(), 'brother');
+    await screen.findByRole('checkbox', { name: /Walk 6,000 steps/ });
+    expect(screen.queryByText(FIRST_PRAYERS_LINE)).toBeNull();
   });
 
   it('EXCUSED-2-UI-3: End now ends it', async () => {
