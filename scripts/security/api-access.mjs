@@ -358,7 +358,10 @@ console.log(`# Tables with no content in some Space: ${unseeded.length ? unseede
 function snapshot(V) {
   const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${V.id}')`);
   parts.push(`(select 'profiles:' || coalesce(md5(string_agg(p::text, '|' order by p.id)), '') from public.profiles p where p.id = any(array['${V.ids.join("','")}']::uuid[]))`);
-  return sql(`select concat_ws(E'\\n', ${parts.join(', ')})`);
+  // concat_ws takes at most 100 arguments, and there are nearly that many Space tables: join them in groups of 50, in order.
+  const groups = [];
+  for (let i = 0; i < parts.length; i += 50) groups.push(`concat_ws(E'\\n', ${parts.slice(i, i + 50).join(', ')})`);
+  return sql(`select concat_ws(E'\\n', ${groups.join(', ')})`);
 }
 const idList = (V) => `array['${V.ids.join("','")}']::uuid[]`;
 // Rows of the attacking Space A that name one of the target Space V's people.
