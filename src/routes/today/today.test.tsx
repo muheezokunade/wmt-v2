@@ -696,6 +696,8 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
       await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
       await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
       expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      // c609: the keyboard moves to the next action one frame after the tick; a person can't tap again before that.
+      await waitFor(() => expect(document.activeElement?.textContent ?? '').toContain('Walk 6,000 steps'));
       now += 600;
       await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
       expect(screen.queryByRole('dialog')).toBeNull();

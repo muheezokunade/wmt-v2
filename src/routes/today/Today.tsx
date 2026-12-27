@@ -1085,6 +1085,8 @@ export function Component() {
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
                   window.requestAnimationFrame(() => {
+                    // c609: if a sheet has opened since (a quick second tap), leave the focus in it.
+                    if (document.querySelector('[role="dialog"]')) return;
                     const to = confirm.done ? t.id : after?.id;
                     const el = to ? listRef.current?.querySelector<HTMLElement>(`[data-task="${to}"]`) : null;
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
