@@ -10,19 +10,22 @@ From a start date, the five prayers are compulsory and are no longer part of the
   update public.space_settings set prayers_apart_from = date '2027-01-01' where space_id = '<WMT space id>';
   ```
 - **While it's empty,** every close and every screen works exactly as before. `prayers_apart.test.sql` PA-1 to PA-5 prove this.
-- **It must be a future date:** a day that has already come in UTC+14 is refused. Once the date has come, nobody can change or clear it (`prayers_apart_started`).
+- **When it can be set:** what matters is what has already closed in that Space, not the clock.
+  - A date can be set, moved or cleared only while no day from it on has closed there (`prayers_apart_started`).
+  - A new date must come after every day already closed there (`prayers_apart_past`).
+  - So on Thursday 31 December at 23:10 Lagos, 1 January can still be set, even though Kuala Lumpur has started it, because nobody has closed it yet. PA-52 to PA-55 test this with members in Lagos, London and Kuala Lumpur.
 - **The rule switch:** `space_settings.prayers_compulsory`, on by default. Switching it off affects only days closed after the change.
 
 ## Checking
 - **The pretend day** (`scripts/pretend-day/run.sh`) gives the pretend group the same rule from 13 January. Three kinds check it: `prayer_left`, `only_prayers` and `excused_nothing`. Other kinds' answers switch to "own actions only" where the release has the update.
-- **Who sees what:** only the member sees which prayer was left. Every other reader shows a MUST left undone. `private.day_prayers` has no grants. To check a member's day by hand, use the service role only:
+- **Who sees what:** only the member sees which prayer was left. From the start date, anyone else sees a day missed for a compulsory item (an own MUST or a prayer) as "compulsory", with no %, counts, list or MUST flag. `pct` and `must_missed` on `day_results` are the member's alone (`my_day_results`, `admin_day_pcts`). `private.day_prayers` has no grants. To check a member's day by hand, use the service role only:
   ```sql
   select * from private.day_prayers where space_id = '<space>' and day = '<day>';
   ```
   This is for counts only. Never paste a row or a member's name on the board.
 
 ## Undo
-- **Run** `scripts/oneoff/2027-01-prayers-apart-undo.sql`. It reverses every patch from the live function bodies, so it refuses if any of them has changed since.
+- **Run** `scripts/oneoff/2027-01-prayers-apart-undo.sql`, and revert `src/lib/history.ts` and `src/lib/adminMissed.ts` with it (they call `my_day_results` and `admin_day_pcts`). It reverses every patch from the live function bodies, so it refuses if any of them has changed since.
 - **After it,** functions, grants, policies and triggers are identical to before the update. This was checked against #908's head, and re-applying the update gives 0 differences.
 - **Days already closed** keep their status. To recount one under the old rule, call `private.close_member_day(space, member, day)` once for each day.
 

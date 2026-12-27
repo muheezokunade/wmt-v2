@@ -5,18 +5,24 @@
 -- * From a start date, space_settings.prayers_apart_from (first counts Friday 1 January 2027). It stays empty until the
 --   Reviewer sets it, and while it's empty every close and every reader is exactly as before. The close reads it against
 --   the day being closed, never today, so a day before it keeps the old rule for good (recounted, undone, a late tick).
---   Once the date has come anywhere on Earth it can't be changed (a trigger refuses).
+--   It can't be set, moved or cleared once any day from it on has closed in that Space, and a new date must be later than
+--   every day already closed there (a trigger refuses), so it can be set on the evening of the release.
 -- * The one rule switch: space_settings.prayers_compulsory (on). Off, prayers neither count for the 80% nor fail the day.
 -- * One judge, private.prayers_apart_judge. day_results keeps its columns; from the start date tasks_total, tasks_done
---   and pct are own actions only. A day missed for a prayer stores must_missed = true, so anyone but the member reads it
---   as a MUST left undone (private.missed_reason), never as a prayer.
+--   and pct are own actions only. A day missed for a prayer stores must_missed = true. Anyone but the member reads a day
+--   missed for a compulsory item (an own MUST or a prayer) from the start date in one form, "compulsory", with no %, no
+--   counts, no list and no must_missed: missed_days_for_admin, an admin's missed_day_page, the Undo page.
+-- * Only the member reads pct and must_missed on day_results: the columns are no longer granted to members, and the two
+--   screens that read pct directly use my_day_results (her own) and admin_day_pcts (an admin; no % on those days).
 -- * The prayers' numbers (due, done, which were left) live in private.day_prayers, with no grants. The member reads
 --   them through my_day, missed_day_page, slept_off_day and export_my_data, and nobody else can.
--- * Prayers aren't due on excused days. A day with no own action and no prayer due (excused) closes as met, like an
---   ordinary day that counted, so it can't be told apart. On the prayers' first day (FIRST-PRAYERS) unticked prayers still
+-- * Prayers aren't due on excused days. A day with no own action and no prayer due (excused) closes as perfect 0/0, the
+--   same row as any day with no own action and all five prayers, so it can't be told apart. On the prayers' first day (FIRST-PRAYERS) unticked prayers still
 --   can't make the day missed, and every own action done is perfect, as before.
 -- * Family, buddy and "on track" during the day go by own actions only.
--- * The last call names the prayers still unticked, to the member; the 8pm nudge counts own actions.
+-- * The last call names the prayers still unticked, to the member ("Jumu'ah or Dhuhr" on a Friday); the 8pm nudge counts
+--   own actions; both are worked out only inside their windows. The morning of the start date, one notice (Claude 4's
+--   words). set_task_done answers with own actions.
 -- * "Make this prayer a MUST" (set_salah_must) refuses once a start date is set.
 --
 -- Every function is patched from its live body, and each patch refuses to apply if the body has changed.
@@ -30,22 +36,24 @@ alter table public.space_settings
 comment on column public.space_settings.prayers_apart_from is
   'PRAYERS-APART: the first day on which the five prayers stand apart (compulsory, not in the standard). Null: never.';
 
--- The day a date has come somewhere: the earliest calendar on Earth (UTC+14).
+-- What matters is what has closed in that Space (Reviewer, c672): once any day from the date on has closed, the date
+-- stays; a new date must come after every day already closed there. So it can be set on the release evening for the next
+-- day, even where members far east have already started it, as long as none of them has closed it.
 create function private.prayers_apart_date_guard()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
-declare
-  v_first_today date := (private.rules_now() at time zone 'Pacific/Kiritimati')::date;
 begin
   if tg_op = 'UPDATE' and new.prayers_apart_from is not distinct from old.prayers_apart_from then
     return new;
   end if;
-  if tg_op = 'UPDATE' and old.prayers_apart_from is not null and old.prayers_apart_from <= v_first_today then
+  if tg_op = 'UPDATE' and old.prayers_apart_from is not null
+     and exists (select 1 from public.day_results r where r.space_id = old.space_id and r.day >= old.prayers_apart_from) then
     raise exception 'prayers_apart_started' using errcode = 'P0001';
   end if;
-  if new.prayers_apart_from is not null and new.prayers_apart_from <= v_first_today then
+  if new.prayers_apart_from is not null
+     and exists (select 1 from public.day_results r where r.space_id = new.space_id and r.day >= new.prayers_apart_from) then
     raise exception 'prayers_apart_past' using errcode = 'P0001';
   end if;
   return new;
@@ -143,7 +151,7 @@ begin
       when c.due > 0 and c.prayers_done = c.due then 'perfect'
       when c.due > 0 and c.prayers_done > 0 then 'met'             -- only on the prayers' first day (v_left is false)
       when c.due > 0 then 'no_tasks'                               -- the first day, nothing ticked (FIRST-PRAYERS)
-      when c.excused then 'met'                                    -- excused, nothing of her own: like any day that counts
+      when c.excused then 'perfect'                                -- excused, nothing of her own: the same row as all five
       else 'no_tasks' end
     when c.own_done = c.own_total and (c.prayers_done = c.due or c.first_day) then 'perfect'   -- FIRST-PRAYERS: as before
     when c.own_done * 100 >= v_std * c.own_total then 'met'
@@ -192,8 +200,19 @@ as $$
 $$;
 revoke all on function private.my_missed_reason(public.day_results) from public, anon, authenticated;
 
+-- A prayer's name on a day: "Jumu'ah or Dhuhr" on a Friday, as Today says it.
+create function private.prayer_name(p_key text, p_day date)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when p_key = 'dhuhr' and extract(isodow from p_day) = 5 then 'Jumu''ah or Dhuhr' else initcap(p_key) end
+$$;
+revoke all on function private.prayer_name(text, date) from public, anon, authenticated;
+
 -- "Asr still unticked, and 2 more of your own."
-create function private.last_call_words(p_left text[], p_short boolean, p_need integer)
+create function private.last_call_words(p_left text[], p_short boolean, p_need integer, p_day date)
 returns text
 language sql
 immutable
@@ -203,13 +222,60 @@ as $$
     when cardinality(p_left) = 0 then format('%s more and today counts.', p_need)
     else format('%s still unticked%s',
            case cardinality(p_left)
-             when 1 then initcap(p_left[1])
-             else array_to_string((select array_agg(initcap(x) order by o) from unnest(p_left[1:cardinality(p_left) - 1]) with ordinality u(x, o)), ', ')
-                  || ' and ' || initcap(p_left[cardinality(p_left)]) end,
+             when 1 then private.prayer_name(p_left[1], p_day)
+             else array_to_string((select array_agg(private.prayer_name(x, p_day) order by o)
+                                     from unnest(p_left[1:cardinality(p_left) - 1]) with ordinality u(x, o)), ', ')
+                  || ' and ' || private.prayer_name(p_left[cardinality(p_left)], p_day) end,
            case when p_short then format(', and %s more of your own.', p_need) else '.' end)
   end
 $$;
-revoke all on function private.last_call_words(text[], boolean, integer) from public, anon, authenticated;
+revoke all on function private.last_call_words(text[], boolean, integer, date) from public, anon, authenticated;
+
+-- A day missed for a compulsory item, from the start date: what anyone but its member may know of it is "compulsory".
+create function private.compulsory_left(r public.day_results)
+returns boolean
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select r.status = 'missed' and not r.blocked and private.prayers_apart_on(r.space_id, r.day)
+     and private.missed_reason(r) = 'must'
+$$;
+revoke all on function private.compulsory_left(public.day_results) from public, anon, authenticated;
+
+-- 3b. pct and must_missed: the member's alone ----------------------------------------------------------------------------
+revoke select (pct, must_missed) on public.day_results from authenticated;
+
+-- Her own days, for her history (src/lib/history.ts).
+create function public.my_day_results(p_space uuid)
+returns table (day date, status public.day_status, pct smallint)
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select r.day, r.status, r.pct from public.day_results r
+   where r.space_id = p_space and r.user_id = private.current_user_id()
+$$;
+revoke all on function public.my_day_results(uuid) from public, anon;
+grant execute on function public.my_day_results(uuid) to authenticated;
+
+-- An admin's % beside a member's owed items (src/lib/adminMissed.ts): none on a day missed for a compulsory item.
+create function public.admin_day_pcts(p_space uuid, p_members uuid[], p_days date[])
+returns table (user_id uuid, day date, pct smallint)
+language plpgsql
+stable security definer
+set search_path = ''
+as $$
+begin
+  perform private.require_admin(p_space);
+  return query
+  select r.user_id, r.day, case when private.compulsory_left(r) then null else r.pct end
+    from public.day_results r
+   where r.space_id = p_space and r.user_id = any (p_members) and r.day = any (p_days);
+end;
+$$;
+revoke all on function public.admin_day_pcts(uuid, uuid[], date[]) from public, anon;
+grant execute on function public.admin_day_pcts(uuid, uuid[], date[]) to authenticated;
 
 -- 4. Patches, each from the live body ---------------------------------------------------------------------------------
 create function pg_temp.pa_patch(p_fn regprocedure, p_old text, p_new text)
@@ -278,6 +344,15 @@ $n$    when r.must_missed and (coalesce((select s.non_negotiable_miss_is_missed_
                                        where s.space_id = r.space_id), true)
                             or r.pct >= coalesce((select s.daily_standard_pct from public.space_settings s
                                                    where s.space_id = r.space_id), 80)) then 'must'   -- PRAYERS-APART$n$);
+
+-- 4b2. The admin's missed days and the Undo page: the same one form.
+select pg_temp.pa_patch('public.missed_days_for_admin(uuid)',
+$o$                 'day', r.day, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed, 'reason', private.missed_reason(r),$o$,
+$n$                 'day', r.day,
+                 'pct', case when private.compulsory_left(r) then null else r.pct end,   -- PRAYERS-APART
+                 'blocked', r.blocked,
+                 'must_missed', case when private.compulsory_left(r) then null else r.must_missed end,
+                 'reason', case when private.compulsory_left(r) then 'compulsory' else private.missed_reason(r) end,$n$);
 
 -- 4c. Today.
 select pg_temp.pa_patch('public.my_day(uuid)',
@@ -363,6 +438,15 @@ $n$  v_reason := private.missed_reason(v_was);
   end if;$n$);
 
 select pg_temp.pa_patch('public.missed_day_page(uuid, date, uuid)',
+$o$  -- An admin looked at a member's day: who, whose and which day. Never which actions.$o$,
+$n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
+  if private.compulsory_left(r) then
+    v_page := (v_page - 'pct' - 'done' - 'total' - 'tasks') || jsonb_build_object('reason', 'compulsory');
+  end if;
+
+  -- An admin looked at a member's day: who, whose and which day. Never which actions.$n$);
+
+select pg_temp.pa_patch('public.missed_day_page(uuid, date, uuid)',
 $o$    return v_page || jsonb_build_object(
       'undone',$o$,
 $n$    return v_page || jsonb_build_object(
@@ -386,12 +470,21 @@ select pg_temp.pa_patch('private.queue_due_notifications()',
 $o$      -- 8pm nudge if under 50%: 8pm to 9pm.$o$,
 $n$      -- PRAYERS-APART: from the start date the nudge and the last call count own actions only, and the last call names
       -- the due prayers still unticked (none on excused days or on the prayers' first day).
+      -- Worked out only inside the 8pm and last-hour windows (Reviewer, c672: this runs for everyone every few minutes).
       v_pleft := '{}';
-      if private.prayers_apart_on(m.space_id, v_day) then
+      if ((v_local::time >= time '20:00' and v_local::time < time '21:00') or v_now >= v_lock - interval '1 hour')
+         and private.prayers_apart_on(m.space_id, v_day) then
         select c.own_total, c.own_done, case when c.compulsory then c.prayers_left else '{}'::text[] end
           into v_total, v_done, v_pleft
           from private.prayers_apart_counts(m.space_id, m.user_id, v_day) c;
         v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+      end if;
+      -- PRAYERS-APART (Claude 4's words, #988): the morning of the start date, 5:30 to 9am, once.
+      if v_local::time >= time '05:30' and v_local::time < time '09:00'
+         and (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own from today',
+          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.$n$);
 
@@ -404,7 +497,19 @@ $n$      if v_paused is null and v_now >= v_lock - interval '1 hour'
          and (v_done * 100 < v_standard * v_total or cardinality(v_pleft) > 0)   -- PRAYERS-APART
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
-          private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need), '/today', 'lastcall:' || v_day, true);$n$);
+          private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need, v_day), '/today', 'lastcall:' || v_day, true);$n$);
+
+-- 4g2. A tick's answer: own actions, from the start date (the phone's "x of y" after a tick).
+select pg_temp.pa_patch('public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone)',
+$o$  select count(*), count(*) filter (where d.done) into v_total, v_done
+    from private.tasks_on(v_task.space_id, v_user, p_day) t
+    left join public.task_days d on d.task_id = t.id and d.day = p_day;
+  -- SYNC-LATER part B$o$,
+$n$  select count(*), count(*) filter (where d.done) into v_total, v_done
+    from private.tasks_on(v_task.space_id, v_user, p_day) t
+    left join public.task_days d on d.task_id = t.id and d.day = p_day
+   where t.builtin is null or not private.prayers_apart_on(v_task.space_id, p_day);   -- PRAYERS-APART
+  -- SYNC-LATER part B$n$);
 
 -- 4h. "Prayers you must not miss": every prayer is, once a start date is set.
 select pg_temp.pa_patch('public.set_salah_must(uuid, text, boolean)',

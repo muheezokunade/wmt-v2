@@ -1,4 +1,5 @@
 -- PRAYERS-APART undo (20270222997500), by itself. Staging first; on production only with Muheez.
+-- The two screens' reads of pct go back to the table (src/lib/history.ts, adminMissed.ts must be reverted with it).
 -- Each patched function goes back to its body before the update: every patch is reversed from the live body, and refuses
 -- if the body has changed since. Then the new functions, the trigger, the table and the two settings go.
 -- What stays: days closed under the rule keep the status they were given (nothing is recounted). A day can be closed again
@@ -21,6 +22,7 @@ begin
 end;
 $$;
 
+
 select pg_temp.pa_unpatch('public.export_my_data()',
 $n$  v_out := v_out || jsonb_build_object('day_prayers', (   -- PRAYERS-APART
     select coalesce(jsonb_agg(jsonb_build_object('space_id', x.space_id, 'day', x.day, 'due', x.due, 'done', x.done,
@@ -36,12 +38,23 @@ $n$  if v_user is null then raise exception 'not_signed_in' using errcode = '425
   end if;$n$,
 $o$  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;$o$);
 
+select pg_temp.pa_unpatch('public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone)',
+$n$  select count(*), count(*) filter (where d.done) into v_total, v_done
+    from private.tasks_on(v_task.space_id, v_user, p_day) t
+    left join public.task_days d on d.task_id = t.id and d.day = p_day
+   where t.builtin is null or not private.prayers_apart_on(v_task.space_id, p_day);   -- PRAYERS-APART
+  -- SYNC-LATER part B$n$,
+$o$  select count(*), count(*) filter (where d.done) into v_total, v_done
+    from private.tasks_on(v_task.space_id, v_user, p_day) t
+    left join public.task_days d on d.task_id = t.id and d.day = p_day;
+  -- SYNC-LATER part B$o$);
+
 select pg_temp.pa_unpatch('private.queue_due_notifications()',
 $n$      if v_paused is null and v_now >= v_lock - interval '1 hour'
          and (v_done * 100 < v_standard * v_total or cardinality(v_pleft) > 0)   -- PRAYERS-APART
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
-          private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need), '/today', 'lastcall:' || v_day, true);$n$,
+          private.last_call_words(v_pleft, v_done * 100 < v_standard * v_total, v_need, v_day), '/today', 'lastcall:' || v_day, true);$n$,
 $o$      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total
          and private.counts_on(m.space_id, m.user_id, v_day) then   -- NEWCOMERS
         perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
@@ -50,12 +63,21 @@ $o$      if v_paused is null and v_now >= v_lock - interval '1 hour' and v_done 
 select pg_temp.pa_unpatch('private.queue_due_notifications()',
 $n$      -- PRAYERS-APART: from the start date the nudge and the last call count own actions only, and the last call names
       -- the due prayers still unticked (none on excused days or on the prayers' first day).
+      -- Worked out only inside the 8pm and last-hour windows (Reviewer, c672: this runs for everyone every few minutes).
       v_pleft := '{}';
-      if private.prayers_apart_on(m.space_id, v_day) then
+      if ((v_local::time >= time '20:00' and v_local::time < time '21:00') or v_now >= v_lock - interval '1 hour')
+         and private.prayers_apart_on(m.space_id, v_day) then
         select c.own_total, c.own_done, case when c.compulsory then c.prayers_left else '{}'::text[] end
           into v_total, v_done, v_pleft
           from private.prayers_apart_counts(m.space_id, m.user_id, v_day) c;
         v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+      end if;
+      -- PRAYERS-APART (Claude 4's words, #988): the morning of the start date, 5:30 to 9am, once.
+      if v_local::time >= time '05:30' and v_local::time < time '09:00'
+         and (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own from today',
+          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+        v_queued := v_queued + 1;
       end if;
       -- 8pm nudge if under 50%: 8pm to 9pm.$n$,
 $o$      -- 8pm nudge if under 50%: 8pm to 9pm.$o$);
@@ -77,6 +99,15 @@ $n$    return v_page || jsonb_build_object(
       'undone',$n$,
 $o$    return v_page || jsonb_build_object(
       'undone',$o$);
+
+select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
+$n$  -- PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form, with no %, counts or list.
+  if private.compulsory_left(r) then
+    v_page := (v_page - 'pct' - 'done' - 'total' - 'tasks') || jsonb_build_object('reason', 'compulsory');
+  end if;
+
+  -- An admin looked at a member's day: who, whose and which day. Never which actions.$n$,
+$o$  -- An admin looked at a member's day: who, whose and which day. Never which actions.$o$);
 
 select pg_temp.pa_unpatch('public.missed_day_page(uuid, date, uuid)',
 $n$  v_reason := private.missed_reason(v_was);
@@ -158,6 +189,14 @@ select pg_temp.pa_unpatch('public.my_day(uuid)',
 $n$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.my_missed_reason(r)) from public.day_results r$n$,
 $o$    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.missed_reason(r)) from public.day_results r$o$);
 
+select pg_temp.pa_unpatch('public.missed_days_for_admin(uuid)',
+$n$                 'day', r.day,
+                 'pct', case when private.compulsory_left(r) then null else r.pct end,   -- PRAYERS-APART
+                 'blocked', r.blocked,
+                 'must_missed', case when private.compulsory_left(r) then null else r.must_missed end,
+                 'reason', case when private.compulsory_left(r) then 'compulsory' else private.missed_reason(r) end,$n$,
+$o$                 'day', r.day, 'pct', r.pct, 'blocked', r.blocked, 'must_missed', r.must_missed, 'reason', private.missed_reason(r),$o$);
+
 select pg_temp.pa_unpatch('private.missed_reason(public.day_results)',
 $n$    when r.must_missed and (coalesce((select s.non_negotiable_miss_is_missed_day from public.space_settings s
                                        where s.space_id = r.space_id), true)
@@ -207,7 +246,12 @@ begin$n$,
 $o$  v_blocked boolean := false;
 begin$o$);
 
-drop function private.last_call_words(text[], boolean, integer);
+grant select (pct, must_missed) on public.day_results to authenticated;
+drop function public.admin_day_pcts(uuid, uuid[], date[]);
+drop function public.my_day_results(uuid);
+drop function private.compulsory_left(public.day_results);
+drop function private.last_call_words(text[], boolean, integer, date);
+drop function private.prayer_name(text, date);
 drop function private.my_missed_reason(public.day_results);
 drop function private.prayers_apart_block(uuid, uuid, date);
 drop function private.prayers_apart_judge(uuid, uuid, date, boolean);

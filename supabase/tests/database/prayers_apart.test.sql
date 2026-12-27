@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(47);
+select plan(63);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -91,17 +91,20 @@ select is((select (m ->> 'pct')::int from jsonb_array_elements(public.my_day(pg_
             where m ->> 'user_id' = pg_temp.u(3)::text), 100, 'PA-5: no date set: the family sees prayers in the %, as before');
 reset role;
 
+select set_config('wmt.test_now', '2027-03-10 06:30+00', true);
+select private.queue_due_notifications();
+select is((select count(*)::int from public.notifications where space_id = pg_temp.s() and dedupe_key like 'prayers-apart-day:%'), 0,
+  'PA-5b: no date set: no "stand on their own" notice');
+
 -- 2. The date --------------------------------------------------------------------------------------------------------
-select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
+select throws_ok($$update public.space_settings set prayers_apart_from = '2027-03-10' where space_id = 'f9975000-0000-4000-8000-0000000000a1'$$,
+  'P0001', 'prayers_apart_past', 'PA-6: a date on or before a day already closed in the Space can''t be set');
+-- (The days above were closed only to show the rule without a date; they go, as if never closed.)
+delete from public.day_results where space_id = pg_temp.s() and day >= '2027-03-10';
+update public.space_settings set prayers_apart_from = '2027-03-12' where space_id = pg_temp.s();
 update public.space_settings set prayers_apart_from = '2027-03-10' where space_id = pg_temp.s();
-select set_config('wmt.test_now', '2027-03-09 11:00+00', true);   -- already 10 March in Kiritimati
-select throws_ok($$update public.space_settings set prayers_apart_from = '2027-03-20' where space_id = 'f9975000-0000-4000-8000-0000000000a1'$$,
-  'P0001', 'prayers_apart_started', 'PA-6: once the date has come somewhere, it can''t be changed');
-select throws_ok($$update public.space_settings set prayers_apart_from = null where space_id = 'f9975000-0000-4000-8000-0000000000a1'$$,
-  'P0001', 'prayers_apart_started', 'PA-7: nor cleared');
-select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
-select throws_ok($$update public.space_settings set prayers_apart_from = '2027-02-01' where space_id = 'f9975000-0000-4000-8000-0000000000a1'$$,
-  'P0001', 'prayers_apart_past', 'PA-8: a date that has come can''t be set');
+select is((select prayers_apart_from from public.space_settings where space_id = pg_temp.s()), date '2027-03-10',
+  'PA-7: before any day from it has closed, the date can be set and moved');
 
 -- 3. The rule --------------------------------------------------------------------------------------------------------
 select is(pg_temp.close(1, '2027-03-09') || ' / ' || pg_temp.prayers(1, '2027-03-09'), 'met / none',
@@ -116,8 +119,8 @@ select is(pg_temp.close(3, '2027-03-10') || ' / ' || pg_temp.stored(3, '2027-03-
 select is(pg_temp.close(3, '2027-03-11'), 'missed', 'PA-14: no own actions and one prayer left: missed');
 select is(pg_temp.close(4, '2027-03-10') || ' / ' || pg_temp.prayers(4, '2027-03-10'), 'met / 0 0 {} true',
   'PA-15: excused days: no prayer is due, so none can make it missed; 4 of 5 own counts');
-select is(pg_temp.close(5, '2027-03-10') || ' / ' || pg_temp.stored(5, '2027-03-10'), 'met / met 0/0 100%',
-  'PA-16: excused, nothing of her own: closes like an ordinary day that counted');
+select is(pg_temp.close(5, '2027-03-10') || ' / ' || pg_temp.stored(5, '2027-03-10'), 'perfect / perfect 0/0 100%',
+  'PA-16: excused, nothing of her own: perfect 0/0, as any day with no own action and all five prayers');
 select is(pg_temp.close(6, '2027-03-10'), 'perfect', 'PA-17: everything done: perfect');
 select is(pg_temp.close(7, '2027-03-10') || ' / ' || pg_temp.stored(7, '2027-03-10'), 'met / met 4/5 80%',
   'PA-18: all five prayers and 80% of own: met, the % is own actions only');
@@ -125,6 +128,14 @@ select is(pg_temp.close(8, '2027-03-10') || ' / ' || pg_temp.prayers(8, '2027-03
   'PA-19: the prayers'' first day: unticked prayers can''t make it missed, and every own action done is perfect, as before');
 select is((select streak from public.member_stats where space_id = pg_temp.s() and user_id = pg_temp.u(5)), 1,
   'PA-20: the excused day without actions counts like any other: the streak grows');
+select is((select to_jsonb(r) - 'user_id' - 'closed_at' - 'corrected_at' from public.day_results r where r.user_id = pg_temp.u(5) and r.day = '2027-03-10'),
+          (select to_jsonb(r) - 'user_id' - 'closed_at' - 'corrected_at' from public.day_results r where r.user_id = pg_temp.u(3) and r.day = '2027-03-10'),
+  'PA-20b: field by field, her row is the row of a member with no own action who ticked all five');
+select is((select jsonb_agg(l.amount order by l.key) from (select amount, split_part(key, ':', 1) as key from public.coin_ledger where user_id = pg_temp.u(5) and day = '2027-03-10'
+                                                           union all select amount, 'xp' from public.xp_ledger where user_id = pg_temp.u(5) and day = '2027-03-10') l),
+          (select jsonb_agg(l.amount order by l.key) from (select amount, split_part(key, ':', 1) as key from public.coin_ledger where user_id = pg_temp.u(3) and day = '2027-03-10'
+                                                           union all select amount, 'xp' from public.xp_ledger where user_id = pg_temp.u(3) and day = '2027-03-10') l),
+  'PA-20c: and the same coins and XP');
 
 -- 4. Who sees what ---------------------------------------------------------------------------------------------------
 select is(private.missed_reason(r), 'must', 'PA-21: anyone but the member reads a missed prayer as a MUST left undone')
@@ -140,6 +151,7 @@ select set_config('wmt.test_now', '2027-03-11 12:00+00', true);
 select pg_temp.as_user(1);
 set local role authenticated;
 select throws_ok($$select * from private.day_prayers$$, '42501', null, 'PA-24: the member can''t read the table directly either');
+select is((select pct from public.my_day_results(pg_temp.s()) where day = '2027-03-10'), 100::smallint, 'PA-24b: her own % through my_day_results');
 select is((select public.missed_day_page(pg_temp.s(), '2027-03-10') ->> 'reason'), 'prayer', 'PA-25: the missed-day page: the member sees the prayer');
 select is((select public.missed_day_page(pg_temp.s(), '2027-03-10') -> 'prayers' -> 'left'), '["isha"]'::jsonb, 'PA-26: and which one');
 select is((select (p ->> 'done') || '/' || (p ->> 'total') || ' ' || (p ->> 'pct') from public.missed_day_page(pg_temp.s(), '2027-03-10') p),
@@ -162,17 +174,27 @@ reset role;
 select pg_temp.as_user(9);   -- the owner
 set local role authenticated;
 select throws_ok($$select * from private.day_prayers$$, '42501', null, 'PA-34: the owner can''t read the prayers apart');
-select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'must',
-  'PA-35: an admin''s missed-day page gives the words for a MUST');
-select ok((select not (p ? 'prayers') and not exists (select 1 from jsonb_array_elements(p -> 'tasks') t where t ->> 'builtin' is not null)
-             and p ->> 'total' = '5' from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
-  'PA-36: and no prayer at all, only her five own actions');
-select is((select m ->> 'reason' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
-            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'), 'must',
-  'PA-37: the admin list says MUST too');
+select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'compulsory',
+  'PA-35: an admin''s missed-day page: a compulsory action was left undone');
+select ok((select not (p ?| array['prayers', 'pct', 'done', 'total', 'tasks']) from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
+  'PA-36: with no %, no counts, no list and no prayer');
+select is((select m - 'member' - 'own' - 'pardon_open' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
+            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'),
+  '{"day": "2027-03-10", "pct": null, "reason": "compulsory", "blocked": false, "must_missed": null}'::jsonb,
+  'PA-37: the admin list and the Undo page: the same one form, no % and no MUST flag');
+select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(1), pg_temp.u(2)], array[date '2027-03-10']) order by pct nulls first limit 1), null::smallint,
+  'PA-37b: and no % beside her owed items');
+select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(2)], array[date '2027-03-10'])), 60::smallint,
+  'PA-37c: a day missed for being under 80% keeps its %');
+select throws_ok($$select pct from public.day_results$$, '42501', null, 'PA-37d: an admin can''t read pct from the table');
+select throws_ok($$select must_missed from public.day_results$$, '42501', null, 'PA-37e: nor must_missed');
 select ok(not exists (select 1 from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
                        where m -> 'member' ->> 'id' = pg_temp.u(5)::text),
   'PA-38: the excused day without actions isn''t among an admin''s missed days: it closed like any day that counted');
+select is((select jsonb_agg(to_jsonb(x) order by x.day) from (select r.day, r.status from public.day_results r
+             where r.space_id = pg_temp.s() and r.user_id in (pg_temp.u(3), pg_temp.u(5)) and r.day = '2027-03-10') x)::text,
+          '[{"day": "2027-03-10", "status": "perfect"}, {"day": "2027-03-10", "status": "perfect"}]',
+  'PA-38b: what an admin may read of the two rows is the same');
 reset role;
 
 -- 5. During the day --------------------------------------------------------------------------------------------------
@@ -223,6 +245,51 @@ select is(pg_temp.close(3, '2027-03-11') || ' / ' || pg_temp.prayers(3, '2027-03
   'PA-46: with prayers_compulsory off, a prayer left doesn''t miss the day');
 update public.space_settings set prayers_compulsory = true where space_id = pg_temp.s();
 select is(pg_temp.close(3, '2027-03-11'), 'missed', 'PA-47: and back on, it does');
+
+-- 9. A tick's answer counts own actions --------------------------------------------------------------------------
+select set_config('wmt.test_now', '2027-03-12 12:00+00', true);
+select pg_temp.as_user(7);
+set local role authenticated;
+select is((select (x ->> 'done') || '/' || (x ->> 'total') || ' ' || (x ->> 'pct') from public.set_task_done(
+             (select id from public.tasks where owner_id = pg_temp.u(7) and builtin = 'fajr'), '2027-03-12', true, gen_random_uuid()) x),
+  '0/5 0', 'PA-48: a prayer tick answers with her own actions only');
+reset role;
+
+-- 10. Fridays and the morning notice ---------------------------------------------------------------------------------
+select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'), 'Jumu''ah or Dhuhr and Isha still unticked.',
+  'PA-49: on a Friday the last call says "Jumu''ah or Dhuhr", as Today does');
+select is(private.last_call_words(array['fajr', 'dhuhr', 'isha'], true, 2, '2027-03-11'), 'Fajr, Dhuhr and Isha still unticked, and 2 more of your own.',
+  'PA-50: three prayers and own actions short');
+-- The start date is 10 March: the notice that morning, once, and not on the days beside it.
+select set_config('wmt.test_now', '2027-03-09 06:30+00', true); select private.queue_due_notifications();
+select set_config('wmt.test_now', '2027-03-10 06:30+00', true); select private.queue_due_notifications(); select private.queue_due_notifications();
+select set_config('wmt.test_now', '2027-03-11 06:30+00', true); select private.queue_due_notifications();
+select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = pg_temp.u(6) and dedupe_key like 'prayers-apart-day:%'),
+  'prayers-apart-day:2027-03-10 Your five prayers stand on their own from today', 'PA-51: the morning of the start date, one notice, and not on the days beside it');
+
+-- 11. Setting the date on the release evening (Thursday 31 December, 23:10 Lagos = 22:10 UTC) --------------------------
+create function pg_temp.r() returns uuid language sql immutable as $$ select 'f9975000-0000-4000-8000-0000000000a3'::uuid $$;
+insert into auth.users (id, email) select ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, 'pa-tz-' || n || '@example.test' from generate_series(1, 3) n;
+update public.profiles set gender = 'brother', first_name = 'Member',
+  time_zone = case right(id::text, 1) when '1' then 'Africa/Lagos' when '2' then 'Europe/London' else 'Asia/Kuala_Lumpur' end
+ where id::text like 'f9975000-0000-4000-8000-0000000000d_';
+insert into public.spaces (id, slug, name) values (pg_temp.r(), 'prayers-apart-tz', 'Three time zones');
+insert into public.space_settings (space_id, salah_built_in) values (pg_temp.r(), true);
+insert into public.memberships (space_id, user_id) select pg_temp.r(), ('f9975000-0000-4000-8000-0000000000d' || n)::uuid from generate_series(1, 3) n;
+update public.tasks set effective_from = '2026-12-01' where space_id = pg_temp.r() and builtin is not null;
+select set_config('wmt.test_now', '2026-12-31 22:10+00', true);
+select private.close_member_day(pg_temp.r(), ('f9975000-0000-4000-8000-0000000000d' || n)::uuid, '2026-12-31') from generate_series(1, 3) n;
+select is((select string_agg(right(user_id::text, 1) || ' ' || day, ', ' order by user_id) from public.day_results where space_id = pg_temp.r()),
+  '1 2026-12-31, 3 2026-12-31', 'PA-52: at 23:10 Lagos, Lagos and Kuala Lumpur have closed 31 December, London hasn''t');
+update public.space_settings set prayers_apart_from = '2027-01-01' where space_id = pg_temp.r();
+select is((select prayers_apart_from from public.space_settings where space_id = pg_temp.r()), date '2027-01-01',
+  'PA-53: so the date can be set then, for 1 January');
+select set_config('wmt.test_now', '2027-01-01 15:10+00', true);   -- Kuala Lumpur's 1 January has closed
+select private.close_member_day(pg_temp.r(), 'f9975000-0000-4000-8000-0000000000d3', '2027-01-01');
+select throws_ok($$update public.space_settings set prayers_apart_from = '2027-01-02' where space_id = 'f9975000-0000-4000-8000-0000000000a3'$$,
+  'P0001', 'prayers_apart_started', 'PA-54: once a day from it has closed anywhere, it can''t be moved');
+select throws_ok($$update public.space_settings set prayers_apart_from = null where space_id = 'f9975000-0000-4000-8000-0000000000a3'$$,
+  'P0001', 'prayers_apart_started', 'PA-55: or cleared');
 
 select * from finish();
 rollback;

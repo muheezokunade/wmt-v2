@@ -60,7 +60,7 @@ create function pg_temp.members() returns setof kinds language sql as $$ select 
 create function pg_temp.solo_in() returns boolean language sql as $$ select to_regproc('public.set_member_solo') is not null $$;
 create function pg_temp.no_fee_in() returns boolean language sql as $$ select to_regproc('public.set_fee_free') is not null $$;
 create function pg_temp.deadline_in() returns boolean language sql as $$ select to_regproc('private.fee_deadline') is not null $$;
--- PRAYERS-APART (20270222997500): where the release has it, the group's prayers stand apart from 13 January, as WMT's do
+-- PRAYERS-APART (20270222997500): where the release has it, the group's prayers stand apart from 12 January (the day before), as WMT's do
 -- from 1 January. Where it doesn't, the old rule, and its kinds are skipped.
 create function pg_temp.apart_in() returns boolean language sql as $$ select to_regproc('private.prayers_apart_judge') is not null $$;
 
@@ -71,7 +71,7 @@ insert into public.space_settings (space_id, salah_built_in, miss_reflection_not
 values (pg_temp.s(), true, true, true, 500000, true, true);
 do $$ begin
   if pg_temp.apart_in() then
-    execute 'update public.space_settings set prayers_apart_from = date ''2027-01-13'' where space_id = $1' using pg_temp.s();
+    execute 'update public.space_settings set prayers_apart_from = date ''2027-01-12'' where space_id = $1' using pg_temp.s();
   end if;
 end $$;
 insert into auth.users (id, email) select pg_temp.u(n), 'pretend-' || n || '@example.test' from kinds where k <> 'new_today';
@@ -329,15 +329,15 @@ select pg_temp.note(k, 'streak', (select streak::text from public.member_stats w
 select pg_temp.note(k, 'told', pg_temp.told(k)) from pg_temp.members();
 select pg_temp.note('prayer_left', 'last call', (select body from public.notifications where space_id = pg_temp.s()
                                                   and user_id = pg_temp.who('prayer_left') and dedupe_key = 'lastcall:2027-01-13'));
--- What an admin sees of her missed day: the words for a MUST, and no prayer.
+-- What an admin sees of her missed day: one form for anything compulsory, with no %, counts, list or prayer.
 create function pg_temp.admin_sees(p_k text) returns text language plpgsql as $$
 declare p jsonb;
 begin
   perform pg_temp.as_member('admin');
   p := public.missed_day_page(pg_temp.s(), '2027-01-13', pg_temp.who(p_k));
   execute 'reset role';
-  return (p ->> 'reason') || ', ' || (p ->> 'done') || ' of ' || (p ->> 'total') || ', prayers shown: '
-      || (select count(*) from jsonb_array_elements(p -> 'tasks') t where t ->> 'builtin' is not null);
+  return (p ->> 'reason') || ', shown: '
+      || coalesce((select string_agg(k, ',' order by k) from jsonb_object_keys(p) k where k in ('pct', 'done', 'total', 'tasks', 'prayers')), 'none');
 end $$;
 select pg_temp.note('prayer_left', 'admin sees', pg_temp.admin_sees('prayer_left'));
 select pg_temp.note('ended_as_mistake', '11th and 12th', pg_temp.day('ended_as_mistake', '2027-01-11') || ', ' || pg_temp.day('ended_as_mistake', '2027-01-12'));
@@ -466,14 +466,14 @@ insert into want values
   ('prayer_left', 'streak', '0', 'A missed day takes the streak back to nothing.'),
   ('prayer_left', 'told', 'One hour to the lock | Your day is ready', 'Own actions done by noon, so no nudge; Isha unticked in the last hour, so the last call.'),
   ('prayer_left', 'last call', 'Isha still unticked.', 'The last call names the prayer still unticked, to her alone.'),
-  ('prayer_left', 'admin sees', 'must, 3 of 3, prayers shown: 0', 'An admin reads it as a MUST left undone and never sees a prayer.'),
+  ('prayer_left', 'admin sees', 'compulsory, shown: none', 'An admin reads "a compulsory action was left undone", with no %, counts, list or prayer.'),
   ('only_prayers', 'refused ticks', '-', 'Ticks before the lock always count.'),
   ('only_prayers', '04:30 list', '5 to tick, 0 set aside', 'No actions of her own: the five prayers are her day.'),
   ('only_prayers', 'day', 'perfect 100%', 'PRAYERS-APART: with no own actions the prayers decide it; all five is perfect.'),
   ('only_prayers', 'owes', '-', 'Not missed, so nothing owed.'),
   ('only_prayers', 'streak', '8', 'It counts like any perfect day.'),
   ('excused_nothing', '04:30 list', '5 to tick, 0 set aside', 'On her excused days the prayers stay on Today, as Remember Allaah.'),
-  ('excused_nothing', 'day', 'met 100%', 'PRAYERS-APART: no prayer is due and nothing of her own: it closes like any ordinary day that counted.'),
+  ('excused_nothing', 'day', 'perfect 100%', 'PRAYERS-APART: no prayer is due and nothing of her own: the same as a day with no own action and all five prayers.'),
   ('excused_nothing', 'owes', '-', 'Not missed, so nothing owed.'),
   ('excused_nothing', 'streak', '8', 'It counts like any day that counted, so nobody can tell.'),
   ('excused_nothing', 'told', 'Your day is ready', 'The morning plan only: no prayer is due, so no last call.');
