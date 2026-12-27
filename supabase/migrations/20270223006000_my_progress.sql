@@ -5,9 +5,9 @@
 --
 -- Rules this keeps in the data, not only on screen:
 --   * Private: the caller's own rows only. There is no member argument; an admin gets their own report, never someone else's.
---   * Excused days leave no trace: on the member's own excused days the prayers (which don't count then) and the actions
---     they set aside come out as done, with no time unless they really ticked it (at: null, never a made-up one), and
---     nothing names it: no field, flag, count or gap.
+--   * Excused days leave no trace: an action the member's own excused days set aside comes out as done, with no time
+--     (at: null, never a made-up one), and nothing names it: no field, flag, count or gap. The prayers count every day, so
+--     they come from the real ticks, as the day's own numbers do: the report never disagrees with itself.
 --   * Leave, free days, pauses, pardoned days and days with nothing to do are 'out'; days before their first counted day are
 --     'before'. Neither counts for or against them. An action in a partial pause is left out of that day.
 --   * Closed days only: nothing from today on.
@@ -28,6 +28,10 @@ as $$
         from public.day_results r
         join public.tasks t on t.space_id = p_space and t.owner_id = p_user and t.series_id = p_series
                            and r.day >= t.effective_from and (t.effective_to is null or r.day <= t.effective_to)
+        -- As private.tasks_on: next month's copy keeps the series, and the old action's effective_to stays empty, so the
+        -- goal's own month decides which one a day belongs to (Reviewer, 13:36).
+        join public.goals g on g.id = t.goal_id and g.month = date_trunc('month', r.day)::date
+                           and (g.dropped_from is null or r.day < g.dropped_from)
        where r.space_id = p_space and r.user_id = p_user
          and r.day >= p_month and r.day < (p_month + interval '1 month')::date
          and r.status in ('perfect', 'met', 'missed')
@@ -60,11 +64,12 @@ begin
                               order by a.prayer desc, a.k), '[]'::jsonb)
       from (
         select coalesce(initcap(t.builtin), t.series_id::text) as k, t.builtin is not null as prayer, t.must,
-               -- On her own excused days the prayers don't count (prayers_count_on) and actions marked excused are set aside: both
-               -- come out as done, with the time only if she really ticked it, never a made-up one (Reviewer, 13:03).
-               case when s.aside = 'excused' or (t.builtin is not null and v_excused) then true else td.ticked_at is not null end as done,
+               -- The prayers count every day, so they come from the real ticks, as the day's own pct and status do. An action her
+               -- own excused days set aside comes out as done, with no time (never a made-up one). Reviewer, 13:03 and 13:36.
+               case when s.aside = 'excused' then true else td.ticked_at is not null end as done,
+               -- Hours from the start of that day, so 00:30 before the lock is 24.5 (Claude 5, 13:26).
                case when td.ticked_at is null then null
-                    else round((extract(epoch from (td.ticked_at at time zone p_tz)::time) / 3600)::numeric, 2) end as at
+                    else round((extract(epoch from ((td.ticked_at at time zone p_tz) - p_day::timestamp)) / 3600)::numeric, 2) end as at
           from public.tasks t
           left join public.goals g on g.id = t.goal_id
           cross join lateral (select case when v_excused or v_partial
@@ -159,7 +164,7 @@ begin
         ) s), '[]'::jsonb),
     'prayers', case when v_built then '["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]'::jsonb else '[]'::jsonb end,
     'months', coalesce((
-      select jsonb_agg(jsonb_build_array(to_char(mo.m, 'Mon'), mo.pct) order by mo.m)
+      select jsonb_agg(jsonb_build_array(mo.m, mo.pct) order by mo.m)   -- the month's first day; the phone writes "Aug"
         from (select date_trunc('month', r.day)::date as m,
                      round(100.0 * count(*) filter (where r.status in ('perfect', 'met'))
                            / nullif(count(*) filter (where r.status in ('perfect', 'met', 'missed')), 0))::int as pct
@@ -178,7 +183,7 @@ begin
       'pages', coalesce((select sum(q.pages)::int from public.quran_reading_days q where q.space_id = p_space and q.user_id = v_user
                             and q.day <= v_end), 0)),
     'belts', coalesce((
-      select jsonb_agg(jsonb_build_array(initcap(b.belt), to_char(b.reached_at at time zone v_tz, 'FMMonth')) order by b.rank)
+      select jsonb_agg(jsonb_build_array(initcap(b.belt), date_trunc('month', b.reached_at at time zone v_tz)::date) order by b.rank)
         from public.member_belts b
        where b.space_id = p_space and b.user_id = v_user and (b.reached_at at time zone v_tz)::date <= v_end), '[]'::jsonb),
     'review', (select jsonb_build_object('worked', mr.worked, 'change', mr.change) from public.month_reviews mr
