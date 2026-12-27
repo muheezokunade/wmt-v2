@@ -212,6 +212,10 @@
 
 /* TICK-STORAGE: under an action whose tap is neither on the phone nor on the server. */
 .taskWrap:has(+ .unsaved) > * { border-bottom: 0; }
+.task:has(+ .waitingTick), .taskWrap:has(+ .waitingTick) > * { border-bottom: 0; }
+/* TICK-WAITING: offline's quiet "waiting to send" look: the muted ink, no button. */
+.waitingTick { margin: -6px 0 0; padding: 0 0 10px 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); font-weight: 600; }
+.waitingLine { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 .unsaved { display: flex; align-items: center; gap: 4px; margin: 0; padding-left: 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .unsaved button { min-width: 44px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .unsaved button:disabled { text-decoration: none; color: var(--ink-muted); cursor: default; }
