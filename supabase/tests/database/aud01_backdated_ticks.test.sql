@@ -47,7 +47,7 @@ end $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
 -- A tick as the phone's offline queue sends it: with the time the phone says it was made.
 create function pg_temp.tick_at(p_task text, p_day text, p_ticked_at text) returns jsonb language sql as $$
-  select public.set_task_done(p_task::uuid, p_day::date, true, gen_random_uuid(), p_ticked_at::timestamptz)
+  select public.set_task_done(p_task::uuid, p_day::date, true, gen_random_uuid(), p_ticked_at::timestamptz, private.rules_now())  -- SYNC-LATER part B: the phone's clock is right
 $$;
 create function pg_temp.status(p_user text, p_day text) returns text language sql as $$
   select status::text from public.day_results where user_id = p_user::uuid and day = p_day::date
