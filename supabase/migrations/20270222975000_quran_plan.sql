@@ -62,6 +62,14 @@ begin
   end if;
 end $$;
 
+-- The day's number: for "In 30 days", only the days that count; for the others, the calendar day.
+create function private.plan_day_no(r public.quran_readings, p_first date, p_day date)
+returns integer language sql stable security definer set search_path = '' as $$
+  select case when r.plan_finish = 'days'
+              then (select count(*)::integer from generate_series(p_first, p_day, interval '1 day') g where not private.is_excused(r.owner_id, g::date))
+              else p_day - p_first + 1 end
+$$;
+
 -- Today's pages, set at the start of today: what was left then, from where the member is now, over the counting days
 -- left (excused days don't count), rounded up. Five parts after the prayers: the pages shared out, the larger first.
 -- After the finish day: `over`, with no pages and no tick. An excused day: `excused`, with no pages; reading still
@@ -75,6 +83,7 @@ declare
   v_done integer; v_parts jsonb := '[]'::jsonb; v_at integer; k integer; v_size integer;
   v_start_page smallint;
   v_base jsonb;
+  v_counting integer;
 begin
   select first_day, last_day into v_first, v_last from private.plan_days(r, p_day);
   select total, today into v_total, v_today from private.plan_pages(r.space_id, r.owner_id, p_day);
@@ -84,9 +93,14 @@ begin
   v_done := v_total - r.plan_from_total;                               -- pages read since the plan began
   v_today := greatest(0, least(v_today, v_done));                      -- today's, within the plan
   v_from := 1 + mod(v_start_page - 1 + v_total - v_today, 604);       -- where today began
-  v_planned := ceil((604 - r.plan_from_page + 1)::numeric / greatest(1, v_last - v_first + 1))::integer;
+  -- "In 30 days" counts only the days that count: excused days move the end, not the pages, so it's planned over 30 and
+  -- its days read "Day 12 of 30" (Reviewer, #830 27 Dec 00:42 1). The other kinds keep their calendar days.
+  v_counting := case when r.plan_finish = 'days'
+                  then (select count(*)::integer from generate_series(v_first, v_last, interval '1 day') g where not private.is_excused(r.owner_id, g::date))
+                  else v_last - v_first + 1 end;
+  v_planned := ceil((604 - r.plan_from_page + 1)::numeric / greatest(1, v_counting))::integer;
   v_base := jsonb_build_object('page', v_page, 'left', 604 - v_page + 1, 'first_day', v_first, 'last_day', v_last,
-    'days', v_last - v_first + 1, 'planned', v_planned, 'finished_on', r.plan_finished_on);
+    'days', v_counting, 'planned', v_planned, 'finished_on', r.plan_finished_on);
   if r.plan_finished_on is not null or v_done >= 604 - r.plan_from_page + 1 then
     return v_base || jsonb_build_object('finished', true, 'left', 0, 'finished_on', coalesce(r.plan_finished_on, p_day));
   end if;
@@ -96,26 +110,31 @@ begin
       'share', ceil((604 - v_page + 1)::numeric / greatest(v_days, 1))::integer);
   end if;
   if p_day > v_last then
-    return v_base || jsonb_build_object('finished', false, 'over', true, 'day_no', v_last - v_first + 1);
+    return v_base || jsonb_build_object('finished', false, 'over', true, 'day_no', v_counting);
   end if;
   if private.is_excused(r.owner_id, p_day) then
-    return v_base || jsonb_build_object('finished', false, 'excused', true, 'day_no', p_day - v_first + 1, 'read', v_today);
+    return v_base || jsonb_build_object('finished', false, 'excused', true, 'day_no', private.plan_day_no(r, v_first, p_day), 'read', v_today);
   end if;
   v_left := 604 - v_from + 1;
   v_days := (select count(*) from generate_series(p_day, v_last, interval '1 day') g where not private.is_excused(r.owner_id, g::date));
   v_share := least(v_left, ceil(v_left::numeric / greatest(v_days, 1))::integer);
+  -- After the prayers: five parts, the larger first; with fewer than five pages, one part for each page, spread over the
+  -- day (1: Fajr; 2: Fajr and Maghrib; 3: Fajr, Asr, Isha; 4: Fajr, Dhuhr, Maghrib, Isha). No part ever has 0 pages.
   if r.split_by_prayer and v_share > 0 then
     v_at := v_from;
-    for k in 1 .. 5 loop
-      v_size := v_share / 5 + case when k <= mod(v_share, 5) then 1 else 0 end;
+    for k in 1 .. least(5, v_share) loop
+      v_size := case when v_share >= 5 then v_share / 5 + case when k <= mod(v_share, 5) then 1 else 0 end else 1 end;
       v_parts := v_parts || jsonb_build_object('n', k, 'from', v_at, 'to', v_at + v_size - 1, 'pages', v_size,
+        'prayer', (case least(5, v_share)
+                     when 1 then array['fajr'] when 2 then array['fajr', 'maghrib'] when 3 then array['fajr', 'asr', 'isha']
+                     when 4 then array['fajr', 'dhuhr', 'maghrib', 'isha'] else array['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] end)[k],
         'read', greatest(0, least(v_size, v_from + v_today - v_at)));
       v_at := v_at + v_size;
     end loop;
   end if;
   return v_base || jsonb_build_object(
     'finished', false, 'waiting', false, 'over', false, 'excused', false,
-    'day_no', p_day - v_first + 1, 'from', v_from, 'share', v_share, 'read', least(v_today, v_share),
+    'day_no', private.plan_day_no(r, v_first, p_day), 'from', v_from, 'share', v_share, 'read', least(v_today, v_share),
     'heavy', v_share > 2 * v_planned, 'parts', v_parts);
 end $$;
 
@@ -146,7 +165,16 @@ begin
     'plan', case when r.id is null then null else jsonb_build_object(
       'id', r.id, 'finish', r.plan_finish, 'split', r.split_by_prayer, 'action', r.action_series,
       'from_page', r.plan_from_page, 'starts_on', r.starts_on) || private.plan_today(r, v_day) end,
-    'action_title', (select t.title from public.tasks t where t.series_id = r.action_series and t.owner_id = u order by t.effective_from desc limit 1));
+    'action_title', (select t.title from public.tasks t where t.series_id = r.action_series and t.owner_id = u order by t.effective_from desc limit 1),
+    -- Their own Qur'an actions, to choose one that the day's pages tick (Reviewer, #830 27 Dec 00:42): current actions of
+    -- theirs whose name, or whose goal's name, is about the Qur'an. None is chosen for them.
+    'actions', (select coalesce(jsonb_agg(jsonb_build_object('series', x.series_id, 'title', x.title) order by x.title), '[]'::jsonb)
+                  from (select distinct on (t.series_id) t.series_id, t.title
+                          from public.tasks t left join public.goals g on g.id = t.goal_id
+                         where t.space_id = p_space and t.owner_id = u and t.effective_to is null and t.builtin is null
+                           and t.series_id is not null
+                           and (t.title ~* '(qur|quran|koran|mushaf|juz|surah|ayah|ayat|tafsir|khatm)' or g.title ~* '(qur|quran|koran)')
+                         order by t.series_id, t.effective_from desc) x));
 end $$;
 
 -- 4. Start, change, stop ----------------------------------------------------------------------------------------
@@ -191,6 +219,26 @@ begin
     case p_finish when 'days' then v_day + 29 when 'date' then p_date end,
     v_year, coalesce(p_split, false), true, p_action, v_page, v_total - v_today, p_finish, p_finish = 'ramadan' and coalesce(p_now, false);
   return public.my_quran_plan(p_space);
+end $$;
+
+-- "Start today" on a plan waiting for 1 Ramadan: one step, so a failure leaves the waiting plan as it was (Reviewer,
+-- #830 27 Dec 00:42 5). It keeps the plan's choices (after the prayers, the linked action).
+create function public.start_quran_plan_today(p_space uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := private.current_user_id();
+  w public.quran_readings;
+begin
+  if not private.can_use_quran(p_space) then raise exception 'quran_not_available' using errcode = '42501'; end if;
+  perform 1 from public.memberships where space_id = p_space and user_id = u for no key update;
+  select * into w from public.quran_readings
+   where space_id = p_space and owner_id = u and kind = 'plan' and ended_at is null and plan_finished_on is null
+     and plan_finish = 'ramadan' and not plan_now;
+  if w.id is null or not coalesce((private.plan_today(w, private.quran_day(p_space, u)) ->> 'waiting')::boolean, false) then
+    raise exception 'not_waiting' using errcode = 'P0001';
+  end if;
+  update public.quran_readings set ended_at = private.rules_now() where id = w.id;
+  return public.start_quran_plan(p_space, 'ramadan', null, true, w.split_by_prayer, w.action_series);
 end $$;
 
 -- Change the finish day: a later day makes each day lighter. What's read stays read.
@@ -285,8 +333,9 @@ $n$);
 drop function pg_temp.patch(regprocedure, text, text);
 
 revoke execute on function private.plan_pages(uuid, uuid, date), private.plan_days(public.quran_readings, date),
-  private.plan_today(public.quran_readings, date), private.tick_plan_action(uuid, uuid) from public, anon, authenticated;
+  private.plan_today(public.quran_readings, date), private.tick_plan_action(uuid, uuid),
+  private.plan_day_no(public.quran_readings, date, date) from public, anon, authenticated;
 revoke execute on function public.my_quran_plan(uuid), public.start_quran_plan(uuid, text, date, boolean, boolean, uuid),
-  public.change_quran_plan_finish(uuid, date), public.stop_quran_plan(uuid) from public, anon;
+  public.change_quran_plan_finish(uuid, date), public.stop_quran_plan(uuid), public.start_quran_plan_today(uuid) from public, anon;
 grant execute on function public.my_quran_plan(uuid), public.start_quran_plan(uuid, text, date, boolean, boolean, uuid),
-  public.change_quran_plan_finish(uuid, date), public.stop_quran_plan(uuid) to authenticated;
+  public.change_quran_plan_finish(uuid, date), public.stop_quran_plan(uuid), public.start_quran_plan_today(uuid) to authenticated;

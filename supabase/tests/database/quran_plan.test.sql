@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(54);
+select plan(64);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select md5('quran-plan:' || p)::uuid $$;
 create function pg_temp.act_as(p text) returns void language plpgsql as $$
@@ -236,6 +236,55 @@ select is((select r.plan_finished_on::text || '|' || pg_temp.pages('e3') from pg
   'QP-54: finishing with the tick refused: the pages stay, and the plan is still marked finished on the day it was');
 reset role;
 drop trigger refuse_ticks on public.task_days;
+
+-- Reviewer, #830 27 Dec 00:42 ------------------------------------------------------------------------------------
+select pg_temp.act_as('e3');
+-- 1. "In 30 days" with excused days: planned over the 30 that count, and "Day n of 30".
+select pg_temp.reset3();
+select pg_temp.at('2027-01-07T08:00:00Z');
+select pg_temp.excuse3('2027-01-15', '2027-01-19');
+select public.start_quran_plan(pg_temp.u('a0'), 'days') is not null;
+select is((select (j -> 'plan' ->> 'day_no') || '|' || (j -> 'plan' ->> 'days') || '|' || (j -> 'plan' ->> 'share') || '|' || (j -> 'plan' ->> 'planned') from (select pg_temp.plan() j) x),
+  '1|30|' || ceil((605 - pg_temp.place()) / 30.0)::int || '|' || ceil((605 - pg_temp.place()) / 30.0)::int,
+  'QP-55: 30 days with 4 excused ahead: Day 1 of 30, its pages a day as planned over the 30, and nothing says "instead of"');
+select is((select j -> 'plan' ->> 'last_day' from (select pg_temp.plan() j) x), '2027-02-09', 'QP-56: the excused days move the end');
+select pg_temp.at('2027-01-25T08:00:00Z');
+select is((select (j -> 'plan' ->> 'day_no') || '|' || (j -> 'plan' ->> 'days') from (select pg_temp.plan() j) x),
+  '15|30', 'QP-57: with the excused days behind: Day 15 of 30, counting only the days that count');
+-- 2. Fewer than five pages after the prayers: only parts with pages, spread over the day.
+select pg_temp.reset3();
+select pg_temp.at('2027-01-07T08:00:00Z');
+select public.start_quran_plan(pg_temp.u('a0'), 'date', '2028-12-06', false, true) is not null;
+select is((select string_agg(x ->> 'prayer' || ':' || (x ->> 'from') || '-' || (x ->> 'to'), ',') from jsonb_array_elements(pg_temp.plan() -> 'plan' -> 'parts') x),
+  'fajr:' || pg_temp.place() || '-' || pg_temp.place(), 'QP-58: one page a day: one part, after Fajr');
+select pg_temp.reset3();
+-- About 172 pages left (QP-52 moved the starting page): 120 days make 2 a day, 50 make 4.
+select public.start_quran_plan(pg_temp.u('a0'), 'date', '2027-05-06', false, true) is not null;
+select is((select string_agg(x ->> 'prayer' || ':' || (x ->> 'pages'), ',') from jsonb_array_elements(pg_temp.plan() -> 'plan' -> 'parts') x),
+  'fajr:1,maghrib:1', 'QP-59: two pages: after Fajr and Maghrib, never a part with no pages');
+select pg_temp.reset3();
+select public.start_quran_plan(pg_temp.u('a0'), 'date', '2027-02-25', false, true) is not null;
+select is((select string_agg(x ->> 'prayer', ',') from jsonb_array_elements(pg_temp.plan() -> 'plan' -> 'parts') x),
+  'fajr,dhuhr,maghrib,isha', 'QP-60: four pages: after Fajr, Dhuhr, Maghrib and Isha');
+-- 5. "Start today" on a waiting plan is one step, and a failure leaves the plan waiting.
+select pg_temp.reset3();
+select throws_ok($$ select public.start_quran_plan_today(pg_temp.u('a0')) $$, 'P0001', 'not_waiting', 'QP-61: only a waiting plan');
+select public.start_quran_plan(pg_temp.u('a0'), 'ramadan', null, false, true, pg_temp.u('s3')) is not null;
+reset role;
+create function pg_temp.refuse_plan() returns trigger language plpgsql as $$ begin raise exception 'refused for the test'; end $$;
+create trigger refuse_plans before insert on public.quran_readings for each row execute function pg_temp.refuse_plan();
+select pg_temp.act_as('e3');
+select throws_ok($$ select public.start_quran_plan_today(pg_temp.u('a0')) $$, null, null, 'QP-62a: the new plan refused');
+select is((select (j -> 'plan' ->> 'waiting') from (select pg_temp.plan() j) x), 'true', 'QP-62: and the waiting plan is still there');
+reset role;
+drop trigger refuse_plans on public.quran_readings;
+select pg_temp.act_as('e3');
+select is((select (j -> 'plan' ->> 'waiting') || '|' || (j -> 'plan' ->> 'split') || '|' || (j -> 'plan' ->> 'action') || '|' || (j -> 'plan' ->> 'day_no')
+             from (select public.start_quran_plan_today(pg_temp.u('a0')) j) x),
+  'false|true|' || pg_temp.u('s3') || '|1', 'QP-63: it starts today, after the prayers and with its action, as chosen');
+select is(pg_temp.plan() -> 'actions', jsonb_build_array(jsonb_build_object('series', pg_temp.u('s3'), 'title', 'Read the Qur''an')),
+  'QP-64: their own Qur''an actions, to choose one to tick');
+reset role;
 
 select * from finish();
 rollback;

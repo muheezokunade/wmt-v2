@@ -42,7 +42,9 @@ function plan(screen: string): QuranPlan | null {
 function sample(screen: string): QuranPlanState {
   const home = new URLSearchParams(window.location.search);
   const p = screen === 'choose' || (screen === 'home' && !home.has('running')) ? null : plan(screen === 'home' || screen === 'change' || screen === 'stop' ? 'today' : screen);
-  return { day: '2027-01-07', page: p?.page ?? 134, left: p?.left ?? 471, ramadan: RAMADAN, plan: p, action_title: "Read the Qur'an" };
+  return { day: '2027-01-07', page: p?.page ?? 134, left: p?.left ?? 471, ramadan: RAMADAN, plan: p, action_title: "Read the Qur'an",
+    // The action row (?actions): two of their own Qur'an actions, none chosen.
+    actions: home.has('actions') ? [{ series: 's1', title: "Read 2 pages of Qur'an" }, { series: 's2', title: 'Listen to a surah' }] : [] };
 }
 
 export function Component() {

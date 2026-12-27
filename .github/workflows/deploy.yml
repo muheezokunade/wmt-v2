@@ -169,7 +169,7 @@ jobs:
           MEDALS_ON: ${{ vars.MEDALS_ON }}
           FOCUS_NIGHT_OFF: ${{ vars.FOCUS_NIGHT_OFF }}
           FOCUS_CHALLENGES_OFF: ${{ vars.FOCUS_CHALLENGES_OFF }}
-          QURAN_PLAN_ON: ${{ vars.QURAN_PLAN_ON }}
+          QURAN_PLAN_OFF: ${{ vars.QURAN_PLAN_OFF }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -202,9 +202,10 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$FOCUS_CHALLENGES_OFF" = "true" ]; then focus_challenges=false; else focus_challenges=true; fi
           echo "VITE_FOCUS_CHALLENGES=${focus_challenges}" >> "$GITHUB_ENV"
           echo "Focus challenges: ${focus_challenges}"
-          # QURAN-PLAN: a plan to finish the Qur'an is on in previews and off in production until the repository variable
-          # QURAN_PLAN_ON is set to true (the Reviewer's word, after Muheez's yes). Off, nothing calls its functions.
-          if [ "$TARGET" = "production" ] && [ "$QURAN_PLAN_ON" != "true" ]; then quran_plan=false; else quran_plan=true; fi
+          # QURAN-PLAN: a plan to finish the Qur'an is on, in previews and production, as the other Focus parts are. The
+          # repository variable QURAN_PLAN_OFF set to true turns it off in production (Reviewer, #830 27 Dec 00:42 8: he
+          # merges it only on its day). Off, nothing calls its functions.
+          if [ "$TARGET" = "production" ] && [ "$QURAN_PLAN_OFF" = "true" ]; then quran_plan=false; else quran_plan=true; fi
           echo "VITE_QURAN_PLAN=${quran_plan}" >> "$GITHUB_ENV"
           echo "Quran plan: ${quran_plan}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
