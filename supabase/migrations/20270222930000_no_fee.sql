@@ -294,7 +294,7 @@ declare
        and not private.pays_no_fee(s.space_id, s.user_id)
        -- PAYMENTS-CHECK: only someone who is in the group.'],
     -- Admins see "No fee" (not the reason, not who set it).
-    array['public.admin_members(uuid)',
+    array['public.admin_members(uuid,boolean)',  -- MEMBERS-FILTERS (897600) added p_numbers
           ' as pardon_reviewer,',
           ' as pardon_reviewer,
                exists (select 1 from private.fee_free ff where ff.space_id = p_space and ff.user_id = m.user_id) as fee_free,']

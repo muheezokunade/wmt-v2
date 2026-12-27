@@ -377,7 +377,7 @@ select pg_temp.patch('private.no_buddy(uuid)'::regprocedure,
   $b$         case when f.paused then 'paused'
               -- SOLO: anyone of the same kind in the group may be their buddy, so it's the admin's to do.
               when f.family_id is null then 'pair'$b$);
-select pg_temp.patch('public.admin_members(uuid)'::regprocedure,
+select pg_temp.patch('public.admin_members(uuid,boolean)'::regprocedure,  -- MEMBERS-FILTERS (897600) added p_numbers
   $a$f.id as family_id, f.name as family_name,$a$,
   $b$f.id as family_id, f.name as family_name, m.solo_since is not null as solo, /* SOLO */$b$);
 
