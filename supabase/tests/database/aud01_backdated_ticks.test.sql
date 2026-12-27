@@ -1,6 +1,7 @@
 -- AUD-01 backdated ticks (re-audit, #27, 17 Dec). The proof: ticks sent 3 days later, stamped 21:00,
 -- turned a missed day perfect, voided the note, added coins and used no voucher. Done when:
---   a tick stamped before the cutoff counts only if it syncs within 2 hours of that day's lock;
+--   a tick stamped before the cutoff counts only if it syncs within 2 hours of that day's lock (SYNC-LATER, 27 Dec: 14 days,
+--   the old app's rule, by Muheez's decision; the phone's own clock is checked in part B);
 --   "overdue" is judged when the tick reaches us (rules_now()), not at the time the phone claims;
 --   older days reopen only through I slept off.
 -- Space S (WMT rules, I slept off on): u1 and u2 (Lagos) are buddies; u3 (Lagos) has nothing owed;
@@ -9,7 +10,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('a0100000-0000-4000-8000-0000000000e1', 'aud01-u1@example.test'),
@@ -74,26 +75,27 @@ reset role;
 select is(pg_temp.status('a0100000-0000-4000-8000-0000000000e3', '2027-03-10'), 'perfect',
   'AUD-01: and the day is worked out again with it');
 
--- Just past 2 hours: refused --------------------------------------------------------------------
+-- Just past 2 hours: SYNC-LATER, it counts now ------------------------------------------------------
 select pg_temp.at('2027-03-11 00:01+00');
 select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e1');
-select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c2', '2027-03-10', '2027-03-10 20:00+00') $$,
-  'P0001', 'day_locked', 'AUD-01: a tick stamped 21:00 that syncs 2h01m after the lock is refused');
+select lives_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c2', '2027-03-10', '2027-03-10 20:00+00') $$,
+  'SYNC-LATER: a tick stamped 21:00 that syncs 2h01m after the lock counts (her Fajr, a must, is still undone)');
 -- A time after the cutoff was never believed.
 select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c2', '2027-03-10', '2027-03-10 22:30+00') $$,
   'P0001', 'day_locked', 'AUD-01: a tick stamped after the cutoff is refused, as before');
 reset role;
 
--- The proof: 3 days later, stamped 21:00 ------------------------------------------------------------
+-- The re-audit's proof, moved to the new limit: 3 days later now counts; 14 days and a minute after the lock doesn't ----
 select pg_temp.at('2027-03-13 10:00+00');
 select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e3');
-select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c3', '2027-03-11', '2027-03-11 20:00+00') $$,
-  'P0001', 'day_locked', 'AUD-01: with nothing owed, a tick sent 3 days later stamped 21:00 is refused by the lock');
+select lives_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c3', '2027-03-11', '2027-03-11 20:00+00') $$,
+  'SYNC-LATER: with nothing owed, a tick sent 3 days later stamped 21:00 counts');
+select pg_temp.at('2027-03-24 22:01+00');
 select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e1');
 select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c1', '2027-03-10', '2027-03-10 20:00+00') $$,
-  'P0001', null, 'AUD-01: the re-audit''s proof: u1''s tick sent 3 days later stamped 21:00 is refused');
-select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c2', '2027-03-10', '2027-03-10 20:00+00') $$,
-  'P0001', null, 'AUD-01: and so is her second');
+  'P0001', 'day_locked', 'SYNC-LATER: u1''s tick sent 14 days and a minute after the lock, stamped 21:00, is refused');
+select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c2', '2027-03-10', '2027-03-10 20:30+00') $$,
+  'P0001', 'day_locked', 'SYNC-LATER: and so is her second');
 reset role;
 select is(pg_temp.status('a0100000-0000-4000-8000-0000000000e1', '2027-03-10'), 'missed', 'AUD-01: the missed day stays missed');
 select is((select count(*)::int from public.miss_items
@@ -106,7 +108,7 @@ select is((select count(*)::int from public.slept_off_uses where user_id = 'a010
 -- "Overdue" is judged when the tick arrives, not when the phone says it was made ---------------------
 -- u1's items from the 10th are due before 13 March. A tick on the 12th stamped before they fell due
 -- used to slip past the block (and the 2-hour window alone would allow the 12th's own ticks until 01:00 on the 13th).
-select pg_temp.at('2027-03-12 22:30+00');
+select pg_temp.at('2027-03-12 21:30+00');
 select ok((select min(due_at) from public.miss_items where member_id = 'a0100000-0000-4000-8000-0000000000e1' and day = '2027-03-10' and status = 'open')
           < '2027-03-12 08:00+00', 'AUD-01: (setup) her items fell due before 08:00 UTC on the 12th');
 select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e1');
@@ -114,7 +116,15 @@ select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c1
                      (select (min(due_at) - interval '1 minute')::text from public.miss_items
                        where member_id = 'a0100000-0000-4000-8000-0000000000e1' and day = '2027-03-10')) $$,
   'P0001', 'ticking_blocked', 'AUD-01: a tick stamped a minute before her items fell due is still blocked once they are overdue');
+-- SYNC-LATER: once the 12th has locked, the same tick isn't refused for what's overdue, but the 12th was blocked at its lock,
+-- so it closes as missed all the same (DEC-21).
+select pg_temp.at('2027-03-12 22:30+00');
+select lives_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c1', '2027-03-12',
+                     (select (min(due_at) - interval '1 minute')::text from public.miss_items
+                       where member_id = 'a0100000-0000-4000-8000-0000000000e1' and day = '2027-03-10')) $$,
+  'SYNC-LATER: after the 12th''s lock, the tick is taken');
 reset role;
+select is(pg_temp.status('a0100000-0000-4000-8000-0000000000e1', '2027-03-12'), 'missed', 'SYNC-LATER: and the blocked 12th is missed');
 
 -- A time-zone change after the lock doesn't move it (review, Claude 4) ------------------------------
 -- u4's 10th closed as missed at 22:05 UTC. She then moves to Honolulu, where the 10th locks at 09:00 UTC
@@ -136,8 +146,8 @@ select pg_temp.at('2027-03-13 10:00+00');
 select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e1');
 select is(public.use_slept_off('a0100000-0000-4000-8000-0000000000a1', '2027-03-10') ->> 'day', '2027-03-10',
   'AUD-01: (setup) she uses I slept off for the 10th');
-select is(public.set_task_done('a0100000-0000-4000-8000-0000000000c1', '2027-03-10', true, gen_random_uuid(), null) ->> 'done', '1',
-  'AUD-01: and a tick on the 10th counts again, through the voucher');
+select is(public.set_task_done('a0100000-0000-4000-8000-0000000000c1', '2027-03-10', true, gen_random_uuid(), null) ->> 'done', '2',
+  'AUD-01: and a tick on the 10th counts again, through the voucher (with her Quran, which reached us at 00:01)');
 reset role;
 
 select * from finish();
