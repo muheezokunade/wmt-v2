@@ -207,5 +207,11 @@ describe('LAUNCH-EVENING: a transfer the owner marked paid by hand, that then ar
     await user.type(screen.getByLabelText('Find a member'), 'yus');
     expect(list.getByRole('button', { name: /^Yusuf/ })).toBeTruthy();
     expect(list.getByText('1 match this search')).toBeTruthy();
+    // The search keeps the list open, so the row offers no "Hide", and a tap doesn't change it.
+    expect(fold.textContent).not.toContain('Hide');
+    await user.click(fold);
+    expect(list.getByRole('button', { name: /^Yusuf/ })).toBeTruthy();
+    await user.clear(screen.getByLabelText('Find a member'));
+    expect(fold.textContent).toContain('Show');
   });
 });

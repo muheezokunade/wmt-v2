@@ -282,7 +282,9 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   const inactiveCount = data.members.length - activeCount;
   const activeShown = members.filter(({ item }) => item.membership === 'active');
   const inactiveShown = members.filter(({ item }) => item.membership !== 'active');
-  const showInactive = inactiveOpen || (Boolean(wanted) && inactiveShown.length > 0);
+  // A search that finds inactive members opens the list itself; then the row can't close it, so it shows no "Hide".
+  const searchOpened = Boolean(wanted) && inactiveShown.length > 0;
+  const showInactive = inactiveOpen || searchOpened;
   const memberRow = ({ item, at }: (typeof members)[number]) => {
     const last = lastPaid.get(item.id);
     const active = paying(item);
@@ -359,10 +361,10 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
         {members.length === 0 && <p>No members match this search.</p>}
         {inactiveCount > 0 && <>
           <button type="button" className={`${s.row} ${s.inactiveRow}`} aria-expanded={showInactive} aria-controls="payments-inactive"
-            onClick={() => setInactiveOpen((v) => !v)}>
+            onClick={() => { if (!searchOpened) setInactiveOpen((v) => !v); }}>
             <span className={s.rowBody}><span className={s.rowName}>Inactive <span className={s.total}>{inactiveCount}</span></span>
               {wanted && <span className={s.rowFact}>{inactiveShown.length === 0 ? 'None match this search' : `${inactiveShown.length} match this search`}</span>}</span>
-            <span className={s.quiet} aria-hidden="true">{showInactive ? 'Hide' : 'Show'}</span>
+            {!searchOpened && <span className={s.quiet} aria-hidden="true">{showInactive ? 'Hide' : 'Show'}</span>}
           </button>
           {showInactive && <div id="payments-inactive">{inactiveShown.map(memberRow)}</div>}
         </>}
