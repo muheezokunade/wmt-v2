@@ -974,7 +974,11 @@ export function Component() {
                     {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
                     {/* TICK-STILL (Reviewer, 12:30): "3 done · 1 sending" in the row's own line, which doesn't wrap, so the row keeps its
                         height; when they're sent the words go and nothing moves. A screen reader hears "3 done, 1 still sending". */}
-                    <span className={s.doneText}><b>{finished.length} done</b>{sendingDone > 0 && <><span aria-hidden="true"> · {sendingDone} sending</span><span className={s.said}>, {sendingDone} still sending</span></>}{' '}<span className={s.said}>· {doneLine}</span></span>
+                    {/* The screen reader hears one sentence; the line on screen is hidden from it (Reviewer, 13:26). */}
+                    <span className={s.doneText}>
+                      <span aria-hidden="true"><b>{finished.length} done</b>{sendingDone > 0 && ` · ${sendingDone} sending`}</span>
+                      <span className={s.said}>{`${finished.length} done${sendingDone > 0 ? `, ${sendingDone} still sending` : ''} · ${doneLine}`}</span>
+                    </span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
                   {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
