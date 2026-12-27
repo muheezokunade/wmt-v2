@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
-import { Button, ButtonLink, LoadError, Row, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, LoadError, SubHeader } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { useAuth } from '../../lib/auth';
 import { choicesFor, knowSurahEnabled, shownSurahs, surahPages, type KnownSurah, type SurahQuestion } from '../../lib/knowASurah';
 import { notLoaded } from '../../lib/loaded';
@@ -190,7 +191,8 @@ export function ReturnQuiz({ items, load = readerContent, language = 'en', onFin
           window.scrollTo?.({ top: 0 });
         }} />}
       {(done || !item) && <section className={s.done} aria-labelledby="know-again-done">
-        <h2 id="know-again-done" className={s.questionText}>{total ? `You looked at ${plural(total, 'question', 'questions')} again.` : 'Nothing to look at again today.'}</h2>
+        <h2 id="know-again-done" className={s.questionText}>{total ? 'That’s all for today.' : 'Nothing to look at again today.'}</h2>
+        <p className={s.intro}>They come back after 1, 3, 7 and 30 days.</p>
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}
     </main>
@@ -203,11 +205,18 @@ export function KnowASurahList({ again = 0 }: { again?: number }) {
     <SubHeader title="Know a surah" backTo="/grow/quran" />
     <main className={s.page}>
       <p className={s.intro}>Short surahs: what each ayah means, then a few questions.</p>
-      {again > 0 && <ButtonLink block className={s.button} to={`${HOME}/again`}>{plural(again, 'question', 'questions')} to look at again</ButtonLink>}
-      <div className={s.rows}>
-        {list.map((entry) => <Row key={entry.surah} title={entry.name} chevron to={`${HOME}/${entry.surah}`}
-          subline={plural(entry.explanations.length, 'ayah', 'ayaat') + ' · ' + plural(entry.questions.length, 'question', 'questions')} />)}
-      </div>
+      {/* KNOW-AGAIN: one quiet row in the page's own shade; the surahs below stay the main thing. */}
+      {again > 0 && <Link className={`${s.cardRow} ${s.againRow}`} to={`${HOME}/again`}>
+        <span className={s.cardTitle}>{plural(again, 'question', 'questions')} to look at again</span><ChevronIcon />
+      </Link>}
+      {/* Shades, not lines, in the Qur'an pages: one soft card a surah. */}
+      <ul className={s.cards}>
+        {list.map((entry) => <li key={entry.surah}><Link className={s.cardRow} to={`${HOME}/${entry.surah}`}>
+          <span><span className={s.cardTitle}>{entry.name}</span>
+            <span className={s.cardSub}>{plural(entry.explanations.length, 'ayah', 'ayaat') + ' · ' + plural(entry.questions.length, 'question', 'questions')}</span></span>
+          <ChevronIcon />
+        </Link></li>)}
+      </ul>
     </main>
   </>;
 }

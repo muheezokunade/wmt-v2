@@ -68,3 +68,14 @@
 .done { display: grid; gap: .75rem; }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .page { --know-shade: color-mix(in srgb, var(--surface) 78%, transparent); }
+
+/* #980 (Reviewer, 27 Dec 14:41): the list as soft cards, 18px round, no lines; the returning questions as one quiet row. */
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.cardRow {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 56px; padding: .75rem 1rem;
+  border-radius: 18px; background: var(--know-shade); color: var(--ink); text-decoration: none;
+}
+.cardRow svg { flex: none; color: var(--ink-muted); }
+.cardTitle { display: block; font-weight: 600; }
+.cardSub { display: block; color: var(--ink-muted); font-size: var(--fs-meta); }
+.againRow .cardTitle { font-weight: 500; color: var(--ink-soft); }
