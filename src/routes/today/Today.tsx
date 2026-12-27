@@ -35,6 +35,8 @@ import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPla
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import howToStyle from '../../components/HowTo.module.css';
+import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
@@ -45,11 +47,16 @@ import { repeatsTitle } from '../../lib/repeatsTitle';
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
-// TODAY-ROOM (Reviewer, #830 27 Dec): two cards only some members see, fetched once the page has painted.
-const PlaceActionsCard = quietLazy(() => import('./PlaceActionsCard').then((m) => m.PlaceActionsCard));
+// TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
 const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
-// And "Watch how", with its video sheet, fetched once the page has painted.
-const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow));
+// And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
+// moves when it comes (Reviewer, 10:04).
+const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
+  <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
+    {label ?? 'Watch how (48s)'}
+  </span>
+));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
   failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
@@ -375,8 +382,7 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
-  // TODAY-ROOM: their files come as soon as the page has painted, only for those who will see them.
-  useEffect(() => { if (later && placeOpen) void PlaceActionsCard.load().catch(() => undefined); }, [later, placeOpen]);
+  // TODAY-ROOM: its file comes as soon as the page has painted, only for those who will see it.
   useEffect(() => { if (later && sister) void ExcusedDays.load().catch(() => undefined); }, [later, sister]);
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
