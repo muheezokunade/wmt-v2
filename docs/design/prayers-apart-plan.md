@@ -167,3 +167,52 @@ draws it, and the real Today isn't touched.
 1. No own actions and all five ticked: `perfect` (as today, +20 XP, 3 coins) or `met`? I'd keep `perfect`.
 2. Isha after the lock: (c), leave it until it matters?
 3. Family seeing prayer counts only after the close (to keep excused days private): right?
+
+## Changes after the Reviewer (#830, 27 Dec 16:45 to 16:58)
+
+These replace anything above that says otherwise.
+
+- **Date and number.** First counts on **Friday 1 January 2027** (release Thursday 31 December, 23:10). The update is
+  `20270222997500`; the longer excused days are `20270222997600`. The date setting stays empty until the Reviewer sets
+  it. With it empty, every close and every screen is exactly as now, and a test proves it.
+- **Nobody else ever sees that a day was missed for a prayer.** Family, buddy and the leaderboard see "Missed", as for
+  any other reason, during the day and after the close. Admins get the same words as for a MUST left undone, with no
+  count: `missed_reason` is `must` for anyone but the member, who alone sees `prayer` and which prayers. The table rows
+  in section 1 that showed a count to others are withdrawn.
+- **Where the prayer numbers live.** Not on `day_results`, which family and admins can read. A table of their own,
+  `private.day_prayers (space_id, user_id, day, due, done, left text[])`, with no grants; the member reads it only
+  through `my_day`, `missed_day_page`, `slept_off_day` and `export_my_data`. Tests read it directly as family, buddy, admin
+  and owner (refused) and through every reader. `day_results` keeps its columns as they are; from the start date
+  `tasks_total`, `tasks_done` and `pct` are own actions only.
+- **A day with no own action and no prayer due** (excused days with every own action set aside, or with none): `no_tasks`
+  would stand out beside her other days. It closes as **`met`**, with the counts stored as 0 of 0 (+10 XP and +1 coin,
+  the streak goes on), as an excused sister ticking "Remember Allaah" gets today. Every reader that others can see
+  shows status only for that day (family strip, buddy, admin missed days, leaderboard, week, share cards): a test for
+  each, comparing it with an ordinary `met` day.
+- **"On track"** (family strip, buddy card) goes by own actions only and never hints that a prayer is open.
+- **The header** says both to the member: "2 to go · 3 prayers".
+- **Excused days and others.** As above, plus: the "Remember Allaah" group shows no count, and an excused day closes
+  exactly like any other day for every reader but her own.
+- **Offline ticks.** A prayer ticked offline before the lock turns the day round when it arrives (`set_task_done` with
+  `p_phone_now` before the lock). In the tests.
+- **The first day's notice** goes out the evening before too (Fajr is the first thing it judges), and that morning.
+- **The missed-day page, when a prayer was left** (member only; Muheez approves the words in the pictures):
+  "Asr wasn't ticked, so this day is missed." Under what's owed: "This is for our agreement with each other. It
+  doesn't make up for a missed Salah: that's between you and Allaah." No other religious words.
+- **Isha after the lock:** left until a member there joins; a line goes in the runbook.
+- **The sketch:** the five prayers on a soft shade, not outlined boxes; each a tap target of at least 44 px, read out as
+  "Asr, 4:19pm, not ticked"; pictures at 320 (with "Maghrib" clear of its edges), 390 and 1280, Dawn and Dusk, and once
+  with larger text.
+
+### The pieces
+1. **Branch 1, the database** (on #908's head, `20270222997500`): the judge, the start date, the close, `my_day`, the
+   missed-day reads, last call and nudge, excused days, the first day, late and offline ticks, the undo, pgTAP, the
+   pretend-day kinds.
+2. **Branch 2, the screens:** Today's prayers row, the ring and "N more", the header, the missed-day page.
+3. **Then** share cards, month recap, the coach's sentence, My progress, and Claude 4's words for the website, Terms,
+   How it works, Welcome and Our rules.
+4. **Longer excused days** (`20270222997600`), straight after: a longer choice for after giving birth, its most days one
+   setting in the database (Muheez gives the number); a private reminder on the last day, to the member only ("Your
+   excused days end tomorrow. Extend them or carry on"), with nothing on a locked screen that says what they are;
+   extending without ending first; and, once, putting the end back over days that have just closed, which close again.
+   No admin sees why. The same per-reader tests.
