@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { answerPrayerTimes } from './prayerTimes';
 
 /**
  * lib/secondTap.ts covers the whole app, so the Reviewer (#830, 24 Dec) asked for the iPhone's own engine: a double tap does
@@ -24,6 +25,11 @@ const tap = async (page: Page, on: Locator) => {
 };
 
 test.skip(({ hasTouch }) => !hasTouch, 'taps on the screen: the laptop width has none');
+
+// The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its
+// requests): WebKit showed the real times now and then. These tests answer them, so it's kept out.
+test.use({ serviceWorkers: 'block' });
+
 
 test('a double tap on "Use 100 coins instead" only asks', async ({ page }) => {
   await page.goto('/dev/looks/missed/note?coins');
@@ -60,7 +66,14 @@ test('sheets open and close, again and again, without losing a tap', async ({ pa
   }
 });
 
-test('thirteen actions ticked one after another, fast: every tap counts', async ({ page }) => {
+// PRAYER-STILL (Reviewer, #830 27 Dec): Today's tests answer the prayer times themselves, at once and after 2.5 seconds, so no run
+// depends on an outside service or on when its answer lands. What's ticked is compared by each action's id (data-task): an
+// action's name gains its time when the times arrive ("Fajr" becomes "Fajr, 5:41am").
+const PRAYER_TIMES = [0, 2500] as const;
+const when = (late: number) => (late ? 'prayer times after 2.5 s' : 'prayer times at once');
+
+for (const late of PRAYER_TIMES) test(`thirteen actions ticked one after another, fast: every tap counts (${when(late)})`, async ({ page }) => {
+  await answerPrayerTimes(page, late);
   await page.goto('/dev/today?moved&at=12:00'); // a fixed time, so the day isn't closed when the run is late at night
   const undone = page.getByRole('checkbox', { checked: false });
   const done = page.getByRole('checkbox', { checked: true });
@@ -136,19 +149,22 @@ test('typing the sign-in code', async ({ page }) => {
   await expect(field).toHaveValue('1234567');
 });
 
-test('a tick, then two more taps on the same spot: it stays ticked', async ({ page }) => {
+for (const late of PRAYER_TIMES) test(`a tick, then two more taps on the same spot: it stays ticked (${when(late)})`, async ({ page }) => {
   // UNTICK (#830, 26 Dec): with the done group open, the row just ticked can sit where "Yes, Alhamdulillah" was. A tap
   // there within 1.5 seconds doesn't open "Uncheck this task?", and if the sheet does open, its main button keeps the tick.
   // TICK-STILL (Reviewer, 27 Dec 13:26): the ticked action now stays with the done ones (it used to come back into the list
   // after five seconds), so it's looked for there, in the done group, with every other done action.
+  await answerPrayerTimes(page, late);
   await page.goto('/dev/today?at=12:00');
   const doneLine = page.getByRole('button', { name: /^\d+ done/ });
   await doneLine.click();
-  const checkedNames = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('aria-label')!.split(',')[0]));
-  const before = await checkedNames();
+  await expect(doneLine).toHaveAttribute('aria-expanded', 'true');   // open, so the next row doesn't slide down under the tap
+  await page.waitForTimeout(250);
+  const checkedIds = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('data-task')!));
+  const before = await checkedIds();
   const open = page.getByRole('checkbox', { checked: false }).first();
-  const name = (await open.getAttribute('aria-label'))!.split(',')[0];
-  const action = page.getByRole('checkbox', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+  const id = (await open.getAttribute('data-task'))!;
+  const action = page.locator(`[data-task="${id}"]`);
   await tap(page, open);
   const at = await tap(page, page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }));
   await page.waitForTimeout(600);
@@ -162,16 +178,17 @@ test('a tick, then two more taps on the same spot: it stays ticked', async ({ pa
   // The done group, open: the action is ticked there, and no other action was unticked.
   if ((await doneLine.getAttribute('aria-expanded')) !== 'true') await doneLine.click();
   await expect(action).toHaveAttribute('aria-checked', 'true');
-  const after = await checkedNames();
+  const after = await checkedIds();
   for (const was of before) expect(after, `${was} is still ticked`).toContain(was);
-  expect(after).toContain(name);
+  expect(after).toContain(id);
 });
 
-for (const extra of [0, 3] as const) {
-  test(`quick taps down the list, done group open with ${7 + extra} done: a tap meant for the next task never unticks one already done`, async ({ page }) => {
+for (const late of PRAYER_TIMES) for (const extra of [0, 3] as const) {
+  test(`quick taps down the list, done group open with ${7 + extra} done: a tap meant for the next task never unticks one already done (${when(late)})`, async ({ page }) => {
     // #830 (Reviewer, 27 Dec): a member had five ticks switched off within two minutes. With the done group open, the row
     // just ticked landed in the same spot, so the rhythm "tap the row, tap Yes" ticked, then unticked, actions. Now ticking
     // closes the group (DONE-CLOSES), the row waits 1.5 s, and the untick sheet leads with "Keep it checked".
+    await answerPrayerTimes(page, late);
     await page.goto('/dev/today?at=12:00');
     const doneLine = page.getByRole('button', { name: /^\d+ done/ });
     await expect(doneLine).toBeVisible();
@@ -182,14 +199,13 @@ for (const extra of [0, 3] as const) {
     }
     await doneLine.click();
     await expect(doneLine).toHaveAttribute('aria-expanded', 'true');
-    const checkedNow = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('aria-label')!));
+    const checkedNow = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('data-task')!));
     const before = await checkedNow();
     expect(before).toHaveLength(7 + extra);
     const open = page.locator('section [role=checkbox][aria-checked=false]');
     const first = open.first();
-    const name = (await first.getAttribute('aria-label'))!;
-    const nextName = (await open.nth(1).getAttribute('aria-label'))!;
-    const next = page.getByRole('checkbox', { name: nextName, exact: true });
+    const name = (await first.getAttribute('data-task'))!;
+    const next = page.locator(`[data-task="${(await open.nth(1).getAttribute('data-task'))!}"]`);
     await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await first.boundingBox())!;
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
