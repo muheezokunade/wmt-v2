@@ -340,10 +340,9 @@ insert into want values
   ('returning', 'streak', '5', 'The pause froze the streak at four; it carries on.'),
   ('solo', 'day', 'not checked yet', 'Families of one.');
 
+-- Live since 27 Dec (895000 SYNC-LATER, 897000 PAUSE-PRAYERS): no skip; a release without them fails (Reviewer, 08:18).
 create temp table skip (member text, why text) on commit drop;
-insert into skip select 'phone_tick_next_morning', 'SYNC-LATER (20270222895000) is not in this release' where not pg_temp.has('private.task_days_lock', 'SYNC-LATER');
 insert into skip select 'prayers_first_day', 'FIRST-PRAYERS (20270222898000) is not in this release' where to_regproc('private.is_first_prayer_day') is null;
-insert into skip select 'every_action_paused', 'PAUSE-PRAYERS (20270222897000) is not in this release' where to_regproc('private.prayers_paused') is null;
 insert into skip select 'ended_as_mistake', 'END-PAUSE (20270222899000) is not in this release' where to_regproc('public.admin_end_pause_preview') is null;
 insert into skip values ('solo', 'families of one come with Monday''s update; their checks come with it');
 delete from skip where current_setting('pretend.no_skips') = '1' and member <> 'solo';
