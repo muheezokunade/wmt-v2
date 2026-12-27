@@ -22,6 +22,9 @@ name: Go live (production)
 #   returning      move named old accounts (members who come back in January) with a clean start: scripts/migration/returning.sql.
 #                  Without "apply": a practice run with every check, then undone. With it: the practice run, the
 #                  accounts, then the real one, all or nothing. Before 29 December.
+#   numbers        moved people's WhatsApp numbers from the old app (person and number only), for admins to see; never a
+#                  yes to reminders: scripts/migration/numbers-export.sql and numbers-load.sql. Without "apply": a dry run,
+#                  counts only. With it: the dry run, then the real one. A number already there is never replaced.
 #   rest           move named deactivated old accounts with real records, switched off (an admin can reactivate them): scripts/migration/rest-move.sql.
 #                  Without "apply": a dry run with every check, then undone. With it: the dry run, the accounts (no email),
 #                  then the real one, all or nothing. Daytime only (06:00 to 22:30 Lagos). Muheez sees the list first.
@@ -35,7 +38,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, rest, buddies, oneoff]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, returning, rest, numbers, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -50,7 +53,7 @@ on:
         required: false
         default: ""
       apply:
-        description: "buddies, returning, rest: do it (leave off for the dry run, which changes nothing)"
+        description: "buddies, returning, rest, numbers: do it (leave off for the dry run, which changes nothing)"
         type: boolean
         default: false
       families:
@@ -124,7 +127,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'rest' || inputs.step == 'buddies' || inputs.step == 'oneoff'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'returning' || inputs.step == 'rest' || inputs.step == 'numbers' || inputs.step == 'buddies' || inputs.step == 'oneoff'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -401,6 +404,31 @@ jobs:
           echo "4. The real one"
           bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q "${args[@]}" -v step=move -v apply=yes -f returning.sql
           echo "::notice::Moved ${BASH_REMATCH[1]} returning members, paused to 31 December."
+
+      # ---- numbers ---------------------------------------------------------------------------
+      # WHATSAPP-NUMBERS (#830, 27 Dec): moved people's WhatsApp numbers from the old app, for admins to see. Reads only the
+      # person and the number there; counts only in the log; the file goes when the step ends. Never a yes to reminders.
+      - name: Bring moved people's WhatsApp numbers over
+        if: inputs.step == 'numbers'
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          APPLY: ${{ inputs.apply && 'yes' || 'no' }}
+        run: |
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL is missing from the production environment."; exit 1; fi
+          work=$(mktemp -d); chmod 700 "$work"
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/migration/numbers-export.sql scripts/migration/numbers-load.sql "$work"/
+          cd "$work"
+          echo "1. Read the old app (read-only): the person and the number, nothing else"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$OLD_APP_DB_URL" -q -f numbers-export.sql
+          echo "2. The dry run (counts only)"
+          bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -f numbers-load.sql
+          if [ "$APPLY" = "yes" ]; then
+            echo "3. The real one (counts only)"
+            bash "$GITHUB_WORKSPACE/scripts/go-live/private-log.sh" psql "$DB_URL" -q -v apply=yes -f numbers-load.sql
+          fi
+          rm -f old_numbers.csv
+          if [ "$APPLY" = "yes" ]; then echo "::notice::Numbers loaded. Admins see them under Show WhatsApp number."; else echo "::notice::Dry run: nothing saved."; fi
 
       # ---- rest ------------------------------------------------------------------------------
       - name: Move the rest (deactivated old accounts with real records), switched off
