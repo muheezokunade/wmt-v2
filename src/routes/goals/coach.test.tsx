@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { CoachApiContext, CoachError, coachKey, keepWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, type CoachAnswer, type CoachAsk, type CoachFailure, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, privateWords, REFER, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalsKey, monthName, monthStart, nextMonthStart, type GoalDraft } from '../../lib/goals';
@@ -330,7 +330,7 @@ it('Settings: stop is there for anyone who agreed, even while the coach is close
   show({ ...open, open: false }, <CoachStop userId={USER.id} />);
   api.stop.mockRejectedValueOnce(new CoachError('network'));
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('nothing was deleted');
+  expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t check that it went through. Try again.');
   fireEvent.click(screen.getByRole('button', { name: 'Stop and delete my chats' }));
   await screen.findByText(/Your chats are deleted/);
   expect(screen.queryByRole('button')).toBeNull();
@@ -408,4 +408,34 @@ it('resting: no day is promised, because the testing pot doesn’t refill', asyn
   cleanup();
   show(open);
   expect(box().value).toBe('I want to read');
+});
+
+// Stop, when the connection drops after it worked: we don't say nothing was deleted, and trying again ends calmly.
+const UNSURE = 'We couldn’t check that it went through. Try again.';
+const STOP = { name: 'Stop and delete my chats' };
+it.each(['tap again', 'the app looks again'] as const)('Stop worked but its answer was lost, in About: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open);
+  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  expect(screen.queryByText(/nothing was deleted/)).toBeNull();
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByRole('heading', { name: 'You’ve stopped the coach' });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
+});
+it.each(['tap again', 'the app looks again'] as const)('the same in Settings: %s', async (how) => {
+  keepWords(USER.id, 'something they began');
+  const client = show(open, <CoachStop userId={USER.id} />);
+  api.stop.mockRejectedValueOnce(new CoachError('network'));
+  fireEvent.click(screen.getByRole('button', STOP));
+  expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+  if (how === 'tap again') fireEvent.click(screen.getByRole('button', STOP));
+  else await act(async () => { client.setQueryData(coachKey(USER.id), { ...open, agreed: null, session: null }); await new Promise((r) => { setTimeout(r, 0); }); });
+  await screen.findByText(/^Stopped\. Your chats are deleted/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(keptWords(USER.id)).toBe('');
 });

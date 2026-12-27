@@ -218,6 +218,7 @@ update private.coach_settings set budget_micros = 15000000;
 -- Stopping while it is answering, and what's left behind ------------------------------------------------------------------------
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e2');
 select lives_ok('select public.coach_stop()', 'one tap stops it');
+select is(public.coach_stop(), false, 'a second tap, when the answer to the first was lost, ends the same way');
 select is((select count(*)::int from public.coach_sessions) + (select count(*)::int from public.coach_turns), 0, 'their chats are gone at once');
 select is((select count(*)::int from public.coach_consents where stopped_at is not null and version = '2026-12-28'), 1, 'only the version and the two dates stay');
 select is(public.my_coach() ->> 'agreed', null, 'and they would have to agree again');

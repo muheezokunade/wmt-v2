@@ -33,6 +33,8 @@ export function Component() {
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
+  // Stop's answer was lost. If the next look says they no longer agree, it worked.
+  const [unsure, setUnsure] = useState(false);
   const [saved, setSaved] = useState<{ month: string } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
@@ -42,8 +44,11 @@ export function Component() {
   const month = params.get('month') ?? coachMonth(profile?.time_zone);
   const editor = `/goals/new?month=${state?.session?.month ?? month}${out === '/goals/plan' ? '&from=plan' : ''}`;
 
+  const worked = unsure && state?.agreed === null;
+  useEffect(() => { if (worked && userId) keepWords(userId, ''); }, [worked, userId]);
+
   let body: ReactNode;
-  if (stopped) body = <Stopped editor={editor} />;
+  if (stopped || worked) body = <Stopped editor={editor} />;
   else if (young) body = <Young {...young} />;
   else if (saved) body = <Saved month={saved.month} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
@@ -59,6 +64,7 @@ export function Component() {
   } else {
     body = (
       <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor}
+        onUnsure={() => setUnsure(true)}
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => change({ session })}
@@ -150,9 +156,9 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSession, onSaved }: {
+function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
-  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
+  onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -257,7 +263,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onYoung, onSess
   const header = (title: string, back: () => void) => (
     <SubHeader title={title} subline="An AI, not a person. It can be wrong." onBack={back} action={{ label: 'About', onClick: () => setAbout(true) }} />
   );
-  const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} />;
+  const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} onUnsure={onUnsure} />;
   const wrap = (title: string, children: ReactNode, back = () => navigate('/goals')) => <div className={s.page}>{header(title, back)}{children}{sheet}</div>;
 
   if (hurting || last?.kind === 'distress') return wrap('Plan with me', <Distress onDone={() => void leave().then(() => navigate('/today'))} />);
@@ -392,7 +398,8 @@ function Start({ areas, onAreas, goals, included, onIncluded, month }: {
   );
 }
 
-function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => void }) {
+/** `onUnsure`: the answer to Stop was lost, so it may have worked. */
+function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStopped: () => void; onUnsure: () => void }) {
   const api = useContext(CoachApiContext);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
@@ -403,6 +410,7 @@ function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => v
       await api.stop();
       onStopped();
     } catch {
+      onUnsure();
       setBad(true);
       setBusy(false);
     }
@@ -410,7 +418,7 @@ function About({ onClose, onStopped }: { onClose: () => void; onStopped: () => v
   return (
     <Sheet title="About the coach" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
-      {bad && <p className={g.errors} role="alert">That didn’t go through, so nothing was deleted. Check your connection and try again.</p>}
+      {bad && <p className={g.errors} role="alert">We couldn’t check that it went through. Try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
       <WhatIsSent />
     </div></Sheet>
