@@ -87,6 +87,6 @@ export function monthWords(r: MyProgressRows) {
   return {
     month: name(first), year: first.getUTCFullYear(), prev: name(at(r.month, -1)), next: name(at(r.month, 1)),
     firstWd: (first.getUTCDay() + 6) % 7, length: new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate(),
-    joined: name(at(r.joined)), short: (iso: string) => name(at(iso), 'short'), long: (iso: string) => name(at(iso)),
+    joined: name(at(r.joined)), short: (iso: string) => name(at(iso)).slice(0, 3), long: (iso: string) => name(at(iso)),
   };
 }

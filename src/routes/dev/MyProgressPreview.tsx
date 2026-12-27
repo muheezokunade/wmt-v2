@@ -1,0 +1,16 @@
+import { useSearchParams } from 'react-router-dom';
+import { SubHeader } from '../../components/ui';
+import { sampleProgress, type SampleKind } from '../../lib/myProgress/sample';
+import { MyProgress } from '../progress/MyProgress';
+
+// MY-PROGRESS's preview, whatever the switch: a MADE-UP member. ?first (first month), ?hard (fewer than half counted),
+// ?part (twelve days in), ?none (no day closed yet), ?loading.
+export function Component() {
+  const [q] = useSearchParams();
+  const kind: SampleKind = q.has('first') ? 'first' : q.has('hard') ? 'hard' : q.has('part') ? 'part' : 'month';
+  const state = q.has('none') ? 'none' : q.has('loading') ? 'loading' : 'ready';
+  return <>
+    <SubHeader title="My progress" backTo="/you" />
+    <MyProgress rows={state === 'ready' ? sampleProgress(kind) : null} state={state} />
+  </>;
+}
