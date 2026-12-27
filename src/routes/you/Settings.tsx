@@ -5,7 +5,7 @@ import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../
 import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
-import { useMyBuddy } from '../../lib/buddy';
+import { useMyBuddy } from '../../lib/myBuddy';
 import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';

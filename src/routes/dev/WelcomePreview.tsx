@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { myBuddyKey } from '../../lib/buddy';
+import { myBuddyKey } from '../../lib/myBuddy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';

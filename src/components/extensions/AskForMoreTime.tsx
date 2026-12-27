@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp } from '../ui';
 import { extensionMessage, myExtensionKey, requestExtension, useMyExtension, type ExtensionKind } from '../../lib/extensions';
-import { deadlineWords } from '../../lib/deadlineWords';
+import { deadlineWords } from '../../lib/membership';
 import s from './AskForMoreTime.module.css';
 
 const day = (at: string, timeZone: string) =>

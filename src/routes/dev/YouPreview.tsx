@@ -29,7 +29,7 @@ import { seedUndoMissed } from './undoMissedSample';
 import { DevAdminFrame } from './DevAdminFrame';
 import { adminCountsKey } from '../../lib/adminPages';
 import { setSampleNumber } from '../../lib/memberWhatsapp';
-import { myBuddyKey } from '../../lib/buddy';
+import { myBuddyKey } from '../../lib/myBuddy';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).

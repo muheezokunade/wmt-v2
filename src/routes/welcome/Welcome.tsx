@@ -9,7 +9,7 @@ import { Button, LoadError, TextButton, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyName, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { useMyBuddy } from '../../lib/buddy';
+import { useMyBuddy } from '../../lib/myBuddy';
 import { myGoalTitles, newGoalMonth, saveGoal, startingGoalMonths } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import {
