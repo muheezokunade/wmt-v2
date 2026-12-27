@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270221900000_pause_requests.sql
 --   20270221935000_pause_overlap.sql
+--   20270222897000_pause_prayers.sql
 
 CREATE OR REPLACE FUNCTION public.admin_create_pause(p_space uuid, p_member uuid, p_start date, p_end date, p_all_actions boolean, p_task_ids uuid[], p_reason text)
  RETURNS uuid
@@ -29,6 +30,7 @@ begin
     v_series := private.pause_series(p_space, p_member, p_task_ids, p_start, p_end);
   end if;
   perform private.lock_pauses(p_space, p_member);  -- PAUSE-OVERLAP
+  if coalesce(p_all_actions, false) then perform private.full_pause_replaces_some(p_space, p_member, p_start, p_end, v_admin); end if;  -- PAUSE-PRAYERS
   if private.pause_overlaps(p_space, p_member, p_start, p_end) then raise exception 'overlaps_pause' using errcode = 'P0001'; end if;
 
   insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, task_ids, series_ids, reason, created_by)
