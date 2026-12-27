@@ -181,6 +181,9 @@ for (const extra of [0, 3] as const) {
     await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await first.boundingBox())!;
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // Opening the group was a tap too. Where the page put both on the same spot, a tap within 0.4 s is that tap's double, and is
+    // ignored (lib/secondTap.ts), so wait as long as a quick person does.
+    await page.waitForTimeout(PERSON);
     // The first round: the tick closes the group, and the next action doesn't move under the finger.
     await page.touchscreen.tap(at.x, at.y);
     const yesButton = page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' });
