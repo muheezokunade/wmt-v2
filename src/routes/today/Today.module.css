@@ -222,9 +222,7 @@
 
 /* TICK-STORAGE: under an action whose tap is neither on the phone nor on the server. */
 .taskWrap:has(+ .unsaved) > * { border-bottom: 0; }
-.task:has(+ .waitingTick), .taskWrap:has(+ .waitingTick) > * { border-bottom: 0; }
 /* TICK-WAITING: offline's quiet "waiting to send" look: the muted ink, no button. */
-.waitingTick { margin: -6px 0 0; padding: 0 0 10px 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); font-weight: 600; }
 .waitingLine { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 /* SYNC-LATER part B: an earlier day's waiting ticks, with "Try again" on the same line as offline's. */
 /* Reviewer, 07:03: even space all round, "Try again" straight under the words, and room before "Today's actions". */
