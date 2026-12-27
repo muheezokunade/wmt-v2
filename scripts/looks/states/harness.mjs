@@ -147,16 +147,21 @@ const sameHost = (page) => page.evaluate(() => {
   }
 });
 
+/** To the top, until the page stays there: a row that opens scrolls to itself, and that can come after its data. */
+export async function stayAtTop(page) {
+  for (let still = 0, i = 0; still < 3 && i < 30; i += 1) {
+    still = await page.evaluate(() => { const at = scrollY; window.scrollTo({ top: 0, behavior: 'instant' }); return at === 0; }) ? still + 1 : 0;
+    await page.waitForTimeout(80);
+  }
+}
+
 export async function shoot(page, { fullPage = true } = {}) {
   // A screen that crashes the same way everywhere would otherwise count as identical.
   if (await page.getByText('Unexpected Application Error!').count()) throw new Error('the screen crashed: ' + await page.locator('h3').first().textContent());
   await sameHost(page);
   // A whole page is taken from the top: opening a row scrolls to it, and the fixed bottom bar is drawn wherever that ended.
   // Until it stays there: the row's own scroll can come after its data.
-  if (fullPage) for (let still = 0, i = 0; still < 3 && i < 30; i += 1) {
-    still = await page.evaluate(() => { const at = scrollY; window.scrollTo({ top: 0, behavior: 'instant' }); return at === 0; }) ? still + 1 : 0;
-    await page.waitForTimeout(80);
-  }
+  if (fullPage) await stayAtTop(page);
   return page.screenshot({ animations: 'disabled', fullPage });
 }
 

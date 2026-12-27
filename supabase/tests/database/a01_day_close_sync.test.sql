@@ -39,7 +39,7 @@ select ok(not coalesce(has_function_privilege('authenticated',
  to_regprocedure('private.lock_member_day(uuid,uuid,date)'), 'EXECUTE'),true),
  'A-01: the shared day lock is private');
 select ok(position('private.lock_member_day(' in pg_get_functiondef('private.close_member_day(uuid,uuid,date)'::regprocedure))>0
- and position('private.lock_member_day(' in pg_get_functiondef('public.set_task_done(uuid,date,boolean,uuid,timestamptz)'::regprocedure))>0,
+ and position('private.lock_member_day(' in pg_get_functiondef('public.set_task_done(uuid,date,boolean,uuid,timestamptz,timestamptz)'::regprocedure))>0,
  'A-01: scheduled scoring and normal sync use the same lock');
 -- Closing a backlog takes one lock per call in one transaction. A lock per member-day ran out of
 -- lock memory on staging's restored copy (235 members, about 90 open days each). Count the advisory

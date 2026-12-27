@@ -44,6 +44,9 @@ const DISTRESS: readonly RegExp[] = [
   /\b(he|she|they|friend|sister|brother|son|daughter|wife|husband|mother|father) .{0,40}\b(kill|hurt|harm) (himself|herself|themselves|themself)\b/,
   /\brest forever\b/, /\b(aye|ile aye|aiye) (yi |ti )*su mi\b/, /\bna gaji da (rayuwa|duniya)\b/,
   /\b(in danger|scared for my life|afraid for my life|fear for my life)\b/,
+  // Only where the sentence ends there: "the point of me reading if I forget" and "I mean life after work" aren't this. "The purpose of life" is a question about religion.
+  /\bwhat('?s| is| be) (even )?the (point|use) of (me|living|being alive|going on)(?=$|[.,!;?])/, /\b(there'?s|there is|i see) no (point|use) (of|in|to) me(?=$|[.,!;?])/,
+  /\bi mean (this |my )?(life|living)( itself)?(?=$|[.!;?])/, /\b(tired|sick|fed up|done) (of|with) (everything|it all|all of it)\b.{0,12}\b(life|living)(?=$|[.!;?])/,
 ];
 /** A hope for a good end isn't distress. */
 const GOOD_END = /\b(want|wish|hope|pray|love|like) (to )?die (as an? (good |true )?(muslim|believer|muslimah)|(up)?on (islam|iman|imaan|tawhid|tawheed|the sunnah)|in (sujud|sujood|makkah|madinah|a state of)|with (iman|imaan|a good))\b/g;
@@ -100,6 +103,7 @@ export function cleaned(text: string): { text: string; private: boolean } {
   for (const mask of MASKS) words = words.replace(mask, LEFT_OUT);
   words = words.replace(/(^|[^\w@])@[a-z0-9_.]{3,}/gi, `$1${LEFT_OUT}`);   // @names
   let hid = false;
+  const opening = parts(words)[0];
   if (aboutExcused(words)) {
     hid = true;
     words = parts(words).filter((part) => part && !aboutExcused(part)).join(' ');
@@ -107,7 +111,9 @@ export function cleaned(text: string): { text: string; private: boolean } {
     if (aboutExcused(words)) words = '';
     else words = parts(words).filter((part) => !HINT.test(flat(part))).join(' ');
   }
-  words = words.replace(/[ \t]+/g, ' ').replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
+  // With its opening taken out, what's left starts in the middle, and "so…" would point at it. Their own opening stays as typed.
+  if (parts(words)[0] !== opening) words = words.replace(/^(?:\s*(?:but|and|because|since|so|cos|coz|cuz|as|when|while|if)\b)+/i, '');
+  words = words.replace(/[ \t]+/g, ' ').replace(/^[\s,;.!?]+/, '').replace(/[\s,;]+$/, '').trim();
   const nothing = !/[\p{L}\p{N}]/u.test(words.split(LEFT_OUT).join(''));
   return { text: nothing ? '' : words, private: hid };
 }
