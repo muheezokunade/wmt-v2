@@ -20,7 +20,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingFor, waitingToSend, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -212,6 +212,9 @@ export function Component() {
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  // UNTICK-SAFE (Reviewer, #830 26 Dec): the action just ticked, and when. For a moment a tap on that same row doesn't open
+  // "Uncheck this task?": it's a thumb tapping the same spot for the next one, not someone who wants it undone.
+  const justTicked = useRef<{ id: string; at: number } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
   const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -273,6 +276,16 @@ export function Component() {
     setVersion((v) => v + 1);
   }, [keepShown, queryClient, refresh, space.id, userId]);
 
+  // TICK-WAITING part 3: the page is closed, or put away, with ticks still waiting: one more try that outlives the page.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const last = () => { if (anyWaiting(userId)) sendTicksOnClose(userId); };
+    const hidden = () => { if (document.visibilityState === 'hidden') last(); };
+    window.addEventListener('pagehide', last);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('pagehide', last); document.removeEventListener('visibilitychange', hidden); };
+  }, [userId]);
+
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.
   useEffect(() => {
@@ -304,6 +317,14 @@ export function Component() {
   useEffect(() => {
     if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
   }, [dayReadAt, flush, userId]);
+  // TICK-LIMIT: and every 20 seconds by itself, because on a bad line that read may not get through either.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const id = window.setInterval(() => {
+      if (!flushing.current && document.visibilityState === 'visible' && waitingToSend(userId)) void flush();
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [flush, userId]);
 
   useEffect(() => {
     if (data) setHidden(laterIds(data.day));
@@ -328,6 +349,15 @@ export function Component() {
   // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
   // for an update: that would lose them.
   const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
+  // TICK-WAITING part 2: a tap that has waited about 5 seconds to reach the server says so, under its action and in one line
+  // above the list, until it's in. The clock below moves the screen on while any wait.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!pending.size) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending.size]);
+  const waiting = data && userId ? new Set([...waitingFor(userId, data.day, WAIT_SAY_MS, clock)].filter((id) => !unsaved.has(id))) : new Set<string>();
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
@@ -648,8 +678,13 @@ export function Component() {
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
-        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onTick={() => {
+          const last = justTicked.current;
+          if (t.done && last?.id === t.id && Date.now() - last.at < UNTICK_PAUSE_MS) return;
+          setConfirm({ id: t.id, done: t.done });
+        }}
         onRetry={unsaved.has(t.id) ? flush : undefined}
+        waiting={waiting.has(t.id)}
       />
     );
   };
@@ -690,7 +725,8 @@ export function Component() {
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
   // that isn't saved yet stays where it is (the live page's rule, cbb2893a), so nothing jumps away under the finger.
-  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
+  // TICK-WAITING: a tick still on its way stays in the list, with "Waiting to send" under it, until the server has it.
+  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id) || waiting.has(t.id);
   const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
   const openBonus = bonus.filter(isOpen);
   const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
@@ -858,6 +894,7 @@ export function Component() {
 
         <div className={s.list} ref={listRef} tabIndex={-1}>
           <p className={s.said} role="status">{said}</p>
+          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
           {preview ? (
             // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
             <>
@@ -1043,6 +1080,7 @@ export function Component() {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
                   tick(t.id, confirm.done);
+                  justTicked.current = confirm.done ? null : { id: t.id, at: Date.now() };
                   // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
                   // "Asr done, 5 left". Unticked, it goes to the action where it now is.
                   const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
@@ -1094,7 +1132,7 @@ const Lock = () => (
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While ticking is paused it
  *  stays readable (aria-disabled, not disabled) but shows a lock and does nothing. TODAY-BACK: the row as before #789,
  *  struck through in place once done, with the words since (MUST, "Asr time", "or Dhuhr"). */
-function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry }: {
+function TaskRow({ id, title, note, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, waiting }: {
   id: string;
   title: string;
   /** "Asr time" on an excused day, "or Dhuhr" on a Friday. */
@@ -1112,6 +1150,8 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   onTick: () => void;
   /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
   onRetry?: () => Promise<void>;
+  /** TICK-WAITING: this tap is on the phone and has waited about 5 seconds to reach the server. */
+  waiting?: boolean;
 }) {
   const inactive = paused || locked;
   const or = note?.startsWith('or ');
@@ -1144,9 +1184,16 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
   const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
   return <>
     {row}
-    {notSaved}
+    {notSaved ?? (waiting && <p className={s.waitingTick}>Waiting to send</p>)}
   </>;
 }
+
+/** UNTICK-SAFE: how long after a tick a tap on the same row is taken as a slip (a real untick is only a moment later). */
+const UNTICK_PAUSE_MS = 1500;
+/** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
+const WAIT_SAY_MS = 5000;
+/** "3 ticks haven't reached us yet. Keep WMT open until they do." */
+const waitingWords = (n: number) => `${n === 1 ? '1 tick hasn’t' : `${n} ticks haven’t`} reached us yet. Keep WMT open until they do.`;
 
 /** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */
 function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<void> }) {

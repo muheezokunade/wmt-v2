@@ -1,4 +1,6 @@
 import { noFeeKey } from '../../lib/noFee';
+import { coachKey, type CoachState } from '../../lib/coach';
+import { COACH_VERSION } from '../../lib/coachWords';
 import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
@@ -78,6 +80,8 @@ export function YouPreview() {
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
+    // COACH: ?coach has agreed to the coach, so Settings shows how to stop.
+    if (params.has('coach')) qc.setQueryData(coachKey(USER.id), { open: true, agreed: COACH_VERSION, full: false, session: null } satisfies CoachState);
     qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: (params.get('whatsapp') || 'off') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') || 'off' });
     const cert = (id: string, kind: Certificate['kind'], title: string, issued_at: string): Certificate =>
       ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });

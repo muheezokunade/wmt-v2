@@ -71,7 +71,7 @@ export type MyDay = {
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
-  set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'> & { why?: 'excused' | 'paused' }>;
+  set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'> & { why?: 'excused' | 'paused'; builtin?: DayTask['builtin'] }>;
 };
 
 export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;

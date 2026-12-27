@@ -686,6 +686,32 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Pray Fajr on time/ })));
   });
 
+  it('UNTICK: a tap on the row just ticked waits 1.5 seconds, and the sheet leads with "Keep it checked"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('button', { name: /^1 done/ }));
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      now += 600;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      now += 1000;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Uncheck this task?' });
+      const buttons = Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent);
+      expect(buttons.indexOf('Keep it checked')).toBeLessThan(buttons.indexOf('Yes, uncheck it'));
+      await waitFor(() => expect(document.activeElement?.textContent).toBe('Keep it checked'));
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('keeps focus inside the sheet', async () => {
     const user = userEvent.setup();
     open(day());
@@ -791,6 +817,23 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
     window.localStorage.clear();
     await readAgain();
     expect(ticks.flushTicks, 'sent: nothing waits').toHaveBeenCalledTimes(1);
+  });
+
+  it('TICK-LIMIT: it’s also tried again every 20 seconds, when the day can’t be read either', async () => {
+    const user = userEvent.setup();
+    const every = vi.spyOn(window, 'setInterval');
+    open(day());
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    const again = () => act(async () => { for (const [run, ms] of every.mock.calls) if (ms === 20_000) (run as () => void)(); await new Promise((resolve) => setTimeout(resolve, 10)); });
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'one waits').toHaveBeenCalled();
+    window.localStorage.clear();
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
+    every.mockRestore();
   });
 });
 

@@ -135,3 +135,56 @@ test('typing the sign-in code', async ({ page }) => {
   await page.keyboard.type('1234567', { delay: 20 });
   await expect(field).toHaveValue('1234567');
 });
+
+test('a tick, then two more taps on the same spot: it stays ticked', async ({ page }) => {
+  // UNTICK (#830, 26 Dec): with the done group open, the row just ticked can sit where "Yes, Alhamdulillah" was. A tap
+  // there within 1.5 seconds doesn't open "Uncheck this task?", and if the sheet does open, its main button keeps the tick.
+  await page.goto('/dev/today?at=12:00');
+  await page.getByRole('button', { name: /^\d+ done/ }).click();
+  const open = page.getByRole('checkbox', { checked: false }).first();
+  const name = (await open.getAttribute('aria-label'))!.split(',')[0];
+  const action = page.getByRole('checkbox', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+  await tap(page, open);
+  const at = await tap(page, page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }));
+  await expect(action).toHaveAttribute('aria-checked', 'true');
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(300);
+  await expect(action).toHaveAttribute('aria-checked', 'true');
+});
+
+test('quick taps down the list, done group open: a tap meant for the next task never unticks one already done', async ({ page }) => {
+  // #830 (Reviewer, 27 Dec): a member had five ticks switched off within two minutes. With the done group open, the row
+  // just ticked lands in the same spot (the done group above grows as the open list shrinks), so the rhythm "tap the row,
+  // tap Yes" used to tick, then untick, the same action. Now the row waits 1.5 s, and the untick sheet leads with
+  // "Keep it checked", so the same rhythm can only ever keep it.
+  await page.goto('/dev/today?at=12:00');
+  const doneLine = page.getByRole('button', { name: /^\d+ done/ });
+  await doneLine.click();
+  const doneCount = async () => Number((await doneLine.textContent())!.match(/^\d+/)![0]);
+  const before = await doneCount();
+  const first = page.locator('section [role=checkbox][aria-checked=false]').first();
+  const name = (await first.getAttribute('aria-label'))!;
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = (await first.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  let yes: { x: number; y: number } | null = null;
+  for (let i = 0; i < 6; i += 1) {
+    await page.touchscreen.tap(at.x, at.y);
+    await page.waitForTimeout(350);
+    const sheet = page.getByRole('dialog');
+    if (await sheet.isVisible()) {
+      if (!yes) {
+        const b = (await sheet.getByRole('button').first().boundingBox())!;
+        yes = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      }
+      await page.touchscreen.tap(yes.x, yes.y);
+      await page.waitForTimeout(350);
+    }
+    expect(await doneCount(), `round ${i + 1}`).toBeGreaterThanOrEqual(before + 1);
+  }
+  await expect(page.getByRole('checkbox', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+  expect(await doneCount()).toBe(before + 1);
+});

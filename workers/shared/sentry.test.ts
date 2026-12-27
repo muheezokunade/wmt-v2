@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { sentryOptions } from './sentry';
+import coachEntry from '../coach/src/entry';
+import coach from '../coach/src/index';
 import notifyEntry from '../notify/src/entry';
 import notify from '../notify/src/index';
 import paymentsEntry from '../payments/src/entry';
@@ -37,7 +39,7 @@ describe('Sentry for every Worker (F-08)', () => {
   });
 
   it('wraps each Worker without changing which handlers it has', () => {
-    for (const [entry, original] of [[notifyEntry, notify], [paymentsEntry, payments], [registrationEntry, registration], [quranEntry, quran]] as const) {
+    for (const [entry, original] of [[notifyEntry, notify], [paymentsEntry, payments], [registrationEntry, registration], [quranEntry, quran], [coachEntry, coach]] as const) {
       expect(typeof entry.fetch).toBe('function');
       expect('scheduled' in entry).toBe('scheduled' in original);
     }
