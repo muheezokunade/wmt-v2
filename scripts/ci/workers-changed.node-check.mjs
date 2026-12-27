@@ -50,7 +50,7 @@ test('every deploy to production is stamped with its commit', () => {
 test('workers.yml: a merge deploys to staging only; production needs the release or a person', () => {
   const text = readFileSync('.github/workflows/workers.yml', 'utf8');
   const targets = [...text.matchAll(/target: (\$\{\{.*\}\})/g)].map((m) => m[1]);
-  assert.equal(targets.length, 2);
+  assert.equal(targets.length, 3); // files, payments, coach
   for (const t of targets) assert.match(t, /github\.event_name != 'workflow_dispatch' && '\["staging"\]'/);
   assert.doesNotMatch(text, /'\["staging"\]'\) \|\| fromJSON\('\["staging","production"\]'\)/);
 });

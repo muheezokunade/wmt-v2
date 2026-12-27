@@ -134,6 +134,13 @@ Sign-ups open on Saturday 26 December at about 07:30 (Muheez, 24 Dec; the steps 
 - **Not affected:** sign-in, admin invites, event pages and their free registration, and the old app's own sign-up at wemovetomorrow.com/2027, which has its own database.
 - After launch, delete the two scripts.
 
+## WhatsApp numbers for admins (WHATSAPP-NUMBERS, 27 Dec)
+
+Admins see a member's number under **Admin → Members → the member → Show WhatsApp number**: the number the member confirmed for reminders, else the one they gave on the Join form (matched by their account's email), else the one moved from the old app. A Join-form or moved number is **never** a yes to WhatsApp reminders: nothing that sends reads them. The admin limit (20 a day; none for the owner) and the log line for each look are as before.
+
+- **Bring the old app's numbers over** (after `20270222897500` is on production): Go live (production) → step `numbers`, apply off. It reads only the person and the number from the old app (its WhatsApp number, then its onboarding phone, then its profile phone), turns 080… into +234…, and prints counts only: moved people, found, loaded, kept, no number, couldn't be read, in the file but never moved. If the counts look right, run it again with **apply** on. A number already there is never replaced, so running it twice changes nothing. The file is deleted when the step ends.
+- **To undo:** `docs/runbooks/undo-whatsapp-numbers.sql` (as a one-off). It deletes the moved numbers; the Join form's stay where they were.
+
 ## If something goes wrong
 
 - A Worker step failed: nothing else changed. Read the run's error (it never prints a key), fix the secret it names, and run the step again.

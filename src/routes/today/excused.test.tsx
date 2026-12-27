@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as excused from '../../lib/excused';
-import { myDayKey, type MyDay } from '../../lib/today';
+import { FIRST_PRAYERS_LINE, myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -69,6 +69,26 @@ describe('EXCUSED-2 on Today', () => {
     expect([date.value, date.min, date.max]).toEqual(['2027-03-17', '2027-03-11', '2027-03-25']);
     await user.click(within(sheet).getByRole('button', { name: 'Start excused days' }));
     expect(excused.startExcused).toHaveBeenCalledWith('2027-03-17');
+  });
+
+  it('PAUSE-PRAYERS-UI-4: with every action paused, the prayers are paused too, and she can still start her excused days', async () => {
+    const paused = (t: MyDay['tasks'][number]) => ({ id: t.id, title: t.title, anchor: t.anchor, at_time: t.at_time, must: t.must,
+      goal_id: t.goal_id, pillar: t.pillar, builtin: t.builtin, why: 'paused' as const });
+    const all = day();
+    open({ ...all, tasks: [], set_aside: [...all.tasks.filter((t) => t.builtin), ...all.tasks.filter((t) => !t.builtin)].map(paused) });
+    const aside = await screen.findByRole('region', { name: 'Paused today' });
+    expect(within(aside).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fajr', 'Asr', 'Walk 6,000 steps']);
+    expect(within(aside).queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
+  });
+
+  it('FIRST-PRAYERS-UI-1: the first day the prayers count, one quiet line above the list; not on other days', async () => {
+    const view = open(day({ prayers_first: true }), 'brother');
+    expect(await screen.findByText(FIRST_PRAYERS_LINE)).toBeTruthy();
+    view.unmount();
+    open(day(), 'brother');
+    await screen.findByRole('checkbox', { name: /Walk 6,000 steps/ });
+    expect(screen.queryByText(FIRST_PRAYERS_LINE)).toBeNull();
   });
 
   it('EXCUSED-2-UI-3: End now ends it', async () => {

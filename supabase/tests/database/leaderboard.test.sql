@@ -1,4 +1,4 @@
--- 20270222910000 LEADERBOARD (the changed design, 24 Dec): today names nobody; closed days in bands by name; nobody with no result
+-- 20270222998300 LEADERBOARD (the changed design, 24 Dec): today names nobody; closed days in bands by name; nobody with no result
 -- and nobody on a full pause is returned. Made-up people.
 -- Now is Wed 23 Dec 2026, 5pm UTC: 6pm in Lagos, noon in Toronto.
 begin;

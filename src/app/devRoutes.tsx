@@ -37,6 +37,11 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
   {
+    path: '/dev/coach/:state?', // COACH
+    lazy: () => import('../routes/dev/CoachPreview').then((m) => ({ Component: m.CoachPreview })),
+    children: [{ index: true, lazy: () => import('../routes/goals/Coach') }],
+  },
+  {
     path: '/dev/goals',
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [
@@ -90,6 +95,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') }, // MISSED-DAY-PAGE
       { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS
+      { path: 'missed-days/late', lazy: () => import('../routes/admin/LateTicks') }, // SYNC-LATER part B
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       // PAUSE-REQUEST: asking for a pause, and the admins' list.

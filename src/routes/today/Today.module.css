@@ -87,6 +87,16 @@
 .locationPromptText { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--label-today); }
 .familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* PRAYER-NOTE (Reviewer, #830 27 Dec): the prayer-times notes take no room above the list. In Dawn and Dusk the note sits
+   in the hero's skyline band (padding that is there anyway), so nothing moves when it comes; in Plain it ends Today. */
+.hero { position: relative; }
+.skyNote {
+  position: absolute; left: 0; right: 0; top: calc(100% - var(--look-skyline, 6rem) + 12px); margin-inline: auto;
+  width: fit-content; max-width: calc(100% - 32px); margin-block: 0; padding: 4px 10px; border-radius: 8px;
+  font-size: var(--fs-meta); line-height: 1.25rem; overflow-wrap: anywhere;
+  background: var(--look-glass, rgba(255,255,255,.78)); border: 1px solid var(--look-glass-border, transparent); color: var(--ink);
+}
+.endNote { margin: 24px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 
 /* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
 .alert {
@@ -212,6 +222,13 @@
 
 /* TICK-STORAGE: under an action whose tap is neither on the phone nor on the server. */
 .taskWrap:has(+ .unsaved) > * { border-bottom: 0; }
+/* TICK-WAITING: offline's quiet "waiting to send" look: the muted ink, no button. */
+.waitingLine { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+/* SYNC-LATER part B: an earlier day's waiting ticks, with "Try again" on the same line as offline's. */
+/* Reviewer, 07:03: even space all round, "Try again" straight under the words, and room before "Today's actions". */
+.earlyBox { margin-bottom: 12px; padding: 12px 14px; }
+.earlierLine span { display: block; }
+.earlierLine button { display: block; min-height: 44px; margin: -6px 0 -12px -4px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .unsaved { display: flex; align-items: center; gap: 4px; margin: 0; padding-left: 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .unsaved button { min-width: 44px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .unsaved button:disabled { text-decoration: none; color: var(--ink-muted); cursor: default; }

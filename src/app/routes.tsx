@@ -61,6 +61,7 @@ const pages: RouteObject[] = [
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       // CHANGE-REQUEST: ask to change or delete an action outside the month-end window.
       { handle: { title: "Request a change · Goals" }, path: '/goals/:goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') },
+      { handle: { title: "Plan with me" }, path: '/goals/coach', lazy: () => import('../routes/goals/Coach') }, // COACH
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
@@ -92,6 +93,7 @@ const pages: RouteObject[] = [
           { handle: { title: "What happened · Admin" }, path: '/admin/missed-days/day', lazy: () => import('../routes/admin/MemberMissedDay') },
           // UNDO-MISS: a day that wrongly counted as missed.
           { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
+          { handle: { title: "Ticks that arrived late · Admin" }, path: '/admin/missed-days/late', lazy: () => import('../routes/admin/LateTicks') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
