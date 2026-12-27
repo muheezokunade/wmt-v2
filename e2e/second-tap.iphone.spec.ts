@@ -171,9 +171,12 @@ test('quick taps down the list, done group open: a tap meant for the next task n
   const box = (await first.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   let yes: { x: number; y: number } | null = null;
+  // PERSON, not less: a tap within 0.4 s on the same spot is a phone's double tap, and is ignored (lib/secondTap.ts). On a
+  // slow machine a later round may make the tick. What must never happen is the count going down.
+  let most = before;
   for (let i = 0; i < 6; i += 1) {
     await page.touchscreen.tap(at.x, at.y);
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(PERSON);
     const sheet = page.getByRole('dialog');
     if (await sheet.isVisible()) {
       if (!yes) {
@@ -181,9 +184,11 @@ test('quick taps down the list, done group open: a tap meant for the next task n
         yes = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
       }
       await page.touchscreen.tap(yes.x, yes.y);
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(PERSON);
     }
-    expect(await doneCount(), `round ${i + 1}`).toBeGreaterThanOrEqual(before + 1);
+    const now = await doneCount();
+    expect(now, `round ${i + 1}`).toBeGreaterThanOrEqual(most);
+    most = now;
   }
   await expect(page.getByRole('checkbox', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
   expect(await doneCount()).toBe(before + 1);
