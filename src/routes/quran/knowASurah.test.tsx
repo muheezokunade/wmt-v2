@@ -23,6 +23,7 @@ it('KNOW-A-SURAH: the introduction, each ayah from the Worker with its explanati
   shown(<KnowASurah entry={asr} load={load} />);
   expect(screen.getByText(asr.about)).toBeTruthy();
   expect(screen.getByText(asr.source)).toBeTruthy();
+  expect(screen.queryByText(/approved/i)).toBeNull(); // the approval stays in the file
   for (const text of asr.explanations) expect(screen.getByText(text)).toBeTruthy();
   expect(await screen.findByText('[ayah 103:1 from the Worker]')).toBeTruthy();
   expect(screen.getByText('[translation 103:3]')).toBeTruthy();
@@ -38,7 +39,8 @@ it('KNOW-A-SURAH: the introduction, each ayah from the Worker with its explanati
   expect(screen.getByText(`Not quite. The answer is ${first.answer}.`)).toBeTruthy();
   expect(screen.getByText(asr.explanations[first.ayah! - 1]!)).toBeTruthy();
   expect(screen.getByText('[ayah 103:1 from the Worker]')).toBeTruthy();
-  expect(screen.getByRole('button', { name: first.answer })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: `${first.answer}, the right answer` })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: `${first.wrong[0]}, your answer, not right` })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Next question' }));
   // 2: a count, in its own order.
   const second = asr.questions[1]!;
@@ -70,6 +72,12 @@ it('KNOW-A-SURAH: when the ayaat can’t load, the explanations still show, with
   shown(<KnowASurah entry={knownSurah(108)!} load={failing} />);
   expect(await screen.findByRole('button', { name: /try again/i })).toBeTruthy();
   for (const text of knownSurah(108)!.explanations) expect(screen.getByText(text)).toBeTruthy();
+  // The same line in the questions, under a wrong answer that shows its ayah.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+  const q = knownSurah(108)!.questions[0]!;
+  await user.click(screen.getByRole('button', { name: q.wrong[0] }));
+  expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
 });
 
 it('KNOW-A-SURAH: the list has every surah in the file', () => {

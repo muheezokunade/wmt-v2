@@ -23,7 +23,10 @@ export type SurahQuestion = {
 export type KnownSurah = {
   surah: number;
   name: string;
+  /** What members see: the tafsir's name, and that the words are our own. */
   source: string;
+  /** Who approved the words and when: kept in the file, never shown. */
+  approved: string;
   about: string;
   /** One for each ayah, in order. */
   explanations: string[];
@@ -39,6 +42,8 @@ export function surahProblems(entry: KnownSurah): string[] {
   const total = mushafAyah(entry.surah, 1)?.total;
   if (!total) return [`surah ${entry.surah} doesn't exist`];
   if (!entry.name.trim() || !entry.source.trim() || !entry.about.trim()) problems.push('a name, source and introduction are needed');
+  if (!entry.approved?.trim()) problems.push('no approval');
+  if (/approv/i.test(entry.source)) problems.push('the approval is in what members see');
   if (entry.explanations.length !== total) problems.push(`${entry.explanations.length} explanations for ${total} ayaat`);
   if (entry.explanations.some((text) => !text.trim())) problems.push('an empty explanation');
   if (entry.questions.length === 0) problems.push('no questions');

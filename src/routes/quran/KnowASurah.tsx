@@ -17,6 +17,9 @@ import s from './KnowASurah.module.css';
 const HOME = '/grow/quran/know';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const Tick = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Cross = () => <svg className={s.sign} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>;
+
 /** A translation as plain words: the Worker's text can carry footnote marks and entities. */
 function plainText(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -37,6 +40,7 @@ function useSurahAyaat(entry: KnownSurah, language: QuranLanguage, load: typeof 
   }
   return { reads, verses };
 }
+type SurahReads = ReturnType<typeof useSurahAyaat>['reads'];
 
 function Ayah({ number, verse, explanation }: { number: number; verse?: MushafVerse; explanation: string }) {
   return <li className={s.ayah}>
@@ -60,10 +64,11 @@ function About({ entry }: { entry: KnownSurah }) {
 
 type Answered = { picked: string; right: boolean };
 
-function Question({ entry, q, index, total, choices, answered, verses, onPick, onNext }: {
+function Question({ entry, q, index, total, choices, answered, verses, reads, onPick, onNext }: {
   entry: KnownSurah; q: SurahQuestion; index: number; total: number; choices: string[]; answered: Answered | null;
-  verses: Map<number, MushafVerse>; onPick: (choice: string) => void; onNext: () => void;
+  verses: Map<number, MushafVerse>; reads: SurahReads; onPick: (choice: string) => void; onNext: () => void;
 }) {
+  const failed = reads.some(notLoaded);
   return <section className={s.question} aria-labelledby="know-question">
     <p className={s.count}>Question {index + 1} of {total}</p>
     <h2 id="know-question" className={s.questionText}>{q.question}</h2>
@@ -71,15 +76,20 @@ function Question({ entry, q, index, total, choices, answered, verses, onPick, o
       {choices.map((choice) => {
         const state = !answered ? undefined : choice === q.answer ? 'right' : choice === answered.picked ? 'wrong' : undefined;
         return <button key={choice} type="button" className={s.choice} data-state={state} disabled={Boolean(answered)}
-          aria-pressed={answered ? choice === answered.picked : undefined} onClick={() => onPick(choice)}>{choice}</button>;
+          aria-pressed={answered ? choice === answered.picked : undefined} onClick={() => onPick(choice)}>
+          <span className={s.choiceText}>{choice}</span>
+          {state === 'right' && <><Tick /><span className={s.srOnly}>, the right answer</span></>}
+          {state === 'wrong' && <><Cross /><span className={s.srOnly}>, your answer, not right</span></>}
+        </button>;
       })}
     </div>
     {answered && <div className={s.feedback} role="status">
-      {answered.right ? <p className={s.right}>That&apos;s right.</p>
-        : <p className={s.wrong}>Not quite. The answer is {q.answer}.</p>}
+      {answered.right ? <p className={s.right}><Tick />That&apos;s right.</p>
+        : <p className={s.wrong}><Cross />Not quite. The answer is {q.answer}.</p>}
+      {!answered.right && q.ayah !== null && failed && <LoadError strip what="the ayaat" reads={reads} />}
       {!answered.right && (q.ayah === null ? <About entry={entry} />
         : <ol className={s.list}><Ayah number={q.ayah} verse={verses.get(q.ayah)} explanation={entry.explanations[q.ayah - 1]!} /></ol>)}
-      <Button block onClick={onNext}>{index + 1 < total ? 'Next question' : 'See how you did'}</Button>
+      <Button block className={s.button} onClick={onNext}>{index + 1 < total ? 'Next question' : 'See how you did'}</Button>
     </div>}
   </section>;
 }
@@ -108,16 +118,16 @@ export function KnowASurah({ entry, load = readerContent, language = 'en' }: {
             {entry.explanations.map((text, i) => <Ayah key={i} number={i + 1} verse={verses.get(i + 1)} explanation={text} />)}
           </ol>
         </section>
-        <Button block onClick={() => { setStep('quiz'); top(); }}>Start the questions</Button>
+        <Button block className={s.button} onClick={() => { setStep('quiz'); top(); }}>Start the questions</Button>
       </>}
       {step === 'quiz' && <Question key={index} entry={entry} q={entry.questions[index]!} index={index} total={total}
-        choices={order[index]!} answered={answers[index] ?? null} verses={verses}
+        choices={order[index]!} answered={answers[index] ?? null} verses={verses} reads={reads}
         onPick={(choice) => setAnswers((done) => [...done.slice(0, index), { picked: choice, right: choice === entry.questions[index]!.answer }])}
         onNext={() => { if (index + 1 < total) setIndex(index + 1); else setStep('done'); top(); }} />}
       {step === 'done' && <section className={s.done} aria-labelledby="know-done">
         <h2 id="know-done" className={s.questionText}>You got {right} of {total}.</h2>
-        <Button block onClick={() => { setAnswers([]); setIndex(0); setStep('learn'); top(); }}>Go through it again</Button>
-        <ButtonLink block variant="secondary" to={HOME}>Back to Know a surah</ButtonLink>
+        <Button block className={s.button} onClick={() => { setAnswers([]); setIndex(0); setStep('learn'); top(); }}>Go through it again</Button>
+        <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}
     </main>
   </>;
