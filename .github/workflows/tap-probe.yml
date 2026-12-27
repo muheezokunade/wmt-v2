@@ -1,0 +1,43 @@
+name: Tap probe (WebKit, branch only)
+# TAP-PROBE (Reviewer, #830 27 Dec 11:13): the thirteen-tick iPhone test, 30 times in WebKit, on main and on the commit before
+# #961, with every tap logged. Sample pages only: no database, no secrets. Lives on c4-tap-probe only; never merged.
+on:
+  push:
+    branches: [c4-tap-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Tap probe, ${{ matrix.build }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [main, before-961]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The app from the commit before #961
+        if: matrix.build == 'before-961'
+        run: |
+          cp e2e/probe/tap-probe.iphone.spec.ts /tmp/
+          git checkout --quiet 7f313ff1^ -- src public index.html package.json package-lock.json vite.config.ts
+          mkdir -p e2e/probe && cp /tmp/tap-probe.iphone.spec.ts e2e/probe/
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --silent
+      - run: npx playwright install --with-deps webkit
+      - name: Build and serve
+        run: |
+          VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY=local-test npx vite build --logLevel warn
+          nohup npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done; cat preview.log; exit 1
+      - name: Thirty runs, three at a time as CI runs them
+        env:
+          PREVIEW_URL: http://127.0.0.1:4173
+          PROBE_BUILD: ${{ matrix.build }}
+        run: npx playwright test e2e/probe/tap-probe.iphone.spec.ts --project=iphone --repeat-each=30 --workers=3 --retries=0 --reporter=list || true
