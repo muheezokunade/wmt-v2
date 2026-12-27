@@ -4,6 +4,18 @@
  * by itself and every later one is compared with the new Plain. A screen named here must really have changed.
  */
 const AGREED = [
+  { // RANTS-PAGE and NEW-POST (Muheez: "All these are good designs", 26 Dec 15:06), looked at with states/run.mjs on both builds.
+    pr: 924,
+    states: [
+      // New post: Post at the top, the kinds on one sideways line, who sees it as a button, Show my name; photos in a strip.
+      'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo',
+      // A rant's own card (RantCard): its photo in its own shape, 1.91 to 0.8 and at most half the screen, not the feed's
+      // 4:5 frames, so a post with photos is about 600px shorter at 1440 (1008 against main's 1644). Its voice note too.
+      'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: photo that can’t open',
+      'voice: voice rant, ready', 'voice: voice rant, playing', 'long text: a post and reply',
+      // Community's tabs: the new Rants tab sits between Feed and Family, so Family, Voice notes and Seasons move along.
+      'long text: family and thread', 'offline and errors: Community, not in a family yet'],
+  },
   { // COMMUNITY-MOCKUP (Muheez, 22 Dec): the feed's redesign is for Plain too.
     pr: 636,
     states: ['voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post',

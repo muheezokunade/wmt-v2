@@ -15,7 +15,8 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   await expect(page.getByRole('heading',{name:'New post'})).toBeVisible(); // N-42: the member picks the type
   await page.getByRole('radio',{name:'Rant'}).check();
   await expect(page.getByRole('button',{name:'Publish rant'})).toBeDisabled();
-  await expect(page.getByRole('switch',{name:'Post without my name'})).toBeChecked();
+  // NEW-POST (approved 26 Dec): a rant starts with no name shown, so "Show my name" is off.
+  await expect(page.getByRole('switch',{name:'Show my name'})).not.toBeChecked();
   expect(await fits()).toBe(true);
   // UI audit finding 18: the queue is reached from You's admin rows, not from the member feed.
   await expect(page.getByRole('link',{name:'Moderation queue'})).toHaveCount(0);

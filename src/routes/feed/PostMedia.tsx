@@ -9,14 +9,17 @@ import s from './Feed.module.css';
 type Load = (post: string, n: number) => Promise<Blob>;
 
 /** A Rant's voice note, loaded when the reader asks, or its photos (Dec-54: up to 4), which load by themselves. */
-export function PostMedia({ post, kind, count = 1, load = communityMedia }: {
+export function PostMedia({ post, kind, count = 1, load = communityMedia, shape }: {
   post: string;
   kind: CommunityAttachment;
   count?: number;
   load?: Load;
+  /** RANTS-PAGE: the frame's width over height (from the first photo, 1.91 to 0.8), held before it loads; a tap opens the
+   *  whole photo. Without it, the feed's 4:5 frames as before. */
+  shape?: number;
 }) {
   return kind === 'post_image'
-    ? <Photos post={post} total={Math.min(4, Math.max(1, count))} load={load} />
+    ? <Photos post={post} total={Math.min(4, Math.max(1, count))} load={load} shape={shape} />
     : <Voice post={post} load={load} />;
 }
 
@@ -54,7 +57,7 @@ function Voice({ post, load }: { post: string; load: Load }) {
 }
 
 /** 4:5 photos, side by side. Swipe, use the arrow keys or, with a mouse, the arrows on the photo. */
-function Photos({ post, total, load }: { post: string; total: number; load: Load }) {
+function Photos({ post, total, load, shape }: { post: string; total: number; load: Load; shape?: number }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [moved, setMoved] = useState(false);
@@ -93,7 +96,7 @@ function Photos({ post, total, load }: { post: string; total: number; load: Load
   }
 
   if (total === 1) {
-    return <div className={s.photos}><Photo post={post} n={0} alt="Photo attached to this Rant" load={load} /></div>;
+    return <div className={s.photos}><Photo post={post} n={0} alt="Photo attached to this Rant" load={load} shape={shape} /></div>;
   }
   return (
     <div className={s.photos}>
@@ -102,7 +105,7 @@ function Photos({ post, total, load }: { post: string; total: number; load: Load
           aria-label={`${total} photos. Use the left and right arrow keys to move between them.`}
           onScroll={onScroll} onKeyDown={onKeyDown}>
           {Array.from({ length: total }, (_, n) => (
-            <Photo key={n} post={post} n={n} alt={`Photo ${n + 1} of ${total}`} load={load} />
+            <Photo key={n} post={post} n={n} alt={`Photo ${n + 1} of ${total}`} load={load} shape={shape} />
           ))}
         </div>
         <span className={s.badge} aria-hidden="true">{current + 1}/{total}</span>
@@ -126,7 +129,8 @@ function Photos({ post, total, load }: { post: string; total: number; load: Load
 }
 
 /** One photo in its 4:5 frame. It starts loading when part of the frame is on screen, so a later photo waits for a swipe. */
-function Photo({ post, n, alt, load }: { post: string; n: number; alt: string; load: Load }) {
+function Photo({ post, n, alt, load, shape }: { post: string; n: number; alt: string; load: Load; shape?: number }) {
+  const [whole, setWhole] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const loader = useRef(load);
   loader.current = load;
@@ -163,14 +167,28 @@ function Photo({ post, n, alt, load }: { post: string; n: number; alt: string; l
   }, [seen, attempt, post, n]);
 
   return (
-    <div ref={frame} className={s.frame} aria-busy={seen && !url && !failed}>
+    <div ref={frame} className={s.frame} aria-busy={seen && !url && !failed}
+      style={shape ? { aspectRatio: String(shape), width: '100%', maxHeight: '50vh', height: 'auto', borderRadius: 16 } : undefined}>
       {failed ? (
         <div className={s.failed}>
           <p role="status">This attachment couldn’t be opened.</p>
           <Button variant="secondary" onClick={() => setAttempt(attempt + 1)}>Try again</Button>
         </div>
       ) : url ? (
-        <img src={url} alt={alt} onError={() => setFailed(true)} />
+        shape ? (
+          <>
+            <button type="button" className={s.wholeOpen} aria-label={`${alt}: open the whole photo`} onClick={() => setWhole(true)}>
+              <img src={url} alt={alt} onError={() => setFailed(true)} />
+            </button>
+            {whole && (
+              <div className={s.whole} role="dialog" aria-modal="true" aria-label={alt} onClick={() => setWhole(false)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setWhole(false); }}>
+                <img src={url} alt={alt} />
+                <button type="button" className={s.wholeClose} autoFocus onClick={() => setWhole(false)}>Close</button>
+              </div>
+            )}
+          </>
+        ) : <img src={url} alt={alt} onError={() => setFailed(true)} />
       ) : (
         <span className={s.said}>{alt}, loading</span>
       )}

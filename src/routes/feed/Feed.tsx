@@ -13,6 +13,8 @@ import {
 } from '../../lib/community';
 import { FlagIcon, FollowIcon, HideIcon, MuteIcon, PhotoIcon, RepostIcon, SaveIcon, ShareIcon, TrashIcon } from '../../components/ui/icons';
 import { PostMedia } from './PostMedia';
+import { RantCardView } from './RantCard';
+import { frameShape } from '../../lib/commentTime';
 import type { PostKind } from '../../components/ui';
 import { HIDDEN_WORDS, hideWords, useHiding } from './useHiding';
 import s from './Feed.module.css';
@@ -50,7 +52,10 @@ export function FeedCard({
   onComment,
   onHide,
   onDeleted,
+  look,
 }: {
+  /** RANTS-PAGE: the Rants page and a rant's own page show the rant as a card. */
+  look?: 'rant';
   /** DELETE-MY-POST: on the post's own page, where to go once it's deleted. */
   onDeleted?: () => void;
   /** HIDE: asks, then hides it. Offered only where the server says they may (can_hide). */
@@ -154,6 +159,17 @@ export function FeedCard({
             More options
           </Button>
         </article>
+      ) : look === 'rant' ? (
+        <RantCardView
+          post={post}
+          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} load={loadMedia}
+            shape={post.attachment === 'post_image' ? frameShape(post.image_sizes?.[0]) : undefined} />}
+          onLike={react}
+          onComment={onComment ?? (() => navigate(to))}
+          onShare={() => void share()}
+          onSave={() => { if (!working) void submit('toggle_post_save', {}, post.saved ? 'Removed from your saved posts.' : 'Saved. Find it in Saved posts.'); }}
+          onMore={() => setSheet('choices')}
+        />
       ) : (
         <PostCard
           kind={post.kind}
@@ -286,7 +302,10 @@ export function FeedView({
   onCompose,
   above,
   waiting,
+  look,
 }: {
+  /** RANTS-PAGE: each rant as the Rants page's card. */
+  look?: 'rant';
   /** The kind of post on show. */
   kind?: string;
   /** The start-a-post card, when the screen can open the composer. */
@@ -310,7 +329,7 @@ export function FeedView({
       {above}
       {!feed ? waiting : hiding.rows.length ? (
         hiding.rows.map((post) => hiding.undo(post.id) ? <div key={post.id}>{hiding.undo(post.id)}</div> : (
-          <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} onHide={() => hiding.ask(post)} />
+          <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} onHide={() => hiding.ask(post)} look={look} />
         ))
       ) : (
         <EmptyState art="posts" action={me && onCompose && <Button onClick={() => onCompose(kind && kind in POST_KINDS ? kind as PostKind : 'wins')}>Write the first post</Button>}>

@@ -7,8 +7,8 @@ import { FeedView, type PhotoPost } from '../feed/Feed';
 import { ModerationView } from '../feed/Pages';
 
 /** Drawn here, never a real photo: a made-up sky in any shape, with the photo's own number on it. */
-async function drawPhoto(post: string, n: number): Promise<Blob> {
-  const [width, height] = [[800, 1000], [1200, 700], [600, 1300], [900, 900]][n % 4] as [number, number];
+export async function drawPhoto(post: string, n: number, size?: { w: number; h: number }): Promise<Blob> {
+  const [width, height] = size ? [size.w, size.h] : [[800, 1000], [1200, 700], [600, 1300], [900, 900]][n % 4] as [number, number];
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

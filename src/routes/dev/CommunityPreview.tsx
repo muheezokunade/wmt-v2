@@ -16,10 +16,11 @@ import type { FamilySpaceData } from '../../lib/familySpace';
 import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
+import { RantsPreview } from './RantsPreview';
 import s from '../feed/Feed.module.css';
 
 const base = '/dev/community';
-const DEV_TABS = { feed: base, family: '/dev/family', voices: base + '/voices', seasons: '/dev/seasons' };
+export const DEV_TABS = { feed: base, rants: base + '/rants', family: '/dev/family', voices: base + '/voices', seasons: '/dev/seasons' };
 const FAMILY: Family = { id: 'f', name: 'Ihsan', pairs: [], members: [['me', 'Aisha'], ['u1', 'Abdullah'], ['u2', 'Yusuf'], ['u3', 'Halimah'], ['u4', 'Zainab']].map(([userId, firstName]) => ({ userId: userId!, firstName: firstName!, gender: null })) };
 const LIVE: FamilySpaceData = { id: 'f', name: 'Ihsan', target: 80, week_pct: 74, members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: i === 1, pct: [53, 90, 20, 85, null][i] ?? null, quiet_days: i === 4 ? 2 : 0 })) };
 const sample: CommunityPost = {
@@ -111,8 +112,11 @@ export function Component() {
       setPost((p) => ({ ...p, images: (p.images ?? 0) + (args.p_files as string[]).length }));
   };
   return (
-    <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-      {screen === 'photos' ? (
+    // Like the app's shell: the tab bar at the foot of the screen, as New post's page (fixed above it) expects.
+    <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+      {screen === 'rants' || screen === 'rant' ? (
+        <RantsPreview screen={screen} />
+      ) : screen === 'photos' ? (
         <PhotoRantsPreview />
       ) : screen === 'voices' ? (
         <VoiceNotesPreview />
@@ -203,7 +207,7 @@ export function Component() {
           </CommunityHead>
         </>
       )}
-      <BottomNav />
+      <div style={{ marginTop: 'auto', position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div>
     </div>
   );
 }
