@@ -11,6 +11,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
   - Between then and midnight, every screen and the close of 31 December follow the old rule (PA-53b to PA-53d). The one exception is the prayer MUST switch, which is refused once the date is set. Today's app hides it with a plain line; yesterday's app can only show its general error.
 - **Thursday, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
 - **The way back:** `scripts/oneoff/prayers-apart-date-back.sql` clears the date. It works only until the first day from 1 January closes in WMT.
+- **Saturday 2 January, after the 1st has closed everywhere (Auckland to Toronto):** the first-closes check, below.
 - **Friday 8 January:** #989 (`20270222997900`).
 
 ## Turning it on
@@ -34,6 +35,12 @@ From a start date, the five prayers are compulsory and are no longer part of the
   select * from private.day_prayers where space_id = '<space>' and day = '<day>';
   ```
   This is for counts only. Never paste a row or a member's name on the board.
+
+- **The first closes** (`scripts/oneoff/prayers-apart-first-closes.sql`): read-only, on production only with Muheez's yes. It works out every day closed in WMT from the start date again, by its own arithmetic (the rule is written out in the file, not called), and compares it with what the close stored: the status, her own numbers and %, MUST missed and the member's prayers row. It prints right and wrong, by day and by reason, and how many days before the start date the close changed after the release (each worked out by the old rule, and whether any has a prayers row).
+  ```sh
+  psql "$DB" -X -v fc_released='2026-12-30 22:10+00' -f scripts/oneoff/prayers-apart-first-closes.sql
+  ```
+  The totals can go on the board. If any day is wrong, `prayers-apart-first-closes.private.sql` (same command) also lists each one by member id, the day, what it should be and why, and what was stored. That output goes to Muheez only, never to GitHub or a log. Recount a wrong day with `private.close_member_day(space, member, day)` once the cause is fixed. The race tests run it on the pretend New Year, and on one with two days spoiled to show it finds them (`prayers-apart-first-closes.test.sh`).
 
 ## Undo
 - **Run** `scripts/oneoff/2027-01-prayers-apart-undo.sql`, and revert `src/lib/history.ts` and `src/lib/adminMissed.ts` with it (they call `my_day_results` and `admin_day_pcts`). It reverses every patch from the live function bodies, so it refuses if any of them has changed since.
