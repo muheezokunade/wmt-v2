@@ -164,23 +164,25 @@ export function Component() {
 
         {(g?.pardonable ?? []).map((p) => (
           <div key={`${p.member_id}-${p.day}`} className={s.card}>
-            <p className={s.cardText}>
-              {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. You can stand in for them and ask for a pardon.
-              Members chosen by your admins vote on it: the pardon panel.
-            </p>
-            {g?.panelReady !== false && (
-              <p className={s.cardText}>
-                It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
-              </p>
-            )}
             {g?.panelReady === false ? (
+              // PARDON-NO-PANEL (Reviewer 19:08): the whole card says it plainly.
               <p className={s.cardText}>
-                Your group has no pardon panel yet, so a pardon can’t be asked for. Ask an admin instead: an admin can undo a missed day.
+                {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. There’s no pardon panel yet, so you can’t stand in for them.
+                An admin can undo a missed day: ask one of them.
               </p>
             ) : (
-              <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.', `pardon-${p.member_id}-${p.day}`)}>
-                Stand in for 10 coins
-              </Button>
+              <>
+                <p className={s.cardText}>
+                  {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. You can stand in for them and ask for a pardon.
+                  Members chosen by your admins vote on it: the pardon panel.
+                </p>
+                <p className={s.cardText}>
+                  It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
+                </p>
+                <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.', `pardon-${p.member_id}-${p.day}`)}>
+                  Stand in for 10 coins
+                </Button>
+              </>
             )}
             {error && errorAt === `pardon-${p.member_id}-${p.day}` && <p className={s.error} role="alert">{error}</p>}
           </div>

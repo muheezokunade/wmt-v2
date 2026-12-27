@@ -26,14 +26,14 @@ function open(changed: Partial<grace.Grace>) {
   view.queryClient.setQueryData(spaceRulesKey(TEST_SPACE.id), RULES);
   return view;
 }
-const NO_PANEL = 'Your group has no pardon panel yet, so a pardon can’t be asked for. Ask an admin instead: an admin can undo a missed day.';
+const NO_PANEL = 'Your buddy Halimah missed Tue 9 Mar. There’s no pardon panel yet, so you can’t stand in for them. An admin can undo a missed day: ask one of them.';
 
 describe('PARDON-NO-PANEL on Grace', () => {
   it('with no panel: no "Stand in" button, and plain words on what to do instead', async () => {
     open({ panelReady: false });
-    expect(await screen.findByText(/Your buddy Halimah missed Tue 9 Mar/)).toBeTruthy();
+    expect(await screen.findByText(NO_PANEL)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Stand in for 10 coins' })).toBeNull();
-    expect(screen.getByText(NO_PANEL)).toBeTruthy();
+    expect(screen.queryByText(/You can stand in for them/)).toBeNull();
     expect(screen.queryByText(/It costs 10 coins/)).toBeNull();
   });
 
