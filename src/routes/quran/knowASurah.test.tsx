@@ -100,10 +100,11 @@ it('KNOW-A-SURAH: after the score, the missed questions with their answers, each
   expect(screen.getByRole('heading', { name: 'Look at these again' })).toBeTruthy();
   expect(screen.getByText(two.questions[0]!.question)).toBeTruthy();
   expect(screen.queryByText(two.questions[1]!.question)).toBeNull();
-  const open = screen.getByRole('button', { name: `Ayah ${two.questions[0]!.ayah}` });
+  const open = screen.getByRole('button', { name: `Read ayah ${two.questions[0]!.ayah}` });
   expect(open.getAttribute('aria-expanded')).toBe('false');
   await user.click(open);
   expect(screen.getByText(asr.explanations[two.questions[0]!.ayah! - 1]!)).toBeTruthy();
+  expect(open.textContent).toBe(`Hide ayah ${two.questions[0]!.ayah}`);
   expect(document.body.textContent).not.toMatch(/points|stars|reward/i);
 
   await user.click(screen.getByRole('button', { name: 'Go through it again' }));

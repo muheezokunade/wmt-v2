@@ -104,7 +104,7 @@ function Missed({ entry, verses, missed }: { entry: KnownSurah; verses: Map<numb
         <p className={s.againQuestion}>{q.question}</p>
         <p className={s.againAnswer}>{q.answer}</p>
         <button type="button" className={s.againOpen} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-          {q.ayah === null ? 'About this surah' : `Ayah ${q.ayah}`}
+          {q.ayah === null ? (open === i ? 'Hide' : 'Read about this surah') : `${open === i ? 'Hide' : 'Read'} ayah ${q.ayah}`}
         </button>
         {open === i && (q.ayah === null ? <About entry={entry} />
           : <ol className={s.list}><Ayah number={q.ayah} verse={verses.get(q.ayah)} explanation={entry.explanations[q.ayah - 1]!} /></ol>)}
