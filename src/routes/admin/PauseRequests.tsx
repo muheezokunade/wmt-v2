@@ -9,7 +9,7 @@ import { useFileLink } from '../../lib/files';
 import { familyName, initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
+  MAX_PAUSE_DAYS, MIN_REASON, PRAYERS_COUNT, PRAYERS_TOO_ADMIN, addDays, adminCreatePause, adminPauseRequestsKey, decidePauseRequest, pauseDates, pauseLength, pauseMessage,
   useAdminPauseRequests, waitingPauseRequestsKey, type AdminPauseRequest,
 } from '../../lib/pauseRequests';
 import {
@@ -79,6 +79,8 @@ function Request({ r }: { r: AdminPauseRequest }) {
       <p className={s.detailTitle}>{name} asks to pause{r.family ? ` · ${familyName(r.family)}` : ''}</p>
       <p className={s.detailLine}>{pauseDates(r.start_day, r.end_day)} · {days === 1 ? '1 day' : `${days} days`}</p>
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
+      {/* PAUSE-PRAYERS */}
+      {r.prayers_too !== undefined && <p className={s.detailLine}>{r.prayers_too ? PRAYERS_TOO_ADMIN : PRAYERS_COUNT}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <Overdue kinds={r.overdue ?? []} />
@@ -198,7 +200,7 @@ function PauseAMember() {
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-labelledby="pause-member-title">
       <p className={s.detailTitle} id="pause-member-title">Pause a member</p>
-      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee.</p>
+      <p className={s.detailLine}>For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. {PRAYERS_TOO_ADMIN}</p>
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
