@@ -135,3 +135,22 @@ test('typing the sign-in code', async ({ page }) => {
   await page.keyboard.type('1234567', { delay: 20 });
   await expect(field).toHaveValue('1234567');
 });
+
+test('a tick, then two more taps on the same spot: it stays ticked', async ({ page }) => {
+  // UNTICK (#830, 26 Dec): with the done group open, the row just ticked can sit where "Yes, Alhamdulillah" was. A tap
+  // there within 1.5 seconds doesn't open "Uncheck this task?", and if the sheet does open, its main button keeps the tick.
+  await page.goto('/dev/today?at=12:00');
+  await page.getByRole('button', { name: /^\d+ done/ }).click();
+  const open = page.getByRole('checkbox', { checked: false }).first();
+  const name = (await open.getAttribute('aria-label'))!.split(',')[0];
+  const action = page.getByRole('checkbox', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+  await tap(page, open);
+  const at = await tap(page, page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }));
+  await expect(action).toHaveAttribute('aria-checked', 'true');
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(300);
+  await expect(action).toHaveAttribute('aria-checked', 'true');
+});
