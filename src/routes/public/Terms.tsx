@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
-import { prayersApartFrom, prayersApartNow } from '../../lib/prayersApart';
+import { PRAYERS_APART_FROM, prayersApartNow } from '../../lib/prayersApart';
 
 // Carried over from the live terms (wemovetomorrow.com/terms, effective 6 July 2026) with the v2
 // changes added: 18 and over (DEC-26), family visibility (DEC-15), trial and renewal (DEC-20),
@@ -11,7 +11,7 @@ import { prayersApartFrom, prayersApartNow } from '../../lib/prayersApart';
 export function Component() {
   // PRAYERS-APART: from the start date the five prayers stand on their own (lib/prayersApart). Before it, as it was.
   const apart = prayersApartNow();
-  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${prayersApartFrom()}T12:00:00Z`)) : '26 December 2026';
+  const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_APART_FROM}T12:00:00Z`)) : '26 December 2026';
   return (
     <PublicPage
       documentTitle="Terms"

@@ -280,15 +280,16 @@ describe('First 10 days (D-11)', () => {
   });
 
   // PRAYERS-APART (c666): a newcomer's first counted day is tomorrow, so the new words come the day before the start date.
-  it('PRAYERS-APART: step 4 says the prayers stand on their own when their first day is on or after the start date', async () => {
-    vi.stubEnv('VITE_PRAYERS_APART_FROM', '');
+  it('PRAYERS-APART: step 4 says the prayers stand on their own when their first day is on or after 1 January', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') });   // their first day: 31 December
     const before = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
     expect(await screen.findByText('Your five prayers count from your first day too. These are extra.')).toBeTruthy();
     before.unmount();
-    vi.stubEnv('VITE_PRAYERS_APART_FROM', new Date(Date.now() + 86_400_000 + 3_600_000).toISOString().slice(0, 10));
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') });   // their first day: 1 January
     open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
     expect(await screen.findByText('Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.')).toBeTruthy();
-    vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.

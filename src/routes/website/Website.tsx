@@ -10,7 +10,7 @@ import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 import { JoinLink } from './JoinLink';
-import { prayersApartNow } from '../../lib/prayersApart';
+import { EXCUSED_LINE, prayersApartNow } from '../../lib/prayersApart';
 
 export function Home() {
   return <RoutedLinks link={RouterLink}><Landing /></RoutedLinks>;
@@ -197,7 +197,7 @@ function YourDay() {
   return prayersApartNow() ? (
     <>
       Your five prayers come first: tick each one after you pray it. Around them, choose small daily actions across
-      faith, health, learning and work, and tick off at least 80% of them by 11pm.
+      faith, health, learning and work, and tick off at least 80% of them by 11pm. {EXCUSED_LINE}
     </>
   ) : (
     <>
@@ -209,11 +209,14 @@ function YourDay() {
 
 function WhatCounts() {
   return prayersApartNow() ? (
+    <>
     <p>
       A day counts when you tick <strong>all five daily prayers</strong> that are due and at least <strong>80%</strong>{' '}
       of your own actions by <strong>11pm</strong>. The prayers aren’t part of the 80%: they stand on their own. Some
       actions you mark as MUST. Leave a prayer or a MUST unticked and the day is missed.
     </p>
+    <p>{EXCUSED_LINE}</p>
+    </>
   ) : (
     <p>
       A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
