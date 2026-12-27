@@ -761,6 +761,15 @@ export function Component() {
     </svg>
   );
 
+
+  // G-17 (audit, 6 Dec): never silently without prayer times. PRAYER-NOTE (Reviewer, #830 27 Dec): the times can fail
+  // seconds after the list shows, so the note takes no room above the list. In Dawn and Dusk it sits in the hero's
+  // skyline band, which is there anyway; in Plain it goes after everything on Today, where nothing below it moves.
+  const prayerNote = place && prayerTimes.isError ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+  ) : prayerTimes.data?.stale ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
+  ) : null;
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -798,13 +807,7 @@ export function Component() {
             subline={subline}
             closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
-          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
-          {place && prayerTimes.isError && (
-            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
-          )}
-          {prayerTimes.data?.stale && (
-            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
-          )}
+          {themed && prayerNote}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
               Your prayer {place?.lat !== undefined ? 'location' : 'city'} is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
@@ -1145,6 +1148,7 @@ export function Component() {
           })()}
 
 
+        {!themed && prayerNote}
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
         {myBelt.data?.unseen && !confirm && (
           <Suspense fallback={null}>
