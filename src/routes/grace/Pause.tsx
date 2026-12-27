@@ -8,7 +8,7 @@ import { graceKey } from '../../lib/grace';
 import { isoDate, monthStart, useGoals } from '../../lib/goals';
 import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, PRAYERS_COUNT, PRAYERS_TOO, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 import s from './Grace.module.css';
@@ -96,6 +96,9 @@ export function Component() {
   const list = requests.data ?? [];
   const reasonOk = reason.trim().length >= MIN_REASON;
   const ready = Boolean(start) && start >= tomorrow && reasonOk && (scope === 'all' || chosen.length > 0);
+  const allIds = groups.flatMap((g) => g.actions.map((a) => a.id).filter((id): id is string => Boolean(id)));
+  const everyAction = scope === 'all' || (allIds.length > 0 && allIds.every((id) => chosen.includes(id)));
+  const prayersLine = everyAction ? PRAYERS_TOO : scope === 'some' && chosen.length > 0 ? PRAYERS_COUNT : null;
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -229,6 +232,8 @@ export function Component() {
             ))
           )
         )}
+        {/* PAUSE-PRAYERS: once every action is chosen, the five prayers are paused too. */}
+        {prayersLine && <p className={s.help} role="status">{prayersLine}</p>}
 
         <label className={s.label} htmlFor="pause-reason">
           Reason

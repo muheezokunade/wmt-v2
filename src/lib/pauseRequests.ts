@@ -43,6 +43,8 @@ export type AdminPauseRequest = {
   member: { id: string; first_name: string | null; time_zone: string | null };
   family: string | null;
   actions: string[];
+  /** PAUSE-PRAYERS: every one of the member's actions in its dates (or all of them), so the prayers are paused too. */
+  prayers_too?: boolean;
   /** PAUSE-OVERDUE: what she owes now, by kind only, while the request waits. */
   overdue?: Array<'missed_day' | 'fee'>;
   history: {
@@ -59,6 +61,9 @@ export const MAX_PAUSE_DAYS = 30;
 export const MIN_REASON = 20;
 
 /** Until an admin approves, nothing changes: the line she reads before she sends (the Reviewer's words, 21 Dec). */
+/** PAUSE-PRAYERS: a pause of every action of the member's own pauses the five daily prayers too. */
+export const PRAYERS_TOO = 'This pauses the five daily prayers too.';
+export const PRAYERS_COUNT = 'The five daily prayers still count.';
 export const PAUSE_PENDING_LINE = "Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.";
 
 export const myPauseRequestsKey = (spaceId: string) => ['pause-requests', 'mine', spaceId] as const;
