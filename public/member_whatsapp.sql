@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270222800000_owner_only.sql
+--   20270222897500_whatsapp_numbers.sql
 
 CREATE OR REPLACE FUNCTION public.member_whatsapp(p_space uuid, p_user uuid)
  RETURNS jsonb
@@ -28,6 +29,16 @@ begin
   select c.phone into v_phone from public.whatsapp_contacts c
    where c.user_id = p_user and c.verified_at is not null and c.stopped_at is null
    order by c.verified_at desc limit 1;
+  -- WHATSAPP-NUMBERS: else the number given on the Join form (matched by the account's email), else the moved one.
+  if v_phone is null then
+    select private.whatsapp_e164(r.whatsapp) into v_phone
+      from public.website_registrations r join auth.users u on lower(u.email) = lower(r.email)
+     where u.id = p_user and r.space_id = p_space and private.whatsapp_e164(r.whatsapp) is not null
+     order by r.created_at desc limit 1;
+  end if;
+  if v_phone is null then
+    select w.phone into v_phone from private.moved_whatsapp w where w.user_id = p_user;
+  end if;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (p_space, v_me, 'member.whatsapp_shown', 'profiles', p_user, jsonb_build_object('found', v_phone is not null));
   return jsonb_build_object('whatsapp', v_phone,
