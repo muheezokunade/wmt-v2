@@ -31,18 +31,23 @@ insert into public.spaces (id, slug, name) values (pg_temp.s(), 'ram-one', 'Rama
 insert into public.space_settings (space_id, salah_built_in, use_member_time_zone, lock_time) values (pg_temp.s(), false, true, '23:00');
 insert into public.memberships (space_id, user_id, role, created_at) select pg_temp.s(), pg_temp.u(n), 'member', '2027-01-02 09:00+00' from generate_series(1, 29) n;
 
+update public.platform_flags set enabled = true where key in ('coach', 'coach_back');
+update private.coach_settings set calls_on = true;
+insert into private.coach_people (user_id) select pg_temp.u(n) from generate_series(1, 30) n where n <> 29;
+insert into public.coach_consents (user_id, version, adult) select pg_temp.u(n), (select consent_version from private.coach_settings), true from generate_series(1, 30) n;
+
 -- Off by default -------------------------------------------------------------------------------------------------------
 select is((select enabled from public.platform_flags where key = 'coach_ramadan'), false, 'the flag is off by default');
 select pg_temp.at('2027-02-02 08:00+00');
 select pg_temp.act_as(1);
-select is(public.my_ramadan(pg_temp.s()), null, 'off: the app isn''t told there''s a Ramadan to plan');
+select is(public.my_coach() ? 'ramadan', false, 'off: the app isn''t told there''s a Ramadan to plan');
 select throws_ok($$ select public.save_ramadan_plan(pg_temp.plan()) $$, '22023', 'closed', 'off: nothing can be saved');
 select pg_temp.as_postgres();
 update public.platform_flags set enabled = true where key = 'coach_ramadan';
 
 -- When it can be planned -------------------------------------------------------------------------------------------------
 create function pg_temp.offered(p_ts text, n int default 1) returns jsonb language plpgsql as $$ declare v jsonb; begin
-  perform pg_temp.at(p_ts); perform pg_temp.act_as(n); v := public.my_ramadan(pg_temp.s()); perform pg_temp.as_postgres(); return v; end $$;
+  perform pg_temp.at(p_ts); perform pg_temp.act_as(n); v := public.my_coach() -> 'ramadan'; perform pg_temp.as_postgres(); return v; end $$;
 select is(pg_temp.offered('2027-01-31 22:30+00'), null, '31 January: not yet');
 select is(pg_temp.offered('2027-01-31 23:30+00'), '{"starts":"2027-02-08","ends":"2027-03-08","begun":false}'::jsonb, 'half past midnight on 1 February in Lagos: open');
 select is(pg_temp.offered('2027-02-07 12:00+00'), '{"starts":"2027-02-08","ends":"2027-03-08","begun":false}'::jsonb, 'the day before');
@@ -50,6 +55,7 @@ select is(pg_temp.offered('2027-02-15 12:00+00'), '{"starts":"2027-02-16","ends"
 select is(pg_temp.offered('2027-03-07 12:00+00'), '{"starts":"2027-03-08","ends":"2027-03-08","begun":true}'::jsonb, 'one day left');
 select is(pg_temp.offered('2027-03-08 12:00+00'), null, 'the last day: no whole day is left');
 select is(pg_temp.offered('2027-02-02 12:00+00', 30), null, 'not in this group: nothing');
+select is(pg_temp.offered('2027-02-02 12:00+00', 29), null, 'not one of the people the coach is open to: nothing');
 select throws_ok($$ select pg_temp.save(30) $$, '42501', 'not_a_member', 'and nothing saved');
 
 -- Saved ------------------------------------------------------------------------------------------------------------------
@@ -72,13 +78,41 @@ select pg_temp.act_as(2);
 select is((select count(*)::int from public.goals where owner_id = pg_temp.u(1)), 0, 'nobody else sees it');
 select pg_temp.as_postgres();
 set local role anon;
-select throws_ok($$ select public.my_ramadan(pg_temp.s()) $$, '42501', null, 'nor somebody signed out');
+select throws_ok($$ select public.save_ramadan_plan('{}') $$, '42501', null, 'nor can somebody signed out save one');
 reset role;
 select pg_temp.act_as(1);
 select lives_ok($$ select public.add_goal_actions('4a3a0000-0000-4000-9000-000000000001', '[{"title":"One more small thing"}]') $$, 'an action added before Ramadan');
 select pg_temp.as_postgres();
 select is((select effective_from from public.tasks where title = 'One more small thing'), '2027-02-08'::date, 'starts with it, not tomorrow');
 delete from public.tasks where title = 'One more small thing';
+
+-- The chat. --------------------------------------------------------------------------------------------------------------------
+create function pg_temp.turn(n int) returns uuid language sql as $$ select ('4a3a0000-0000-4000-9001-00000000' || lpad(n::text, 4, '0'))::uuid $$;
+create function pg_temp.send(n int, p_turn int, p_session uuid default null, p_ramadan boolean default true, p_back boolean default false, p_for uuid default null) returns jsonb language plpgsql as $$ declare v jsonb; begin
+  execute 'set local role service_role';
+  v := public.coach_turn_begin(pg_temp.u(n), pg_temp.s(), p_session, pg_temp.turn(p_turn), '2027-02-01', '{Study}', '{}', 'Mornings are quiet', 'pretend', 1000, p_for, p_back, p_ramadan);
+  if v ? 'call' then perform public.coach_turn_end((v ->> 'call')::uuid, pg_temp.turn(p_turn), '{"kind":"ask","say":"When?","choices":[]}', 1, 'ok'); end if;
+  execute 'reset role'; return v; end $$;
+create temp table chat as select pg_temp.send(9, 1) v;
+select is((select v -> 'ramadan' from chat), 'true'::jsonb, 'the Worker is told it''s this chat');
+select is((select v::text ~ '2027-0[23]' from chat), false, 'and never the dates');
+select is((select v -> 'areas' from chat), '[]'::jsonb, 'no areas');
+select pg_temp.act_as(9);
+select is(public.my_coach() -> 'session' -> 'ramadan', 'true'::jsonb, 'opened again, the app knows which chat it is');
+select pg_temp.as_postgres();
+select is(pg_temp.send(9, 2, (select (v ->> 'session_id')::uuid from chat), false) -> 'ramadan', 'true'::jsonb, 'the database says so on later messages, not the app');
+select is(pg_temp.send(10, 3, null, false) ? 'ramadan', false, 'an ordinary chat is as it was');
+select throws_ok($$ select pg_temp.send(11, 4, null, true, true) $$, '22023', 'bad_request', 'never "Back on track" as well');
+select throws_ok($$ select pg_temp.send(11, 5, null, true, false, '4a3a0000-0000-4000-9000-000000000001') $$, '22023', 'bad_request', 'or about one goal');
+select pg_temp.at('2027-03-08 09:00+00');
+select is(pg_temp.send(9, 6, (select (v ->> 'session_id')::uuid from chat)) ->> 'error', 'ended', 'on the last day an open chat ends');
+select is(pg_temp.send(12, 7) ->> 'error', 'closed', 'and no new one starts');
+select pg_temp.at('2027-02-02 08:00+00');
+update public.platform_flags set enabled = false where key = 'coach_ramadan';
+select is(pg_temp.send(9, 8, (select (v ->> 'session_id')::uuid from chat)) ->> 'error', 'ended', 'switched off: the open chat ends');
+select is(pg_temp.send(12, 9) ->> 'error', 'closed', 'and none starts');
+update public.platform_flags set enabled = true where key = 'coach_ramadan';
+select is((select count(*)::int from pg_proc where proname = 'coach_turn_begin'), 1, 'one function of that name');
 
 -- An ordinary goal of the same month, by the same person and by others.
 create function pg_temp.ordinary(n int, p_title text default 'Walk') returns uuid language plpgsql as $$ declare v uuid; begin

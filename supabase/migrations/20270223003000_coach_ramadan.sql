@@ -133,27 +133,69 @@ as $$
    order by r.starts_on limit 1
 $$;
 
-/* For the screens: the days a plan would have, or nothing at all when there is no Ramadan to plan or it's off. */
-create function public.my_ramadan(p_space uuid)
+-- The chat ----------------------------------------------------------------------------------------------------------------
+alter table public.coach_sessions add column ramadan boolean not null default false;
+
+/* For my_coach(): the days a plan would have, or null when there's no Ramadan to plan, it's off, or the coach is. */
+create function private.coach_ramadan(p_user uuid)
 returns jsonb
-language plpgsql
+language sql
 stable
 security definer
 set search_path = ''
 as $$
-declare
-  v_user uuid := private.current_user_id();
-  v_today date;
-  r private.ramadan_periods;
-begin
-  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
-  if not private.is_member(p_space) or not public.feature_enabled('coach_ramadan', p_space) then return null; end if;
-  v_today := private.member_today(v_user);
-  r := private.ramadan_to_plan(v_today);
-  if r.hijri_year is null then return null; end if;
-  return jsonb_build_object('starts', greatest(r.starts_on, v_today + 1), 'ends', r.ends_on, 'begun', v_today >= r.starts_on);
-end;
+  select jsonb_build_object('starts', greatest(r.starts_on, d.today + 1), 'ends', r.ends_on, 'begun', d.today >= r.starts_on)
+    from (select private.member_today(p_user) as today) d
+   cross join lateral private.ramadan_to_plan(d.today) r
+   where r.hijri_year is not null and private.coach_open_for(p_user) and not private.coach_shut(p_user)
+     and exists (select 1 from public.memberships m
+                  where m.user_id = p_user and m.status = 'active' and public.feature_enabled('coach', m.space_id) and public.feature_enabled('coach_ramadan', m.space_id))
 $$;
+
+-- coach_turn_begin() also takes whether a new chat is this one. Not given: exactly as before, so the Worker that's live goes on.
+-- The Worker is told only that it is, never the dates.
+do $$
+declare
+  def text := pg_get_functiondef('public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint, uuid, boolean)'::regprocedure);
+  part text[];
+begin
+  foreach part slice 1 in array array[
+    ['p_back boolean DEFAULT false)', 'p_back boolean DEFAULT false, p_ramadan boolean DEFAULT false)'],
+    ['    if v_session.back and not public.feature_enabled(''coach_back'', p_space) then',
+     '    if v_session.ramadan and (not public.feature_enabled(''coach_ramadan'', p_space) or private.coach_ramadan(p_user) is null) then return jsonb_build_object(''error'', ''ended''); end if;' || chr(10) ||
+     '    if v_session.back and not public.feature_enabled(''coach_back'', p_space) then'],
+    ['    if coalesce(p_back, false) then' || chr(10),
+     '    if coalesce(p_ramadan, false) then' || chr(10) ||
+     '      if p_for_goal is not null or coalesce(p_back, false) then raise exception ''bad_request'' using errcode = ''22023''; end if;' || chr(10) ||
+     '      if not public.feature_enabled(''coach_ramadan'', p_space) or private.coach_ramadan(p_user) is null then return jsonb_build_object(''error'', ''closed''); end if;' || chr(10) ||
+     '      p_areas := ''{}'';' || chr(10) ||
+     '    end if;' || chr(10) ||
+     '    if coalesce(p_back, false) then' || chr(10)],
+    ['(space_id, user_id, month, for_goal, back, areas, goal_ids)', '(space_id, user_id, month, for_goal, back, ramadan, areas, goal_ids)'],
+    ['p_for_goal, coalesce(p_back, false), ', 'p_for_goal, coalesce(p_back, false), coalesce(p_ramadan, false), '],
+    ['    || case when v_session.back then', '    || case when v_session.ramadan then ''{"ramadan":true}''::jsonb else ''{}''::jsonb end' || chr(10) || '    || case when v_session.back then']
+  ] loop
+    if (length(def) - length(replace(def, part[1], ''))) / length(part[1]) <> 1 then
+      raise exception 'COACH-RAMADAN: coach_turn_begin has changed (%); update this migration', part[1];
+    end if;
+    def := replace(def, part[1], part[2]);
+  end loop;
+  -- One function, never two of the same name.
+  drop function public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint, uuid, boolean);
+  execute def;
+
+  def := pg_get_functiondef('public.my_coach()'::regprocedure);
+  foreach part slice 1 in array array[
+    ['''back'', c.back,', '''back'', c.back, ''ramadan'', c.ramadan,'],
+    ['case when private.coach_back_open(v_user) then', 'coalesce((select jsonb_build_object(''ramadan'', r) from private.coach_ramadan(v_user) r where r is not null), ''{}''::jsonb) || case when private.coach_back_open(v_user) then']
+  ] loop
+    if (length(def) - length(replace(def, part[1], ''))) / length(part[1]) <> 1 then
+      raise exception 'COACH-RAMADAN: my_coach has changed (%); update this migration', part[1];
+    end if;
+    def := replace(def, part[1], part[2]);
+  end loop;
+  execute def;
+end $$;
 
 -- Saved by the goal editor's own save, then given Ramadan's days. All of it, or none.
 create function public.save_ramadan_plan(p jsonb)
@@ -238,6 +280,8 @@ create trigger ramadan_moved after update of starts_on, ends_on on private.ramad
   for each row when (old.starts_on is distinct from new.starts_on or old.ends_on is distinct from new.ends_on) execute function private.ramadan_moved();
 
 revoke execute on function private.plan_ticks(uuid, date, date), private.plan_last(public.goals), private.goal_ramadan_copy(), private.task_in_ramadan(),
-  private.ramadan_to_plan(date), private.ramadan_moved() from public, anon, authenticated, service_role;
-revoke execute on function public.my_ramadan(uuid), public.save_ramadan_plan(jsonb) from public, anon, service_role;
-grant execute on function public.my_ramadan(uuid), public.save_ramadan_plan(jsonb) to authenticated;
+  private.ramadan_to_plan(date), private.ramadan_moved(), private.coach_ramadan(uuid) from public, anon, authenticated, service_role;
+revoke execute on function public.save_ramadan_plan(jsonb) from public, anon, service_role;
+grant execute on function public.save_ramadan_plan(jsonb) to authenticated;
+revoke execute on function public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint, uuid, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.coach_turn_begin(uuid, uuid, uuid, uuid, date, text[], uuid[], text, text, bigint, uuid, boolean, boolean) to service_role;
