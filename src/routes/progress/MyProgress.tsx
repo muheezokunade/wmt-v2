@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
@@ -7,6 +8,7 @@ import { notLoaded } from '../../lib/loaded';
 import { myProgressEnabled } from '../../lib/myProgress/switch';
 import type { MyProgressRows } from '../../lib/myProgress/types';
 import { supabase } from '../../lib/supabase';
+import { monthWords } from '../../lib/myProgress/findings';
 import { ReportPages } from './ReportPages';
 import s from './MyProgress.module.css';
 
@@ -17,15 +19,45 @@ export function reportMonth(param: string | undefined, now = new Date()): string
   return d.toISOString().slice(0, 10);
 }
 
+/** Saving or sharing: the PDF is made on the phone, and leaves it only when the member taps one of these (rule 1). */
+function SaveShare({ rows, pages }: { rows: MyProgressRows; pages: React.RefObject<HTMLDivElement | null> }) {
+  const [busy, setBusy] = useState<'save' | 'share' | null>(null);
+  const [failed, setFailed] = useState(false);
+  const m = monthWords(rows);
+  const canShare = typeof navigator.canShare === 'function'
+    && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] });
+  async function make(how: 'save' | 'share') {
+    if (!pages.current || busy) return;
+    setBusy(how); setFailed(false);
+    try {
+      const { reportPdf } = await import('../../lib/myProgress/makePdf');
+      const file = await reportPdf([...pages.current.querySelectorAll('section')] as HTMLElement[],
+        `My progress, ${m.month} ${m.year}`, `WMT My progress ${m.month} ${m.year}.pdf`);
+      if (how === 'share') await navigator.share({ files: [file], title: `My progress, ${m.month} ${m.year}` });
+      else {
+        const url = URL.createObjectURL(file), a = document.createElement('a');
+        a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+    } catch (cause) {
+      if (!(cause instanceof DOMException && cause.name === 'AbortError')) setFailed(true);
+    } finally { setBusy(null); }
+  }
+  return <div className={s.actions}>
+    <Button block progress={busy === 'save' ? 'busy' : undefined} onClick={() => void make('save')}>{busy === 'save' ? 'Making your PDF…' : 'Save as PDF'}</Button>
+    {canShare && <Button block variant="secondary" progress={busy === 'share' ? 'busy' : undefined} onClick={() => void make('share')}>{busy === 'share' ? 'Making your PDF…' : 'Share'}</Button>}
+    {failed && <p className={s.status} role="alert">The PDF couldn&apos;t be made. Please try again.</p>}
+  </div>;
+}
+
 export function MyProgress({ rows, state }: { rows: MyProgressRows | null; state: 'loading' | 'none' | 'ready' }) {
+  const pages = useRef<HTMLDivElement>(null);
   return <main className={s.wrap}>
     {state === 'loading' && <p className={s.status} role="status">Getting your month…</p>}
     {state === 'none' && <p className={s.status}>Your report shows here once a day of this month has closed.</p>}
     {rows && <>
-      <ReportPages rows={rows} />
-      <div className={s.actions}>
-        <Button block onClick={() => window.print()}>Save as PDF</Button>
-      </div>
+      <div ref={pages}><ReportPages rows={rows} /></div>
+      <SaveShare rows={rows} pages={pages} />
     </>}
   </main>;
 }
