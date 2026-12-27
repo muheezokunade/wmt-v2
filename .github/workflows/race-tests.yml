@@ -47,6 +47,11 @@ jobs:
       - name: All database tests (pgTAP)
         if: steps.scope.outputs.changed == 'true'
         run: supabase test db
+      # PRETEND-DAY: one full made-up day on this database, from before Fajr to after the close. Rolled back, so it
+      # goes before the race tests' fixtures. A wrong answer fails the gate.
+      - name: Pretend day (made-up members, rolled back)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: bash scripts/pretend-day/run.sh
       # Race tests commit synthetic fixtures, so run them last. A pgTAP
       # failure still fails the gate even when all races subsequently pass.
       - name: Every race test (expect all to pass, none missing)

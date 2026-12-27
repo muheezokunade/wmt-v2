@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# PRETEND-DAY (Reviewer, #830 27 Dec 06:34): one full made-up day on the release's own database, before every release.
+# Made-up members, one of each kind, go from before Fajr to after the 23:00 close; what each sees and owes is checked
+# against the answers in day.sql. One transaction, rolled back: nothing stays. Prints TAP. Exits non-zero if any check
+# is wrong (a kind whose feature isn't in the release is skipped and says so), or if the day itself fails to run.
+# Local or disposable databases only: it never names a real member.
+set -uo pipefail
+db=${1:-${PRETEND_DB:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}}
+here=$(cd "$(dirname "$0")" && pwd)
+out=$(psql "$db" -X -q -v ON_ERROR_STOP=1 -f "$here/day.sql" 2>&1)
+status=$?
+printf '%s\n' "$out" | grep -v '^[tf]$' | grep -v '^$'
+if [ $status -ne 0 ]; then echo "not ok - the pretend day stopped before its checks (psql exit $status)"; exit 1; fi
+if printf '%s\n' "$out" | grep -q '^not ok'; then exit 1; fi
+printf '%s\n' "$out" | grep -q '^1\.\.' || { echo "not ok - no checks ran"; exit 1; }
