@@ -1,5 +1,5 @@
 -- MEMBERS-FILTERS (Reviewer, #830 27 Dec 08:18, part B): Admin › Members gets three filters (New, Paused with the last day,
--- Nothing today), and the owner sees each member's WhatsApp number under their name. Still one call for the whole list.
+-- Nothing to tick), and the owner sees each member's WhatsApp number under their name. Still one call for the whole list.
 --
 -- admin_members gains:
 --   paused_until   the last day of the full pause the member is on today; null when they aren't on one.
