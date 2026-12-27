@@ -15,7 +15,7 @@ interface ImportMetaEnv {
   readonly VITE_FOCUS_NIGHT?: string;
   /** FOCUS-CHALLENGES: Qur'an challenges on the Qur'an home. On in previews and production, unless FOCUS_CHALLENGES_OFF is true. */
   readonly VITE_FOCUS_CHALLENGES?: string;
-  /** QURAN-PLAN: a plan to finish the Qur'an. On in previews, off in production until QURAN_PLAN_ON. */
+  /** QURAN-PLAN: a plan to finish the Qur'an. On in previews and production unless QURAN_PLAN_OFF is true. */
   readonly VITE_QURAN_PLAN?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */

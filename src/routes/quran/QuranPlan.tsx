@@ -5,8 +5,8 @@ import { Button, ButtonLink, LoadError, SubHeader, Toggle } from '../../componen
 import { useAuth } from '../../lib/auth';
 import { notLoaded } from '../../lib/loaded';
 import {
-  addDays, longDay, nextPart, pagesADay, PRAYERS, quranPlanEnabled, shortDay, surahOfPage, useChangePlanFinish, useQuranPlan,
-  useStartPlan, useStopPlan, type PlanFinish, type QuranPlan as Plan, type QuranPlanState,
+  aDay, addDays, longDay, nextPart, pageCount, pageRange, prayerOf, quranPlanEnabled, shortDay, surahOfPage, useChangePlanFinish, useQuranPlan,
+  useStartPlan, useStartPlanToday, useStopPlan, type PlanFinish, type QuranPlan as Plan, type QuranPlanState,
 } from '../../lib/quranPlan';
 import { Photo, Tick } from './FocusNight';
 import q from './Quran.module.css';
@@ -51,6 +51,14 @@ const sayError = (e: unknown) => {
   const key = Object.keys(ERRORS).find((k) => m.includes(k));
   return key ? ERRORS[key]! : 'That didn’t save. Check your connection and try again.';
 };
+/** A typed finish day: none, not a day, before today, or more than two years on (Reviewer, #830 27 Dec 00:42 4). */
+function dayProblem(day: string, value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T12:00:00Z`))) return 'Choose a day';
+  if (value < day) return 'Choose a day from today on';
+  if (value > addDays(day, 730)) return 'Choose a day within two years';
+  return null;
+}
+const capitalFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const subline = (finish: PlanFinish) => (finish === 'ramadan' ? 'This Ramadan' : finish === 'days' ? 'In 30 days' : 'By a day you chose');
 const readerAt = (page: number) => `/grow/quran/read?page=${page}`;
 
@@ -63,22 +71,26 @@ export function Choose({ data }: { data: QuranPlanState }) {
   const [finish, setFinish] = useState<PlanFinish>(ramadan ? 'ramadan' : 'days');
   const [date, setDate] = useState(addDays(data.day, 59));
   const [split, setSplit] = useState(false);
+  // Optional, and none is chosen for them (Reviewer, #830 27 Dec 00:42): an action that the day's pages tick.
+  const [action, setAction] = useState('');
   const [error, setError] = useState('');
   const thirty = addDays(data.day, 29);
+  const dateProblem = dayProblem(data.day, date) ?? '';
+  const dateOk = !dateProblem;
   const options: Array<{ id: PlanFinish; name: string; line: string }> = [
     ...(data.ramadan ? [{
       id: 'ramadan' as const, name: 'This Ramadan',
       line: data.ramadan.started
-        ? `Until ${longDay(data.ramadan.ends_on)} · about ${pagesADay(data.left, data.ramadan.days)} pages a day`
-        : `From 1 Ramadan, expected ${longDay(data.ramadan.starts_on)} · about ${pagesADay(data.left, data.ramadan.days)} pages a day`,
+        ? `Until ${longDay(data.ramadan.ends_on)} · about ${aDay(data.left, data.ramadan.days)}`
+        : `From 1 Ramadan, expected ${longDay(data.ramadan.starts_on)} · about ${aDay(data.left, data.ramadan.days)}`,
     }] : []),
-    { id: 'days', name: 'In 30 days', line: `By ${longDay(thirty)} · about ${pagesADay(data.left, 30)} pages a day` },
-    { id: 'date', name: 'By a date', line: finish === 'date' ? `About ${pagesADay(data.left, daysTo(data.day, date))} pages a day` : 'You choose the day' },
+    { id: 'days', name: 'In 30 days', line: `By ${longDay(thirty)} · about ${aDay(data.left, 30)}` },
+    { id: 'date', name: 'By a date', line: finish !== 'date' ? 'You choose the day' : dateOk ? `About ${aDay(data.left, daysTo(data.day, date))}` : dateProblem },
   ];
   async function go(now = false) {
     setError('');
     try {
-      await start.mutateAsync({ finish, date: finish === 'date' ? date : null, now, split });
+      await start.mutateAsync({ finish, date: finish === 'date' ? date : null, now, split, action: action || null });
       navigate('/grow/quran/plan', { replace: true });
     } catch (e) { setError(sayError(e)); }
   }
@@ -86,7 +98,7 @@ export function Choose({ data }: { data: QuranPlanState }) {
   return <>
     <SubHeader title="Finish the Qur'an" subline={`From page ${data.page}, where you are`} backTo="/grow/quran" />
     <main className={s.page}>
-      <Photo title="Your khatm" line={`${data.left} pages left, from Surah ${surahOfPage(data.page)}`} />
+      <Photo title="Your khatm" line={`${pageCount(data.left)} left, from Surah ${surahOfPage(data.page)}`} />
       <p className={s.label} id="when-h">When do you want to finish?</p>
       <div className={c.list} role="radiogroup" aria-labelledby="when-h">
         {options.map((o) => (
@@ -106,11 +118,21 @@ export function Choose({ data }: { data: QuranPlanState }) {
       <div className={`${c.today} ${p.toggleCard}`}>
         <Toggle title="Read it after the prayers" subline="Today’s pages in five parts, after each prayer" checked={split} onChange={setSplit} />
       </div>
+      {data.actions && data.actions.length > 0 && (
+        <label className={`${c.today} ${p.actionRow}`}>
+          <span className={c.choiceName}>Tick an action when today&apos;s pages are read</span>
+          <span className={s.meta}>Optional: one of your own Qur&apos;an actions.</span>
+          <select className={p.date} value={action} onChange={(e) => setAction(e.target.value)}>
+            <option value="">None</option>
+            {data.actions.map((a) => <option key={a.series} value={a.series}>{a.title}</option>)}
+          </select>
+        </label>
+      )}
       {finish === 'ramadan' && ramadan ? <>
         <div className={s.wide}><Button disabled={start.isPending} onClick={() => void go(false)}>Start on 1 Ramadan</Button></div>
         <div className={s.wide}><button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={start.isPending} onClick={() => void go(true)}>Start today</button></div>
-        <p className={c.status}>About {pagesADay(data.left, todayDays)} pages a day, finished by {shortDay(ramadan.ends_on)}.</p>
-      </> : <div className={s.wide}><Button disabled={start.isPending} onClick={() => void go(false)}>Start today</Button></div>}
+        <p className={c.status}>About {aDay(data.left, todayDays)}, finished by {shortDay(ramadan.ends_on)}.</p>
+      </> : <div className={s.wide}><Button disabled={start.isPending || (finish === 'date' && !dateOk)} onClick={() => void go(false)}>Start today</Button></div>}
       <p className={s.note}>Reading here moves your khatm place, as the Mushaf does.</p>
       {error && <p className={s.error} role="alert">{error}</p>}
     </main>
@@ -124,6 +146,7 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
   const navigate = useNavigate();
   const stop = useStopPlan(space, user);
   const [asking, setAsking] = useState(askStop);
+  const [stopError, setStopError] = useState('');
   const share = plan.share ?? 0;
   const read = plan.read ?? 0;
   const from = plan.from ?? data.page;
@@ -138,7 +161,7 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
           <span className={c.icon} aria-hidden="true">i</span>
           <div>
             <p className={c.privateTitle} id="over-h">Your finish day has passed</p>
-            <p className={s.meta}>{data.left} pages are left. Choose a new day, and the pages for each day follow.</p>
+            <p className={s.meta}>{pageCount(data.left)} {data.left === 1 ? 'is' : 'are'} left. Choose a new day, and the pages for each day follow.</p>
           </div>
         </section>
       ) : plan.excused ? (
@@ -150,8 +173,8 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
       ) : (
         <section className={c.today} aria-labelledby="today-h">
           <p className={c.kicker}>Today</p>
-          <h2 id="today-h" className={c.todayTitle}>Pages {from} to {from + share - 1}</h2>
-          <p className={s.meta}>{share} pages · {read} read · Surah {surahOfPage(data.page)}</p>
+          <h2 id="today-h" className={c.todayTitle}>{pageRange(from, from + share - 1)}</h2>
+          <p className={s.meta}>{pageCount(share)} · {read} read · Surah {surahOfPage(data.page)}</p>
           <div className={s.bar} role="progressbar" aria-label="Today's pages" aria-valuemin={0} aria-valuemax={share} aria-valuenow={read}>
             <span style={{ width: `${share ? Math.round((read / share) * 100) : 0}%` }} />
           </div>
@@ -169,20 +192,21 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
             <li key={x.n} className={c.day} data-state={x.read >= x.pages ? 'done' : x === part ? 'today' : 'later'}>
               <span className={c.dayMark}>{x.read >= x.pages ? <><Tick size={16} /><span className={s.srOnly}>read</span></> : x.n}</span>
               <span className={c.dayWords}>
-                <span className={c.dayName}>After {PRAYERS[x.n - 1]}</span>
-                <span className={s.meta}>Pages {x.from} to {x.to}{x.read > 0 && x.read < x.pages ? ` · ${x.read} of ${x.pages} read` : ''}</span>
+                <span className={c.dayName}>After {prayerOf(x)}</span>
+                <span className={s.meta}>{pageRange(x.from, x.to)}{x.read > 0 && x.read < x.pages ? ` · ${x.read} of ${x.pages} read` : ''}</span>
               </span>
             </li>
           ))}
         </ol>
-        {part && <div className={s.wide}><ButtonLink to={readerAt(data.page)}>Read after {PRAYERS[part.n - 1]}: page {data.page}</ButtonLink></div>}
+        {part ? <div className={s.wide}><ButtonLink to={readerAt(data.page)}>Read after {prayerOf(part)}: page {data.page}</ButtonLink></div>
+          : <p className={c.finished}><Tick size={14} /> Today&apos;s pages are read</p>}
       </>}
 
       {!plan.over && !plan.excused && share > plan.planned && (
         <section className={c.private} aria-label="Only you see this">
           <span className={c.icon} aria-hidden="true">i</span>
           <p className={s.meta} style={{ margin: 0 }}>
-            The days left take {share} pages instead of {plan.planned}, so you still finish on {longDay(plan.last_day)}. Only you see this.
+            The days left take {pageCount(share)} instead of {plan.planned}, so you still finish on {longDay(plan.last_day)}. Only you see this.
           </p>
         </section>
       )}
@@ -191,7 +215,7 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
         <p className={c.kicker} id="where-h">Your khatm</p>
         <p className={c.personName} style={{ margin: 0 }}>Page {data.page} of 604</p>
         <div className={s.bar} aria-hidden="true"><span style={{ width: `${Math.round((data.page / 604) * 100)}%` }} /></div>
-        <p className={s.meta}>{data.left} pages left{plan.over ? '' : ` · by ${longDay(plan.last_day)}`}</p>
+        <p className={s.meta}>{pageCount(data.left)} left{plan.over ? '' : ` · by ${longDay(plan.last_day)}`}</p>
       </section>
       {plan.action && data.action_title && !plan.excused && !plan.over && <p className={s.note}>Ticks &ldquo;{data.action_title}&rdquo; on Today when today&apos;s pages are read.</p>}
       <div className={s.wide}>
@@ -206,8 +230,9 @@ export function Running({ data, plan, askStop = false }: { data: QuranPlanState;
             <p>Stop the plan? Your khatm place stays where it is.</p>
             <div className={c.actions}>
               <button type="button" className={`${s.soft} ${p.wideSoft}`} onClick={() => setAsking(false)}>Keep going</button>
-              <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={stop.isPending} onClick={() => void stop.mutateAsync(undefined).then(() => navigate('/grow/quran', { replace: true }))}>Stop</button>
+              <button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={stop.isPending} onClick={() => { setStopError(''); void stop.mutateAsync(undefined).then(() => navigate('/grow/quran', { replace: true }), (e) => setStopError(sayError(e))); }}>Stop</button>
             </div>
+            {stopError && <p className={s.error} role="alert">{stopError}</p>}
           </section>
         )}
     </main>
@@ -225,17 +250,19 @@ export function Change({ data, plan }: { data: QuranPlanState; plan: Plan }) {
   const [other, setOther] = useState(addDays(data.day, 30));
   const [error, setError] = useState('');
   const options = [
-    ...(current ? [{ day: current, name: longDay(current), line: `${plan.finish === 'ramadan' ? 'The end of Ramadan' : 'Your finish day now'} · ${pagesADay(data.left, daysTo(data.day, current))} pages a day` }] : []),
-    { day: later, name: longDay(later), line: `${current ? '10 days later' : 'In 10 days'} · ${pagesADay(data.left, daysTo(data.day, later))} pages a day` },
+    ...(current ? [{ day: current, name: longDay(current), line: `${plan.finish === 'ramadan' ? 'The end of Ramadan' : 'Your finish day now'} · ${aDay(data.left, daysTo(data.day, current))}` }] : []),
+    { day: later, name: longDay(later), line: `${current ? '10 days later' : 'In 10 days'} · ${aDay(data.left, daysTo(data.day, later))}` },
   ];
   const chosen = choice === 'other' ? other : choice;
+  const otherProblem = dayProblem(data.day, other) ?? '';
+  const otherOk = !otherProblem;
   async function go() {
     setError('');
     try { await save.mutateAsync({ date: chosen }); navigate('/grow/quran/plan', { replace: true }); }
     catch (e) { setError(sayError(e)); }
   }
   return <>
-    <SubHeader title="Change the finish day" subline={`Page ${data.page}, ${data.left} pages left`} backTo="/grow/quran/plan" />
+    <SubHeader title="Change the finish day" subline={`Page ${data.page}, ${pageCount(data.left)} left`} backTo="/grow/quran/plan" />
     <main className={s.page}>
       <div className={c.list} role="radiogroup" aria-label="Finish by">
         {options.map((o) => (
@@ -247,7 +274,7 @@ export function Change({ data, plan }: { data: QuranPlanState; plan: Plan }) {
         ))}
         <button type="button" role="radio" aria-checked={choice === 'other'} className={c.choice} data-chosen={choice === 'other' ? '' : undefined}
           style={{ gridTemplateColumns: '1fr auto' }} onClick={() => setChoice('other')}>
-          <span className={c.choiceWords}><span className={c.choiceName}>Another day</span><span className={s.meta}>{choice === 'other' ? `${pagesADay(data.left, daysTo(data.day, other))} pages a day` : 'You choose the day'}</span></span>
+          <span className={c.choiceWords}><span className={c.choiceName}>Another day</span><span className={s.meta}>{choice !== 'other' ? 'You choose the day' : otherOk ? capitalFirst(aDay(data.left, daysTo(data.day, other))) : otherProblem}</span></span>
         </button>
       </div>
       {choice === 'other' && (
@@ -256,7 +283,7 @@ export function Change({ data, plan }: { data: QuranPlanState; plan: Plan }) {
           <input type="date" className={p.date} value={other} min={data.day} max={addDays(data.day, 730)} onChange={(e) => setOther(e.target.value)} />
         </label>
       )}
-      <div className={s.wide}><Button disabled={save.isPending || chosen === current} onClick={() => void go()}>Save</Button></div>
+      <div className={s.wide}><Button disabled={save.isPending || chosen === current || (choice === 'other' && !otherOk)} onClick={() => void go()}>Save</Button></div>
       <p className={s.note}>What you&apos;ve read stays read. Only the pages for each day change.</p>
       {error && <p className={s.error} role="alert">{error}</p>}
     </main>
@@ -266,15 +293,14 @@ export function Change({ data, plan }: { data: QuranPlanState; plan: Plan }) {
 export function Waits({ data, plan }: { data: QuranPlanState; plan: Plan }) {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
-  const stop = useStopPlan(space, user);
-  const start = useStartPlan(space, user);
+  const start = useStartPlanToday(space, user);
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  // One step: if it fails, the plan still waits for 1 Ramadan, as it was (Reviewer, #830 27 Dec 00:42 5).
   async function now() {
     setError('');
     try {
-      await stop.mutateAsync(undefined);
-      await start.mutateAsync({ finish: 'ramadan', now: true, split: plan.split, action: plan.action });
+      await start.mutateAsync(undefined);
       navigate('/grow/quran/plan', { replace: true });
     } catch (e) { setError(sayError(e)); }
   }
@@ -284,11 +310,11 @@ export function Waits({ data, plan }: { data: QuranPlanState; plan: Plan }) {
       <span className={s.capsule}>Starts on 1 Ramadan</span>
       <section className={c.today} aria-labelledby="w-h">
         <p className={c.kicker}>Expected {longDay(plan.first_day)}</p>
-        <h2 id="w-h" className={c.todayTitle}>Pages {data.page} to {data.page + (plan.share ?? 0) - 1}</h2>
-        <p className={s.meta}>{plan.share} pages a day for {plan.days} days</p>
+        <h2 id="w-h" className={c.todayTitle}>{pageRange(data.page, data.page + (plan.share ?? 0) - 1)}</h2>
+        <p className={s.meta}>{pageCount(plan.share ?? 0)} a day for {plan.days} days</p>
       </section>
-      <div className={s.wide}><button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={stop.isPending || start.isPending} onClick={() => void now()}>Start today</button></div>
-      <p className={c.status}>About {pagesADay(data.left, daysTo(data.day, plan.last_day))} pages a day, finished by {shortDay(plan.last_day)}.</p>
+      <div className={s.wide}><button type="button" className={`${s.soft} ${p.wideSoft}`} disabled={start.isPending} onClick={() => void now()}>Start today</button></div>
+      <p className={c.status}>About {aDay(data.left, daysTo(data.day, plan.last_day))}, finished by {shortDay(plan.last_day)}.</p>
       <p className={s.note}>If 1 Ramadan comes a day earlier or later, the plan starts then. Until it starts, what you read in the Mushaf moves your khatm place as now, and the plan starts from there.</p>
       {error && <p className={s.error} role="alert">{error}</p>}
     </main>
@@ -334,7 +360,7 @@ export function PlanCard({ data }: { data: QuranPlanState }) {
         {!x.over && <span className={s.capsule}>{x.waiting ? 'Starts on 1 Ramadan' : x.day_no !== undefined ? `Day ${Math.min(x.day_no, x.days)} of ${x.days}` : ''}</span>}
       </div>
       {!x.waiting && !x.over && !x.excused && <>
-        <p className={s.meta}>Today: pages {x.from} to {(x.from ?? 0) + share - 1} · {read} of {share} read</p>
+        <p className={s.meta}>Today: {pageRange(x.from ?? 0, (x.from ?? 0) + share - 1).replace(/^P/, 'p')} · {read} of {share} read</p>
         <div className={s.bar} aria-hidden="true"><span style={{ width: `${share ? Math.round((read / share) * 100) : 0}%` }} /></div>
       </>}
       {x.excused && <p className={s.meta}>No pages today</p>}
