@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: The app and tests at #975's head (3a8f6322)
-        run: git checkout --quiet 3a8f6322 -- src e2e public index.html package.json package-lock.json vite.config.ts playwright.config.ts
+        run: git checkout --quiet 3a8f6322 -- . ':!.github'
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
