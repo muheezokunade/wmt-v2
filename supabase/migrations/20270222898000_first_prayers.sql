@@ -47,7 +47,9 @@ $$;
 revoke all on function private.prayers_count_on(uuid, uuid, date) from public, anon, authenticated;
 
 -- 2. Is this the member's first such day in this Space? From the day their prayers were first added; a day more than a
--- year after that is never the first (and the search stays short).
+-- year after that is never the first. Cheapest first (Reviewer, #830 06:45: my_day asks it, and the morning sweep for
+-- everyone): an earlier day that closed as counted, not excused, settles it with one index read; then the day itself; then
+-- the day before; and only then a search, which starts at their first counted day (days before it never count).
 create function private.is_first_prayer_day(p_space uuid, p_user uuid, p_day date)
 returns boolean
 language plpgsql
@@ -56,15 +58,29 @@ set search_path = ''
 as $$
 declare
   v_from date;
+  v_start date;
   d date;
 begin
   select min(t.effective_from) into v_from from public.tasks t
    where t.space_id = p_space and t.owner_id = p_user and t.builtin in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha');
-  if v_from is null or p_day < v_from or p_day - v_from > 366 or not private.prayers_count_on(p_space, p_user, p_day) then
+  if v_from is null or p_day < v_from or p_day - v_from > 366 then return false; end if;
+  if exists (select 1 from public.day_results r
+              where r.space_id = p_space and r.user_id = p_user and r.day >= v_from and r.day < p_day
+                and r.status in ('met', 'perfect', 'missed', 'pardoned')
+                and not exists (select 1 from public.excused_periods e
+                                 where e.user_id = p_user and e.starts_on <= r.day and r.day < coalesce(e.ended_early_on, e.ends_on))) then
     return false;
   end if;
-  d := v_from;
-  while d < p_day loop
+  if not private.prayers_count_on(p_space, p_user, p_day) then return false; end if;
+  if p_day - 1 >= v_from and private.prayers_count_on(p_space, p_user, p_day - 1) then return false; end if;
+  -- Days before their first counted day never count (private.counts_on), so the search starts there.
+  select greatest(v_from, coalesce(r.counts_from, v_from), case when r.since <= v_from then coalesce(r.first_day, v_from) else v_from end)
+    into v_start
+    from private.rules_first r
+   where r.space_id = p_space and r.user_id = p_user
+     and not exists (select 1 from public.onboarding o where o.space_id = p_space and o.user_id = p_user and o.from_old_app);
+  d := coalesce(v_start, v_from);
+  while d < p_day - 1 loop
     if private.prayers_count_on(p_space, p_user, d) then return false; end if;
     d := d + 1;
   end loop;
