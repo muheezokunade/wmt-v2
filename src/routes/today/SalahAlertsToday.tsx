@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SalahAlertsCard } from './SalahAlertsCard';
 import { pushState, turnOnPush, type PushState } from '../../lib/push';
 import { LOCATE_MESSAGE, LocateError, prayerLocationKey, shareMyLocation } from '../../lib/prayerLocation';
-import { SALAH_TOPIC, firstDayLine, pushNow } from '../../lib/salahAlerts';
+import { SALAH_TOPIC, useSalahAlertsFlag } from '../../lib/salahAlerts';
+import { firstDayLine, pushNow } from '../../lib/salahAlertsCard';
 import { useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
 
 /**
@@ -11,7 +12,28 @@ import { useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
  * off, or whose phone can't take notifications at all ("unsupported", or not set up yet): the card never promises an
  * alert that can't come. "No thanks" turns salah alerts off, so the card doesn't come back.
  */
-export default function SalahAlertsToday({ userId, place, method, day, test }: {
+/**
+ * Today renders this wherever the card could be. The flag is asked here, so Today itself carries none of it (Today had
+ * 0.1 KB left, 27 Dec). In previews, ?salah=on, off or blocked draws it for that phone, whatever the flag.
+ */
+export default function SalahAlertsToday({ spaceId, builtin, ...rest }: {
+  /** Null until Today has painted. */
+  spaceId: string | null;
+  /** Whether today has a built-in prayer action: only then. */
+  builtin: boolean;
+  userId: string;
+  place: string | null;
+  method: number;
+  day: string;
+}) {
+  const param = window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get('salah') : null;
+  const test: PushState | undefined = param === 'on' || param === 'off' || param === 'blocked' ? param : undefined;
+  const flag = useSalahAlertsFlag(test ? null : spaceId);
+  if (!test && !(flag.data && builtin)) return null;
+  return <SalahAlertsBody {...rest} test={test} />;
+}
+
+function SalahAlertsBody({ userId, place, method, day, test }: {
   userId: string;
   /** "Lagos", "near you", or null with no place yet. */
   place: string | null;

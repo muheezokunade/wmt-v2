@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui';
 import s from './SalahAlertsCard.module.css';
 
-import type { PushNow } from '../../lib/salahAlerts';
+import type { PushNow } from '../../lib/salahAlertsCard';
 
 /**
  * SALAH-ALERTS (Muheez's decisions; Reviewer, #830 25 Dec 19:26 and 20:26): an alert at each salah, on from the start for

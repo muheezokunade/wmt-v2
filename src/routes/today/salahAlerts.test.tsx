@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SalahAlertsCard } from './SalahAlertsCard';
-import { firstDayLine, pushNow } from '../../lib/salahAlerts';
+import { firstDayLine, pushNow } from '../../lib/salahAlertsCard';
 
 // SALAH-ALERTS: the card as Muheez saw it (Reviewer, 26 Dec 15:06), and the first-day line.
 const card = (props: Partial<Parameters<typeof SalahAlertsCard>[0]>) => {
