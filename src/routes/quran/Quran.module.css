@@ -138,7 +138,9 @@
 
 .bismillah { display: none; }
 /* QURAN-TEXT-OUT: from the Worker; its place is kept while it comes, so nothing below moves. */
-.bismillah { line-height: 1.6; min-height: 1.6em; }
+/* Amiri's own height for its marks above and below (main measured 54px at 22px), set so the line is the same height empty,
+   before the font loads and with the text (Reviewer, #830 15:28). */
+.bismillah { line-height: 2.45; min-height: 2.45em; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="quran"]) .bismillah {
   display: block;
   margin: 0 0 .625rem;
