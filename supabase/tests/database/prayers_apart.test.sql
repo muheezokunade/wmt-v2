@@ -176,14 +176,14 @@ reset role;
 select pg_temp.as_user(9);   -- the owner
 set local role authenticated;
 select throws_ok($$select * from private.day_prayers$$, '42501', null, 'PA-34: the owner can''t read the prayers apart');
-select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'must',
-  'PA-35: an admin''s missed-day page reads it as a MUST left (the one "compulsory" form is 20270222997900)');
-select ok((select not (p ? 'prayers') and not exists (select 1 from jsonb_array_elements(p -> 'tasks') t where t ->> 'builtin' is not null)
-             and p ->> 'total' = '5' from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
-  'PA-36: and no prayer at all, only her five own actions');
+-- With 20270222997900 the admin's pages show one "compulsory" form (prayers_apart_reads.test.sql has the rest).
+select is((select public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) ->> 'reason'), 'compulsory',
+  'PA-35: an admin''s missed-day page: a compulsory action was left undone');
+select ok((select not (p ?| array['prayers', 'pct', 'done', 'total', 'tasks']) from public.missed_day_page(pg_temp.s(), '2027-03-10', pg_temp.u(1)) p),
+  'PA-36: with no %, no counts, no list and no prayer');
 select is((select m ->> 'reason' from jsonb_array_elements(public.missed_days_for_admin(pg_temp.s()) -> 'missed') m
-            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'), 'must',
-  'PA-37: the admin list says MUST too, as yesterday''s app can show it');
+            where m -> 'member' ->> 'id' = pg_temp.u(1)::text and m ->> 'day' = '2027-03-10'), 'compulsory',
+  'PA-37: the admin list says compulsory too');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(1), pg_temp.u(2)], array[date '2027-03-10']) order by pct nulls first limit 1), null::smallint,
   'PA-37b: no % beside her owed items');
 select is((select pct from public.admin_day_pcts(pg_temp.s(), array[pg_temp.u(2)], array[date '2027-03-10'])), 60::smallint,

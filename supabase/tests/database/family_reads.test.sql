@@ -74,7 +74,11 @@ select is(pg_temp.differ(), '', 'admin: no table tells the two days apart');
 select is((select count(*)::int from public.task_days where owner_id = pg_temp.u(1)), 0, 'admin: no ticks');
 select is((select count(*)::int from public.tasks where owner_id = pg_temp.u(1)), 0, 'admin: no actions');
 select is((select count(*)::int from public.goals where owner_id = pg_temp.u(1)), 0, 'admin: no goals');
-select is((select count(distinct (status, pct, blocked, must_missed))::int from public.day_results where user_id = pg_temp.u(1)), 1, 'admin: the two days'' results read the same');
+-- PRAYERS-APART: an admin reads the % through admin_day_pcts, and must_missed not at all.
+select is((select count(distinct (r.status, r.blocked, p.pct))::int from public.day_results r
+             join public.admin_day_pcts(pg_temp.u(90), array[pg_temp.u(1)], array(select day from public.day_results where user_id = pg_temp.u(1))) p
+               on p.user_id = r.user_id and p.day = r.day
+            where r.user_id = pg_temp.u(1)), 1, 'admin: the two days'' results read the same');
 select is((select count(*)::int from public.profiles), 1, 'admin: no profile but their own');
 select ok((select public.admin_members(pg_temp.u(90))::text ~ 'Reads 1'), 'the Members page still has the names');
 
