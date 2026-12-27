@@ -28,6 +28,7 @@ import { lastStepUrl } from '../../lib/whatsappLastStep';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
+import { prayersApartNow } from '../../lib/prayersApart';
 
 /**
  * The first 10 days (D-11; 07 C20; canvas First 10 days 1 to 6): six short steps after joining.
@@ -542,7 +543,10 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers count from your first day too. These are extra.</p>
+        {/* PRAYERS-APART: their first counted day is tomorrow, so the new words come the day before the start date. */}
+        <p className={s.note}>{prayersApartNow(new Date(Date.now() + 86_400_000))
+          ? 'Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.'
+          : 'Your five prayers count from your first day too. These are extra.'}</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);

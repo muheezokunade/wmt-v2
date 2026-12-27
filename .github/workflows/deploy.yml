@@ -167,6 +167,7 @@ jobs:
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
           MOTION_ON: ${{ vars.MOTION_ON }}
           MEDALS_ON: ${{ vars.MEDALS_ON }}
+          PRAYERS_APART_FROM: ${{ vars.PRAYERS_APART_FROM }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -188,6 +189,15 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$MEDALS_ON" != "true" ]; then medals=false; else medals=true; fi
           echo "VITE_MEDALS=${medals}" >> "$GITHUB_ENV"
           echo "Medals: ${medals}"
+          # PRAYERS-APART: the first day the five prayers stand on their own (YYYY-MM-DD). The words on the website, Terms,
+          # Welcome and Our rules change from that day. Empty until the Reviewer sets the repository variable
+          # PRAYERS_APART_FROM, together with the database's space_settings.prayers_apart_from.
+          if [[ "$PRAYERS_APART_FROM" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "VITE_PRAYERS_APART_FROM=${PRAYERS_APART_FROM}" >> "$GITHUB_ENV"
+          elif [ -n "$PRAYERS_APART_FROM" ]; then
+            echo "::warning::PRAYERS_APART_FROM isn't a date (YYYY-MM-DD), so the old words stay"
+          fi
+          echo "Prayers apart from: ${PRAYERS_APART_FROM:-not set}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps
