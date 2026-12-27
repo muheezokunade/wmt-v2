@@ -14,18 +14,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [main, before-961]
+        build: [main, fix]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: The app from the commit before #961
-        if: matrix.build == 'before-961'
+      - name: The app with TICK-STILL (c4-tick-waiting-still)
+        if: matrix.build == 'fix'
         run: |
-          cp e2e/probe/tap-probe.iphone.spec.ts /tmp/
-          git checkout --quiet 7f313ff1^ -- src public index.html package.json package-lock.json vite.config.ts
-          mkdir -p e2e/probe && cp /tmp/tap-probe.iphone.spec.ts e2e/probe/
+          git checkout --quiet 3c159034 -- src e2e/tick-still.iphone.spec.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -41,3 +39,10 @@ jobs:
           PREVIEW_URL: http://127.0.0.1:4173
           PROBE_BUILD: ${{ matrix.build }}
         run: npx playwright test e2e/probe/tap-probe.iphone.spec.ts --project=iphone --repeat-each=30 --workers=3 --retries=0 --reporter=list || true
+      - name: The real test, 30 times, and the new one (fix only)
+        if: matrix.build == 'fix'
+        env:
+          PREVIEW_URL: http://127.0.0.1:4173
+        run: |
+          npx playwright test e2e/second-tap.iphone.spec.ts:63 --project=iphone --repeat-each=30 --workers=3 --retries=0 --reporter=line || true
+          npx playwright test e2e/tick-still.iphone.spec.ts --project=iphone --repeat-each=10 --workers=3 --retries=0 --reporter=line || true
