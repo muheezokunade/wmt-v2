@@ -57,7 +57,7 @@ export function TickSheet({ mode, title, excusedPrayer, apartPrayer = null, onYe
       >
         <span className={s.handle} aria-hidden="true" />
         <h2 id="tick-sheet-title" className={s.title}>
-          {tick ? 'Are you sure?' : 'Uncheck this task?'}
+          {tick ? 'Are you sure?' : apartPrayer ? 'Untick this prayer?' : 'Uncheck this task?'}
         </h2>
         <p id="tick-sheet-text" className={s.text}>
           {tick ? (
@@ -77,7 +77,7 @@ export function TickSheet({ mode, title, excusedPrayer, apartPrayer = null, onYe
             <>
               {/* PRAYERS-APART (Reviewer, c681): a prayer is never in the percentage on those days. */}
               {apartPrayer ? (
-                <>This will remove <strong>{title}</strong> from today&apos;s prayers.{apartPrayer === 'compulsory' && ' If it stays unticked, the day is missed.'}</>
+                <>This will untick <strong>{title}</strong>.{apartPrayer === 'compulsory' && ' If it stays unticked, the day is missed.'}</>
               ) : (
                 <>This will remove <strong>{title}</strong> from today&apos;s completed tasks and may lower your percentage.</>
               )}
@@ -94,8 +94,9 @@ export function TickSheet({ mode, title, excusedPrayer, apartPrayer = null, onYe
             // UNTICK-SAFE (Reviewer, #830 26 Dec): "Keep it checked" is the main button, in the place where "Yes, Alhamdulillah"
             // was, so a thumb that taps the same spot again keeps the tick. Unchecking is the quieter button below it.
             <>
-              <Button block onClick={onNo}>Keep it checked</Button>
-              <Button variant="secondary" block onClick={onYes}>Yes, uncheck it</Button>
+              {/* The Reviewer's words for a prayer, from the start date (#830, 27 Dec 20:17). */}
+              <Button block onClick={onNo}>{apartPrayer ? 'Keep it ticked' : 'Keep it checked'}</Button>
+              <Button variant="secondary" block onClick={onYes}>{apartPrayer ? 'Yes, untick it' : 'Yes, uncheck it'}</Button>
             </>
           )}
         </div>

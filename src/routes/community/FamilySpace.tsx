@@ -211,7 +211,7 @@ export function FamilyPanel() {
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
         {live.data ? <p className={s.hero}>{apart
-          ? <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> <span className={s.nowrap}>have {reachedWord(standard)}</span></>
+          ? <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> <span className={s.nowrap}>{onTrackCount(family.data, live.data, me, standard) === 1 ? 'has' : 'have'} {reachedWord(standard)}</span></>
           : <><strong>{onTrackCount(family.data, live.data, me, standard)} of {count}</strong> on track</>}</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}

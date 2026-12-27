@@ -42,11 +42,12 @@ export function everyPrayerLine(from: string, today: string): string {
  */
 export const reachedWord = (standard = 80) => `reached ${standard}%`;
 export function familyCountWords(n: number, total: number, standard: number | undefined, apart: boolean): string {
-  return apart ? `${n} of ${total} have ${reachedWord(standard)}` : `${n} of ${total} on track`;
+  return apart ? `${n} of ${total} ${n === 1 ? 'has' : 'have'} ${reachedWord(standard)}` : `${n} of ${total} on track`;
 }
 
-/** SAYS-OTHERWISE 3 and 6: "5 prayers and 3 actions", "5 prayers", "1 prayer and 1 action". */
+/** SAYS-OTHERWISE 3: "5 prayers and 3 actions", "5 prayers", "1 prayer and 1 action"; with no prayers, "3 actions" as before. */
 export function prayersAndActions(prayers: number, actions: number): string {
+  if (prayers === 0) return `${actions} ${actions === 1 ? 'action' : 'actions'}`;
   const p = `${prayers} ${prayers === 1 ? 'prayer' : 'prayers'}`;
   return actions > 0 ? `${p} and ${actions} ${actions === 1 ? 'action' : 'actions'}` : p;
 }

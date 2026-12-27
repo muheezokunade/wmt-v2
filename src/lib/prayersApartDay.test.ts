@@ -62,6 +62,7 @@ describe('SAYS-OTHERWISE (Reviewer, #830 27 Dec 21:28): words true from the star
     expect(prayersAndActions(5, 3)).toBe('5 prayers and 3 actions');
     expect(prayersAndActions(5, 0)).toBe('5 prayers');
     expect(prayersAndActions(1, 1)).toBe('1 prayer and 1 action');
+    expect(prayersAndActions(0, 3)).toBe('3 actions');
   });
   it('4 and 5: on track and perfect', () => {
     expect(onTrackMeans(true)).toBe('On track: you did enough of your actions that day, and every MUST. Perfect: you did them all.');
@@ -82,6 +83,8 @@ describe('SAYS-OTHERWISE (Reviewer, #830 27 Dec 21:28): words true from the star
   it('8: the family has "reached 80%"', () => {
     expect(familyCountWords(3, 5, 80, false)).toBe('3 of 5 on track');
     expect(familyCountWords(3, 5, 80, true)).toBe('3 of 5 have reached 80%');
+    expect(familyCountWords(1, 5, 80, true)).toBe('1 of 5 has reached 80%');
+    expect(familyCountWords(0, 5, 80, true)).toBe('0 of 5 have reached 80%');
     expect(reachedWord(80)).toBe('reached 80%');
   });
   it('the How-to line', () => {
