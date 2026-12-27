@@ -23,6 +23,7 @@ vi.mock('../../lib/excused', async (importOriginal) => {
     ...real,
     startExcused: vi.fn().mockResolvedValue(undefined), endExcused: vi.fn().mockResolvedValue(undefined),
     extendExcused: vi.fn().mockResolvedValue(undefined), reopenExcused: vi.fn().mockResolvedValue(undefined),
+    declineReopenExcused: vi.fn().mockResolvedValue(undefined),
   };
 });
 beforeEach(() => window.localStorage.clear());
@@ -113,5 +114,49 @@ describe('LONGER-EXCUSED on Today', () => {
     expect([back.min, back.max, back.value]).toEqual(['2027-03-11', '2027-03-16', '2027-03-16']);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Put them back' }));
     expect(excused.reopenExcused).toHaveBeenCalledWith('2027-03-16');
+  });
+
+  // Reviewer 18:51, 3: from the short choice, Extend offers the longer one too, counted from the day they started.
+  it('Extend from the short choice offers the longer one, counted from the start', async () => {
+    const user = userEvent.setup();
+    open(day({ excused: { ends_on: '2027-03-13' } }), { ...none, longest: 40, current: { starts_on: '2027-03-08', ends_on: '2027-03-13', long: false, latest: '2027-03-23' } });
+    await user.click(await screen.findByRole('button', { name: 'Extend' }));
+    expect(screen.getByText('How long')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'After giving birth, up to 40 days from Mon 8 Mar' }));
+    const back = screen.getByLabelText('Back on') as HTMLInputElement;
+    expect([back.min, back.max, back.value]).toEqual(['2027-03-14', '2027-04-17', '2027-04-17']);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Extend' }));
+    expect(excused.extendExcused).toHaveBeenCalledWith('2027-04-17', true);
+  });
+
+  it('with the 15 days used up, Extend still shows, with the longer choice already chosen', async () => {
+    const user = userEvent.setup();
+    open(day({ excused: { ends_on: '2027-03-13' } }), { ...none, longest: 40, current: { starts_on: '2027-02-26', ends_on: '2027-03-13', long: false, latest: '2027-03-13' } });
+    await user.click(await screen.findByRole('button', { name: 'Extend' }));
+    expect((screen.getByRole('radio', { name: /Up to 15 days \(reached\)/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('radio', { name: /After giving birth/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Back on') as HTMLInputElement).value).toBe('2027-04-07');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Extend' }));
+    expect(excused.extendExcused).toHaveBeenCalledWith('2027-04-07', true);
+  });
+
+  it('already on the longer one: Extend asks only for the day', async () => {
+    const user = userEvent.setup();
+    open(day({ excused: { ends_on: '2027-03-13' } }), { ...none, longest: 40, current: { starts_on: '2027-03-08', ends_on: '2027-03-13', long: true, latest: '2027-04-17' } });
+    await user.click(await screen.findByRole('button', { name: 'Extend' }));
+    expect(screen.queryByText('How long')).toBeNull();
+  });
+
+  // Reviewer 18:51, 4: one box with one button, in place of the start row; "They've finished" closes it for good.
+  it('"put back" is one box with one button, and "They’ve finished" closes it', async () => {
+    const user = userEvent.setup();
+    open(day(), { ...none, reopen: { ended_on: '2027-03-08', latest: '2027-03-16' } });
+    expect(await screen.findByText('They ended on Mon 8 Mar. Not finished?')).toBeTruthy();
+    expect(screen.queryByText('Not praying these days?')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start excused days' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Put them back' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'They’ve finished' }));
+    expect(excused.declineReopenExcused).toHaveBeenCalledTimes(1);
+    expect(excused.reopenExcused).not.toHaveBeenCalled();
   });
 });

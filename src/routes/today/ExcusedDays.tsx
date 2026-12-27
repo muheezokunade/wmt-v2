@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Button, FieldHelp, Sheet } from '../../components/ui';
+import { Button, FieldHelp, Sheet, TextButton } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import {
-  EXCUSED_MAX_DAYS, addDays, backDateRange, endExcused, excusedMessage, excusedOptionsKey, extendExcused, reopenExcused, shortDay,
+  EXCUSED_MAX_DAYS, addDays, backDateRange, declineReopenExcused, endExcused, excusedMessage, excusedOptionsKey, extendExcused, reopenExcused, shortDay,
   startExcused, useExcusedOptions, type ExcusedState,
 } from '../../lib/excused';
 import s from './ExcusedDays.module.css';
@@ -13,7 +13,7 @@ const carriedOn = (endsOn: string) => { try { return window.localStorage.getItem
 const carryOn = (endsOn: string) => { try { window.localStorage.setItem(CARRY_ON, endsOn); } catch { /* the line comes back on reload */ } };
 const earlier = (a: string, b: string) => (a < b ? a : b);
 
-type Asking = null | { kind: 'start' } | { kind: 'extend'; endsOn: string; latest: string } | { kind: 'reopen'; latest: string };
+type Asking = null | { kind: 'start' } | { kind: 'extend'; endsOn: string; latest: string; startsOn: string; short: boolean } | { kind: 'reopen'; latest: string };
 
 /**
  * EXCUSED-2: the row on a sister's Today. "Excused days · until Sat 27 Dec · End now" while it runs,
@@ -21,6 +21,8 @@ type Asking = null | { kind: 'start' } | { kind: 'extend'; endsOn: string; lates
  * LONGER-EXCUSED (Reviewer, #830 27 Dec c665): a longer choice when Muheez has set its most days (never a number that
  * isn't set); Extend while they run; on the last day "Your excused days end tomorrow. Extend them or carry on."; and,
  * once, putting the end back when they ran out and she hadn't finished. Only she sees any of it.
+ * Reviewer 18:51: Extend offers the longer choice too, counted from the day they started; and "put back" is one box with
+ * one button, in place of "Not praying these days?", with "They've finished" as the quiet second choice that closes it.
  */
 export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; today: string; onChanged: () => void }) {
   const auth = useAuth();
@@ -40,7 +42,7 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
   // The calendar's bounds for what's being asked.
   const bounds = !asking ? null
     : asking.kind === 'start' ? { min: range.min, max: long && longest ? addDays(today, longest) : range.max }
-    : asking.kind === 'extend' ? { min: addDays(asking.endsOn, 1), max: asking.latest }
+    : asking.kind === 'extend' ? { min: addDays(asking.endsOn, 1), max: long && longest ? addDays(asking.startsOn, longest) : asking.latest }
     : { min: range.min, max: asking.latest };
 
   const run = async (work: () => Promise<void>) => {
@@ -60,24 +62,32 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
   const ask = (next: Asking, initial: string) => { setBackOn(initial); setLong(false); setError(null); setAsking(next); };
 
   const current = state && options?.current ? options.current : null;
-  const canExtend = Boolean(state && current && current.latest > state.ends_on);
+  // From the short choice the longer one can still be taken, so Extend shows even at 15 days.
+  const longerToo = Boolean(current && !current.long && longest);
+  const canExtend = Boolean(state && current && (current.latest > state.ends_on || longerToo));
   const lastDay = Boolean(state && state.ends_on === addDays(today, 1) && !carriedOn(state.ends_on));
   const extend = () => {
-    if (state && current) ask({ kind: 'extend', endsOn: state.ends_on, latest: current.latest }, earlier(addDays(state.ends_on, 7), current.latest));
+    if (!state || !current) return;
+    const next = current.latest > state.ends_on ? earlier(addDays(state.ends_on, 7), current.latest) : '';
+    ask({ kind: 'extend', endsOn: state.ends_on, latest: current.latest, startsOn: current.starts_on, short: longerToo }, next);
+    // The 15 days are used up: the longer choice is the only way on, so it's chosen, to its last day.
+    if (!next && longest) { setLong(true); setBackOn(addDays(current.starts_on, longest)); }
   };
   const reopen = !state ? options?.reopen ?? null : null;
 
   return (
     <>
-      {reopen && (
-        <div className={`${s.row} ${s.strip}`}>
+      {reopen ? (
+        <div className={`${s.row} ${s.strip} ${s.putBack}`}>
           <p className={s.text}>
             <span className={s.title}>Excused days</span>
             <span>They ended on {shortDay(reopen.ended_on)}. Not finished?</span>
           </p>
-          <Button variant="secondary" onClick={() => ask({ kind: 'reopen', latest: reopen.latest }, earlier(addDays(today, 7), reopen.latest))}>Put them back</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => ask({ kind: 'reopen', latest: reopen.latest }, earlier(addDays(today, 7), reopen.latest))}>Put them back</Button>
+          <TextButton className={s.quiet} disabled={busy} onClick={() => void run(declineReopenExcused)}>They’ve finished</TextButton>
+          {error && !asking && <p className={s.error} role="alert">{error}</p>}
         </div>
-      )}
+      ) : (
       <div className={state ? `${s.row} ${s.strip}` : s.row}>
         {state && lastDay ? (
           <>
@@ -109,6 +119,7 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
         )}
         {error && !asking && <p className={s.error} role="alert">{error}</p>}
       </div>
+      )}
       {asking && bounds && (
         <Sheet title={asking.kind === 'extend' ? 'Until when?' : 'When do you expect to be back?'} closeLabel="Cancel" onClose={() => setAsking(null)}>
           {asking.kind === 'start' && (
@@ -120,6 +131,20 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
           {asking.kind === 'extend' && <p className={s.help}>Your excused days carry on, without a break, until the day you choose.</p>}
           {asking.kind === 'reopen' && (
             <p className={s.help}>The days since they ended become excused days too, and close again. You can do this once.</p>
+          )}
+          {asking.kind === 'extend' && asking.short && longest !== null && (
+            <fieldset className={s.choice}>
+              <legend className={s.legend}>How long</legend>
+              <label className={s.option}>
+                <input type="radio" name={`${backId}-long`} checked={!long} disabled={asking.latest <= asking.endsOn}
+                  onChange={() => { setLong(false); setBackOn(earlier(addDays(asking.endsOn, 7), asking.latest)); }} />
+                <span>Up to {EXCUSED_MAX_DAYS} days{asking.latest <= asking.endsOn ? ' (reached)' : ''}</span>
+              </label>
+              <label className={s.option}>
+                <input type="radio" name={`${backId}-long`} checked={long} onChange={() => { setLong(true); setBackOn(addDays(asking.startsOn, longest)); }} />
+                <span>After giving birth, up to {longest} days from {shortDay(asking.startsOn)}</span>
+              </label>
+            </fieldset>
           )}
           {asking.kind === 'start' && longest !== null && (
             <fieldset className={s.choice}>
@@ -143,7 +168,7 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
           </div>
           {error && <p className={s.error} role="alert">{error}</p>}
           <Button block disabled={busy || !backOn} onClick={() => void run(() =>
-            asking.kind === 'extend' ? extendExcused(backOn) : asking.kind === 'reopen' ? reopenExcused(backOn) : long ? startExcused(backOn, true) : startExcused(backOn))}>
+            asking.kind === 'extend' ? (long ? extendExcused(backOn, true) : extendExcused(backOn)) : asking.kind === 'reopen' ? reopenExcused(backOn) : long ? startExcused(backOn, true) : startExcused(backOn))}>
             {asking.kind === 'extend' ? 'Extend' : asking.kind === 'reopen' ? 'Put them back' : 'Start excused days'}
           </Button>
         </Sheet>

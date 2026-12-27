@@ -29,3 +29,7 @@
 .strip:has(.actions > :nth-child(2)) { flex-wrap: wrap; }
 .strip:has(.actions > :nth-child(2)) .text { flex-basis: 100%; }
 .strip:has(.actions > :nth-child(2)) .actions { flex: 1 1 100%; justify-content: flex-start; }
+/* Reviewer 18:51: "put back" is one box with one button, in place of the start row; "They've finished" sits quietly under it. */
+.putBack { flex-wrap: wrap; }
+.putBack .text { flex-basis: 100%; }
+.putBack .quiet { flex-basis: 100%; justify-content: flex-start; min-height: var(--tap); font-size: var(--fs-meta); color: var(--ink-soft, var(--ink)); }

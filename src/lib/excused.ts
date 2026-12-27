@@ -81,15 +81,21 @@ export async function startExcused(backOn: string, long = false): Promise<void> 
   if (error) throw new Error(error.message);
 }
 
-/** LONGER-EXCUSED: a later day she expects to be back, while they run. */
-export async function extendExcused(backOn: string): Promise<void> {
-  const { error } = await supabase().rpc('extend_excused', { p_back_on: backOn });
+/** LONGER-EXCUSED: a later day she expects to be back, while they run; from the short choice, the longer one too. */
+export async function extendExcused(backOn: string, long = false): Promise<void> {
+  const { error } = await supabase().rpc('extend_excused', long ? { p_back_on: backOn, p_long: true } : { p_back_on: backOn });
   if (error) throw new Error(error.message);
 }
 
 /** LONGER-EXCUSED: they ran out and she hadn't finished: once, the end put back over the days since. */
 export async function reopenExcused(backOn: string): Promise<void> {
   const { error } = await supabase().rpc('reopen_excused', { p_back_on: backOn });
+  if (error) throw new Error(error.message);
+}
+
+/** LONGER-EXCUSED: "They've finished": the put-back box closes for good. */
+export async function declineReopenExcused(): Promise<void> {
+  const { error } = await supabase().rpc('decline_reopen_excused');
   if (error) throw new Error(error.message);
 }
 
