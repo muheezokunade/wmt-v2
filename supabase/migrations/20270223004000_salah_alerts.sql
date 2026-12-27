@@ -120,11 +120,13 @@ revoke execute on function private.salah_may_send(uuid, uuid, date, text) from p
 
 -- 4. Queueing: once a day, from the reminders sweep ----------------------------------------------------------------------
 create table private.salah_queued (
-  user_id uuid not null references public.profiles (id) on delete cascade,
-  day     date not null,
+  user_id   uuid not null references public.profiles (id) on delete cascade,
+  day       date not null,
+  place_key text not null,
   primary key (user_id, day)
 );
-comment on table private.salah_queued is 'SALAH-ALERTS: the days whose alerts are queued, so the sweep does it once. Pruned after a week.';
+comment on table private.salah_queued is
+  'SALAH-ALERTS: the days whose alerts are queued, and from which place''s times, so the sweep does it once (again if the place changes). Pruned after a week.';
 revoke all on private.salah_queued from public, anon, authenticated;
 
 create function private.want_prayer_day(p_key text, p_lat numeric, p_lng numeric, p_city text, p_country text,
@@ -155,6 +157,7 @@ declare
   v_prayer record;
   v_at timestamptz;
   v_count integer := 0;
+  v_queued_key text;
 begin
   if p_space is distinct from private.salah_space(p_user) then return 0; end if;
   if not coalesce((select pr.push_enabled from public.profiles pr where pr.id = p_user), false)
@@ -166,7 +169,9 @@ begin
   if v_place.place_key is null then return 0; end if;
   v_tz := private.member_time_zone(p_space, p_user);
   v_day := (p_now at time zone v_tz)::date;
-  if exists (select 1 from private.salah_queued q where q.user_id = p_user and q.day = v_day) then return 0; end if;
+  -- SALAH-REQUEUE (Reviewer, 27 Dec 12:07): once a day, unless their city, location or method changed since.
+  select q.place_key into v_queued_key from private.salah_queued q where q.user_id = p_user and q.day = v_day;
+  if v_queued_key = v_place.place_key then return 0; end if;
 
   -- Today's times, or else the last of the 3 days before (as Today does when Aladhan is down). Tomorrow's are asked for now.
   perform private.want_prayer_day(v_place.place_key, v_place.lat, v_place.lng, v_place.city, v_place.country, v_place.method, d)
@@ -180,6 +185,13 @@ begin
      or exists (select 1 from public.pauses pa where pa.space_id = p_space and pa.user_id = p_user and pa.cancelled_at is null
                   and v_day between pa.start_day and pa.end_day) then
     return 0;
+  end if;
+
+  -- A new place today, with its times in hand: what hasn't gone yet is queued again from them. What has gone stays, and the
+  -- dedupe key keeps it from coming twice.
+  if v_queued_key is not null then
+    delete from public.notifications n
+     where n.user_id = p_user and n.kind = 'salah' and n.dedupe_key like 'salah:' || v_day || ':%' and n.push_status = 'queued';
   end if;
 
   for v_prayer in
@@ -199,7 +211,8 @@ begin
     on conflict (space_id, user_id, dedupe_key) do nothing;
     v_count := v_count + 1;
   end loop;
-  insert into private.salah_queued (user_id, day) values (p_user, v_day) on conflict do nothing;
+  insert into private.salah_queued (user_id, day, place_key) values (p_user, v_day, v_place.place_key)
+  on conflict (user_id, day) do update set place_key = excluded.place_key;
   return v_count;
 exception when others then
   raise warning 'salah_alerts_queue_failed %', sqlstate;     -- no name, id or place: others read the logs

@@ -56,7 +56,7 @@ const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet)
 const shareCards = () => import('../../lib/shareCard');
 /** Only for someone with no city yet: the link under it works without it. */
 // SALAH-ALERTS: loaded after Today has painted; it asks the salah_alerts flag itself and draws nothing while it's off.
-const SalahAlertsToday = lazy(() => import('./SalahAlertsToday'));
+const SalahAlertsToday = quietLazy(() => import('./SalahAlertsToday').then((m) => m.default));   // never Today's error page if its file can't come
 const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));

@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(45);
+select plan(52);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -190,6 +190,27 @@ select is(public.salah_fanout(2, 2000), 2, 'SA-43: never more than asked for');
 select is(public.salah_fanout(60, 6), 1, 'SA-44: and never past the day''s cap (5 used of 6)');
 select is((select kind from public.claim_notification_batch(5, true) limit 1), 'system',
   'SA-45: the cron''s own run takes the other notices before salah alerts');
+
+-- A new place at noon (Reviewer, 27 Dec 12:07): what hasn't gone yet comes from the new place's times.
+delete from public.notifications;
+delete from private.salah_queued;
+select set_config('wmt.test_now', '2027-03-15 00:00+00', true);   -- Monday 15 March, 1am in Lagos
+select public.save_prayer_days(jsonb_build_array(pg_temp.times('lagos|nigeria|3', '2027-03-15')));
+select is(pg_temp.queue(5), 5, 'SA-46: in Lagos, five alerts from Lagos''s times');
+update public.notifications set push_status = 'sent' where user_id = pg_temp.u(5) and dedupe_key = 'salah:2027-03-15:fajr';
+select set_config('wmt.test_now', '2027-03-15 11:30+00', true);   -- 12:30pm: they move to Abuja
+update public.profiles set prayer_city = 'Abuja' where id = pg_temp.u(5);
+select is(pg_temp.queue(5), 0, 'SA-47: with no times for the new place yet, the old alerts stay (nothing is guessed, nothing lost)');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u(5) and push_status = 'queued'), 4, 'SA-48: still four waiting');
+insert into private.prayer_days (place_key, day, tz, fajr, dhuhr, asr, maghrib, isha)
+values ('abuja|nigeria|3', '2027-03-15', 'Africa/Lagos', '05:55', '13:08', '16:25', '18:58', '20:10');
+select is(pg_temp.queue(5), 4, 'SA-49: with Abuja''s times, the rest of the day is queued again: Dhuhr to Isha');
+select results_eq(
+  $$ select title, push_status from public.notifications where user_id = pg_temp.u(5) order by dedupe_key $$,
+  $$ values ('Asr · 4:25pm', 'queued'), ('Dhuhr · 1:08pm', 'queued'), ('Fajr · 5:45am', 'sent'), ('Isha · 8:10pm', 'queued'), ('Maghrib · 6:58pm', 'queued') $$,
+  'SA-50: Abuja''s minutes for what was left; the Fajr already sent stays, and nothing comes twice');
+select is((select place_key from private.salah_queued where user_id = pg_temp.u(5)), 'abuja|nigeria|3', 'SA-51: the day is marked with the new place');
+select is(pg_temp.queue(5), 0, 'SA-52: and the next sweep queues nothing more');
 
 -- Who can see what ------------------------------------------------------------------------------------------------------
 select pg_temp.act_as(pg_temp.u(2));
