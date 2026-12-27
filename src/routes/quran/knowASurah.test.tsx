@@ -137,7 +137,7 @@ it('KNOW-AGAIN: the list says how many come back today, and the short quiz asks 
   await user.click(screen.getByRole('button', { name: items[1]!.q.answer }));
   await user.click(screen.getByRole('button', { name: 'See how you did' }));
   expect(screen.getByRole('heading', { name: 'That’s all for today.' })).toBeTruthy();
-  expect(screen.getByText('They come back after 1, 3, 7 and 30 days.')).toBeTruthy();
+  expect(screen.getByText('Questions come back after 1, 3, 7 and 30 days.')).toBeTruthy();
   expect(got.map((a) => a.right)).toEqual([false, true]);
   expect(document.body.textContent).not.toMatch(/points|stars|reward|streak/i);
 });

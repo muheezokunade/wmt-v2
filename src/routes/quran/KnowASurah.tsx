@@ -192,7 +192,7 @@ export function ReturnQuiz({ items, load = readerContent, language = 'en', onFin
         }} />}
       {(done || !item) && <section className={s.done} aria-labelledby="know-again-done">
         <h2 id="know-again-done" className={s.questionText}>{total ? 'That’s all for today.' : 'Nothing to look at again today.'}</h2>
-        <p className={s.intro}>They come back after 1, 3, 7 and 30 days.</p>
+        <p className={s.intro}>Questions come back after 1, 3, 7 and 30 days.</p>
         <ButtonLink block variant="secondary" className={`${s.button} ${s.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
       </section>}
     </main>
