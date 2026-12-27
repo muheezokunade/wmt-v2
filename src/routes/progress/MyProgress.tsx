@@ -22,16 +22,17 @@ export function reportMonth(param: string | undefined, now = new Date()): string
 function SaveShare({ rows, pages }: { rows: MyProgressRows; pages: React.RefObject<HTMLDivElement | null> }) {
   const [busy, setBusy] = useState<'save' | 'share' | null>(null);
   const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState(0);
   const m = monthWords(rows);
   const canShare = typeof navigator.canShare === 'function'
     && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] });
   async function make(how: 'save' | 'share') {
     if (!pages.current || busy) return;
-    setBusy(how); setFailed(false);
+    setBusy(how); setFailed(false); setDone(0);
     try {
       const { reportPdf } = await import('../../lib/myProgress/makePdf');
       const file = await reportPdf([...pages.current.querySelectorAll('section')] as HTMLElement[],
-        `My progress, ${m.month} ${m.year}`, `WMT My progress ${m.month} ${m.year}.pdf`);
+        `My progress, ${m.month} ${m.year}`, `WMT My progress ${m.month} ${m.year}.pdf`, setDone);
       if (how === 'share') await navigator.share({ files: [file], title: `My progress, ${m.month} ${m.year}` });
       else {
         const url = URL.createObjectURL(file), a = document.createElement('a');
@@ -42,9 +43,11 @@ function SaveShare({ rows, pages }: { rows: MyProgressRows; pages: React.RefObje
       if (!(cause instanceof DOMException && cause.name === 'AbortError')) setFailed(true);
     } finally { setBusy(null); }
   }
+  const total = pages.current?.querySelectorAll('section').length ?? 0;
+  const making = `Making your PDF… ${Math.min(done + 1, total || 1)} of ${total || 1}`;
   return <div className={s.actions}>
-    <Button block progress={busy === 'save' ? 'busy' : undefined} onClick={() => void make('save')}>{busy === 'save' ? 'Making your PDF…' : 'Save as PDF'}</Button>
-    {canShare && <Button block variant="secondary" progress={busy === 'share' ? 'busy' : undefined} onClick={() => void make('share')}>{busy === 'share' ? 'Making your PDF…' : 'Share'}</Button>}
+    <Button block progress={busy === 'save' ? 'busy' : undefined} onClick={() => void make('save')}>{busy === 'save' ? making : 'Save as PDF'}</Button>
+    {canShare && <Button block variant="secondary" progress={busy === 'share' ? 'busy' : undefined} onClick={() => void make('share')}>{busy === 'share' ? making : 'Share'}</Button>}
     {failed && <p className={s.status} role="alert">The PDF couldn&apos;t be made. Please try again.</p>}
   </div>;
 }
