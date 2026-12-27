@@ -145,6 +145,9 @@ insert into public.coach_sessions (id, space_id, user_id, month) values
 insert into public.coach_turns (id, session_id, space_id, user_id, said) values
   ('0000000a-0000-0000-0001-00000000c0ac', '0000000a-0000-0000-0000-00000000c0ac', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture words'),
   ('0000000b-0000-0000-0001-00000000c0ac', '0000000b-0000-0000-0000-00000000c0ac', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Fixture words');
+insert into public.coach_reports (space_id, user_id, turn_id, reason) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0001-00000000c0ac', 'wrong'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0001-00000000c0ac', 'wrong');
 -- G-06: a certificate each (codes made up for the test).
 insert into public.certificates (space_id, user_id, kind, subject, title, code) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),

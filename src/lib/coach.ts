@@ -1,16 +1,18 @@
 import { createContext, useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
-import { saveGoal, type GoalDraft } from './goals';
+import { addGoalActions, saveGoal, type Action, type GoalDraft } from './goals';
 import { readKept, writeKept } from './goalDrafts';
 import { supabase } from './supabase';
 import { pastLines } from './coachPast';
 import { timeLimit } from './timeLimit';
+import { appVersion } from './problems';
 import type { CoachReply } from './coachPlan';
+import type { ReportReason } from './coachReport';
 
 /** COACH: "Plan with me". The database says whether it's open and holds the chat; the coach Worker talks to the model. */
 export type CoachTurn = { id: string; said: string; reply: CoachReply };
-export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number };
+export type CoachSession = { id: string; month: string; turns: CoachTurn[]; turns_left: number; /** COACH-CHANGE: the goal they already have that this chat is about. */ goal?: string | null };
 export type CoachState = {
   open: boolean;
   /** The version of the agreement they accepted and haven't stopped, or null. */
@@ -19,17 +21,21 @@ export type CoachState = {
   full: boolean;
   /** They said twice that they're under 18: closed for them until somebody checks. */
   shut?: boolean;
+  /** COACH-REPORT: whether they can tell the owner that an answer isn't right. Not there when it isn't offered. */
+  report?: boolean;
   /** COACH-PAST: whether they let us say how past goals went. Not there when it isn't offered. */
   past?: boolean;
+  /** COACH-CHANGE: whether a chat can be about a goal they already have. Not there when it isn't offered. */
+  change?: boolean;
   session: CoachSession | null;
 };
-export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
+export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; /** COACH-CHANGE: the goal a new chat is about. */ goalId?: string; /** COACH-PAST: the lines they saw and left in. The Worker sends only those that are still true. */ past?: string[]; text: string };
 /** `said` is their message as we kept it: emails, numbers, links and anything about excused days are taken out first. */
 export type CoachAnswer = { session_id: string | null; said: string; reply: CoachReply; /** Null when nothing was kept, so nothing changed. */ turns_left: number | null };
 
-/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
+/** Every way a message can go unanswered: `past_changed`: a line about past goals isn't what they saw any more, so nothing was sent. `goal_gone`: the goal this chat is about isn't there any more. `today` is the member's limit, `slow` the minute's, `resting` the whole coach's budget.
  * Each one's screen has the quiet line with the contact, and coach.test.tsx goes through this list to check. */
-export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed'] as const;
+export const FAILURES = ['network', 'server', 'not_signed_in', 'slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'past_changed', 'goal_gone'] as const;
 export type CoachFailure = (typeof FAILURES)[number];
 export class CoachError extends Error {
   readonly reason: CoachFailure;
@@ -40,36 +46,65 @@ export class CoachError extends Error {
   }
 }
 
+/** COACH-REPORT: `line` as they typed it, and `answer` exactly as the sheet showed it, or null when they didn't tick it. */
+export type CoachReport = { spaceId: string; turnId: string; reason: ReportReason; line: string | null; answer: string | null };
+/** `today`: ten already. `gone`: that chat isn't there any more. `changed`: the app is older than the Worker, so the two texts differ. */
+export type ReportFailure = 'network' | 'server' | 'not_signed_in' | 'today' | 'gone' | 'changed';
+export class ReportError extends Error {
+  readonly reason: ReportFailure;
+  constructor(reason: ReportFailure) {
+    super(reason);
+    this.reason = reason;
+    this.name = 'ReportError';
+  }
+}
+
 const coachUrl = import.meta.env.VITE_COACH_URL;
+/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_REPORT_OFF). The database has its own switch. */
+export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 /** COACH-PAST: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_PAST_OFF). The database has its own switch. */
 export const PAST_BUILT = import.meta.env.VITE_COACH_PAST === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
-const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed'];
+const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in', 'past_changed', 'goal_gone'];
 
-async function ask(turn: CoachAsk): Promise<CoachAnswer> {
-  if (!coachUrl) throw new CoachError('closed');
+/** To the Worker with their sign-in, and once more with a fresh one. */
+async function post(path: string, message: unknown): Promise<Response> {
   const token = await accessToken();
   if (!token) throw new CoachError('not_signed_in');
-  const send = (bearer: string) => fetch(`${coachUrl}/v1/turn`, {
+  const send = (bearer: string) => fetch(`${coachUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
-    body: JSON.stringify({ space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), text: turn.text }),
+    body: JSON.stringify(message),
     signal: timeLimit(WAIT_MS),
   });
-  let response: Response;
   try {
-    response = await send(token);
+    const response = await send(token);
     if (response.status === 401) {
       const fresh = await freshAccessToken();
-      if (fresh && fresh !== token) response = await send(fresh);
+      if (fresh && fresh !== token) return await send(fresh);
     }
+    return response;
   } catch {
     throw new CoachError('network');
   }
+}
+
+async function ask(turn: CoachAsk): Promise<CoachAnswer> {
+  if (!coachUrl) throw new CoachError('closed');
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, ...(turn.past?.length ? { past: turn.past } : {}), ...(turn.goalId ? { goal: turn.goalId } : {}), text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');
+}
+
+const REPORT_ANSWERS: readonly ReportFailure[] = ['not_signed_in', 'today', 'gone', 'changed'];
+async function report({ spaceId, turnId, reason, line, answer }: CoachReport): Promise<'sent' | 'distress' | 'minor'> {
+  const response = await post('/v1/report', { space: spaceId, turn: turnId, reason, line, answer, version: appVersion() })
+    .catch((error: unknown) => { throw new ReportError(error instanceof CoachError && error.reason === 'not_signed_in' ? 'not_signed_in' : 'network'); });
+  const body = (await response.json().catch(() => null)) as { result?: 'sent' | 'distress' | 'minor'; error?: string } | null;
+  if (response.ok && body?.result) return body.result;
+  throw new ReportError(REPORT_ANSWERS.find((a) => a === body?.error) ?? 'server');
 }
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -89,7 +124,10 @@ const live = {
   setPast: (spaceId: string, on: boolean, version: string) => call<void>('coach_past_set', { p_space: spaceId, p_on: on, p_version: version }),
   past: async (spaceId: string) => pastLines(await call<unknown>('my_coach_past', { p_space: spaceId })),
   ask,
+  report,
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
+  /** COACH-CHANGE: the same as adding an action by hand. It can't change one they already have. */
+  add: (goalId: string, actions: Action[]) => addGoalActions(goalId, actions),
 };
 export type CoachApi = typeof live;
 /** The dev preview (/dev/coach) puts a pretend coach here. */
@@ -103,7 +141,7 @@ export function useCoach(userId: string | null) {
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
     queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
-    select: (state) => ({ ...state, open: built && state.open, past: PAST_BUILT || api !== live ? state.past : undefined }),
+    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined, past: PAST_BUILT || api !== live ? state.past : undefined }),
   });
 }
 

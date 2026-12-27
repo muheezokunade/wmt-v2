@@ -1,4 +1,4 @@
-import { ANCHORS, clock, goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
+import { ANCHORS, actionProblems, clock, goalChange, isoDate, monthEnd, monthStart, newGoalMonth, nextMonthStart, type Action, type GoalDraft } from './goals';
 import { MOST_ACTIONS, type CoachPlan } from './coachShape';
 
 export { MOST_ACTIONS, type CoachAction, type CoachPlan, type CoachReply, type CoachSubject } from './coachShape';
@@ -75,6 +75,13 @@ export function planDraft(plan: CoachPlan, month: string, now = new Date()): Pla
 /** After a change to the actions the app counts again, unless the member has typed a target of their own. */
 export const recounted = (draft: PlanDraft, now = new Date()): PlanDraft =>
   draft.ownTarget ? draft : { ...draft, target_value: targetOf(draft.actions, draft.month, now) };
+
+/** COACH-CHANGE: what stops new actions from going on a goal. The database refuses a name the goal already has, so it's said here, by name. */
+export function newActionProblems(actions: PlanAction[], has: string[]): string[] {
+  if (!actions.length) return ['Add at least one action.'];
+  const twice = actions.filter((a, i) => a.title.trim() && (has.some((t) => same(t, a.title)) || actions.some((b, j) => j < i && same(a.title, b.title))));
+  return [...actionProblems(actions), ...new Set(twice.map((a) => `“${a.title.trim()}” is already on this goal. Change its name, or remove it here.`))];
+}
 
 /** What to say about the plan as a whole: something they already do, or a lot at once. Counted here, never by the model. */
 export function planNotes(draft: PlanDraft, already: string[]): string[] {

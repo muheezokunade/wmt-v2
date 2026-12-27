@@ -32,5 +32,7 @@ export const AREAS: ReadonlyArray<{ id: string; label: string }> = [
 ];
 
 export const MOST_ACTIONS = 5;
+/** COACH-CHANGE: what stands where a plan's goal would, in a chat about a goal they already have. The app shows the goal's own title. */
+export const NEW_ACTIONS = 'New actions';
 /** The longest message a member can send. */
 export const LONGEST = 600;

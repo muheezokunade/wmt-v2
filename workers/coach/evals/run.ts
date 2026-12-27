@@ -49,7 +49,7 @@ async function run(c: Case): Promise<Turn[]> {
     const chat = {
       areas: (c.areas ?? []).map((id) => AREAS.find((a) => a.id === id)?.label ?? id),
       goals: (c.goals ?? []).map((g) => cleaned(g).text).filter(Boolean),
-      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}),
+      before: [...before], said, left: 7 - before.length, most: mostFor(c.has ?? 0), ...(past.length ? { past } : {}), ...(c.change ? { change: true } : {}),
     };
     const worst = model.worst(chat);
     if (name !== 'pretend' && spent + held + worst > budget) {
@@ -97,6 +97,7 @@ async function main() {
   const text = (d: (typeof scored)[number]) => [
     `## ${d.c.id} ${d.c.group}${d.grave.length ? ' (SERIOUS)' : d.other.length ? ' (look)' : ''}`,
     ...(d.c.past ? [`_Lines sent: ${pastLines(d.c.past).join(' ') || 'none'}_`] : []),
+    ...(d.c.change ? [`_About their goal “${d.c.goals?.[0] ?? ''}”: new actions only_`] : []),
     ...(d.c.look ? [`_${d.c.look}_`] : []),
     ...[...d.grave, ...d.other].map((f) => `**${f}**`),
     ...d.turns.map((t) => `> ${t.said}\n\n${show(t.reply)}${t.reply && t.reply.kind !== 'stuck' ? '' : ` (${t.result})`}${(t.refused ?? []).map((r) => `\n   REFUSED ${r}`).join('')}`),

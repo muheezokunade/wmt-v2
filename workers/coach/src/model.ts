@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { CoachAction, CoachReply } from '../../../src/lib/coachShape';
+import { NEW_ACTIONS, type CoachAction, type CoachReply } from '../../../src/lib/coachShape';
 import { check } from './check';
 import { messagesFor, SHAPE, SYSTEM, type Asked, type Message } from './prompt';
 
@@ -109,7 +109,7 @@ export function realModel(name: string, apiKey: string, options: { fetch?: typeo
         try {
           raw = JSON.parse(written_);
         } catch { /* checked below: null isn't a reply */ }
-        const checked = check(raw, heard, Boolean(chat.past?.length));
+        const checked = check(raw, heard, Boolean(chat.past?.length), chat.change);
         if (checked.ok) return done(checked.reply, i ? 'ok_second' : 'ok');
         result = `rule_${checked.why}`;
         if (options.keepRefused) refused.push(`${checked.why}: ${written_}`);
@@ -133,7 +133,7 @@ export const pretendModel: Model = {
       : chat.before.length < 2 && chat.left > 1
         ? [{ kind: 'ask' as const, say: 'When in your day do you have a quiet moment?', choices: ['Before work', 'On the way', 'At night'] },
           { kind: 'ask' as const, say: 'What usually gets in the way?', choices: ['My phone', 'I’m tired', 'I forget'] }][chat.before.length]!
-        : { kind: 'plan', say: 'This keeps it small. Change anything you like.', plan: { goal: 'A small step every day', why: '', pillar: 'learning', actions: [
+        : { kind: 'plan', say: 'This keeps it small. Change anything you like.', plan: { goal: chat.change ? NEW_ACTIONS : 'A small step every day', why: '', pillar: 'learning', actions: [
           { title: 'Read 2 pages', reason: 'Short enough for a full day.', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null },
           { title: 'Put my phone in another room', reason: 'It keeps the evening quiet.', schedule: 'daily', days: null, anchor: 'after_isha', at_time: null },
         ].slice(0, chat.most) as CoachAction[] } };

@@ -1,7 +1,9 @@
 /**
  * The coach Worker (COACH): "Plan with me".
  *
- *   POST /v1/turn    { space, session, turn, month, areas, goals, past, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *   POST /v1/turn    { space, session, turn, month, areas, goals, past, goal, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *                                   `goal` (COACH-CHANGE) is the goal they already have that a new chat is about
+ *   POST /v1/report  { space, turn, reason, line, answer, version }          -> 200 { result } or { error }  (COACH-REPORT)
  *   GET  /v1/health                                                       -> 200, true or false only
  *
  * The order of a turn matters:
@@ -16,6 +18,7 @@
  * Nothing a member typed, and nothing the coach said, is ever logged, or put in an error.
  */
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
+import { LINE_LONGEST, REPORT_REASONS, reportText } from '../../../src/lib/coachReport';
 import { MOST_LINES, pastLines } from '../../../src/lib/coachPast';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { COACH_VERSION } from '../../../src/lib/coachWords';
@@ -104,7 +107,7 @@ export function modelFor(env: Env): Model | null {
   return env.COACH_MODEL && env.COACH_MODEL in PRICES && env.ANTHROPIC_API_KEY ? realModel(env.COACH_MODEL, env.ANTHROPIC_API_KEY) : null;
 }
 
-type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; text: string };
+type Asked = { space: string; session: string | null; turn: string; month: string; areas: string[]; goals: string[]; past: string[]; goal: string | null; text: string };
 function read(body: unknown): Asked | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -114,12 +117,13 @@ function read(body: unknown): Asked | null {
   const goals = list(b.goals, 20);
   const past = b.past === undefined ? [] : list(b.past, MOST_LINES);
   if (!id(b.space) || !id(b.turn) || !(b.session === null || id(b.session)) || typeof b.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(b.month)) return null;
+  if (!(b.goal === undefined || b.goal === null || id(b.goal))) return null;
   if (!areas || !past || !goals?.every(id) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > LONGEST) return null;
-  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, text: b.text };
+  return { space: b.space, session: b.session, turn: b.turn, month: b.month, areas: areas.filter((a) => AREAS.has(a)), goals, past, goal: id(b.goal) ? b.goal : null, text: b.text };
 }
 
-type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before };
-const STATUS: Record<string, number> = { slow: 429, today: 429, resting: 503, closed: 503, not_agreed: 403, ended: 409 };
+type Begun = { error?: string; again?: boolean; session_id: string; said: string; reply: CoachReply; turns_left: number; actions: number; call: string; areas: string[]; goals: string[]; before: Before; /** COACH-CHANGE: the database says so, not the app. */ change?: boolean };
+const STATUS: Record<string, number> = { slow: 429, today: 429, resting: 503, closed: 503, not_agreed: 403, ended: 409, goal_gone: 409 };
 
 async function turn(request: Request, env: Env, origin: string | null, pick: (env: Env) => Model | null): Promise<Response> {
   const started = Date.now();
@@ -164,6 +168,8 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   const begun = await rpc<Begun>(env, 'coach_turn_begin', {
     p_user: user, p_space: asked.space, p_session: asked.session, p_turn: asked.turn, p_month: asked.month, p_areas: asked.areas,
     p_goals: asked.goals, p_said: words.text, p_model: model.name, p_reserve: most,
+    // Only for a new chat about a goal: without it the call is what it always was.
+    ...(asked.goal && !asked.session ? { p_for_goal: asked.goal } : {}),
   });
   if (!begun) return json(502, { error: 'server' }, origin);
   if (begun.error) return json(STATUS[begun.error] ?? 502, { error: begun.error }, origin);
@@ -175,7 +181,7 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
     out = await model.answer({
       areas: begun.areas.map((a) => AREAS.get(a) ?? '').filter(Boolean),
       goals: begun.goals.map((g) => cleaned(g).text).filter((g) => g && !distressed(g)),
-      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}),
+      before: begun.before, said: words.text, left: begun.turns_left, most: mostFor(begun.actions), ...(past.length ? { past } : {}), ...(begun.change ? { change: true } : {}),
     }, started + TURN_MS - DB_MS);
   } catch {
     out = { reply: null, result: 'failed', cost: null, usage: { input: 0, output: 0, cached: 0 } };
@@ -199,6 +205,46 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   return json(200, { session_id: begun.session_id, said: words.text, reply: out.reply, turns_left: ended.turns_left ?? 0 }, origin);
 }
 
+/**
+ * COACH-REPORT: "This answer isn't right". No model and no budget, so it works while the coach is resting. `answer` is the text they
+ * ticked to send, as their screen showed it: it goes only if it's the same as what we make from their own chat. The day, the reason
+ * and their line are kept with it, and the owner never sees who sent it.
+ */
+async function report(request: Request, env: Env, origin: string | null): Promise<Response> {
+  const body = await request.text().catch(() => '');
+  if (body.length > MOST_BYTES) return json(413, { error: 'too_long' }, origin);
+  let b: Record<string, unknown> = {};
+  try {
+    b = (JSON.parse(body) ?? {}) as Record<string, unknown>;
+  } catch { /* refused below */ }
+  // As in a chat: before the sign-in and every switch, and nothing is kept.
+  if (typeof b.line === 'string' && distressed(b.line)) return json(200, { result: 'distress' }, origin);
+  if (typeof b.line === 'string' && underage(b.line)) return json(200, { result: 'minor' }, origin);
+  const { space, turn: about, reason, line, answer, version } = b;
+  if (typeof space !== 'string' || !UUID.test(space) || typeof about !== 'string' || !UUID.test(about) || !REPORT_REASONS.some((r) => r.id === reason)
+    || !(line === null || (typeof line === 'string' && line.length <= LINE_LONGEST)) || !(answer === null || typeof answer === 'string')
+    || typeof version !== 'string' || !/^[\w.-]{1,64}$/.test(version)) return json(400, { error: 'bad_request' }, origin);
+
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return json(401, { error: 'not_signed_in' }, origin);
+  const user = await memberOf(env, token);
+  if (user === 'down') return json(502, { error: 'server' }, origin);
+  if (!user) return json(401, { error: 'not_signed_in' }, origin);
+
+  if (answer !== null) {
+    const theirs = await rpc<{ error?: string; reply?: CoachReply }>(env, 'coach_report_answer', { p_user: user, p_space: space, p_turn: about });
+    if (!theirs) return json(502, { error: 'server' }, origin);
+    if (!theirs.reply) return json(409, { error: 'gone' }, origin);
+    if (!answer || reportText(theirs.reply) !== answer) return json(409, { error: 'changed' }, origin);
+  }
+  const saved = await rpc<{ error?: string }>(env, 'coach_report_save', {
+    p_user: user, p_space: space, p_turn: about, p_reason: reason, p_line: line === null ? null : cleaned(line).text || null, p_answer: answer, p_version: version,
+  });
+  if (!saved) return json(502, { error: 'server' }, origin);
+  if (saved.error) return json(saved.error === 'today' ? 429 : 409, { error: saved.error }, origin);
+  return json(200, { result: 'sent' }, origin);
+}
+
 async function health(env: Env, origin: string | null): Promise<Response> {
   const ready = env.SUPABASE_SERVICE_KEY ? await rpc<{ calls_on: boolean; consent_version: string }>(env, 'coach_ready', {}) : null;
   return json(200, {
@@ -213,6 +259,7 @@ export async function handle(request: Request, env: Env, pick = modelFor): Promi
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
   if (request.method === 'GET' && url.pathname === '/v1/health') return health(env, origin);
   if (request.method === 'POST' && url.pathname === '/v1/turn') return turn(request, env, origin, pick);
+  if (request.method === 'POST' && url.pathname === '/v1/report') return report(request, env, origin);
   return json(404, { error: 'not_found' }, origin);
 }
 

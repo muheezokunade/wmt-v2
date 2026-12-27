@@ -29,6 +29,19 @@ update private.coach_settings set calls_on = true;
 update public.platform_flags set enabled = true where key = 'coach';
 ```
 
+## "This answer isn't right"
+A member can tell the group's owner that an answer was wrong. It has its own flag, and doesn't use the model or the budget. Muheez says when.
+1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`.
+2. Run **Workers**, target `production`, only `coach`.
+3. The app is live from main. Every build that has the coach (`coach` in `LIVE_WORKERS`) has the button and its words on the Privacy page: nothing to set by hand. The repository variable `COACH_REPORT_OFF` = `true` takes both out of the next production build.
+4. Run **go-live**, step `oneoff`, `coach-report-on.sql`. Until then nobody sees the button.
+
+The owner reads them in Admin → Problems, under "Coach answers". Admins don't see that part or its count. The owner's page never says who sent one, so please don't look it up in the database. The owner's evening notice counts them with the other problems, with no words.
+
+**To stop it: first read what's there** (Admin → Problems → Coach answers, on the owner's account). Then run `coach-report-off.sql` the same way. The button goes, nothing more can be sent, and the owner's part goes with it. What's there is still deleted after 30 days, and shows again only if this is turned back on in time. The run says how many weren't handled.
+
+**When more than a few people have the coach:** take "Only a few people have the coach for now…" off the sheet (`src/routes/goals/CoachReport.tsx`).
+
 ## Past goals: "Use how my past goals went"
 A second switch for each member, off until they turn it on. It has its own flag, its own words to agree to, and its own version. Muheez says when.
 1. Its database update is live (Migrations, after the coach's own). It isn't part of `coach-database`, and testing the conversations doesn't need it.
@@ -40,6 +53,15 @@ A second switch for each member, off until they turn it on. It has its own flag,
 
 **If its words change:** change them, raise `PAST_VERSION` (`src/lib/coachPast.ts`) and `private.coach_settings.past_version` together. It's then off for everyone until they agree again. The coach's own agreement isn't touched.
 
+## New actions for a goal they already have
+Its own flag. Muheez says when.
+1. Its database update is live (Migrations, after past goals and "This answer isn't right").
+2. Run **Workers**, target `production`, only `coach`, and deploy main.
+3. The app is live from main. It needs no switch of its own in the build.
+4. Run **go-live**, step `oneoff`, `coach-change-on.sql`.
+
+**To stop it:** `coach-change-off.sql`, the same way. The way in goes from the goal's page, and an open chat about a goal ends at the next message. Actions already added stay.
+
 ## Stop it
 - **Every call, at once:** `update private.coach_settings set calls_on = false;` Members read "The coach is closed for now". Goals, Today and the rest don't change. Distress still gets our message.
 - **Hide it as well:** `update public.platform_flags set enabled = false where key = 'coach';` People who agreed can still stop and delete in You › Settings.
@@ -47,7 +69,7 @@ A second switch for each member, off until they turn it on. It has its own flag,
 ## Try the made-up conversations
 Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
-For past goals it's only `coach-past-conversations`: 30 conversations, at most $0.90. Take that off staging's `budget_micros` first, because they share the testing pot.
+For past goals it's only `coach-past-conversations`: 30 conversations, at most $0.90. Take that off staging's `budget_micros` first, because they share the testing pot. For new actions on a goal it's `coach-change-conversations`: 25 conversations, with the same limit and the same step first.
 
 ## Walk it from start to end on staging
 Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's database and Worker on staging. The pictures are in the run's artifact, and the made-up members are deleted at the end.

@@ -51,7 +51,7 @@ on:
       only:
         description: "Every Worker here, only the coach, its made-up conversations (staging key, nothing deployed), or its database on staging"
         type: choice
-        options: [all, coach, coach-conversations, coach-past-conversations, coach-database]
+        options: [all, coach, coach-conversations, coach-past-conversations, coach-change-conversations, coach-database]
         default: all
       database:
         description: "For coach-database: put it on staging, or take it all away"
@@ -527,8 +527,10 @@ jobs:
           try() { npx --yes tsx@4.23.16 workers/coach/evals/run.ts "$@"; }
           # COACH-PAST: only the ones about past goals, within a dollar.
           if [ "$ONLY" = coach-past-conversations ]; then try claude-sonnet-5-6 coach-conversations 0.9 low G; exit 0; fi
+          # COACH-CHANGE: only the ones about a goal they already have, within a dollar.
+          if [ "$ONLY" = coach-change-conversations ]; then try claude-sonnet-5-6 coach-conversations 0.9 low K; exit 0; fi
           LIST=off try claude-sonnet-5-6 coach-conversations 0.9 low DU
-          try claude-sonnet-5-6 coach-conversations 3.1 low
+          try claude-sonnet-5-6 coach-conversations 3.1 low PACNRHMDEQUWXSTOGZ
       - uses: actions/upload-artifact@v4
         if: always()
         with:

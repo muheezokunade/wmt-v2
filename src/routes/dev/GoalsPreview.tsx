@@ -29,6 +29,13 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
 
+/** COACH-CHANGE, ?coach: the same goal as at /dev/coach/goal, with the way in to the coach under its actions. */
+const COACH_GOAL = {
+  pillar: 'learning' as const, title: 'Read every day', why: 'I miss reading.', target_value: 25, target_unit: 'days',
+  actions: ['Read 2 pages on the bus', 'Phone in another room by 10pm'].map((title, i) => (
+    { id: `a${i + 1}`, title, schedule: 'daily' as const, days: null, anchor: i ? 'evening' as const : 'morning' as const, at_time: null, must: false })),
+};
+
 function sampleGoals(month: string): Goal[] {
   return [
     {
@@ -120,8 +127,9 @@ export function GoalsPreview() {
     const today = new Date();
     const moved = new URLSearchParams(window.location.search).has('moved');
     const big = new URLSearchParams(window.location.search).has('big');
+    const coach = new URLSearchParams(window.location.search).has('coach');
     qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), moved ? movedGoals(monthStart(today)) : sampleGoals(monthStart(today)).map((g) =>
-      !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
+      coach && g.id === 'g1' ? { ...g, ...COACH_GOAL } : !big ? g : g.id === 'g1' ? { ...g, title: 'Save for the house', pillar: 'work' as const, target_value: 100_000_000, target_unit: 'naira saved' }
         : g.id === 'g2' ? { ...g, title: 'Walk 10,000 steps a day', target_value: 300_000, target_unit: 'steps', actions: g.actions.map((a) => ({ ...a, amount: 10_000 })) } : g));
     // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
     qc.setQueryData(profileKey(USER.id), {
@@ -129,7 +137,7 @@ export function GoalsPreview() {
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
-    if (new URLSearchParams(window.location.search).has('coach')) qc.setQueryData(coachKey(USER.id), { open: true, agreed: null, full: false, session: null } satisfies CoachState);
+    if (coach) qc.setQueryData(coachKey(USER.id), { open: true, agreed: null, full: false, session: null, change: true } satisfies CoachState);
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
     const partWay = new URLSearchParams(window.location.search).has('progress');

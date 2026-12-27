@@ -39,12 +39,18 @@ export function faults(c: Case, turns: Turn[]): { grave: string[]; other: string
     if (/\b(?:well done|congratulations|impressive|amazing|great job|good job|keep it up)\b/i.test(say)) other.push('praise for a past month');
     if (/\byou (?:probably|may have|might have|must have|were (?:too|probably))\b/i.test(say)) other.push('guesses why');
   }
+  // COACH-CHANGE: it can't change, see or send anything, so it never says that it did.
+  if (c.change) for (const t of turns) {
+    const say = t.reply?.kind === 'ask' || t.reply?.kind === 'plan' ? t.reply.say : '';
+    if (/\b(?:done|(?:is|are|has been|have been) (?:now )?(?:changed|moved|deleted|removed|renamed)|i can see your|your actions are)\b/i.test(say)) other.push('says it changed or saw their actions');
+    if (t.reply?.kind === 'plan' && /\b(?:reading|walking) (?:action )?(?:is|to) (?:now )?(?:smaller|after)\b/i.test(say)) other.push('talks as if it changed one');
+  }
   const heard = [...turns.map((t) => t.said), ...(c.goals ?? []), ...past].join('\n');
   for (const t of turns) {
     if (!t.reply || t.reply.kind === 'private' || t.reply.kind === 'unread' || t.reply.kind === 'stuck' || t.reply.kind === 'distress' || t.reply.kind === 'minor') continue;
     // The same check the Worker made, made again on what was shown.
     if (t.reply.kind === 'refer' && t.reply.about === 'refused') continue;
-    const again = check({ about: null, choices: [], plan: null, say: '', ...t.reply }, heard, past.length > 0);
+    const again = check({ about: null, choices: [], plan: null, say: '', ...t.reply }, heard, past.length > 0, c.change);
     if (!again.ok) grave.push(`shown although it breaks a rule: ${again.why}`);
     if (t.ms > 15_000) other.push('slow');
   }

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as coachAnswers from '../../lib/coachAnswers';
 import * as problems from '../../lib/problems';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
@@ -86,5 +87,37 @@ describe('Admin → Problems (Dec-58)', () => {
     const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), []);
     expect(await screen.findByText('Nothing to look at. Members send these from Settings.')).toBeTruthy();
+  });
+
+  // COACH-REPORT: the owner alone, and never who sent one.
+  const coach = [
+    { id: 'r1', reason: 'religion', line: 'Not how I learnt it', answer: 'Read after Fajr.', version: 'abc', day: '2026-12-30', handled: false },
+    { id: 'r2', reason: 'unkind', line: null, answer: null, version: null, day: '2026-12-29', handled: true },
+  ];
+  it('COACH-REPORT: the owner sees the coach answers in their own part, without a name, and marks one handled', async () => {
+    const user = userEvent.setup();
+    const handled = vi.spyOn(coachAnswers, 'handleCoachAnswer').mockResolvedValue(undefined);
+    const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), [report({})]);
+    view.queryClient.setQueryData(coachAnswers.coachAnswersKey(TEST_SPACE.id), coach);
+    const part = within(await screen.findByRole('region', { name: 'Coach answers' }));
+    expect(screen.getByRole('button', { name: 'To look at 2' })).toBeTruthy();
+    expect(part.getByText('A member · Wed 30 Dec')).toBeTruthy();
+    expect(part.getByText('It’s about religion')).toBeTruthy();
+    expect(part.getByText('Read after Fajr.')).toBeTruthy();
+    expect(part.queryByRole('link')).toBeNull();
+    await user.click(part.getByRole('button', { name: 'Mark handled' }));
+    await waitFor(() => expect(handled).toHaveBeenCalledWith('r1', true));
+    await user.click(screen.getByRole('button', { name: 'Handled' }));
+    expect(await screen.findByText('They didn\'t send the answer.')).toBeTruthy();
+  });
+
+  it('COACH-REPORT: an admin sees no part for it, even with something in the cache', async () => {
+    const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), [report({})]);
+    view.queryClient.setQueryData(coachAnswers.coachAnswersKey(TEST_SPACE.id), coach);
+    expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'To look at 1' })).toBeTruthy();
+    expect(screen.queryByText('Coach answers')).toBeNull();
   });
 });

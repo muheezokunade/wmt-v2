@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, modelFor, type Env } from './index';
 import { MOST_OUTPUT, PRICES, pretendModel, realModel, type Chat, type Model, type Outcome } from './model';
-import { messagesFor, mostFor, PAST, SYSTEM } from './prompt';
+import { CHANGE, messagesFor, mostFor, PAST, SYSTEM } from './prompt';
 
 const id = (n: number) => `c0ac0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const env: Env = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_KEY: 'service', ALLOWED_ORIGINS: 'https://app.test', COACH_MODEL: 'pretend', SENTRY_ENVIRONMENT: 'staging' };
@@ -308,5 +308,68 @@ describe('COACH-PAST: how past goals went', () => {
   it('distress still comes first', async () => {
     expect((await body(await send({ past: [READ], text: 'I want to die' })))[1]).toMatchObject({ reply: { kind: 'distress' } });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('COACH-CHANGE: new actions for a goal they already have', () => {
+  const ok = { reply: { kind: 'refer', about: 'other' } as const, result: 'ok', cost: 1 };
+  const about = { ...begun, areas: [], goals: ['Read every day'], change: true };
+
+  it('without a goal the call, and every word the model is told, is exactly what it was', async () => {
+    const seen: Chat[] = [];
+    for (const over of [{}, { goal: null }]) await send(over, { model: stub(ok, seen) });
+    for (const call of calls.filter((c) => c.name === 'coach_turn_begin')) expect(call.args).not.toHaveProperty('p_for_goal');
+    expect(seen[0]).not.toHaveProperty('change');
+    expect(messagesFor(seen[0]!)).toEqual([
+      { role: 'user', content: 'Areas I picked: Study.\nGoals I already have: "Walk every day".\n\nI want to read more' },
+      { role: 'system', content: 'In a plan, suggest at most one action, unless they have asked for more themselves.' },
+    ]);
+    expect(SYSTEM).not.toContain('New actions');
+  });
+
+  it('the goal is named to the database on the first message only, and the database says what the chat is about', async () => {
+    database.coach_turn_begin = () => about;
+    const seen: Chat[] = [];
+    const model = stub(ok, seen);
+    await send({ goal: id(5) }, { model });
+    await send({ goal: id(5), session: id(3) }, { model });
+    const begins = calls.filter((c) => c.name === 'coach_turn_begin').map((c) => c.args);
+    expect(begins[0]).toMatchObject({ p_for_goal: id(5) });
+    expect(begins[1]).not.toHaveProperty('p_for_goal');
+    expect(seen.map((c) => c.change)).toEqual([true, true]);
+    const [first, , ] = messagesFor(seen[0]!);
+    expect(first!.content).toBe('This is about a goal I already have: "Read every day". I want new actions for it.\n\nI want to read more');
+    expect(messagesFor(seen[0]!).at(-1)!.content.startsWith(CHANGE)).toBe(true);
+  });
+
+  it('the app says so and the database doesn’t: an ordinary chat', async () => {
+    const seen: Chat[] = [];
+    await send({ goal: id(5) }, { model: stub(ok, seen) });
+    expect(seen[0]).not.toHaveProperty('change');
+  });
+
+  it('the goal is gone: no call. Not an id: refused', async () => {
+    database.coach_turn_begin = () => ({ error: 'goal_gone' });
+    const seen: Chat[] = [];
+    expect(await body(await send({ goal: id(5) }, { model: stub(ok, seen) }))).toEqual([409, { error: 'goal_gone' }]);
+    for (const goal of ['x', 1, [id(5)]]) expect((await send({ goal })).status).toBe(400);
+    expect(seen).toEqual([]);
+  });
+
+  it('private words in the goal’s name come out, and what is set aside still covers it', async () => {
+    database.coach_turn_begin = () => ({ ...about, goals: ['Call 08031234567 every day'] });
+    const seen: Chat[] = [];
+    await send({ goal: id(5) }, { model: stub(ok, seen) });
+    expect(JSON.stringify(messagesFor(seen[0]!))).not.toContain('0803');
+    const chat: Chat = { areas: [], goals: ['ẹ'.repeat(130)], before: [], said: 'x', left: 7, most: 3, change: true };
+    const most: Chat = { areas: [], goals: Array<string>(20).fill('ẹ'.repeat(130)), before: [], said: 'x', left: 7, most: 3 };
+    const model = realModel('claude-sonnet-5-6', 'k');
+    expect(model.worst(chat)).toBeLessThan(model.worst(most));
+  });
+
+  it('the pretend coach follows the same shape', async () => {
+    database.coach_turn_begin = () => ({ ...about, turns_left: 0 });
+    const [, answer] = await body(await send({ goal: id(5) }));
+    expect(answer).toMatchObject({ reply: { kind: 'plan', plan: { goal: 'New actions', why: '' } } });
   });
 });

@@ -1,4 +1,4 @@
-import { MOST_ACTIONS, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
+import { MOST_ACTIONS, NEW_ACTIONS, type CoachAction, type CoachReply, type CoachSubject } from '../../../src/lib/coachShape';
 import { aboutExcused } from '../../../src/lib/coachText';
 
 /**
@@ -101,8 +101,52 @@ function ownWhy(raw: unknown, heard: string): string {
 const is = <T extends string>(list: readonly T[], value: unknown): value is T => typeof value === 'string' && (list as readonly string[]).includes(value);
 const no = (why: string): Checked => ({ ok: false, why });
 
-/** `heard` is everything the member has typed in this chat, the goal titles they sent and the lines about past goals. `past`: there were such lines. */
-export function check(raw: unknown, heard: string, past = false): Checked {
+/** Any number in some words that they never typed. "one" is let be, and so are "half a page" and a count of the plan's own actions. */
+const strangeTo = (heard: string) => {
+  const known = new Set(numbersIn(heard));
+  return (text: string) => numbersIn(text.replace(HALF, ' ').replace(COUNTED, ' ')).some((n) => n !== 1 && !known.has(n));
+};
+
+/** An action's name: a number they typed themselves, or one small amount in a unit we allow. Any other number isn't the coach's to give. */
+function nameFault(title: string, heard: string): string | null {
+  const known = new Set(numbersIn(heard));
+  const typed = amountsOf(heard);
+  // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
+  const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title);
+  if (bad) return bad;
+  if (PIDGIN.test(title)) return 'english';
+  if (title.length > 80) return 'long';
+  if (neverAmount(title)) return 'never_amount';
+  if (harms(title)) return 'harm';
+  let amounts = 0;
+  let most = true;
+  const halves = title.replace(/(\d+(?:,\d{3})*) ([a-z'-]+)/gi, (all) => (amountsOf(all).every(({ n, unit }) => typed.some((t) => t.unit === unit && t.n === n * 2)) ? ' ' : all));
+  const rest = halves.replace(AMOUNT, (_all, amount: string, unit: string) => {
+    const n = numbersIn(amount)[0] ?? 1;
+    if (known.has(n)) return ' ';
+    amounts += 1;
+    if (n > (MOST.find(([u]) => u.test(unit.toLowerCase()))?.[1] ?? 0)) most = false;
+    return ' ';
+  });
+  return amounts > 1 || !most || strangeTo(heard)(rest) ? 'amount' : null;
+}
+
+/**
+ * COACH-CHANGE: a new name for an action they already have. A number may come from that action's own name, from what they typed, or be
+ * one small amount; never from another action. Weight, money, doses and hours of fasting stay refused even when the old name has them.
+ * The same name again (only the time changes) is theirs, so it's let be. Nothing calls this yet: the coach isn't told about actions.
+ */
+export function renameFault(name: string, own: string, typed: string): string | null {
+  const title = plain(name).replace(/\.$/, '');
+  if (low(title) === low(own)) return null;
+  return title.length < 2 ? 'shape' : nameFault(title, `${typed}\n${own}`);
+}
+
+/**
+ * `heard` is everything the member has typed in this chat, the goal titles they sent and the lines about past goals. `past`: there were
+ * such lines. `change` (COACH-CHANGE): it's about a goal they already have, so only the new actions are read and the goal isn't.
+ */
+export function check(raw: unknown, heard: string, past = false, change = false): Checked {
   if (typeof raw !== 'object' || raw === null) return no('shape');
   const r = raw as Record<string, unknown>;
   if (r.kind === 'minor') return { ok: true, reply: { kind: 'minor' } };
@@ -111,9 +155,7 @@ export function check(raw: unknown, heard: string, past = false): Checked {
   if (r.kind !== 'ask' && r.kind !== 'plan') return no('shape');
   if (typeof r.say !== 'string') return no('shape');
 
-  const known = new Set(numbersIn(heard));
-  const typed = amountsOf(heard);
-  const strange = (text: string) => numbersIn(text.replace(HALF, ' ').replace(COUNTED, ' ')).some((n) => n !== 1 && !known.has(n));
+  const strange = strangeTo(heard);
   const say = plain(r.say);
   // "Sunnah prayers" is the name of a habit when they named it. Any other use of the word is a ruling.
   const named = (text: string) => (/\bsunnah\b/i.test(heard) ? text.replace(/\bsunnah (?=(?:prayers?|sala[ht]|rak'?ahs?|before|after)\b)/gi, 'extra ') : text);
@@ -131,7 +173,7 @@ export function check(raw: unknown, heard: string, past = false): Checked {
 
   const plan = r.plan as Record<string, unknown> | null;
   if (typeof plan !== 'object' || plan === null || !Array.isArray(plan.actions) || typeof plan.goal !== 'string' || !is(PILLARS, plan.pillar)) return no('shape');
-  const goal = plain(plan.goal);
+  const goal = change ? NEW_ACTIONS : plain(plan.goal);
   if (goal.length < 3) return no('shape');
   const badGoal = say ? words(goal, 80) ?? words(say, 320) : words(goal, 80);
   if (badGoal) return no(badGoal);
@@ -147,25 +189,8 @@ export function check(raw: unknown, heard: string, past = false): Checked {
     const title = plain(a.title).replace(/\.$/, '');
     const reason = plain(a.reason);
     if (title.length < 2 || reason.length < 3) return no('shape');
-    // "Pray the sunnah before Fajr" is their own habit when they named it. In a sentence it would be a ruling.
-    const bad = broken(/\bsunnah\b/i.test(heard) ? title.replace(/\bsunnah\b/gi, 'extra') : title) ?? words(reason, 200);
+    const bad = nameFault(title, heard) ?? words(reason, 200) ?? (neverAmount(reason) ? 'never_amount' : null);
     if (bad) return no(bad);
-    if (PIDGIN.test(title)) return no('english');
-    if (title.length > 80) return no('long');
-    if (neverAmount(title) || neverAmount(reason)) return no('never_amount');
-    if (harms(title)) return no('harm');
-    // A number they typed themselves, or one small amount in a unit we allow. Any other number isn't the coach's to give.
-    let amounts = 0;
-    let most = true;
-    const halves = title.replace(/(\d+(?:,\d{3})*) ([a-z'-]+)/gi, (all) => (amountsOf(all).every(({ n, unit }) => typed.some((t) => t.unit === unit && t.n === n * 2)) ? ' ' : all));
-    const rest = halves.replace(AMOUNT, (_all, amount: string, unit: string) => {
-      const n = numbersIn(amount)[0] ?? 1;
-      if (known.has(n)) return ' ';
-      amounts += 1;
-      if (n > (MOST.find(([u]) => u.test(unit.toLowerCase()))?.[1] ?? 0)) most = false;
-      return ' ';
-    });
-    if (amounts > 1 || !most || strange(rest)) return no('amount');
 
     const days = a.schedule === 'days' && Array.isArray(a.days) ? [...new Set(a.days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort() : null;
     if (!is(['daily', 'weekdays', 'days'] as const, a.schedule) || (a.schedule === 'days' && !days?.length) || !is(ANCHORS, a.anchor)) return no('shape');
@@ -175,5 +200,5 @@ export function check(raw: unknown, heard: string, past = false): Checked {
     if (actions.some((other) => low(other.title) === low(title))) continue;
     actions.push({ title, reason, schedule: days?.length === 7 ? 'daily' : a.schedule, days: days?.length === 7 ? null : days, anchor, at_time: anchor === 'at_time' ? at : null });
   }
-  return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
+  return { ok: true, reply: { kind: 'plan', say, plan: { goal, why: change ? '' : ownWhy(plan.why, heard), pillar: plan.pillar, actions } } };
 }

@@ -1,9 +1,9 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Sheet, Tag, TextButton } from '../../components/ui';
 import { ChevronIcon, PlusIcon } from '../../components/ui/icons';
 import { CoachApiContext } from '../../lib/coach';
-import { MOST_ACTIONS, dayWhen, inDayOrder, planDraft, planNotes, recounted, type CoachPlan, type PlanDraft } from '../../lib/coachPlan';
+import { MOST_ACTIONS, dayWhen, inDayOrder, planDraft, planNotes, recounted, type CoachPlan, type PlanAction, type PlanDraft } from '../../lib/coachPlan';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptNewGoal } from '../../lib/goalDrafts';
 import { TARGET_TOP, GoalError, draftProblems, goalChange, monthName, shortDay, wholeNumber, withCommas, withOwnId, type Action, type GoalDraft } from '../../lib/goals';
 import { useProfile } from '../../lib/you';
@@ -20,13 +20,50 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
   invalid: 'Something in the goal was refused. Check the target and the actions.',
 };
 
+/** The plan's actions, each opening in the goal editor's own fields, and a way to add one. */
+export function PlanSteps({ actions, unit, sister, stuckUntil, onChange }: { actions: PlanAction[]; unit: string; sister: boolean; stuckUntil?: string | undefined; onChange: (actions: PlanAction[]) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <>
+      <ol className={s.steps}>
+        {actions.map((action, index) => (open === index ? (
+          <li key={index} className={s.editing}>
+            <ActionEditor action={action} focus unit={unit} sister={sister} stuckUntil={stuckUntil}
+              onChange={(patch: Partial<Action>) => onChange(actions.map((a, i) => (i === index ? { ...a, ...patch } : a)))}
+              onDone={() => { onChange(inDayOrder(actions)); setOpen(null); }}
+              onRemove={() => { onChange(actions.filter((_, i) => i !== index)); setOpen(null); }} />
+          </li>
+        ) : (
+          <li key={index} className={s.step}>
+            <span className={s.icon}><CoachIcon name={partIcon(action)} /></span>
+            <button type="button" className={s.stepRow} onClick={() => setOpen(index)}>
+              <span>
+                <span className={s.when}>{dayWhen(action)}</span>
+                <span className={s.stepName}>{action.title || 'New action'}{action.must && <> <Tag kind="must" /></>}</span>
+                {action.reason && <span className={s.reason}>{action.reason}</span>}
+              </span>
+              <ChevronIcon size={18} />
+            </button>
+          </li>
+        )))}
+      </ol>
+      {actions.length < MOST_ACTIONS && (
+        <button type="button" className={s.soft} onClick={() => {
+          setOpen(actions.length);
+          onChange([...actions, { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 1 }]);
+        }}><PlusIcon size={22} />Add an action</button>
+      )}
+    </>
+  );
+}
+
 /**
  * COACH: the plan, to change and save. It's an ordinary goal from here on: each action opens in the goal editor's own
  * fields, the target is counted by the app, and it saves with the goal editor's own save. Nothing is saved without the tap.
  */
-export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
+export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved, report }: {
   plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
-  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void;
+  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: () => void; /** COACH-REPORT, when it's offered. */ report?: ReactNode;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
@@ -34,7 +71,6 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
   const keepAs = goalDraftKey(userId, spaceId, `coach:${sessionId}:${turn}`);
   // KEEP-GOAL: what they changed is here when they come back to it.
   const [draft, setDraft] = useState<PlanDraft>(() => (keptNewGoal(keepAs, month) as PlanDraft | null) ?? planDraft(plan, month));
-  const [open, setOpen] = useState<number | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<'goal' | 'target' | null>(null);
@@ -82,34 +118,7 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
       <h3 className={s.label}>Your day</h3>
       <div className={s.card}>
         {draft.actions.length === 0 && <p className={s.note}>Add at least one action.</p>}
-        <ol className={s.steps}>
-          {draft.actions.map((action, index) => (open === index ? (
-            <li key={index} className={s.editing}>
-              <ActionEditor action={action} focus unit={draft.target_unit.trim()} sister={sister}
-                onChange={(patch: Partial<Action>) => setActions(draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)))}
-                onDone={() => { setActions(inDayOrder(draft.actions)); setOpen(null); }}
-                onRemove={() => { setActions(draft.actions.filter((_, i) => i !== index)); setOpen(null); }} />
-            </li>
-          ) : (
-            <li key={index} className={s.step}>
-              <span className={s.icon}><CoachIcon name={partIcon(action)} /></span>
-              <button type="button" className={s.stepRow} onClick={() => setOpen(index)}>
-                <span>
-                  <span className={s.when}>{dayWhen(action)}</span>
-                  <span className={s.stepName}>{action.title || 'New action'}{action.must && <> <Tag kind="must" /></>}</span>
-                  {action.reason && <span className={s.reason}>{action.reason}</span>}
-                </span>
-                <ChevronIcon size={18} />
-              </button>
-            </li>
-          )))}
-        </ol>
-        {draft.actions.length < MOST_ACTIONS && (
-          <button type="button" className={s.soft} onClick={() => {
-            setOpen(draft.actions.length);
-            setActions([...draft.actions, { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 1 }]);
-          }}><PlusIcon size={22} />Add an action</button>
-        )}
+        <PlanSteps actions={draft.actions} unit={draft.target_unit.trim()} sister={sister} onChange={setActions} />
       </div>
       {notes.map((note) => <p key={note} className={s.note}>{note}</p>)}
 
@@ -125,6 +134,7 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
       {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
       <p className={s.note}>Tap anything to change it. None of these is a MUST unless you make it one.</p>
       <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>
+      {report}
 
       {sheet === 'goal' && (
         <Sheet title="Change your goal" closeLabel="Done" closeRow onClose={() => setSheet(null)}><div className={s.look}>
