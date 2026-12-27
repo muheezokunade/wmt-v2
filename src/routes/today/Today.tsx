@@ -1103,8 +1103,10 @@ export function Component() {
                   const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
                   if (closing) setShowDone(false);
                   window.requestAnimationFrame(() => {
-                    // The page scrolls in the window on a phone and inside the app's own box on wider screens.
+                    // The page scrolls in the window on a phone and inside the app's own box on wider screens. #961's scroll
+                    // first; then (c609) if a sheet has opened since (a quick second tap), the focus stays in it.
                     if (anchor?.isConnected) (scrollerOf(anchor) ?? window).scrollBy({ top: anchor.getBoundingClientRect().top - anchorTop, behavior: 'instant' });
+                    if (document.querySelector('[role="dialog"]')) return;
                     const el = rowOf(confirm.done ? t.id : after?.id);
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
                   });
