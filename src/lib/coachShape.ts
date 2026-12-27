@@ -32,5 +32,5 @@ export const AREAS: ReadonlyArray<{ id: string; label: string }> = [
 ];
 
 export const MOST_ACTIONS = 5;
-/** The longest message a member can send. */
-export const LONGEST = 600;
+/** The longest message a member can send. The database takes no more (coach_turns.said). */
+export const LONGEST = 1000;
