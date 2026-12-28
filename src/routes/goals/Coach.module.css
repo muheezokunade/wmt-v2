@@ -86,8 +86,9 @@
 .box textarea { width: 100%; min-height: max(44px, calc(1.375rem + 22px)); max-height: 33vh; box-sizing: border-box; margin: 0; padding: 11px 0; border: 0; outline: 0; resize: none; background: none; color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.375rem; }
 .box textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 .send { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, #fff); cursor: pointer; }
-.send:disabled { opacity: .45; cursor: not-allowed; }
+.send:disabled, .send[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
 .send svg { width: 20px; height: 20px; }
+.tooLong { margin: 8px 2px 0; font-size: var(--fs-small); line-height: 1.25rem; color: var(--ink); text-align: center; text-wrap: balance; }
 .left { margin: 8px 2px 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); text-align: center; }
 .composer .note { margin-bottom: 10px; }
 .first { margin-bottom: 10px; }
