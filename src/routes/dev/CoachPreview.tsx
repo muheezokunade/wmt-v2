@@ -58,12 +58,16 @@ export function pretend(state: string): CoachApi {
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended' };
   let sent = TURNS[state]?.length ?? 0;
+  // ?button=off: they've turned the round button off.
+  let off = new URLSearchParams(window.location.search).get('button') === 'off';
   return {
     state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session }),
     agree: () => wait(300),
     stop: () => wait(300).then(() => false),
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
+    buttonOff: async () => off,
+    setButtonOff: async (_user, next) => { await wait(300); off = next; },
     ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();

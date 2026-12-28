@@ -8,11 +8,12 @@ import { SpaceContext } from '../app/space';
 import { AuthContext } from '../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachState } from '../lib/coach';
 import { COACH_VERSION } from '../lib/coachWords';
-import { forgetGoalDrafts } from '../lib/goalDrafts';
+import { forgetGoalDrafts, readKept } from '../lib/goalDrafts';
 import { goalsKey, monthStart, nextMonthStart } from '../lib/goals';
 import { profileKey } from '../lib/you';
 import { Component as OldAddress } from '../routes/goals/CoachOpen';
 import '../routes/goals/CoachPanel';
+import { CoachButton } from '../routes/you/CoachButton';
 import { CoachDock } from './CoachDock';
 import { CoachOffer } from './CoachOffer';
 
@@ -22,12 +23,12 @@ const SPACE = { id: 's1', slug: 'wmt', name: 'WMT', role: 'member' as const };
 const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, session: null };
 const shut: CoachState = { ...open, open: false, agreed: null };
 const ask = vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>();
-const api = { state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn(async () => undefined), stop: vi.fn(async () => false), finish: vi.fn(async () => undefined), save: vi.fn(async () => 'g1'), ask };
+const api = { state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn(async () => undefined), stop: vi.fn(async () => false), finish: vi.fn(async () => undefined), save: vi.fn(async () => 'g1'), ask, buttonOff: vi.fn<(user: string) => Promise<boolean | null>>(async () => false), setButtonOff: vi.fn<(user: string, off: boolean) => Promise<void>>(async () => undefined) };
 const answer: CoachAnswer = { session_id: 'c1', said: 'I want to read', reply: { kind: 'ask', say: 'When are you free?', choices: [] }, turns_left: 7 };
 
 /** Room beside the page for a window, or a phone. */
 const screenWith = (room: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: room && query.includes('700px'), addEventListener: () => undefined, removeEventListener: () => undefined }));
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); screenWith(false); ask.mockResolvedValue(answer); });
+beforeEach(() => { vi.clearAllMocks(); api.buttonOff.mockReset().mockResolvedValue(false); api.setButtonOff.mockReset().mockResolvedValue(undefined); localStorage.clear(); screenWith(false); ask.mockResolvedValue(answer); });
 afterEach(async () => {
   const close = screen.queryByRole('button', { name: 'Close the coach' });
   if (close) await act(async () => { fireEvent.click(close); });
@@ -39,15 +40,15 @@ let signIn: (who: typeof USER | null) => void = () => undefined;
 const NEXT = { id: 'u2', email: 'next@example.test' };
 
 /** `heard`: the app already has the coach's state, as after Goals. */
-function show(state: CoachState | Error, at = '/today', heard = true) {
+function show(state: CoachState | Error, at = '/today', heard = true, off: boolean | 'unknown' = false) {
   if (state instanceof Error) api.state.mockRejectedValue(state); else api.state.mockResolvedValue(state);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(profileKey(USER.id), { id: USER.id, time_zone: 'Africa/Lagos' });
-  if (heard && !(state instanceof Error)) client.setQueryData(coachKey(USER.id), state);
+  if (heard && !(state instanceof Error)) { client.setQueryData(coachKey(USER.id), state); if (off !== 'unknown') client.setQueryData(['coach-button-off', USER.id], off); }
   for (const month of [monthStart(new Date()), nextMonthStart(new Date())]) client.setQueryData(goalsKey(SPACE.id, USER.id, month), []);
   const router = createMemoryRouter([{
     element: <><main id="main"><Link to="/grow">Grow</Link><Outlet /></main><CoachDock /></>,
-    children: [{ path: '/writing', element: <label>Their page<input /></label> }, { path: '/goals/coach', element: <OldAddress /> }, { path: '/goals', element: <CoachOffer /> }, { path: '*', element: <p>a page</p> }],
+    children: [{ path: '/writing', element: <label>Their page<input /></label> }, { path: '/you/settings', element: <CoachButton userId={USER.id} /> }, { path: '/goals/coach', element: <OldAddress /> }, { path: '/goals', element: <CoachOffer /> }, { path: '*', element: <p>a page</p> }],
   }], { initialEntries: [at] });
   const App = () => {
     const [who, setWho] = useState<typeof USER | null>(USER);
@@ -273,4 +274,111 @@ it('a phone: Tab goes round what can be seen, and never out of the sheet', async
   before.focus();
   fireEvent.keyDown(before, { key: 'Tab' });
   expect(document.activeElement).toBe(all[0]);
+});
+
+// COACH-BUTTON-OFF -----------------------------------------------------------------------------------------------------
+const theSwitch = () => screen.queryByRole('switch', { name: 'Show the coach button' });
+
+it('turned off in Settings: gone at once, their chat and agreement untouched, and Goals still opens the coach', async () => {
+  const router = show({ ...open, session: { id: 'c1', month: nextMonthStart(new Date()), turns: [{ id: 't1', said: 'I want to read', reply: answer.reply }], turns_left: 7 } }, '/you/settings');
+  expect(theSwitch()!.getAttribute('aria-checked')).toBe('true');
+  expect(theSwitch()!.getAttribute('aria-describedby')).toBeTruthy();
+  expect(screen.getByText('It’s the round button on your pages. You can always open the coach from Goals.')).toBeTruthy();
+  expect(button()).toBeTruthy();
+  fireEvent.click(theSwitch()!);
+  await waitFor(() => expect(button()).toBeNull());
+  await waitFor(() => expect(theSwitch()!.getAttribute('aria-checked')).toBe('false'));
+  expect(api.setButtonOff.mock.calls).toEqual([[USER.id, true]]);
+  expect(api.stop).not.toHaveBeenCalled();
+  for (const page of ['/today', '/community', '/you', '/goals']) { await act(() => router.navigate(page)); expect(button(), page).toBeNull(); }
+  fireEvent.click(screen.getByRole('button', { name: /Carry on with the coach/ }));
+  expect(await screen.findByRole('dialog', { name: 'Plan with me' })).toBeTruthy();
+  expect(screen.getByText('I want to read')).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close the coach' })); });
+  expect(button()).toBeNull();
+  // And on again.
+  await act(() => router.navigate('/you/settings'));
+  fireEvent.click(theSwitch()!);
+  await waitFor(() => expect(button()).toBeTruthy());
+  expect(api.setButtonOff.mock.calls[1]).toEqual([USER.id, false]);
+});
+
+it('it couldn’t be saved: the button and the switch go back, and it says so', async () => {
+  api.setButtonOff.mockRejectedValueOnce(new Error('no line'));
+  show(open, '/you/settings');
+  fireEvent.click(theSwitch()!);
+  expect((await screen.findByRole('alert')).textContent).toBe('Not saved. Check your connection and try again.');
+  expect(theSwitch()!.getAttribute('aria-checked')).toBe('true');
+  expect(button()).toBeTruthy();
+});
+
+it('while the setting is on its way the button never flashes at somebody who turned it off', async () => {
+  let heard: (off: boolean | null) => void = () => undefined;
+  const slow = () => api.buttonOff.mockReturnValueOnce(new Promise((resolve) => { heard = resolve; }));
+  // A new phone: nothing is known yet.
+  slow();
+  show(open, '/today', true, 'unknown');
+  expect(button()).toBeNull();
+  await act(async () => { heard(true); });
+  await waitFor(() => expect(JSON.stringify(readKept())).toContain('coach-button-off":true'));
+  expect(button()).toBeNull();
+  cleanup();
+  // The next time, the phone remembers: also when the answer never comes.
+  api.buttonOff.mockRejectedValueOnce(new Error('no line'));
+  show(open, '/today', true, 'unknown');
+  expect(button()).toBeNull();
+  await waitFor(() => expect(api.buttonOff).toHaveBeenCalledTimes(2));
+  await act(() => new Promise((done) => { window.setTimeout(done, 20); }));
+  expect(button()).toBeNull();
+  cleanup();
+  // Turned on again from another phone: it's back once we've heard, and there from the start after that.
+  slow();
+  show(open, '/today', true, 'unknown');
+  expect(button()).toBeNull();
+  await act(async () => { heard(false); });
+  await waitFor(() => expect(button()).toBeTruthy());
+  cleanup();
+  slow();
+  show(open, '/today', true, 'unknown');
+  expect(button()).toBeTruthy();
+  // Theirs alone, and gone from the phone when they sign out.
+  forgetGoalDrafts(USER.id);
+  expect(JSON.stringify(localStorage)).not.toContain(USER.id);
+});
+
+it('it couldn’t be read, or the database has no such setting yet: the button is there, never an error', async () => {
+  api.buttonOff.mockRejectedValue(new Error('no line'));
+  show(open, '/you/settings', true, 'unknown');
+  await waitFor(() => expect(button()).toBeTruthy());
+  cleanup();
+  localStorage.clear();
+  api.buttonOff.mockResolvedValue(null);
+  show(open, '/you/settings', true, 'unknown');
+  await waitFor(() => expect(button()).toBeTruthy());
+  expect(theSwitch()).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('someone the coach isn’t offered to: no switch, and nothing asked', async () => {
+  for (const state of [shut, { ...open, agreed: null, full: true }]) {
+    show(state, '/you/settings', true, 'unknown');
+    await act(async () => undefined);
+    expect(theSwitch()).toBeNull();
+    cleanup();
+  }
+  expect(api.buttonOff).not.toHaveBeenCalled();
+});
+
+it.each([['on a phone', false], ['in the window', true]])('from the coach’s own page %s: a row goes to that switch, and the coach is put away', async (_where, room) => {
+  screenWith(room);
+  const router = show(open);
+  await tap();
+  fireEvent.click(await screen.findByRole('button', { name: 'About' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Hide the coach button/ })); });
+  expect(router.state.location.pathname + router.state.location.hash).toBe('/you/settings#coach-button');
+  expect(panel()).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'About the coach' })).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(theSwitch()));
+  expect(api.setButtonOff).not.toHaveBeenCalled();
+  expect(api.stop).not.toHaveBeenCalled();
 });

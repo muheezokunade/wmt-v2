@@ -135,6 +135,8 @@ button.cell { position: relative; cursor: pointer; }
 .danger { padding: 18px; border-radius: 22px; background: var(--tint); color: var(--ink); font-size: 1.0625rem; line-height: 1.5625rem; font-weight: 700; }
 .number { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .contact { display: grid; gap: 10px; }
+.toButton { margin-bottom: 14px; }
+.toButton > button { border-bottom: 0; }
 .stopNote { margin: 8px 0 14px; text-align: center; font-size: var(--fs-small); color: var(--ink-muted); }
 
 /* The quiet line, wherever the coach couldn't answer. */

@@ -5,7 +5,7 @@ import { Again, quietLazy, type Late } from '../app/quietLazy';
 import { useOffline } from '../app/useOffline';
 import { useAuth } from '../lib/auth';
 import { clearLift, keepOff } from '../lib/clearPlace';
-import { useCoachOffered } from '../lib/coach';
+import { useCoachButton, useCoachOffered } from '../lib/coach';
 import { putAwayCoach, useCoachPanel } from '../lib/coachPanel';
 import { CoachOrb } from './CoachOrb';
 import { Button } from './ui';
@@ -127,7 +127,8 @@ function TheButton({ hidden, named, news, label, onOpen }: { hidden: boolean; na
 
 /**
  * COACH-BUTTON (Muheez, 28 Dec): the coach is one tap away on every page. Its button stands at the foot of the screen, out
- * of the way of what they tap. Nothing at all while the coach is off, full, unread or broken.
+ * of the way of what they tap. Nothing at all while the coach is off, full, unread or broken, or once they've turned the
+ * button off in Settings: then the coach still opens here, from Goals.
  */
 export function CoachDock() {
   const userId = useAuth().user?.id;
@@ -143,6 +144,7 @@ function Dock({ userId }: { userId: string }) {
     return () => { here.current = false; const putAway = putAwayCoach(); window.setTimeout(() => { if (!here.current) putAway(); }); };
   }, []);
   const coach = useCoachOffered(userId);
+  const { off } = useCoachButton(userId, coach.offered);
   // With no connection the offline bar has that place, and the coach couldn't answer.
   const offline = useOffline();
   const { ask, open, close } = useCoachPanel();
@@ -158,7 +160,7 @@ function Dock({ userId }: { userId: string }) {
   if (shown && news) setNews(false);
   useEffect(() => { if (shown) setMet((times) => { keep(MET, String(times + 1)); return times + 1; }); }, [shown]);
 
-  const offered = coach.offered && !offline && !NOT_HERE.test(pathname);
+  const offered = coach.offered && !off && !offline && !NOT_HERE.test(pathname);
   const name = coach.started ? 'Carry on with the coach' : 'Plan with me';
   return (
     <>

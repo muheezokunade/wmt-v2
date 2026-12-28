@@ -19,6 +19,7 @@ import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { wentWrong } from '../../lib/wentWrong';
 import { UseMyLocation } from '../../components/UseMyLocation';
+import { CoachButton } from './CoachButton';
 import { CoachStop } from './CoachStop';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
@@ -266,6 +267,7 @@ export function Component() {
             )}
           </section>
           <LookPicker />
+          {userId && <CoachButton userId={userId} />}
           <section className={s.section} aria-labelledby="zone-h">
             <h3 id="zone-h">Time zone</h3>
             <label className={s.label} htmlFor="time-zone">

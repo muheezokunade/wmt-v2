@@ -1,18 +1,19 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, LoadError, Sheet, TextButton } from '../../components/ui';
+import { Button, ButtonLink, LoadError, Row, Sheet, TextButton } from '../../components/ui';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
 import { notLoaded } from '../../lib/loaded';
 import { LONGEST } from '../../lib/coachShape';
+import { useRoom } from '../../lib/coachPanel';
 import { FOCUS } from '../../lib/starterPlan';
 import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
@@ -409,6 +410,16 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
   const api = useContext(CoachApiContext);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
+  const button = useCoachButton(useAuth().user?.id ?? null, true);
+  const { close } = useContext(CoachFrame);
+  const room = useRoom();
+  const navigate = useNavigate();
+  /** To the switch for the round button. On a phone, leaving the page closes the coach by itself; a window is closed first. */
+  function toButton() {
+    onClose();
+    if (room) close();
+    navigate('/you/settings#coach-button');
+  }
   async function stop() {
     setBusy(true);
     setBad(false);
@@ -423,6 +434,7 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
   }
   return (
     <Sheet title="About the coach" closeLabel="Close" closeRow onClose={onClose}><div className={s.look}>
+      {button.known && <div className={s.toButton}><Row title={button.off ? 'Show the coach button' : 'Hide the coach button'} subline="Opens Settings. Your chats stay." onClick={toButton} /></div>}
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
       {bad && <p className={g.errors} role="alert">We couldn’t check that it went through. Try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
