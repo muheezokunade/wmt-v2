@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // UI-MOTION (Reviewer, 18 Dec): hold to confirm, progress buttons, the sliding tab bar and look highlight,

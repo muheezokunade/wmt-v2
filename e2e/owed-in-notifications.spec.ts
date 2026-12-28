@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // B-02: what a missed day still asks for is the first thing in Notifications. Sample data, no sign-in, at 390, 820 and

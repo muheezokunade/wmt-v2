@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // CERT-PDF (#27, Reviewer 19 Dec): "Save as PDF or print" did nothing in the iPhone home-screen app
 // (window.print). The certificate is now made as a picture on the phone, over Muheez's background, in

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
