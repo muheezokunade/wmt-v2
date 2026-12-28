@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(31);
+select plan(34);
 
 create function pg_temp.u(n bigint) returns uuid language sql immutable as $$ select ('7b000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.s() returns uuid language sql stable as $$ select id from public.spaces where slug = 'wmt' $$;
@@ -122,8 +122,8 @@ reset role;
 select is((select array_agg(kind || ' ' || status order by kind) from public.miss_items where member_id = pg_temp.u(5)),
           (select array_agg(kind || ' ' || status order by kind) from public.miss_items where member_id = pg_temp.u(6)),
   'PAC-16: Peg''s handed-in note and confirmed donation end as Undo leaves Pen''s');
-select is((select array_agg(kind || ' ' || status || ' ' || coalesce(voided_from::text, '-') order by kind::text) from public.miss_items where member_id = pg_temp.u(5)),
-  array['donation confirmed -', 'reflection_note void submitted'], 'PAC-17: the confirmed donation stays; the handed-in note is void, and remembers it was handed in');
+select is((select array_agg(kind || ' ' || status order by kind::text) from public.miss_items where member_id = pg_temp.u(5)),
+  array['donation confirmed', 'reflection_note void'], 'PAC-17: the confirmed donation stays; the handed-in note is void');
 
 -- Lou, in Los Angeles. At 23:38 in Lagos it's 14:38 on the 29th for her: nothing has closed; her day closes paused itself.
 select set_config('wmt.test_now', '2026-12-29 22:38:00+00', true);
@@ -136,18 +136,24 @@ select throws_ok($$ select pg_temp.pause(pg_temp.u(11), true, '{}', '2026-12-29'
 
 select set_config('wmt.test_now', '2026-12-29 22:38:00+00', true);
 
--- Pip: "I slept off" holds the day open.
-select is((select status::text from public.day_results where user_id = pg_temp.u(8) and day = '2026-12-29'), 'missed', 'PAC-18: Pip''s day isn''t closed under her while slept-off holds it open');
-select set_config('wmt.test_now', '2026-12-30 22:10:00+00', true);
-select private.close_due_days();
-select is((select status::text from public.day_results where user_id = pg_temp.u(8) and day = '2026-12-29'), 'paused', 'PAC-19: when the window ends, the close job closes it as paused');
-select is((select streak from public.member_stats where user_id = pg_temp.u(8)), 12, 'PAC-20: and her streak is kept');
+-- Pip: "I slept off" open on the day doesn't stop it, and her window stays as it is.
+select is((select status::text from public.day_results where user_id = pg_temp.u(8) and day = '2026-12-29'), 'paused', 'PAC-18: Pip''s day closes again at once, slept-off open or not');
+select is((select streak from public.member_stats where user_id = pg_temp.u(8)), 12, 'PAC-19: her streak is kept');
+select is((select open_until from public.slept_off_uses where user_id = pg_temp.u(8)), '2026-12-30 22:00+00'::timestamptz, 'PAC-20: and her window is left as it was');
 
--- Kim: an open pardon request for the day (left open; the panel's decision then changes nothing on a paused day).
+-- Kim: an open pardon request for the day, asked and paid for by Kim herself.
 select set_config('wmt.test_now', '2026-12-29 22:38:00+00', true);
+set local session_replication_role = replica;
+insert into public.coin_ledger (space_id, user_id, key, amount, reason, day) values (pg_temp.s(), pg_temp.u(11), 'pardon-ask:kim', -10, 'Pardon asked', '2026-12-29');
+set local session_replication_role = origin;
+create temp table kim_coins as select coalesce(sum(amount), 0) as c from public.coin_ledger where user_id = pg_temp.u(11);
 select pg_temp.pause(pg_temp.u(11), true, '{}');
 select is((select status::text from public.day_results where user_id = pg_temp.u(11) and day = '2026-12-29'), 'paused', 'PAC-24: Kim''s day reads paused');
-select is((select status from public.pardon_requests where member_id = pg_temp.u(11)), 'open', 'PAC-25: her pardon request is untouched (the Reviewer decides what happens to it)');
+select is((select status from public.pardon_requests where member_id = pg_temp.u(11)), 'rejected', 'PAC-25: her open pardon is closed, as an expired one is');
+select is((select coalesce(sum(amount), 0) from public.coin_ledger where user_id = pg_temp.u(11)) - (select c from kim_coins), 10::bigint, 'PAC-25b: her 10 coins come back');
+select is((select title || ' / ' || body from public.notifications where user_id = pg_temp.u(11) and title = 'No pardon needed'),
+  'No pardon needed / P11''s pause covers Tue 29 Dec, so the day isn''t missed. Your 10 coins are back.', 'PAC-25c: she is told once');
+select is((select count(*)::int from public.audit_log where action = 'pardon.closed_by_pause'), 1, 'PAC-25d: with its own line in the audit log');
 
 -- Max: paused at 23:38, taken back as a mistake at 23:50.
 update public.miss_items set status = 'submitted', submitted_at = '2026-12-29 22:30+00' where member_id = pg_temp.u(10) and kind = 'reflection_note';
@@ -162,11 +168,10 @@ select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(20), 
 set local role authenticated;
 select public.admin_end_pause((select id from max_pause), true, 'Wrong member, it was a mistake.');
 reset role;
-select is((select status::text from public.day_results where user_id = pg_temp.u(10) and day = '2026-12-29'), 'missed', 'PAC-27: taken back at 23:50: the day is missed again, as it closed');
-select is((select streak from public.member_stats where user_id = pg_temp.u(10)), 0, 'PAC-28: and the streak with it');
-select is((select array_agg(kind || ' ' || status order by kind::text) from public.miss_items where member_id = pg_temp.u(10)),
-  array['donation open', 'reflection_note submitted'], 'PAC-29: each item as it was: the donation owed, the note still handed in');
-select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(10) and voided_from is not null), 0, 'PAC-30: nothing left remembering a void');
+select is((select status::text from public.day_results where user_id = pg_temp.u(10) and day = '2026-12-29'), 'paused', 'PAC-27: taken back at 23:50: without the pause it would be missed, so today keeps a one-day pause');
+select is((select streak from public.member_stats where user_id = pg_temp.u(10)), 12, 'PAC-28: streak kept');
+select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(10) and status <> 'void'), 0, 'PAC-29: nothing owed');
+select is((select start_day || '..' || end_day from public.pauses where user_id = pg_temp.u(10) and cancelled_at is null), '2026-12-29..2026-12-29', 'PAC-30: the pause is today only');
 
 select * from finish();
 rollback;
