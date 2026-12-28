@@ -34,7 +34,7 @@ export function Component() {
   const coach = useCoach(userId);
   const profile = useProfile(userId).data;
   const [stopped, setStopped] = useState(false);
-  const [saved, setSaved] = useState<{ month: string } | null>(null);
+  const [saved, setSaved] = useState<{ month: string; goal: string } | null>(null);
   const [young, setYoung] = useState<{ deleted: boolean; shut: boolean } | null>(null);
   const change = (patch: Partial<CoachState>) =>
     queryClient.setQueryData<CoachState>(coachKey(userId ?? ''), (now) => (now ? { ...now, ...patch } : now));
@@ -46,7 +46,7 @@ export function Component() {
   let body: ReactNode;
   if (stopped) body = <Stopped editor={editor} />;
   else if (young) body = <Young {...young} />;
-  else if (saved) body = <Saved month={saved.month} onAgain={() => setSaved(null)} again={state?.open === true} />;
+  else if (saved) body = <Saved {...saved} onAgain={() => setSaved(null)} again={state?.open === true} />;
   else if (notLoaded(coach)) body = <LoadError what="the coach" reads={[coach]} />;
   else if (!state || !userId) body = <div aria-busy="true" style={{ minHeight: 240 }} />;
   else if (state.shut) body = <Young deleted shut />;
@@ -63,7 +63,7 @@ export function Component() {
         onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
         onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
         onSession={(session) => change({ session })}
-        onSaved={(m) => { change({ session: null }); setSaved({ month: m }); }} />
+        onSaved={(m, goal) => { change({ session: null }); setSaved({ month: m, goal }); }} />
     );
   }
   return (
@@ -153,7 +153,7 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
 
 function Chat({ userId, spaceId, month, session, editor, report, onStop, onYoung, onSession, onSaved }: {
   userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
-  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string) => void;
+  onStop: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
   const navigate = useNavigate();
@@ -270,7 +270,7 @@ function Chat({ userId, spaceId, month, session, editor, report, onStop, onYoung
     return wrap('Your plan', (
       <CoachPlanEditor key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={() => onSaved(month)} report={reportOn(turns[planAt]!)} />
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} report={reportOn(turns[planAt]!)} />
     ));
   }
 
@@ -456,11 +456,12 @@ const Young = ({ deleted, shut }: { deleted: boolean; shut: boolean }) => (
   </End>
 );
 
-function Saved({ month, again, onAgain }: { month: string; again: boolean; onAgain: () => void }) {
+function Saved({ month, goal, again, onAgain }: { month: string; goal: string; again: boolean; onAgain: () => void }) {
   const { starts } = goalChange(new Date(), month, undefined);
   return (
     <End title={`Saved to ${monthName(month)}, in shaa Allaah`} lead={`It starts on ${shortDay(starts)}. You’ll tick these actions on Today, like any other.`}>
-      <ButtonLink to="/goals" block>See my goals</ButtonLink>
+      {/* Goals shows this month, so a goal for next month isn't there yet: open the goal itself. */}
+      {month === monthStart(new Date()) ? <ButtonLink to="/goals" block>See my goals</ButtonLink> : <ButtonLink to={`/goals/${goal}/edit?month=${month}`} block>See this goal</ButtonLink>}
       {again && <p className={s.under}><TextButton onClick={onAgain}>Plan another goal</TextButton></p>}
     </End>
   );

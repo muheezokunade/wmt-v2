@@ -27,8 +27,9 @@ const STORAGE = {
 
 async function tapRecord(page: Page) {
   const start = page.getByRole('button', { name: 'Start recording' });
-  // Storage gets up to 2 seconds (STORAGE_WAIT_MS), then Record is free whatever it says.
-  await expect(start).toBeEnabled({ timeout: 3_000 });
+  // Storage gets up to 2 seconds (STORAGE_WAIT_MS), then Record is free whatever it says. Those 2 seconds start when the
+  // page has drawn, and on a busy machine 1 second to spare wasn't enough (measured by hand: 1.7 to 2.0 seconds).
+  await expect(start).toBeEnabled({ timeout: 8_000 });
   await start.click();
   await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
   await expect.poll(async () => (await page.getByRole('timer').innerText()) !== '0:00', { timeout: 10_000 }).toBe(true);
