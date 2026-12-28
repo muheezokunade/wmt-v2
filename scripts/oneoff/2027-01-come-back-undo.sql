@@ -1,10 +1,26 @@
 -- Undo COME-BACK (20270223016000) by itself. Run as a one-off: psql -v ON_ERROR_STOP=1 -1 -f. Afterwards remove its row
 -- from supabase_migrations.schema_migrations if it should be applied again later. Staging first; on production only with
 -- Muheez.
--- refresh_streak and streak_xp get their bodies from before it, my_day loses its one key (found exactly once, or it
+-- refresh_streak and streak_xp get their bodies from before it, wrapped's longest run goes back, my_day loses its one key (found exactly once, or it
 -- stops), the two functions and the rule date go, and member_stats.streak_from goes. Then every streak is counted again
 -- the old way: one that had come back drops to the days since its miss. Nothing paid is taken back, the missed days stay
 -- as they are, and nothing else is touched.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.wrapped(uuid,integer)'::regprocedure);
+  c_old constant text := $o$             sum(case when r.status = 'missed' then 1 else 0 end) over (order by r.day) as breaks
+        from public.day_results r
+$o$;
+  c_new constant text := $n$             sum(case when r.status = 'missed' and not r.day = any (b.bridged) then 1 else 0 end) over (order by r.day) as breaks
+        from public.day_results r, (select x.bridged from private.streak_run(p_space, v_user) x) b   -- COME-BACK
+$n$;
+begin
+  if (length(v_def) - length(replace(v_def, c_new, ''))) / length(c_new) <> 1 then
+    raise exception 'COME-BACK undo: wrapped is not as COME-BACK left it; nothing was changed';
+  end if;
+  execute replace(v_def, c_new, c_old);
+end $$;
+
 do $$
 declare
   v_def text := pg_get_functiondef('public.my_day(uuid)'::regprocedure);

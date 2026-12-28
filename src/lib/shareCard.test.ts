@@ -28,6 +28,13 @@ describe('share cards (CARD-02)', () => {
     expect(streakCard(6, run, { xp: 300, best: 6 })).toMatchObject({ value: '6', line: 'On track every day since 2 March.', stats: [{ value: '2', label: 'perfect days' }, { value: '300', label: 'XP' }] });
     expect(streakCard(6, run).visual).toBeUndefined(); // six circles wouldn't be a week
   });
+  it('COME-BACK: a streak that came back runs over its missed day; one that didn\'t never reaches it', () => {
+    // 12 on track from 1 March, a miss on the 13th, 3 more: the streak came back as 15, from 1 March.
+    const back = days('2027-03-01', '111111111111' + '0' + '111');
+    expect(streakRun(back, 15)).toMatchObject({ since: '2027-03-01' });
+    // The same days with a streak of 3 (it didn't come back): from the 14th, the miss never reached.
+    expect(streakRun(back, 3)).toMatchObject({ since: '2027-03-14' });
+  });
   it('doesn’t guess when the days it can see don’t reach the start', () => {
     expect(streakCard(365, days('2027-03-01', '1111111'), { best: 400 })).toMatchObject({ line: 'On track every day, in a row.', visual: { kind: 'week' }, stats: [{ value: '400', label: 'longest run' }] });
   });

@@ -72,12 +72,17 @@ export function perfectDayCard(day: string, done: number, me: { streak?: number;
   };
 }
 
-/** Her last seven tracked days, oldest first, and the day the streak began. Days off don't break it or count. */
+/**
+ * Her last seven tracked days, oldest first, and the day the streak began. Days off don't break it or count.
+ * COME-BACK: the streak (from the server) says how many on-track days the run has, so this walks back until it has them.
+ * A missed day the streak came back over is passed over like a day off; one it didn't is never reached, because the
+ * count is made before it.
+ */
 export function streakRun(days: CardDay[], streak: number): { since: string | null; week: WeekDay[]; perfect: number } {
   const newest = [...days].sort((a, b) => (a.day < b.day ? 1 : -1));
   const run: CardDay[] = [];
   for (const d of newest) {
-    if (run.length === streak || d.status === 'missed') break;
+    if (run.length === streak) break;
     if (onTrack(d.status)) run.push(d);
   }
   return {

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(40);
+select plan(42);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$ select ('c0be0000-0000-4000-8000-0000000000' || p)::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(lpad(x::text, 2, '0')), 'come-back-' || x || '@example.test' from generate_series(1, 40) x;
@@ -62,6 +62,17 @@ select is((select status from public.day_results where user_id = pg_temp.u('01')
 select pg_temp.days('01', date '2027-01-17', 'GG');
 select is(pg_temp.streak('01'), 17, 'and it goes on: 17');
 select is(pg_temp.card('01', date '2027-01-19'), null, 'and once another day has closed, no card');
+-- The year's longest run (wrapped) goes over the missed day too, as the streak does; 02's, with no way back, doesn't.
+create function pg_temp.best_in_2027(p text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(p), 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  v := public.wrapped(pg_temp.u('aa'), 2027) ->> 'best_streak';
+  execute 'reset role';
+  return v;
+end $$;
+select is(pg_temp.best_in_2027('01'), '17', 'wrapped''s longest run in 2027: 17, through the missed day');
 
 -- 02: a miss during the 3 days ends the old streak.
 select pg_temp.days('02', date '2027-01-01', 'GGGGGGGGGG');
@@ -71,6 +82,7 @@ select is(pg_temp.streak('02'), 0, 'a miss on the second of the 3 days: 0');
 select is(pg_temp.card('02', date '2027-01-14'), jsonb_build_object('state', 'ended', 'missed', '2027-01-13', 'ended', 10, 'best', 10), '"A new streak starts today": the 10-day one has ended, the longest is still 10');
 select pg_temp.days('02', date '2027-01-14', 'GGGG');
 select is(pg_temp.streak('02'), 4, 'and the new one counts from there: 4, with nothing brought back');
+select is(pg_temp.best_in_2027('02'), '10', 'and wrapped''s longest run stays the 10 before the miss');
 
 -- 03: days that don't count wait.
 select pg_temp.days('03', date '2027-01-01', 'GGGGGM' || 'GZZLGNFDG');

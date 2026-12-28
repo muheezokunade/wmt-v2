@@ -23,7 +23,7 @@ insert into private.rule_dates (rule, starts_at) values ('come_back', timestampt
 create function private.streak_run(p_space uuid, p_user uuid)
 returns table (streak integer, streak_from date, pending_missed date, pending_old integer, pending_kept integer, pending_days date[],
                bridged_missed date, bridged_on date, bridged_streak integer, ended_missed date, ended_old integer,
-               last_missed date, last_counted date)
+               last_missed date, last_counted date, bridged date[])
 language plpgsql
 stable
 security definer
@@ -38,6 +38,7 @@ declare
   v_used date[] := '{}';   -- months whose one chance was offered
   r record;
 begin
+  bridged := '{}';
   select m.carried_streak, m.carried_at into v_carry, v_carry_at from public.member_stats m where m.space_id = p_space and m.user_id = p_user;
   if v_carry_at is not null then
     v_run := coalesce(v_carry, 0);
@@ -66,7 +67,7 @@ begin
         pending_kept := pending_kept + 1; pending_days := pending_days || r.day;
         if pending_kept = 3 then
           v_run := pending_old + 3;   -- v_from stays the old run's first day
-          bridged_missed := pending_missed; bridged_on := r.day; bridged_streak := v_run;
+          bridged_missed := pending_missed; bridged_on := r.day; bridged_streak := v_run; bridged := bridged || pending_missed;
           pending_missed := null; pending_old := null; pending_kept := null; pending_days := null;
         end if;
       else
@@ -182,6 +183,23 @@ begin
     raise exception 'COME-BACK: my_day is not as expected; read it before changing it';
   end if;
   execute replace(v_def, c_old, c_old || E'    ''come_back'', private.come_back(p_space, v_user, v_day),   -- COME-BACK\n');
+end $$;
+
+-- wrapped: the year's longest run goes over a missed day the streak came back over, as the streak does. Exactly once.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.wrapped(uuid,integer)'::regprocedure);
+  c_old constant text := $o$             sum(case when r.status = 'missed' then 1 else 0 end) over (order by r.day) as breaks
+        from public.day_results r
+$o$;
+  c_new constant text := $n$             sum(case when r.status = 'missed' and not r.day = any (b.bridged) then 1 else 0 end) over (order by r.day) as breaks
+        from public.day_results r, (select x.bridged from private.streak_run(p_space, v_user) x) b   -- COME-BACK
+$n$;
+begin
+  if (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) <> 1 then
+    raise exception 'COME-BACK: wrapped is not as expected; read it before changing it';
+  end if;
+  execute replace(v_def, c_old, c_new);
 end $$;
 
 -- Every streak as the new rule reads it. Until the start date nothing is bridged, so nothing changes but streak_from.
