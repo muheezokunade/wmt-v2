@@ -1,6 +1,6 @@
 # Pull request #992
 
-Commit `f712c9064803f4aca49baeb63f92492b89e02f83`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52158418938
+Commit `f2a2c257fa753d80d9ffdebc1fac776958ad6894`, run https://github.com/muheezokunade/wmt-v2/actions/runs/52190258545
 
 ## 390 px
 
@@ -513,10 +513,6 @@ Commit `f712c9064803f4aca49baeb63f92492b89e02f83`, run https://github.com/muheez
 - [salah-loc-settings-dawn](390/salah-loc-settings-dawn.png)
 - [salah-loc-settings-dusk](390/salah-loc-settings-dusk.png)
 - [salah-loc-settings-plain](390/salah-loc-settings-plain.png)
-- [share-cards-bright](390/share-cards-bright.png)
-- [share-cards-day](390/share-cards-day.png)
-- [share-cards-dusk](390/share-cards-dusk.png)
-- [share-cards-sunrise](390/share-cards-sunrise.png)
 - [share-sheet-dawn](390/share-sheet-dawn.png)
 - [share-sheet-dusk](390/share-sheet-dusk.png)
 - [share-sheet-photo-dawn](390/share-sheet-photo-dawn.png)
@@ -1143,10 +1139,6 @@ Commit `f712c9064803f4aca49baeb63f92492b89e02f83`, run https://github.com/muheez
 - [requests-admin-dawn](820/requests-admin-dawn.png)
 - [requests-admin-dusk](820/requests-admin-dusk.png)
 - [requests-admin-plain](820/requests-admin-plain.png)
-- [share-cards-bright](820/share-cards-bright.png)
-- [share-cards-day](820/share-cards-day.png)
-- [share-cards-dusk](820/share-cards-dusk.png)
-- [share-cards-sunrise](820/share-cards-sunrise.png)
 - [share-sheet-dawn](820/share-sheet-dawn.png)
 - [share-sheet-dusk](820/share-sheet-dusk.png)
 - [share-sheet-photo-dawn](820/share-sheet-photo-dawn.png)
@@ -1743,10 +1735,6 @@ Commit `f712c9064803f4aca49baeb63f92492b89e02f83`, run https://github.com/muheez
 - [requests-admin-dawn](1440/requests-admin-dawn.png)
 - [requests-admin-dusk](1440/requests-admin-dusk.png)
 - [requests-admin-plain](1440/requests-admin-plain.png)
-- [share-cards-bright](1440/share-cards-bright.png)
-- [share-cards-day](1440/share-cards-day.png)
-- [share-cards-dusk](1440/share-cards-dusk.png)
-- [share-cards-sunrise](1440/share-cards-sunrise.png)
 - [share-sheet-dawn](1440/share-sheet-dawn.png)
 - [share-sheet-dusk](1440/share-sheet-dusk.png)
 - [share-sheet-photo-dawn](1440/share-sheet-photo-dawn.png)
