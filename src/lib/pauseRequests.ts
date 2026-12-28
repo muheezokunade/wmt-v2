@@ -65,6 +65,19 @@ export type AdminPauseRequest = {
 export const MAX_PAUSE_DAYS = 30;
 export const MIN_REASON = 20;
 
+/**
+ * PAUSE-FEE (Muheez, 28 Dec): a pause made from this day on (Lagos) doesn't move the fee date; one made before it does. The
+ * words follow it. The same date as the database's private.pause_fee_rule_from (20270222996000): change both together.
+ * In the free days a pause goes on moving their end, whatever the date.
+ */
+export const PAUSE_FEE_RULE_FROM = '2027-01-01';
+
+/** Whether a pause made at this moment (now, unless it says) moves the fee date. Made is when it's approved, or an admin adds it. */
+export function pauseMovesFee(made?: string | null): boolean {
+  const at = made ? new Date(made) : new Date();
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at) < PAUSE_FEE_RULE_FROM;
+}
+
 /** PAUSE-PRAYERS (words approved by Muheez, #830 06:30): a pause of every action of the member's own pauses the prayers too. */
 export const PRAYERS_TOO = 'The app won’t count your five daily prayers on those days either.';
 export const PRAYERS_TOO_ADMIN = 'The app won’t count their five daily prayers on those days either.';
@@ -102,7 +115,7 @@ export function useAdminPauseRequests(spaceId: string, enabled: boolean) {
 }
 
 /** A pause she booked herself before PAUSE-REQUEST: no request stands behind it. */
-export type BookedPause = { id: string; start_day: string; end_day: string };
+export type BookedPause = { id: string; start_day: string; end_day: string; created_at: string };
 export const bookedPausesKey = (spaceId: string) => ['pause-requests', 'booked', spaceId] as const;
 
 /** Her booked pauses that aren't over. RLS shows a member her own rows; an admin sees everyone's, so ask by member. */
@@ -113,7 +126,7 @@ export function useBookedPauses(spaceId: string, userId: string | null, today: s
     queryFn: async () => {
       const db = supabase();
       const [pauses, asked] = await Promise.all([
-        db.from('pauses').select('id, start_day, end_day').eq('space_id', spaceId).eq('user_id', userId as string)
+        db.from('pauses').select('id, start_day, end_day, created_at').eq('space_id', spaceId).eq('user_id', userId as string)
           .is('cancelled_at', null).gte('end_day', today).order('start_day'),
         db.from('pause_requests').select('pause_id').eq('space_id', spaceId).eq('user_id', userId as string).not('pause_id', 'is', null),
       ]);
@@ -179,8 +192,7 @@ export const adminCreatePause = (args: { spaceId: string; memberId: string; star
 
 /** END-PAUSE: what one way of ending would do, from the server's dry run. */
 export type EndWay = { started: boolean; counted: number; kept: number; fee_after: string | null; /** A mistake seen the same day: cancelled, today counts. */ today_counts?: boolean };
-/** END-PAUSE: the member's today, their fee date now, and each way: null where that way can't be used.
- *  PAUSE-FEE: a pause made from 1 January 2027 doesn't move the fee date. One from before did: ending it takes back the days not used. */
+/** END-PAUSE: the member's today, their fee date now, and each way: null where that way can't be used. */
 export type EndPreview = { today: string; fee_now: string | null; end: EndWay | null; mistake: EndWay | null };
 export const endPreviewKey = (request: string) => ['pause-requests', 'end-preview', request] as const;
 export function useEndPreview(request: string | null) {
@@ -228,12 +240,13 @@ export function pauseLength(start: string, end: string): number {
 }
 
 /**
- * What cancelling a pause of all her actions does to her free days, as private.pause_moves_fee does it: their end comes
- * back by the pause's length. A fee date doesn't move (PAUSE-FEE, 28 Dec), so for a paying member there's no line.
+ * What cancelling a pause of all her actions does to her fee, as private.pause_moves_fee does it: an active
+ * membership's next charge, if the pause was made before PAUSE_FEE_RULE_FROM, or a trial's end, comes back by the pause's
+ * length. Nothing else moves.
  */
 /** NEWCOMERS (891000): when the free days start later than the first tick (free_from), only a pause's days from then on
  *  move their end, as in private.pause_moves_fee. How many count, and, until that day, the words for when they start. */
-type Waiting = { start?: string; end?: string; trialDays?: number | null };
+type Waiting = { start?: string; end?: string; trialDays?: number | null; /** When the pause was made; now, if it's still to be. */ made?: string | null };
 function waiting(sub: Subscription | null | undefined, days: number, w: Waiting | undefined, now = Date.now()) {
   if (sub?.status !== 'trialing' || !sub.free_from) return null;
   const from = sub.free_from;
@@ -244,30 +257,32 @@ function waiting(sub: Subscription | null | undefined, days: number, w: Waiting 
 }
 
 export function feeMoveLine(sub: Subscription | null | undefined, days: number, w?: Waiting): string {
-  if (sub?.status !== 'trialing' || !sub.trial_ends_at) return '';
+  const trial = sub?.status === 'trialing';
   const later = waiting(sub, days, w);
   if (later?.starts && !later.counted) return ` ${later.starts}.`;
   if (later) days = later.counted;
   if (!days) return '';
-  const at = sub.trial_ends_at;
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' && pauseMovesFee(w?.made) ? sub.next_charge_at : null;
+  if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
   if (later?.starts) return ` ${later.starts} and end on ${back} instead of ${now}.`;
-  return ` Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} end on ${back} instead of ${now}.`;
+  return trial ? ` Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} end on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
 }
 
-/** What a pause of all her actions does to her free days once an admin approves it: the other way round. */
+/** What a pause of all her actions does to her fee once an admin approves it: the other way round (private.pause_moves_fee). */
 export function feePausedLine(sub: Subscription | null | undefined, days: number, w?: Waiting): string {
-  if (sub?.status !== 'trialing' || !sub.trial_ends_at) return '';
+  const trial = sub?.status === 'trialing';
   const notYet = waiting(sub, days, w);
   if (notYet?.starts && !notYet.counted) return `${notYet.starts}.`;
   if (notYet) days = notYet.counted;
   if (!days) return '';
-  const at = sub.trial_ends_at;
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' && pauseMovesFee(w?.made) ? sub.next_charge_at : null;
+  if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];
   if (notYet?.starts) return `${notYet.starts} and would end on ${later} instead of ${now}.`;
-  return `Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} would end on ${later} instead of ${now}.`;
+  return trial ? `Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} would end on ${later} instead of ${now}.` : `Your next fee would move from ${now} to ${later}.`;
 }
 
 /** The days a pause or a leave day can start on, from one date to another, as "Wed 23 Dec". */

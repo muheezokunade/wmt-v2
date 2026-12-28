@@ -8,7 +8,8 @@
 --     as now ("The paid time they had left is kept for when they come back."), a day away inside a pause included.
 -- Safe to run again after its undo (scripts/oneoff/2026-12-pause-fee-undo.sql).
 
--- THE START DATE, in this one place: the line marked THE DATE. To change it before the release, change that line.
+-- THE START DATE, in this one place: the line marked THE DATE. To change it before the release, change that line,
+-- and the app's words with it: PAUSE_FEE_RULE_FROM in src/lib/pauseRequests.ts is the same date (a test compares the two).
 --   * A pause made before that day (Lagos) still moves the fee date, as before, and cancelling or ending it, even after that
 --     day, gives back only what it added. A pause made on that day or later doesn't move it.
 --   * Empty (select null::date) or a date already past: the rule holds for every new pause from the minute this runs.

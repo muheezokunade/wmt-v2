@@ -6,7 +6,8 @@
 --     have taken days back that such a pause never gave, so it isn't put back as it was.)
 --   * It takes one line out of private.pause_moves_fee. The note in reactivate_member and the words in trial_payments stay:
 --     they do no harm. If the function isn't what we expect, it stops and changes nothing.
---   * The app's words about the fee come back only with the app from before.
+--   * The app's words go by their own copy of the date (PAUSE_FEE_RULE_FROM in src/lib/pauseRequests.ts): set it to a day far
+--     ahead, like 2099-01-01, in the same release, and they say again that a pause moves the fee.
 -- TO PUT THE RULE BACK: take the line 20270222996000 out of supabase_migrations.schema_migrations, then apply the update again.
 -- That brings back the start date written in that file: if a later migration had set another, set it again.
 -- Prints nothing about anyone. A second run stops at the check.
