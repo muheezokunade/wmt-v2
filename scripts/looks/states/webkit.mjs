@@ -2,7 +2,7 @@
  * Safari's engine: every route and state in Dawn and Dusk at 390 and 820 in WebKit, with Chromium beside it. A problem
  * counts only when Chromium doesn't have it; one that WebKit also shows on main is marked "main too".
  */
-import { blind, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { blind, launch, open, origins, painted, report, save, shoot, sideways, stayAtTop, widths } from './harness.mjs';
 import { listedElsewhere, runSteps, secondHalf } from '../second-half.mjs';
 import { areas } from './states.mjs';
 import sharp from 'sharp';
@@ -29,8 +29,8 @@ async function capture(engine, item, look, width, origin = origins.on) {
   const { ctx, page, errors } = await open(engines[engine], { origin, pathname: item.pathname, look, width, ...(item.pathname.includes('/read') ? { init: still } : item.pathname === '/signin/code' ? { init: emailed } : {}), ...item.options });
   try {
     if (item.steps) await item.steps(page);
-    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
-    await page.waitForTimeout(150);
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await stayAtTop(page);
     const facts = await page.evaluate(() => {
       const app = document.querySelector('[data-wmt-app-main]') ?? document.getElementById('root');
       const nav = document.querySelector('nav[aria-label="Main"]');
@@ -97,7 +97,7 @@ const problemsOf = (w, c, look) => {
  */
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
   : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up'
-  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)'
+  : /^welcome-4(-error)?$/.test(name) ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 and 26 Dec)'
   : name === 'missed-voice' ? 'the fifth point fits on one line here; Chromium breaks before its last "…", which moves the rest down 24px (looked at on 23 Dec)' : '';
 const rows = [];
 async function check(item, look, width) {

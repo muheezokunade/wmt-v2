@@ -14,7 +14,7 @@ begin
   execute 'set local role authenticated';
 end $$;
 create function pg_temp.set(p_task text, p_day text, p_done boolean, p_made text) returns jsonb language sql as $$
-  select public.set_task_done(pg_temp.id(p_task), p_day::date, p_done, gen_random_uuid(), p_made::timestamptz) $$;
+  select public.set_task_done(pg_temp.id(p_task), p_day::date, p_done, gen_random_uuid(), p_made::timestamptz, private.rules_now()) $$;  -- part B: the phone's clock is right
 create function pg_temp.status(p_day text) returns text language sql as $$
   select status::text from public.day_results where user_id = pg_temp.id('e1') and day = p_day::date $$;
 create function pg_temp.owed(p_day text) returns int language sql as $$
