@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from './test';
 
 /**
  * SESS-01: a made-up member whose phone is closed and opened over days, and a stand-in for Supabase Auth that gives

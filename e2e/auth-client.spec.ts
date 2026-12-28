@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // TODAY-ROOM (#965, Reviewer 27 Dec): the sign-in client is trimmed at build time (scripts/build/todayRoom.ts), so the
 // BUILT app has to do the three things that use it, against the real local Supabase: sign in with an emailed code, set

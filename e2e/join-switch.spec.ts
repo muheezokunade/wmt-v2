@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // JOIN-SWITCH (Muheez, 22 Dec): sign-ups open on 26 December (Muheez, 24 Dec; was the 29th, and before that launch, 30 December). ?closed (previews only) shows every page as it is
 // until then. Made-up event, no sign-in.

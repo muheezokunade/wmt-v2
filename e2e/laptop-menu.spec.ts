@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left. The real app, with a made-up
 // member and every answer given here; nothing leaves this browser.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // BOOT-RECOVERY (#27, 22 Dec): when the app can't open, the member sees why and has a way out, and it never reloads in a loop.
 // /signin needs no sign-in. The service worker is refused, so every file really comes from here.

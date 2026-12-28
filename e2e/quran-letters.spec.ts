@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { asMembersSeeIt, EVERY_CLUSTER, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
 
 // #27, 17 Dec: on page 604, قُلۡ showed as قُ. The text was right; the machine's own Arabic font had drawn it, and has no shape

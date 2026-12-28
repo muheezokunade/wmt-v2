@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // Today's size (#27, Reviewer 23 Dec): the parts that load late must never take a page down. Each file is refused
 // once, then twice; the page stays, says what it says with no line, and the part comes when the file does.

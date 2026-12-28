@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // In the admin frame a text box stops at 420px on a laptop (AppShell, N-131). A box with a button beside it must keep the
 // button next to it, not at the far side of the page (Claude 7, 23 Dec). The sample pages have no frame, so its rule is added here.

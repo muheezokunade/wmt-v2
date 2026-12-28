@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 /**
  * SAFARI-LATE (#27, 23 Dec). late-parts.spec.ts refuses a late part's own file, and every browser asks for that again. But

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
 
 // Safari's engine doesn't say which font drew a word, so each word's width is compared with the font that should have.
