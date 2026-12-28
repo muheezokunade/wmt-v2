@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // P-01 (UX audit, 22 Dec): the sky ended in a colour the page doesn't have there, which drew a straight line across Dusk.

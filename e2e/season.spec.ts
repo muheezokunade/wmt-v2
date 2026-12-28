@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, fixtureSession, hasFixture, signIn, watch } from './support';
 
 // G-02 strict standard (#27, 12 Dec): "family standings with families that have points, and Share my season

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 /**
  * AUD-07: the browser's own block list, on the built site as Pages serves it. Nothing here reaches another

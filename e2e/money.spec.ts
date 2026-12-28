@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('Money opens on the populated month and calculates zakat with a displayed source', async ({ page }) => {
   const errors: string[] = [];

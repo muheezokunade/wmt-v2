@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // UX-TRUTH, M-01 (UX audit, 22 Dec): nothing said the phone was offline, and on a connection that hangs some screens
