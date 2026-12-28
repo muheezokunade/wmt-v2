@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // FIRST-NIGHT (#27, 22 Dec): someone who joins on launch night has no actions that day, so there's no result to wait

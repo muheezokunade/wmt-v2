@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // UX-SYSTEM (UX audit, 22 Dec): M-08, keyboard focus you can see and a way past the header; M-09, nothing off the side

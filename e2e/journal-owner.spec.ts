@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // JOURNAL-OWNER (#27, 22 Dec): two members of one group share a phone. What one of them wrote on Close your day, sent
 // or not, is never shown to the other, never sent as the other's, and isn't lost. The real app, with made-up members
