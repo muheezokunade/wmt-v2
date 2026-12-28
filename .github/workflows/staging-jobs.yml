@@ -11,6 +11,8 @@ name: Staging jobs
 #   deploy-notify       Reviewer only: stage the reviewed #478 sender without running it or seeding a queue.
 #   notify-drill        The runner owns 80 or 1,000 synthetic reminders, without a database connection.
 #                       The staging Worker encrypts each one for the exact fake sink, 3 x 4 per tick.
+#                       150 (SALAH-QUEUE): 150 synthetic salah alerts at once through the salah runs queue; passes
+#                       only if every one is delivered within 3 minutes, none twice, and no run reaches 9 ms.
 # Never production: the job uses the staging environment and stops on the production ref.
 
 on:
@@ -24,7 +26,7 @@ on:
       reminders:
         description: "Synthetic reminders (notify-drill only)"
         type: choice
-        options: ['80', '1000']
+        options: ['80', '150', '1000']
         default: '80'
   pull_request:
     paths:
@@ -120,7 +122,8 @@ jobs:
             jq -e '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")])[0].api_key
               | select(type == "string" and length > 0)
               | {SUPABASE_SERVICE_KEY: ., VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY}' > "$file"
-          npx --yes wrangler@4.170.0 deploy --config workers/notify/wrangler.toml --env staging \
+          notify_config=$(bash scripts/workers/notify-config.sh staging "4.170.0")  # SALAH-QUEUE: the queue, or the config without it
+          npx --yes wrangler@4.170.0 deploy --config "$notify_config" --env staging \
             --var "DRILL_SINK_ORIGIN:$sink" --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" \
             --var "SENTRY_DSN:$SENTRY_DSN" --var "SEND_ENABLED:$SEND" --secrets-file "$file"
           echo "::notice::Deployed wmt-notify-staging from $GITHUB_SHA"
@@ -211,8 +214,16 @@ jobs:
           if [ -s "$RUNNER_TEMP/drain-cpu.jsonl" ]; then
             cat "$RUNNER_TEMP/drain-cpu.jsonl"
             jq -s '[.[] | .cpuMs | numbers] | {samples:length, maxCpuMs:max}' "$RUNNER_TEMP/drain-cpu.jsonl"
-            jq -es --argjson total "$TOTAL" -f scripts/staging/drill/verify-tail.jq "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
-              { echo "::error::CPU coverage incomplete, run failed or CPU reached 10 ms. No CPU sign-off."; exit 1; }
+            if [ "$TOTAL" = 150 ]; then
+              at=$(cat scripts/staging/drill/queued-at.txt 2>/dev/null || true)
+              [[ "$at" =~ ^[0-9]+$ ]] || { echo "::error::The queue drill didn't say when it queued the runs."; exit 1; }
+              jq -s --argjson at "$at" '[.[] | select(.queued == true)] | {runs:length, maxCpuMs:(map(.cpuMs) | max), lastAfterMs:((map(.last) | max) - $at)}' "$RUNNER_TEMP/drain-cpu.jsonl"
+              jq -es --argjson at "$at" -f scripts/staging/drill/verify-queue.jq "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
+                { echo "::error::Queue drill: a group missing or twice, a run at 9 ms or more, or not all within 3 minutes."; exit 1; }
+            else
+              jq -es --argjson total "$TOTAL" -f scripts/staging/drill/verify-tail.jq "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
+                { echo "::error::CPU coverage incomplete, run failed or CPU reached 10 ms. No CPU sign-off."; exit 1; }
+            fi
           else
             echo "::error::No per-run CPU evidence from staging tail."; exit 1
           fi

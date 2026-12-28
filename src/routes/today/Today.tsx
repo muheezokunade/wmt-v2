@@ -67,6 +67,8 @@ const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet)
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
 /** Only for someone with no city yet: the link under it works without it. */
+// SALAH-ALERTS: loaded after Today has painted; it asks the salah_alerts flag itself and draws nothing while it's off.
+const SalahAlertsToday = quietLazy(() => import('./SalahAlertsToday').then((m) => m.default));   // never Today's error page if its file can't come
 const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
@@ -1021,6 +1023,13 @@ export function Component() {
                 </svg>
                 {chevron(open)}
               </button>
+              {/* SALAH-ALERTS: the card asks the flag itself, once Today has painted. */}
+              {open && userId && later && (tasks.some((t) => t.builtin) || window.location.pathname.startsWith('/dev/')) && (
+                <Suspense fallback={null}>
+                  <SalahAlertsToday spaceId={space.id} builtin={tasks.some((t) => t.builtin)} userId={userId}
+                    place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3} day={data.day} />
+                </Suspense>
+              )}
               {open && placeOpen && userId && (
                 <PlaceActionsCard
                   actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}

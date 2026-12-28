@@ -110,18 +110,32 @@ export async function vapidAuthorization(endpoint: string, keys: VapidKeys, nowS
 
 // RFC 8292 binds the token to the push service origin. Each run creates its own
 // keys object and map. Only the authorization is shared, never a device key or body.
-function authorization(endpoint: string, keys: VapidKeys) {
+// SALAH-ALERTS (Reviewer, #830 27 Dec 00:11, "sign once"): a signed token is also kept in the isolate for 6 hours of
+// its 12, by push service and public key, so a warm isolate's next runs don't sign again. It holds no device or body.
+const KEEP_MS = 6 * 3600 * 1000;
+const kept = new Map<string, { token: Promise<string>; until: number }>();
+export function forgetKeptTokens(): void { kept.clear(); }
+function authorization(endpoint: string, keys: VapidKeys, now = Date.now()) {
   const origin = new URL(endpoint).origin;
   const cached = keys.tokens?.get(origin);
   if (cached) return cached;
-  const token = vapidAuthorization(endpoint, keys);
+  const key = `${origin} ${keys.publicKey}`;
+  const warm = kept.get(key);
+  if (warm && warm.until > now) {
+    keys.tokens?.set(origin, warm.token);
+    return warm.token;
+  }
+  const token = vapidAuthorization(endpoint, keys, Math.floor(now / 1000));
   keys.tokens?.set(origin, token);
+  kept.set(key, { token, until: now + KEEP_MS });
+  // A token that failed to sign is never kept.
+  token.catch(() => { if (kept.get(key)?.token === token) kept.delete(key); });
   return token;
 }
 
 /** Sends one push. Returns the push service's HTTP status (201 created; 404/410 the device is gone). */
 export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean,
-  sink?: { fetch(request: Request): Promise<Response> }): Promise<number> {
+  sink?: { fetch(request: Request): Promise<Response> }, ttl?: number): Promise<number> {
   const body = await encryptPayload(payload, device);
   const init: RequestInit = {
     method: 'POST',
@@ -130,7 +144,8 @@ export async function sendPush(device: Device, payload: string, keys: VapidKeys,
       Authorization: await authorization(device.endpoint, keys),
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
-      TTL: urgent ? '3600' : '43200',
+      // SALAH-ALERTS: a salah alert passes its own shorter life (sender.ts SALAH_TTL).
+      TTL: String(ttl ?? (urgent ? 3600 : 43200)),
       Urgency: urgent ? 'high' : 'normal',
     },
     body,

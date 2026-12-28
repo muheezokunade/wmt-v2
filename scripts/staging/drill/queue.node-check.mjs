@@ -59,3 +59,19 @@ test('AUD-03 keeps only fixed failure categories without replay or raw diagnosti
     assert.equal(attempts, 1);
   }
 });
+
+test('SALAH-QUEUE: 150 go to the queue in one call, with synthetic keys, and the queued time comes back', async () => {
+  const lines = [];
+  let posted = 0;
+  const at = await drain({ ...settings, total: 150 }, async (url, options) => {
+    if (url === settings.sink + '/v1/health') return Response.json({ ok: true });
+    assert.equal(url, settings.sender + '/v1/drill-queue/123');
+    posted += 1;
+    const { tag, sink, total, p256dh, auth } = JSON.parse(options.body);
+    assert.deepEqual([tag, sink, total, p256dh.length, auth.length], ['123', settings.sink, 150, 87, 22]);
+    return Response.json({ tag, queued: 50, at: 1234 });
+  }, async () => {}, line => lines.push(line));
+  assert.equal(posted, 1);
+  assert.equal(at, 1234);
+  assert.match(lines[0], /150 synthetic devices queued as 50 runs/);
+});

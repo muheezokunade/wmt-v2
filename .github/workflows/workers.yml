@@ -341,7 +341,8 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -er '.result.subdomain')
           [[ "$sub" =~ ^[a-z0-9-]+$ ]] || { echo "::error::Invalid staging subdomain"; exit 1; }
           echo "::add-mask::$sub"
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
+          notify_config=$(bash scripts/workers/notify-config.sh staging "${WRANGLER_VERSION}")  # SALAH-QUEUE: the queue, or the config without it
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config "$notify_config" --env staging \
             --var "DRILL_SINK_ORIGIN:https://wmt-push-sink-staging.${sub}.workers.dev" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
