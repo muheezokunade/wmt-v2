@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useContext, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SpaceContext } from '../app/space';
@@ -91,8 +92,7 @@ export async function markRead(ids?: string[]): Promise<void> {
 export type InboxRow = { key: string; ids: string[]; title: string; body: string; url: string; at: string; unread: boolean; count: number; kind: InboxItem['kind']; topic?: string | null };
 export type InboxGroups = { today: InboxRow[]; yesterday: InboxRow[]; earlier: InboxRow[] };
 
-const localDay = (iso: string, timeZone?: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+const localDay = (iso: string, timeZone?: string) => dayKey(new Date(iso), timeZone);
 
 /** Today, Yesterday (shown as one digest row) and Earlier; the same reminder on the same day collapses into one row. */
 export function groupInbox(items: InboxItem[], now = Date.now(), timeZone?: string): InboxGroups {
