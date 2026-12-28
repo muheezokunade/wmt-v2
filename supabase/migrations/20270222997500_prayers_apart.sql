@@ -617,7 +617,12 @@ $n$      -- PRAYERS-APART (Reviewer, c702): 'start' on the start date, 'back' on
                                            when 'after_maghrib' then time '18:45' when 'after_isha' then time '20:15'
                                            when 'evening' then time '21:00' else time '14:00' end), t.title
            limit 1;
-          v_plan := format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first);
+          -- Reviewer, c707: a notice holds 200 characters and a title 120, so the title is shortened with "…" to leave room
+          -- for the longest opening ("Tick all five. Your 80% is your own actions only. ", 51), and the sentence still ends.
+          v_plan := format('%s today. First up: ', private.morning_count_words(m.space_id, m.user_id, v_day, v_total));
+          v_first := case when length(v_first) > 200 - 51 - length(v_plan) - 1
+                          then left(v_first, 200 - 51 - length(v_plan) - 2) || '…' else v_first end;
+          v_plan := v_plan || v_first || '.';
           select count(*) filter (where t.builtin is null or t.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')) into v_own
             from private.tasks_on(m.space_id, m.user_id, v_day) t;
         end if;
