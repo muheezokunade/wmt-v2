@@ -5,6 +5,7 @@ import { useSpace } from '../../app/space';
 import { Button, LoadError, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { notLoaded } from '../../lib/loaded';
+import { useSpaceRules } from '../../lib/onboarding';
 import { myProgressEnabled } from '../../lib/myProgress/switch';
 import type { MyProgressRows } from '../../lib/myProgress/types';
 import { monthWords } from '../../lib/myProgress/findings';
@@ -52,13 +53,13 @@ function SaveShare({ rows, pages }: { rows: MyProgressRows; pages: React.RefObje
   </div>;
 }
 
-export function MyProgress({ rows, state }: { rows: MyProgressRows | null; state: 'loading' | 'none' | 'ready' }) {
+export function MyProgress({ rows, state, standard = null }: { rows: MyProgressRows | null; state: 'loading' | 'none' | 'ready'; standard?: number | null }) {
   const pages = useRef<HTMLDivElement>(null);
   return <main className={s.wrap}>
     {state === 'loading' && <p className={s.status} role="status">Getting your month…</p>}
     {state === 'none' && <p className={s.status}>Your report shows here once a day of this month has closed.</p>}
     {rows && <>
-      <div ref={pages}><ReportPages rows={rows} /></div>
+      <div ref={pages}><ReportPages rows={rows} standard={standard} /></div>
       <SaveShare rows={rows} pages={pages} />
     </>}
   </main>;
@@ -76,10 +77,12 @@ export function Component() {
     queryKey: ['my-progress', space, user, p_month], enabled: myProgressEnabled && Boolean(user), retry: false,
     queryFn: async (): Promise<MyProgressRows | null> => null,
   });
+  // The group's own standard, for the line under the history across the prayers' start date (Reviewer, #830 28 Dec 02:18).
+  const rules = useSpaceRules(space);
   if (!myProgressEnabled) return <Navigate to="/you" replace />;
   return <>
     <SubHeader title="My progress" backTo="/you" />
     {notLoaded(report) ? <main className={s.wrap}><LoadError what="your report" reads={[report]} /></main>
-      : <MyProgress rows={report.data ?? null} state={report.isPending ? 'loading' : report.data ? 'ready' : 'none'} />}
+      : <MyProgress rows={report.data ?? null} standard={rules.data?.standard ?? null} state={report.isPending ? 'loading' : report.data ? 'ready' : 'none'} />}
   </>;
 }

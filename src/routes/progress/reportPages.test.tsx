@@ -55,25 +55,46 @@ it('MY-PROGRESS: the two streak labels (Reviewer, #830 13:29)', () => {
   expect(screen.getByText('Your longest streak')).toBeTruthy();
 });
 
-// PRAYERS-APART (Reviewer, #830 28 Dec 00:59): January's report for someone here since before the start date.
-it('MY-PROGRESS: across the start date, one line under the history and nothing set against an earlier month', () => {
-  render(<ReportPages rows={sampleProgress('month', true)} />);
+// PRAYERS-APART (Reviewer, #830 28 Dec 00:59 and 02:18): January's report for someone here since before the start date.
+const lines = () => [...document.querySelectorAll('section[aria-labelledby="mp-5"] svg[role=img] path')].map((e) => e.getAttribute('d')!).filter((d) => !d.includes('H') && !d.includes('Z'));
+
+it('MY-PROGRESS: across the start date, goals still compared, the history not, and the line says what a day needs', () => {
+  render(<ReportPages rows={sampleProgress('month', true)} standard={75} />);
   expect(pages()).toHaveLength(6);
-  expect(screen.getByText('Since January, your % is your own actions. Your five prayers stand on their own.')).toBeTruthy();
-  expect(document.body.textContent).not.toMatch(/more than December|compared with|Up from|Down from|A long way|In your first month|held or grew|gone down two months/);
+  // Page 4: an action against itself is as true across the date.
+  expect(screen.getByText('Your goals, compared with December')).toBeTruthy();
+  expect(document.body.textContent).toMatch(/(Up|Down) from \d+%/);
+  // Page 5: days that counted are not set against an earlier month.
+  expect(screen.getByText('Since January, a day counts with all five prayers and 75% of your own actions.')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/A long way|In your first month|your % is/);
   expect(screen.getByText(/^This month, \d+% of your days counted\.$/)).toBeTruthy();
-  expect(screen.getByText('Your goals')).toBeTruthy();
   for (const p of document.querySelectorAll('p')) expect(p.textContent!.trim()).not.toBe('');
 });
 
+it('MY-PROGRESS: across the start date the history line stops at December, and January stands as its own dot', () => {
+  const first = render(<ReportPages rows={sampleProgress('month', true)} standard={80} />);
+  const drawn = lines();
+  expect(drawn).toHaveLength(1);
+  expect(drawn[0]).not.toMatch(/(^|L)336 /); // January sits at x 336, the last of six months
+  expect(document.querySelectorAll('section[aria-labelledby="mp-5"] svg[role=img] circle')).toHaveLength(6);
+  first.unmount();
+  render(<ReportPages rows={sampleProgress()} standard={80} />);
+  expect(lines().some((d) => /L336 /.test(d))).toBe(true);
+});
+
+it('MY-PROGRESS: the line waits for the group’s standard rather than guess it', () => {
+  render(<ReportPages rows={sampleProgress('month', true)} />);
+  expect(screen.queryByText(/a day counts with all five prayers/)).toBeNull();
+});
+
 it('MY-PROGRESS: someone new on 1 January sees the same report as any first month, with no line about the change', () => {
-  render(<ReportPages rows={{ ...sampleProgress('first', true) }} />);
+  render(<ReportPages rows={{ ...sampleProgress('first', true) }} standard={80} />);
   expect(pages()).toHaveLength(5);
-  expect(screen.queryByText(/your % is your own actions/)).toBeNull();
+  expect(screen.queryByText(/a day counts with all five prayers/)).toBeNull();
 });
 
 it('MY-PROGRESS: without a start date, the history page is as before', () => {
-  render(<ReportPages rows={sampleProgress()} />);
-  expect(screen.queryByText(/your % is your own actions/)).toBeNull();
+  render(<ReportPages rows={sampleProgress()} standard={80} />);
+  expect(screen.queryByText(/a day counts with all five prayers/)).toBeNull();
   expect(screen.getByText(/^In your first month, \d+% of your days counted\. This month it was \d+%\.$/)).toBeTruthy();
 });

@@ -2,12 +2,12 @@
 // member's own rows; a line with too little behind it is left out (rule 3), page 5 waits for a second month (rule 10), a hard
 // month leads with the days that counted (rule 4), and nothing anywhere says anything about excused days (rule 2).
 import logo from '../../assets/brand/wmt-mark-coloured.svg';
-import { cap, clock, findings, monthWords, plural, spansApart, words, type Findings, type GoalFinding } from '../../lib/myProgress/findings';
+import { cap, clock, findings, monthWords, plural, spansApart, apartIndex, words, type Findings, type GoalFinding } from '../../lib/myProgress/findings';
 import type { MyProgressRows } from '../../lib/myProgress/types';
 import s from './MyProgress.module.css';
 
 type Words = ReturnType<typeof monthWords>;
-type Ctx = { r: MyProgressRows; f: Findings; m: Words; total: number };
+type Ctx = { r: MyProgressRows; f: Findings; m: Words; total: number; standard?: number | null };
 
 function Foot({ m, n, total }: { m: Words; n: number; total: number }) {
   return <footer className={s.foot}>
@@ -130,14 +130,13 @@ function GoalRow({ g, slip, compare }: { g: GoalFinding; slip: boolean; compare:
 }
 
 function Goals({ r, f, m, total }: Ctx) {
-  // PRAYERS-APART (Reviewer, #830 28 Dec 00:59): when last month isn't comparable with this one (prev_counted empty across the
-  // start date), nothing says up, down, held or grew; those sentences are left out, never left empty.
-  const across = !r.first_month && r.prev_counted == null && Boolean(r.apart_from);
-  const best = f.goals[0], slip = f.slip, compare = !r.first_month && !across;
-  const twoDown = !across && slip && slip.before[0] != null && slip.before[1] != null && slip.v < slip.before[1] && slip.before[1] < slip.before[0];
+  // PRAYERS-APART (Reviewer, #830 28 Dec 02:18): a goal is compared with itself across the start date too; the date changes
+  // what makes a day count, not what an action is. goals.before stays filled (#977).
+  const best = f.goals[0], slip = f.slip, compare = !r.first_month;
+  const twoDown = slip && slip.before[0] != null && slip.before[1] != null && slip.v < slip.before[1] && slip.before[1] < slip.before[0];
   return <section className={s.page} aria-labelledby="mp-4">
     <h2 id="mp-4" className={s.heading}>{best ? `Your strongest goal: ${best.title.charAt(0).toLowerCase() + best.title.slice(1)}` : 'Your actions this month'}</h2>
-    {best && (slip || !across) && <p className={s.lead}>{slip ? (twoDown ? `${slip.title} has gone down two months in a row, so it needs a smaller step or a better day.`
+    {best && <p className={s.lead}>{slip ? (twoDown ? `${slip.title} has gone down two months in a row, so it needs a smaller step or a better day.`
       : `${slip.title} was done ${slip.n} of ${slip.of} times, so it needs a smaller step or a better day.`) : 'Every goal held or grew this month.'}</p>}
     {f.sal.length > 0 && <div className={`${s.card} ${s.sal}`}>
       <h3 className={s.cardTitle}>Salah</h3>
@@ -154,14 +153,17 @@ function Goals({ r, f, m, total }: Ctx) {
 
 const BELT: Record<string, string> = { White: '#ffffff', Yellow: '#e3b929', Green: '#3e7d3a', Blue: '#2c64a0', Brown: '#7a4a2b', Black: '#171a20' };
 
-function Since({ r, f, m, total }: Ctx) {
+function Since({ r, f, m, total, standard }: Ctx) {
   const months: Array<[string, number]> = [...r.months.map(([iso, v]): [string, number] => [m.short(iso), v]), [m.short(r.month), f.share]];
   const n = months.length, lx = (i: number) => 26 + i * (310 / Math.max(1, n - 1)), ly = (v: number) => 150 - (Math.max(40, v) - 40) / 60 * 130;
-  const path = months.map(([, v], i) => `${lx(i)} ${ly(v)}`).join('L');
   const first = months[0]![1];
-  // PRAYERS-APART (Reviewer, #830 28 Dec 00:59): with months from both sides of the start date, no month is set against
-  // another (no "a long way", no first-against-now), and one line under the chart says what changed.
+  // PRAYERS-APART (Reviewer, #830 28 Dec 00:59 and 02:18): with months from both sides of the start date, no month is set
+  // against another (no "a long way", no first-against-now), the line breaks between them, and one line under the chart
+  // says what a day needs now, with the group's own standard.
   const spans = spansApart(r), grew = !spans && f.share > first;
+  const cut = spans ? apartIndex(r) : 0;
+  const parts = (cut > 0 ? [[0, cut], [cut, n]] as const : [[0, n]] as const).filter(([a, b]) => b - a > 1);
+  const line = (a: number, b: number) => months.slice(a, b).map(([, v], i) => `${lx(a + i)} ${ly(v)}`).join('L');
   const since = r.apart_from ? new Date(r.apart_from + 'T00:00:00Z').toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }) : '';
   return <section className={s.page} aria-labelledby="mp-5">
     <h2 id="mp-5" className={s.heading}>{grew ? `A long way since ${m.joined}` : `Every month since ${m.joined}`}</h2>
@@ -170,8 +172,10 @@ function Since({ r, f, m, total }: Ctx) {
       <h3 className={s.cardTitle}>Days that counted, month by month</h3>
       <svg viewBox="0 0 400 186" className={s.chart} role="img" aria-label={months.map(([l, v]) => `${l} ${v}%`).join(', ')}>
         {[40, 60, 80, 100].map((v) => <g key={v}><path d={`M20 ${ly(v)}H350`} className={s.grid} /><text x={396} y={ly(v) + 4} className={s.axisEnd}>{v}%</text></g>)}
-        <path d={`M${path}L${lx(n - 1)} 150L${lx(0)} 150Z`} className={s.area} />
-        <path d={`M${path}`} className={s.line} />
+        {parts.map(([a, b]) => <g key={a}>
+          <path d={`M${line(a, b)}L${lx(b - 1)} 150L${lx(a)} 150Z`} className={s.area} />
+          <path d={`M${line(a, b)}`} className={s.line} />
+        </g>)}
         {months.map(([l, v], i) => <g key={i}>
           <circle cx={lx(i)} cy={ly(v)} r={i === n - 1 ? 6.5 : 4.5} className={i === n - 1 ? s.pointNow : s.point} />
           <text x={lx(i)} y={176} className={i === n - 1 ? s.axisOn : s.axis}>{l}</text>
@@ -179,7 +183,7 @@ function Since({ r, f, m, total }: Ctx) {
         <text x={lx(0)} y={ly(first) - 12} className={s.value}>{first}%</text>
         <text x={lx(n - 1)} y={ly(f.share) - 13} className={s.value}>{f.share}%</text>
       </svg>
-      {spans && <p className={s.note}>Since {since}, your % is your own actions. Your five prayers stand on their own.</p>}
+      {spans && standard != null && <p className={s.note}>Since {since}, a day counts with all five prayers and {standard}% of your own actions.</p>}
     </div>
     <div className={`${s.tiles} ${r.since.pages ? s.three : ''}`}>
       <div><strong>{r.since.counted}</strong><span>{r.since.counted === 1 ? 'day' : 'days'} counted since {m.joined}</span></div>
@@ -224,11 +228,12 @@ function Carry({ r, f, m, total }: Ctx) {
   </section>;
 }
 
-export function ReportPages({ rows }: { rows: MyProgressRows }) {
+/** standard: the group's daily standard (space_settings), for the line under the history; left out until it's known. */
+export function ReportPages({ rows, standard = null }: { rows: MyProgressRows; standard?: number | null }) {
   const f = findings(rows), m = monthWords(rows);
   const since = !rows.first_month && rows.months.length > 0;
   const total = since ? 6 : 5;
-  const ctx = { r: rows, f, m, total };
+  const ctx = { r: rows, f, m, total, standard };
   return <div className={s.pages}>
     <Cover {...ctx} />
     <Calendar {...ctx} />

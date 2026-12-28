@@ -38,6 +38,16 @@ export function spansApart(r: MyProgressRows): boolean {
   return all.some((m) => lastDay(m) < from) && all.some((m) => lastDay(m) >= from);
 }
 
+/** PRAYERS-APART: in the history (r.months, then r.month), the index of the first month with days from the start date on. */
+export function apartIndex(r: MyProgressRows): number {
+  const from = r.apart_from;
+  const all = [...r.months.map(([iso]) => iso), r.month];
+  if (!from) return 0;
+  const lastDay = (iso: string) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
+  const i = all.findIndex((m) => lastDay(m) >= from);
+  return i < 0 ? all.length : i;
+}
+
 export function findings(r: MyProgressRows) {
   const c = r.days.filter(counts), on = c.filter((d) => d.status !== 'missed'), miss = c.filter((d) => d.status === 'missed');
   // The weekday average and the mean of a day's %: from the start date on, when it falls inside this month.
