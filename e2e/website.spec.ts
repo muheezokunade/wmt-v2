@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('public website pages and season sign-up fit without console errors', async ({
   page,

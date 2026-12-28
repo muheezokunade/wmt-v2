@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // Reviewer on #27 (20 Dec, a11y-compose-goal): the photo button's focus ring and the chosen pillar in high contrast.
 test('A11Y-COMPOSE-3: "Add a photo" shows the focus ring all the way round its button', async ({ page }) => {
