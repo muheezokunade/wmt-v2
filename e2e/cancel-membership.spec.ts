@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // M-51: Cancel membership, as on the board Muheez approved but without the charge he took away (22 Dec). Sample data.

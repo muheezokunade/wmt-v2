@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // B-17 route D: Google's own sign-in button. The first test runs in the normal build (switch off, as every PR
 // preview and production until Muheez turns it on). The other two need a build with the switch on and a made-up

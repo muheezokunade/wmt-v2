@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './helpers/test';
 
 /**
  * lib/secondTap.ts covers the whole app, so the Reviewer (#830, 24 Dec) asked for the iPhone's own engine: a double tap does

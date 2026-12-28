@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // #830 (24 Dec): the sheet that asks "Use 100 coins instead?" came up with its own "Use 100 coins" under the finger, so a
 // double tap spent them, and nothing gives them back.

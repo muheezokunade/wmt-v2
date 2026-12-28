@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { answerSheet, canTick, checkScreen, hasMember, showDone, signIn, watch } from './support';
 
 // The app's main screens, signed in as the staging test member (e2e/setup-member.mjs).

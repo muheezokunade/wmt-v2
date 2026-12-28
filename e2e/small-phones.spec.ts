@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 /** #830, 24 Dec: the walk at 360 wide. */
 test('Membership: the price stays on one line on small phones', async ({ page }, testInfo) => {
