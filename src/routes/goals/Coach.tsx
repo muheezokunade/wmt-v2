@@ -188,10 +188,17 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const count = turns.length;
-  // The box grows with what they type (or with its own question, in large text), up to a third of the screen.
+  const composer = useRef<HTMLDivElement>(null);
+  /** The height of what's round the box while a message fits. */
+  const around = useRef(0);
+  // The box grows with what they type (or with its own question, in large text), up to a third of the screen. When a message is
+  // too long, the words under the box take their room from inside it, so its top and the chat above it stay where they are.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    const now = (composer.current?.offsetHeight ?? 0) - el.offsetHeight;
+    if (!tooLong) around.current = now;
+    el.style.maxHeight = tooLong && now > around.current ? `max(5.5rem, calc(33vh - ${now - around.current}px))` : '';
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   });
@@ -320,7 +327,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
         <div ref={end} className={s.end} />
       </div>
       <p className={s.hidden} role="status">{tooLong > 0 ? 'Your message is too long to send.' : sending ? 'The coach is thinking.' : aside ? `Coach: ${aside}` : last ? `Coach: ${replyWords(last)}` : ''}</p>
-      <div className={`${g.saveBar} ${s.composer}`} data-save-bar="">
+      <div ref={composer} className={`${g.saveBar} ${s.composer}`} data-save-bar="">
         {over ? (
           <>
             <p className={s.note}>{plan ? 'That’s the end of this chat. Your plan is still here.' : 'That’s the end of this chat. Start again and your first message is kept, or write the goal yourself.'}</p>
@@ -347,7 +354,8 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
               : session && <p className={s.left}>{session.turns_left === 1 ? '1 more answer in this chat' : `Up to ${session.turns_left} more answers in this chat`}</p>}
           </form>
         )}
-        {unanswered && <Quiet />}
+        {/* Too long to send: nobody has heard it, so the contact is there without a tap. */}
+        {(unanswered || (tooLong > 0 && !over)) && <Quiet />}
       </div>
       {sheet}
     </div>

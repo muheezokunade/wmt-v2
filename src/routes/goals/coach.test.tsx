@@ -486,3 +486,21 @@ it('an ordinary chat doesn’t have it', () => {
   show(talking(ASK));
   expect(screen.queryByText(QUIET[0])).toBeNull();
 });
+
+it('a message that is too long has the contact under it, once, until it fits', async () => {
+  show(talking(ASK));
+  write(BUS.repeat(20));
+  quiet();
+  api.ask.mockRejectedValueOnce(new CoachError('server'));
+  write('I want to read');
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByText(QUIET[0]);
+  write(BUS.repeat(20));
+  quiet();
+});
+it('a chat that has ended doesn’t show it because of words they left', () => {
+  keepWords(USER.id, BUS.repeat(20));
+  show(talking(ASK, 0));
+  expect(screen.queryByText(QUIET[0])).toBeNull();
+});
