@@ -202,6 +202,22 @@ export function TodayPreview() {
     const firstToday = new URLSearchParams(window.location.search).has('firstday');
     const day = practise ? { ...plain, first_day: plain.day < '2026-12-31' ? '2027-01-01' : fourOn.toISOString().slice(0, 10), family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } }
       : firstToday ? { ...plain, first_day: plain.day, family: null, yesterday: { status: 'no_tasks' as const, pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : plain;
+    // COME-BACK: ?comeback=1, 2, 3 (the day of the three), back, ended or missed (no offer); with ?ticked, a tick was in
+    // when Today opened, so it's the small card. The sample's own day was missed yesterday, with its notes due.
+    const cb = new URLSearchParams(window.location.search).get('comeback');
+    if (cb) {
+      const yesterday = addDays(day.day, -1);
+      const start = { id: 'n1', title: "Read 2 pages of Qur'an", why: 'I want my children to grow up seeing me read.' };
+      const kept = cb === '2' ? 1 : cb === '3' ? 2 : 0;
+      Object.assign(day, {
+        come_back: cb === 'back' ? { state: 'back', missed: addDays(day.day, -4), streak: 15 }
+          : cb === 'ended' ? { state: 'ended', missed: yesterday, ended: 12, best: 20 }
+          : cb === 'missed' ? { state: 'missed', missed: yesterday, start }
+          : { state: 'waiting', missed: addDays(day.day, -1 - kept), waiting: 12, kept, kept_days: Array.from({ length: kept }, (_, i) => addDays(day.day, i - kept)), yesterday: kept === 0, start },
+        stats: { ...day.stats, streak: cb === 'back' ? 15 : kept, best_streak: 20 },
+        tasks: day.tasks.map((t, i) => ({ ...t, done: new URLSearchParams(window.location.search).has('ticked') && i === 0 })),
+      });
+    }
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
     const two = new URLSearchParams(window.location.search).has('groups');

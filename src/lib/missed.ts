@@ -173,12 +173,17 @@ const pronoun = (g: Gender) => pronouns(g).object;
  * item due). Overdue items come first because they stop ticking, unless a pardon is being decided.
  * `see` is my own missed day, for the page that shows all of it (MISSED-DAY-PAGE); a note to my buddy has none.
  */
-export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean; see?: string | undefined } | null {
+export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean; see?: string | undefined; dueLine?: string } | null {
   const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
   const item = open.find((i) => Date.parse(i.due_at) <= now && !i.held) ?? open.find((i) => !i.held) ?? open[0];
   if (!item) return null;
   const card = missWords(item, timeZone, now);
-  return item.member_id === item.owner_id ? { ...card, see: item.day } : card;
+  // COME-BACK: the deadline by itself, for the line under the card's buttons (only while it isn't overdue or held).
+  const overdue = Date.parse(item.due_at) <= now && !item.held;
+  const what = item.kind === 'donation' ? 'Your donation proof is' : item.kind === 'buddy_note' ? `Your voice note to ${item.member?.first_name ?? 'your buddy'} is` : 'Your voice note is';
+  const dueLine = !overdue && !item.held && !item.note ? `${what} due by ${dueText(item.due_at, timeZone, now)}.` : undefined;
+  const withDue = dueLine ? { ...card, dueLine } : card;
+  return item.member_id === item.owner_id ? { ...withDue, see: item.day } : withDue;
 }
 
 function missWords(item: MissItem, timeZone: string, now: number): { text: string; label: string; to: string; blocked: boolean } {

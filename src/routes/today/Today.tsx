@@ -19,6 +19,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
+import { ComeBack } from './ComeBack';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
@@ -137,7 +138,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
 /** NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec): the missed-day film shows a note recorded in the app, so it's hidden while notes go on WhatsApp. */
 const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '04-missed-a-day' : undefined);
-type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
+type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId; dueLine?: string | undefined };
 
 export function Component() {
   const unread = useUnreadCount();
@@ -229,6 +230,9 @@ export function Component() {
 
   /** The unsent ticks on the screen now: action, and the day it's for. */
   const shownPending = useRef(new Map<string, string>());
+  // COME-BACK: whether a tick was already in when Today opened on that day. Kept for the visit, so the card never shrinks
+  // under a finger (TICK-STILL): after a first tick it's the small card from the next time Today opens.
+  const comeBackSmallFor = useRef(new Map<string, boolean>());
   const refresh = useCallback(() => {
     if (!userId) return;
     void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
@@ -513,7 +517,7 @@ export function Component() {
   if (owedCard) {
     cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : missedFilm() });
   }
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: missedFilm() });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: missedFilm(), dueLine: miss.dueLine });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
@@ -643,6 +647,21 @@ export function Component() {
   // B-02 (UX audit; Reviewer, #830 26 Dec 09:30): a missed day's deadline goes where the overdue card goes, above Today's
   // actions, with the same words and buttons. Once only: it's no longer at the bottom.
   const missUp = Boolean(isMiss && !urgent);
+  // COME-BACK (Reviewer, #830 28 Dec 23:38): the day after a miss, the way back to a streak, in place of "You missed
+  // yesterday", with its deadline and buttons. Something overdue that blocks ticking wins, as before.
+  if (!comeBackSmallFor.current.has(data.day)) comeBackSmallFor.current.set(data.day, done > 0);
+  const comeBack = data.come_back && !urgent ? (
+    <ComeBack
+      info={data.come_back}
+      today={data.day}
+      standard={data.standard_pct}
+      small={comeBackSmallFor.current.get(data.day) ?? false}
+      note={isMiss && card?.action?.to ? { text: card.dueLine ?? card.text, label: card.action.label, to: card.action.to } : null}
+      see={isMiss ? card?.see ?? null : null}
+      sleptOff={sleptOffDay && isMiss && userId ? <Suspense fallback={null}><SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} /></Suspense> : null}
+      buddy={buddy && buddy.firstName !== 'Your buddy' ? buddy.firstName : null}
+    />
+  ) : null;
   const nextStep = card && !urgent && (
     <section className={missUp ? `${s.card} ${s.cardUp}` : s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
@@ -898,7 +917,7 @@ export function Component() {
           </section>
         )}
 
-        {missUp && nextStep}
+        {comeBack ?? (missUp && nextStep)}
 
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
         {closedAs && total > 0 && (

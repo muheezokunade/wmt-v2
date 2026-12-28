@@ -20,6 +20,14 @@ export type DayTask = {
   bonus?: boolean;
 };
 export type BuiltIn = PrayerKey | 'taraweeh';
+/** COME-BACK: "Start with one": one of their own open actions today, never a prayer or one set aside, with its goal's reason. */
+export type ComeBackStart = { id: string; title: string; why: string | null };
+/** COME-BACK: as private.come_back gives it. */
+export type ComeBackInfo =
+  | { state: 'waiting'; missed: string; waiting: number; kept: number; kept_days: string[]; yesterday: boolean; start: ComeBackStart | null }
+  | { state: 'back'; missed: string; streak: number }
+  | { state: 'ended'; missed: string; ended: number; best: number | null }
+  | { state: 'missed'; missed: string; start: ComeBackStart | null };
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
 export type MissedReason = 'overdue' | 'must' | 'under';
@@ -49,6 +57,9 @@ export type MyDay = {
   result: { status: DayStatus; pct: number; reason?: MissedReason | null } | null;
   yesterday: { status: DayStatus; pct: number } | null;
   stats: { coins: number; xp: number; streak: number; best_streak: number };
+  /** COME-BACK (20270223016000): the member's own way back after a miss, for Today's card. Absent on a database
+   * without it; null when there's nothing to show. Only the member reads it. */
+  come_back?: ComeBackInfo | null;
   week: { on_track: number; closed: number };
   family: { id: string; name: string; members: FamilyMember[] } | null;
   /** SOLO: an admin set her as solo (a buddy, no family). Undefined before 920000. */
