@@ -138,7 +138,7 @@ async function state(name, pathname, steps, who, width) {
       if (got.shown !== (look.startsWith('plain') ? 'plain' : look)) problems.push('showed ' + got.shown);
       if (look.startsWith('plain')) {
         const changed = await diff(main.image, got.image);
-        if (changedOnPurpose('admin', `${width} ${name}`)) {
+        if (changedOnPurpose('admin', name, undefined, undefined, width)) {
           if (!plainOk(changed.changed, true)) problems.push('listed as changed on purpose, but identical to main');
           before = got.texts;
           problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts));

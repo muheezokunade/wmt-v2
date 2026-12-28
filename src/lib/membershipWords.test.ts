@@ -7,49 +7,63 @@ const MONTHLY = { months: 1, amount_kobo: 500000 };
 const none: Membership = { subscription: null, plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] };
 const has = (over: Partial<Subscription>): Membership => ({ ...none, subscription: { id: 's', status: 'active', trial_ends_at: null, current_period_end: null, next_charge_at: null, ...over } });
 const said = (m: Membership, price: { months: number; amount_kobo: number } = MONTHLY) => { const { word, line } = membershipStatus(m, price, NOW); return `${word} | ${line}`; };
+const big = (m: Membership) => { const b = membershipStatus(m, MONTHLY, NOW).big; return b ? `${b.value}${b.unit}` : null; };
 
 describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   it('before the trial starts, after a membership has ended, and with no trial', () => {
-    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month.');
-    expect(said({ ...none, ended: true })).toBe('NOT ACTIVE | Pay to start your membership again.');
+    expect(said(none)).toBe('NOT STARTED YET | Your first 10 days are to see if the WMT community is where you want to be. They start at your first check-in. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
+    // FEE-WORDS: before the 10 days, the big words are the days, not the money.
+    expect(big(none)).toBe('10 days');
+    expect(said({ ...none, ended: true })).toBe('NOT ACTIVE | To come back, pay the ₦5,000 administrative fee. It starts a new month from today.');
+    expect(big({ ...none, ended: true })).toBeNull();
     expect(said({ ...none, plan: { ...none.plan!, trial_days: 0 } })).toBe('NOT STARTED YET | Your membership starts the day you pay.');
   });
   it('in the trial: the days left, the date the first payment is due, and what follows', () => {
     expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
-      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
+      .toBe('YOUR 10 DAYS | Your 10 days end on 1 January 2027. If WMT is working for you, stay with us: the administrative fee is ₦5,000 a month, from that day.');
+    expect(big(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' }))).toBe('10 days left');
+    expect(big(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }))).toBe('Last day');
+    // FIRST-DAY: joined before the first day, the 10 days haven't started: the day they start, never "13 days left".
+    const later = has({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' });
+    expect(said(later)).toBe('NOT STARTED YET | Your 10 days start on Friday 1 January. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
+    expect(big(later)).toBe('10 days');
+    // From the day a payment is due, the big ₦5,000 stays.
+    expect(big(has({ status: 'past_due', trial_ends_at: '2026-12-20T22:00:00Z', grace_ends_at: '2026-12-25T22:00:00Z' }))).toBeNull();
     expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
-      .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
+      .toContain('YOUR 10 DAYS | Your 10 days end on 22 December 2026. If WMT is working for you, stay with us: the administrative fee is ₦13,500 every 3 months, from that day.');
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
       .toBe('FREE FOR NOW | Free for you until 15 January 2027. After that it is ₦3,000 a month to stay. You are never charged unless you choose to pay.');
   });
   it('NEWCOMERS: a practice tick before 1 January: when the 10 days start, not "19 days left"; from that day, as before', () => {
     const waits = has({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' });
     expect(said(waits)).toBe('NOT STARTED YET | Your 10 days start on Friday 1 January. After that, there’s an administrative fee of ₦5,000 a month to keep the platform and community running.');
-    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).word).toBe('FREE TRIAL · 9 DAYS LEFT');
+    // FEE-WORDS on top: from that day, "Your 10 days" with the days left as the big words.
+    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).word).toBe('YOUR 10 DAYS');
+    expect(membershipStatus(waits, MONTHLY, Date.parse('2027-01-02T10:00:00Z')).big).toEqual({ value: '9', unit: ' days left' });
   });
   it('REFUND-TOLD: when it was refunded in full, says so rather than that it is due', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-22T10:00:00Z', grace_ends_at: '2026-12-27T10:00:00Z', refunded_kobo: 5000000 })))
-      .toBe('PAYMENT DUE | Your ₦50,000 was refunded. To keep ticking, pay by 27 December 2026.');
+      .toBe('PAYMENT DUE | Your ₦50,000 was refunded. To keep ticking, pay by 11am on Sunday 27 December.');
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z', refunded_kobo: 500000 })))
-      .toBe('OVERDUE | Your ₦5,000 was refunded. You can’t tick until you pay. Your history stays safe either way.');
+      .toBe('OVERDUE | Your ₦5,000 was refunded. Ticking is paused until the ₦5,000 fee is paid. Your history and your family stay as they are.');
   });
   it('when a payment is late: what was due, by when, and what stops', () => {
     expect(said(has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z' })))
-      .toBe('PAYMENT DUE | Your ₦5,000 was due on 21 December 2026. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | Your next month of WMT started on 21 December 2026. Pay ₦5,000 by 11am on Saturday 26 December to keep ticking. Your history stays safe either way.');
     expect(said(has({ status: 'past_due', trial_ends_at: '2026-12-20T10:00:00Z', grace_ends_at: '2026-12-25T10:00:00Z' })))
-      .toContain('Your free trial ended on 20 December 2026, and your first ₦5,000 is due. Pay by 25 December 2026');
+      .toContain('Your 10 days ended on 20 December 2026. If WMT is working for you, stay with us. Pay the ₦5,000 administrative fee by 11am on Friday 25 December');
     expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z' })))
-      .toBe('OVERDUE | Your ₦5,000 was due on 10 December 2026. You can’t tick until you pay. Your history stays safe either way.');
+      .toBe('OVERDUE | Your next month of WMT started on 10 December 2026. Ticking is paused until the ₦5,000 fee is paid. Your history and your family stay as they are.');
   });
   it('PAY-WRONG: a refused card is named, with whether it has expired or when it is tried again', () => {
     const card = { card_brand: 'visa', last4: '4081', channel: 'card', exp_month: 11, exp_year: 2026 };
     const late = has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z', next_charge_at: '2026-12-24T10:00:00Z' });
     expect(said({ ...late, card, refused: true }))
-      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081, which has expired. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | Your Visa ending 4081 has expired, so this month’s ₦5,000 didn’t go through. Pay by 11am on Saturday 26 December to keep ticking. Your history stays safe either way.');
     expect(said({ ...late, card: { ...card, exp_month: 12 }, refused: true }))
-      .toBe('PAYMENT DUE | We couldn’t take your ₦5,000 from your Visa ending 4081. Pay by 26 December 2026 to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
+      .toBe('PAYMENT DUE | This month’s ₦5,000 didn’t go through on your Visa ending 4081. Pay by 11am on Saturday 26 December to keep ticking. We’ll try the card again on 24 December 2026. Your history stays safe either way.');
     // A new card since: it wasn't the one refused.
-    expect(said({ ...late, card, refused: false })).toContain('Your ₦5,000 was due on 21 December 2026.');
+    expect(said({ ...late, card, refused: false })).toContain('Your next month of WMT started on 21 December 2026.');
     expect([cardExpiry(card, NOW), cardExpiry(card, Date.parse('2026-11-30T20:00:00Z')), cardExpiry({ ...card, exp_month: null }, NOW)]).toEqual(['November 2026', null, null]);
   });
   it('paid up: the last paid day, the day before the next payment; more time says until when', () => {
@@ -71,7 +85,7 @@ describe('M-52: the terms of a first payment', () => {
   it('says the amount, the dates it covers and that it isn’t refunded; and in the trial, that there’s no rush', () => {
     const trial = has({ status: 'trialing', trial_ends_at: '2026-12-25T10:00:00Z' }).subscription;
     expect(firstPaymentTerms({ months: 3, amount_kobo: 1350000 }, trial, new Date(NOW))).toEqual([
-      'You don’t have to pay yet: it’s free until 25 December 2026. If you pay now, you keep those free days.',
+      'You don’t have to pay yet: your free days run to 25 December 2026. If you pay now, you keep them, and your month starts when they end.',
       'Pay ₦13,500 today and your 3 months start on 25 December 2026 and run to 24 March 2027. This payment can’t be refunded if you leave early.',
     ]);
     // Before the first check-in (Claude 6, 23 Dec).

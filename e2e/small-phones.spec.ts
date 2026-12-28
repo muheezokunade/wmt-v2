@@ -5,7 +5,8 @@ test('Membership: the price stays on one line on small phones', async ({ page },
   test.skip(testInfo.project.name !== '390', 'its own widths, once');
   for (const width of [320, 351, 360, 374, 390]) {
     await page.setViewportSize({ width, height: 740 });
-    await page.goto('/dev/you/membership');
+    // FEE-WORDS: before paying, the big words are the days; the price as the big words is a paid member's (?paid).
+    await page.goto('/dev/you/membership?paid');
     const unit = page.getByText('a month', { exact: true }).first();
     await expect(unit).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

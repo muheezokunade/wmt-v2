@@ -30,3 +30,16 @@ wrong, nothing goes out.
   buddies' checks fail; with "still paused" on the first day, `fee_due` fails. Solo with no buddy passes on main too: it
   checks that SOLO leaves a missed day asking for their own two only.
 - **Safe:** one transaction, rolled back. Made-up ids only.
+
+## The pretend New Year (CHANGEOVER, Reviewer #830 27 Dec 20:26)
+`PRETEND_FILE=changeover scripts/pretend-day/run.sh` (or "run: changeover" on the workflow) runs 30 December to 2 January
+under both rules, in one transaction, on a throwaway database where the "wmt" group has no members:
+- **The night itself:** PRAYERS-APART asleep; the date is set at 18:30 Lagos with `prayers-apart-date.sql`, cleared with its
+  way back, and set again; the evening notice goes at 19:00 with `prayers-apart-eve.sql`.
+- **Members in Lagos, London, Toronto and Auckland:** each 31st closes by the old rule and each 1st by the new one, by the
+  member's own date. Auckland's 31st closes before the date is set.
+- **The awkward days:** ticks for the 31st arriving after midnight and after the 1st has closed, I slept off on the 1st,
+  yesterday's app ticking on the 1st, a new joiner whose first day is the 1st, a pause ending on the 31st, excused days
+  across both, and a day blocked by a voice note owed from the 30th.
+- **The answers:** each day's answer is worked out in the script by its own arithmetic from the plan (`pg_temp.should`),
+  never by the functions it checks, and printed beside what the database says.

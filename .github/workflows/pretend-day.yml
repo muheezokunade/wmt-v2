@@ -8,6 +8,19 @@ on:
         description: Check every kind, even one whose feature isn't in this release (to prove it finds faults)
         type: boolean
         default: false
+      run:
+        description: "day: one made-up day. changeover: the pretend New Year, 30 Dec to 2 Jan, under both rules (PRAYERS-APART)"
+        type: choice
+        options: [day, changeover]
+        default: day
+      apart:
+        description: "day only: give the made-up group PRAYERS-APART's date (otherwise the update is asleep)"
+        type: boolean
+        default: false
+      date_30:
+        description: "changeover only: set the date at 23:45 Lagos on Wednesday 30 December, as planned (off: at 18:30 on the 31st)"
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -27,4 +40,7 @@ jobs:
       - name: The day
         env:
           PRETEND_NO_SKIPS: ${{ inputs.no_skips && '1' || '0' }}
+          PRETEND_FILE: ${{ inputs.run || 'day' }}
+          PRETEND_APART: ${{ inputs.apart && '1' || '0' }}
+          CHANGEOVER_DATE_30: ${{ inputs.date_30 && '1' || '' }}
         run: bash scripts/pretend-day/run.sh | tee -a "$GITHUB_STEP_SUMMARY"

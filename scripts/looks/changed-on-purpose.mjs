@@ -345,6 +345,22 @@ AGREED.push(
       'member-welcome-4',
     ], // check.mjs
   },
+  { // Monday's join (#908): SOLO, NO-FEE, FEE-WORDS, FEE-DEADLINE and donation day, each accepted with pictures. Looked at side by
+    // side with main before listing (Claude 5, #830 26 Dec). Today, Notifications and Welcome 4 differ only by #897's pieces and
+    // match main again once #897 is in, so they aren't listed here.
+    pr: 908,
+    admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs: the sheet's Solo switch, "Keep them as buddies", Membership fee
+    states: ['cancelling: still in the trial', // states/run.mjs: "You're in your 10 days" for "your free trial" (FEE-WORDS)
+      // After Cancel, the page reads the membership again and the harness answers every read empty. On main that empty answer
+      // shows "NO FEE · WMT is free."; with NO-FEE the read also asks my_fee_status, the harness refuses it, and the page keeps
+      // what Cancel set: "MEMBERSHIP · CANCELLED, Your access runs to …". Run with states/run.mjs on both (Claude 5, #830 26 Dec).
+      'cancelling: cancelled'],
+    pages: [
+      'member-settings', // "Your family and your buddy see your daily %" (SOLO)
+      'member-membership', // the days as the big words before paying, and "your 10 days" (FEE-WORDS)
+      'member-welcome-5', // "You record … and give …, It goes to the charity" (FEE-WORDS), "Your family and your buddy" (SOLO), first-day line (NEWCOMERS)
+    ], // check.mjs
+  },
 );
 AGREED.push(
   { // c4-today-ten (#911, 26 Dec): ten Today fixes inside the restored page (B-02, M-13, M-14, M-15, N-26, N-27, N-36, P-08,
