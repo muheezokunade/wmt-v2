@@ -145,3 +145,19 @@ describe('COACH: why it matters is theirs, or empty', () => {
   it('keeps their own words', () => expect(given('I want to be a better example for my children')).toBe('I want to be a better example for my children'));
   it.each([['made up', 'I want to please Allaah and my parents'], ['a number they never said', 'I want to be a better example for my 3 children'], ['private', 'I want to read on my period'], ['nothing', ''], ['missing', undefined], ['too short', 'my children']])('empty when it is %s', (_what, text) => expect(given(text)).toBe(''));
 });
+
+describe('COACH: the five daily prayers are in WMT already', () => {
+  const titles = (names: string[], heard = 'I want to pray my five prayers on time. I break at 1.') => {
+    const c = check(plan(names.map((title) => action({ title }))), heard);
+    return c.ok ? (c.reply.kind === 'plan' ? c.reply.plan.actions.map((a) => a.title) : []) : c.why;
+  };
+  it.each(['Pray Fajr', 'pray fajr.', 'Fajr', 'Fajr prayer', 'Pray Isha every day', 'Pray Zuhr on your break', 'Pray Zuhr at break', 'Pray Dhuhr at work', 'Pray Fajr as soon as you wake', 'Pray Isha before bed', 'Pray Asr and Maghrib',
+    'Pray Fajr, Zuhr and Asr daily', 'Pray all five prayers', 'Pray my five daily prayers', 'Pray five times a day', 'Pray 5 times daily', 'Say my prayers', 'Keep up your salah', 'Don’t miss Fajr', 'Never miss a prayer today', 'Pray Jumu’ah', 'Observe the daily salat'])(
+    'left out, and the rest of the plan stands: %s', (name) => expect(titles([name, 'Set an alarm for Fajr'])).toEqual(['Set an alarm for Fajr']));
+  it.each(['Pray Maghrib in the masjid', 'Go to the masjid for Fajr', 'Walk to the mosque for Jumu’ah', 'Pray Isha in jama’ah', 'Pray Maghrib with my children', 'Pray Fajr early', 'Pray Asr as soon as it starts', 'Pray Asr at first chance', 'Pray Fajr on time',
+    'Pray all five on time', 'Pray witr', 'Pray witr after Isha', 'Pray Isha and witr', 'Pray tahajjud', 'Pray Duha', 'Pray extra prayers after Maghrib', 'Wake up for Fajr', 'Make wudu before Asr', 'Read after Fajr', 'Pray Fajr, then read a page', 'Fajr adhkar', 'Dhikr after each prayer',
+    'Pray for my parents', 'Put my prayer mat out before bed'])('their own habit, and it stays: %s', (name) => expect(titles([name])).toEqual([name.replace(/’/g, "'")]));
+  it('sunnah prayers stay when they named them', () => expect(titles(['Pray the sunnah before Fajr', 'Pray Fajr'], 'I want to pray my sunnah')).toEqual(['Pray the sunnah before Fajr']));
+  it('nothing else in the plan: the coach is told, and tries once more', () => expect(titles(['Pray Fajr', 'Pray Isha'])).toBe('built_in'));
+  it('the goal may still be about the prayer', () => expect(why(plan([action({ title: 'Set an alarm for Fajr' })], { goal: 'Pray Fajr every day', pillar: 'faith' }))).toBe('ok'));
+});

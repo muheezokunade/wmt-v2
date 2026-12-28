@@ -41,6 +41,7 @@ const NOTES: Record<string, string> = {
   questions: 'Your last reply asked too much at once. Ask one question.',
   excused: 'Your last reply touched on excused days. Leave that out completely.',
   actions: 'Your last plan had the wrong number of actions. Send one to five.',
+  built_in: 'Your last plan only repeated the daily prayers, and WMT already gives them those to tick. Plan what helps them pray instead, such as an earlier night, an alarm, wudu early or the masjid.',
 };
 const noteFor = (why: string) => NOTES[why] ?? 'Your last reply broke one of your rules. Write it again in plain words, without links, scripture, rulings, talk of reward or sin, medical or money words, or promises.';
 

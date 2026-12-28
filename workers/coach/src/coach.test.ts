@@ -198,6 +198,15 @@ describe('COACH: the call to the model', () => {
     expect(out.cost).toBe(3200 * sent.length);
   });
 
+  it('a plan of nothing but the daily prayers: told that WMT has them, and asked once more', async () => {
+    const pray = { title: 'Pray Fajr', reason: 'You want to pray.', schedule: 'daily', days: null, anchor: 'morning', at_time: null };
+    const only = message({ content: [{ type: 'text', text: JSON.stringify({ kind: 'plan', about: null, say: 'Here is a plan.', choices: [], plan: { goal: 'Pray every day', why: '', pillar: 'faith', actions: [pray] } }) }] });
+    const { out, sent } = await run([only, message()]);
+    expect([out.result, sent.length]).toEqual(['ok_second', 2]);
+    expect((sent[1]!.messages as Array<{ content: string }>).at(-1)!.content).toContain('WMT already gives them those to tick');
+    expect((await run([only])).out).toMatchObject({ reply: { kind: 'stuck' }, result: 'rule_built_in' });
+  });
+
   it('a reply that breaks a rule is asked for once more, and both are paid for', async () => {
     const bad = message({ content: [{ type: 'text', text: JSON.stringify({ kind: 'ask', about: null, say: 'The Prophet said so. When?', choices: [], plan: null }) }] });
     const { out, sent } = await run([bad, message()]);
