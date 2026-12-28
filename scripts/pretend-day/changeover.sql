@@ -219,7 +219,17 @@ insert into auth.users (id, email) values (pg_temp.who('new'), 'changeover-12@ex
 update public.profiles set first_name = 'Member', gender = 'sister', time_zone = 'Africa/Lagos' where id = pg_temp.who('new');
 select private.join_membership(pg_temp.s(), pg_temp.who('new'), 'member', '{}'::jsonb, null, null) is null;
 select pg_temp.as_member('new');
-select public.accept_covenant(pg_temp.s()) is null;
+-- SHOWN (Reviewer, #830 28 Dec 12:59): Welcome on the 31st shows the new words (her first day is the 1st) and says so; a database
+-- from before 997550's two-argument version is called as the app falls back to it (p_space alone).
+create function pg_temp.agree() returns void language plpgsql as $$
+begin
+  if to_regprocedure('public.accept_covenant(uuid,text)') is not null then
+    execute 'select public.accept_covenant($1, $2)' using pg_temp.s(), '2027-01';
+  else
+    execute 'select public.accept_covenant($1)' using pg_temp.s();
+  end if;
+end $$;
+select pg_temp.agree();
 reset role;
 select pg_temp.note('new', 'rules version agreed on the 31st', (select string_agg(version, ',') from public.covenant_acceptances where user_id = pg_temp.who('new')));
 select pg_temp.at('2026-12-31 12:00+00');
