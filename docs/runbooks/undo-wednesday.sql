@@ -1,8 +1,11 @@
 -- UNDO WEDNESDAY (Reviewer, #830 28 Dec 16:16): takes Wednesday 30 December's release back, highest number first, by calling
 -- each update's own undo (none is copied here). Runs only by hand, with Muheez, staging first:
 --
---   psql "$DB" -v way=everything -f docs/runbooks/undo-wednesday.sql   -- all six updates back
---   psql "$DB" -v way=solah      -f docs/runbooks/undo-wednesday.sql   -- only the Solah rule (997560, 997550, 997500) back
+--   On production, by go-live's oneoff step (a file name in scripts/oneoff/, no variables), in this order:
+--     undo-wednesday-everything.sql   all six updates back      (or)   undo-wednesday-solah.sql   only 997560, 997550, 997500
+--     undo-wednesday-count.sql        the counts in AFTER IT, 2 and 3 (read-only)
+--     undo-wednesday-recount.sql      with Muheez: the days closed under the Solah rule, closed again (AFTER IT, 3)
+--   By hand (staging): psql "$DB" -v way=everything (or way=solah) -f docs/runbooks/undo-wednesday.sql
 --
 -- The six updates, newest first:
 --   20270222997560 STORY-APART (#998)          scripts/oneoff/2027-01-story-apart-undo.sql
@@ -175,11 +178,12 @@ select :'way' = 'everything' as all_six \gset
 \else
   \echo 'STEPS 3 to 5: kept (way=solah): COACH-REPORT, SAME-DATE and PAUSE-FEE stay in'
 \endif
-\echo 'UNDO-WEDNESDAY: done. Now AFTER IT, below.'
+\echo 'UNDO-WEDNESDAY: done. Next: undo-wednesday-count.sql (AFTER IT in docs/runbooks/undo-wednesday.sql).'
 
 -- AFTER IT (by hand, reading each answer before the next; counts only on the board)
 -- 1. The app as it was (BEFORE, 1) opens Today, ticks, and closes a day for a made-up account on staging.
 -- 2. Members whose rules are '2027-01' only and who haven't finished Welcome: they'll be asked to press "I commit" again.
+--    (undo-wednesday-count.sql prints this and the count in 3.)
 --      select count(*) from public.covenant_acceptances a join public.onboarding o on o.space_id = a.space_id and o.user_id = a.user_id
 --       where a.version = '2027-01' and o.completed_at is null
 --         and not exists (select 1 from public.covenant_acceptances b where b.space_id = a.space_id and b.user_id = a.user_id and b.version <> '2027-01');
@@ -188,7 +192,8 @@ select :'way' = 'everything' as all_six \gset
 --    becomes met and what it asked goes. Count first:
 --      select r.day, count(*) from public.day_results r join public.spaces s on s.id = r.space_id
 --       where s.slug = 'wmt' and r.day >= date '2027-01-01' and r.status = 'missed' group by 1 order by 1;
---    then:
+--    then (undo-wednesday-recount.sql does this in one transaction, refuses while the rule is in, and prints how many
+--    days went from missed to what and how many notes and pledges it cancelled):
 --      do $$ declare r record; begin
 --        for r in select x.space_id, x.user_id, x.day from public.day_results x join public.spaces s on s.id = x.space_id
 --                  where s.slug = 'wmt' and x.day >= date '2027-01-01' and x.status = 'missed' order by x.day loop
