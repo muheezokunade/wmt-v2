@@ -1,7 +1,10 @@
 -- CHANGEOVER (Reviewer, #830 27 Dec 20:26): a pretend New Year. 30 December to 2 January under both rules, in one run, as it
--- will really happen: PRAYERS-APART goes in asleep (no date), the date is set at 18:30 Lagos on the 31st with
--- scripts/oneoff/prayers-apart-date.sql, cleared with its way back and set again, and the evening notice goes at 19:00 with
--- scripts/oneoff/prayers-apart-eve.sql. The 31st closes under the old rule and the 1st under the new one, each to the
+-- will really happen: PRAYERS-APART goes in asleep (no date); the date is set with scripts/oneoff/prayers-apart-date.sql,
+-- cleared with its way back and set again, and the evening notice goes at 19:00 on the 31st with
+-- scripts/oneoff/prayers-apart-eve.sql. Two ways (Reviewer, c707): as planned now, the date at about 23:45 Lagos on
+-- Wednesday 30 December, so that rules agreed on the 31st (Welcome's new words) are recorded under the new version
+-- (CHANGEOVER_DATE_30=1, psql -v date_30=1); and the date at 18:30 on the 31st as first planned. Either way the 30th's and
+-- the 31st's closes must come out exactly as with no date. The 31st closes under the old rule and the 1st under the new one, each to the
 -- member's own date, in Lagos, London, Toronto and Auckland. Every tick goes through public.set_task_done, every close
 -- through the same queue the Worker runs, every pause, rule and Slept off through the app's own calls.
 --
@@ -170,7 +173,8 @@ insert into public.day_results (space_id, user_id, day, status, tasks_total, tas
 select pg_temp.s(), pg_temp.u(n), d::date, 'met', 8, 7, 87, false, false
   from kinds cross join generate_series(date '2026-12-23', date '2026-12-30', interval '1 day') d
  where k not in ('new', 'admin') and not (k = 'blocked' and d = '2026-12-30') and not (k = 'returning' and d >= '2026-12-28')
-   and not (k = 'paused_on' and d >= '2026-12-30');
+   and not (k = 'paused_on' and d >= '2026-12-30')
+   and not (:{?date_30} and k in ('lagos', 'london', 'toronto') and d = '2026-12-30');
 -- Lagos and London are buddies in one family, with Toronto: what they see of each other after the 1st closes.
 insert into public.buddy_families (id, space_id, name) values ('fc000000-0000-4000-8000-0000000000f1', pg_temp.s(), 'Sabr');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
@@ -184,9 +188,22 @@ select public.admin_create_pause(pg_temp.s(), pg_temp.who('returning'), '2026-12
 select public.admin_create_pause(pg_temp.s(), pg_temp.who('paused_on'), '2026-12-30', '2027-01-03', true, '{}', 'A made-up reason for these test days.') is null;
 reset role;
 select private.refresh_streak(pg_temp.s(), pg_temp.u(n)) is null from kinds where k not in ('new', 'admin');
+\if :{?date_30}
+-- The date at 23:45 Lagos on the 30th (Reviewer, c707). Lagos, London and Toronto tick three actions and four prayers on
+-- the 30th, and their days close by the queue after it: the old rule, met 87% (the new one would miss them).
+select pg_temp.at('2026-12-30 12:00+00');
+select pg_temp.tick(k, '2026-12-30', 3, 4) is null from unnest(array['lagos', 'london', 'toronto']) k;
+select pg_temp.at('2026-12-30 22:45+00');
+\ir ../oneoff/prayers-apart-date.sql
+select pg_temp.note('admin', 'date at 23:45 on the 30th', (select prayers_apart_from::text from public.space_settings where space_id = pg_temp.s()));
+\endif
 -- The 30th: blocked ticked nothing; his day closes as missed and asks for a voice note by 9am on the 31st.
 select pg_temp.at('2026-12-30 23:30+00');
 select private.close_member_day(pg_temp.s(), pg_temp.who('blocked'), '2026-12-30') is null;
+\if :{?date_30}
+select pg_temp.closes('2026-12-31 04:05+00');                                                   -- the 30th closes: Lagos, London, then Toronto
+select pg_temp.note(k, '30th', pg_temp.day(k, '2026-12-30')) from unnest(array['lagos', 'london', 'toronto']) k;
+\endif
 select pg_temp.note('blocked', '30th', pg_temp.day('blocked', '2026-12-30'));
 
 -- The 31st, at each member's own noon. Auckland's comes first (11pm on the 30th in UTC).
@@ -204,6 +221,7 @@ select private.join_membership(pg_temp.s(), pg_temp.who('new'), 'member', '{}'::
 select pg_temp.as_member('new');
 select public.accept_covenant(pg_temp.s()) is null;
 reset role;
+select pg_temp.note('new', 'rules version agreed on the 31st', (select string_agg(version, ',') from public.covenant_acceptances where user_id = pg_temp.who('new')));
 select pg_temp.at('2026-12-31 12:00+00');
 select pg_temp.note('london', 'refused ticks 31st', pg_temp.tick('london', '2026-12-31', 2, 5));
 select pg_temp.at('2026-12-31 17:00+00');                                                       -- noon in Toronto
@@ -211,7 +229,10 @@ select pg_temp.note('toronto', 'refused ticks 31st', pg_temp.tick('toronto', '20
 
 -- 18:30 Lagos: the date is set; 18:35 the way back; 18:40 set again; 19:00 the evening notice.
 select pg_temp.at('2026-12-31 17:30+00');
+\if :{?date_30}
+\else
 \ir ../oneoff/prayers-apart-date.sql
+\endif
 select pg_temp.note('admin', 'date at 18:30', (select prayers_apart_from::text from public.space_settings where space_id = pg_temp.s()));
 select pg_temp.at('2026-12-31 17:35+00');
 \ir ../oneoff/prayers-apart-date-back.sql
@@ -349,6 +370,9 @@ update seen set value = (select status::text from public.day_results where space
  where member = 'late_after' and what = '1st Jan';
 insert into want values
   ('blocked', '30th', 'missed 0%', 'Nothing ticked on the 30th: missed, a voice note owed by 9am on the 31st.'),
+  ('new', 'rules version agreed on the 31st', case when :{?date_30} then '2027-01' else '2026-12' end,
+   case when :{?date_30} then 'The date set on the 30th: Welcome''s new words on the 31st are recorded under the new version (Reviewer, c707).'
+        else 'Without the date yet, the 31st''s agreement is recorded under the old version: why the date is set on the 30th.' end),
   ('auckland', '31st at its close', 'met 87%', 'Auckland''s 31st closes at 10:00 UTC, before the date is set: the old rule, 7 of 8 (the new one would miss it).'),
   ('admin', 'date at 18:30', '2027-01-01', 'prayers-apart-date.sql sets 1 January.'),
   ('admin', 'date at 18:35', 'none', 'Its way back clears it before 1 January has closed anywhere.'),
@@ -376,6 +400,10 @@ insert into want select k, 'morning notice', '1 at ' || t, 'The morning of the s
   from (values ('lagos', '6am Lagos'), ('london', '6am London'), ('toronto', '6:30am Toronto'), ('auckland', '7:30am Auckland'), ('late', '6am Lagos'),
                ('late_after', '6am Lagos'), ('slept', '6am Lagos'), ('old_app', '6am Lagos'), ('excused', '6am Lagos'), ('blocked', '6am Lagos'),
                ('returning', '6am Lagos')) v (k, t);
+\if :{?date_30}
+insert into want values ('admin', 'date at 23:45 on the 30th', '2027-01-01', 'prayers-apart-date.sql sets 1 January on the 30th.');
+insert into want select k, '30th', 'met 87%', 'The 30th closes after the date is set: the old rule, 7 of 8, exactly as with no date.' from unnest(array['lagos', 'london', 'toronto']) k;
+\endif
 insert into want values ('paused_on', 'morning notice', '0 at -', 'Paused over the 1st: no notice.'),
   ('new', 'morning notice', '0 at -', 'Her first day is the 1st: never "stand on their own", only "start today" (Reviewer, c702).');
 insert into want select k, 'morning plan', 'in the notice (urgent true) · Your day is ready: 0', 'The start date''s notice carries the plan, urgent; no "Your day is ready" (Reviewer, c702).'

@@ -5,19 +5,20 @@ From a start date, the five prayers are compulsory and are no longer part of the
 
 ## The plan for the week (Reviewer, #830 27 Dec 18:19)
 - **Wednesday 30 December, 23:10:** the update goes live asleep, with branch 2's app and #988, and no date set. Every close and every screen stays as before, and phones pick up the new app.
-- **Thursday 31 December, about 18:30:** the Reviewer runs `scripts/oneoff/prayers-apart-date.sql`.
+- **Wednesday 30 December, about 23:45, once the release is checked:** the Reviewer runs `scripts/oneoff/prayers-apart-date.sql` (Reviewer, c707: Welcome shows the new words from 00:00 on the 31st, and the rules version records them only once the date is set).
+  - Every day before 1 January still goes by the old rule. CHANGEOVER runs this way (`CHANGEOVER_DATE_30=1`): the 30th's closes after it, and the 31st's, come out exactly as with no date.
   - It sets WMT's date to 2027-01-01, and only that date, and prints before and after.
   - It refuses if the update isn't there, if a date is already set, or if any day from 1 January has closed.
-  - Between then and midnight, every screen and the close of 31 December follow the old rule (PA-53b to PA-53d). The one exception is the prayer MUST switch, which is refused once the date is set. Today's app hides it with a plain line; yesterday's app can only show its general error.
+  - Between then and midnight on the 31st, every screen and the closes of the 30th and 31st follow the old rule (PA-53b to PA-53d). What changes as soon as the date is set: the prayer MUST switch is refused (today's app shows "Every prayer is a must from 1 January." in its place; yesterday's app only its general error), and anyone agreeing to the rules is recorded under `2027-01` from their date plus one, as Welcome shows them.
 - **Friday 1 January, 5:30 to 9am where each member is:** "Your five prayers stand on their own from today", once. A member from before the 1st who wasn't told that morning (paused, on leave, a free day) gets "Your five prayers stand on their own now" once, on the first morning they're back, for 90 days; not someone who joined after the 1st. `private.prayers_apart_told` keeps who was told, since notices are pruned after 30 days.
-- **Thursday, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
+- **Thursday 31 December, about 19:00:** Claude 4's evening notice, `scripts/oneoff/prayers-apart-eve.sql`. It refuses if the date isn't set.
 - **The way back:** `scripts/oneoff/prayers-apart-date-back.sql` clears the date. It works only until the first day from 1 January closes in WMT.
 - **Saturday 2 January, after the 1st has closed everywhere (Auckland to Toronto):** the first-closes check, below.
 - **Friday 8 January:** #989 (`20270222997900`).
 
 ## Turning it on
 - **Who sets it:** the Reviewer, with Muheez's yes. Members and owners can't set it from the app.
-- **The setting:** `space_settings.prayers_apart_from`, one per Space. For WMT it is `2027-01-01`, set before the release on 31 December at 23:10:
+- **The setting:** `space_settings.prayers_apart_from`, one per Space. For WMT it is `2027-01-01`, set on Wednesday 30 December at about 23:45, after the release:
   ```sql
   update public.space_settings set prayers_apart_from = date '2027-01-01' where space_id = '<WMT space id>';
   ```
@@ -25,7 +26,7 @@ From a start date, the five prayers are compulsory and are no longer part of the
 - **When it can be set:** what matters is what has already closed in that Space, not the clock.
   - A date can be set, moved or cleared only while no day from it on has closed there (`prayers_apart_started`).
   - A new date must come after every day already closed there (`prayers_apart_past`).
-  - So on Thursday 31 December at 23:10 Lagos, 1 January can still be set, even though Kuala Lumpur has started it, because nobody has closed it yet. PA-52 to PA-55 test this with members in Lagos, London and Kuala Lumpur.
+  - So even on Thursday 31 December at 23:10 Lagos (the way back and setting it again), 1 January can still be set, even though Kuala Lumpur has started it, because nobody has closed it yet. PA-52 to PA-55 test this with members in Lagos, London and Kuala Lumpur.
 - **The rule switch:** `space_settings.prayers_compulsory`, on by default. Switching it off affects only days closed after the change.
 
 ## Checking

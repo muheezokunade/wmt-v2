@@ -14,7 +14,7 @@ apart=${PRETEND_APART:-0}
 file=${PRETEND_FILE:-day}
 case "$file" in day|changeover) ;; *) echo "not ok - PRETEND_FILE must be day or changeover"; exit 1 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
-out=$(psql "$db" -X -q -v ON_ERROR_STOP=1 -v no_skips="$no_skips" -v apart="$apart" -f "$here/$file.sql" 2>&1)
+out=$(psql "$db" -X -q -v ON_ERROR_STOP=1 -v no_skips="$no_skips" -v apart="$apart" ${CHANGEOVER_DATE_30:+-v date_30=1} -f "$here/$file.sql" 2>&1)
 status=$?
 printf '%s\n' "$out" | grep -v '^[tf]$' | grep -v '^$'
 if [ $status -ne 0 ]; then echo "not ok - the pretend day stopped before its checks (psql exit $status)"; exit 1; fi

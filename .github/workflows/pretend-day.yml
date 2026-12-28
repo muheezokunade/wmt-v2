@@ -17,6 +17,10 @@ on:
         description: "day only: give the made-up group PRAYERS-APART's date (otherwise the update is asleep)"
         type: boolean
         default: false
+      date_30:
+        description: "changeover only: set the date at 23:45 Lagos on Wednesday 30 December, as planned (off: at 18:30 on the 31st)"
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -38,4 +42,5 @@ jobs:
           PRETEND_NO_SKIPS: ${{ inputs.no_skips && '1' || '0' }}
           PRETEND_FILE: ${{ inputs.run || 'day' }}
           PRETEND_APART: ${{ inputs.apart && '1' || '0' }}
+          CHANGEOVER_DATE_30: ${{ inputs.date_30 && '1' || '' }}
         run: bash scripts/pretend-day/run.sh | tee -a "$GITHUB_STEP_SUMMARY"

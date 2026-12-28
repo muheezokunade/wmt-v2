@@ -1,6 +1,7 @@
 -- PRAYERS-APART (Reviewer, #830 27 Dec 18:19): switch the rule on for WMT from Friday 1 January 2027.
 -- The update (20270222997500) goes live asleep on Wednesday 30 December with no date. The Reviewer runs this on production
--- on Thursday 31 December at about 18:30 Lagos, before Claude 4's evening notice (prayers-apart-eve.sql, about 19:00).
+-- on Wednesday 30 December at about 23:45 Lagos, once the release is checked (Reviewer, c707), well before Claude 4's evening
+-- notice (prayers-apart-eve.sql, Thursday about 19:00).
 --
 -- * WMT only, 2027-01-01 only. It refuses if the update isn't there, if the date is already set (to anything), or if any
 --   day from 1 January has closed in WMT (the update's own trigger refuses that too).

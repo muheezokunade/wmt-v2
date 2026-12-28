@@ -1,6 +1,6 @@
 -- PRAYERS-APART (Reviewer, #830 27 Dec 17:32 and 18:13): the notice on the evening before the prayers stand on their own.
 -- The Reviewer runs it on production on Thursday 31 December at about 19:00 Lagos, after prayers-apart-date.sql has set
--- the date (about 18:30). The morning one, on 1 January, comes from the database's own sweep.
+-- the date (on Wednesday 30 December at about 23:45). The morning one, on 1 January, comes from the database's own sweep.
 --
 -- * Everyone active in the WMT group gets it once, in the bell and on their phone: the same words for everyone, so it
 --   gives nothing away about anyone (excused days included).
