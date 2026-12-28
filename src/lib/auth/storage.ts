@@ -104,3 +104,13 @@ export function hasSavedSession(key: string): boolean {
   const raw = authStorage.getItem(key);
   return attempt(() => Boolean(raw && (JSON.parse(raw) as { refresh_token?: string } | null)?.refresh_token), false);
 }
+
+/** TICK-WAITING: the saved sign-in's access token, for one last send as the page closes (ticks.ts). Null when there's none. */
+export function savedAccessToken(): string | null {
+  try {
+    const saved = JSON.parse(authStorage.getItem(AUTH_STORAGE_KEY) ?? 'null') as { access_token?: unknown } | null;
+    return typeof saved?.access_token === 'string' ? saved.access_token : null;
+  } catch {
+    return null;
+  }
+}

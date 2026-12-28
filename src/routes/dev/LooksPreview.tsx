@@ -164,7 +164,8 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   miss('note', note);
   miss('whatsapp', { ...note, status: 'submitted', submitted_via: 'whatsapp', submitted_at: iso(0) });
   miss('whatsapp-overdue', { ...note, status: 'submitted', submitted_via: 'whatsapp', submitted_at: iso(-0.5), due_at: iso(-0.2) });
-  qc.setQueryData(['miss-notes-whatsapp', SPACE_ID], true);
+  // NOTES-ON-WHATSAPP: ?nowhatsapp is a Space that doesn't take WhatsApp notes, where the recorder shows.
+  qc.setQueryData(['miss-notes-whatsapp', SPACE_ID], !params.has('nowhatsapp'));
   qc.setQueryData(['miss-item', 'gone'], null);
   // D-20: asked and waiting, and given more time.
   miss('asked', {});

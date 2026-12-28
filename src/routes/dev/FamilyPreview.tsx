@@ -6,7 +6,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
 import { todayIn } from '../../lib/prayerLocation';
-import { myBuddyKey, type MyBuddy } from '../../lib/buddy';
+import { myBuddyKey, type MyBuddy } from '../../lib/myBuddy';
 import { adminMembersKey, type AdminMember } from '../../lib/adminMembers';
 import { shareCardsKey } from '../../lib/shareCards';
 import { DevAdminFrame } from './DevAdminFrame';

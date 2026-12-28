@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // LEFT-MENU (M-02; Muheez, 22 Dec): from 1024px the five tabs are a menu on the left. The real app, with a made-up
 // member and every answer given here; nothing leaves this browser.
@@ -129,12 +129,18 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
     await expect(page.locator('main header img:visible')).toHaveCount(0);
     // TODAY-DONE: the ··· has gone from Today; the tick's own sheet is the pop-up here.
-    await page.getByRole('checkbox').first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    expect(await page.evaluate(() => Boolean(document.elementFromPoint(80, 160)?.closest('nav')))).toBe(false);
-    await page.screenshot({ path: `test-results/screens/1440/laptop-menu-sheet-${look}.png` });
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // After the day locks (11pm Lagos) no tick opens its sheet, so only this step waits for the morning, as canTick does.
+    const first = page.getByRole('checkbox').first();
+    if ((await first.getAttribute('aria-disabled')) === 'true') {
+      test.info().annotations.push({ type: 'note', description: `${look}: the day has locked (after 11pm Lagos), so the sheet over the menu wasn't checked` });
+    } else {
+      await first.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      expect(await page.evaluate(() => Boolean(document.elementFromPoint(80, 160)?.closest('nav')))).toBe(false);
+      await page.screenshot({ path: `test-results/screens/1440/laptop-menu-sheet-${look}.png` });
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
     await page.context().setOffline(true);
     const offline = page.getByText("You're offline. Ticks are saved on this device and sent when you're back.");
     await expect(offline).toBeVisible();

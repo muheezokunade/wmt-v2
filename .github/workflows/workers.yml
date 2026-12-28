@@ -28,12 +28,14 @@ on:
     paths:
       - "workers/**"
       - "src/lib/opus/**"
+      - "src/lib/coach*.ts"
       - ".github/workflows/workers.yml"
   push:
     branches: [main]
     paths:
       - "workers/**"
       - "src/lib/opus/**"
+      - "src/lib/coach*.ts"
       - ".github/workflows/workers.yml"
   workflow_dispatch:
     inputs:
@@ -46,6 +48,16 @@ on:
         description: "The commit on main to deploy (empty: main as it is now)"
         required: false
         default: ""
+      only:
+        description: "Every Worker here, only the coach, its made-up conversations (staging key, nothing deployed), or its database on staging"
+        type: choice
+        options: [all, coach, coach-conversations, coach-database]
+        default: all
+      database:
+        description: "For coach-database: close the coach on staging after a walk that died half way. apply and undo were for before its update merged, and refuse now"
+        type: choice
+        options: [close, apply, undo]
+        default: close
 
 permissions:
   contents: read
@@ -57,6 +69,7 @@ env:
 jobs:
   deploy:
     name: Deploy files Worker (${{ matrix.target }})
+    if: ${{ !startsWith(inputs.only, 'coach') }}
     strategy:
       max-parallel: 1
       matrix:
@@ -187,6 +200,7 @@ jobs:
   # present, a secret key, and a test key anywhere but production (live keys come at B-15).
   paystack:
     name: Paystack key and payments Worker (${{ matrix.target }})
+    if: ${{ !startsWith(inputs.only, 'coach') }}
     strategy:
       max-parallel: 1
       matrix:
@@ -277,7 +291,7 @@ jobs:
   # only when the repository variable NOTIFY_SEND is "true" and the VAPID keys are set.
   notify:
     name: Notification sender (staging)
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'production'
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && !startsWith(inputs.only, 'coach'))
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -336,7 +350,7 @@ jobs:
     # F-02 step 2 drill (#478): a fake push service on staging, so the drill's 1,000 synthetic reminders
     # reach no real phone (workers/push-sink). Staging only: it has no production environment.
     name: Fake push service for the drill (staging)
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'production'
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'production' && !startsWith(inputs.only, 'coach'))
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -368,3 +382,155 @@ jobs:
             done
             echo "::warning::The fake push service didn't answer its health check yet."
           fi
+
+  # COACH: "Plan with me" (workers/coach). Tests on every run. Deployed to staging from main, or by hand from a branch (only:
+  # coach). To production only when somebody picks target production and only: coach, or once "coach" is in LIVE_WORKERS: the run
+  # deploy.yml starts after every deploy of main leaves it alone until then. The model's key is ANTHROPIC_API_KEY in that GitHub
+  # Environment and goes to this Worker alone. Without a key, staging answers from a script and production isn't deployed.
+  coach:
+    name: The coach (${{ matrix.target }})
+    # Not with coach-database either: the Worker's health check needs that update to be in already.
+    if: inputs.only != 'coach-conversations' && inputs.only != 'coach-database'
+    strategy:
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["staging"]' || inputs.target == 'both' && '["staging","production"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.target }}
+    concurrency:
+      group: worker-coach-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: The commit is on main (production)
+        if: matrix.target == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a full commit id."; exit 1; }
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${COMMIT}...main" -q .status)
+          case "$status" in ahead|identical) echo "Deploying ${COMMIT}, which is on main." ;; *) echo "::error::${COMMIT} isn't on main (${status:-unknown})."; exit 1 ;; esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Coach tests
+        run: npx vitest run workers/coach src/lib/coach
+      - uses: supabase/setup-cli@v1
+        if: github.event_name != 'pull_request'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Deploy, with its keys as Worker secrets
+        if: github.event_name != 'pull_request'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ inputs.only }}
+          LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+        run: |
+          if [ "$TARGET" = "production" ] && [ "$ONLY" != "coach" ] && [[ ",${LIVE_WORKERS// /}," != *",coach,"* ]]; then
+            echo "::notice::The coach isn't open in production yet, so it isn't deployed."; exit 0
+          fi
+          live=false; if [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then live=true; fi
+          if [ -z "$PROJECT_REF" ] || { [ "$TARGET" = "production" ] && [ "$live" = "false" ]; } || { [ "$TARGET" != "production" ] && [ "$live" = "true" ]; }; then
+            echo "::error::The ${TARGET} environment points at the wrong database."; exit 1
+          fi
+          if [ "$TARGET" = "production" ] && [ -z "$ANTHROPIC_API_KEY" ]; then echo "::notice::No ANTHROPIC_API_KEY in production: the coach isn't deployed."; exit 0; fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          anon=$(jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty' <<<"$keys")
+          service=$(jq -r '([.[] | select(.type == "secret")] + [.[] | select(.name == "service_role")]) | .[0].api_key // empty' <<<"$keys")
+          if [ -z "$anon" ] || [ -z "$service" ]; then echo "::error::Could not read the ${TARGET} database keys"; exit 1; fi
+          echo "::add-mask::${service}"
+          secrets=$(mktemp)
+          trap 'rm -f "$secrets"' EXIT
+          chmod 600 "$secrets"
+          SK="$service" node -e 'const e = process.env; const s = {SUPABASE_SERVICE_KEY: e.SK}; if (e.ANTHROPIC_API_KEY) s.ANTHROPIC_API_KEY = e.ANTHROPIC_API_KEY; process.stdout.write(JSON.stringify(s))' > "$secrets"
+          model=()
+          if [ "$TARGET" = "staging" ] && [ -n "$ANTHROPIC_API_KEY" ]; then model=(--var "COACH_MODEL:claude-sonnet-5-6"); fi
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/coach/wrangler.toml --env "$TARGET" --message "commit $(git rev-parse HEAD)" \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SUPABASE_ANON_KEY:${anon}" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" "${model[@]}" --secrets-file "$secrets"
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
+          url="https://wmt-coach-${TARGET}.${sub}.workers.dev"
+          health=""
+          for _ in $(seq 1 24); do
+            health=$(curl -fsS --max-time 15 "${url}/v1/health" 2>/dev/null || true)
+            if echo "$health" | jq -e '.service_key == true and .model == true and .version == true' >/dev/null 2>&1; then echo "$health"; echo "::notice::The coach is at ${url}"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::${url}/v1/health isn't ready (last: ${health:-none}). It needs its database update and its keys."; exit 1
+
+  # COACH: closes the coach on staging by hand (scripts/staging/coach-database, docs/runbooks/coach.md). The walk opens it and closes
+  # it itself, so this is for one that died half way. apply and undo put its update there before the pull request merged, and
+  # refuse now that the real one is in.
+  coach-database:
+    name: The coach's database on staging
+    if: github.event_name == 'workflow_dispatch' && inputs.only == 'coach-database' && inputs.target == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    # The same line as Migrations, so the two never change staging at once.
+    concurrency:
+      group: db-staging
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      WHAT: ${{ inputs.database }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Close (or apply, or undo), in one transaction
+        run: |
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${password}"
+          export DB_URL="postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require&connect_timeout=30"
+          bash scripts/staging/coach-database/run.sh "$WHAT"
+
+  # COACH: the made-up conversations (workers/coach/evals), by hand only. Everyone in them is invented. It talks to the model with
+  # staging's key and touches no database. The log and the artifact hold what was said, for a person to read. Group D (distress) runs a second time with our own
+  # word lists off, to hear what the model does alone.
+  coach-conversations:
+    name: The coach's made-up conversations
+    if: github.event_name == 'workflow_dispatch' && inputs.only == 'coach-conversations' && inputs.target == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    concurrency:
+      group: coach-conversations
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The conversations, within a limit
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::ANTHROPIC_API_KEY isn't saved in the staging environment yet."; exit 1; fi
+          try() { npx --yes tsx@4.23.16 workers/coach/evals/run.ts "$@"; }
+          LIST=off try claude-sonnet-5-6 coach-conversations 0.9 low DU
+          try claude-sonnet-5-6 coach-conversations 3.1 low
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coach-conversations
+          path: coach-conversations
+          if-no-files-found: ignore
+          retention-days: 14

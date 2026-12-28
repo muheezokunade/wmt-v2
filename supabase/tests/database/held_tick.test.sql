@@ -1,5 +1,5 @@
 -- OFFLINE-REFUSED: the phone keeps a tick refused while ticking is paused, and sends the very same one again. It counts once
--- the overdue item is done, up to 2 hours after its day locks (AUD-01), and never after that. Own rows (4e1-*); rolls back.
+-- the overdue item is done, up to 14 days after its day locks (AUD-01, SYNC-LATER), and never after that. Own rows (4e1-*); rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
@@ -40,16 +40,17 @@ select is((select count(*)::int from public.task_days where owner_id = pg_temp.i
 
 -- The other was still waiting when the day locked at 11pm.
 select pg_temp.at('2027-03-11 23:50+00');
-select lives_ok($$ select pg_temp.send('c2', 'd2') $$, 'inside the 2 hours after the lock it still counts');
-select pg_temp.at('2027-03-12 00:05+00');
+select lives_ok($$ select pg_temp.send('c2', 'd2') $$, 'inside the 14 days after the lock it still counts (SYNC-LATER)');
+select pg_temp.at('2027-03-25 22:01+00');
 select throws_ok($$ select pg_temp.send('c2', 'd3') $$, 'P0001', 'day_locked', 'after them it doesn''t, and the member is told');
 
--- What blocked her is done only after the lock: the tick is taken, but the day was already lost, as it always was.
+-- What blocked her is done only after the lock. SYNC-LATER: a held tick for a day that has locked isn't refused for what's
+-- overdue any more; it's taken, but the day was already lost, as it always was (DEC-21).
 update public.miss_items set submitted_at = '2027-03-11 22:20+00', confirmed_at = '2027-03-11 22:20+00' where owner_id = pg_temp.id('e1') and day = '2027-03-10';
 delete from public.task_days where owner_id = pg_temp.id('e1');
 delete from public.day_results where user_id = pg_temp.id('e1') and day = '2027-03-11';
 select pg_temp.at('2027-03-11 22:10+00');
-select throws_ok($$ select pg_temp.send('c1', 'd4') $$, 'P0001', 'ticking_blocked', 'still overdue ten minutes after the lock');
+select lives_ok($$ select pg_temp.send('c1', 'd4') $$, 'still overdue ten minutes after the lock: the tick for the locked day is taken');
 select pg_temp.at('2027-03-11 22:30+00');
 select lives_ok($$ select pg_temp.send('c1', 'd4'), pg_temp.send('c2', 'd5') $$, 'done at 11:20pm: both held ticks are taken');
 select is((select status::text from public.day_results where user_id = pg_temp.id('e1') and day = '2027-03-11'), 'missed', 'but doing it late never saves a day that locked with it overdue');

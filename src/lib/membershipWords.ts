@@ -1,5 +1,4 @@
-import { deadlineWords } from './deadlineWords';
-import { naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
+import { deadlineWords, naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
 const DAY = 86_400_000;

@@ -225,6 +225,51 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('TICK-STILL: a tick still waiting after 5 seconds moves no action: it stays with the done ones, and the line is under the list', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      const openRows = () => screen.queryAllByRole('checkbox').filter((c) => !c.closest('[data-done-rows]')).map((c) => c.getAttribute('aria-label') ?? '');
+      const before = openRows();
+      expect(before.some((n) => /Read 2 pages/.test(n))).toBe(false);
+      // Offline (flushTicks is mocked so): about 5 seconds later the tick is "waiting". The screen's clock moves once a second.
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      const line = await screen.findByText('1 tick hasn’t reached us yet. Keep WMT open until they do.');
+      expect(openRows()).toEqual(before);   // nothing came back into the list, so nothing below it moved
+      expect(screen.queryByText('Waiting to send')).toBeNull();
+      const last = screen.getByRole('checkbox', { name: /Walk 6,000 steps/ });
+      expect(last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // under the actions
+      // The done row says it in its own line, and a screen reader hears it (Reviewer, 12:30).
+      const doneRow = screen.getByRole('button', { name: /^2 done, 1 still sending/ });
+      expect(doneRow.textContent).toContain('2 done · 1 sending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('TICK-STILL: when the first tick of the day is the one waiting, the done row is there: "1 done · 1 sending"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const fresh = day();
+      open({ ...fresh, tasks: fresh.tasks.map((t) => ({ ...t, done: false })) });
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      expect(screen.getByRole('button', { name: /^1 done ·/ })).toBeTruthy();
+      now += 6000;
+      await act(() => new Promise((done) => setTimeout(done, 1100)));
+      expect((await screen.findByRole('button', { name: /^1 done, 1 still sending/ })).textContent).toContain('1 done · 1 sending');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('counts down the last hour on the one card', async () => {
     const user = userEvent.setup();
     open(day({}, '2027-03-10T21:29:30Z'));
@@ -251,7 +296,7 @@ describe('Today (D-02)', () => {
     const closed = open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
     closed.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: false, tasks: day().tasks });
     const card = await screen.findByRole('region', { name: 'How today closed' });
-    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins.");
+    expect(card.textContent).toBe("Today countedDay 12 in a row, alhamdulillah+10 XP and +1 coin. You now have 46 coins, to cover a voice note or a donation you owe.");
     // TODAY-BACK: the list stays, closed: what wasn't done is there, unticked, and nothing can be ticked.
     expect(screen.getAllByRole('checkbox').every((c) => c.getAttribute('aria-disabled') === 'true')).toBe(true);
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-checked')).toBe('false');
@@ -308,11 +353,52 @@ describe('Today (D-02)', () => {
       member: { first_name: 'Amina', gender: 'sister' },
     };
     view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
-    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Record it to tick again.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
+    expect(await screen.findByText('Your voice note for Tue 9 Mar is overdue. Send it to tick again.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
+    // NOTES-ON-WHATSAPP: the missed-day film shows recording in the app, so it's hidden while notes go on WhatsApp.
+    expect(screen.queryByRole('button', { name: /^Watch how/ })).toBeNull();
+  });
+
+  it('B-02: my missed day with its deadline is above Today\'s actions, where the overdue card goes, and only there', async () => {
+    const view = open(day());
+    const due: MissItem = {
+      id: 'i2', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: '2027-03-09', kind: 'reflection_note',
+      due_at: '2027-03-11T08:00:00Z', min_seconds: 300, amount_kobo: null, status: 'open', note: null, submitted_at: null,
+      member: { first_name: 'Amina', gender: 'sister' },
+    };
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [due]);
+    const card = await screen.findByRole('region', { name: 'Next step' });
+    expect(card.textContent).toMatch(/^You missed yesterday\./);
+    expect(screen.getAllByText(/^You missed yesterday\./)).toHaveLength(1);
+    const list = screen.getByRole('button', { name: /Today.s actions/ });
+    expect(card.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Later' })).toBeTruthy();
+  });
+
+  it('N-26: after the lock my own face says how the day ended, not "not yet"', async () => {
+    const view = open(day({ result: { status: 'met', pct: 80 } as never }, '2027-03-10T22:05:00Z'));
+    let row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, on track, counted');
+    expect(within(row).getByText('counted')).toBeTruthy();
+    view.unmount();
+    const missed = open(day({ result: { status: 'missed', pct: 33, reason: 'under' } as never }, '2027-03-10T22:05:00Z'));
+    row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, missed');
+    missed.unmount();
+    // Locked, before the result comes: not "not yet" either.
+    open(day({}, '2027-03-10T22:05:00Z'));
+    row = await screen.findByRole('link', { name: /^Ihsan family/ });
+    expect(within(row).getAllByRole('img')[0]!.getAttribute('aria-label')).toBe('You, not yet, locked');
+    expect(within(row).getByText('locked')).toBeTruthy();
+  });
+
+  it('P-08: after the lock the dial no longer says "+1 coin"; the card under it says what coins are for', async () => {
+    open(day({ result: { status: 'met', pct: 80 } as never }, '2027-03-10T22:05:00Z'));
+    expect(await screen.findByText('The day counted · +10 XP')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'How today closed' }).textContent).toMatch(/to cover a voice note or a donation you owe\.$/);
   });
 
   it('puts the prayers on the arc once a city is set (G-17)', async () => {
@@ -645,6 +731,52 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: /Pray Fajr on time/ })));
   });
 
+  it('UNTICK: a tap on the row just ticked waits 1.5 seconds, and the sheet leads with "Keep it checked"', async () => {
+    const user = userEvent.setup();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      open(day());
+      await user.click(await screen.findByRole('button', { name: /^1 done/ }));
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+      // c609: the keyboard moves to the next action one frame after the tick; a person can't tap again before that.
+      await waitFor(() => expect(document.activeElement?.textContent ?? '').toContain('Walk 6,000 steps'));
+      // DONE-CLOSES: the tick folded it away; "Show" brings it back.
+      await user.click(screen.getByRole('button', { name: /^2 done/ }));
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      now += 600;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      now += 1000;
+      await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Uncheck this task?' });
+      const buttons = Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent);
+      expect(buttons.indexOf('Keep it checked')).toBeLessThan(buttons.indexOf('Yes, uncheck it'));
+      await waitFor(() => expect(document.activeElement?.textContent).toBe('Keep it checked'));
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('DONE-CLOSES: ticking closes the done group; unticking inside it keeps it open', async () => {
+    const user = userEvent.setup();
+    open(day());
+    const doneLine = await screen.findByRole('button', { name: /^1 done/ });
+    await user.click(doneLine);
+    expect(doneLine.getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByRole('button', { name: /^2 done/ }).getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('button', { name: /^2 done/ }));
+    const ticked = screen.getAllByRole('checkbox').filter((c) => c.getAttribute('aria-checked') === 'true');
+    await user.click(ticked.find((c) => !/Read 2 pages/.test(c.getAttribute('aria-label') ?? ''))!);
+    await user.click(await screen.findByRole('button', { name: 'Yes, uncheck it' }));
+    expect(screen.getByRole('button', { name: /^1 done/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('keeps focus inside the sheet', async () => {
     const user = userEvent.setup();
     open(day());
@@ -750,6 +882,23 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
     window.localStorage.clear();
     await readAgain();
     expect(ticks.flushTicks, 'sent: nothing waits').toHaveBeenCalledTimes(1);
+  });
+
+  it('TICK-LIMIT: it’s also tried again every 20 seconds, when the day can’t be read either', async () => {
+    const user = userEvent.setup();
+    const every = vi.spyOn(window, 'setInterval');
+    open(day());
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, Alhamdulillah' }));
+    const again = () => act(async () => { for (const [run, ms] of every.mock.calls) if (ms === 20_000) (run as () => void)(); await new Promise((resolve) => setTimeout(resolve, 10)); });
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'one waits').toHaveBeenCalled();
+    window.localStorage.clear();
+    vi.mocked(ticks.flushTicks).mockClear();
+    await again();
+    expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
+    every.mockRestore();
   });
 });
 
@@ -954,5 +1103,31 @@ describe('QA-1e: "Your week is ready" waits for a full week', () => {
     view.queryClient.setQueryData(['my-first-day', TEST_SPACE.id, TEST_USER.id], '2027-03-01');
     const link = await screen.findByRole('link', { name: /Your week is ready/ });
     expect(link.textContent).toBe(`Your week is ready${line ?? ''}`);
+  });
+});
+
+describe('SYNC-LATER part B: ticks from an earlier day', () => {
+  it('says what still waits, by day, with Try again; once they reach us, says so, and that the day counts now', async () => {
+    const user = userEvent.setup();
+    const t = (id: string, taskId: string) => ({ id, userId: TEST_USER.id, taskId, day: '2027-03-08', done: true, tickedAt: '2027-03-08T19:00:00.000Z', spaceId: TEST_SPACE.id });
+    window.localStorage.setItem('wmt.pending-ticks.v1', JSON.stringify([t('00000000-0000-4000-8000-000000000001', 'x1'), t('00000000-0000-4000-8000-000000000002', 'x2')]));
+    vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    open(day());
+    const line = await screen.findByText('2 ticks from Monday haven’t reached us yet.');
+    // TICK-STILL: under the actions, since it comes and goes during a visit and must move none of them.
+    const lastAction = screen.getAllByRole('checkbox').at(-1)!;
+    expect(lastAction.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.mocked(ticks.flushTicks).mockImplementation(async () => {
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      return { sent: 2, refused: [], offline: false, days: [{ day: '2027-03-08', sent: 2, status: 'met' }] };
+    });
+    try {
+      await user.click(within(line.parentElement!).getByRole('button', { name: 'Try again' }));
+      const landed = await screen.findByText('Monday’s 2 ticks reached us. The day counts now.');
+      expect(screen.getAllByRole('checkbox').at(-1)!.compareDocumentPosition(landed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByText(/haven’t reached us yet/)).toBeNull();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
   });
 });

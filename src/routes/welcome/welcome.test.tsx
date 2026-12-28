@@ -10,6 +10,8 @@ import * as you from '../../lib/you';
 import { mySpacesKey } from '../../lib/spaces';
 import { keepWelcome, keptWelcome } from '../../lib/welcomeDraft';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
+import { WHATSAPP } from '../../lib/support';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/onboarding')>();
@@ -686,6 +688,10 @@ describe('First 10 days (D-11)', () => {
     expect(onb.completeOnboarding).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: "I've read it, Bismillah" }));
     await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/whatsapp'));
+    // WHATSAPP-LAST-STEP: one more page for a newcomer, and Later goes on into the app.
+    expect(await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
 
@@ -697,7 +703,7 @@ describe('First 10 days (D-11)', () => {
     view.queryClient.setQueryData(plan, { day: '2027-03-11', tasks: [], first_day: true });
     view.queryClient.setQueryData(['goals', TEST_SPACE.id], []);
     await user.click(await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 }));
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/whatsapp'));
     expect(view.queryClient.getQueryState(plan)?.isInvalidated).toBe(true);
     expect(view.queryClient.getQueryState(['goals', TEST_SPACE.id])?.isInvalidated).toBe(true);
   });
@@ -712,9 +718,9 @@ describe('First 10 days (D-11)', () => {
     const done = await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 });
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('today_start', { p_space: TEST_SPACE.id, p_slug: null }));
     await user.click(done);
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/whatsapp'));
     await act(async () => answer({ data: { spaces: [], space_id: TEST_SPACE.id, profile: null, location: null, unread: 0, onboarding: { step: 6, completed_at: null } }, error: null }));
-    expect(view.router.state.location.pathname).toBe('/today');
+    expect(view.router.state.location.pathname).toBe('/welcome/whatsapp');
     expect(view.queryClient.getQueryData<onb.Onboarding>(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id))?.completed_at).toBeTruthy();
   });
 
@@ -756,5 +762,56 @@ describe('First 10 days (D-11)', () => {
     expect(starter.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
     expect(starter.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
     expect(starter.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
+  });
+});
+
+describe('WHATSAPP-LAST-STEP: Message Muheez on WhatsApp, after the manifesto', () => {
+  const done = { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' };
+  const words = (name: string) => `Assalamu alaykum Muheez, My username is ${name}, I have completed my WMT onboarding. Please add me to the community.`;
+  const link = async () => (await screen.findByRole('link', { name: 'Message Muheez on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
+
+  it('opens WhatsApp to Muheez’s own line with his words exactly, and the name they chose', async () => {
+    open('/welcome/whatsapp', done, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    const href = await link();
+    expect(href).toBe(`https://wa.me/${LAST_STEP_WHATSAPP}?text=${encodeURIComponent(words('Amina'))}`);
+    expect(LAST_STEP_WHATSAPP).toMatch(/^\d{11,15}$/);
+    expect(new URL(href).searchParams.get('text')).toBe(words('Amina'));
+    // Its own number, not the WMT line on support.ts.
+    expect(href).not.toContain(WHATSAPP.replace(/^https:\/\/wa\.me\//, '').replace(/\?.*$/, '') || 'no number');
+    expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' }).getAttribute('target')).toBe('_blank');
+  });
+
+  it.each(['Nur Al-Huda', 'Zoë', 'Ni’mah', "Ni'mah", 'Abdur Rahman 2'])('writes the name %s as it is', async (name) => {
+    open('/welcome/whatsapp', done, { ...PROFILE, first_name: name, gender: 'sister' });
+    expect(new URL(await link()).searchParams.get('text')).toBe(words(name));
+  });
+
+  it('after a reload it is the same page, and both quiet ways go on into the app', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/whatsapp', done, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    expect(await screen.findByRole('heading', { name: 'One last thing.' }, { timeout: 5_000 })).toBeTruthy();
+    expect(screen.getByText('The message is written for you. Just press send.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save and finish later' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: "I've done this" }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('someone who came from the old app never sees it', async () => {
+    const view = open('/welcome/whatsapp', { ...done, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(screen.queryByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeNull();
+  });
+
+  it('a moved member finishing the manifesto goes straight on, with no WhatsApp page', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null, from_old_app: true },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    await user.click(await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('someone who hasn’t finished Welcome goes back to their step', async () => {
+    const view = open('/welcome/whatsapp', { step: 3, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
   });
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // ADMIN-SIGNUPS, with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk: who signed up on the
@@ -25,9 +25,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText(/Showing 50 of 60/)).toBeVisible();
     await page.getByRole('button', { name: 'Show 10 more' }).click();
     await expect(page.getByText(/Showing 60 of 60/)).toBeVisible();
-    await page.getByRole('button', { name: /^Not in WMT yet/ }).click();
+    // UNFINISHED-SIGN-UPS: who didn't finish, and where each stopped.
+    await page.getByRole('button', { name: /^Didn’t finish/ }).click();
     await page.getByRole('searchbox').fill('khad');
-    await expect(page.getByText(/Showing 7 of 7/)).toBeVisible();
+    await expect(page.getByText(/Showing 5 of 5/)).toBeVisible();
+    await expect(page.getByText('Signed in, never joined').first()).toBeVisible();
     await page.getByRole('button', { name: /^All/ }).click();
     await page.getByRole('searchbox').fill('su');
     await expect(page.getByText('IN WMT', { exact: true }).first()).toBeVisible();

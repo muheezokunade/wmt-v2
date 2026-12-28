@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cspPlugin } from './scripts/security/csp';
 import { screenPreload } from './scripts/build/screenPreload';
+import { authUnused, routerBuild } from './scripts/build/todayRoom';
 
 // TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
 const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
@@ -15,6 +16,7 @@ let buildEnv: Record<string, string | undefined> = {};
 export default defineConfig({
   plugins: [
     react(),
+    authUnused(),
     {
       name: 'wmt-looks-flag',
       configResolved(config) {
@@ -24,6 +26,15 @@ export default defineConfig({
       transformIndexHtml: {
         order: 'pre',
         handler: (html) => html.replace('__WMT_LOOKS_ON__', String(looksEnabled)),
+      },
+    },
+    // ONE-RELEASE (Reviewer, #830 25 Dec 23:15): the commit goes into index.html, never into the JavaScript, so the same
+    // source built from a new commit keeps every file's name (and phones keep what they have). src/lib/release.ts reads it.
+    {
+      name: 'wmt-release-meta',
+      transformIndexHtml() {
+        const release = (process.env.VITE_RELEASE ?? '').replace(/[^0-9a-zA-Z._-]/g, '');
+        return release ? [{ tag: 'meta', attrs: { name: 'wmt-release', content: release }, injectTo: 'head' as const }] : [];
       },
     },
     // Cloudflare previews also send X-Robots-Tag. Keep the HTML itself explicitly
@@ -63,7 +74,10 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: unusedSupabase.map((find) => ({ find, replacement: fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url)) })),
+    alias: [
+      ...unusedSupabase.map((find) => ({ find, replacement: fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url)) })),
+      ...routerBuild(process.argv.includes('build')),
+    ],
   },
   build: {
     target: 'es2022',

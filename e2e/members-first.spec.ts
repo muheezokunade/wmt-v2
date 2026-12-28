@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // M-58, M-59 and N-107, with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk: who needs the
@@ -35,3 +35,27 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     expect(seen.pageErrors).toEqual([]);
   });
 }
+
+// Reviewer, 27 Dec: the owner's WhatsApp link once covered the line above the number, so a tap meant for the member opened
+// WhatsApp. The link is 44 px tall and covers nothing else in the row.
+test('MEMBERS-FILTERS: the number’s link never covers the rest of the row', async ({ page }) => {
+  await page.goto('/dev/you/members');
+  await expect(page.getByText(/need you today/)).toBeVisible();
+  const rows = await page.getByRole('link', { name: /^WhatsApp / }).evaluateAll((links) => links.map((link) => {
+    const box = link.getBoundingClientRect();
+    const row = link.parentElement!.querySelector('button')!;
+    const texts = [...row.querySelectorAll('span')].filter((el) => el.childElementCount === 0 && el.textContent!.trim());
+    return {
+      tall: box.height,
+      covers: texts.filter((el) => {
+        const t = el.getBoundingClientRect();
+        return t.width > 0 && t.left < box.right && t.right > box.left && t.top < box.bottom - 0.5 && t.bottom > box.top + 0.5;
+      }).map((el) => el.textContent),
+    };
+  }));
+  expect(rows.length).toBeGreaterThan(3);
+  for (const row of rows) {
+    expect(row.tall).toBeGreaterThanOrEqual(44);
+    expect(row.covers).toEqual([]);
+  }
+});

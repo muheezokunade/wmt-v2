@@ -10,44 +10,53 @@ import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/closedToday';
-import { missCard, useMyMissItems } from '../../lib/missed';
+import { missCard, useMyMissItems, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { lateFirstMonth, tooFewDays, monthLabel, reviewMonthFor, useMonthRecap, useMyFirstDay } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
-import { deadlineWords } from '../../lib/deadlineWords';
+import { deadlineWords, isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboardingState';
 import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
-import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
+import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
-import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
-import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
-import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
+import howToStyle from '../../components/HowTo.module.css';
+import { PlaceActionsCard } from './PlaceActionsCard';
 import { Again, quietLazy } from '../../app/quietLazy';
 import { NO_CONNECTION } from '../../lib/wentWrong';
 import { useUnreadCount } from '../../lib/inbox';
+import { repeatsTitle } from '../../lib/repeatsTitle';
 
 // Today's size (#27, 23 Dec): the tick sheet opens only after a tap, the bottom part (your week, the install card) sits
 // below the first screen, and "I slept off" shows only on a missed day's card. A file that can't come never takes Today
 // down (quietLazy): the two parts wait without showing, and are asked for again when the line is back.
 const SleptOffButton = quietLazy(() => import('../grace/SleptOffButton').then((m) => m.SleptOffButton));
 const TodayMore = quietLazy(() => import('./TodayMore').then((m) => m.TodayMore));
+// TODAY-ROOM (Reviewer, #830 27 Dec): the excused-days card (below the rows, sisters only) comes once the page has painted.
+const ExcusedDays = quietLazy(() => import('./ExcusedDays').then((m) => m.ExcusedDays));
+// And "Watch how", with its video sheet. Meanwhile a stand-in of the same size holds its place, so nothing above the rows
+// moves when it comes (Reviewer, 10:04).
+const WatchHow = quietLazy(() => import('../../components/HowTo').then((m) => m.WatchHow), ({ label, className }) => (
+  <span className={className ?? howToStyle.watch} style={{ visibility: 'hidden' }} aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className={howToStyle.play} />
+    {label ?? 'Watch how (48s)'}
+  </span>
+));
 // The tick sheet's file is fetched soon after Today opens, so a tap finds it there. If it still can't come, a tap says so.
 const TickSheet = quietLazy(() => import('./TickSheet').then((m) => m.TickSheet), ({ title, onNo, failed, again }) =>
   failed ? <Sheet title={title} closeLabel="Close" onClose={onNo}><p role="alert">{NO_CONNECTION}</p><Again again={again} block /></Sheet> : null);
@@ -84,7 +93,7 @@ const nameOf = (t: DayTask, remember: boolean): { title: string; note?: string }
   return t.title === "Jumu'ah or Dhuhr" ? { title: "Jumu'ah", note: 'or Dhuhr' } : { title: t.title };
 };
 /** P-09: "10 pages" under "Read 10 pages" says it twice. */
-const newTarget = (title: string, target?: string) => (target && title.toLowerCase().includes(target.toLowerCase()) ? undefined : target);
+const newTarget = (title: string, target?: string) => (target && repeatsTitle(title, target) ? undefined : target);
 const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
@@ -126,6 +135,8 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
+/** NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec): the missed-day film shows a note recorded in the app, so it's hidden while notes go on WhatsApp. */
+const missedFilm = (): HowToId | undefined => (RECORD_MISS_NOTES ? '04-missed-a-day' : undefined);
 type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; see?: string | undefined; howto?: HowToId };
 
 export function Component() {
@@ -142,7 +153,7 @@ export function Component() {
   // TODAY-FAST: what isn't needed to tick waits until the list has been painted.
   const later = useAfterPaint(Boolean(query.data));
   // The tick sheet's code comes now, not at the tap: a line that dropped in between would take Today down with it.
-  useEffect(() => { if (later) void TickSheet.load().catch(() => undefined); }, [later]);
+  useEffect(() => { if (later) { void TickSheet.load().catch(() => undefined); void WatchHow.load().catch(() => undefined); } }, [later]);
   const missItems = useMyMissItems(space.id, userId, later);
   // OVERDUE-UX: what the server says is blocking the tick, for this Space.
   const overdue = useMyOverdue(space.id, userId);
@@ -209,6 +220,9 @@ export function Component() {
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  // UNTICK-SAFE (Reviewer, #830 26 Dec): the action just ticked, and when. For a moment a tap on that same row doesn't open
+  // "Uncheck this task?": it's a thumb tapping the same spot for the next one, not someone who wants it undone.
+  const justTicked = useRef<{ id: string; at: number } | null>(null);
   // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
   const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -233,6 +247,8 @@ export function Component() {
     );
   }, [queryClient, space.id, userId]);
 
+  // SYNC-LATER part B: ticks for an earlier day that reached us in this visit, said once above the list.
+  const [landed, setLanded] = useState<SentDay[]>([]);
   const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
@@ -241,6 +257,9 @@ export function Component() {
     // asleep, it may not have been told.
     const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
     const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
+    const sentDays = result.days ?? [];
+    // Kept for every day; the page shows only the earlier ones.
+    if (sentDays.length) setLanded((was) => [...was.filter((w) => !sentDays.some((d) => d.day === w.day)), ...sentDays.map((d) => ({ ...d, sent: d.sent + (was.find((w) => w.day === d.day)?.sent ?? 0) }))]);
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -269,6 +288,16 @@ export function Component() {
     // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
     setVersion((v) => v + 1);
   }, [keepShown, queryClient, refresh, space.id, userId]);
+
+  // TICK-WAITING part 3: the page is closed, or put away, with ticks still waiting: one more try that outlives the page.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const last = () => { if (anyWaiting(userId)) sendTicksOnClose(userId); };
+    const hidden = () => { if (document.visibilityState === 'hidden') last(); };
+    window.addEventListener('pagehide', last);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('pagehide', last); document.removeEventListener('visibilitychange', hidden); };
+  }, [userId]);
 
   // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
   // ("0 of 8 done") for up to a minute.
@@ -301,6 +330,14 @@ export function Component() {
   useEffect(() => {
     if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
   }, [dayReadAt, flush, userId]);
+  // TICK-LIMIT: and every 20 seconds by itself, because on a bad line that read may not get through either.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const id = window.setInterval(() => {
+      if (!flushing.current && document.visibilityState === 'visible' && waitingToSend(userId)) void flush();
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [flush, userId]);
 
   useEffect(() => {
     if (data) setHidden(laterIds(data.day));
@@ -325,6 +362,16 @@ export function Component() {
   // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
   // for an update: that would lose them.
   const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
+  // TICK-WAITING part 2: a tap that has waited about 5 seconds to reach the server says so, under its action and in one line
+  // above the list, until it's in. The clock below moves the screen on while any wait.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!pending.size) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending.size]);
+  const earlier = data && userId ? waitingBefore(userId, data.day) : [];
+  const waiting = data && userId ? new Set([...waitingFor(userId, data.day, WAIT_SAY_MS, clock)].filter((id) => !unsaved.has(id))) : new Set<string>();
   const holdReload = unsaved.size > 0;
   useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
@@ -341,6 +388,8 @@ export function Component() {
   // GOAL-REF: each action's daily target, under its name.
   const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
+  // TODAY-ROOM: its file comes as soon as the page has painted, only for those who will see it.
+  useEffect(() => { if (later && sister) void ExcusedDays.load().catch(() => undefined); }, [later, sister]);
   async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
     for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
     if (userId) savePlaceCard(userId);
@@ -424,8 +473,9 @@ export function Component() {
   else if (locked && !nothingToCount) {
     // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
     const r = closedAs?.status;
-    subline = r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
-      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
+    // P-08: the coins are said once, in "Today counted" under the dial, with how many they now have.
+    subline = r === 'perfect' ? 'Perfect day · +20 XP'
+      : r === 'met' ? 'The day counted · +10 XP'
         : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct)
           : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (noFirstDay) subline = 'Nothing counts yet.';
@@ -461,9 +511,9 @@ export function Component() {
   // MISSED-DAY-PAGE: my own missed day, whole: what I left, what I did and when. Not for a buddy's note or the fee.
   const owedDay = owed?.[0] && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0].day : undefined;
   if (owedCard) {
-    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
+    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, see: owedDay, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : missedFilm() });
   }
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: '04-missed-a-day' });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, see: miss.see, howto: missedFilm() });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
@@ -590,8 +640,11 @@ export function Component() {
   const urgent = Boolean(card && blocked && wayBack(card));
   const buddyDue = buddy && buddyAction(buddy, due, noteForMe.data ?? null, data.time_zone, now);
   const isMiss = card?.id.startsWith('miss:');
+  // B-02 (UX audit; Reviewer, #830 26 Dec 09:30): a missed day's deadline goes where the overdue card goes, above Today's
+  // actions, with the same words and buttons. Once only: it's no longer at the bottom.
+  const missUp = Boolean(isMiss && !urgent);
   const nextStep = card && !urgent && (
-    <section className={s.card} aria-label="Next step">
+    <section className={missUp ? `${s.card} ${s.cardUp}` : s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
       <div className={s.cardActions}>
         {card.action?.to ? (
@@ -641,7 +694,11 @@ export function Component() {
         describedBy={t.bonus ? 'bonus-note' : undefined}
         paused={blocked && !locked}
         locked={locked}
-        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onTick={() => {
+          const last = justTicked.current;
+          if (t.done && last?.id === t.id && Date.now() - last.at < UNTICK_PAUSE_MS) return;
+          setConfirm({ id: t.id, done: t.done });
+        }}
         onRetry={unsaved.has(t.id) ? flush : undefined}
       />
     );
@@ -683,8 +740,14 @@ export function Component() {
   const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
   // TODAY-DONE: below the done row, only what's still open, in its prayer group; a group with nothing left goes. A tap
   // that isn't saved yet stays where it is (the live page's rule, cbb2893a), so nothing jumps away under the finger.
+  // TICK-STILL (Reviewer, #830 27 Dec 11:13): a tick still on its way stays where the tick put it. Brought back into the list
+  // about 5 seconds later, with a line under it, it pushed every action below down 83 px (and the line above the list 60 px
+  // more) at a moment no thumb could see coming, so a tap meant for the next action landed on another one. The line under
+  // the actions says how many are still waiting.
   const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
   const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
+  const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
   const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
@@ -707,6 +770,15 @@ export function Component() {
     </svg>
   );
 
+
+  // G-17 (audit, 6 Dec): never silently without prayer times. PRAYER-NOTE (Reviewer, #830 27 Dec): the times can fail
+  // seconds after the list shows, so the note takes no room above the list. In Dawn and Dusk it sits in the hero's
+  // skyline band, which is there anyway; in Plain it goes after everything on Today, where nothing below it moves.
+  const prayerNote = place && prayerTimes.isError ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+  ) : prayerTimes.data?.stale ? (
+    <p className={themed ? s.skyNote : s.endNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
+  ) : null;
   return (
     <>
       {/* TODAY-BACK (Reviewer, 24 Dec): the old header: the logo in Dawn and Dusk, and the day's status ("4 to go"). The group
@@ -744,13 +816,7 @@ export function Component() {
             subline={subline}
             closes={total === 0 || practiceDay ? undefined : lockLabel}
           />
-          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
-          {place && prayerTimes.isError && (
-            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
-          )}
-          {prayerTimes.data?.stale && (
-            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
-          )}
+          {themed && prayerNote}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
               Your prayer {place?.lat !== undefined ? 'location' : 'city'} is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
@@ -832,6 +898,8 @@ export function Component() {
           </section>
         )}
 
+        {missUp && nextStep}
+
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
         {closedAs && total > 0 && (
           <section className={s.closed} aria-label="How today closed">
@@ -840,7 +908,8 @@ export function Component() {
             {closedAs.status !== 'missed' && <p className={s.closedTitle}>Day {data.stats.streak} in a row, alhamdulillah</p>}
             {closedAs.status !== 'missed' && (
               <p className={s.closedText}>
-                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}.
+                {/* P-08: what a coin is for, in Leave and grace's words, said once here and not on the dial. */}
+                {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}, to cover a voice note or a donation you owe.
               </p>
             )}
           </section>
@@ -897,6 +966,10 @@ export function Component() {
                   }}
                 />
               )}
+              {/* FIRST-PRAYERS: the morning the prayers first count, one quiet line above them, that day only. */}
+              {open && !closedAs && data.prayers_first && tasks.some((t) => t.builtin) && (
+                <p className={s.empty}>{FIRST_PRAYERS_LINE}</p>
+              )}
               {open && total === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
               )}
@@ -905,10 +978,16 @@ export function Component() {
                   <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
                     <span className={s.doneMark} aria-hidden="true"><Tick /></span>
                     {/* Reviewer, #830 17:14: the names were cut at 390, so only "7 done" shows; a screen reader still hears them. */}
-                    <span className={s.doneText}><b>{finished.length} done</b>{' '}<span className={s.said}>· {doneLine}</span></span>
+                    {/* TICK-STILL (Reviewer, 12:30): "3 done · 1 sending" in the row's own line, which doesn't wrap, so the row keeps its
+                        height; when they're sent the words go and nothing moves. A screen reader hears "3 done, 1 still sending". */}
+                    {/* The screen reader hears one sentence; the line on screen is hidden from it (Reviewer, 13:26). */}
+                    <span className={s.doneText}>
+                      <span aria-hidden="true"><b>{finished.length} done</b>{sendingDone > 0 && ` · ${sendingDone} sending`}</span>
+                      <span className={s.said}>{`${finished.length} done${sendingDone > 0 ? `, ${sendingDone} still sending` : ''} · ${doneLine}`}</span>
+                    </span>
                     <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}{chevron(showDone)}</span>
                   </button>
-                  {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
+                  {showDone && <div className={s.doneRows} data-done-rows="">{finished.map((t) => row(t))}</div>}
                 </div>
               )}
               {open && groups.map((g) => (
@@ -958,6 +1037,21 @@ export function Component() {
               )}
             </>
           )}
+          {/* TICK-STILL (Reviewer, #830 27 Dec 11:13): under the actions, where it moves none of them. It comes about 5 seconds
+              after a tick, when a thumb may be on its way to the next action. */}
+          {waiting.size > 0 && <p className={s.waitingLine} role="status">{waitingWords(waiting.size)}</p>}
+          {/* TICK-STILL: SYNC-LATER part B's lines come and go during a visit too (a tick from an earlier day reaching us), so
+              they're here with it, where they move no action. */}
+          {/* SYNC-LATER part B: what's still waiting from an earlier day, by day, and what reached us in this visit. */}
+          {earlier.map((e) => (
+            <p key={e.day} className={`${s.waitingLine} ${s.earlyBox} ${s.earlierLine}`} role="status">
+              <span>{earlierWords(e.n, e.day, data.day)}</span>
+              <button type="button" onClick={() => void flush()}>Try again</button>
+            </p>
+          ))}
+          {landed.filter((l) => l.day < data.day && !earlier.some((e) => e.day === l.day)).map((l) => (
+            <p key={`landed-${l.day}`} className={`${s.waitingLine} ${s.earlyBox}`} role="status">{landedWords(l, data.day)}</p>
+          ))}
 
           {/* After closing: tomorrow, with its plan a tap away. */}
           {closedAs && total > 0 && !preview && (
@@ -996,9 +1090,15 @@ export function Component() {
                     quietAfter: QUIET_DAYS,
                     mustLeft: m.me ? myMustLeft : m.must_left,
                   });
+                  // N-26: after the lock my own face says how the day ended, not "not yet" (the others close at their own lock).
+                  const ended = m.me && locked && !nothingToCount
+                    ? (closedAs ? (closedAs.status === 'missed' ? { status: 'missed' as const } : { status: 'onTrack' as const, word: closedAs.status === 'perfect' ? 'perfect day' : 'counted' })
+                      : { status, word: 'locked' })
+                    : null;
                   return (
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
-                    <StoryCircle key={m.user_id} size="sm" me={m.me && status !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)} status={status} />
+                    <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined} />
                   );
                 })}
               </span>
@@ -1006,8 +1106,8 @@ export function Component() {
           )}
         </div>
 
-        {/* The one card that can wait: a missed day, a fee, a review. */}
-        {nextStep}
+        {/* The one card that can wait: a fee, a review (a missed day is above the list, B-02). */}
+        {!missUp && nextStep}
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}
@@ -1027,15 +1127,37 @@ export function Component() {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
                   tick(t.id, confirm.done);
+                  justTicked.current = confirm.done ? null : { id: t.id, at: Date.now() };
                   // TODAY-DONE: the keyboard goes to the next open action (or the done row), and a screen reader hears
                   // "Asr done, 5 left". Unticked, it goes to the action where it now is.
                   const order = groups.flatMap((g) => g.tasks).concat(openBonus).filter((x) => x.id !== t.id && !x.done);
                   const after = order.find((x) => taskHour(x, prayers) >= taskHour(t, prayers)) ?? order[0];
                   const leftNow = tasks.filter((x) => !x.done && x.id !== t.id).length + (confirm.done && !t.bonus ? 1 : 0);
                   setSaid(`${nameOf(t, remember).title} ${confirm.done ? 'not done' : 'done'}, ${leftNow} left`);
+                  // DONE-CLOSES (Muheez, #830 27 Dec): a ticked action is hidden at once, so ticking closes the done group
+                  // (unticking inside it doesn't, so two can be put right in a row). The next open action stays where it
+                  // was on the screen: the page moves up by what the group took, at once, with no animation. Every tap still
+                  // counts (lib/secondTap.ts), so where the page can't move that far (near the top of a tall screen), the
+                  // group stays open as before, and #945's pause and "Keep it checked" cover it.
+                  const rowOf = (id: string | undefined) => (id ? listRef.current?.querySelector<HTMLElement>(`[data-task="${id}"]`) : null) ?? null;
+                  const scrollerOf = (el: HTMLElement | null) => {
+                    let box: HTMLElement | null = el?.parentElement ?? null;
+                    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+                    return box;
+                  };
+                  const groupRows = listRef.current?.querySelector<HTMLElement>('[data-done-rows]');
+                  const scroller = scrollerOf(listRef.current);
+                  const room = scroller ? scroller.scrollTop : window.scrollY;
+                  const closing = !confirm.done && showDone && room >= (groupRows?.offsetHeight ?? 0) + (rowOf(t.id)?.offsetHeight ?? 0);
+                  const anchor = closing ? rowOf(after?.id) : null;
+                  const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
+                  if (closing) setShowDone(false);
                   window.requestAnimationFrame(() => {
-                    const to = confirm.done ? t.id : after?.id;
-                    const el = to ? listRef.current?.querySelector<HTMLElement>(`[data-task="${to}"]`) : null;
+                    // The page scrolls in the window on a phone and inside the app's own box on wider screens. #961's scroll
+                    // first; then (c609) if a sheet has opened since (a quick second tap), the focus stays in it.
+                    if (anchor?.isConnected) (scrollerOf(anchor) ?? window).scrollBy({ top: anchor.getBoundingClientRect().top - anchorTop, behavior: 'instant' });
+                    if (document.querySelector('[role="dialog"]')) return;
+                    const el = rowOf(confirm.done ? t.id : after?.id);
                     (el ?? doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
                   });
                 }}
@@ -1046,6 +1168,7 @@ export function Component() {
           })()}
 
 
+        {!themed && prayerNote}
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
         {myBelt.data?.unseen && !confirm && (
           <Suspense fallback={null}>
@@ -1131,6 +1254,25 @@ function TaskRow({ id, title, note, target, when, time, done, tags, describedBy,
     {notSaved}
   </>;
 }
+
+/** UNTICK-SAFE: how long after a tick a tap on the same row is taken as a slip (a real untick is only a moment later). */
+const UNTICK_PAUSE_MS = 1500;
+/** TICK-WAITING part 2: how long a tap waits before the screen says it hasn't reached us. */
+const WAIT_SAY_MS = 5000;
+/** "3 ticks haven't reached us yet. Keep WMT open until they do." */
+/** SYNC-LATER part B: "Friday" within the last six days, "Fri 18 Dec" before that. */
+const dayName = (day: string, today: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  const ago = Math.round((Date.parse(`${today}T12:00:00Z`) - d.getTime()) / 86_400_000);
+  return ago <= 6
+    ? d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+    : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+};
+const earlierWords = (n: number, day: string, today: string) =>
+  `${n === 1 ? '1 tick' : `${n} ticks`} from ${dayName(day, today)} ${n === 1 ? 'hasn’t' : 'haven’t'} reached us yet.`;
+const landedWords = (l: SentDay, today: string) =>
+  `${dayName(l.day, today)}’s ${l.sent === 1 ? 'tick' : `${l.sent} ticks`} reached us.${l.status === 'met' || l.status === 'perfect' ? ' The day counts now.' : ''}`;
+const waitingWords = (n: number) => `${n === 1 ? '1 tick hasn’t' : `${n} ticks haven’t`} reached us yet. Keep WMT open until they do.`;
 
 /** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */
 function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<void> }) {

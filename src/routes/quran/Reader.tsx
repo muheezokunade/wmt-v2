@@ -25,6 +25,7 @@ import { ReaderSettings } from './ReaderSettings';
 import { qpcFont } from './qpcFont';
 import { ReaderText } from './ReaderText';
 import { PageProblem } from './PageProblem';
+import { OFFLINE_PAGE, waitsOffline } from './offlinePage';
 import { PageTurn } from './PageTurn';
 import { ReaderOpening } from './ReaderOpening';
 
@@ -178,7 +179,12 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const span = following && !faceBefore ? 2 : 1;
   const shownPages = offset + span;
   const awaitFacing = face !== null && !faceBefore && companion.isPending;
-  const canTurnNext = !!reading.data && !awaitFacing && shownPages < maxPages;
+  // QURAN-WALK 1: offline, a page not saved yet waits. Previous turns as always; when she's browsing, Next goes on only
+  // to a page already saved (on her khatm place, Next counts pages read, so it waits for this one).
+  const offline = waitsOffline(reading);
+  const nextSaved = offline && browsing && shownPages < maxPages
+    && queryClient.getQueryData(contentQuery(mushafPageAt(initialPage, shownPages)).queryKey) !== undefined;
+  const canTurnNext = (!!reading.data && !awaitFacing && shownPages < maxPages) || nextSaved;
   useEffect(() => {
     if (!reading.data || reading.data.page !== page || lastLoadedPage.current === page) return;
     lastLoadedPage.current = page;
@@ -384,9 +390,10 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         </button>
       </div>}
 
-      {reading.isPending && !opened && <ReaderOpening label="Loading page…" />}
-      {reading.isPending && opened && <div className={s.pagePlaceholder} role="status">
-        <span className={s.assistive}>Loading page…</span>
+      {reading.isPending && !opened && <ReaderOpening label={offline ? OFFLINE_PAGE : 'Loading page…'} />}
+      {reading.isPending && opened && offline && <p className={s.offlinePage} role="status">{OFFLINE_PAGE}</p>}
+      {reading.isPending && opened && <div className={s.pagePlaceholder} role={offline ? undefined : 'status'}>
+        {!offline && <span className={s.assistive}>Loading page…</span>}
         {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
       </div>}
       {reading.isError && <PageProblem read={reading} logTo="/grow/quran" />}

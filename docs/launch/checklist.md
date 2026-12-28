@@ -9,6 +9,17 @@ The separate pre-build review was unavailable in the connected sources. The Trac
 
 - **The message board is [#830](https://github.com/muheezokunade/wmt-v2/issues/830).** It carries on from #27, which the sections below link to.
 - **Production runs `main` at `043c911e`** (25 December, the one version), live since about 23:12 Lagos that night ([Reviewer, #830](https://github.com/muheezokunade/wmt-v2/issues/830#issuecomment-8077697449)).
+- **What is live, Saturday 26 December, morning** (Claude 5, from #830):
+  - **Sign-ups are open** since 08:43 Lagos (`season_open`), after Muheez's made-up sign-up went right from start to finish.
+  - **The old app's 27 deactivated accounts with real records came across switched off** (#896's step, on production): every check passed, with nothing owed and nobody reactivated. Reactivating them waits for #898, after Monday's updates.
+  - **Scripts only, on `main`:** `check:busy` in CI (#900), so an update that takes the tables members use unsafely fails; and the move keeps someone already in v2 on their own January (#899), for today's last run.
+- **What goes live today:**
+  - **The WhatsApp last step** (#907): "Message Muheez on WhatsApp" after the manifesto, for newcomers. It goes out on its own as soon as its checks are green, with Muheez's yes.
+  - **wemovetomorrow.com becomes WMT's pages** on Muheez's laptop, before about 18:00 ([main-address.md](../runbooks/main-address.md), plan A, moved from Sunday). The last run for old-app sign-ups follows it (part E).
+  - **Tonight at 23:10, #897 (`c4-saturday-2`):** NEWCOMERS (#869), one release per commit (#880), the Safari import fix (#882), voice notes on WhatsApp (#881) and #884, with Muheez's yes to #881 and #884.
+- **Next, Monday 28 December:** Monday's version, the join in #908: SOLO, NO-FEE, FEE-WORDS, FEE-DEADLINE and donation day. Its updates `920000` to `960000` go out after tonight's `890000`/`891000`. #883 (renewals when Paystack is busy) goes with it. Several pieces wait for Muheez's yes; #830 says which.
+- **The audit:** 78 for Friday's version. About 84 once tonight's and Monday's versions are out. Audited again after Monday's release and after the first fees.
+- **Waiting for Muheez to see pictures, not code yet:** Test yourself (#892), Recite to someone (#889) and the Qur'an challenges (Claude 4).
 - **Brevo sends the sign-in codes and service emails** since 24 December, on staging and production; Resend is the way back. Brevo Free allows 300 emails a day, Supabase Auth 250 an hour (`supabase/auth.json`), and the admin home and the watchdog warn from 210 people sent a code in 24 hours ([record](../runbooks/brevo-steps.md), [sign-in plan](sign-in-plan.md)).
 - **The registers below are records at their dates.** An item open there may have been done since: check #830 before relying on one. Gates stay unticked until the Reviewer accepts them on the launch head.
 

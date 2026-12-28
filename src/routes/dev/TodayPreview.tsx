@@ -124,6 +124,7 @@ function sample(): MyDay {
       ],
     },
     has_goals: true,
+    prayers_first: params.has('prayersfirst'), // FIRST-PRAYERS: ?prayersfirst, the first day the prayers count
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
     // EXCUSED-2: ?excused (with ?sister) is a sister on excused days: back in three days, two actions set aside.
@@ -185,7 +186,11 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const first = closedAsMissed(sample());
+    const sampled = closedAsMissed(sample());
+    // PAUSE-PRAYERS: ?pausedall is a day inside a pause of every action: the five prayers are paused with them.
+    const first = new URLSearchParams(window.location.search).has('pausedall')
+      ? { ...sampled, tasks: [], set_aside: sampled.tasks.map(({ id, title, anchor, at_time, must, goal_id, pillar, builtin }) => ({ id, title, anchor, at_time, must, goal_id, pillar, builtin, why: 'paused' as const })) }
+      : sampled;
     // DAY-ONE: ?closed is the same day once it has closed, a moment after the lock: nothing was asked of them.
     const closed = new URLSearchParams(window.location.search).has('closed') ? { status: 'no_tasks' as const, pct: 0 } : null;
     const plain = isNew() ? { ...first, result: closed, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
@@ -284,7 +289,12 @@ export function TodayPreview() {
       : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
-    for (const item of items) {
+    // NOTES-ON-WHATSAPP: the Space takes notes on WhatsApp (as WMT does); ?nowhatsapp is a Space that doesn't. ?waiting is my
+    // own note, said sent on WhatsApp and waiting for an admin to check it.
+    qc.setQueryData(['miss-notes-whatsapp', SPACE.id], !how.has('nowhatsapp'));
+    for (const plain of items) {
+      const item = how.has('waiting') && plain.id === 'dev-reflection'
+        ? { ...plain, status: 'submitted' as const, submitted_via: 'whatsapp' as const, submitted_at: new Date(Date.now() - 40 * 60_000).toISOString() } : plain;
       qc.setQueryData(['miss-item', item.id], item);
       // AP-04: no request for more time yet. Without this the donation screen asks Supabase about
       // "dev-donation" (not a uuid), gets a 400, and the console error fails e2e/donations.spec.ts.

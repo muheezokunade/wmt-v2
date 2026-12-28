@@ -22,3 +22,8 @@
 .score[data-tone="low"] .pct { color: var(--danger); }
 .score[data-tone="none"] .pct { color: var(--ink-muted); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* M-13: a little less air on a phone, so the first open action shows on Today's first screen. */
+@media (max-width: 599px) {
+  .card { padding: 10px 0; gap: 6px; }
+}

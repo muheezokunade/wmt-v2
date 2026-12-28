@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { familyTitle } from './families';
-import { dueText, type MissItem } from './missed';
+import { dueText, noteVerb, type MissItem } from './missed';
 import type { BuddyRow, MyDay } from './today';
 
 /**
@@ -42,24 +42,6 @@ export function myBuddy(day: Pick<MyDay, 'family' | 'buddy'> | null | undefined)
   return { userId: m.user_id, firstName: m.first_name?.trim() || 'Your buddy', familyName: familyTitle(family.name), pct: m.pct, mustLeft: m.must_left };
 }
 
-/** SOLO: "my buddy" for screens that don't read my_day (You, Community, the family page and strip, Welcome), and whether
- *  she's solo. The same database function as my_day's `buddy`, so they always agree. */
-export type MyBuddy = { solo: boolean; buddy: Buddy | null };
-export const myBuddyKey = (spaceId: string, userId: string) => ['my-buddy', spaceId, userId] as const;
-export function useMyBuddy(spaceId: string, userId: string | null) {
-  return useQuery({
-    queryKey: myBuddyKey(spaceId, userId ?? 'none'),
-    enabled: Boolean(userId),
-    staleTime: 60_000,
-    queryFn: async (): Promise<MyBuddy> => {
-      const { data, error } = await supabase().rpc('my_buddy', { p_space: spaceId });
-      if (error) throw error;
-      const row = data as { solo?: boolean; buddy?: BuddyRow | null } | null;
-      return { solo: Boolean(row?.solo), buddy: fromBuddyRow(row?.buddy) };
-    },
-  });
-}
-
 
 /** `missed`: the day they missed, when I owe them a voice note, so their card says so in red, not today's % (M-14). */
 export type BuddyAction = { text: string; label: string; to: string; missed?: string };
@@ -87,7 +69,7 @@ export function buddyAction(
       text: overdue
         ? `Your voice note to ${buddy.firstName} is overdue.`
         : `Send ${buddy.firstName} a voice note by ${dueText(note.due_at, timeZone, now)}.`,
-      label: 'Record voice note',
+      label: `${noteVerb()} voice note`,
       to: `/today/item/${note.id}`,
       missed: note.day,
     };

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // #830 (24 Dec), voice notes of up to 10 minutes: a call, a closed tab and a lost microphone don't lose what was said.
 // Chrome only: it can stand in for a microphone. The sound is a beep.
@@ -11,7 +11,8 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'No stand-in micropho
 test.beforeEach(() => { test.skip(test.info().project.name !== '390', 'the same at every width'); });
 
 type Held = Window & { held: { sound?: AudioContext; mic?: MediaStream; note?: Blob; asked: number } };
-async function open(page: Page, at = '/dev/looks/missed/note') {
+// NOTES-ON-WHATSAPP: the recorder shows where a Space doesn't take WhatsApp notes (?nowhatsapp).
+async function open(page: Page, at = '/dev/looks/missed/note?nowhatsapp') {
   await page.addInitScript(() => {
     const held: Held['held'] = { asked: 0 };
     (window as unknown as Held).held = held;

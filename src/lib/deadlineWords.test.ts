@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadlineWords } from './deadlineWords';
+import { deadlineWords } from './membership';
 
 describe('FEE-DEADLINE: a deadline with its hour', () => {
   it('names the hour and the day, in the member’s zone', () => {

@@ -9,7 +9,8 @@ import { communitySession, useCommunityWrite, useFeed } from '../../lib/communit
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials, useProfile } from '../../lib/you';
 import { buddyOf, useMyFamily } from '../../lib/families';
-import { buddyAction, owedNote, useMyBuddy } from '../../lib/buddy';
+import { buddyAction, owedNote } from '../../lib/buddy';
+import { useMyBuddy } from '../../lib/myBuddy';
 import { BuddyRow } from '../community/BuddyRow';
 import { useMyMissItems } from '../../lib/missed';
 import { useFamilySpace } from '../../lib/familySpace';

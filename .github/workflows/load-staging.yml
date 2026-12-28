@@ -1,0 +1,82 @@
+# LOAD-STAGING (docs/launch/load-1000-staging.md, level A): 1,000 made-up members on the hosted STAGING project.
+# Started by hand only, in the staging environment, so every run waits for Muheez's approval; and only on the Reviewer's word
+# on the day (#830). Never production. On a pull request it rehearses seed, close and teardown on a throwaway local database.
+name: Load test on staging (level A)
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "dry: seed, close and teardown only (no traffic)"
+        type: choice
+        options: [dry]
+        default: dry
+  pull_request:
+    paths:
+      - scripts/load/staging/**
+      - .github/workflows/load-staging.yml
+
+concurrency:
+  group: load-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  rehearse:
+    name: Rehearse seed, close and teardown on a throwaway local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Seed, close only the made-up Space, tear down, and check nothing else changed
+        run: bash scripts/load/staging/rehearse.sh "$DB_URL"
+
+  dry:
+    name: Seed, close and tear down on staging (no traffic)
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'dry'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 45
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      RUN_TAG: r${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only, in the daytime
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The load test runs on staging only."; exit 1; fi
+          h=$((10#$(TZ=Africa/Lagos date +%H)))
+          if [ "$h" -ge 22 ] || [ "$h" -lt 6 ]; then echo "::error::Not between 22:00 and 06:00 Lagos."; exit 1; fi
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Database address (session pooler)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Guard, before
+        run: psql "$DB_URL" -X -q -v phase=before -f scripts/load/staging/guard.sql
+      - name: Seed 1,000 made-up members (batches of 100)
+        run: PGOPTIONS='-c statement_timeout=60s -c lock_timeout=2s' psql "$DB_URL" -X -q -v run="$RUN_TAG" -f scripts/load/staging/seed.sql
+      - name: Guard, during
+        run: psql "$DB_URL" -X -q -v phase=during -f scripts/load/staging/guard.sql
+      - name: The close, for the made-up Space only
+        run: PGOPTIONS='-c statement_timeout=60s -c lock_timeout=2s' psql "$DB_URL" -X -q -v run="$RUN_TAG" -f scripts/load/staging/close.sql
+      - name: Teardown (always), and the size after
+        if: always()
+        timeout-minutes: 10
+        run: psql "$DB_URL" -X -q -v run="$RUN_TAG" -f scripts/load/staging/teardown.sql

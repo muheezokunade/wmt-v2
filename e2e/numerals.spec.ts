@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // UX-SYSTEM (UX audit, 22 Dec). M-03: the ₦ had one weight, thick and dark beside thin digits.

@@ -90,7 +90,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ "$(node scripts/ci/release-window.mjs "$EVENT" "$(TZ=Africa/Lagos date +%H)" "${TITLE%%$'\n'*}")" = "hold" ]; then
+          # ONE-RELEASE (Reviewer, #830 25 Dec 23:15): what changed since the commit production serves. If none of it is
+          # something the app or Workers are built from (scripts, docs, tests), nothing is released, by a push or the
+          # nightly. If production's commit can't be read or fetched, the list stays empty and the old rules apply.
+          : > "$RUNNER_TEMP/changed-files"
+          live=$(node scripts/release-gate.mjs current-commit 2>/dev/null || true)
+          if [ -n "$live" ] && [ "$live" != "$GITHUB_SHA" ] && git fetch -q --no-tags --depth=1 origin "$live" 2>/dev/null; then
+            git diff --name-only "$live" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-files" 2>/dev/null || : > "$RUNNER_TEMP/changed-files"
+          fi
+          window=$(CHANGED_FILES="$RUNNER_TEMP/changed-files" node scripts/ci/release-window.mjs "$EVENT" "$(TZ=Africa/Lagos date +%H)" "${TITLE%%$'\n'*}")
+          if [ "$window" = "nothing" ]; then
+            echo "::notice::Nothing the app or Workers are built from changed since production's ${live:0:12}; nothing to release."
+            echo "HOLD=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "$window" = "hold" ]; then
             echo "::notice::Held for tonight's 23:10 Lagos release (member-facing changes go out after the 11pm lock). Put URGENT in the PR title to release at once."
             echo "HOLD=true" >> "$GITHUB_ENV"
             exit 0
@@ -198,8 +212,16 @@ jobs:
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
-          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          sub=""
+          for try in 1 2 3 4 5; do
+            sub=$(curl -sS --max-time 20 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+            if [ -n "$sub" ] || [ "$try" = 5 ]; then break; fi
+            echo "Cloudflare didn't give the workers.dev subdomain (try ${try} of 5); waiting 10s."; sleep 10
+          done
+          # RELEASE-ADDRESSES: without it a build has no payments, reader, coach, reminders or uploads, and the smoke can't tell.
+          # Production stops here instead: what's live stays live, and the next try is the 23:40 or 00:10 one.
+          if [ -z "$sub" ] && [ "$TARGET" = "production" ]; then echo "::error::Could not read the workers.dev subdomain, so this build would have no payments, Qur'an reader or uploads. Nothing was released."; exit 1; fi
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
@@ -217,11 +239,14 @@ jobs:
             stage_url registration VITE_WEBSITE_REGISTRATION_URL "https://wmt-registration-staging.${sub}.workers.dev"
             # D-08: "Send a test" in Settings (the notify Worker on staging).
             echo "VITE_NOTIFY_URL=https://wmt-notify-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            # COACH: "Plan with me". The database keeps it closed until it's turned on.
+            echo "VITE_COACH_URL=https://wmt-coach-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",notify,"* ]]; then echo "VITE_NOTIFY_URL=https://wmt-notify-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            if [[ "$live" == *",coach,"* ]]; then echo "VITE_COACH_URL=https://wmt-coach-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then

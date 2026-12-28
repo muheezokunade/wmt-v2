@@ -262,7 +262,10 @@
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
 }
 .ring > span { position: relative; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; padding-bottom: 12px; }
+/* QURAN-WALK 2: each button as wide as its words, sharing what's left, so "Practise verse 13" stays on one line at 360;
+   at 320 the two buttons stack, each still on one line. */
+.pair { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.pair > a, .pair > button { flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; }
 .due { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-rewards); color: var(--label-rewards); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; }
 
 /* UX-GROW (Qur'an home board): one teal for the khatm, the week and the ring, in every look. */

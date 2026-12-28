@@ -105,7 +105,9 @@ select pg_temp.at('2027-04-05 22:30+00');
 select pg_temp.jobs();
 select is(pg_temp.sub(4), 'blocked notice', 'MT-05: unpaid after the usual 5 days, she''s blocked');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values ('05a00000-0000-4000-8000-0000000000b4', pg_temp.sp(), pg_temp.u(4), '2027-04-01', 'faith', 'Synthetic goal', 30, 'days');
-select is(pg_temp.tick(4, '2027-04-05'), 'ticking_blocked', 'MT-05: and can''t tick');
+-- SYNC-LATER: the 5th has locked by now, so ask on the 6th (the 5th's own late tick isn't refused for what's overdue any more).
+select pg_temp.at('2027-04-06 07:00+00');
+select is(pg_temp.tick(4, '2027-04-06'), 'ticking_blocked', 'MT-05: and can''t tick');
 select is((select count(*)::int from public.payments where space_id = pg_temp.sp() and user_id = pg_temp.u(4)), 0, 'MT-05: still never charged');
 
 -- With a free trial set, new people get it; someone back after leaving doesn't get a second start for nothing.

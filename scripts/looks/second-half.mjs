@@ -1,7 +1,7 @@
 /**
  * TH-01, second half of the screens (PR base th-01-looks): sign-in and first run, the Qur'an frame,
  * Grow and the other member screens, the You sub-pages and admin, with their states.
- * [slug, path, steps?, only at this width?]. A step is ['click', role, name], ['open', summary text], ['unfold', text of a summary or an opening button] or ['fill', label, text].
+ * [slug, path, steps?, only at this width?]. A step is ['click', role, name], ['open', summary text], ['unfold', text of a summary or an opening button], ['fill', label, text] or ['see', role, name] (wait for it).
  * /dev/looks/... exists only on this branch: prepare the main checkout with prepare-baseline.mjs.
  */
 const L = '/dev/looks/';
@@ -22,6 +22,12 @@ export const secondHalf = [
   ['welcome-6-long', L + 'welcome/6?family&long'],
   ['welcome-6-waiting', L + 'welcome/6?family&state=empty'],
   ['not-found-menu', '/not-a-real-looks-route', [['click', 'button', 'Menu']], 390],
+  // The coach: words on the sky card, and everything after it
+  ...['agree', 'start', 'chat', 'plan', 'refused', 'stuck', 'distress', 'shut', 'closed', 'full', 'last', 'after'].map((s) => ['coach-' + s, '/dev/coach/' + s]),
+  ['coach-goal', '/dev/coach/plan', [['click', 'button', /^Change your goal/]]],
+  ['coach-target', '/dev/coach/plan', [['click', 'button', /Change the target/]]],
+  ['coach-read-all', '/dev/coach/agree', [['click', 'button', 'Read all of it']]],
+  ['coach-saved', '/dev/coach/plan', [['click', 'button', /^Save to/], ['see', 'heading', /^Saved to/]]],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   // The Qur'an home before 23 Dec and after it: main and this branch both come here.
@@ -183,6 +189,7 @@ export async function runSteps(page, steps = []) {
     else if (kind === 'unfold') await page.locator('summary, button[aria-expanded]').filter({ hasText: a }).first().click({ timeout: 5000 });
     else if (kind === 'open') await openRow(page, a);
     else if (kind === 'fill') await page.locator('input, select, textarea').and(page.getByLabel(a)).first().fill(b, { timeout: 5000 });
+    else if (kind === 'see') await page.getByRole(a, { name: b }).first().waitFor({ timeout: 5000 });
     // A field one side of the comparison no longer has.
     else if (kind === 'fill if shown') { if (await page.getByLabel(a).count()) await runSteps(page, [['fill', a, b]]); }
     else throw new Error('Unknown step ' + kind);

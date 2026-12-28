@@ -77,7 +77,7 @@ describe('MISSED-DAY-PAGE: my own day', () => {
     expect(rows(/^Left undone · 1/)).toEqual(['Read the QuranMUST']);
     expect(rows(/^Done · 4/)).toEqual(['5:31amFajr', '9:34pmDhikr', '9:34pmWalk', '9:34pmPythonsaved at 10:10pm']);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Left undone · 1', 'Done · 4']);
-    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
+    expect(screen.getByRole('link', { name: 'Send voice note' }).getAttribute('href')).toBe('/today/item/i1');
   });
 
   it('a tick after the close is with what was left, and says so', async () => {
@@ -92,7 +92,7 @@ describe('MISSED-DAY-PAGE: my own day', () => {
     expect(await screen.findByText('Nothing was ticked before 11:00pm.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^Done/ })).toBeNull();
     expect(screen.getByText('An admin undid this since, so it no longer counts as missed.')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Record voice note' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send voice note' })).toBeNull();
     act(() => void queryClient.setQueryData(missedDayKey(TEST_SPACE.id, DAY, null), page({ status: 'pardoned', undone: false })));
     expect(await screen.findByText('It was pardoned since, so it no longer counts as missed.')).toBeTruthy();
   });
@@ -134,8 +134,8 @@ describe('MISSED-DAY-PAGE: the ways to it', () => {
     openToday([note], []);
     const card = await screen.findByRole('region', { name: 'Next step' });
     expect(within(card).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]).slice(0, 2))
-      .toEqual([['Record voice note', '/today/item/i1'], ['See what happened', `/today/missed/${yesterday}`]]);
-    expect(within(card).getByText(/^You missed yesterday\. Record your voice note by /)).toBeTruthy();
+      .toEqual([['Send voice note', '/today/item/i1'], ['See what happened', `/today/missed/${yesterday}`]]);
+    expect(within(card).getByText(/^You missed yesterday\. Send your voice note by /)).toBeTruthy();
   });
 
   it('and once it’s overdue', async () => {
@@ -207,7 +207,7 @@ describe('MISSED-DAY-PAGE: an owner or admin', () => {
     expect(await screen.findByText('“Read the Quran” is a MUST, and it wasn’t ticked before 11:00pm.')).toBeTruthy();
     expect(screen.getByText('Halimah · Tue 9 Mar')).toBeTruthy();
     expect(router.state.location.pathname + router.state.location.search).toBe('/admin/missed-days/day');
-    expect(screen.queryByRole('link', { name: 'Record voice note' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Send voice note' })).toBeNull();
     expect(seen.asked).toEqual([{ p_space: TEST_SPACE.id, p_day: DAY, p_member: 'm1' }]);
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findAllByRole('link', { name: /^See what happened/ })).toHaveLength(2);

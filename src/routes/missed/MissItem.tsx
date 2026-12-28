@@ -6,9 +6,9 @@ import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
-import { forgetNote } from '../../lib/keptNote';
+import { forgetNote, keptNote } from '../../lib/keptNote';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
+import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import { formatTimeIn } from '../../lib/time';
@@ -96,6 +96,15 @@ export function Component() {
   const [asking, setAsking] = useState(false);
   const [spending, setSpending] = useState(false);
   const whatsapp = useWhatsappNotes(item.data && item.data.kind !== 'donation' ? item.data.space_id : undefined);
+  // NOTES-ON-WHATSAPP: a recording already kept on this phone for this item, not yet sent, can still be sent from here.
+  const keepAs = auth.user && item.data ? `${auth.user.id} ${item.data.id}` : undefined;
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (RECORD_MISS_NOTES || !keepAs) return;
+    let live = true;
+    keptNote(keepAs).then((note) => { if (live) setKept(Boolean(note)); }, () => { if (live) setKept(false); });
+    return () => { live = false; };
+  }, [keepAs]);
   const timeZone = profile.data?.time_zone ?? 'Africa/Lagos';
   // N-24: her coin balance, beside what coins would clear.
   const coins = useMyDay(item.data?.space_id ?? '', item.data ? (auth.user?.id ?? null) : null).data?.stats.coins;
@@ -173,6 +182,8 @@ export function Component() {
       await Promise.all([['miss-items'], ['miss-item', id], ['my-day']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     } catch (err) {
       setError(missMessage(err));
+      // Turned off while she was here: read it again, so the recorder comes back and she has a way to send it.
+      if (err instanceof Error && err.message === 'whatsapp_off') void whatsapp.refetch();
     } finally {
       setBusy(false);
     }
@@ -193,6 +204,13 @@ export function Component() {
     }
   }
 
+  // NOTES-ON-WHATSAPP: the recorder shows only when the app records notes, when this Space doesn't take WhatsApp notes (or
+  // that couldn't be read, so there'd be no other way to send one), or for a note already recorded on this phone.
+  // Not known (failed, or paused with no connection and nothing saved) counts as off: the recorder can keep the note.
+  const whatsappOn = whatsapp.data === true;
+  const whatsappKnown = whatsapp.data !== undefined || whatsapp.fetchStatus === 'fetching';
+  const record = RECORD_MISS_NOTES || kept === true || !whatsappKnown || whatsapp.data === false;
+  const viaWhatsapp = !RECORD_MISS_NOTES && whatsappOn && !record;
   const title = it.kind === 'donation' ? 'Donation' : 'Voice note';
   const subline =
     it.kind === 'donation' ? 'For a missed day' : forMe ? 'From your buddy' : it.kind === 'buddy_note' ? `To ${name} · buddy note` : 'Your reflection';
@@ -279,12 +297,20 @@ export function Component() {
                 ))}
               </ol>
             )}
-            {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
-            <div className={s.recorder}>
-              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
-                keepAs={auth.user ? `${auth.user.id} ${it.id}` : undefined} sendError={asking || coinsFailed ? null : error} />
-            </div>
-            {whatsapp.data && it.status === 'open' && (
+            {record && awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
+            {record && (
+              <div className={s.recorder}>
+                <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this."
+                  keepAs={keepAs} sendError={asking || coinsFailed ? null : error} />
+              </div>
+            )}
+            {viaWhatsapp && it.status === 'open' && (
+              <div className={s.other}>
+                <p className={s.help}>Send it in the WMT WhatsApp group, then tap the button. An admin checks it there.</p>
+                <Button block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
+              </div>
+            )}
+            {!viaWhatsapp && whatsappOn && it.status === 'open' && (
               <div className={s.other}>
                 <p className={s.help}>Or send it in the WMT WhatsApp group. An admin checks it there.</p>
                 <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>

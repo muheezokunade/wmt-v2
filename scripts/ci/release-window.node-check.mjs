@@ -19,6 +19,36 @@ test('URGENT in the title, the nightly schedule and a manual release go at once'
   assert.equal(decide('workflow_dispatch', '14', ''), 'release');
 });
 
+test('ONE-RELEASE: commits that change nothing the app or Workers are built from release nothing, day or night', () => {
+  const scripts = ['scripts/oneoff/2026-12-25-look-up.sql', 'docs/runbooks/go-live.md', 'e2e/today.spec.ts', 'supabase/tests/database/x.test.sql'];
+  assert.equal(decide('push', '23', 'One-off look-up', scripts), 'nothing');
+  assert.equal(decide('push', '03', 'x', scripts), 'nothing');
+  assert.equal(decide('schedule', '23', '', scripts), 'nothing');
+  // One built file among them, and it's the usual rules.
+  for (const built of ['src/routes/today/Today.tsx', 'public/manifest.webmanifest', 'workers/payments/src/renewals.ts',
+    'supabase/migrations/20270222970000_x.sql', 'package-lock.json', 'vite.config.ts', 'index.html', 'scripts/build/carry-assets.mjs',
+    'scripts/security/csp.ts', '.github/workflows/deploy.yml']) {
+    assert.equal(decide('push', '23', 'x', [...scripts, built]), 'release', built);
+    assert.equal(decide('push', '14', 'x', [...scripts, built]), 'hold', built);
+    assert.equal(decide('schedule', '23', '', [...scripts, built]), 'release', built);
+  }
+  // A person's release, or production's commit unknown (no list), is as before.
+  assert.equal(decide('workflow_dispatch', '14', '', scripts), 'release');
+  assert.equal(decide('push', '23', 'x', null), 'release');
+  assert.equal(decide('push', '23', 'x', []), 'release');
+});
+
+test('deploy.yml: the gate reads what changed since production and holds on "nothing"', () => {
+  const text = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  assert.match(text, /release-gate\.mjs current-commit/);
+  assert.match(text, /git diff --name-only "\$live" "\$GITHUB_SHA"/);
+  assert.match(text, /CHANGED_FILES="\$RUNNER_TEMP\/changed-files" node scripts\/ci\/release-window\.mjs/);
+  assert.match(text, /if \[ "\$window" = "nothing" \]; then[\s\S]*?HOLD=true/);
+  // The nightly's "already live" check and the release gate's rollback are still there.
+  assert.match(text, /Production already serves \$\{GITHUB_SHA\}; nothing new to release/);
+  assert.match(text, /release-gate\.mjs guard/);
+});
+
 test('deploy.yml: every production step after the gate respects the hold', () => {
   const text = readFileSync('.github/workflows/deploy.yml', 'utf8');
   const gate = text.indexOf('Release window and database-first gate');

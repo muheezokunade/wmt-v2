@@ -323,6 +323,52 @@ AGREED.push(
         'photo that can’t open'].map((state) => `1440 photo: ${state}`),
     ], // states/run.mjs
   },
+  { // NOTES-ON-WHATSAPP (Reviewer, #830 26 Dec; waits for Muheez's yes): a missed day's voice note is sent in the WMT WhatsApp
+    // group, so "Record" reads "Send" (the owed note on Today and in Notifications), and the "Watch how" film, which shows a note
+    // recorded in the app, is gone from the missed card (Today is shorter by its row). Nothing else on either page.
+    pr: 881, states: [], admin: [],
+    pages: ['member-today', 'member-notifications'], // check.mjs
+  },
+);
+AGREED.push(
+  { // c4-saturday-2 (#897, Saturday 26 Dec, rebuilt from #894): what differs from main, each waiting for or given Muheez's yes (Reviewer, #830 07:12).
+    // With #911 and #912 joined in (Reviewer, #830 13:02): Today with long text is shorter at 390 (M-13) and has "Now" (P-11).
+    // #912's Who signed up isn't in any picture or state.
+    pr: 897, states: ['long text: Today'], admin: [],
+    pages: [
+      // Today: #869 NEWCOMERS (the practice day's words), #881 NOTES-ON-WHATSAPP ("Send" for "Record", no "Watch how" film), and
+      // #911 TODAY-TEN's ten fixes.
+      'member-today',
+      // Notifications: #881, the owed note's "Record" reads "Send".
+      'member-notifications',
+      // Welcome 4: #869, "Nothing starts until you finish." under "Save and finish later", and "count from your first day".
+      'member-welcome-4',
+    ], // check.mjs
+  },
+  { // Monday's join (#908): SOLO, NO-FEE, FEE-WORDS, FEE-DEADLINE and donation day, each accepted with pictures. Looked at side by
+    // side with main before listing (Claude 5, #830 26 Dec). Today, Notifications and Welcome 4 differ only by #897's pieces and
+    // match main again once #897 is in, so they aren't listed here.
+    pr: 908,
+    admin: ['Members, one open', 'Members, long name open'], // states/admin.mjs: the sheet's Solo switch, "Keep them as buddies", Membership fee
+    states: ['cancelling: still in the trial', // states/run.mjs: "You're in your 10 days" for "your free trial" (FEE-WORDS)
+      // After Cancel, the page reads the membership again and the harness answers every read empty. On main that empty answer
+      // shows "NO FEE · WMT is free."; with NO-FEE the read also asks my_fee_status, the harness refuses it, and the page keeps
+      // what Cancel set: "MEMBERSHIP · CANCELLED, Your access runs to …". Run with states/run.mjs on both (Claude 5, #830 26 Dec).
+      'cancelling: cancelled'],
+    pages: [
+      'member-settings', // "Your family and your buddy see your daily %" (SOLO)
+      'member-membership', // the days as the big words before paying, and "your 10 days" (FEE-WORDS)
+      'member-welcome-5', // "You record … and give …, It goes to the charity" (FEE-WORDS), "Your family and your buddy" (SOLO), first-day line (NEWCOMERS)
+    ], // check.mjs
+  },
+);
+AGREED.push(
+  { // c4-today-ten (#911, 26 Dec): ten Today fixes inside the restored page (B-02, M-13, M-14, M-15, N-26, N-27, N-36, P-08,
+    // P-09, P-11; Reviewer, #830 09:30).
+    // Unseen states: Today with long text is 123px shorter at 390 (M-13's gaps) and has "Now" by the dot (P-11) at 820 and 1440.
+    pr: 911, states: ['long text: Today'], admin: [],
+    pages: ['member-today'], // check.mjs (Reviewer, 11:52: Notifications and Welcome 4 match its base)
+  },
 );
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {

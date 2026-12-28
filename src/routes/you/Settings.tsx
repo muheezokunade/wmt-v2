@@ -5,7 +5,7 @@ import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../
 import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
-import { useMyBuddy } from '../../lib/buddy';
+import { useMyBuddy } from '../../lib/myBuddy';
 import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
@@ -19,6 +19,7 @@ import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { wentWrong } from '../../lib/wentWrong';
 import { UseMyLocation } from '../../components/UseMyLocation';
+import { CoachStop } from './CoachStop';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
@@ -485,6 +486,7 @@ export function Component() {
             )}
             {say('download')}
           </section>
+          {userId && <CoachStop userId={userId} />}
           {space.slug === 'wmt' && userId && <MoveMe spaceId={space.id} userId={userId} />}
 
           <ReportProblem spaceId={space.id} />

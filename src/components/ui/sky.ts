@@ -25,7 +25,10 @@ export function skyEnd(el: HTMLElement | null): void {
     // The photo is as wide as the page, so how far it moves down depends on that (looks.css). Where looks.css keeps it at
     // the column's 600px on a wider page, it says so.
     const width = !carries && getComputedStyle(page).getPropertyValue('--look-sky-column').trim() === '1' ? Math.min(area.width, 600) : area.width;
-    root.style.setProperty('--look-sky-drop', `${Math.max(0, Math.round(width * 0.2667 - 50))}px`);
+    // The rooftops sit 50px above the sky's end, unless the page says otherwise (Today on a phone, M-13: its band is
+    // shorter, so the photo goes lower and the minaret stays under the stats' words).
+    const lift = Number.parseFloat(getComputedStyle(page).getPropertyValue('--look-sky-lift')) || 50;
+    root.style.setProperty('--look-sky-drop', `${Math.max(0, Math.round(width * 0.2667 - lift))}px`);
   };
   measure();
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);

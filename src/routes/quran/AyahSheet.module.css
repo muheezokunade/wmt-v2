@@ -54,9 +54,11 @@
   color: var(--look-accent-text, var(--accent));
 }
 
-/* N-74: one row of actions. At a very large text size they wrap instead. */
-.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4.75rem, 100%), 1fr)); gap: .5rem; margin-top: 1rem; }
-.actions > button { min-width: 0; padding-inline: .25rem; font-size: var(--fs-meta); line-height: 1.125rem; white-space: normal; overflow-wrap: normal; }
+/* N-74: one row of actions. At a very large text size they wrap instead.
+   QURAN-WALK 3: each button as wide as its words (equal quarters broke "Save for revision" onto two lines at 390); what's
+   left is shared out. */
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.actions > button { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; font-size: var(--fs-meta); line-height: 1.125rem; white-space: nowrap; }
 .tafsir { margin-top: 1rem; }
 .tafsir h3 { margin: 0 0 .5rem; }
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { answerSheet, canTick as tickable, hasMember, showDone, signIn, watch } from './support';
 import { installReaderSamples } from './local/reader';
 

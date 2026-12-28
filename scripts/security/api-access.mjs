@@ -303,6 +303,9 @@ begin
               'WMT-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 4))
               || '-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 2)));`)}
   ${one('quran_focus_notes', `insert into public.quran_focus_notes (space_id, user_id, ayah, body) values (b, m, '1:1', 'F20 note');`)}
+  ${one('coach_sessions', `insert into public.coach_sessions (space_id, user_id, month) values (b, m, date_trunc('month', today)::date);`)}
+  ${one('coach_turns', `insert into public.coach_turns (id, session_id, space_id, user_id, said)
+      select gen_random_uuid(), c.id, b, m, 'F20 words' from public.coach_sessions c where c.space_id = b limit 1;`)}
   ${one('quran_hifdh_logs', `insert into public.quran_hifdh_logs (id, space_id, user_id, day, portion, units, unit, firmness)
       values (gen_random_uuid(), b, m, today, 'Al-Fatiha', 7, 'ayahs', 3);`)}
   ${one('quran_revision_ayahs', `insert into public.quran_revision_ayahs (space_id, user_id, ayah_key, page) values (b, m, '1:2', 1);`)}
@@ -355,7 +358,10 @@ console.log(`# Tables with no content in some Space: ${unseeded.length ? unseede
 function snapshot(V) {
   const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${V.id}')`);
   parts.push(`(select 'profiles:' || coalesce(md5(string_agg(p::text, '|' order by p.id)), '') from public.profiles p where p.id = any(array['${V.ids.join("','")}']::uuid[]))`);
-  return sql(`select concat_ws(E'\\n', ${parts.join(', ')})`);
+  // concat_ws takes at most 100 arguments, and there are nearly that many Space tables: join them in groups of 50, in order.
+  const groups = [];
+  for (let i = 0; i < parts.length; i += 50) groups.push(`concat_ws(E'\\n', ${parts.slice(i, i + 50).join(', ')})`);
+  return sql(`select concat_ws(E'\\n', ${groups.join(', ')})`);
 }
 const idList = (V) => `array['${V.ids.join("','")}']::uuid[]`;
 // Rows of the attacking Space A that name one of the target Space V's people.

@@ -35,6 +35,8 @@ jobs:
       - run: npm run lint
       - name: Sign-in stays in src/lib/auth (F-11)
         run: npm run check:auth
+      - name: An update takes the tables members are using safely (BUSY-TABLES)
+        run: npm run check:busy
       # F-16 (#269): the architecture page names every Worker, workflow and app area with every section,
       # and no new import cycle appears in src or workers (scripts/engineering, with their own tests).
       - name: Architecture page and import cycles (F-16)
