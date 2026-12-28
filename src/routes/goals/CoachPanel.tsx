@@ -61,9 +61,10 @@ export function CoachPanel({ ask, onClose, onAnswer, side, onSide }: { ask: Coac
     e.preventDefault();
     items[e.shiftKey ? items.length - 1 : 0]?.focus();
   }
+  // Put away it's no dialog: the app takes a new version by itself only while none is open (appUpdate.ts).
   return createPortal(
     <div className={room ? s.beside : s.over} data-coach-panel="" data-side={side} hidden={!shown} onClick={room ? undefined : onClose}>
-      <div ref={box} className={s.box} role="dialog" aria-modal={!room || undefined} aria-label="Plan with me" tabIndex={-1} onClick={(e) => {
+      <div ref={box} className={s.box} role={shown ? 'dialog' : undefined} aria-modal={(shown && !room) || undefined} aria-label="Plan with me" tabIndex={-1} onClick={(e) => {
         e.stopPropagation();
         // A way out of the coach, to the goal editor or Goals: the page they went to is what they want to see.
         if (room && (e.target as Element).closest('a[href^="/"]')) onClose();

@@ -155,6 +155,18 @@ async function walk(browser, who, width, member) {
       await picture('1-goals');
       await page.locator('main').getByRole('button', { name: /Plan with me/ }).click();
     });
+    await on('the button on Today opens it too, and closing goes back to Today', async () => {
+      await page.getByRole('button', { name: 'Close the coach' }).click();
+      await page.goto('/today');
+      await page.locator('[data-coach-button]').click({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Agree and start' }).waitFor();
+      await picture('1b-button');
+      await page.getByRole('button', { name: 'Close the coach' }).click();
+      await page.locator('[data-coach-button]').waitFor();
+      must(new URL(page.url()).pathname === '/today', 'closing left Today');
+      must(await page.locator('[data-coach-button]').evaluate((b) => b === document.activeElement), 'focus didn’t come back to the button');
+      await page.locator('[data-coach-button]').click();
+    });
     await on('the first screen: nothing starts before both ticks', async () => {
       const start = page.getByRole('button', { name: 'Agree and start' });
       await start.waitFor();
@@ -265,8 +277,10 @@ async function others(browser) {
         const nothing = async () => must(!/coach|plan with me/i.test(await page.locator('body').innerText()), 'the coach is mentioned');
         await page.goto('/goals');
         await page.getByText('Walk every day').first().waitFor({ timeout: 30_000 });
-        await page.waitForTimeout(1500);
+        // The button comes when the page is idle, 1.2 to about 5 seconds in.
+        await page.waitForTimeout(6000);
         await nothing();
+        must(await page.locator('[data-coach-button]').count() === 0, 'the coach’s button is there');
         await picture('goals');
         await page.goto('/goals/new');
         await page.getByRole('textbox').first().waitFor();

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { safeWhileAway } from '../app/appUpdate';
 import { SpaceContext } from '../app/space';
 import { AuthContext } from '../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachState } from '../lib/coach';
@@ -79,6 +80,10 @@ it('a phone: it opens over the page, and the phone’s Back button closes it', a
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close the coach' })); });
   expect(panel()).toBeNull();
   expect(router.state.location.state).toBeNull();
+  // Put away, it doesn't hold back an update while the app is out of sight.
+  expect(safeWhileAway(document, '/today')).toBe(true);
+  await tap();
+  expect(safeWhileAway(document, '/today')).toBe(false);
 });
 
 it('put away while it thinks: the answer still arrives, the button says so, and it’s there when they come back', async () => {
