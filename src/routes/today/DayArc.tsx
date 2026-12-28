@@ -99,9 +99,23 @@ function LabelText({ x, y, anchor, name, time, className, timeClass }: { x: numb
 const W = 358;
 const H = 200;
 
+/** ARC-NOW: which prayer the day is in, and what comes next. Only with real prayer times, and never once the day is locked. */
+export function whereNow(prayers: NonNullable<Props['prayers']>, nowHour: number | null, endHour: number): { current: string | null; next: string | null } {
+  const timed = prayers.filter((p) => p.time !== '').sort((a, b) => a.hour - b.hour);
+  if (nowHour === null || nowHour >= endHour || timed.length === 0) return { current: null, next: null };
+  // DRAWING ONLY: Fajr's time ends at sunrise, so nothing is lit from then until Dhuhr. The real build reads the day's own sunrise.
+  const last = timed.filter((p) => p.hour <= nowHour).pop();
+  const current = !last || (last.label === 'Fajr' && nowHour - last.hour > 1.25) ? null : last.label;
+  const ahead = timed.find((p) => p.hour > nowHour && p.hour < endHour);
+  const minutes = Math.max(1, Math.ceil(((ahead?.hour ?? endHour) - nowHour) * 60 - 0.01));
+  const left = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
+  return { current, next: `${ahead ? ahead.label : 'Locks'} in ${left}` };
+}
+
 export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figure, unit, subline, closes }: Props) {
   const gradient = useId();
   const themed = useThemed();
+  const here = whereNow(prayers, nowHour, endHour);
   const span = Math.max(1, endHour - startHour);
   const pos = (h: number) => {
     const u = Math.max(0, Math.min(1, (h - startHour) / span));
@@ -140,7 +154,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
 
   return (
     <div className={s.arc}>
-      {themed ? <LookArc {...{ prayers, startHour, endHour, nowHour, tasks, closes }} /> : <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
+      {themed ? <LookArc {...{ prayers, startHour, endHour, nowHour, tasks, closes }} current={here.current} /> : <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" className={s.arcTeal} />
@@ -172,19 +186,20 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
         {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Lock" time={closes} />}
         {nowAt && <text x={nowAt.x} y={nowAt.y} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--look-label, var(--ink-muted))" data-now="">Now</text>}
       </svg>}
-      <div className={s.arcCenter}>
+      <div className={s.arcCenter} data-next={(here.next && closes) ? '' : undefined}>
         <div className={s.pct}>
           {figure}
           {unit && <span className={s.pctUnit}>{unit}</span>}
         </div>
         <div className={s.arcSub}>{subline}</div>
+        {here.next && closes && <div className={s.arcNext}>{here.next}</div>}
       </div>
     </div>
   );
 }
 
 /** The arc in Dawn and Dusk (docs/design/themes/screens): smaller, with the prayers and the lock as dots and the actions as points between them. */
-function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: Pick<Props, 'prayers' | 'startHour' | 'endHour' | 'nowHour' | 'tasks' | 'closes'>) {
+function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes, current }: Pick<Props, 'prayers' | 'startHour' | 'endHour' | 'nowHour' | 'tasks' | 'closes'> & { current: string | null }) {
   const gradient = useId();
   const span = Math.max(1, endHour - startHour);
   const at = (hour: number) => {
@@ -219,9 +234,17 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, closes }: P
         const p = at(t.hour);
         return <circle key={i} cx={p.x} cy={p.y} r="3.5" className={t.done ? s.arcTask : s.arcTaskOpen} data-done={t.done || undefined} />;
       })}
-      {prayers.filter((p) => p.hour < endHour).map((p) => { const q = at(p.hour); return <circle key={p.label} cx={q.x} cy={q.y} r="6" className={s.arcDot} />; })}
+      {prayers.filter((p) => p.hour < endHour).map((p) => {
+        const q = at(p.hour);
+        return (
+          <g key={p.label}>
+            {p.label === current && <circle cx={q.x} cy={q.y} r="13" className={s.arcHalo} />}
+            <circle cx={q.x} cy={q.y} r="6" className={`${s.arcDot} ${nowHour !== null && p.hour > nowHour ? s.arcAhead : ''}`} />
+          </g>
+        );
+      })}
       <circle cx={end.x} cy={end.y} r="6" className={s.arcDot} />
-      {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={s.arcName} timeClass={s.arcTime} />)}
+      {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={l.name === current ? s.arcNameHere : nowHour !== null && nowHour < endHour ? s.arcNameSoft : s.arcName} timeClass={l.name === current ? s.arcTimeHere : s.arcTime} />)}
       {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Lock" time={closes} className={s.arcName} timeClass={s.arcTime} />}
       {now && <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />}
       {nowAt && <text x={nowAt.x} y={nowAt.y} textAnchor="middle" className={s.arcNowLabel} data-now="">Now</text>}
