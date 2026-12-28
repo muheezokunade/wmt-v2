@@ -111,3 +111,23 @@ describe('M-51: the day access ends is the same day everywhere', () => {
     expect(accessTo('2027-01-02T12:00:00Z', true, noon)).toBe('2 January 2027');
   });
 });
+
+// PAID-UP-TO (FEES-JANUARY, Reviewer #830 28 Dec 01:33): the last paid day is the last day whose lock (11pm) the paid time
+// reaches. Times are built in the machine's own zone, as longDate writes them, so these hold anywhere.
+describe('PAID-UP-TO: the last day the paid time covers', () => {
+  const at = (m: number, d: number, h: number, min = 0) => new Date(2027, m - 1, d, h, min).toISOString();
+  it('a month ending at midnight covers the day before', () => {
+    expect(paidUpTo(at(2, 1, 0))).toBe('31 January 2027');
+  });
+  it('a month ending at the 11pm lock, as after free days, covers that day itself', () => {
+    expect(paidUpTo(at(2, 10, 23))).toBe('10 February 2027');
+    expect(accessTo(at(2, 10, 23), true, Date.parse(at(1, 20, 12)))).toBe('10 February 2027');
+  });
+  it('a month ending mid-afternoon covers the day before, as it did', () => {
+    expect(paidUpTo(at(2, 3, 14))).toBe('2 February 2027');
+  });
+  it('a group with another lock time goes by its own', () => {
+    expect(paidUpTo(at(2, 10, 22, 30), '22:30')).toBe('10 February 2027');
+    expect(paidUpTo(at(2, 10, 22, 30))).toBe('9 February 2027');
+  });
+});

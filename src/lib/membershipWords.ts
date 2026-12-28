@@ -6,12 +6,23 @@ const DAY = 86_400_000;
 export const longDate = (at: string | number | Date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(at));
 
-/** The last paid day: the next payment is taken the day after it. */
-export const paidUpTo = (periodEnd: string) => longDate(Date.parse(periodEnd) - DAY);
+/** PAID-UP-TO (FEES-JANUARY, Reviewer #830 28 Dec 01:33): the last day the paid time covers is the last day whose close
+ *  (the lock, 11pm for WMT) it reaches. A month that ends at midnight covers the day before; one that ends at the 11pm lock,
+ *  as after free days, covers that day itself; one that ends mid-afternoon covers the day before, as it did. */
+const lastCovered = (end: number, lock = '23:00') => {
+  const [h, m] = lock.split(':').map(Number);
+  const at = new Date(end);
+  const closes = new Date(at.getFullYear(), at.getMonth(), at.getDate(), h ?? 23, m ?? 0).getTime();
+  return end >= closes ? end : end - DAY;
+};
+
+/** The last paid day: the last day whose lock the paid time reaches. */
+export const paidUpTo = (periodEnd: string, lock?: string) => longDate(lastCovered(Date.parse(periodEnd), lock));
 
 /** The day their access ends: the last paid day, as in "Paid up to", or the day a free trial ends. Never a day that has
  *  passed: a period that ends later today, or one given more time (D-20), still runs today. */
-export const accessTo = (until: string, paid: boolean, now = Date.now()) => longDate(paid ? Math.max(Date.parse(until) - DAY, now) : until);
+export const accessTo = (until: string, paid: boolean, now = Date.now(), lock?: string) =>
+  longDate(paid ? Math.max(lastCovered(Date.parse(until), lock), now) : until);
 
 /** The last day of `months` paid from `from`. As in the database, 31 January and a month is the end of February. */
 export function lastPaidDay(from: Date, months: number): Date {
