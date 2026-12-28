@@ -29,6 +29,7 @@ import { lastStepUrl } from '../../lib/whatsappLastStep';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
+import { prayersApartOn } from '../../lib/prayersApart';
 
 /**
  * The first 10 days (D-11; 07 C20; canvas First 10 days 1 to 6): six short steps after joining.
@@ -269,6 +270,10 @@ export function Component() {
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
   const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
+  // PRAYERS-APART: their first counted day is tomorrow, by their own date. private.covenant_version goes by the same rule
+  // (the member's date + 1, 997550), so the words shown and the rules version recorded always agree: change both together.
+  const firstDay = new Date(Date.parse(`${dayIn(new Date())}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const apartFromFirstDay = prayersApartOn(firstDay);
   // NEWCOMERS: a first counted day more than a day away (the season's first day): they practise until then.
   const firstCounted = useFirstCountedDay(space.id, userId);
   const practise = fromOldApp ? null : laterFirstDay(firstCounted.data, dayIn(new Date()));
@@ -546,7 +551,10 @@ export function Component() {
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers count from your first day too. These are extra.</p>
+        {/* PRAYERS-APART: their first counted day is tomorrow, so the new words come the day before the start date. */}
+        <p className={s.note}>{apartFromFirstDay
+          ? 'Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.'
+          : 'Your five prayers count from your first day too. These are extra.'}</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
@@ -636,9 +644,13 @@ export function Component() {
       r.reflectionMinutes > 0 && <>record <b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
       r.pledgeKobo > 0 && <>give <b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
+    // PRAYERS-APART (SAYS-OTHERWISE 9, Reviewer c692): from the start date, by their first day (tomorrow, their own date), the
+    // day also needs all five prayers. Before it, the two lines read as they do now.
+    const apart = apartFromFirstDay;
     const list: Array<[string, ReactNode]> = [
-      [`${r.standard}% by ${lock}? You’re good.`, <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
-      [`Under ${r.standard}%? That’s a missed day.`,
+      [apart ? `All five prayers and ${r.standard}% of your actions by ${lock}? You’re good.` : `${r.standard}% by ${lock}? You’re good.`,
+        <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
+      [apart ? `A prayer left, or under ${r.standard}%? That’s a missed day.` : `Under ${r.standard}%? That’s a missed day.`,
         owed.length
           ? <>You {owed[0]}{owed[1] && <>, and {owed[1]}</>}.{r.pledgeKobo > 0 && ' It goes to the charity, not to WMT.'} If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.</>
           : <>It shows on your record, and tomorrow is a new day.</>],
@@ -664,7 +676,8 @@ export function Component() {
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
         </label>
-        <Link className={s.rulebook} to="/terms" onClick={() => { readingRulesFor = accepted ? userId : null; }}>
+        {/* Reviewer, 28 Dec 05:40: the rulebook goes by their first day, the day private.covenant_version records. */}
+        <Link className={s.rulebook} to={`/terms?day=${firstDay}`} onClick={() => { readingRulesFor = accepted ? userId : null; }}>
           Read the full rulebook
         </Link>
         <div className={s.spacer} />
@@ -674,7 +687,8 @@ export function Component() {
           missing={!accepted && 'Tick the box to continue.'}
           onClick={() =>
             void run(async () => {
-              await acceptCovenant(space.id);
+              // SHOWN: the version of the words on this screen, from the same `apart` that chose them, not the date again.
+              await acceptCovenant(space.id, apart ? '2027-01' : '2026-12');
               readingRulesFor = null;
               await saveOnboarding(space.id, 6);
             }, 6)
