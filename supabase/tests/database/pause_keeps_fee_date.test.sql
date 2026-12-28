@@ -1,6 +1,7 @@
 -- PAUSE-FEE (Muheez, 28 Dec): "Pausing does not extend your payment date." Done when:
---   * a new pause of all actions, however it's made and however it ends, never moves the fee date, the paid period or the
---     end of the free days, and the log says nothing moved;
+--   * a pause of all actions made from the start date (1 January 2027) on, however it's made and however it ends, never moves
+--     the fee date or the paid period, and the log says nothing moved;
+--   * in the free days a pause moves their end by its length, whatever the date;
 --   * a date an earlier pause had already moved stays, and only what that same pause added can go back;
 --   * coming back after being deactivated still moves the date by the days away;
 --   * with a start date set, a pause made before it (Lagos day) is under the old rule to its end, one made from it on isn't;
@@ -10,7 +11,15 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(65);
+select plan(68);
+
+-- Pauses are saved with the real clock (created_at), so these set the start date instead of waiting for it. Long past: the rule holds.
+create temp table as_shipped as select private.pause_fee_rule_from() as d;
+create function pg_temp.rule_from(p date) returns void language plpgsql as $$
+begin
+  execute format($f$create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $b$ select %L::date $b$ $f$, p);
+end $$;
+select pg_temp.rule_from('2000-01-01');
 
 create function pg_temp.sp() returns uuid language sql as $$ select 'fee00000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.u(n int) returns uuid language sql as $$
@@ -30,9 +39,9 @@ select pg_temp.sp(), pg_temp.u(n), 'fee00000-0000-4000-8000-0000000000d1', 'acti
 insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at) values
   (pg_temp.sp(), pg_temp.u(8), 'fee00000-0000-4000-8000-0000000000d1', 'trialing', '2027-03-20 22:00+00');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
-  ('fee00000-0000-4000-8000-0000000000b8', pg_temp.sp(), pg_temp.u(8), '2027-03-01', 'faith', 'Read every day', 30, 'days');
+  ('fee00000-0000-4000-8000-0000000000b8', pg_temp.sp(), pg_temp.u(9), '2027-03-01', 'faith', 'Read every day', 30, 'days');
 insert into public.tasks (space_id, owner_id, goal_id, title, effective_from) values
-  (pg_temp.sp(), pg_temp.u(8), 'fee00000-0000-4000-8000-0000000000b8', 'Read 2 pages', '2027-03-10');
+  (pg_temp.sp(), pg_temp.u(9), 'fee00000-0000-4000-8000-0000000000b8', 'Read 2 pages', '2027-03-10');
 
 create function pg_temp.act_as(n int) returns void language plpgsql as $$
 begin
@@ -54,12 +63,12 @@ begin
   perform public.admin_create_pause(pg_temp.sp(), pg_temp.u(n), p_from, p_to, true, '{}', 'Raised on WhatsApp: a family emergency.');
   reset role;
 end $$;
--- As a pause made before 28 December did: it moves the date by its days, and the log says so.
+-- A pause made before the start date: it moves the date by its days, and the log says so.
 create function pg_temp.old_pause(n int, p_from date, p_to date) returns void language plpgsql as $$
 begin
-  perform set_config('wmt.days_away', 'on', true);
+  perform pg_temp.rule_from('2999-01-01');
   perform pg_temp.pause(n, p_from, p_to);
-  perform set_config('wmt.days_away', '', true);
+  perform pg_temp.rule_from('2000-01-01');
 end $$;
 create function pg_temp.end_it(n int, p_mistake boolean default false) returns void language plpgsql as $$
 begin
@@ -169,9 +178,9 @@ begin
   values (pg_temp.sp(), v_u, 'fee00000-0000-4000-8000-0000000000d1', (case when p_trial then 'trialing' else 'active' end)::public.subscription_status,
           case when not p_trial then '2027-04-09 10:00+00'::timestamptz end, case when not p_trial then '2027-04-09 10:00+00'::timestamptz end,
           case when p_trial then '2027-03-20 22:00+00'::timestamptz end);
-  if p_old then perform set_config('wmt.days_away', 'on', true); end if;
+  if p_old then perform pg_temp.rule_from('2999-01-01'); end if;
   insert into public.pauses (space_id, user_id, start_day, end_day) values (pg_temp.sp(), v_u, '2027-03-13', '2027-03-17');   -- 5 days
-  perform set_config('wmt.days_away', '', true);
+  if p_old then perform pg_temp.rule_from('2000-01-01'); end if;
   perform pg_temp.act_as(0);
   perform public.deactivate_member(pg_temp.sp(), v_u, 'Away for a while, made up.');       -- from the 11th
   perform pg_temp.at('2027-03-20 09:00+00');
@@ -182,42 +191,51 @@ end $$;
 select is(pg_temp.away('1', false), '19 Apr', 'PAUSE-FEE-21: 10 days away, 5 of them in a pause that moved nothing: all 10 are kept');
 select is(pg_temp.away('2', true), '19 Apr', 'PAUSE-FEE-22: 5 of them in a pause from before, which had moved them: 10 again, never 15');
 select is(pg_temp.away('3', false, true), '30 Mar', 'PAUSE-FEE-23: in the free days: the free days left are kept too');
-select is((select string_agg(details ->> 'days', ',' order by actor_id) from public.audit_log where space_id = pg_temp.sp() and action = 'subscription.away_days_added'), '5,5',
-  'PAUSE-FEE-24: and the days added that way are in the log');
+select is((select string_agg(details ->> 'days', ',' order by actor_id) from public.audit_log where space_id = pg_temp.sp() and action = 'subscription.away_days_added'), '5',
+  'PAUSE-FEE-24: and the days added that way are in the log, only for the pause that had moved nothing');
 update public.pauses set cancelled_at = now() where user_id::text like 'fee00000-0000-4000-8000-0000000001e%' and start_day = '2027-03-13';
 select is((select string_agg(to_char(coalesce(next_charge_at, trial_ends_at) at time zone 'UTC', 'DD Mon'), ',' order by user_id) from public.subscriptions where user_id::text like 'fee00000-0000-4000-8000-0000000001e%'),
-  '19 Apr,14 Apr,30 Mar', 'PAUSE-FEE-25: cancelling those pauses takes back only what a pause itself had added');
+  '19 Apr,14 Apr,25 Mar', 'PAUSE-FEE-25: cancelling those pauses takes back only what a pause itself had added');
 
 -- Free days, and a fee that falls due inside a pause ------------------------------------------------------------------------------
 select pg_temp.at('2027-03-17 09:00+00');
 select pg_temp.pause(8, '2027-03-18', '2027-03-27');
-select is(pg_temp.dates(8), 'trialing 20 Mar', 'PAUSE-FEE-26: the free days end when they would have');
+select is(pg_temp.dates(8) || ', ' || pg_temp.logged(8), 'trialing 30 Mar, +10', 'PAUSE-FEE-26: the free days wait for a pause, as before: they end 10 days later');
+select pg_temp.at('2027-03-19 09:00+00');
+select pg_temp.end_it(8);
+select is(pg_temp.dates(8), 'trialing 22 Mar', 'PAUSE-FEE-27: ended on its 2nd day: the 2 used stay, the 8 come off');
+update public.pauses set cancelled_at = now() where user_id = pg_temp.u(8) and cancelled_at is null;
+select is(pg_temp.dates(8), 'trialing 20 Mar', 'PAUSE-FEE-28: and nothing is left behind');
+-- 9 pays by transfer, due on 20 March at 11pm.
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at) values
+  (pg_temp.sp(), pg_temp.u(9), 'fee00000-0000-4000-8000-0000000000d1', 'active', '2027-02-20 22:00+00', '2027-03-20 22:00+00', '2027-03-20 22:00+00');
+select pg_temp.pause(9, '2027-03-19', '2027-03-27');
 select pg_temp.at('2027-03-20 22:05+00');
-select ok(private.trial_payments() >= 1, 'PAUSE-FEE-27: they end inside the pause');
-select is((select status::text from public.subscriptions where user_id = pg_temp.u(8)), 'past_due', 'PAUSE-FEE-28: and the fee is due');
-select is((select count(*)::int from public.notifications where user_id = pg_temp.u(8) and dedupe_key like 'trial-ended:%'), 1, 'PAUSE-FEE-29: she''s told what to pay, as anyone is');
-create temp table last_day as select grace_ends_at from public.subscriptions where user_id = pg_temp.u(8);
+select is((select count(*)::int from public.claim_renewals(50) c join public.subscriptions s on s.id = c.subscription_id where s.user_id = pg_temp.u(9)), 0, 'PAUSE-FEE-29: no card, so nothing is charged');
+select is((select status::text from public.subscriptions where user_id = pg_temp.u(9)) || ' ' ||
+  (select count(*) from public.notifications where user_id = pg_temp.u(9) and title = 'Your membership is due today'), 'past_due 1', 'PAUSE-FEE-30: the fee falls due inside the pause, and they''re told, as anyone is');
+create temp table last_day as select grace_ends_at from public.subscriptions where user_id = pg_temp.u(9);
 select set_config('wmt.test_now', ((select grace_ends_at from last_day) - interval '2 hours')::text, true) is null;
 select private.trial_payments();
-select is((select count(*)::int from public.notifications where user_id = pg_temp.u(8) and dedupe_key like 'grace-last:%'), 1, 'PAUSE-FEE-30: and on the last day to pay');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u(9) and dedupe_key like 'grace-last:%'), 1, 'PAUSE-FEE-31: and on the last day to pay');
 -- FEE-DEADLINE (20270222940000) wrote the sentence this corrects. Without it there's nothing to correct yet.
 select case when pg_get_functiondef('private.trial_payments()'::regprocedure) ~ 'each day until you pay is missed'
-  then is((select body from public.notifications where user_id = pg_temp.u(8) and dedupe_key like 'grace-last:%'),
-    'Pay ₦5,000 on your Membership page by 11pm today. If not, ticking pauses from tomorrow until you pay.', 'PAUSE-FEE-31: which doesn''t say a paused day is missed')
+  then is((select body from public.notifications where user_id = pg_temp.u(9) and dedupe_key like 'grace-last:%'),
+    'Pay ₦5,000 on your Membership page by 11pm today. If not, ticking pauses from tomorrow until you pay.', 'PAUSE-FEE-32: which doesn''t say a paused day is missed')
   else skip('FEE-DEADLINE isn''t here yet', 1) end;
 select pg_temp.at('2027-03-26 22:30+00');
-select is((select count(*)::int from private.overdue_items(pg_temp.sp(), pg_temp.u(8), private.rules_now())), 1, 'PAUSE-FEE-32: still unpaid on the 26th, past the deadline');
-select is(private.close_member_day(pg_temp.sp(), pg_temp.u(8), '2027-03-26')::text, 'paused', 'PAUSE-FEE-33: that day is still paused: nothing missed, the streak safe');
-select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(8)), 0, 'PAUSE-FEE-34: and she owes no voice note for it');
+select is((select count(*)::int from private.overdue_items(pg_temp.sp(), pg_temp.u(9), private.rules_now())), 1, 'PAUSE-FEE-33: still unpaid on the 26th, past the deadline');
+select is(private.close_member_day(pg_temp.sp(), pg_temp.u(9), '2027-03-26')::text, 'paused', 'PAUSE-FEE-34: that day is still paused: nothing missed, the streak safe');
+select is((select count(*)::int from public.miss_items where member_id = pg_temp.u(9)), 0, 'PAUSE-FEE-35: and she owes no voice note for it');
 select pg_temp.at('2027-03-28 22:30+00');
-select is(private.close_member_day(pg_temp.sp(), pg_temp.u(8), '2027-03-28')::text, 'missed', 'PAUSE-FEE-35: the first day after the pause counts like anyone''s with an unpaid fee');
+select is(private.close_member_day(pg_temp.sp(), pg_temp.u(9), '2027-03-28')::text, 'missed', 'PAUSE-FEE-36: the first day after the pause counts like anyone''s with an unpaid fee');
 
 -- A renewal inside a pause.
 select pg_temp.at('2027-04-05 09:00+00');
 select pg_temp.pause(1, '2027-04-06', '2027-04-12');
 select pg_temp.at('2027-04-09 09:55+00');
-select is((select count(*)::int from public.claim_renewals(50) c join public.subscriptions s on s.id = c.subscription_id where s.user_id = pg_temp.u(1)), 0, 'PAUSE-FEE-36: not a minute early');
-select is(pg_temp.dates(1), 'active 09 Apr 09 Apr', 'PAUSE-FEE-37: still due on the 9th');
+select is((select count(*)::int from public.claim_renewals(50) c join public.subscriptions s on s.id = c.subscription_id where s.user_id = pg_temp.u(1)), 0, 'PAUSE-FEE-37: not a minute early');
+select is(pg_temp.dates(1), 'active 09 Apr 09 Apr', 'PAUSE-FEE-38: still due on the 9th');
 insert into public.billing_customers (id, space_id, user_id, paystack_customer_code, email) values
   ('fee00000-0000-4000-8000-0000000000c0', pg_temp.sp(), pg_temp.u(1), 'CUS_pause_fee', 'pause-fee-1@example.test');
 insert into public.payment_methods (id, space_id, customer_id, authorization_code, reusable) values
@@ -225,27 +243,23 @@ insert into public.payment_methods (id, space_id, customer_id, authorization_cod
 update public.subscriptions set payment_method_id = 'fee00000-0000-4000-8000-0000000000c1' where user_id = pg_temp.u(1);
 select pg_temp.at('2027-04-09 10:05+00');
 create temp table claimed as select s.user_id from public.claim_renewals(50) c join public.subscriptions s on s.id = c.subscription_id;
-select is((select count(*)::int from claimed where user_id = pg_temp.u(1)), 1, 'PAUSE-FEE-38: a saved card is charged on that day, pause or not');
+select is((select count(*)::int from claimed where user_id = pg_temp.u(1)), 1, 'PAUSE-FEE-39: a saved card is charged on that day, pause or not');
 
 -- Who can call it, and what the database keeps ------------------------------------------------------------------------------------
 select ok(not has_function_privilege('authenticated', 'private.pause_moves_fee()', 'execute') and not has_function_privilege('anon', 'private.pause_moves_fee()', 'execute'),
-  'PAUSE-FEE-39: nobody can call the function themselves');
+  'PAUSE-FEE-40: nobody can call the function themselves');
 select ok(not has_function_privilege('authenticated', 'private.pause_fee_days(uuid,uuid,uuid)', 'execute')
-      and not has_function_privilege('authenticated', 'private.away_days_keep_fee(uuid,uuid,date,date,uuid)', 'execute'), 'PAUSE-FEE-40: nor its two helpers');
-select is((select count(*)::int from pg_trigger where tgrelid = 'public.pauses'::regclass and tgname = 'pauses_move_fee' and tgenabled = 'O'), 1, 'PAUSE-FEE-41: the same one trigger, still on');
-select ok(pg_get_functiondef('private.pause_moves_fee()'::regprocedure) ~ 'for update', 'PAUSE-FEE-42: it locks the membership before it reads what the pause added');
-select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'private.pause_moves_fee()'::regprocedure), 'PAUSE-FEE-43: with the usual safe search path');
+      and not has_function_privilege('authenticated', 'private.away_days_keep_fee(uuid,uuid,date,date,uuid)', 'execute'), 'PAUSE-FEE-41: nor its two helpers');
+select is((select count(*)::int from pg_trigger where tgrelid = 'public.pauses'::regclass and tgname = 'pauses_move_fee' and tgenabled = 'O'), 1, 'PAUSE-FEE-42: the same one trigger, still on');
+select ok(pg_get_functiondef('private.pause_moves_fee()'::regprocedure) ~ 'for update', 'PAUSE-FEE-43: it locks the membership before it reads what the pause added');
+select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'private.pause_moves_fee()'::regprocedure), 'PAUSE-FEE-44: with the usual safe search path');
 select ok((select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.reactivate_member(uuid,uuid,uuid)'::regprocedure)
-      and not has_function_privilege('anon', 'public.reactivate_member(uuid,uuid,uuid)', 'execute'), 'PAUSE-FEE-44: and reactivate_member keeps its own');
+      and not has_function_privilege('anon', 'public.reactivate_member(uuid,uuid,uuid)', 'execute'), 'PAUSE-FEE-45: and reactivate_member keeps its own');
 
--- The start date (private.pause_fee_rule_from). Pauses are saved with the real clock, so the dates here are counted from today.
-select is(private.pause_fee_rule_from(), null::date, 'PAUSE-FEE-45: the start date is empty: the rule holds for every new pause, as all of the above shows');
+-- The start date itself (private.pause_fee_rule_from), counted from the real today -------------------------------------------------
+select is((select d from as_shipped), '2027-01-01'::date, 'PAUSE-FEE-46: the start date is 1 January 2027');
 select ok(not has_function_privilege('authenticated', 'private.pause_fee_rule_from()', 'execute') and not has_function_privilege('anon', 'private.pause_fee_rule_from()', 'execute'),
-  'PAUSE-FEE-46: nobody can call it themselves');
-create function pg_temp.rule_from(p date) returns void language plpgsql as $$
-begin
-  execute format($f$create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $b$ select %L::date $b$ $f$, p);
-end $$;
+  'PAUSE-FEE-47: nobody can call it themselves');
 create function pg_temp.today() returns date language sql as $$ select (now() at time zone 'Africa/Lagos')::date $$;
 insert into auth.users (id, email) select ('fee00000-0000-4000-8000-0000000002e' || n)::uuid, 'pause-fee-2' || n || '@example.test' from generate_series(0, 9) n;
 update public.profiles set time_zone = 'Africa/Lagos', first_name = 'Synth' where id::text like 'fee00000-0000-4000-8000-0000000002e%';
@@ -266,64 +280,70 @@ select public.request_pause(pg_temp.sp(), '2027-03-13', '2027-03-19', true, '{}'
 select pg_temp.act_as(0);
 select public.decide_pause_request(pg_temp.req(20), true);
 reset role;
-select is(pg_temp.dates(20) || ', ' || pg_temp.logged(20), 'active 16 Apr 16 Apr, +7', 'PAUSE-FEE-47: before the start date, an approved request moves the fee date by its 7 days');
+select is(pg_temp.dates(20) || ', ' || pg_temp.logged(20), 'active 16 Apr 16 Apr, +7', 'PAUSE-FEE-48: before the start date, an approved request moves the fee date by its 7 days');
 select pg_temp.act_as(20);
 select public.cancel_pause_request(pg_temp.req(20));
 reset role;
-select is(pg_temp.dates(20) || ', ' || pg_temp.logged(20), 'active 09 Apr 09 Apr, +7 -7', 'PAUSE-FEE-48: and cancelling it gives those 7 back');
+select is(pg_temp.dates(20) || ', ' || pg_temp.logged(20), 'active 09 Apr 09 Apr, +7 -7', 'PAUSE-FEE-49: and cancelling it gives those 7 back');
 select pg_temp.pause(n, '2027-03-11', '2027-03-20') from unnest(array[22, 23, 24, 25]) n;
-select is(pg_temp.dates(22), 'active 19 Apr 19 Apr', 'PAUSE-FEE-49: an admin''s pause of 10 days moves it 10');
+select is(pg_temp.dates(22), 'active 19 Apr 19 Apr', 'PAUSE-FEE-50: an admin''s pause of 10 days moves it 10');
 select pg_temp.at('2027-03-14 09:00+00');
 select pg_temp.end_it(22);
-select is(pg_temp.dates(22) || ', ' || pg_temp.logged(22), 'active 13 Apr 13 Apr, +10 +4 -10', 'PAUSE-FEE-50: ended on its 4th day: the 4 used stay, the 6 come off');
+select is(pg_temp.dates(22) || ', ' || pg_temp.logged(22), 'active 13 Apr 13 Apr, +10 +4 -10', 'PAUSE-FEE-51: ended on its 4th day: the 4 used stay, the 6 come off');
 select pg_temp.pause(26, '2027-03-15', '2027-03-17');
-select is(pg_temp.dates(26), 'trialing 23 Mar', 'PAUSE-FEE-51: the free days wait for a pause made before the date, as they did');
+select is(pg_temp.dates(26), 'trialing 23 Mar', 'PAUSE-FEE-52: the free days wait for a pause made before the date');
 
 -- The date comes. What was made before it stays under the old rule to its end.
 select pg_temp.rule_from(pg_temp.today());
 select is((pg_temp.preview(23) ->> 'fee_now') || ' ' || (pg_temp.preview(23) -> 'end' ->> 'fee_after'), '2027-04-19 2027-04-13',
-  'PAUSE-FEE-52: made before the date, ended after it: the sheet says what ending it does');
+  'PAUSE-FEE-53: made before the date, ended after it: the sheet says what ending it does');
 select pg_temp.end_it(23);
-select is(pg_temp.dates(23) || ', ' || pg_temp.logged(23), 'active 13 Apr 13 Apr, +10 +4 -10', 'PAUSE-FEE-53: and that''s what happens: the 4 days put back still carry their own');
+select is(pg_temp.dates(23) || ', ' || pg_temp.logged(23), 'active 13 Apr 13 Apr, +10 +4 -10', 'PAUSE-FEE-54: and that''s what happens: the 4 days put back still carry their own');
 select pg_temp.end_it(24, true);
 select is(pg_temp.dates(24), (select 'active ' || x || ' ' || x from (select to_char(date '2027-04-09' + count(*)::int, 'DD Mon') x from (select generate_series(start_day, end_day, interval '1 day')
-    from public.pauses where user_id = pg_temp.u(24) and cancelled_at is null) k) y), 'PAUSE-FEE-54: ended as a mistake: the date keeps only the days still paused');
+    from public.pauses where user_id = pg_temp.u(24) and cancelled_at is null) k) y), 'PAUSE-FEE-55: ended as a mistake: the date keeps only the days still paused');
 select pg_temp.pause(25, '2027-03-25', '2027-03-29');
-select is(pg_temp.dates(25) || ', ' || pg_temp.logged(25), 'active 19 Apr 19 Apr, +10', 'PAUSE-FEE-55: a second pause, made from the date on, adds nothing to the first one''s 10');
+select is(pg_temp.dates(25) || ', ' || pg_temp.logged(25), 'active 19 Apr 19 Apr, +10', 'PAUSE-FEE-56: a second pause, made from the date on, adds nothing to the first one''s 10');
 update public.pauses set cancelled_at = now() where user_id = pg_temp.u(25) and start_day = '2027-03-25';
-select is(pg_temp.dates(25), 'active 19 Apr 19 Apr', 'PAUSE-FEE-56: and cancelling the second takes nothing');
+select is(pg_temp.dates(25), 'active 19 Apr 19 Apr', 'PAUSE-FEE-57: and cancelling the second takes nothing');
 update public.pauses set cancelled_at = now() where user_id = pg_temp.u(25) and start_day = '2027-03-11';
-select is(pg_temp.dates(25), 'active 09 Apr 09 Apr', 'PAUSE-FEE-57: cancelling the first takes its own 10');
+select is(pg_temp.dates(25), 'active 09 Apr 09 Apr', 'PAUSE-FEE-58: cancelling the first takes its own 10');
+
+select pg_temp.pause(26, '2027-03-19', '2027-03-20');
+select is(pg_temp.dates(26), 'trialing 25 Mar', 'PAUSE-FEE-59: and for one made from the date on');
 
 -- Asked for before the date, approved on it: made when it's approved.
 select pg_temp.act_as(0);
 select public.decide_pause_request(pg_temp.req(21), true);
 reset role;
-select is(pg_temp.dates(21) || ', ' || pg_temp.logged(21), 'active 09 Apr 09 Apr, nothing', 'PAUSE-FEE-58: a request approved from the date on moves nothing, whenever it was asked for');
+select is(pg_temp.dates(21) || ', ' || pg_temp.logged(21), 'active 09 Apr 09 Apr, nothing', 'PAUSE-FEE-60: a request approved from the date on moves nothing, whenever it was asked for');
 select pg_temp.at('2027-03-17 09:00+00');
 select pg_temp.end_it(21);
-select is(pg_temp.dates(21) || ', ' || pg_temp.logged(21), 'active 09 Apr 09 Apr, nothing', 'PAUSE-FEE-59: nor does ending it early');
+select is(pg_temp.dates(21) || ', ' || pg_temp.logged(21), 'active 09 Apr 09 Apr, nothing', 'PAUSE-FEE-61: nor does ending it early');
 
--- A date long past is the same as none.
+-- No date, or one long past: every new pause.
+select pg_temp.rule_from(null);
+select pg_temp.pause(29, '2027-03-25', '2027-03-27');
+select is(pg_temp.dates(29), 'active 09 Apr 09 Apr', 'PAUSE-FEE-62: no date set: no new pause moves a fee date');
 select pg_temp.rule_from(pg_temp.today() - 400);
 select pg_temp.pause(20, '2027-03-25', '2027-03-27');
-select is(pg_temp.dates(20), 'active 09 Apr 09 Apr', 'PAUSE-FEE-60: a date already past: no new pause moves anything');
+select is(pg_temp.dates(20), 'active 09 Apr 09 Apr', 'PAUSE-FEE-63: nor with one already past');
 
 -- The day is Lagos's, to the minute.
 select pg_temp.rule_from('2027-01-01');
 insert into public.pauses (space_id, user_id, start_day, end_day, created_at) values (pg_temp.sp(), pg_temp.u(27), '2027-03-25', '2027-03-27', '2026-12-31 22:59:59+00');
 insert into public.pauses (space_id, user_id, start_day, end_day, created_at) values (pg_temp.sp(), pg_temp.u(28), '2027-03-25', '2027-03-27', '2026-12-31 23:00:00+00');
-select is(pg_temp.dates(27), 'active 12 Apr 12 Apr', 'PAUSE-FEE-61: made at 11:59pm in Lagos on 31 December, for 1 January: the old rule');
-select is(pg_temp.dates(28), 'active 09 Apr 09 Apr', 'PAUSE-FEE-62: made at midnight: the new one');
+select is(pg_temp.dates(27), 'active 12 Apr 12 Apr', 'PAUSE-FEE-64: made at 11:59pm in Lagos on 31 December: it moves the date');
+select is(pg_temp.dates(28), 'active 09 Apr 09 Apr', 'PAUSE-FEE-65: made at midnight: it doesn''t');
 
 -- Away and back moves the date by the days away, whatever the date is and whichever rule a pause inside them had.
 insert into auth.users (id, email) select ('fee00000-0000-4000-8000-0000000001e' || n)::uuid, 'pause-fee-1' || n || '@example.test' from generate_series(4, 6) n;
 update public.profiles set time_zone = 'Africa/Lagos' where id::text like 'fee00000-0000-4000-8000-0000000001e%';
 select pg_temp.rule_from(pg_temp.today() + 5);
-select is(pg_temp.away('4', false), '19 Apr', 'PAUSE-FEE-63: 10 days away, 5 in a pause made before the date: 10, never 15');
+select is(pg_temp.away('4', false), '19 Apr', 'PAUSE-FEE-66: 10 days away, 5 in a pause made before the date: 10, never 15');
 select pg_temp.rule_from(pg_temp.today());
-select is(pg_temp.away('5', false), '19 Apr', 'PAUSE-FEE-64: 5 in a pause made from the date on: 10');
-select is(pg_temp.away('6', true), '19 Apr', 'PAUSE-FEE-65: the date has come, and the pause had moved it: 10');
+select is(pg_temp.away('5', false), '19 Apr', 'PAUSE-FEE-67: 5 in a pause made from the date on: 10');
+select is(pg_temp.away('6', true), '19 Apr', 'PAUSE-FEE-68: the date has come, and the pause had moved it: 10');
 
 select * from finish();
 rollback;

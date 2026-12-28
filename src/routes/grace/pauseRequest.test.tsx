@@ -144,6 +144,31 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
   });
 
+  it('PAUSE-FOLLOWUPS-UI-6: only the free days are mentioned, never a fee', () => {
+    const sub = (over: object) => ({ id: 's1', status: 'active' as const, trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z', ...over });
+    expect(pauses.feeMoveLine(null, 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({}), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'past_due' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'cancelled' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ next_charge_at: null }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free days end on Wed 17 Mar instead of Sat 20 Mar.');
+  });
+
+  it('PAUSE-FEE-UI-2: in the free days, the pause page and the cancel sheet say when they end', async () => {
+    const user = userEvent.setup();
+    const start = pauses.addDays(today, 3);
+    const view = openPause([mine({ status: 'approved', effective_from: start })]); // 3 days, all her actions
+    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), {
+      subscription: { id: 's1', status: 'trialing', trial_ends_at: '2027-03-20T12:00:00Z', current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [],
+    });
+    expect(await screen.findByText(/You start again on [^.]+\. Your 10 days would end on \w+ \d+ \w+ instead of Sat 20 Mar\.$/)).toBeTruthy();
+    await user.click(screen.getByText('Some actions'));
+    expect(document.body.textContent).not.toMatch(/would end on/);
+    await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
+    expect(within(screen.getByRole('dialog', { name: 'Cancel this pause?' })).getByText('To pause again, you’ll need to ask an admin. Your 10 days end on Wed 17 Mar instead of Sat 20 Mar.')).toBeTruthy();
+  });
+
   it('PAUSE-FEE-UI-1: with a fee due, asking for a pause says nothing about it', async () => {
     const user = userEvent.setup();
     const view = openPause([]);

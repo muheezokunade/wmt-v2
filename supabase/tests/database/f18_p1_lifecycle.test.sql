@@ -8,6 +8,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(42);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 
 insert into auth.users (id, email) values
   ('f1891000-0000-4000-8000-0000000000a1', 'f18-p1-a@example.test'),

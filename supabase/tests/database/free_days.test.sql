@@ -4,6 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(56);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 
 select set_config('wmt.test_now', '2027-03-01 08:00+00', true);
 create function pg_temp.u(n integer) returns uuid language sql as $$ select ('0fd00000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;

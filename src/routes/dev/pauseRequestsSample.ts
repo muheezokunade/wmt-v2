@@ -101,10 +101,9 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   // END-PAUSE: the dry runs the sheets show. p4 started two days ago: as a mistake, 1 day would count and 1 stay paused.
   qc.setQueryData(endPreviewKey('p4'), {
     today, fee_now: addDays(today, 49),
-    end: { started: true, counted: 0, kept: 2, fee_after: addDays(today, 49) },
-    mistake: { started: true, counted: 1, kept: 1, fee_after: addDays(today, 49) },
+    end: { started: true, counted: 0, kept: 2, fee_after: addDays(today, 45) },
+    mistake: { started: true, counted: 1, kept: 1, fee_after: addDays(today, 44) },
   } satisfies EndPreview);
-  // PAUSE-FEE: p5 is from before 28 December, when a pause moved the fee date. Cancelling it takes its own days back.
   qc.setQueryData(endPreviewKey('p5'), {
     today, fee_now: addDays(today, 30), end: { started: false, counted: 0, kept: 0, fee_after: addDays(today, 25) }, mistake: null,
   } satisfies EndPreview);

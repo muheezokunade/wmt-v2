@@ -5,6 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(44);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2999-01-01' $r$;  -- PAUSE-FEE: made before the start date: a pause moves the fee date
 
 create function pg_temp.sp() returns uuid language sql as $$ select '15a00000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('15a00000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -46,10 +47,8 @@ end $$;
 
 -- January: five days' pause, a full refund, time away, one removed, one gone.
 select pg_temp.at('2027-01-10 09:00+00'), pg_temp.act_as(0);
-select set_config('wmt.days_away', 'on', true);  -- PAUSE-FEE: as a pause made before 28 December did, it moves the fee date (and says so in the log)
-select lives_ok($$ select public.admin_create_pause(pg_temp.sp(), pg_temp.u(2), '2027-01-12', '2027-01-16', true, '{}', 'Synthetic: five days away.') $$, 'an admin pauses one of them for 5 days, under the rule before 28 December');
-select set_config('wmt.days_away', '', true);
-select is(pg_temp.due(2), '2027-02-06 09:00', 'which had moved their renewal 5 days, to 6 February');
+select lives_ok($$ select public.admin_create_pause(pg_temp.sp(), pg_temp.u(2), '2027-01-12', '2027-01-16', true, '{}', 'Synthetic: five days away.') $$, 'an admin pauses one of them for 5 days');
+select is(pg_temp.due(2), '2027-02-06 09:00', 'their renewal moves 5 days, to 6 February');
 select is(public.apply_payment_reversal((select ref from paid where n = 3), 'refund', 500000, 915001), 'applied', 'another is refunded in full');
 select is(public.apply_payment_reversal((select ref from paid where n = 3), 'refund', 500000, 915001), 'already', 'the refund message again changes nothing');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.user_id = pg_temp.u(3)), 1, 'one refund on record');

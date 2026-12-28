@@ -1,6 +1,6 @@
 -- PAUSE-FEE undo (20270222996000), by itself. Staging first; on production only with Muheez.
--- From here on, a new pause of all actions moves the fee date later by its days again, as before 28 December, whatever start date was
--- set (private.pause_fee_rule_from isn't read for anything else).
+-- From here on, a new pause of all actions moves the fee date later by its days again, as before, whatever the start date in
+-- private.pause_fee_rule_from says (nothing else reads it). The free days wait for a pause either way.
 --   * Nobody's date changes when this runs. A pause made while the rule was on doesn't get its days afterwards, and cancelling
 --     or ending it moves nothing: each pause still gives back only what it added itself. (The function from before 996000 would
 --     have taken days back that such a pause never gave, so it isn't put back as it was.)

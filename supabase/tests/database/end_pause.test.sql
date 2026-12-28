@@ -95,10 +95,10 @@ insert into public.leave_days (space_id, user_id, day) values
   ('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', '2027-03-16'),
   ('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', '2027-03-17');
 select pg_temp.at('2027-03-12 08:00+00');
-select set_config('wmt.days_away', 'on', true);  -- PAUSE-FEE: as a pause made before 28 December did, it moves the fee date (and says so in the log)
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2999-01-01' $r$;  -- PAUSE-FEE: made before the start date: a pause moves the fee date
 select pg_temp.pause_as('e1', '2027-03-12', '2027-03-18');
-select set_config('wmt.days_away', '', true);
-select is(pg_temp.fee(), '2027-04-16', 'EP-1: a pause from before the rule changed had moved the fee 7 days');
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
+select is(pg_temp.fee(), '2027-04-16', 'EP-1: a pause made before the start date moves the fee 7 days');
 select is((select count(*)::int from public.leave_days where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and status = 'booked'), 0,
   'EP-2: and gave the leave days back, as before');
 select pg_temp.at('2027-03-13 22:30+00');

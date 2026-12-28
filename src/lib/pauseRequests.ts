@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { uploadFile } from './files';
+import type { Subscription } from './membership';
 import { supabase } from './supabase';
 import { wentWrong } from './wentWrong';
 
@@ -179,7 +180,7 @@ export const adminCreatePause = (args: { spaceId: string; memberId: string; star
 /** END-PAUSE: what one way of ending would do, from the server's dry run. */
 export type EndWay = { started: boolean; counted: number; kept: number; fee_after: string | null; /** A mistake seen the same day: cancelled, today counts. */ today_counts?: boolean };
 /** END-PAUSE: the member's today, their fee date now, and each way: null where that way can't be used.
- *  PAUSE-FEE (28 Dec): a pause doesn't move the fee date. One from before did, and ending it takes back the days not used. */
+ *  PAUSE-FEE: a pause made from 1 January 2027 doesn't move the fee date. One from before did: ending it takes back the days not used. */
 export type EndPreview = { today: string; fee_now: string | null; end: EndWay | null; mistake: EndWay | null };
 export const endPreviewKey = (request: string) => ['pause-requests', 'end-preview', request] as const;
 export function useEndPreview(request: string | null) {
@@ -224,6 +225,49 @@ export function pauseDates(start: string, end: string): string {
 /** Days from start to end, both counted. */
 export function pauseLength(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000) + 1;
+}
+
+/**
+ * What cancelling a pause of all her actions does to her free days, as private.pause_moves_fee does it: their end comes
+ * back by the pause's length. A fee date doesn't move (PAUSE-FEE, 28 Dec), so for a paying member there's no line.
+ */
+/** NEWCOMERS (891000): when the free days start later than the first tick (free_from), only a pause's days from then on
+ *  move their end, as in private.pause_moves_fee. How many count, and, until that day, the words for when they start. */
+type Waiting = { start?: string; end?: string; trialDays?: number | null };
+function waiting(sub: Subscription | null | undefined, days: number, w: Waiting | undefined, now = Date.now()) {
+  if (sub?.status !== 'trialing' || !sub.free_from) return null;
+  const from = sub.free_from;
+  const counted = !w?.start || !w.end ? days : w.end >= from ? pauseLength(w.start > from ? w.start : from, w.end) : 0;
+  if (Date.parse(`${from}T00:00:00`) <= now) return { counted, starts: null };
+  const name = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${from}T12:00:00Z`));
+  return { counted, starts: `Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'}${counted ? '' : ' still'} start on ${name}` };
+}
+
+export function feeMoveLine(sub: Subscription | null | undefined, days: number, w?: Waiting): string {
+  if (sub?.status !== 'trialing' || !sub.trial_ends_at) return '';
+  const later = waiting(sub, days, w);
+  if (later?.starts && !later.counted) return ` ${later.starts}.`;
+  if (later) days = later.counted;
+  if (!days) return '';
+  const at = sub.trial_ends_at;
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
+  const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
+  if (later?.starts) return ` ${later.starts} and end on ${back} instead of ${now}.`;
+  return ` Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} end on ${back} instead of ${now}.`;
+}
+
+/** What a pause of all her actions does to her free days once an admin approves it: the other way round. */
+export function feePausedLine(sub: Subscription | null | undefined, days: number, w?: Waiting): string {
+  if (sub?.status !== 'trialing' || !sub.trial_ends_at) return '';
+  const notYet = waiting(sub, days, w);
+  if (notYet?.starts && !notYet.counted) return `${notYet.starts}.`;
+  if (notYet) days = notYet.counted;
+  if (!days) return '';
+  const at = sub.trial_ends_at;
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
+  const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];
+  if (notYet?.starts) return `${notYet.starts} and would end on ${later} instead of ${now}.`;
+  return `Your ${w?.trialDays ? `${w.trialDays} days` : 'free days'} would end on ${later} instead of ${now}.`;
 }
 
 /** The days a pause or a leave day can start on, from one date to another, as "Wed 23 Dec". */

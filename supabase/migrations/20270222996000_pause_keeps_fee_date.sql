@@ -1,6 +1,6 @@
 -- PAUSE-FEE (Muheez, 28 Dec): "Pausing does not extend your payment date." It replaces PAY-04's "no fee while paused"
--- (20270220103000): from here on (or from the date set just below), a pause of all actions leaves the fee date, the paid period and the end of the free days
--- where they are, whoever makes it and however it ends.
+-- (20270220103000): a pause of all actions made from 1 January 2027 on leaves the fee date and the paid period where they are,
+-- whoever makes it and however it ends. In the free days a pause goes on moving their end by its length, before and after that.
 --   * NOBODY'S DATE CHANGES WHEN THIS RUNS. A pause that already moved a fee date keeps what it moved.
 --   * Cancelling such a pause takes back exactly the days that same pause added (the audit log has them), and ending it early
 --     takes back only the days that weren't used, as before. A pause that moved nothing takes nothing back.
@@ -8,12 +8,10 @@
 --     as now ("The paid time they had left is kept for when they come back."), a day away inside a pause included.
 -- Safe to run again after its undo (scripts/oneoff/2026-12-pause-fee-undo.sql).
 
--- THE START DATE, in this one place. As it is (null, empty) the rule holds from the minute this runs, for every new pause.
--- To set one, change the line marked THE DATE before the release. For pauses made from 1 January 2027 on:
---     select date '2027-01-01'
---   * A pause made before that day (Lagos) still moves the fee date, and its free days, as the old rule did, and cancelling or
---     ending it, even after that day, gives back only what it added. A pause made on that day or later moves nothing.
---     A date already past is the same as empty.
+-- THE START DATE, in this one place: the line marked THE DATE. To change it before the release, change that line.
+--   * A pause made before that day (Lagos) still moves the fee date, as before, and cancelling or ending it, even after that
+--     day, gives back only what it added. A pause made on that day or later doesn't move it.
+--   * Empty (select null::date) or a date already past: the rule holds for every new pause from the minute this runs.
 --   * "Made" is when the pause itself is saved (pauses.created_at). For a request that's when an admin approves it, not when it
 --     was asked for: until then there's no pause and the days count as normal. Asked for on 31 December and approved on
 --     1 January is a pause made on 1 January.
@@ -25,11 +23,11 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select null::date   -- THE DATE
+  select date '2027-01-01'   -- THE DATE
 $$;
 revoke all on function private.pause_fee_rule_from() from public, anon, authenticated;
 
--- The days a pause has added to a membership and not given back: 0 for a pause the rule holds for.
+-- The days a pause has added to a membership and not given back: 0 for one that moved nothing.
 create or replace function private.pause_fee_days(p_space uuid, p_sub uuid, p_pause uuid)
 returns integer
 language sql
@@ -70,10 +68,10 @@ begin
    order by created_at desc limit 1
    for update;
   if v_sub.id is null then return null; end if;
-  -- The rule: a new pause moves nothing, unless it was made before the start date (private.pause_fee_rule_from).
+  -- The rule: a new pause doesn't move the fee date, unless it was made before the start date (private.pause_fee_rule_from).
   v_moves := coalesce((new.created_at at time zone 'Africa/Lagos')::date < private.pause_fee_rule_from(), false);
-  -- FREE DAYS, whatever the date: they don't wait for a pause either. For them to wait again, as before, take the -- off this line:
-  -- v_moves := v_moves or v_sub.status = 'trialing';
+  -- FREE DAYS, whatever the date: they go on waiting for a pause, as before (Muheez, 28 Dec). For them not to, take this line out:
+  v_moves := v_moves or v_sub.status = 'trialing';
   -- The days put back when a pause ends early keep that pause's own share, and days away always move the date.
   if tg_op = 'INSERT' and not (v_ending or v_away or v_moves) then return null; end if;
 
