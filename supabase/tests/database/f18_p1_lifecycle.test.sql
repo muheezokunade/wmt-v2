@@ -8,6 +8,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
 select plan(42);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 
 insert into auth.users (id, email) values
   ('f1891000-0000-4000-8000-0000000000a1', 'f18-p1-a@example.test'),
@@ -153,20 +154,20 @@ select is((pg_temp.sub()).status::text || ' to ' || to_char((pg_temp.sub()).curr
           ', grace ' || coalesce((pg_temp.sub()).grace_ends_at::text, 'cleared'), 'active to 16 May, grace cleared',
   'F18-P1 blocking: paying unblocks her for a month from the payment');
 
--- ---- Pause: 7 days moves the paid period and the next charge; cancelling moves them back.
+-- ---- Pause: 7 days leave the paid period and the next charge where they are, and so does cancelling (PAUSE-FEE).
 -- PAUSE-REQUEST: she asks, and the admin approves.
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
 select public.request_pause('f1891000-0000-4000-8000-000000000001', '2027-04-20', '2027-04-26', true, '{}', 'Away for a family emergency this week.');
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000d1');
 select public.decide_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'), true);
 reset role;
-select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon'), '23 May', 'F18-P1 pause: a 7-day pause moves the paid period to 23 May');
+select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon'), '16 May', 'F18-P1 pause: a 7-day pause leaves the paid period at 16 May');
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
 select public.cancel_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'));
 reset role;
 select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon') || ', ' ||
           pg_temp.audits('subscription.paused_fee_moved') || '+' || pg_temp.audits('subscription.pause_cancelled_fee_moved_back'),
-  '16 May, 1+1', 'F18-P1 pause: cancelling it moves it back; both moves are audited');
+  '16 May, 0+0', 'F18-P1 pause: cancelling it leaves it there too; nothing moved, and nothing is logged as moved');
 
 -- ---- Cancel and exit (NO-EXIT-CHARGE: leaving owes nothing)
 select set_config('wmt.test_now', '2027-05-06 10:00+00', true) is null;
