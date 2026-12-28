@@ -53,7 +53,7 @@ for (const [where, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], 
           const box = el.getBoundingClientRect();
           return { there: getComputedStyle(el).opacity === '1', edge: Math.round(el.dataset.side === 'left' ? box.left : window.innerWidth - box.right), side: el.dataset.side, lift: parseFloat(el.style.getPropertyValue('--lift')) };
         });
-        if (at.there) { seen += 1; places.add(`${at.side} ${at.edge}`); expect(at.lift, 'never higher than about itself').toBeLessThanOrEqual(56); }
+        if (at.there) { seen += 1; places.add(`${at.side} ${at.edge}`); expect(at.lift, 'twice its own height at most').toBeLessThanOrEqual(120); }
         if (y >= end) break;
       }
       expect(seen, 'and it’s there to tap').toBeGreaterThan(0);

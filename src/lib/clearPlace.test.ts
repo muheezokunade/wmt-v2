@@ -17,8 +17,9 @@ it('a small button there: only as high as it must', () => {
   const small = keepOff([{ box: box(338, 730, 44, 44), tick: false }], WIDE);
   expect(clearLift(right, small)).toBe(24);
 });
-it('never higher than about itself: not shown at that stop', () => {
-  expect(clearLift(right, [box(338, 660, 44, 94)])).toBeNull();
+it('twice its own height at most: after that it’s not shown at that stop', () => {
+  expect(clearLift(right, [box(338, 660, 44, 94)])).toBe(96);
+  expect(clearLift(right, [box(338, 600, 44, 154)])).toBeNull();
 });
 it('it keeps its height while that’s clear, and moves when it isn’t', () => {
   expect(clearLift(right, [], 24)).toBe(24);
@@ -26,5 +27,5 @@ it('it keeps its height while that’s clear, and moves when it isn’t', () => 
 });
 it('a box from the browser, whose edges aren’t its own properties', () => {
   class Rect { get left() { return 30; } get right() { return 360; } get top() { return 700; } get bottom() { return 752; } }
-  expect(clearLift({ ...right, top: 640, bottom: 760 }, keepOff([{ box: new Rect(), tick: true }], WIDE))).toBeNull();
+  expect(clearLift({ ...right, top: 640, bottom: 760 }, keepOff([{ box: new Rect(), tick: true }], WIDE))).toBe(64);
 });
