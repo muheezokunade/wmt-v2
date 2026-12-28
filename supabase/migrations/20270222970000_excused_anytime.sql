@@ -65,13 +65,16 @@ $$;
 revoke all on function private.set_aside_reason(uuid, uuid, uuid, boolean, date) from public, anon, authenticated;
 
 -- missed_day_page (why_missed) hides, from an admin, the actions excused days could have set aside; it reads the same mark.
+-- Written against the function as PRAYERS-APART (997500) and its reads (997900) leave it (Reviewer, #830 28 Dec 11:35): the
+-- line has brackets now, and the prayers' own line follows it. The piece must be found exactly once.
 do $$
 declare
   def text := pg_get_functiondef('public.missed_day_page(uuid, date, uuid)'::regprocedure);
-  old constant text := 'where v_own or v_rows = r.tasks_total or not k.excused';
+  old constant text := 'where (v_own or v_rows = r.tasks_total or not k.excused)';
+  v_n integer := (length(def) - length(replace(def, old, ''))) / length(old);
 begin
-  if position(old in def) = 0 then raise exception 'EXCUSED-ANYTIME: missed_day_page has changed; update this migration'; end if;
-  execute replace(def, old, 'where v_own or v_rows = r.tasks_total or not private.excused_mark(k.series_id, k.excused, p_day)');
+  if v_n <> 1 then raise exception 'EXCUSED-ANYTIME: missed_day_page has changed (found % times); update this migration', v_n; end if;
+  execute replace(def, old, 'where (v_own or v_rows = r.tasks_total or not private.excused_mark(k.series_id, k.excused, p_day))');
 end $$;
 
 -- Her own marks, as they stand on her today (for a copy that starts later, on its first day).
@@ -195,6 +198,9 @@ declare
     '    select coalesce(jsonb_agg(jsonb_build_object(''series_id'', w.series_id, ''on'', w.is_on, ''from_day'', w.from_day, ''to_day'', w.to_day) order by w.from_day), ''[]''::jsonb)' || chr(10) ||
     '      from private.excused_switches w where w.user_id = v_user));');
 begin
-  if v_new = v_old then raise exception 'export_my_data has changed: add excused_switches to it by hand'; end if;
+  -- The anchor must be found exactly once (after PRAYERS-APART's day_prayers, as 997500 leaves it).
+  if (length(v_old) - length(replace(v_old, v_anchor, ''))) / length(v_anchor) <> 1 then
+    raise exception 'export_my_data has changed: add excused_switches to it by hand';
+  end if;
   execute v_new;
 end $$;
