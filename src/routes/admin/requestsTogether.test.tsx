@@ -40,7 +40,8 @@ describe('Requests on a slow line', () => {
       view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), []);
       lists.find({ queryKey: adminActionRequestsKey(TEST_SPACE.id) })!.setState({ status: 'error', error: new Error('no answer'), fetchStatus: 'idle' });
     });
-    const why = await screen.findByLabelText<HTMLTextAreaElement>(/^Reason/);
+    // A busy CI runner can take more than the default second to draw the form (#968, 27 Dec): wait up to 5.
+    const why = await screen.findByLabelText<HTMLTextAreaElement>(/^Reason/, {}, { timeout: 5000 });
     fireEvent.change(why, { target: { value: 'In hospital' } });
     act(() => { lists.find({ queryKey: adminActionRequestsKey(TEST_SPACE.id) })!.setState({ status: 'pending', error: null, fetchStatus: 'fetching' }); });
     await act(async () => { await new Promise((drawn) => setTimeout(drawn, 50)); });

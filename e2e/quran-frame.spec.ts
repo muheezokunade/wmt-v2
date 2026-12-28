@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 const open = async (page: Page, look: string, path: string, theme?: string) => {
   await page.addInitScript(([l, t]) => { localStorage.setItem('wmt.look', l!); if (t) localStorage.setItem('wmt-reader-theme', t); }, [look, theme]);

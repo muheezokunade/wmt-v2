@@ -332,13 +332,15 @@ drop function private.compulsory_left(public.day_results);
 -- The rules version (20270222997550, Claude 4, in this same release) reads prayers_apart_from, so it goes first: the two
 -- functions it replaced get their bodies from before it, and its helper goes. Refuses if any has changed since.
 do $$ begin
-  if md5(pg_get_functiondef('public.accept_covenant(uuid)'::regprocedure)) <> 'ba74efdd6fb0240cffc96235cee0f32e'
+  if md5(pg_get_functiondef('public.accept_covenant(uuid,text)'::regprocedure)) <> '494aac6ea83fe9f671443184febec39f'
      or md5(pg_get_functiondef('public.complete_onboarding(uuid)'::regprocedure)) <> '0a81618826cd0956cf8dab41f32cf6c2'
      or md5(pg_get_functiondef('private.covenant_version(uuid,uuid)'::regprocedure)) <> '52e8d188a5f15f913f6a73a1ec7d25f4' then
     raise exception 'PRAYERS-APART undo: the rules version''s functions have changed since 20270222997550; nothing was undone';
   end if;
 end $$;
-CREATE OR REPLACE FUNCTION public.accept_covenant(p_space uuid)
+-- SHOWN: the two-argument version goes, and the one-argument version from before comes back with its grants.
+drop function public.accept_covenant(uuid, text);
+CREATE FUNCTION public.accept_covenant(p_space uuid)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -356,6 +358,8 @@ begin
   return v_at;
 end;
 $function$;
+revoke execute on function public.accept_covenant(uuid) from public, anon;
+grant execute on function public.accept_covenant(uuid) to authenticated;
 CREATE OR REPLACE FUNCTION public.complete_onboarding(p_space uuid)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql

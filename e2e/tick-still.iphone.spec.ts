@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 /**
  * TICK-STILL (Reviewer, #830 27 Dec 11:13 and 12:30): a tick that hasn't reached the server by about 5 seconds used to come

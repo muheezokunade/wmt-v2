@@ -20,7 +20,13 @@ as $$
 $$;
 revoke execute on function private.covenant_version(uuid, uuid) from public, anon, authenticated;
 
-create or replace function public.accept_covenant(p_space uuid)
+-- SHOWN (Reviewer, #830 28 Dec 12:59): what we keep is the version of the rules the person was shown. The date alone can't
+-- know that: an app opened before the release shows the old words, and its "I commit" must not be kept as '2027-01'.
+-- So Welcome says which version was on its screen (p_shown), and '2027-01' is kept only when it says so AND the date agrees
+-- (private.covenant_version above). Anything else, nothing sent included (yesterday's app calls with p_space alone), keeps
+-- '2026-12'. An unknown version is refused. One function only: the one-argument version is dropped here, with the same grants.
+drop function public.accept_covenant(uuid);
+create function public.accept_covenant(p_space uuid, p_shown text default null)
 returns timestamptz
 language plpgsql
 security definer
@@ -31,13 +37,20 @@ declare
   v_at timestamptz;
 begin
   if v_user is null or not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if p_shown is not null and p_shown not in ('2026-12', '2027-01') then
+    raise exception 'unknown_rules_version' using errcode = '22023';
+  end if;
   insert into public.covenant_acceptances (space_id, user_id, version)
-  values (p_space, v_user, private.covenant_version(p_space, v_user))
+  values (p_space, v_user,
+          case when p_shown = '2027-01' and private.covenant_version(p_space, v_user) = '2027-01' then '2027-01'
+               else private.covenant_version() end)
   on conflict (space_id, user_id, version) do update set version = excluded.version
   returning accepted_at into v_at;
   return v_at;
 end;
 $$;
+revoke execute on function public.accept_covenant(uuid, text) from public, anon;
+grant execute on function public.accept_covenant(uuid, text) to authenticated;
 
 do $$
 declare
