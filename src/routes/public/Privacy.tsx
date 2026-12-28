@@ -2,6 +2,9 @@ import { Link } from 'react-router-dom';
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
 
+// The coach's words show only in a build that has the coach (deploy.yml, LIVE_WORKERS): the page says what the app does that day.
+const COACH = Boolean(import.meta.env.VITE_COACH_URL);
+
 // Carried over from the live notice (wemovetomorrow.com/privacy, effective 12 August 2026) with the
 // v2 changes added: 18 and over (DEC-26), family visibility and its consent (DEC-15), email-code and
 // Google sign-in, Paystack payments, file retention (01 Engineering Design 9) and the v2 providers.
@@ -13,7 +16,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="Last updated 25 December 2026."
+      meta={`Last updated ${COACH ? 26 : 25} December 2026.`}
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
@@ -63,6 +66,11 @@ export function Component() {
           the next day.
         </p>
         <p>
+          <strong>Your buddy sees the same, wherever they are.</strong> Your buddy may be in your family, in another family, or
+          solo (a member an admin has set to have a buddy and no family). A solo member&apos;s day is seen by their buddy only, and
+          a family never sees a solo member, not even their name. An admin can keep a pair when one of you changes family.
+        </p>
+        <p>
           Your group&apos;s owner and admins can see your day results, percentages and streak, anything you ask them to change
           or pause, and your actions on a day you missed. No other member can.
         </p>
@@ -72,7 +80,7 @@ export function Component() {
         </p>
       </div>
       <ul>
-        <li>Your buddy checks on you daily and sees what your family sees.</li>
+        <li>Your buddy checks on you daily and sees what your family sees, even if you&apos;re in different families or solo.</li>
         <li>
           Voice notes for a missed day (your reflection, or a buddy note you record for your buddy) can be played by every member
           of your group on Community › Voice notes, with your name, the date and, for a buddy note, whose day it was for. So other
@@ -103,6 +111,42 @@ export function Component() {
         </li>
       </ul>
 
+      {COACH && (
+        <>
+          <h2>The coach</h2>
+          <p>
+            Plan with me is an optional coach that helps you turn a goal into small daily actions. It&apos;s an AI, and nothing is
+            sent to it unless you agree on its own screen first. We&apos;re trying it with a few members first.
+          </p>
+          <ul>
+            <li>
+              <strong>What is sent:</strong> what you type to the coach, the areas you pick, the titles of any goals you choose to
+              include, and the most actions to suggest, which is lower if you already have many. If you write about your religion
+              or your health, that is sent too, so please don&apos;t type names or private health details.
+            </li>
+            <li>
+              <strong>Who gets it:</strong> Anthropic, the company whose AI writes the replies. It&apos;s outside Nigeria. It deletes
+              messages within 30 days, except any its safety checks flag, which it can keep for up to 2 years. It can keep the
+              scores those checks give for up to 7 years.
+            </li>
+            <li>
+              <strong>What WMT never adds:</strong> your name, email address or phone number, your family or buddy, payments, missed
+              or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers
+              and links we recognise, and what we recognise about excused days. A name you type is sent.
+            </li>
+            <li>
+              <strong>Who can read it in WMT:</strong> only you see your chats in WMT. Your group&apos;s owner and admins can&apos;t
+              open them in the app.
+            </li>
+            <li>
+              <strong>How long we keep it:</strong> each chat is deleted after 30 days. You can stop at any time from About, on the
+              coach&apos;s screen, or from You › Settings: your chats are deleted at once, and we keep only which version you agreed
+              to and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.
+            </li>
+          </ul>
+        </>
+      )}
+
       <h2>Service providers</h2>
       <p>WMT relies on these providers to run the app. They process information only as needed to provide their service and under their own terms.</p>
       <ul>
@@ -112,6 +156,7 @@ export function Component() {
         <li>Paystack: membership payments.</li>
         <li>Google: sign-in, only if you choose Continue with Google.</li>
         <li>Sentry: error reports, so we can fix problems.</li>
+        {COACH && <li>Anthropic: the coach&apos;s replies, only if you agree to use it (outside Nigeria).</li>}
         <li>
           Aladhan: prayer times. We send the city you type and your calculation method or, if you tap Use my location, your
           position rounded on your phone to about 1 km (two decimal places), never your exact position.

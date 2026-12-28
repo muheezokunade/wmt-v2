@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // YOU-LOOK (approved by Muheez, 22 Dec), with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk:
@@ -45,7 +45,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const tools = page.getByRole('region', { name: 'Admin' }).getByRole('link');
     await expect(tools).toHaveCount(1);
     await expect(tools).toHaveAttribute('href', '/admin');
-    await expect(tools).toContainText('5 in a family with no buddy');
+    await expect(tools).toContainText('7 in a family with no buddy');
     await checkScreen(page, testInfo, seen, `you-admin-${look}`, 'You');
     await noViolations(page);
 

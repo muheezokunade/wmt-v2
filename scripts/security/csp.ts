@@ -66,7 +66,7 @@ export function contentSecurityPolicy(env: Env, html: string): string {
     'font-src': [SELF, 'data:', QURAN_FONTS],
     'media-src': [SELF, 'blob:', ...files, FILES, ...RECITATIONS],
     'connect-src': [SELF, ...supabase, ...supabase.map((url) => url.replace(/^http/, 'ws')), ...files,
-      ...origin(env.VITE_PAYMENTS_URL), ...origin(env.VITE_QURAN_READER_URL), ...origin(env.VITE_NOTIFY_URL),
+      ...origin(env.VITE_PAYMENTS_URL), ...origin(env.VITE_QURAN_READER_URL), ...origin(env.VITE_NOTIFY_URL), ...origin(env.VITE_COACH_URL),
       ...origin(env.VITE_WEBSITE_REGISTRATION_URL), ...origin(env.VITE_SENTRY_DSN),
       'https://api.aladhan.com', 'https://api.paystack.co', 'https://standard.paystack.co', 'https://checkout.paystack.com', ...google.connect],
     'frame-src': ['https://checkout.paystack.com', 'https://standard.paystack.co', 'https://pay.google.com', TURNSTILE, ...google.frame],

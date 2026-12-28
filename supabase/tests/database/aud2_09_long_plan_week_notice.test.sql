@@ -51,7 +51,7 @@ update public.platform_flags set enabled = false where key = 'long_plans';
 select private.renewal_reminders();
 select is(pg_temp.week('a1'), 'Your 12-month membership renews in 7 days | ₦50,000 from your card ending 4081 on 17 Mar. To change your card, or to cancel, open Membership.',
   'AUD2-09: a 12-month card member gets a week''s notice, with the amount, the card and the date');
-select is(pg_temp.week('c1'), 'Your 6-month membership is due in 7 days | Pay ₦26,000 from Membership by 17 Mar to keep ticking.',
+select is(pg_temp.week('c1'), 'Your 6 months renew on Wednesday 17 March | Pay ₦26,000 from Membership by 11pm on Monday 22 March to keep ticking.',
   'AUD2-09: a 6-month transfer member is told to pay, by when');
 select is(pg_temp.week('b1'), null, 'AUD2-09: monthly gets no week''s notice (only the day before, as today)');
 select is(pg_temp.week('d1'), null, 'AUD2-09: with long plans off, a move to 12 months isn''t charged, so no week''s notice');
@@ -61,7 +61,7 @@ select is(pg_temp.week('f1'), null, 'AUD2-09: 10 days ahead is too early');
 -- long_plans on: the move to 12 months is what renews.
 update public.platform_flags set enabled = true where key = 'long_plans';
 select private.renewal_reminders();
-select is(pg_temp.week('d1'), 'Your 12-month membership is due in 7 days | Pay ₦50,000 from Membership by 17 Mar to keep ticking.',
+select is(pg_temp.week('d1'), 'Your 12 months renew on Wednesday 17 March | Pay ₦50,000 from Membership by 11pm on Monday 22 March to keep ticking.',
   'AUD2-09: on, a monthly member moving to 12 months is told the 12-month price');
 
 -- An hour later, the hourly job again: nothing twice.

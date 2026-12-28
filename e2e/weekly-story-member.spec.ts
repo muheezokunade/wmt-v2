@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // D-09 Done when ("every Sunday each member sees their week in cards"), on the staging test member's REAL

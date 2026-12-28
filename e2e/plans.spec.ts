@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // PLANS-01: 3, 6 and 12-month plans, at 390, 820 and 1440 in Plain, Dawn and Dusk. A synthetic member (and owner); every
@@ -98,7 +98,8 @@ for (const look of LOOKS) {
     await signedIn(page, look, { role: 'member', status: 'none', next: null, mine: 1 });
     await page.goto('/you/membership');
     await looksRight(page, look);
-    await expect(page.getByText('your free days start at your first check-in. If you pay now, you keep them.')).toBeVisible();
+    // FEE-WORDS: the group's own number of days, not "free days".
+    await expect(page.getByText('your 10 days start at your first check-in. If you pay now, you keep them.')).toBeVisible();
     await expect(page.getByText(/your month starts on .* If your first check-in is after today, both dates move on\./)).toBeVisible();
     await checkScreen(page, testInfo, seen, `free-days-before-${look}`);
     await noAxeViolations(page);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // JOIN-SWITCH (Muheez, 22 Dec): sign-ups open on 26 December (Muheez, 24 Dec; was the 29th, and before that launch, 30 December). ?closed (previews only) shows every page as it is
 // until then. Made-up event, no sign-in.
@@ -25,7 +25,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.goto('/join/2027?closed&friend=k7mq2rxa');
     await expect(page.getByRole('heading', { level: 1, name: /^Sign-ups open/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign up today' })).toHaveAttribute('href', 'https://wemovetomorrow.com/2027');
+    // The old app stopped taking sign-ups at 12:00 Lagos on 27 December (oldSignUpOpen), so its link is gone for good.
+    await expect(page.getByRole('link', { name: 'Sign up today' })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByText(/friend’s invite is saved/)).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.friend'))).toContain('"code":"K7MQ2RXA"');

@@ -272,3 +272,35 @@
 
 /* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
 .tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }
+
+/* MEMBERS-FILTERS: the owner sees each member's WhatsApp number under the name. The link sits beside the row's button (a link
+   can't be inside one), over a line the row keeps free for it. */
+.memberWrap { position: relative; }
+.numberSpace { display: block; height: calc(1.125rem + 14px); }
+.memberNumber { position: absolute; left: calc(12px + 36px + 12px); bottom: 0; box-sizing: border-box; height: 44px; padding-bottom: 12px;
+  display: inline-flex; align-items: flex-end; max-width: calc(100% - 72px); overflow: hidden; white-space: nowrap;
+  font-size: 0.8125rem; line-height: 1.125rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+/* 44 px to tap, on a strip the row keeps for it (12 px under the number, 14 px over it), so it never covers the line above:
+   a tap anywhere else in the row opens the member, never WhatsApp. */
+.memberNumber:hover { text-decoration: underline; }
+.memberNoNumber { font-weight: 400; color: var(--ink-muted); pointer-events: none; }
+@container members-list (min-width: 580px) { .memberNumber { max-width: calc(40% - 110px); } }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .memberNumber { left: calc(8px + 36px + 12px); }
+
+/* END-PAUSE: who a pause is for, first in its sheets. */
+.sheetWho { margin: 0 0 4px; font-size: 1rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.sheetLine { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+.sheetLine:last-of-type { margin-bottom: 16px; }
+/* END-PAUSE: the action under a pause that can still be ended. Soft grey, no line, 18px corners. */
+.endPauseRow { display: grid; gap: 6px; margin-top: 8px; justify-items: start; }
+.endPauseRow .endPause, :global(html[data-look]) .endPauseRow .endPause { min-height: 44px; border-radius: 18px; border: none; box-shadow: none; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+
+/* END-PAUSE (c591): the check before a pause is saved, and the two ways to end one. Shades, not outlines; 18px corners. */
+.sheetPerson { display: flex; align-items: center; gap: 12px; }
+.sheetPerson .sheetWho { margin: 0; }
+.sheetWarn { margin: 12px 0 0; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--ink); font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
+.endChoices { display: grid; gap: 8px; margin: 12px 0 0; }
+.endChoice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-size: 0.9375rem; line-height: 1.375rem; cursor: pointer; }
+.endChoice input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
+.sheetDetails { margin: 2px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.sheetFoot { margin-top: 20px; }

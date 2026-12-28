@@ -19,6 +19,8 @@ export type AdminMember = {
   family_name: string | null;
   buddy_id: string | null;
   buddy_name: string | null;
+  /** SOLO: an admin set them as solo (a buddy, no family). Undefined before 920000. */
+  solo?: boolean;
   avg7: number | null;
   missed7: number;
   blocked: boolean;
@@ -36,22 +38,67 @@ export type AdminMember = {
   pardon_reviewer: boolean;
   /** NEWCOMERS (890000): false while they haven't finished setting up (the rules not accepted). Undefined before it. */
   set_up?: boolean;
+  /** MEMBERS-FILTERS (897600): the last day of today's full pause; null when not on one. */
+  paused_until?: string | null;
+  /**
+   * MEMBERS-FILTERS: an active member, not on a full pause, with no action or prayer to tick today, and why where admins
+   * may know it. Null when they have something to tick (or when their own excused days set it aside: nobody is told).
+   */
+  nothing_to_tick?: { why: 'no_goals' | 'starts' | 'paused' | null; on?: string | null } | null;
+  /** MEMBERS-FILTERS: the owner's Members screen only (numbers = true); the read is logged. Null: no number. */
+  whatsapp?: string | null;
   status: MemberStatus;
+  /** NO-FEE (930000): the owner has made this membership free. The reason is the owner's alone. Missing before 930000. */
+  fee_free?: boolean;
 };
 
 export const adminMembersKey = (spaceId: string) => ['admin-members', spaceId] as const;
 
-export function useAdminMembers(spaceId: string, enabled = true) {
+/**
+ * MEMBERS-FILTERS: `numbers` asks for the WhatsApp numbers too (the owner's Members screen). The database gives them to
+ * the owner only and logs each such read, so that list is read when the screen opens and after a change, not on refocus.
+ */
+export function useAdminMembers(spaceId: string, enabled = true, numbers = false) {
   return useQuery({
-    queryKey: adminMembersKey(spaceId),
+    queryKey: numbers ? [...adminMembersKey(spaceId), 'numbers'] : adminMembersKey(spaceId),
     enabled,
+    ...(numbers ? { refetchOnWindowFocus: false, refetchOnReconnect: false } : {}),
     queryFn: async (): Promise<AdminMember[]> => {
-      const { data, error } = await supabase().rpc('admin_members', { p_space: spaceId });
+      const { data, error } = await supabase().rpc('admin_members', numbers ? { p_space: spaceId, p_numbers: true } : { p_space: spaceId });
       if (error) throw error;
       return (data ?? []) as AdminMember[];
     },
   });
 }
+
+/** MEMBERS-FILTERS: joined in the last 14 days. */
+export const NEW_DAYS = 14;
+export const isNew = (m: Pick<AdminMember, 'status' | 'joined_at'>, now = Date.now()) =>
+  m.status !== 'inactive' && now - Date.parse(m.joined_at) < NEW_DAYS * 86_400_000;
+/** MEMBERS-FILTERS: on a full pause today. */
+export const isPaused = (m: Pick<AdminMember, 'status' | 'paused_until'>) => m.status !== 'inactive' && Boolean(m.paused_until);
+/** MEMBERS-FILTERS: nothing to tick today (not someone still setting up, who has their own filter). */
+export const isNothingToTick = (m: Pick<AdminMember, 'status' | 'nothing_to_tick' | 'set_up' | 'paused_until'>) =>
+  m.status !== 'inactive' && Boolean(m.nothing_to_tick) && m.set_up !== false && !m.paused_until;
+/** Why, where admins may know it: "No goals yet", "Starts Mon 28 Dec", "All actions paused"; null otherwise. */
+export function nothingToTickReason(m: Pick<AdminMember, 'nothing_to_tick'>): string | null {
+  const n = m.nothing_to_tick;
+  if (!n) return null;
+  if (n.why === 'no_goals') return 'No goals yet';
+  if (n.why === 'paused') return 'All actions paused';
+  if (n.why === 'starts' && n.on)
+    return `Starts ${new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${n.on}T12:00:00Z`)).replace(',', '')}`;
+  return null;
+}
+/** "Paused to 3 Jan". */
+export const pausedToLabel = (until: string) =>
+  `Paused to ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${until}T12:00:00Z`))}`;
+/** A number to read: +234 803 123 4567 for a Nigerian one, else as it is. */
+export const numberLabel = (phone: string) => {
+  const ng = /^\+234(\d{3})(\d{3})(\d{4})$/.exec(phone);
+  return ng ? `+234 ${ng[1]} ${ng[2]} ${ng[3]}` : phone;
+};
+export const whatsappLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '')}`;
 
 /** Dec-57: an active member in a family with no buddy yet (the Members screen's "No buddy" chip). */
 export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_id'>) => m.status !== 'inactive' && m.family_id !== null && m.buddy_id === null;
@@ -63,17 +110,19 @@ export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpair
  * counted, and nobody is in a group that doesn't use families.
  */
 export const noFamilyCount = (members: AdminMember[], usesFamilies: boolean) => usesFamilies || members.some((m) => m.family_id !== null)
-  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && m.role !== 'owner' && m.role !== 'admin' && m.set_up !== false).length : 0;
+  // SOLO: a solo member isn't waiting for a family, so isn't counted (the same rule as admin_waiting's no_family).
+  ? members.filter((m) => m.membership_status === 'active' && m.family_id === null && !m.solo && m.role !== 'owner' && m.role !== 'admin' && m.set_up !== false).length : 0;
 
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
-  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ? familyName(x.family_name) : 'no family'}`;
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ? familyName(x.family_name) : x.solo ? 'solo' : 'no family'}`;
   const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
   return same && m.email ? `${label(m)} · ${m.email}` : label(m);
 }
 
-export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
-  const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
+/** SOLO: `keepPair` keeps their buddy pair (the admin's choice); by default it ends, as before. */
+export async function moveFamilyMember(userId: string, toFamily: string, reason: string, keepPair = false): Promise<void> {
+  const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason, ...(keepPair ? { p_keep_pair: true } : {}) });
   if (error) throw new Error(error.message);
 }
 
@@ -86,12 +135,14 @@ const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', 
 
 /** The Membership column (short, capitals) and the detail line. */
 export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
+  // NO-FEE (930000): set by the owner; admins see this and nothing more (no reason, not who set it).
+  if (m.fee_free) return { short: 'NO FEE', long: 'No fee' };
   switch (m.subscription_status) {
     case 'trialing': {
       // NEWCOMERS: a practice tick before the first counted day: the free days haven't started, so no "13 days left".
-      if (m.free_from && Date.parse(`${m.free_from}T00:00:00`) > now) return { short: 'TRIAL', long: `Free trial · starts ${day(`${m.free_from}T12:00:00`)}` };
+      if (m.free_from && Date.parse(`${m.free_from}T00:00:00`) > now) return { short: 'TRIAL', long: `Free days · start ${day(`${m.free_from}T12:00:00`)}` };
       const left = m.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(m.trial_ends_at) - now) / 86_400_000)) : null;
-      return { short: 'TRIAL', long: left === null ? 'Free trial' : `Free trial · ${left} ${left === 1 ? 'day' : 'days'} left` };
+      return { short: 'TRIAL', long: left === null ? 'Free days' : `Free days · ${left} ${left === 1 ? 'day' : 'days'} left` };
     }
     case 'active':
       return { short: 'PAID', long: m.current_period_end ? `Paid · renews ${day(m.current_period_end)}` : 'Paid' };
@@ -186,5 +237,20 @@ export async function startSupportPlan(spaceId: string, userId: string, mentorId
 
 export async function endSupportPlan(planId: string): Promise<void> {
   const { error } = await supabase().rpc('end_support_plan', { p_plan: planId });
+  if (error) throw new Error(error.message);
+}
+
+/** SOLO: makes a member solo (out of their family from tomorrow, their buddy pair kept) or undoes it (waiting for a family again,
+ *  any pair kept). The audit log records it. */
+export async function setMemberSolo(spaceId: string, userId: string, solo: boolean): Promise<void> {
+  const { error } = await supabase().rpc('set_member_solo', { p_space: spaceId, p_user: userId, p_solo: solo });
+  if (error) throw new Error(error.message);
+}
+
+/** SOLO: pairs two members of the group as buddies wherever they are (one family, two, or solo). Brother with brother, sister
+ *  with sister, and one buddy each: `was` is the buddies the admin was shown they have now, whose pairs this one ends; a pair
+ *  with anyone else is refused (pair_changed). */
+export async function pairBuddies(spaceId: string, one: string, two: string, was: string[]): Promise<void> {
+  const { error } = await supabase().rpc('pair_buddies', { p_space: spaceId, p_one: one, p_two: two, p_was: was });
   if (error) throw new Error(error.message);
 }

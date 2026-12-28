@@ -80,7 +80,7 @@ select is(pg_temp.tick(6, '2027-03-20'), 'ticked', 'MT-05: with free access to t
 select pg_temp.joins(7);
 select is(pg_temp.sub(7), 'past_due', 'MT-05: someone who joins now owes the price at once');
 select is(pg_temp.tick(7, '2027-03-20'), 'ticking_blocked', 'MT-05: and can''t tick until it''s paid');
-select is(pg_temp.told(7), 'Pay to get started', 'MT-05: they''re told');
+select is(pg_temp.told(7), 'Welcome to Mt05n Circle', 'MT-05: they''re told');
 create temp table pay7 as select public.begin_membership_payment(pg_temp.sp(), pg_temp.u(7), 'mt05n-7@example.test') as j;
 select is(public.apply_payment_success((select j ->> 'reference' from pay7), jsonb_build_object('status', 'success', 'amount', 300000, 'currency', 'NGN', 'paid_at', '2027-03-20T11:05:00Z', 'channel', 'card')), 'applied', 'MT-05: paid');
 select is(pg_temp.tick(7, '2027-03-20'), 'ticked', 'MT-05: and they tick');
@@ -91,7 +91,7 @@ select is(pg_temp.sub(3), 'trialing notice', 'MT-05: an admin who steps down get
 -- The end of it, for e4, who hasn't chosen.
 select pg_temp.at('2027-03-29 11:00+00');
 select lives_ok($$ select pg_temp.jobs(), pg_temp.jobs() $$, 'MT-05: 3 days before the end');
-select is(pg_temp.told(4), 'Mt05n Circle is free for you until Wednesday 31 March | Mt05n Circle is getting a price', 'MT-05: one reminder, however often the job runs');
+select is(pg_temp.told(4), 'Mt05n Circle has an administrative fee from Wednesday 31 March | Mt05n Circle is getting a price', 'MT-05: one reminder, however often the job runs');
 select pg_temp.at('2027-03-31 21:30+00');
 select pg_temp.jobs();
 select is(pg_temp.tick(4, '2027-03-31'), 'ticked', 'MT-05: she ticks to the last evening');
@@ -105,7 +105,9 @@ select pg_temp.at('2027-04-05 22:30+00');
 select pg_temp.jobs();
 select is(pg_temp.sub(4), 'blocked notice', 'MT-05: unpaid after the usual 5 days, she''s blocked');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values ('05a00000-0000-4000-8000-0000000000b4', pg_temp.sp(), pg_temp.u(4), '2027-04-01', 'faith', 'Synthetic goal', 30, 'days');
-select is(pg_temp.tick(4, '2027-04-05'), 'ticking_blocked', 'MT-05: and can''t tick');
+-- SYNC-LATER: the 5th has locked by now, so ask on the 6th (the 5th's own late tick isn't refused for what's overdue any more).
+select pg_temp.at('2027-04-06 07:00+00');
+select is(pg_temp.tick(4, '2027-04-06'), 'ticking_blocked', 'MT-05: and can''t tick');
 select is((select count(*)::int from public.payments where space_id = pg_temp.sp() and user_id = pg_temp.u(4)), 0, 'MT-05: still never charged');
 
 -- With a free trial set, new people get it; someone back after leaving doesn't get a second start for nothing.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // D-06 on staging: the test member books a leave day from Leave and grace, sees it listed, and

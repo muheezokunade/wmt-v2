@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { familyTitle } from './families';
 import { dueText, noteVerb, type MissItem } from './missed';
-import type { MyDay } from './today';
+import type { BuddyRow, MyDay } from './today';
 
 /**
  * MY-BUDDY (Reviewer, #27, 20 Dec): who the member's primary buddy is, on Today and You.
@@ -15,8 +15,27 @@ export type Buddy = { userId: string; firstName: string; familyName: string; pct
   /** FAMILY-MUST: MUST actions still open, when they're at 80% or more. */
   mustLeft?: number | null };
 
-/** The primary buddy from my_day's family, or null when there's no family or no buddy yet. */
-export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | null {
+/** SOLO: one shape for "my buddy" from the database's one source (private.buddy_card). `familyName` is the buddy's family only
+ *  when it's also hers; a buddy in another family, or a solo one, has none here. */
+export function fromBuddyRow(row: BuddyRow | null | undefined): Buddy | null {
+  if (!row) return null;
+  return { userId: row.user_id, firstName: row.first_name?.trim() || 'Your buddy', familyName: row.same_family && row.family_name ? familyTitle(row.family_name) : '',
+    pct: row.pct, mustLeft: row.must_left };
+}
+
+/** The primary buddy from my_day: its `buddy` (920000 on), else the family member marked buddy (before it). */
+export function myBuddy(day: Pick<MyDay, 'family' | 'buddy'> | null | undefined): Buddy | null {
+  if (!day) return null;
+  if (day.buddy !== undefined) {
+    const b = fromBuddyRow(day.buddy);
+    // my_day sends a buddy in my own family without their day: it's already in `family`.
+    if (b && day.buddy?.day_in_family) {
+      const m = day.family?.members.find((x) => x.user_id === b.userId);
+      return { ...b, pct: m?.pct ?? null, mustLeft: m?.must_left ?? null };
+    }
+    return b;
+  }
+  const family = day.family;
   if (!family) return null;
   const m = family.members.find((x) => x.buddy && !x.me);
   if (!m) return null;

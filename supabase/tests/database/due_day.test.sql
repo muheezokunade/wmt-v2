@@ -32,13 +32,13 @@ select right(user_id::text, 1) as m, title, body from public.notifications
 select set_config('wmt.test_now', '2026-12-30 12:40+01', true);
 select is(private.renewal_reminders(), 4, 'midday on 30 December: the four due on 1 January are told');
 select results_eq($$ select title, body from sent where m = '1' $$,
-  $$ values ('Your membership is due on Friday 1 January', 'Pay ₦5,000 from Membership to keep ticking.') $$,
+  $$ values ('Your next month starts Friday 1 January', 'Pay ₦5,000 from Membership by 11pm on Wednesday 6 January to keep ticking.') $$,
   'no card: the day it''s due, not "tomorrow"');
 select results_eq($$ select title, body from sent where m = '2' $$,
   $$ values ('Your membership renews on Friday 1 January', '₦5,000 from your card ending 4081. To use another card, change it in Membership.') $$,
   'a card: the day it renews');
-select is((select title from sent where m = '3'), 'Your membership is due on Thursday 31 December', 'in London midnight in Lagos is still 31 December');
-select is((select title from sent where m = '4'), 'Your membership is due on Thursday 31 December', 'and in Toronto');
+select is((select title from sent where m = '3'), 'Your next month starts Thursday 31 December', 'in London midnight in Lagos is still 31 December');
+select is((select title from sent where m = '4'), 'Your next month starts Thursday 31 December', 'and in Toronto');
 
 -- The key hasn't changed: someone told before this update isn't told again after it.
 delete from private.producer_progress where producer = 'renewal';
@@ -52,7 +52,7 @@ select ok(exists (select 1 from public.notifications where user_id = pg_temp.u('
 delete from private.producer_progress where producer = 'renewal';
 select set_config('wmt.test_now', '2027-01-04 09:40+01', true);
 select private.renewal_reminders();
-select is((select title from sent where m = '5'), 'Your membership is due on Tuesday 5 January', 'the day before, it names the day too');
+select is((select title from sent where m = '5'), 'Your next month starts Tuesday 5 January', 'the day before, it names the day too');
 select is((select count(*)::int from public.notifications where space_id = pg_temp.u('a1') and title ~* 'tomorrow'), 0, 'none of them says "tomorrow"');
 
 select * from finish();

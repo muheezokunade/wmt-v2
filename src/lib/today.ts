@@ -23,6 +23,12 @@ export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 /** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
 export type MissedReason = 'overdue' | 'must' | 'under';
+/** SOLO: the buddy as private.buddy_card gives it, the one source for "my buddy" (my_day and my_buddy). */
+export type BuddyRow = { user_id: string; first_name: string | null; family_name: string | null; same_family: boolean; pct: number | null;
+  must_left?: number | null;
+  /** my_day only: the buddy is in my family, so their day (pct, must_left) is in `family`, not here. */
+  day_in_family?: boolean };
+
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null;
   /** FAMILY-MUST: MUST actions still open, only when they're at 80% or more with one open (else null or absent). */
   must_left?: number | null };
@@ -45,6 +51,10 @@ export type MyDay = {
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
   family: { id: string; name: string; members: FamilyMember[] } | null;
+  /** SOLO: an admin set her as solo (a buddy, no family). Undefined before 920000. */
+  solo?: boolean;
+  /** SOLO: her current buddy, wherever they are (my_buddy's row); null when none. Undefined before 920000. */
+  buddy?: BuddyRow | null;
   has_goals: boolean;
   plan_month: string | null;
   /** GOALS-CARRY: last month's goals are already in it, as they were. Undefined before that migration. */
@@ -58,10 +68,12 @@ export type MyDay = {
   rules_first?: boolean;
   /** NEWCOMERS: a sign-up's first counted day (never before the season's first day); null or absent for everyone else. */
   first_day?: string | null;
+  /** FIRST-PRAYERS: the first day the five prayers count for this member: unticked ones can't make it a missed day. */
+  prayers_first?: boolean;
   /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
   excused?: { ends_on: string } | null;
   /** PAUSE-REQUEST: also the actions an approved partial pause sets aside; `why` says which. */
-  set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'> & { why?: 'excused' | 'paused' }>;
+  set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'> & { why?: 'excused' | 'paused'; builtin?: DayTask['builtin'] }>;
 };
 
 export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;
@@ -79,6 +91,9 @@ export function useMyDay(spaceId: string, userId: string | null) {
     },
   });
 }
+
+/** FIRST-PRAYERS: Today's line on the first day the prayers count. */
+export const FIRST_PRAYERS_LINE = 'Your five daily prayers count from today. Tick each one after you pray it.';
 
 /** D-16: the day after the open day, for an empty day's preview; first_day until a day with actions. */
 export type MyTomorrow = { day: string; tasks: DayTask[]; first_day: boolean };

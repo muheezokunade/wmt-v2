@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, fixtureSession, hasFixture, signIn, watch } from './support';
 
 // G-04 Done when (Reviewer, #27, 13 Dec 16:10): "a member crossing 4,000 XP is promoted to Green at once,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { answerSheet, canTick, hasMember, showDone, signIn } from './support';
 
 // D-14 Done when (Dec-36), on real Today for the staging test member: the five prayers are there without
@@ -43,6 +43,8 @@ test.describe('Today: built-in salah', () => {
     await isTicked(!before);
 
     // Back as it was, and sent before the page closes, so the next run starts the same.
+    // UNTICK: a tap on the row just ticked waits 1.5 seconds (Today's UNTICK_PAUSE_MS).
+    if (!before) await page.waitForTimeout(1600);
     await asr.click();
     await answerSheet(page, before ? 'Yes, Alhamdulillah' : 'Yes, uncheck it');
     await isTicked(before);

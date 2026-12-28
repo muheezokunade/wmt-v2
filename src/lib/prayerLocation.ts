@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPrayerTimes, type PrayerPlace } from './prayer';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -116,7 +117,7 @@ export async function clearPrayerLocation(): Promise<void> {
 /** Today's date (YYYY-MM-DD) on the member's clock. */
 export function todayIn(zone: string | null | undefined, now = new Date()): string {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+    return dayKey(now, zone || 'Africa/Lagos');
   } catch {
     return now.toISOString().slice(0, 10);
   }

@@ -212,8 +212,16 @@ jobs:
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
-          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          sub=""
+          for try in 1 2 3 4 5; do
+            sub=$(curl -sS --max-time 20 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+            if [ -n "$sub" ] || [ "$try" = 5 ]; then break; fi
+            echo "Cloudflare didn't give the workers.dev subdomain (try ${try} of 5); waiting 10s."; sleep 10
+          done
+          # RELEASE-ADDRESSES: without it a build has no payments, reader, coach, reminders or uploads, and the smoke can't tell.
+          # Production stops here instead: what's live stays live, and the next try is the 23:40 or 00:10 one.
+          if [ -z "$sub" ] && [ "$TARGET" = "production" ]; then echo "::error::Could not read the workers.dev subdomain, so this build would have no payments, Qur'an reader or uploads. Nothing was released."; exit 1; fi
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
@@ -231,11 +239,14 @@ jobs:
             stage_url registration VITE_WEBSITE_REGISTRATION_URL "https://wmt-registration-staging.${sub}.workers.dev"
             # D-08: "Send a test" in Settings (the notify Worker on staging).
             echo "VITE_NOTIFY_URL=https://wmt-notify-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            # COACH: "Plan with me". The database keeps it closed until it's turned on.
+            echo "VITE_COACH_URL=https://wmt-coach-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",notify,"* ]]; then echo "VITE_NOTIFY_URL=https://wmt-notify-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            if [[ "$live" == *",coach,"* ]]; then echo "VITE_COACH_URL=https://wmt-coach-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
