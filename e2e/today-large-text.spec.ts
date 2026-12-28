@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // UX Auditor, 23 Dec: with the phone's text at 200%, "Evening muhasabah" broke inside the word. The time goes above the name.
 test('Today at 200% text: no action’s name breaks inside a word, and nothing goes sideways', async ({ page }) => {

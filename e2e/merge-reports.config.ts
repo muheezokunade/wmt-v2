@@ -3,7 +3,7 @@
 // Paths are from the repository's root, as in playwright.config.ts.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from '@playwright/test';
+import { defineConfig } from './helpers/test';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');

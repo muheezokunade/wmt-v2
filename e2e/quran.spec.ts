@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkLargeReaderSettings } from "./helpers/quran-reader";
 
 test('Qur’an preview logs pages and opens the revision bank without sideways scroll', async ({ page }) => {
