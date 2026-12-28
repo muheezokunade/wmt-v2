@@ -288,6 +288,21 @@ $$;
 revoke all on function public.admin_day_pcts(uuid, uuid[], date[]) from public, anon;
 grant execute on function public.admin_day_pcts(uuid, uuid[], date[]) to authenticated;
 
+-- Reviewer, c702: a member from before the start date: joined before it, and their first day (Welcome's) before it too.
+-- A member whose first day is the start date or later is told only that the prayers "start today".
+create function private.prayers_apart_before(p_space uuid, p_user uuid, p_tz text)
+returns boolean
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select (ms.created_at at time zone p_tz)::date < s.prayers_apart_from
+     and coalesce(private.first_counted_day(p_space, p_user) < s.prayers_apart_from, true)
+    from public.memberships ms join public.space_settings s on s.space_id = ms.space_id
+   where ms.space_id = p_space and ms.user_id = p_user and s.prayers_apart_from is not null;
+$$;
+revoke all on function private.prayers_apart_before(uuid, uuid, text) from public, anon, authenticated;
+
 -- SAYS-OTHERWISE 3 (Reviewer, c697): the morning plan's count. From the start date the prayers aren't actions: "5 prayers
 -- and 3 actions", "5 prayers" with none of her own. Before it, on excused days, and with no prayers on the list that day
 -- (her five begin tomorrow), exactly as before: "8 actions".
@@ -513,7 +528,11 @@ $n$    'tasks', v_tasks,
 select pg_temp.pa_patch('private.queue_due_notifications()',
 $o$  v_failed integer := 0;$o$,
 $n$  v_failed integer := 0;
-  v_pleft text[] := '{}';   -- PRAYERS-APART$n$);
+  v_pleft text[] := '{}';   -- PRAYERS-APART
+  v_pa_kind text;           -- PRAYERS-APART: 'start' or 'back', who is told the prayers stand apart this morning
+  v_merge boolean := false; -- PRAYERS-APART: that notice, or a new member's "start today", carries the morning plan
+  v_plan text;
+  v_own integer;$n$);
 
 select pg_temp.pa_patch('private.queue_due_notifications()',
 $o$      -- 8pm nudge if under 50%: 8pm to 9pm.$o$,
@@ -528,23 +547,16 @@ $n$      -- PRAYERS-APART: from the start date the nudge and the last call count
           from private.prayers_apart_counts(m.space_id, m.user_id, v_day) c;
         v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
       end if;
-      -- PRAYERS-APART (Claude 4's words, #988): the morning of the start date, 5:30 to 9am, once.
-      if v_local::time >= time '05:30' and v_local::time < time '09:00'
-         and (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
-        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own from today',
-          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
-        insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
-        v_queued := v_queued + 1;
-      -- Reviewer, c695: a member from before the start date who wasn't told that morning (paused, on leave, a free day)
-      -- is told once, on the first morning they're back, for 90 days. Not a member who joined after it.
-      elsif v_local::time >= time '05:30' and v_local::time < time '09:00'
-         and exists (select 1 from public.space_settings s where s.space_id = m.space_id
-                       and v_day > s.prayers_apart_from and v_day <= s.prayers_apart_from + 90)
-         and not exists (select 1 from private.prayers_apart_told t where t.space_id = m.space_id and t.user_id = m.user_id)
-         and (select (ms.created_at at time zone v_tz)::date from public.memberships ms where ms.space_id = m.space_id and ms.user_id = m.user_id)
-             < (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) then
-        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five prayers stand on their own now',
-          'Tick all five. Your 80% is your own actions only.', '/today', 'prayers-apart-day:' || v_day);
+      -- PRAYERS-APART (Claude 4's words, #988): the morning of the start date, 5:30 to 9am, once; and (Reviewer, c695) a
+      -- member from before it who wasn't told that morning (paused, on leave, a free day), once, on the first morning back,
+      -- for 90 days. Reviewer, c702: only members whose first day is before the start date, and the notice carries the
+      -- morning plan (no "Your day is ready") and is urgent, except on excused days or while ticking is paused.
+      if v_pa_kind is not null then
+        perform private.queue_notification(m.space_id, m.user_id, 'system',
+          case v_pa_kind when 'start' then 'Your five prayers stand on their own from today' else 'Your five prayers stand on their own now' end,
+          case when v_merge then 'Tick all five. ' || case when v_own > 0 then 'Your 80% is your own actions only. ' else '' end || v_plan
+               else 'Tick all five. Your 80% is your own actions only.' end,
+          '/today', 'prayers-apart-day:' || v_day, v_merge);
         insert into private.prayers_apart_told (space_id, user_id, told_on) values (m.space_id, m.user_id, v_day) on conflict do nothing;
         v_queued := v_queued + 1;
       end if;
@@ -568,10 +580,56 @@ $o$          left(format('%s action%s today. First up: %s.', v_total, case when 
 $n$          left(format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first), 200),   -- PRAYERS-APART$n$);
 
 select pg_temp.pa_patch('private.queue_due_notifications()',
-$o$        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',$o$,
-$n$        perform private.queue_notification(m.space_id, m.user_id, 'system',
+$o$         and private.is_first_prayer_day(m.space_id, m.user_id, v_day) then
+        perform private.queue_notification(m.space_id, m.user_id, 'system', 'Your five daily prayers count from today',
+          'Tick each one after you pray it.',$o$,
+$n$         and private.is_first_prayer_day(m.space_id, m.user_id, v_day)
+         and v_pa_kind is null then   -- PRAYERS-APART: the start date's own notice says it
+        perform private.queue_notification(m.space_id, m.user_id, 'system',
           case when private.prayers_apart_on(m.space_id, v_day) then 'Your five daily prayers start today'   -- PRAYERS-APART
-               else 'Your five daily prayers count from today' end,$n$);
+               else 'Your five daily prayers count from today' end,
+          case when v_merge then 'Tick each one after you pray it. ' || v_plan else 'Tick each one after you pray it.' end,$n$);
+
+-- 4g3. Reviewer, c702: who is told the prayers stand apart this morning, and whether that notice, or a new member's "start
+-- today", carries the morning plan in place of "Your day is ready". Worked out once, before the morning plan.
+select pg_temp.pa_patch('private.queue_due_notifications()',
+$o$      -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
+      if v_paused is not null then$o$,
+$n$      -- PRAYERS-APART (Reviewer, c702): 'start' on the start date, 'back' on the first morning back (90 days, not told yet),
+      -- only for members whose first day is before the start date. Merged with the plan, except on excused days or while
+      -- ticking is paused, when both stay as they are.
+      v_pa_kind := null; v_merge := false;
+      if v_local::time >= time '05:30' and v_local::time < time '09:00' and private.prayers_apart_on(m.space_id, v_day) then
+        if private.prayers_apart_before(m.space_id, m.user_id, v_tz) then
+          if (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) = v_day then
+            v_pa_kind := 'start';
+          elsif v_day <= (select s.prayers_apart_from from public.space_settings s where s.space_id = m.space_id) + 90
+                and not exists (select 1 from private.prayers_apart_told t where t.space_id = m.space_id and t.user_id = m.user_id) then
+            v_pa_kind := 'back';
+          end if;
+        end if;
+        v_merge := v_paused is null and not private.is_excused(m.user_id, v_day)
+                   and (v_pa_kind is not null or private.is_first_prayer_day(m.space_id, m.user_id, v_day));
+        if v_merge then
+          select t.title into v_first from private.tasks_on(m.space_id, m.user_id, v_day) t
+           order by coalesce(t.at_time, case t.anchor when 'after_fajr' then time '05:40' when 'morning' then time '07:00'
+                                           when 'after_zuhr' then time '13:15' when 'after_asr' then time '16:30'
+                                           when 'after_maghrib' then time '18:45' when 'after_isha' then time '20:15'
+                                           when 'evening' then time '21:00' else time '14:00' end), t.title
+           limit 1;
+          v_plan := format('%s today. First up: %s.', private.morning_count_words(m.space_id, m.user_id, v_day, v_total), v_first);
+          select count(*) filter (where t.builtin is null or t.builtin not in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')) into v_own
+            from private.tasks_on(m.space_id, m.user_id, v_day) t;
+        end if;
+      end if;
+      -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
+      if v_paused is not null then$n$);
+
+select pg_temp.pa_patch('private.queue_due_notifications()',
+$o$      elsif v_local::time >= time '05:30' and v_local::time < time '09:00' then
+        select t.title into v_first$o$,
+$n$      elsif v_local::time >= time '05:30' and v_local::time < time '09:00' and not v_merge then   -- PRAYERS-APART: else it's in that notice
+        select t.title into v_first$n$);
 
 -- 4g2. A tick's answer: own actions, from the start date (the phone's "x of y" after a tick).
 select pg_temp.pa_patch('public.set_task_done(uuid, date, boolean, uuid, timestamp with time zone, timestamp with time zone)',

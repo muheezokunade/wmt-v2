@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(76);
+select plan(82);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975000-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -266,12 +266,30 @@ select is(private.last_call_words(array['dhuhr', 'isha'], false, 1, '2027-03-12'
   'PA-49: on a Friday the last call says "Jumu''ah (or Dhuhr)"');
 select is(private.last_call_words(array['fajr', 'dhuhr', 'isha'], true, 2, '2027-03-11'), 'Fajr, Dhuhr and Isha still unticked, and 2 more of your own.',
   'PA-50: three prayers and own actions short');
+-- A new member whose first day is the start date (Reviewer, c702): told only that the prayers start, with the plan.
+select set_config('wmt.test_now', '2027-03-09 10:00+00', true);
+insert into auth.users (id, email) values ('f9975000-0000-4000-8000-0000000000b9', 'pa-new-3@example.test');
+update public.profiles set gender = 'sister', first_name = 'Member' where id = 'f9975000-0000-4000-8000-0000000000b9';
+insert into public.memberships (space_id, user_id, role, created_at) values (pg_temp.s(), 'f9975000-0000-4000-8000-0000000000b9', 'member', '2027-03-09 10:00+00');
+insert into private.rules_first (space_id, user_id, since, first_day, counts_from) values (pg_temp.s(), 'f9975000-0000-4000-8000-0000000000b9', '2027-03-09', '2027-03-10', '2027-03-10');
 -- The start date is 10 March: the notice that morning, once, and not on the days beside it.
 select set_config('wmt.test_now', '2027-03-09 06:30+00', true); select private.queue_due_notifications();
 select set_config('wmt.test_now', '2027-03-10 06:30+00', true); select private.queue_due_notifications(); select private.queue_due_notifications();
 select set_config('wmt.test_now', '2027-03-11 06:30+00', true); select private.queue_due_notifications();
 select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = pg_temp.u(6) and dedupe_key like 'prayers-apart-day:%'),
   'prayers-apart-day:2027-03-10 Your five prayers stand on their own from today', 'PA-51: the morning of the start date, one notice, and not on the days beside it');
+-- Reviewer, c702: that notice carries the morning plan and is urgent; with nothing of their own, no 80%; on excused days
+-- both stay as they were.
+select is((select regexp_replace(body, 'First up: .*$', 'First up: …') || ' urgent ' || urgent from public.notifications where user_id = pg_temp.u(6) and dedupe_key = 'prayers-apart-day:2027-03-10'),
+  'Tick all five. Your 80% is your own actions only. 5 prayers and 5 actions today. First up: … urgent true', 'PA-51l: the start date''s notice carries the plan, urgent');
+select is((select regexp_replace(body, 'First up: .*$', 'First up: …') from public.notifications where user_id = pg_temp.u(3) and dedupe_key = 'prayers-apart-day:2027-03-10'),
+  'Tick all five. 5 prayers today. First up: …', 'PA-51m: nothing of her own: no 80%, just the prayers');
+select is((select body || ' urgent ' || urgent from public.notifications where user_id = pg_temp.u(4) and dedupe_key = 'prayers-apart-day:2027-03-10'),
+  'Tick all five. Your 80% is your own actions only. urgent false', 'PA-51n: on excused days, as before: not merged, not urgent');
+select is((select string_agg(dedupe_key || ' ' || title || ' / ' || regexp_replace(body, 'First up: .*$', 'First up: …'), ' | ' order by dedupe_key)
+             from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000b9' and dedupe_key in ('prayers-first:2027-03-10', 'prayers-apart-day:2027-03-10', 'morning:2027-03-10')),
+  'prayers-first:2027-03-10 Your five daily prayers start today / Tick each one after you pray it. 5 prayers today. First up: …',
+  'PA-51p: a new member whose first day is the start date: only "start today", carrying the plan; no "stand on their own", no "Your day is ready"');
 -- SAYS-OTHERWISE 2 and 3 (Reviewer, c697): the morning plan counts the prayers apart from the start date (as before the day
 -- before, and on excused days); the prayers' first day "starts" them.
 select is((select body from public.notifications where user_id = pg_temp.u(6) and dedupe_key = 'morning:2027-03-09') like '10 actions today. First up: %', true,
@@ -307,14 +325,18 @@ update public.memberships set status = 'active' where user_id = 'f9975000-0000-4
 select set_config('wmt.test_now', '2027-06-21 06:30+00', true); select private.queue_due_notifications();
 select is((select string_agg(dedupe_key || ' ' || title || ' / ' || body, ' | ') from public.notifications
             where user_id = 'f9975000-0000-4000-8000-0000000000c0' and dedupe_key like 'prayers-apart-day:%'),
-  'prayers-apart-day:2027-03-13 Your five prayers stand on their own now / Tick all five. Your 80% is your own actions only.',
-  'PA-51b: paused over the start date: told once, on the first morning back');
+  'prayers-apart-day:2027-03-13 Your five prayers stand on their own now / Tick all five. Your 80% is your own actions only. 5 prayers and 1 action today. First up: Fajr.',
+  'PA-51b: paused over the start date: told once, on the first morning back, the plan in it');
 select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c1' and dedupe_key like 'prayers-apart-day:%'), 0,
   'PA-51c: joined after the start date: not told');
 select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c2' and dedupe_key like 'prayers-apart-day:%'), 0,
   'PA-51d: back more than 90 days after the start date: not told');
 select is((select string_agg(distinct n.user_id::text, ',') from public.notifications n where n.space_id = pg_temp.s() and n.title = 'Your five prayers stand on their own now'),
   'f9975000-0000-4000-8000-0000000000c0', 'PA-51e: nobody else, not even a member told on the start date whose notice was pruned');
+select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c0' and dedupe_key = 'morning:2027-03-13'), 0,
+  'PA-51q: and no "Your day is ready" that morning, since the notice carries it');
+select is((select count(*)::int from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000b9' and dedupe_key like 'prayers-apart-day:%'), 0,
+  'PA-51o: the new member isn''t told later either, as if back from a pause');
 select is((select string_agg(dedupe_key || ' ' || title, ' | ') from public.notifications where user_id = 'f9975000-0000-4000-8000-0000000000c1' and dedupe_key like 'prayers-first:%'),
   'prayers-first:2027-03-12 Your five daily prayers start today', 'PA-51j: a member''s first prayers day after the start date says they start, once');
 select is(private.morning_count_words(pg_temp.s(), 'f9975000-0000-4000-8000-0000000000c1', '2027-03-11', 1), '1 action',
