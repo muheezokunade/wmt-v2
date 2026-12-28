@@ -22,6 +22,7 @@ import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
 import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
 import { isoDate } from '../../lib/goals';
+import { LeaderboardLine } from '../community/LeaderboardLine';
 import s from '../feed/Feed.module.css';
 
 const FamilyPanel = lazy(() => import('../community/FamilySpace').then((m) => ({ default: m.FamilyPanel })));
@@ -82,13 +83,13 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const write = useCommunityWrite();
   return (
     <FeedColumns
-      family={familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
+      family={<>{familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
         ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} standard={standard} buddyId={buddyId} apart={apart} />
         : mine.data?.solo
           // SOLO: no family, so the buddy card stands where the family would, with any voice note owed.
           ? <BuddyRow buddy={buddy} standard={standard ?? 80}
               action={buddy ? buddyAction(buddy, owed.data ?? [], null, Intl.DateTimeFormat().resolvedOptions().timeZone) : null} />
-          : <div className={s.noFamily} />}
+          : <div className={s.noFamily} />}<LeaderboardLine to="/community/leaderboard" /></>}
       pinned={news && wall !== 'announcement' && <PinnedPost body={news.body} to="/community?tab=announcement" />}
       feed={(pinned) => <FeedView
         kind={wall}
