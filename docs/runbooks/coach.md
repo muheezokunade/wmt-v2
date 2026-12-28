@@ -39,7 +39,7 @@ A member can tell the group's owner that an answer was wrong. It has its own fla
 The owner reads them in Admin → Problems, under "Coach answers". Admins don't see that part or its count. The owner's page never says who sent one, so please don't look it up in the database. The owner's evening notice counts them with the other problems, with no words.
 
 **To stop it: first read what's there** (Admin → Problems → Coach answers, on the owner's account). Then run `coach-report-off.sql` the same way. The button goes, nothing more can be sent, and the owner's part goes with it. What's there is still deleted after 30 days, and shows again only if this is turned back on in time. The run says how many weren't handled.
-- **To take its database update out:** `scripts/oneoff/2026-12-30-coach-reports-undo.sql`, after the undo of #987. It keeps every report, so read its first lines: while it's undone, nothing deletes them.
+- **To take its database update out:** `scripts/oneoff/2026-12-30-coach-reports-undo.sql`, after the undo of #987. It keeps every report, so read its first lines: while it's undone, nothing deletes them until you run `coach-reports-overdue.sql`.
 
 **When more than a few people have the coach:** take "Only a few people have the coach for now…" off the sheet (`src/routes/goals/CoachReport.tsx`).
 

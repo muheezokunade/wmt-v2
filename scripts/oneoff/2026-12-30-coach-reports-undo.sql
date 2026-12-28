@@ -9,7 +9,7 @@
 -- WHAT STAYS: public.coach_reports, with every report. While it's undone:
 --   * A member still reaches only their own rows. The owner's page can't show any, so read what's waiting BEFORE you run this.
 --   * NOTHING DELETES THEM: not the 30 days, and not Stop. The Privacy page promises both. An account that's deleted still takes
---     its reports with it. If this stays undone for more than a few days, the ones past their time have to go by hand.
+--     its reports with it. If this stays undone for more than a day or two, run coach-reports-overdue.sql every day.
 --   * Download my data leaves them out.
 -- The app needs nothing: the button goes by itself, because my_coach() no longer offers it.
 -- TO PUT IT BACK: take the line 20270222997000 out of supabase_migrations.schema_migrations, then apply the update again. It finds
