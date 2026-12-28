@@ -10,7 +10,7 @@ import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
 import { JoinLink } from './JoinLink';
-import { EXCUSED_LINE, prayersApartNow } from '../../lib/prayersApart';
+import { EXCUSED_LINE, prayersApartFor, prayersApartNow, withRulesDay } from '../../lib/prayersApart';
 
 export function Home() {
   return <RoutedLinks link={RouterLink}><Landing /></RoutedLinks>;
@@ -126,7 +126,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           the next day.
         </p>
         <p>
-          <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
+          <TermsLink />
         </p>
       </>
     ),
@@ -207,8 +207,16 @@ function YourDay() {
   );
 }
 
+/** Our rules' link to Terms keeps the day Welcome passed (?day), so both pages say the same. */
+function TermsLink() {
+  const { search } = useLocation();
+  return <Link className={s.termsLink} to={withRulesDay('/terms', search)}>Read the membership terms</Link>;
+}
+
+/** Our rules, opened from Welcome's rulebook by way of Terms, go by the day the rules version is recorded for (?day). */
 function WhatCounts() {
-  return prayersApartNow() ? (
+  const { search } = useLocation();
+  return prayersApartFor(search) ? (
     <>
     <p>
       A day counts when you tick <strong>all five daily prayers</strong> that are due and at least <strong>80%</strong>{' '}

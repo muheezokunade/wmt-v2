@@ -671,7 +671,8 @@ export function Component() {
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span>I’ve read the commitment and accept the WMT rules.</span>
         </label>
-        <Link className={s.rulebook} to="/terms" onClick={() => { readingRulesFor = accepted ? userId : null; }}>
+        {/* Reviewer, 28 Dec 05:40: the rulebook goes by their first day, the day private.covenant_version records. */}
+        <Link className={s.rulebook} to={`/terms?day=${firstDay}`} onClick={() => { readingRulesFor = accepted ? userId : null; }}>
           Read the full rulebook
         </Link>
         <div className={s.spacer} />

@@ -331,6 +331,18 @@ describe('First 10 days (D-11)', () => {
     vi.useRealTimers();
   });
 
+  // Reviewer, #830 28 Dec 05:40 (2b): "Read the full rulebook" opens Terms for the same day private.covenant_version records
+  // (the member's own date + 1). If this fails, change covenant_version with it.
+  it('PRAYERS-APART: the full rulebook from Welcome goes by the day private.covenant_version records', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T23:30:00Z') });
+    const london = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect((await screen.findByRole('link', { name: 'Read the full rulebook' })).getAttribute('href')).toBe('/terms?day=2026-12-31');
+    london.unmount();
+    open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Africa/Lagos' });
+    expect((await screen.findByRole('link', { name: 'Read the full rulebook' })).getAttribute('href')).toBe('/terms?day=2027-01-01');
+    vi.useRealTimers();
+  });
+
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
   it('QA-1a: step 4 reads Tomorrow\'s plan afresh, so Today shows the new actions at once', async () => {
     const user = userEvent.setup();

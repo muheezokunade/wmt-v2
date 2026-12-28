@@ -71,3 +71,21 @@ describe('PRAYERS-APART: Terms', () => {
     expect(all).not.toMatch(/of that day's tasks by its closing time/);
   });
 });
+
+// Reviewer, #830 28 Dec 05:40 (2b): reached from Welcome's rulebook by way of Terms, Our rules goes by the day the rules
+// version is recorded for (?day, as private.covenant_version), and its link back to Terms keeps it.
+describe('PRAYERS-APART: Our rules with ?day from Welcome', () => {
+  it('a first day of the 31st reads the old words after midnight in Lagos; a first day of 1 January, the new ones before it', async () => {
+    at('2026-12-31T23:30:00Z');
+    const before = renderApp('/rules?day=2026-12-31', signedOut);
+    await screen.findAllByRole('heading', { level: 1 });
+    expect(text()).toMatch(OLD['/rules']);
+    expect(screen.getByRole('link', { name: 'Read the membership terms' }).getAttribute('href')).toBe('/terms?day=2026-12-31');
+    before.unmount();
+    at('2026-12-30T12:00:00Z');
+    const after = renderApp('/rules?day=2027-01-01', signedOut);
+    await screen.findAllByRole('heading', { level: 1 });
+    expect(text()).toMatch(NEW['/rules']);
+    after.unmount();
+  });
+});

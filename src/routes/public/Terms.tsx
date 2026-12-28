@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
-import { PRAYERS_APART_FROM, prayersApartNow } from '../../lib/prayersApart';
+import { PRAYERS_APART_FROM, prayersApartFor, withRulesDay } from '../../lib/prayersApart';
 
 // Carried over from the live terms (wemovetomorrow.com/terms, effective 6 July 2026) with the v2
 // changes added: 18 and over (DEC-26), family visibility (DEC-15), trial and renewal (DEC-20),
@@ -10,7 +10,9 @@ import { PRAYERS_APART_FROM, prayersApartNow } from '../../lib/prayersApart';
 // This address is linked from Google's sign-in screen: keep it at /terms.
 export function Component() {
   // PRAYERS-APART: from the start date the five prayers stand on their own (lib/prayersApart). Before it, as it was.
-  const apart = prayersApartNow();
+  // Opened from Welcome, by the day their rules version is recorded for (?day, as private.covenant_version).
+  const { search } = useLocation();
+  const apart = prayersApartFor(search);
   const updated = apart ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${PRAYERS_APART_FROM}T12:00:00Z`)) : '26 December 2026';
   return (
     <PublicPage
@@ -24,7 +26,7 @@ export function Component() {
       <p>
         You must be 18 or over, give accurate account information, keep access to your email or Google account secure, and
         complete the set-up, including the commitment, where you agree to{' '}
-        <Link to="/rules">our rules</Link>. We record when you agreed and which version of the rules you agreed to.
+        <Link to={withRulesDay('/rules', search)}>our rules</Link>. We record when you agreed and which version of the rules you agreed to.
       </p>
 
       <h2>Accountability commitments</h2>
@@ -58,7 +60,7 @@ export function Component() {
           over to the next month.
         </li>
         <li>
-          <Link to="/rules">Our rules</Link> explain leave (days off you book ahead) and pardons (your buddy asks for a missed day
+          <Link to={withRulesDay('/rules', search)}>Our rules</Link> explain leave (days off you book ahead) and pardons (your buddy asks for a missed day
           to be forgiven). Comeback mode puts up to 3 actions first for 3 days; everything else still counts. A support plan pairs you
           with a mentor.
         </li>
