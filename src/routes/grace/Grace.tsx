@@ -44,11 +44,14 @@ export function Component() {
   const [day, setDay] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // PARDON-NO-PANEL: an error shows beside the button that caused it (its place's key), not at the top of the page.
+  const [errorAt, setErrorAt] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function run(action: () => Promise<unknown>, done?: string) {
+  async function run(action: () => Promise<unknown>, done?: string, at: string | null = null) {
     setBusy(true);
     setError(null);
+    setErrorAt(at);
     setNotice(null);
     try {
       await action();
@@ -120,12 +123,13 @@ export function Component() {
               </select>
               <Button
                 disabled={busy || !day}
-                onClick={() => void run(() => bookLeave(space.id, day), `Leave booked for ${shortDay(day)}. Nothing counts that day and your streak is safe.`).then(() => { setPicking(false); setDay(''); })}
+                onClick={() => void run(() => bookLeave(space.id, day), `Leave booked for ${shortDay(day)}. Nothing counts that day and your streak is safe.`, 'leave').then(() => { setPicking(false); setDay(''); })}
               >
                 Book
               </Button>
             </div>
           )}
+          {error && errorAt === 'leave' && <p className={s.error} role="alert">{error}</p>}
         </section>
         )}
 
@@ -138,9 +142,10 @@ export function Component() {
                   <span className={s.rowSub}>{l.day > today ? `Leave booked. Already taken off ${monthName(l.day)}'s days.` : 'A leave day. Nothing counts today; your streak is safe.'}</span>
                 </span>
                 {l.day > today && <Button variant="secondary" disabled={busy} aria-label={`Cancel leave on ${shortDay(l.day)}`}
-                  onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.')}>
+                  onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.', `cancel-${l.day}`)}>
                   Cancel leave
                 </Button>}
+                {error && errorAt === `cancel-${l.day}` && <p className={s.error} role="alert">{error}</p>}
               </div>
             ))}
           </div>
@@ -151,7 +156,7 @@ export function Component() {
             {notice}
           </p>
         )}
-        {error && (
+        {error && errorAt === null && (
           <p className={s.error} role="alert">
             {error}
           </p>
@@ -159,16 +164,27 @@ export function Component() {
 
         {(g?.pardonable ?? []).map((p) => (
           <div key={`${p.member_id}-${p.day}`} className={s.card}>
-            <p className={s.cardText}>
-              {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. You can stand in for them and ask for a pardon.
-              Members chosen by your admins vote on it: the pardon panel.
-            </p>
-            <p className={s.cardText}>
-              It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
-            </p>
-            <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.')}>
-              Stand in for 10 coins
-            </Button>
+            {g?.panelReady === false ? (
+              // PARDON-NO-PANEL (Reviewer 19:08): the whole card says it plainly.
+              <p className={s.cardText}>
+                {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. There’s no pardon panel yet, so you can’t stand in for them.
+                An admin can undo a missed day: ask one of them.
+              </p>
+            ) : (
+              <>
+                <p className={s.cardText}>
+                  {p.first_name ? `Your buddy ${p.first_name}` : 'Your buddy'} missed {shortDay(p.day)}. You can stand in for them and ask for a pardon.
+                  Members chosen by your admins vote on it: the pardon panel.
+                </p>
+                <p className={s.cardText}>
+                  It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
+                </p>
+                <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.', `pardon-${p.member_id}-${p.day}`)}>
+                  Stand in for 10 coins
+                </Button>
+              </>
+            )}
+            {error && errorAt === `pardon-${p.member_id}-${p.day}` && <p className={s.error} role="alert">{error}</p>}
           </div>
         ))}
 
@@ -192,11 +208,12 @@ export function Component() {
                     <div className={s.pair}>
                       {[true, false].map((yes) => (
                         <Button key={String(yes)} variant={yes ? 'primary' : 'secondary'} disabled={busy}
-                          onClick={() => void run(() => votePardon(r.id, yes), 'Your answer is counted.').then(() => setChanging(null))}>
+                          onClick={() => void run(() => votePardon(r.id, yes), 'Your answer is counted.', `vote-${r.id}`).then(() => setChanging(null))}>
                           {yes ? 'Yes, pardon it' : 'No'}
                         </Button>
                       ))}
                     </div>
+                    {error && errorAt === `vote-${r.id}` && <p className={s.error} role="alert">{error}</p>}
                   </>
                 )}
               </div>

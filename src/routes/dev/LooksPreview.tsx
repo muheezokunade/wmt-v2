@@ -107,6 +107,8 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     ],
     pardonable: empty ? [] : [{ member_id: 'h', first_name: name, day: date(-2) }],
     toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: params.has('vote') ? null : true }],
+    // PARDON-NO-PANEL: ?nopanel, the group has fewer than three on its pardon panel.
+    ...(params.has('nopanel') ? { panelReady: false } : {}),
   } satisfies Grace);
   qc.setQueryData(spaceRulesKey(SPACE_ID), {
     standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,

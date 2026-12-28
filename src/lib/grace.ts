@@ -25,6 +25,8 @@ export type Grace = {
   buddyNotes?: Array<{ id: string; day: string }>;
   pardonable: Array<{ member_id: string; first_name: string | null; day: string }>;
   toReview: Array<{ id: string; member_name: string | null; buddy_name: string | null; day: string; yes: number; no: number; panel: number; my_vote: boolean | null }>;
+  /** PARDON-NO-PANEL: whether a pardon can be asked for (three can vote). Null on a database without it: as before. */
+  panelReady?: boolean | null;
 };
 
 export function useGrace(spaceId: string, userId: string | null) {
@@ -35,7 +37,7 @@ export function useGrace(spaceId: string, userId: string | null) {
       const db = supabase();
       const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
       const today = new Date().toISOString().slice(0, 10);
-      const [leave, booked, pauses, support, recent, pardonable, toReview, notes] = await Promise.all([
+      const [leave, booked, pauses, support, recent, pardonable, toReview, notes, panel] = await Promise.all([
         rpc<Grace['leave']>('my_leave', { p_space: spaceId }),
         db.from('leave_days').select('day').eq('space_id', spaceId).eq('user_id', userId as string).eq('status', 'booked').gte('day', today).order('day'),
         db.from('pauses').select('start_day, end_day').eq('space_id', spaceId).eq('user_id', userId as string).is('cancelled_at', null).gte('end_day', today).order('start_day').limit(1),
@@ -46,6 +48,8 @@ export function useGrace(spaceId: string, userId: string | null) {
         rpc<Grace['toReview']>('pardons_to_review', { p_space: spaceId }),
         db.from('miss_items').select('id, day').eq('space_id', spaceId).eq('member_id', userId as string).eq('kind', 'buddy_note')
           .in('status', ['submitted', 'confirmed']).gte('day', since),
+        // PARDON-NO-PANEL (Reviewer, #830 27 Dec c663): only whether there are enough on the panel, never who.
+        db.rpc('pardon_panel_ready', { p_space: spaceId }),
       ]);
       let mentor: string | null = null;
       const plan = support.data?.[0] as { mentor_id: string | null } | undefined;
@@ -61,6 +65,7 @@ export function useGrace(spaceId: string, userId: string | null) {
         pardonable: pardonable ?? [],
         toReview: toReview ?? [],
         buddyNotes: (notes.data ?? []) as Array<{ id: string; day: string }>,
+        panelReady: panel.error ? null : ((panel.data as boolean | null) ?? null),
       };
     },
   });

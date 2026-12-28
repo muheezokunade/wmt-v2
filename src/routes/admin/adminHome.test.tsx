@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_GROUPS, adminCountsKey, adminGroupsFor, needsYou, type AdminWho } from '../../lib/adminPages';
 import { adminMembersKey } from '../../lib/adminMembers';
+import { spaceRulesKey } from '../../lib/onboarding';
 import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
 // UX-ADMIN getting around (M-60, M-63, N-121): one list of admin pages, the laptop menu and the admin home.
@@ -206,5 +207,35 @@ describe('#759 review: the admin home row on You', () => {
     you({ reports: 0, missed: 2, extensions: null, pauses: null, changes: 0, problems: 0, shop: null });
     expect((await screen.findByRole('link', { name: /^Admin tools/ })).textContent).toContain('2 waiting');
     expect(screen.getByText('We couldn’t check everything.')).toBeTruthy();
+  });
+});
+
+// PARDON-NO-PANEL (Reviewer, #830 27 Dec c663): with pardons on and fewer than three who can vote, the admin home says so
+// once, with the way to Members.
+describe('PARDON-NO-PANEL on the admin home', () => {
+  const counts = { reports: 0, missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
+  const member = (n: number, over: object = {}) => ({ user_id: `m${n}`, first_name: `Member ${n}`, status: 'on_track', pardon_reviewer: false, joined_at: '2026-12-01T00:00:00Z', ...over });
+  function open(pardon: boolean, members: object[]) {
+    const view = renderApp('/admin', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), members);
+    view.queryClient.setQueryData([...adminCountsKey(TEST_SPACE.id), false, false], counts);
+    view.queryClient.setQueryData(spaceRulesKey(TEST_SPACE.id), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5,
+      notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 0, pledgeHours: 72, leave: 1, pardon });
+    return view;
+  }
+  it('two on the panel (one more has left): says so, with the way to Members', async () => {
+    open(true, [member(1, { pardon_reviewer: true }), member(2, { pardon_reviewer: true }), member(3, { pardon_reviewer: true, status: 'inactive' }), member(4)]);
+    const note = await screen.findByText(/Pardons need a panel of 3\./);
+    expect(note.closest('p')!.textContent).toBe('Pardons need a panel of 3. Two members are on it now, so nobody can ask for a pardon. Choose them in Members.');
+    expect(within(note.closest('p')!).getByRole('link', { name: 'Choose them in Members' }).getAttribute('href')).toBe('/admin/members');
+  });
+  it('three on the panel, or pardons off: nothing said', async () => {
+    const view = open(true, [member(1, { pardon_reviewer: true }), member(2, { pardon_reviewer: true }), member(3, { pardon_reviewer: true })]);
+    await screen.findByRole('region', { name: 'Needs you' });
+    expect(screen.queryByText(/Pardons need a panel/)).toBeNull();
+    view.unmount();
+    open(false, [member(1)]);
+    await screen.findByRole('region', { name: 'Needs you' });
+    expect(screen.queryByText(/Pardons need a panel/)).toBeNull();
   });
 });
