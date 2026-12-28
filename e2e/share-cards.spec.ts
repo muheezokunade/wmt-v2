@@ -19,7 +19,7 @@ test.describe('the pictures', () => {
       const seen = watch(page);
       await page.goto(`/dev/share-cards?photo=${photo}`);
       const cards = page.locator('figure img');
-      await expect(cards).toHaveCount(34, { timeout: 60_000 });
+      await expect(cards).toHaveCount(35, { timeout: 60_000 });
       for (const card of await cards.all()) {
         const found = await card.evaluate(async (image: HTMLImageElement, colour: number[]) => {
           await image.decode();

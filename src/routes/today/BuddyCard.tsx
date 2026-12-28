@@ -7,7 +7,9 @@ import { mustLeftWords } from '../../lib/today';
 import s from './BuddyCard.module.css';
 
 /** MY-BUDDY: "Your buddy" on Today. The name opens the family; the button is what's due now. */
-export function BuddyCard({ buddy, action, standard, today, asked }: {
+export function BuddyCard({ buddy, action, standard, today, asked, apart = false }: {
+  /** SAYS-OTHERWISE 7: from the prayers' start date, never "on track" before the close (a prayer may be open). */
+  apart?: boolean;
   buddy: Buddy | null; action: BuddyAction | null; standard: number; today: string;
   /** The card at the top already asks for this note (it's overdue), so here only the red words stay. */
   asked: boolean;
@@ -35,7 +37,7 @@ export function BuddyCard({ buddy, action, standard, today, asked }: {
             <span className={s.score} data-tone={buddy.pct === null ? 'none' : buddy.pct >= standard && !missed ? 'good' : buddy.pct < 50 ? 'low' : undefined}>
               <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
               <span className={s.today} aria-hidden="true">today</span>
-              <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today${good ? ', on track' : ''}`}</span>
+              <span className={s.hidden}>{buddy.pct === null ? 'No progress to show today' : `${buddy.pct}% today${good && !apart ? ', on track' : ''}`}</span>
             </span>
           </Link>
           {!asked && action && (
