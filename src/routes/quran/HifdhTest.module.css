@@ -1,0 +1,41 @@
+/* TEST YOURSELF: the look reached on the recitation screens. Buttons rounded like the cards, shades and no lines. */
+.page { --radius-button: 18px; }
+.card { display: grid; gap: 12px; min-width: 0; padding: 16px; border-radius: 18px; background: var(--look-post, var(--surface)); box-shadow: var(--look-card-shadow, none); }
+.card > *, .card h2 { margin: 0; }
+.count { margin: 0; color: var(--ink-soft); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.page { --test-arabic: 2.5rem; }
+/* The ayah is the page: it gets the room, centred, at the member's own size (times 1.25). */
+.stage { min-height: min(46vh, 380px); align-content: center; padding-block: 28px; }
+.cue { display: grid; gap: 4px; margin: 0; color: var(--ink-soft); font-size: var(--fs-meta); text-align: center; }
+.cue > p { margin: 0; }
+.cueText { color: var(--ink); font-size: calc(var(--test-arabic) * .7); text-align: center; }
+.ayah { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px .4rem; min-width: 0; }
+.words { display: contents; }
+.arabic { font-size: var(--test-arabic); line-height: 1.8; }
+.hidden { height: calc(var(--test-arabic) * 1.1); transform: translateY(-.4em); font-size: var(--test-arabic); }
+.word { min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0 8px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.word:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* A marked word sits on a light shade, with a dotted line under it, so it doesn't rest on colour alone. */
+.marked, .shade { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 -2px 0 0 var(--ink-muted); }
+.shade { display: inline-block; padding: 0 8px; border-radius: 10px; }
+.added { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 8px 8px 14px; border-radius: 18px;
+  background: color-mix(in srgb, currentColor 6%, transparent); font-weight: 600; }
+.undo { min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: transparent; color: var(--look-accent-text, var(--accent)); font: inherit; font-weight: 700; cursor: pointer; }
+.undo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.inAyah { margin: 0; font-size: 1.75rem; line-height: 2; text-align: right; }
+mark.shade { color: inherit; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.row { padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); font-weight: 600; }
+.watch { display: grid; gap: 10px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.watchLink { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; min-height: 48px; }
+.watchLink:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.watchBody { display: grid; gap: 2px; min-width: 0; }
+.watchBody small { color: var(--ink-muted); font-size: var(--fs-meta); }
+.told { margin: 0; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chips li { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.chips small { color: var(--ink-muted); font-size: var(--fs-meta); }
+/* The order choice, rounded like the cards on these screens only. */
+.page [role="radiogroup"] { border-radius: 18px; }
+.page [role="radiogroup"] > button { border-radius: 14px; }

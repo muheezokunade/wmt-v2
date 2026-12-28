@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
-import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
+import { arabicRem, type MushafPage, type ReaderSettings } from '../../lib/quranReader';
 import { surahName } from '../../lib/surahNames';
 import { MushafLines } from './MushafLines';
 import './quranFont.css';
@@ -60,7 +60,7 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     Boolean(data.lines?.length && data.lines.every((line) => line.every((word) => word.text)));
   const css = {
     // UI audit finding 10: the default (step 2) is 28px Arabic.
-    '--reader-arabic-size': [1.45, 1.75, 2, 2.3, 2.6][settings.arabic_size - 1] + 'rem',
+    '--reader-arabic-size': arabicRem(settings.arabic_size) + 'rem',
     '--reader-translation-size': [1, 1.0625, 1.1875, 1.3125, 1.5][settings.translation_size - 1] + 'rem',
     ...(formattedPage ? { '--reader-qpc-font': 'WmtQpc' + data.page } : {}),
   } as CSSProperties;
