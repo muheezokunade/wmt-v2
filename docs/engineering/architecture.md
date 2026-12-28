@@ -53,6 +53,11 @@ downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200
 - **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
   `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
   in `public` is executable by `anon`).
+- **Work that must be caught goes in the body, never in `declare`.** A PL/pgSQL block's `exception when others`
+  doesn't cover its `declare` section: an error in a default there goes straight up to the caller. A notice or
+  log written inside someone else's transaction (a payment, a tick) must never undo it, so declare the variable
+  and set it as the body's first step (Reviewer, #830 28 Dec 07:57 and 08:09; `say_late_payment` and
+  `refund_alert` in `997850`).
 - **Migrations** are forward-only, named `YYYYMMDDHHMMSS_name.sql`, applied by CI only (staging on merge,
   production through `migrations.yml`/`go-live.yml` with Muheez). Staging refuses one older than main's
   newest; numbers are claimed on #27.

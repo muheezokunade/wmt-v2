@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(15);
+select plan(17);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('8d000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s(p text) returns uuid language sql as $$ select ('8d000000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -73,6 +73,21 @@ select ok((select current_period_end > '2027-01-10 22:00+00' from public.subscri
   'and the month it paid for is there');
 select is((select count(*)::int from public.notifications where user_id = pg_temp.u('12') and dedupe_key like 'payment-late:%'), 0,
   'with no notice (only a warning in the log)');
+
+-- Reviewer, #830 28 Dec 08:09: refund_alert keeps the same promise. Its check on payments is made to fail (the column it reads
+-- is renamed inside this test's transaction): a duplicate payment's audit row is still written, with only a warning.
+alter table public.payments rename column recorded_manually to recorded_manually_gone;
+insert into public.audit_log (space_id, action, target_table, target_id, details)
+values (pg_temp.s('a0'), 'payment.duplicate', 'payments', '8d000000-0000-4000-8000-0000000000e2', '{"other_reference": "wmt_r_pu11"}');
+select is((select count(*)::int from public.audit_log where action = 'payment.duplicate' and target_id = '8d000000-0000-4000-8000-0000000000e2'), 1,
+  'refund_alert''s check fails: the duplicate payment is still recorded');
+alter table public.payments rename column recorded_manually_gone to recorded_manually;
+insert into public.memberships (space_id, user_id, role) select pg_temp.s('a0'), pg_temp.u('13'), 'admin'
+ where not exists (select 1 from public.memberships where space_id = pg_temp.s('a0') and user_id = pg_temp.u('13'));
+insert into public.audit_log (space_id, action, target_table, target_id, details)
+values (pg_temp.s('a0'), 'payment.duplicate', 'payments', '8d000000-0000-4000-8000-0000000000e1', '{"other_reference": "wmt_r_pu12"}');
+select is((select title from public.notifications where dedupe_key = 'refund-alert:8d000000-0000-4000-8000-0000000000e1' limit 1), 'A payment to refund',
+  'and when nothing fails, the admins are told as before');
 
 select * from finish();
 rollback;
