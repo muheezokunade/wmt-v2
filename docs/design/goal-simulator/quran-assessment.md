@@ -116,7 +116,7 @@ A challenge isn't simulated: its length is already fixed.
 |---|---|---|---|
 | **1a** | The engine and the general simulator, as in the first brief | None | Wednesday's release |
 | **1b** | **Qur'an reading:** real pace, khatm date, readings in a period, working back from a date | None | 1a |
-| **2a** | Memorisation with real positions, surah and juz milestones | Small, adds only | Muheez's yes |
+| **2a** | Memorisation with real positions, surah and juz milestones | Small, adds only | 1b. Building it switched off is approved (29 December); going live needs Muheez's yes |
 | **2b** | Revision ahead, and memorise-only and revise-only days | Perhaps, for saving the days | 2a |
 | **2c** | Your Future Self with the Qur'an in it, their own past pace for other goals, age milestones | None expected | 1b; memorisation joins after 2a |
 | **3** | History, month review, the coach, sharing cards | Yes, planned later | 2c |
