@@ -1,0 +1,38 @@
+name: Tap probe 992 (WebKit, branch only)
+# The iPhone second-tap test 10 times in WebKit on #992's head (Reviewer, #830 28 Dec 14:24: "The iPhone test ten times on
+# #992, as agreed"). Sample pages only: no database, no secrets. Lives on c5-tap-probe only; never merged.
+on:
+  push:
+    branches: [c5-tap-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Tap probe, ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [iphone]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --silent
+      - run: npx playwright install --with-deps webkit
+      - name: Build and serve
+        run: |
+          VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY=local-test npx vite build --logLevel warn
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done; cat preview.log; exit 1
+      - name: second-tap, 10 times
+        env:
+          PREVIEW_URL: http://127.0.0.1:4173
+        run: npx playwright test e2e/second-tap.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
+      - name: What the page looked like at each failure
+        if: failure()
+        run: for f in $(find test-results -name error-context.md | head -8); do echo "=== $f"; head -c 6000 "$f"; echo; done
