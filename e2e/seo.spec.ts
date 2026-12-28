@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('public crawler files are served as files, not the SPA', async ({ request }) => {
   const robots = await request.get('/robots.txt');

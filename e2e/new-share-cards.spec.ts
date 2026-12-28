@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // CARD-02, part 2: where the new cards are shared from. Made-up members and numbers, no sign-in, but for the last.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // PRAYER-NOTE (Reviewer, #830 27 Dec): prayer times can fail seconds after Today's list shows. The note that says so
 // must not push the list down, or a tap meant for one action lands on another. Dawn, Dusk and Plain, at 390.

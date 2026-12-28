@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('the five weekly cards fit, share a public summary and retain answers while navigating', async ({ page }) => {
   const errors: string[] = [];
