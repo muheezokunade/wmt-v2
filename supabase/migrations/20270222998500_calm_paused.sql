@@ -10,6 +10,7 @@
 --   * After five blocked days: the morning one only.
 --   * A voice note due at 9am (their reflection, or their buddy's): one reminder an hour before, not one at two hours and one at
 --     one with the same words. A donation proof keeps its six hours' notice.
+--   * "Your voice note for … is overdue. Send it to tick again." (was "Record it"): notes are sent on WhatsApp now.
 -- Undo: scripts/oneoff/2027-01-calm-paused-undo.sql.
 
 select private.allow_feature_flag('calm_paused', 'CALM-PAUSED: fewer repeated notices while ticking is paused; on after Muheez sees the words');
@@ -29,7 +30,9 @@ as $$
 $$;
 revoke all on function private.blocked_days_before(uuid, uuid, date) from public, anon, authenticated;
 
--- The evening's words when everything overdue can be done now; null when any of it is only waiting.
+-- The evening's words when everything overdue can be done now; null when any of it is only waiting. The hour is the group's
+-- own close ("before 11pm" for WMT), as private.deadline_words writes it. Missed-day notes are sent on WhatsApp and marked as
+-- sent, not recorded in the app (RECORD_MISS_NOTES = false), so a voice note is "sent" (Reviewer, #830 28 Dec 07:57).
 create function private.paused_evening_line(p_space uuid, p_user uuid, p_at timestamptz)
 returns text
 language plpgsql
@@ -38,26 +41,34 @@ set search_path = ''
 as $$
 declare
   i public.miss_items;
-  v_n integer := (select count(*) from private.overdue_items(p_space, p_user, p_at));
+  v_n integer;
+  v_tz text;
+  v_close timestamptz;
+  v_by text;
 begin
+  v_n := (select count(*) from private.overdue_items(p_space, p_user, p_at));
   -- Waiting: something sent and being checked that still blocks (a note sent on WhatsApp before TICKS-WHILE-CHECKED began).
   -- The fee's row is 'open'.
   if v_n = 0 or exists (select 1 from private.overdue_items(p_space, p_user, p_at) o where o.status <> 'open') then
     return null;
   end if;
+  v_tz := private.member_time_zone(p_space, p_user);
+  v_close := private.lock_at(p_space, p_user, (p_at at time zone v_tz)::date);
+  v_by := 'before ' || lower(to_char(v_close at time zone v_tz,
+            case when extract(minute from v_close at time zone v_tz) = 0 then 'FMHH12am' else 'FMHH12:MIam' end));
   if v_n > 1 then
-    return format('Clear the %s things that are overdue before 11pm, and you can tick today.', v_n);
+    return format('Clear the %s things that are overdue %s, and you can tick today.', v_n, v_by);
   end if;
   select * into i from private.overdue_items(p_space, p_user, p_at) limit 1;
   if i.note = 'membership fee' and i.kind = 'donation' and exists (select 1 from public.subscriptions s where s.id = i.id) then
-    return (select 'Pay ' || private.money_text(p.amount_kobo, p.currency) || ' on your Membership page before 11pm, and you can tick today.'
+    return (select 'Pay ' || private.money_text(p.amount_kobo, p.currency) || ' on your Membership page ' || v_by || ', and you can tick today.'
               from public.subscriptions s join public.member_plans p on p.id = s.plan_id where s.id = i.id);
   end if;
   return case i.kind
-           when 'donation' then format('Upload your donation proof for %s before 11pm, and you can tick today.', to_char(i.day, 'Dy FMDD Mon'))
-           when 'buddy_note' then format('Send your voice note to %s before 11pm, and you can tick today.',
-             coalesce((select nullif(btrim(first_name), '') from public.profiles where id = i.member_id), 'your buddy'))
-           else format('Record your voice note for %s before 11pm, and you can tick today.', to_char(i.day, 'Dy FMDD Mon')) end;
+           when 'donation' then format('Upload your donation proof for %s %s, and you can tick today.', to_char(i.day, 'Dy FMDD Mon'), v_by)
+           when 'buddy_note' then format('Send your voice note to %s %s, and you can tick today.',
+             coalesce((select nullif(btrim(first_name), '') from public.profiles where id = i.member_id), 'your buddy'), v_by)
+           else format('Send your voice note for %s %s, and you can tick today.', to_char(i.day, 'Dy FMDD Mon'), v_by) end;
 end;
 $$;
 revoke all on function private.paused_evening_line(uuid, uuid, timestamptz) from public, anon, authenticated;
@@ -88,5 +99,10 @@ E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:
 select pg_temp.calm_patch('private.queue_due_notifications()',
 E'        if v_item.due_at - v_now <= make_interval(hours => v_before) then',
 E'        if v_item.due_at - v_now <= make_interval(hours => v_before)\n           -- CALM-PAUSED: one reminder for a voice note (an hour before), not two with the same words.\n           and not (v_before = 2 and v_item.kind <> \'donation\' and public.feature_enabled(\'calm_paused\', m.space_id)) then');
+
+-- The overdue line (morning notice and Today): "Send it", behind the same switch.
+select pg_temp.calm_patch('private.paused_line(uuid, uuid, timestamp with time zone)',
+E'            else format(\'Your voice note for %s is overdue. Record it to tick again.\', v_day) end',
+E'            -- CALM-PAUSED: notes are sent on WhatsApp, not recorded in the app (Reviewer, #830 28 Dec 07:57).\n            else format(\'Your voice note for %s is overdue. %s it to tick again.\', v_day,\n                        case when public.feature_enabled(\'calm_paused\', p_space) then \'Send\' else \'Record\' end) end');
 
 drop function pg_temp.calm_patch(regprocedure, text, text);

@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(23);
+select plan(28);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('8c000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '8c000000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -91,7 +91,7 @@ values ('8c000000-0000-4000-8000-0000000000d5', pg_temp.s(), pg_temp.u('15'), pg
        ('8c000000-0000-4000-8000-0000000000d6', pg_temp.s(), pg_temp.u('16'), pg_temp.u('16'), '2027-01-09', 'reflection_note', '2027-01-10 08:00+00', 120),
        ('8c000000-0000-4000-8000-0000000000d7', pg_temp.s(), pg_temp.u('17'), pg_temp.u('15'), '2027-01-09', 'buddy_note', '2027-01-10 08:00+00', 120);
 select is(private.paused_evening_line(pg_temp.s(), pg_temp.u('15'), '2027-01-10 19:05+00'),
-  'Record your voice note for Sat 9 Jan before 11pm, and you can tick today.', 'a reflection: record it');
+  'Send your voice note for Sat 9 Jan before 11pm, and you can tick today.', 'a reflection: send it (notes go on WhatsApp now)');
 select is(private.paused_evening_line(pg_temp.s(), pg_temp.u('17'), '2027-01-10 19:05+00'),
   'Send your voice note to Made-up 15 before 11pm, and you can tick today.', 'a buddy''s note: send it, to whom');
 select is(private.paused_evening_line(pg_temp.s(), pg_temp.u('12'), '2027-01-08 19:05+00'),
@@ -110,6 +110,28 @@ select pg_temp.at('2027-01-10 07:05+00');
 select is(pg_temp.titles('16', 'Your reflection is due'),
   '{"Your reflection is due item:8c000000-0000-4000-8000-0000000000d6:1h","Your reflection is due item:8c000000-0000-4000-8000-0000000000d6:2h"}',
   'off: two, as before');
+
+-- Reviewer, #830 28 Dec 07:57. Notes are sent on WhatsApp and marked as sent, not recorded: the overdue line says "Send it"
+-- with the switch on, as before without it. A group that closes at 10pm says so. And someone who marks their note as sent
+-- (so they may tick while it's checked) gets no "There's still time today"; someone who doesn't, does.
+select pg_temp.calm(true);
+select pg_temp.at('2027-01-10 10:00+00');   -- the 10th: both are blocked from 9am ("Ticking is paused")
+select set_config('wmt.test_now', '2027-01-11 12:00+00', true);
+select is((private.paused_line(pg_temp.s(), pg_temp.u('15'), '2027-01-11 12:00+00')).line,
+  'Your voice note for Sat 9 Jan is overdue. Send it to tick again.', 'the overdue line: send it, with the switch on');
+select pg_temp.calm(false);
+select is((private.paused_line(pg_temp.s(), pg_temp.u('15'), '2027-01-11 12:00+00')).line,
+  'Your voice note for Sat 9 Jan is overdue. Record it to tick again.', 'and as before with it off');
+select pg_temp.calm(true);
+update public.space_settings set lock_time = '22:00' where space_id = pg_temp.s();
+select is(private.paused_evening_line(pg_temp.s(), pg_temp.u('17'), '2027-01-11 19:05+00'),
+  'Send your voice note to Made-up 15 before 10pm, and you can tick today.', 'a group that closes at 10pm says 10pm');
+update public.space_settings set lock_time = '23:00' where space_id = pg_temp.s();
+update public.miss_items set status = 'submitted', submitted_at = '2027-01-11 18:00+00', submitted_via = 'whatsapp'
+ where id = '8c000000-0000-4000-8000-0000000000d5';
+select pg_temp.at('2027-01-11 19:05+00');
+select is(pg_temp.titles('15', 'There’s still time today'), '{}', 'marked as sent, so they may tick: no "There''s still time today"');
+select is(pg_temp.titles('17', 'There’s still time today'), '{"There’s still time today nudge:2027-01-11"}', 'their buddy, who hasn''t sent theirs, still gets it');
 
 -- PRAYERS-APART together (Reviewer, #830 28 Dec 01:50, point 3). A group of its own with the five prayers built in, starting
 -- on Friday 8 January. 21 is blocked over the start date; 22 clears what's overdue at 8:30pm on the 9th, with Isha left.
