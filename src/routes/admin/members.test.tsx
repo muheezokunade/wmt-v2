@@ -256,6 +256,7 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s number
     expect(row('Quietened')?.textContent).toContain('All actions paused');
     expect(row('Quietened')?.textContent).not.toMatch(/Quiet \d|On track/);
     expect(row('Zainab')?.textContent).toContain('Quiet 5 days');
+    expect(screen.getByText(/Quiet = no tick for 3 days or more\. Paused days don’t count\./)).toBeTruthy();
   });
 
   it('the filters come in the order Muheez looks for them, for admins too', async () => {
