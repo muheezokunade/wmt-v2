@@ -4,5 +4,11 @@
     "name": "tasks",
     "problem": "column excused",
     "reason": "EXCUSED-PRIVATE (Fable audit H1, 21 Dec): privacy fix, contract on purpose. The old Goals screen reads tasks.excused and fails until the app release that follows the migration (same night, after the 11pm lock); the new app reads marks through my_excused_actions(). Remove this entry after that release."
+  },
+  {
+    "kind": "rpc",
+    "name": "accept_covenant",
+    "problem": "no longer takes p_shown",
+    "reason": "SHOWN (Reviewer, #830 28 Dec 12:59): Welcome sends p_shown from this release; the database takes it from 20270222997550 (#987), live the same night. Before that update or after its undo the call answers PGRST202 and acceptCovenant calls it again with p_space alone (src/lib/onboarding.ts, tested in acceptCovenant.test.ts), so nothing fails. Remove this entry once 997550 is on every database."
   }
 ]
