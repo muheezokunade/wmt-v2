@@ -173,7 +173,7 @@ export function newGoalMonth(timeZone: string | null | undefined): string {
  * anyway. By the member's own date, the same 7 days as the coach's month (coachMonth).
  */
 export function startChoiceMonth(timeZone: string | null | undefined, now = new Date()): string | null {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(now);
+  const today = dayKey(now, timeZone ?? 'Africa/Lagos');
   const [y = 1970, m = 1, d = 1] = today.split('-').map(Number);
   const left = new Date(y, m, 0).getDate() - d;
   return left >= 1 && left < 7 ? nextMonthStart(new Date(y, m - 1, d)) : null;
