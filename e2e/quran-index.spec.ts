@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('finds a surah, juz, page and ayah without moving tracked reading', async ({ page }) => {
   const errors: string[] = [];
