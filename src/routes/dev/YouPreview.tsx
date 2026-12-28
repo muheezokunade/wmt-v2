@@ -1,5 +1,6 @@
 import { noFeeKey } from '../../lib/noFee';
 import { coachKey, type CoachState } from '../../lib/coach';
+import { salahFlagKey } from '../../lib/salahAlerts';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
@@ -75,6 +76,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), ['lagos', 'off'].includes(new URLSearchParams(window.location.search).get('salah') ?? '') ? { ...PROFILE, prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 } : PROFILE); // SALAH-ALERTS: ?salah=lagos has a city
+    // SALAH-ALERTS (Reviewer #830 28 Dec 17:12): the flag is seeded, so Settings asks nobody signed out for it (a 401). On with ?salah.
+    qc.setQueryData(salahFlagKey(SPACE.id), new URLSearchParams(window.location.search).has('salah'));
     // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
     if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
