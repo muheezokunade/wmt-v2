@@ -38,7 +38,11 @@ export function AppShell() {
   const laptop = useLaptop();
   const rail = laptop && !admin && pathname !== '/grow/quran/read';
   const [settled, setSettled] = useState(false);
-  useEffect(() => { const later = window.setTimeout(() => setSettled(true), 1200); return () => window.clearTimeout(later); }, []);
+  useEffect(() => {
+    // Safari has no requestIdleCallback: there the wait alone does it.
+    const later = window.setTimeout(() => { if (window.requestIdleCallback) window.requestIdleCallback(() => setSettled(true), { timeout: 4000 }); else setSettled(true); }, 1200);
+    return () => window.clearTimeout(later);
+  }, []);
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''} ${rail ? s.laptopShell : ''}`}>
       {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}

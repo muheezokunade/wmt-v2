@@ -4,8 +4,9 @@ import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-d
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SpaceContext } from '../app/space';
 import { AuthContext } from '../lib/auth';
-import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachState } from '../lib/coach';
+import { CoachApiContext, CoachError, coachKey, type CoachAnswer, type CoachAsk, type CoachState } from '../lib/coach';
 import { COACH_VERSION } from '../lib/coachWords';
+import { forgetGoalDrafts } from '../lib/goalDrafts';
 import { goalsKey, monthStart, nextMonthStart } from '../lib/goals';
 import { profileKey } from '../lib/you';
 import { Component as OldAddress } from '../routes/goals/CoachOpen';
@@ -18,7 +19,7 @@ const USER = { id: 'u1', email: 'member@example.test' };
 const SPACE = { id: 's1', slug: 'wmt', name: 'WMT', role: 'member' as const };
 const open: CoachState = { open: true, agreed: COACH_VERSION, full: false, session: null };
 const shut: CoachState = { ...open, open: false, agreed: null };
-const ask = vi.fn<() => Promise<CoachAnswer>>();
+const ask = vi.fn<(turn: CoachAsk) => Promise<CoachAnswer>>();
 const api = { state: vi.fn<() => Promise<CoachState>>(), agree: vi.fn(async () => undefined), stop: vi.fn(async () => false), finish: vi.fn(async () => undefined), save: vi.fn(async () => 'g1'), ask };
 const answer: CoachAnswer = { session_id: 'c1', said: 'I want to read', reply: { kind: 'ask', say: 'When are you free?', choices: [] }, turns_left: 7 };
 
@@ -31,15 +32,16 @@ afterEach(async () => {
   cleanup(); vi.unstubAllGlobals();
 });
 
-function show(state: CoachState | Error, at = '/today') {
+/** `heard`: the app already has the coach's state, as after Goals. */
+function show(state: CoachState | Error, at = '/today', heard = true) {
   if (state instanceof Error) api.state.mockRejectedValue(state); else api.state.mockResolvedValue(state);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(profileKey(USER.id), { id: USER.id, time_zone: 'Africa/Lagos' });
-  if (!(state instanceof Error)) client.setQueryData(coachKey(USER.id), state);
+  if (heard && !(state instanceof Error)) client.setQueryData(coachKey(USER.id), state);
   for (const month of [monthStart(new Date()), nextMonthStart(new Date())]) client.setQueryData(goalsKey(SPACE.id, USER.id, month), []);
   const router = createMemoryRouter([{
     element: <><main id="main"><Link to="/grow">Grow</Link><Outlet /></main><CoachDock /></>,
-    children: [{ path: '/goals/coach', element: <OldAddress /> }, { path: '/goals', element: <CoachOffer /> }, { path: '*', element: <p>a page</p> }],
+    children: [{ path: '/writing', element: <label>Their page<input /></label> }, { path: '/goals/coach', element: <OldAddress /> }, { path: '/goals', element: <CoachOffer /> }, { path: '*', element: <p>a page</p> }],
   }], { initialEntries: [at] });
   render(
     <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
@@ -54,13 +56,14 @@ const tap = async () => { await act(async () => { fireEvent.click(button()!); })
 it('the button is on every page while the coach is open to them, and nowhere while it isn’t', async () => {
   for (const page of ['/today', '/goals', '/community', '/grow/quran', '/you', '/you/membership']) { show(open, page); expect(button(), page).toBeTruthy(); cleanup(); }
   for (const state of [shut, { ...open, agreed: null, full: true }]) { show(state); expect(button()).toBeNull(); cleanup(); }
+  localStorage.clear();
   show(new Error('no line'));
   await waitFor(() => expect(api.state).toHaveBeenCalled());
   expect(button()).toBeNull();
 });
 
 it('it isn’t over a page’s own bar, a full screen or the admin pages', () => {
-  for (const page of ['/admin/members', '/welcome/2', '/today/close', '/goals/new', '/goals/abc/edit', '/grow/quran/read', '/community/new', '/community/post/1', '/community/family']) { show(open, page); expect(button(), page).toBeNull(); cleanup(); }
+  for (const page of ['/admin/members', '/welcome/2', '/today/close', '/today/missed/2026-12-27', '/today/item/1', '/you/grace/pause', '/goals/new', '/goals/abc/edit', '/goals/abc/change/1', '/grow/quran/read', '/grow/quran/focus', '/community/new', '/community/post/1', '/community/family']) { show(open, page); expect(button(), page).toBeNull(); cleanup(); }
 });
 
 it('a phone: it opens over the page, and the phone’s Back button closes it', async () => {
@@ -143,4 +146,66 @@ it('they can move the button to the other side, and it stays there', async () =>
   cleanup();
   show(open);
   expect(button()!.dataset.side).toBe('left');
+});
+
+it('the database is asked for the button at most once a day, and Goals’ own answer counts', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T09:00:00') });
+  try {
+    const visit = async (state: CoachState) => { cleanup(); show(state, '/today', false); await act(async () => { await Promise.resolve(); }); };
+    await visit(open);
+    await waitFor(() => expect(button()).toBeTruthy());
+    expect(api.state).toHaveBeenCalledTimes(1);
+    await visit(open);
+    expect(button()).toBeTruthy();
+    expect(api.state).toHaveBeenCalledTimes(1);
+    // Goals asks as before. It's closed now, and the button hears it.
+    cleanup();
+    show(shut, '/goals', false);
+    await waitFor(() => expect(button()).toBeNull());
+    expect(api.state).toHaveBeenCalledTimes(2);
+    await visit(open);
+    expect(button()).toBeNull();
+    expect(api.state).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(new Date('2026-12-29T00:05:00'));
+    await visit(open);
+    await waitFor(() => expect(button()).toBeTruthy());
+    expect(api.state).toHaveBeenCalledTimes(3);
+    // And nothing is left on the phone once they sign out.
+    forgetGoalDrafts(USER.id);
+    expect(JSON.stringify(localStorage)).not.toContain(USER.id);
+  } finally { vi.useRealTimers(); }
+});
+
+it('what they were writing on the page is still there after the coach', async () => {
+  for (const room of [false, true]) {
+    screenWith(room);
+    show(open, '/writing');
+    const field = screen.getByLabelText('Their page') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'half a sentence' } });
+    await tap();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close the coach' })); });
+    expect(screen.getByLabelText('Their page')).toBe(field);
+    expect(field.value).toBe('half a sentence');
+    cleanup();
+  }
+});
+
+it('with no connection the button makes way for the offline bar', () => {
+  vi.stubGlobal('navigator', { ...navigator, onLine: false });
+  show(open);
+  expect(button()).toBeNull();
+});
+
+it('nothing about the page underneath is sent, and nothing more than before', async () => {
+  for (const page of ['/today', '/you/grace', '/community?tab=questions', '/writing']) {
+    ask.mockClear();
+    show(open, page);
+    await tap();
+    const box = screen.getAllByRole('textbox').at(-1)!;
+    fireEvent.change(box, { target: { value: 'I want to read' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(ask.mock.calls[0], page).toEqual([{ spaceId: 's1', sessionId: null, turnId: expect.stringMatching(/^[0-9a-f-]{36}$/), month: expect.stringMatching(/^\d{4}-\d\d-01$/), areas: [], goalIds: [], text: 'I want to read' }]);
+    cleanup();
+  }
 });

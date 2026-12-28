@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
+import { subscribeUpdate, updateOffered } from '../app/appUpdate';
 import { Again, quietLazy, type Late } from '../app/quietLazy';
+import { useOffline } from '../app/useOffline';
 import { useAuth } from '../lib/auth';
-import { useCoach } from '../lib/coach';
+import { useCoachOffered } from '../lib/coach';
 import { useCoachPanel } from '../lib/coachPanel';
 import { CoachOrb } from './CoachOrb';
 import { Button } from './ui';
@@ -15,8 +17,8 @@ function NotYet({ failed, again, onClose }: Late & { onClose: () => void }) {
   return <div className={s.late} role="alert"><p>We couldn’t open the coach. Check your connection.</p><div><Again again={again} /><Button variant="secondary" onClick={onClose}>Close</Button></div></div>;
 }
 
-/** Where they're already writing or reading full screen, or running the group: the page's own bar is at the foot there. */
-const NOT_HERE = /^\/(?:admin|welcome|today\/(?:close|week)|goals\/(?:new|wrapped|[^/]+\/edit)|grow\/quran\/read|community\/(?:new|post|family|moderation)|you\/delete)(?:\/|$)/;
+/** Where they're filling something in, reading Qur'an or running the group: a page's own bar or main button is at the foot there. */
+const NOT_HERE = /^\/(?:admin|welcome|today\/.+|goals\/(?:new|wrapped|[^/]+\/(?:edit|change))|grow\/quran\/(?:read|focus|memorise|revision|check)|community\/(?:new|post|family|moderation)|you\/(?:delete|grace\/.+))(?:\/|$)/;
 
 const MET = 'wmt.coach.met';
 const SIDE = 'wmt.coach.side';
@@ -27,6 +29,7 @@ const keep = (key: string, value: string) => { try { localStorage.setItem(key, v
 function TheButton({ side, hidden, named, news, label, onOpen }: { side: 'left' | 'right'; hidden: boolean; named: boolean; news: boolean; label: string; onOpen: () => void }) {
   const { pathname } = useLocation();
   const [tucked, setTucked] = useState(false);
+  const update = useSyncExternalStore(subscribeUpdate, updateOffered, () => false);
   const button = useRef<HTMLButtonElement>(null);
   useAboveTabBar(button);
   useEffect(() => {
@@ -42,9 +45,9 @@ function TheButton({ side, hidden, named, news, label, onOpen }: { side: 'left' 
   }, []);
   useEffect(() => setTucked(false), [pathname]);
   return (
-    <button ref={button} type="button" className={s.button} data-coach-button="" data-side={side} data-tucked={(tucked && !news) || undefined} hidden={hidden}
+    <button ref={button} type="button" className={s.button} data-coach-button="" data-side={side} data-raised={update || undefined} data-tucked={(tucked && !news) || undefined} hidden={hidden}
       aria-label={label} aria-haspopup="dialog" onClick={onOpen}>
-      <CoachOrb size={52} />
+      <CoachOrb size={46} />
       {named && <span className={s.name}>Plan with me</span>}
       {news && <span className={s.news} />}
     </button>
@@ -56,7 +59,9 @@ function TheButton({ side, hidden, named, news, label, onOpen }: { side: 'left' 
  * tucks itself in while they scroll down. Nothing at all while the coach is off, full, unread or broken.
  */
 export function CoachDock() {
-  const coach = useCoach(useAuth().user?.id ?? null, true).data;
+  const coach = useCoachOffered(useAuth().user?.id ?? null);
+  // With no connection the offline bar has that place, and the coach couldn't answer.
+  const offline = useOffline();
   const { ask, open, close } = useCoachPanel();
   const { pathname } = useLocation();
   const [met, setMet] = useState(() => read(MET) !== null);
@@ -70,8 +75,8 @@ export function CoachDock() {
   if (shown && news) setNews(false);
   useEffect(() => { if (shown) { setMet(true); keep(MET, '1'); } }, [shown]);
 
-  const offered = Boolean(coach?.open && !(coach.full && !coach.agreed)) && !NOT_HERE.test(pathname);
-  const name = coach?.session?.turns.length ? 'Carry on with the coach' : 'Plan with me';
+  const offered = coach.offered && !offline && !NOT_HERE.test(pathname);
+  const name = coach.started ? 'Carry on with the coach' : 'Plan with me';
   return (
     <>
       {offered && (

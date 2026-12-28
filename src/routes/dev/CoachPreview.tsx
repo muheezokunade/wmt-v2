@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { AppShell } from '../../app/AppShell';
 import { SpaceContext } from '../../app/space';
+import { CoachDock } from '../../components/CoachDock';
+import { BottomNav } from '../../components/ui';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachApi, type CoachFailure, type CoachState, type CoachTurn } from '../../lib/coach';
 import type { CoachPlan, CoachReply } from '../../lib/coachPlan';
@@ -71,6 +73,19 @@ export function pretend(state: string): CoachApi {
       return { session_id: 'dev-session', said: text, reply, turns_left: 8 - sent };
     },
   };
+}
+
+/** ?coach=<state> on another preview: the coach's button over that page, with the tab bar the button stands on. */
+export function WithCoach({ client, user, bar, children }: { client: QueryClient; user: string; bar?: boolean; children: ReactNode }) {
+  const [api] = useState(() => {
+    const state = new URLSearchParams(window.location.search).get('coach');
+    if (!state) return null;
+    const made = pretend(state);
+    void made.state().then((now) => client.setQueryData(coachKey(user), now));
+    return made;
+  });
+  if (!api) return children;
+  return <CoachApiContext.Provider value={api}>{children && <main id="main">{children}</main>}{bar && <div style={{ position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div>}<CoachDock /></CoachApiContext.Provider>;
 }
 
 /** The page behind it: empty, and the coach open. */

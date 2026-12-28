@@ -22,6 +22,7 @@ import { AccountDeleting, LoadFailed, NotConfigured, NotThisSpace } from '../aut
 import { NoSpace } from '../auth/NoSpace';
 import { AuthScreen } from '../auth/AuthScreen';
 import { SortOut } from '../admin/Payments';
+import { WithCoach } from './CoachPreview';
 import { MoveMe } from '../you/MoveMe';
 import { ReportProblem } from '../you/ReportProblem';
 import you from '../you/You.module.css';
@@ -294,6 +295,7 @@ export function Component() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={{ id: SPACE_ID, slug: 'wmt', name: 'We Move Tomorrow', role }}>
+          <WithCoach client={client} user={USER.id} bar>
           <Suspense fallback={null}>
             <Routes>
               <Route path="auth/:state" element={<AuthStates />} />
@@ -301,6 +303,7 @@ export function Component() {
               <Route path="*" element={<div style={{ maxWidth: 900, margin: '0 auto' }}><Screens /></div>} />
             </Routes>
           </Suspense>
+          </WithCoach>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

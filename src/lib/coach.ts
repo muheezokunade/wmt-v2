@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
 import { saveGoal, type GoalDraft } from './goals';
@@ -88,15 +88,43 @@ export type CoachApi = typeof live;
 export const CoachApiContext = createContext<CoachApi>(live);
 
 export const coachKey = (userId: string) => ['coach', userId] as const;
-/** A failure reads as closed. `quiet`: the button on every page asks once, and not each time they come back to the app. */
-export function useCoach(userId: string | null, quiet = false) {
+/** Asked only on Goals, New goal, Plan the month, Settings and in the coach itself. A failure reads as closed. */
+export function useCoach(userId: string | null) {
   const api = useContext(CoachApiContext);
   // A build without the coach's address never offers it, whatever the database says. Settings can still stop and delete.
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
-    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: quiet ? Infinity : 60_000, retry: false, queryFn: () => api.state(),
+    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
     select: (state) => (built ? state : { ...state, open: false }),
   });
+}
+
+// COACH-BUTTON: whether to show the button, as this phone last heard today. Theirs alone, and gone when they sign out.
+type Heard = { day: string; offer: boolean };
+const heardKey = (userId: string) => `${userId}|coach-button`;
+const dayOf = (at: number) => new Date(at).toDateString();
+const offers = (state: CoachState) => state.open && !(state.full && !state.agreed);
+
+/**
+ * Whether the button on every page is there for them. The database is asked at most once a day for this; the pages that
+ * need the coach itself ask as before, and what they hear counts here too.
+ */
+export function useCoachOffered(userId: string | null): { offered: boolean; started: boolean } {
+  const api = useContext(CoachApiContext);
+  const built = api !== live || Boolean(coachUrl);
+  const kept = userId ? readKept()[heardKey(userId)] as Heard | undefined : undefined;
+  const heard = kept?.day === dayOf(Date.now()) ? kept : undefined;
+  const { data, dataUpdatedAt } = useQuery({
+    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId) && built && !heard, staleTime: Infinity, retry: false, queryFn: () => api.state(),
+  });
+  const offer = data && offers(data);
+  useEffect(() => {
+    if (!userId || offer === undefined) return;
+    const now: Heard = { day: dayOf(dataUpdatedAt), offer };
+    const all = readKept();
+    if (JSON.stringify(all[heardKey(userId)]) !== JSON.stringify(now)) writeKept({ ...all, [heardKey(userId)]: now });
+  }, [userId, offer, dataUpdatedAt]);
+  return { offered: built && (offer ?? heard?.offer ?? false), started: Boolean(data?.session?.turns.length) };
 }
 
 // What they've typed and not sent, kept like a goal draft: on this phone, their own, gone when they sign out.
