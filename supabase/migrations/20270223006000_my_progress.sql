@@ -109,6 +109,7 @@ declare
   v_first date;
   v_days jsonb;
   v_built boolean;
+  v_apart date;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not exists (select 1 from public.memberships ms where ms.space_id = p_space and ms.user_id = v_user) then
@@ -121,6 +122,8 @@ begin
   v_tz := private.member_time_zone(p_space, v_user);
   v_first := (select min(r.day) from public.day_results r where r.space_id = p_space and r.user_id = v_user);
   v_built := coalesce((select ss.salah_built_in from public.space_settings ss where ss.space_id = p_space), false);
+  -- PRAYERS-APART (Reviewer, #830 28 Dec 00:59): the group's start date, read so that this works with or without 997500.
+  v_apart := (select (to_jsonb(ss) ->> 'prayers_apart_from')::date from public.space_settings ss where ss.space_id = p_space);
 
   select jsonb_agg(jsonb_build_object(
            'd', extract(day from g.day)::int,
@@ -139,6 +142,9 @@ begin
 
   return jsonb_build_object(
     'month', v_m,
+    -- PRAYERS-APART: from this date the % is their own actions and the five prayers stand on their own. The pages add the
+    -- line under any history that shows months from both sides, and average a month that straddles it from this date on.
+    'apart_from', v_apart,
     'first_month', not exists (select 1 from public.day_results r where r.space_id = p_space and r.user_id = v_user and r.day < v_m
                                  and r.status in ('perfect', 'met', 'missed')),
     'name', (select p.first_name from public.profiles p where p.id = v_user),
@@ -172,10 +178,14 @@ begin
                where r.space_id = p_space and r.user_id = v_user and r.day < v_m
                group by 1) mo
        where mo.pct is not null), '[]'::jsonb),
-    'prev_counted', (select count(*) filter (where r.status in ('perfect', 'met'))::int from public.day_results r
+    -- Never across the start date: last month under the old rule and this one under the new can't be compared, so nothing
+    -- says "up from December" (Reviewer, 00:59).
+    -- Both months wholly on one side: the start date on or before last month's first day, or after this month's last.
+    'prev_counted', case when v_apart is null or v_apart <= (v_m - interval '1 month')::date or v_apart >= (v_m + interval '1 month')::date then
+                    (select count(*) filter (where r.status in ('perfect', 'met'))::int from public.day_results r
                       where r.space_id = p_space and r.user_id = v_user
                         and r.day >= (v_m - interval '1 month')::date and r.day < v_m
-                      having count(*) filter (where r.status in ('perfect', 'met', 'missed')) > 0),
+                      having count(*) filter (where r.status in ('perfect', 'met', 'missed')) > 0) end,
     'since', jsonb_build_object(
       'counted', (select count(*)::int from public.day_results r where r.space_id = p_space and r.user_id = v_user
                      and r.day <= v_end and r.status in ('perfect', 'met')),

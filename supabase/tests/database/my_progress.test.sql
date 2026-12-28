@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(31);
+select plan(36);
 select set_config('wmt.test_now', '2027-04-02 10:00+00', true);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('97600000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -159,6 +159,41 @@ select is((select g - 'id' from ra, jsonb_array_elements(r -> 'goals') g where g
           '{"on": [0, 1, 2, 3, 4, 5, 6], "per": 2, "area": "faith", "unit": "pages", "title": "Read 2 pages", "before": [null, null]}'::jsonb,
   'a goal action: every day, 2 pages, nothing before February');
 select is((select (r ->> 'first_month')::boolean from ra), true, 'February is her first month: no comparisons');
+
+-- PRAYERS-APART (Reviewer, #830 28 Dec 00:59): never compared across the start date ----------------------------------------
+create function pg_temp.march() returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.as_user(pg_temp.u('0a'));
+  v := public.my_progress('97600000-0000-4000-8000-0000000000f1', '2027-03-01');
+  reset role;
+  return v;
+end $$;
+select is(pg_temp.march() -> 'apart_from', 'null'::jsonb, 'no start date set: no apart_from');
+select ok((pg_temp.march() ->> 'prev_counted') is not null, 'and March is compared with February, as now');
+create function pg_temp.apart_checks() returns setof text language plpgsql as $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'space_settings'
+                    and column_name = 'prayers_apart_from') then
+    return next skip('PRAYERS-APART (997500) is not in this database yet', 2);
+    return;
+  end if;
+  -- 997500 refuses a start date once a day on or after it has closed, as here; the test lifts triggers for this one change.
+  set local session_replication_role = replica;
+  execute $q$ update public.space_settings set prayers_apart_from = '2027-03-01' where space_id = '97600000-0000-4000-8000-0000000000f1' $q$;
+  set local session_replication_role = origin;
+  return next is(pg_temp.march() ->> 'apart_from', '2027-03-01', 'the start date comes with the report');
+  return next is(pg_temp.march() -> 'prev_counted', 'null'::jsonb,
+    'with the start date on 1 March, March isn''t compared with February: nothing can say "up from February"');
+  -- Both months after it: 1 February.
+  set local session_replication_role = replica;
+  execute $q$ update public.space_settings set prayers_apart_from = '2027-02-01' where space_id = '97600000-0000-4000-8000-0000000000f1' $q$;
+  set local session_replication_role = origin;
+end $$;
+select * from pg_temp.apart_checks();
+select ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'space_settings'
+                         and column_name = 'prayers_apart_from') or (pg_temp.march() ->> 'prev_counted') is not null,
+  'with both months after the start date, they''re compared again');
 
 select * from finish();
 rollback;
