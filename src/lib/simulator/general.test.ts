@@ -62,7 +62,7 @@ describe('GOAL-SIM: one engine, the core knowing no subject', () => {
   it('the core and the plain extension import nothing about the Qur\'an', async () => {
     const { readFileSync } = await import('node:fs');
     for (const f of ['core.ts', 'general.ts', 'simulable.ts']) {
-      const text = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+      const text = readFileSync(`src/lib/simulator/${f}`, 'utf8');
       expect(text, f).not.toMatch(/from '[^']*quran[^']*'/i);
     }
   });
