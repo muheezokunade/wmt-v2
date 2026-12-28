@@ -48,6 +48,9 @@ create table private.prayer_wanted (
   tries      smallint not null default 0,
   next_try   timestamptz not null default now(),
   asked_at   timestamptz not null default now(),
+  -- ALADHAN-DOWN (Reviewer, #830 28 Dec 06:50): set once a member's alerts for that day found no times to use, so the log
+  -- says so once per place and day (no place or person in the line), not on every sweep.
+  missing_logged boolean not null default false,
   primary key (place_key, day),
   check ((lat is not null and lng is not null) or (city is not null and country is not null))
 );
@@ -179,7 +182,17 @@ begin
   select * into v_times from private.prayer_days d
    where d.place_key = v_place.place_key and d.day between v_day - 3 and v_day
    order by d.day desc limit 1;
-  if v_times.place_key is null then return 0; end if;
+  if v_times.place_key is null then
+    -- ALADHAN-DOWN: no times today and none from the 3 days before, so nothing is sent for this place today until they come.
+    -- Said once per place and day: no name, id or place in the line.
+    update private.prayer_wanted w set missing_logged = true
+     where w.place_key = v_place.place_key and w.day = v_day and not w.missing_logged;
+    if found then
+      raise warning 'salah_alerts_no_times: no prayer times for a place today or the 3 days before (tries %)',
+        (select w.tries from private.prayer_wanted w where w.place_key = v_place.place_key and w.day = v_day);
+    end if;
+    return 0;
+  end if;
   -- Excused days wait, and so does a paused day: looked at again on the next sweep, and nothing is written down.
   if private.is_excused(p_user, v_day)
      or exists (select 1 from public.pauses pa where pa.space_id = p_space and pa.user_id = p_user and pa.cancelled_at is null
@@ -284,7 +297,11 @@ begin
     continue when not exists (select 1 from private.prayer_wanted w where w.place_key = r->>'place_key' and w.day = (r->>'day')::date);
     if coalesce((r->>'failed')::boolean, false)
        or not (r->>'fajr' ~ hhmm and r->>'dhuhr' ~ hhmm and r->>'asr' ~ hhmm and r->>'maghrib' ~ hhmm and r->>'isha' ~ hhmm)
-       or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = r->>'tz') then
+       or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = r->>'tz')
+       -- ALADHAN-DOWN: times out of order are nonsense, never sent. Isha may fall after midnight (before Fajr).
+       or not ((r->>'fajr')::time < (r->>'dhuhr')::time and (r->>'dhuhr')::time < (r->>'asr')::time
+               and (r->>'asr')::time < (r->>'maghrib')::time
+               and ((r->>'isha')::time > (r->>'maghrib')::time or (r->>'isha')::time < (r->>'fajr')::time)) then
       -- Aladhan down or an answer that isn't times: try again later, more slowly each time, up to 6 hours apart.
       update private.prayer_wanted w
          set tries = least(w.tries + 1, 30),

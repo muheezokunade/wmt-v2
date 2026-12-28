@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(55);
+select plan(58);
 
 select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
 insert into auth.users (id, email)
@@ -58,6 +58,9 @@ update public.platform_flags set enabled = true where key = 'salah_alerts';
 
 -- Times: asked for by place, a day ahead, fetched by the Worker --------------------------------------------------------
 select is(pg_temp.queue(1), 0, 'SA-3: with no times for the place yet, nothing is queued (nothing is guessed)');
+-- ALADHAN-DOWN (Reviewer, #830 28 Dec 06:50): a day with nothing to send says so in the log once, for that place and day.
+select results_eq($$ select day::text, missing_logged from private.prayer_wanted where place_key = 'lagos|nigeria|3' order by day $$,
+  $$ values ('2027-03-11', true), ('2027-03-12', false) $$, 'SA-3b: no times today or the 3 days before: marked once, so the log says it once for the place');
 select results_eq(
   $$ select place_key, day::text, city, country, method from private.prayer_wanted order by day $$,
   $$ values ('lagos|nigeria|3', '2027-03-11', 'Lagos', 'Nigeria', 3::smallint), ('lagos|nigeria|3', '2027-03-12', 'Lagos', 'Nigeria', 3::smallint) $$,
@@ -73,6 +76,10 @@ select ok((select tries = 1 and next_try > private.rules_now() from private.pray
 select is((select count(*)::int from public.prayer_days_wanted(4)), 0, 'SA-9: and isn''t asked for again until then');
 select is(public.save_prayer_days(jsonb_build_array(pg_temp.times('lagos|nigeria|3', '2027-03-12') || '{"fajr":"25:61"}')), 0,
   'SA-10: an answer that isn''t times is never saved');
+select is(public.save_prayer_days(jsonb_build_array(pg_temp.times('lagos|nigeria|3', '2027-03-12') || '{"isha":"09:00"}')), 0,
+  'SA-10b: times out of order (Isha before Dhuhr) are nonsense, never saved');
+select is((select tries from private.prayer_wanted where place_key = 'lagos|nigeria|3' and day = '2027-03-12'), 3::smallint,
+  'SA-10c: and the day is tried again later, more slowly');
 
 -- Queueing ------------------------------------------------------------------------------------------------------------
 select is(pg_temp.queue(1), 5, 'SA-11: with the times, the five alerts are queued');

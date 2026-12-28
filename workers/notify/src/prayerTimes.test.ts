@@ -42,6 +42,50 @@ describe('salah alert times (SALAH-ALERTS)', () => {
     ] }]);
   });
 
+  // ALADHAN-DOWN (Reviewer, #830 28 Dec 06:50): down, slow or nonsense is never saved and never sent; it's tried again later
+  // (save_prayer_days backs off up to 6 hours), and alerts use the last good times of the 3 days before.
+  it('refuses times out of order, but takes an Isha after midnight', () => {
+    const timings = ANSWER.data.timings;
+    const answer = (over: Record<string, string>) => ({ data: { timings: { ...timings, ...over }, meta: { timezone: 'Africa/Lagos' } } });
+    expect(parseTimes(answer({ Isha: '12:00' }))).toBeNull();
+    expect(parseTimes(answer({ Fajr: '13:00' }))).toBeNull();
+    expect(parseTimes(answer({ Asr: '12:00' }))).toBeNull();
+    expect(parseTimes(answer({ Fajr: '03:01', Isha: '00:20' }))?.isha).toBe('00:20');
+  });
+
+  it('Aladhan down, slow or answering nonsense: nothing saved, each place reported to try again, and the run never throws', async () => {
+    for (const aladhan of [
+      async () => { throw new TypeError('network down'); },
+      async () => { throw new DOMException('The operation timed out.', 'TimeoutError'); },   // AbortSignal.timeout(5000)
+      async () => new Response('<html>Service Unavailable</html>', { status: 503 }),
+      async () => new Response('<html>not json</html>', { status: 200 }),
+      async () => new Response(JSON.stringify({ data: { timings: { Fajr: '25:99' }, meta: { timezone: 'Africa/Lagos' } } })),
+      async () => new Response(JSON.stringify({ data: { timings: { ...ANSWER.data.timings, Isha: '09:00' }, meta: { timezone: 'Africa/Lagos' } } })),
+    ]) {
+      const saved: unknown[] = [];
+      const fetcher = vi.fn(async (url: string, init?: { body?: string }) => {
+        if (url.endsWith('/rpc/prayer_days_wanted')) return new Response(JSON.stringify([LAGOS]));
+        if (url.endsWith('/rpc/save_prayer_days')) { saved.push(JSON.parse(init?.body ?? '{}')); return new Response('0'); }
+        return aladhan();
+      });
+      expect(await fetchWantedTimes(ENV, fetcher as unknown as typeof fetch)).toEqual({ wanted: 1, saved: 0, failed: 1, requests: 3 });
+      expect(saved).toEqual([{ p_rows: [{ place_key: 'lagos|nigeria|3', day: '2027-03-11', failed: true }] }]);
+    }
+  });
+
+  it('asks Aladhan with a 5-second limit, so a slow answer is a failed one', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const fetcher = vi.fn(async (url: string, init?: { signal?: AbortSignal; body?: string }) => {
+      if (url.endsWith('/rpc/prayer_days_wanted')) return new Response(JSON.stringify([LAGOS]));
+      if (url.endsWith('/rpc/save_prayer_days')) return new Response('1');
+      signals.push(init?.signal);
+      return new Response(JSON.stringify(ANSWER));
+    });
+    await fetchWantedTimes(ENV, fetcher as unknown as typeof fetch);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
+
   it('with nothing wanted, makes one call', async () => {
     const fetcher = vi.fn(async () => new Response('[]'));
     expect(await fetchWantedTimes(ENV, fetcher as unknown as typeof fetch)).toEqual({ wanted: 0, saved: 0, failed: 0, requests: 1 });

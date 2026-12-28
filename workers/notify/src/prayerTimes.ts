@@ -47,7 +47,12 @@ export function parseTimes(json: unknown): Omit<Extract<Found, { tz: string }>, 
   if (!t || !tz) return null;
   const hhmm = (v: string | undefined) => (v ?? '').slice(0, 5); // Aladhan sometimes adds " (WAT)"
   const times = { tz, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr), asr: hhmm(t.Asr), maghrib: hhmm(t.Maghrib), isha: hhmm(t.Isha) };
-  return [times.fajr, times.dhuhr, times.asr, times.maghrib, times.isha].every((v) => HHMM.test(v)) ? times : null;
+  if (![times.fajr, times.dhuhr, times.asr, times.maghrib, times.isha].every((v) => HHMM.test(v))) return null;
+  // ALADHAN-DOWN (Reviewer, #830 28 Dec 06:50): times out of order are nonsense and never sent (save_prayer_days checks it
+  // again). Isha may fall after midnight, before Fajr. "HH:MM" strings compare in time order.
+  const ordered = times.fajr < times.dhuhr && times.dhuhr < times.asr && times.asr < times.maghrib
+    && (times.isha > times.maghrib || times.isha < times.fajr);
+  return ordered ? times : null;
 }
 
 export type PrayerRun = { wanted: number; saved: number; failed: number; requests: number };
