@@ -13,7 +13,7 @@ Everything is off by default. Four things must be in place before anyone sees it
 Run **go-live**, step `oneoff`, `coach-open-owner.sql`. It puts the Space's owner on the list, and turns on the calls and the flag. It sets production's part of the testing pot, $5. `coach-close.sql` closes it for everyone.
 
 ## The testing pot: $15 for everything together
-It has three parts: about $1.60 already spent on the made-up conversations, $5 for the owner in production (`coach-open-owner.sql`) and $8 on staging (`after.sql`). Each database only counts its own calls, and the made-up conversations count in neither, so check the real total by hand on the Anthropic console before another full run. Once the real update is on staging it starts at $15 again: set it back to $8, less what `undo` said was spent.
+It has three parts: about $1.60 already spent on the made-up conversations, $5 for the owner in production (`coach-open-owner.sql`) and $8 on staging, about $1 of which went before the real update (so `scripts/staging/coach-database/open.sql` allows $7). Each database only counts its own calls, and the made-up conversations count in neither, so check the real total by hand on the Anthropic console before another full run. Every walk counts towards staging's part, and `open.sql` refuses when less than 50 cents of it is left. If other test runs are to come out of it, lower the number there.
 
 ## Open it to more people
 Nobody sees it unless they're on `private.coach_people`. Names and ids stay out of the repo: use a private script. Taking somebody off stops it for them at once, and they can still stop and delete in You › Settings.
@@ -37,14 +37,16 @@ update public.platform_flags set enabled = true where key = 'coach';
 Run **Workers**, target `staging`, only `coach-conversations`. It runs `workers/coach/evals/cases.ts` with staging's key, and the distress and under-18 cases once more with our own word lists off, so the model is tested alone. What our check refused is printed too. It stops at a limit. What was said is in the log and in an artifact for 14 days: everyone in it is made up. Do it after any change to the prompt, the checks or the model.
 
 ## Walk it from start to end on staging
-Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's database and Worker on staging. The pictures are in the run's artifact, and the made-up members are deleted at the end.
+Put the label `coach-walk` on the pull request (take it off and put it back to run again). **Coach walk on staging** then waits for that commit's preview, and made-up members go from the offer on Goals to a saved goal, Stop and a line of distress, at 390 and 1440 px, in Chromium and Safari's engine, with the real model. It also proves that somebody who isn't on the list gets nothing, and that nobody sees another member's chat. It needs the coach's Worker on staging. It opens the coach there itself and always closes it again (below), and it looks at the database before a browser starts: if the coach is closed after all, it stops at once and says why. The pictures are in the run's artifact, and the made-up members are deleted at the end.
 
-## Its database on staging, before the pull request merges
-If staging recorded the coach's update before the merge, `supabase db push` would refuse every lower number after it. So until the merge it goes there by hand, unrecorded: run **Workers** on the branch, target `staging`, only `coach-database`, database `apply`. It turns on the switch and the flag too, and puts every member there on the list, on staging only. Somebody who joins later has to be added.
+## Closed on staging between walks
+The coach's real update has been on staging since 26 December, with everything off, and it stays off. A walk opens it as its last step before the browsers start: the calls and the flag on, and staging's part of the testing pot. It closes it as soon as it ends, also when it fails or is cancelled: both off, and the budget as the update made it. What was spent stays counted. The log says how many people are on the list and what has been spent.
 
-**The Reviewer runs the same with `undo` on staging before the pull request merges.** It takes away everything `apply` made, chats included, and nothing else. The real update then goes through Migrations, with everything off. Both refuse production, and `undo` refuses once the real update is there.
-- `undo` says how many calls were counted and what they cost, because the next update starts counting from nothing. Take that off staging's `budget_micros`, so testing keeps to its limit.
-- If the coach's update changes after `apply`, run `undo`, then `apply`.
+**If a walk died half way** (its step "Close the coach on staging again" didn't run): run **Workers**, target `staging`, only `coach-database`, database `close`. It can't do harm, and a second run changes nothing. Not while another walk is running: it would close that one's coach.
+
+`apply` and `undo`, in the same place, put the update there by hand before the pull request merged. They refuse now. All of them refuse production.
+
+The coach's database test (`coach.test.sql`) also runs on copies of staging and production. It starts from nothing by itself, inside a transaction that is undone, so an open coach, a walk in progress or calls already counted don't fail it.
 
 ## Somebody said twice that they're under 18
 It stays closed for them. After somebody has checked that they're an adult:
