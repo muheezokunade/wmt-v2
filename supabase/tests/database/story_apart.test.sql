@@ -1,10 +1,10 @@
 -- 20270222997560 STORY-APART (Reviewer, #830 28 Dec 03:28): from the prayers' start date the weekly story tells closed days
--- only, with no day lost or told twice, and a day missed for a compulsory item gives no % to an average or a best day, the
--- family's included. Made-up people in Lagos. The start date is Friday 1 January 2027; the group's standard is 75.
+-- only, with no day lost or told twice, and a day missed for a compulsory item gives no % to a family average and is never her
+-- best day; her own average keeps it (Reviewer, c717). Made-up people in Lagos. The start date is Friday 1 January 2027; the group's standard is 75.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(30);
+select plan(29);
 
 create function pg_temp.u(n bigint) returns uuid language sql immutable as $$ select ('73000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.d(t text) returns date language sql immutable as $$ select t::date $$;
@@ -86,9 +86,8 @@ end $$;
 create temp table s3 as select pg_temp.story(1, '2027-01-03 17:00+00') as v;
 select is((select array[v ->> 'week_start', v ->> 'week_end'] from s3), array['2026-12-28', '2027-01-02'],
   'STORY-APART-1: 3 January tells Monday 28 December to Saturday 2 January');
-select is((select (v ->> 'days_tracked')::int from s3), 6, 'STORY-APART-2: six days, Sunday left for next week');
 select is((select (v ->> 'days_on_track')::int from s3), 4, 'STORY-APART-3: on track on four, though Sunday is fully ticked (it isn''t judged open)');
-select is((select (v ->> 'average')::int from s3), 85, 'STORY-APART-4: the average leaves out 1 January (missed for Isha at 100%): 85, not 87');
+select is((select (v ->> 'average')::int from s3), 87, 'STORY-APART-4: her own average keeps every closed day, 1 January too, and not the open Sunday: 87, not 89');
 select is((select v ->> 'best_day' from s3), '2026-12-29', 'STORY-APART-5: the best day isn''t the day missed for a prayer');
 select is((select array[(v ->> 'prayers_done')::int, (v ->> 'prayers_total')::int] from s3), array[29, 30],
   'STORY-APART-6: the prayers line covers the same six days');
@@ -98,11 +97,12 @@ select is((select (v ->> 'family_average')::int from s3), 82,
 select is(pg_temp.story(1, '2027-01-03 16:59+00') ->> 'week_end', '2026-12-27', 'STORY-APART-9: before 6pm, last week''s story, as before');
 
 -- Leave, a pause, someone new, excused days.
-select is((pg_temp.story(3, '2027-01-03 17:00+00') ->> 'days_tracked')::int, 5, 'STORY-APART-10: Chidi''s day of leave isn''t a tracked day');
-select is((select array[(v ->> 'days_tracked')::int, (v ->> 'days_on_track')::int] from (select pg_temp.story(4, '2027-01-03 17:00+00') v) x), array[3, 3],
+select is((select array[(v ->> 'days_on_track')::int, (v ->> 'average')::int] from (select pg_temp.story(3, '2027-01-03 17:00+00') v) x), array[5, 90],
+  'STORY-APART-10: Chidi''s day of leave isn''t a tracked day');
+select is((select array[(v ->> 'days_on_track')::int, (v ->> 'average')::int] from (select pg_temp.story(4, '2027-01-03 17:00+00') v) x), array[3, 70],
   'STORY-APART-11: Dayo''s paused days aren''t either');
-select is((select array[v ->> 'week_start', v ->> 'days_tracked', v ->> 'days_on_track'] from (select pg_temp.story(5, '2027-01-03 17:00+00') v) x),
-  array['2026-12-28', '2', '2'], 'STORY-APART-12: Efe, new on 1 January: her two days, in the same six');
+select is((select array[v ->> 'week_start', v ->> 'days_on_track', v ->> 'average'] from (select pg_temp.story(5, '2027-01-03 17:00+00') v) x),
+  array['2026-12-28', '2', '90'], 'STORY-APART-12: Efe, new on 1 January: her two days, in the same six');
 select is((select array[(v ->> 'prayers_total')::int, (v ->> 'average')::int] from (select pg_temp.story(6, '2027-01-03 17:00+00') v) x), array[0, 100],
   'STORY-APART-13: Folake''s excused days say nothing about prayers');
 
@@ -116,7 +116,7 @@ set local session_replication_role = origin;
 create temp table s10 as select pg_temp.story(1, '2027-01-10 17:00+00') as v;
 select is((select array[v ->> 'week_start', v ->> 'week_end'] from s10), array['2027-01-03', '2027-01-09'],
   'STORY-APART-14: 10 January tells Sunday 3 to Saturday 9 January');
-select is((select array[(v ->> 'days_tracked')::int, (v ->> 'days_on_track')::int, (v ->> 'average')::int] from s10), array[7, 7, 82],
+select is((select array[(v ->> 'days_on_track')::int, (v ->> 'average')::int] from s10), array[7, 82],
   'STORY-APART-15: seven closed days');
 select ok((select (s3.v ->> 'week_end')::date < (s10.v ->> 'week_start')::date and (s10.v ->> 'week_start')::date = (s3.v ->> 'week_end')::date + 1 from s3, s10),
   'STORY-APART-16: no day lost between the two stories, none told twice');

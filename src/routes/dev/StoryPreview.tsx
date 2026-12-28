@@ -10,9 +10,9 @@ export function Component() {
   if (ask.has('apart')) {
     const old = ask.has('old');
     return <Story back="/dev/today" sample={SAMPLE_PERSON} loadDays={() => Promise.resolve(sampleDays('2026-12-28', '121002'))} story={{
-      week_start: '2026-12-28', week_end: old ? '2027-01-03' : '2027-01-02', days_on_track: old ? 5 : 4, average: old ? 89 : 85,
+      week_start: '2026-12-28', week_end: old ? '2027-01-03' : '2027-01-02', days_on_track: old ? 5 : 4, average: old ? 89 : 87,
       best_day: '2026-12-29', prayers_done: old ? 34 : 29, prayers_total: old ? 35 : 30, has_family: true, family_average: old ? 84 : 82,
-      best_moment: 'I walked with my family after Asr.', ...(old ? {} : { days_tracked: 6, prayers_apart: true }),
+      best_moment: 'I walked with my family after Asr.', ...(old ? {} : { prayers_apart: true }),
     }} />;
   }
   return <Story back="/dev/today" sample={SAMPLE_PERSON} loadDays={() => Promise.resolve(sampleDays('2026-11-23', '1201021'))} story={empty ? {

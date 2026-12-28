@@ -19,6 +19,7 @@ begin
 end;
 $$;
 
+
 select pg_temp.sa_unpatch('public.family_space(uuid)',
 $n$                     and r.status in ('perfect', 'met', 'missed')
                      and not private.compulsory_left(r)   -- PRAYERS-APART
@@ -46,9 +47,9 @@ $n$         where j.space_id = p_space and j.user_id = v_user and j.day between 
 $o$         where j.space_id = p_space and j.user_id = v_user and j.day between v_monday and v_sunday$o$);
 
 select pg_temp.sa_unpatch('public.my_weekly_story(uuid)',
-$n$      'average', (select floor(avg(pct) filter (where not quiet))::integer from days),
+$n$      'average', (select floor(avg(pct))::integer from days),
       'best_day', (select day from days where pct > 0 and not quiet order by pct desc, day limit 1),
-      'days_tracked', (select count(*) from days), 'prayers_apart', v_apart,$n$,
+      'prayers_apart', v_apart,$n$,
 $o$      'average', (select floor(avg(pct))::integer from days),
       'best_day', (select day from days where pct > 0 order by pct desc, day limit 1),$o$);
 
@@ -91,7 +92,7 @@ $o$);
 
 select pg_temp.sa_unpatch('public.my_weekly_story(uuid)',
 $n$      select r.day, r.pct::integer, r.status in ('met', 'perfect') as on_track,
-             private.compulsory_left(r) as quiet   -- PRAYERS-APART: no % from a day missed for a compulsory item
+             private.compulsory_left(r) as quiet   -- PRAYERS-APART: a day missed for a compulsory item is never her best day
         from public.day_results r
        where r.space_id = p_space and r.user_id = v_user and r.day between v_from and v_to$n$,
 $o$      select r.day, r.pct::integer, r.status in ('met', 'perfect') as on_track

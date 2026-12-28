@@ -67,11 +67,10 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
   const prayerSummary = story.prayers_total > 0 ? `${story.prayers_done} of ${story.prayers_total} ${story.prayers_apart ? 'prayers' : 'prayer actions'} ticked` : '';
   const stepSummary = story.steps === undefined ? '' : `walked ${story.steps.toLocaleString('en-GB')} steps`;
   const range = storyWeek(story.week_start, story.week_end);
-  // N-19: a week with no tracked day. From the prayers' start date a tracked week can have no average (every day missed for a
-  // prayer), so the story says how many days it tells.
-  const empty = (story.days_tracked ?? (story.average === null ? 0 : 1)) === 0;
+  // N-19: a week with no tracked day has no average.
+  const empty = story.average === null;
   // A week that closed at 0% is said, but not offered as something to share.
-  const worthSharing = !empty && (story.average ?? 0) > 0;
+  const worthSharing = !empty && story.average! > 0;
   const inWeek = (d: CardDay) => d.day >= story.week_start && d.day <= story.week_end;
   // N-28: the seven days, drawn in the gap under the headline.
   const [weekDays, setWeekDays] = useState<CardDay[] | null>(null);

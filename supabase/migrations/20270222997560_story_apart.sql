@@ -6,14 +6,14 @@
 --    2 January, "N of 6"); after that, Sunday to Saturday (10 January: 3 to 9 January). The days on track, the average, the
 --    best day, the prayers line and the family average all cover the same days.
 -- 2. A day missed for a compulsory item (private.compulsory_left, #987) keeps its own-actions % (100, say). Averaged, it
---    would tell the family that only a prayer was left, so it is left out of the story's average and best day, and of the
---    family averages: the story's, the family share card's and the family page's "this week". Those days still count as
---    days, on track or not, as before. The family share card's target is the group's own standard from the date.
+--    would tell the family that only a prayer was left, so it is left out of the family averages: the story's, the family
+--    share card's and the family page's "this week". Her own story keeps it in her own average (Reviewer, c717: nothing is
+--    hidden from her, and Today showed her that day's %), but not as her best day. Those days still count as days, on track
+--    or not, as before. The family share card's target is the group's own standard from the date.
 --    The story's family average, like the card, needs results from at least two people, or it isn't said.
 -- 3. The story says "prayers" rather than "prayer actions" from the date (prayers_apart), and counts the five prayers only,
 --    none on excused days.
--- Before the start date, or with none set, every number is as before; the story gains days_tracked (its emptiness, which
--- the average can no longer tell alone) and prayers_apart (false).
+-- Before the start date, or with none set, every number is as before; the story gains prayers_apart (false).
 -- Undo: scripts/oneoff/2027-01-story-apart-undo.sql, which takes back exactly these patches.
 
 create function pg_temp.sa_patch(p_fn regprocedure, p_old text, p_new text)
@@ -57,7 +57,7 @@ $o$      select r.day, r.pct::integer, r.status in ('met', 'perfect') as on_trac
         from public.day_results r
        where r.space_id = p_space and r.user_id = v_user and r.day between v_monday and v_sunday$o$,
 $n$      select r.day, r.pct::integer, r.status in ('met', 'perfect') as on_track,
-             private.compulsory_left(r) as quiet   -- PRAYERS-APART: no % from a day missed for a compulsory item
+             private.compulsory_left(r) as quiet   -- PRAYERS-APART: a day missed for a compulsory item is never her best day
         from public.day_results r
        where r.space_id = p_space and r.user_id = v_user and r.day between v_from and v_to$n$);
 
@@ -101,9 +101,9 @@ $n$      'week_start', v_from, 'week_end', v_to,$n$);
 select pg_temp.sa_patch('public.my_weekly_story(uuid)',
 $o$      'average', (select floor(avg(pct))::integer from days),
       'best_day', (select day from days where pct > 0 order by pct desc, day limit 1),$o$,
-$n$      'average', (select floor(avg(pct) filter (where not quiet))::integer from days),
+$n$      'average', (select floor(avg(pct))::integer from days),
       'best_day', (select day from days where pct > 0 and not quiet order by pct desc, day limit 1),
-      'days_tracked', (select count(*) from days), 'prayers_apart', v_apart,$n$);
+      'prayers_apart', v_apart,$n$);
 
 select pg_temp.sa_patch('public.my_weekly_story(uuid)',
 $o$         where j.space_id = p_space and j.user_id = v_user and j.day between v_monday and v_sunday$o$,

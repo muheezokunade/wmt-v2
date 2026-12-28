@@ -13,8 +13,6 @@ export type WeeklyStory = {
   family_average: number | null;
   has_family: boolean;
   best_moment: string | null;
-  /** STORY-APART (997560): how many days the story tells, on track or not; its average leaves some out from the start date. */
-  days_tracked?: number;
   /** From the prayers' start date: the story's days are closed days only (Sunday to Saturday), and the prayers aren't actions. */
   prayers_apart?: boolean;
 };

@@ -71,8 +71,8 @@ it('N-19: a week that closed at 0% is said, and not offered as something to shar
 
 // STORY-APART (997560, Reviewer #830 28 Dec 03:28): from the prayers' start date.
 const apart: WeeklyStory = {
-  ...story, week_start: '2026-12-28', week_end: '2027-01-02', days_on_track: 4, average: 85, best_day: '2026-12-29',
-  prayers_done: 29, prayers_total: 30, days_tracked: 6, prayers_apart: true,
+  ...story, week_start: '2026-12-28', week_end: '2027-01-02', days_on_track: 4, average: 87, best_day: '2026-12-29',
+  prayers_done: 29, prayers_total: 30, prayers_apart: true,
 };
 
 it('STORY-APART: the first week from the start date draws its six days, Monday to Saturday, and says "prayers"', async () => {
@@ -91,17 +91,9 @@ it('STORY-APART: the first week from the start date draws its six days, Monday t
 
 it('STORY-APART: after it, Sunday to Saturday, seven dots', async () => {
   const loadDays = vi.fn().mockResolvedValue([]);
-  render(<MemoryRouter><Story story={{ ...apart, week_start: '2027-01-03', week_end: '2027-01-09', days_tracked: 7 }} back="/today" loadDays={loadDays} /></MemoryRouter>);
+  render(<MemoryRouter><Story story={{ ...apart, week_start: '2027-01-03', week_end: '2027-01-09' }} back="/today" loadDays={loadDays} /></MemoryRouter>);
   const dots = await screen.findByRole('list', { name: 'Your seven days' });
   expect(dots.querySelector('li')?.getAttribute('aria-label')).toBe('Sunday: not tracked');
-});
-
-it('STORY-APART: a tracked week with no average (every day missed for a prayer) isn\'t "Nothing was tracked"', () => {
-  render(<MemoryRouter><Story story={{ ...apart, days_on_track: 0, average: null, best_day: null }} back="/today" /></MemoryRouter>);
-  expect(screen.queryByText('Nothing was tracked this week.')).toBeNull();
-  expect(screen.queryByText(/average across/)).toBeNull();
-  expect(screen.queryByText(/best day/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
 });
 
 it('STORY-APART: before the start date, "prayer actions" as before', () => {
