@@ -128,7 +128,7 @@ export async function setPardonReviewer(spaceId: string, userId: string, active:
 const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso));
 
 /** The Membership column (short, capitals) and the detail line. */
-export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
+export function membershipLabel(m: AdminMember, now = Date.now(), lock?: string): { short: string; long: string } {
   switch (m.subscription_status) {
     case 'trialing': {
       // NEWCOMERS: a practice tick before the first counted day: the free days haven't started, so no "13 days left".
@@ -150,7 +150,7 @@ export function membershipLabel(m: AdminMember, now = Date.now()): { short: stri
       // OWNER-ONLY: an admin isn't given the dates, only that it's cancelled.
       if (!until) return { short: 'CANCELLED', long: 'Cancelled' };
       if (until && Date.parse(until) > now) {
-        return { short: 'CANCELLED', long: `Cancelled · access until ${day(m.current_period_end ? paidTo(until, now) : until)}` };
+        return { short: 'CANCELLED', long: `Cancelled · access until ${day(m.current_period_end ? paidTo(until, now, lock) : until)}` };
       }
       return { short: 'ENDED', long: 'Membership ended' };
     }

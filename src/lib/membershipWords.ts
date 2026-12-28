@@ -1,3 +1,4 @@
+import { clockLabel } from './clock';
 import { naira, type Card, type Membership, type PaymentRow, type Subscription } from './membership';
 
 /** UX-YOU: what You › Membership says about money. Every date is written the same way, and nothing here is a guess. */
@@ -22,6 +23,15 @@ export const lastPaidAt = (end: string | number, lock = '23:00', timeZone?: stri
   const [h = 23, m = 0] = lock.split(':').map(Number);
   const closes = h * 60 + m;
   return at - ((closes <= 120 ? 1 : 0) + (minutesIn(at, timeZone) >= closes ? 0 : 1)) * DAY;
+};
+
+/** PAID-UP-TO (Reviewer, #830 28 Dec 02:05): when a payment falls due. A month that ends at the group's lock says the hour,
+ *  "at 11pm on 10 February 2027", so it isn't read as paying for a day already paid for; one that ends at midnight keeps
+ *  "on 1 January 2027", which can't be misread. The hour is the group's own (clockLabel), never a fixed 11pm. */
+export const dueOn = (at: string | number, lock = '23:00', timeZone?: string): string => {
+  const when = typeof at === 'string' ? Date.parse(at) : at;
+  const [h = 23, m = 0] = lock.split(':').map(Number);
+  return minutesIn(when, timeZone) === h * 60 + m ? `at ${clockLabel(lock)} on ${longDate(when)}` : `on ${longDate(when)}`;
 };
 
 /** The last paid day: the last day whose lock the paid time reaches. */
@@ -91,7 +101,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
       return {
         word: left > 1 ? `FREE TRIAL · ${left} DAYS LEFT` : 'FREE TRIAL · LAST DAY',
-        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}.` : ''}`,
+        line: `Your first payment is due ${dueOn(ends, lock)}, when your free trial ends.${price ? ` After that it’s ${each(price)}.` : ''}`,
       };
     }
     case 'past_due':

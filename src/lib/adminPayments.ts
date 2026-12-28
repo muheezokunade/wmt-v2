@@ -278,16 +278,16 @@ export const oldExitCharges = <T extends { amount: number; voice_notes: number }
 export type MemberStanding = { word: string; tone: 'bad' | 'warn' | 'ok' | 'quiet'; fact: string; rank: number };
 
 /** A member's line in the list: the status, how it's coloured, the date that matters, and where it sorts. */
-export function memberStanding(member: PaymentMember, date: (iso: string) => string, now = Date.now()): MemberStanding {
+export function memberStanding(member: PaymentMember, date: (iso: string) => string, now = Date.now(), lock?: string): MemberStanding {
   const until = member.paid_until;
   if (member.membership !== 'active') return { word: paymentLabel(member.membership), tone: 'quiet', fact: '', rank: 5 };
   switch (member.subscription) {
     case 'blocked': return { word: 'Blocked', tone: 'bad', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 0 };
     case 'past_due': return { word: 'Past due', tone: 'warn', fact: until ? `Due since ${date(until)}` : 'First payment due', rank: 1 };
-    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(paidTo(until, now))}` : '', rank: 2 };
+    case 'cancelled': return { word: 'Cancelled', tone: 'quiet', fact: until ? `Access until ${date(paidTo(until, now, lock))}` : '', rank: 2 };
     case 'active': return { word: 'Paid', tone: 'ok', rank: 3,
-      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid up to ${date(paidTo(until, now))}` : '' };
+      fact: until && Date.parse(until) < now && member.next_payment ? `Has until ${date(member.next_payment)} to pay` : until ? `Paid up to ${date(paidTo(until, now, lock))}` : '' };
     case null: case 'ended': return { word: 'No paid plan', tone: 'quiet', fact: '', rank: 4 };
-    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid up to ${date(paidTo(until, now))}` : '', rank: 3 };
+    default: return { word: paymentLabel(member.subscription), tone: 'quiet', fact: until ? `Paid up to ${date(paidTo(until, now, lock))}` : '', rank: 3 };
   }
 }

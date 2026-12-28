@@ -31,7 +31,7 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
-import { SENT_ALREADY, accessTo, cardExpiry, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingFrom, waitingLine } from '../../lib/membershipWords';
+import { SENT_ALREADY, accessTo, cardExpiry, dueOn, cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingFrom, waitingLine } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
@@ -365,7 +365,7 @@ export function Component() {
           <section className={`${s.section} ${look.card}`} aria-labelledby="next-h">
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>
-              {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} on {longDate(sub.next_charge_at)}
+              {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} {dueOn(sub.next_charge_at, lock)}
               {m.card?.last4 ? `, from your ${cardName(m.card)}.` : ". You'll get a link to pay the day before."}
             </p>
             {/* D-20: a renewal due within a week can be given more time by the owner. */}

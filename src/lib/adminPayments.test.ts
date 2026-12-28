@@ -17,5 +17,7 @@ describe('PAID-UP-TO: admin Payments says the last paid day as the member\u2019s
     expect(longDate(paidTo(new Date(2027, 1, 10, 23).toISOString(), now))).toBe('10 February 2027');
     expect(longDate(paidTo(new Date(2027, 1, 11, 0).toISOString(), now))).toBe('10 February 2027');
     expect(longDate(paidTo(new Date(2027, 1, 10, 22, 30).toISOString(), now, '22:30'))).toBe('10 February 2027');
+    expect(longDate(paidTo(new Date(2027, 1, 10, 22).toISOString(), now, '22:00:00'))).toBe('10 February 2027');   // closes at 10pm
+    expect(longDate(paidTo(new Date(2027, 1, 10, 22).toISOString(), now))).toBe('9 February 2027');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Membership, Subscription } from './membership';
-import { accessTo, cardExpiry, firstPaymentTerms, lastPaidAt, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
+import { accessTo, cardExpiry, dueOn, firstPaymentTerms, lastPaidAt, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
 
 const NOW = Date.parse('2026-12-22T10:00:00Z');
 const MONTHLY = { months: 1, amount_kobo: 500000 };
@@ -17,8 +17,9 @@ describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
   it('in the trial: the days left, the date the first payment is due, and what follows', () => {
     expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
       .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
-    expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
-      .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
+    // PAID-UP-TO (Reviewer, 02:05): free days that end at the 11pm lock say the hour. Built in the machine's own zone.
+    expect(said(has({ status: 'trialing', trial_ends_at: new Date(2026, 11, 22, 23).toISOString() }), { months: 3, amount_kobo: 1350000 }))
+      .toContain('FREE TRIAL · LAST DAY | Your first payment is due at 11pm on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
     expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
       .toBe('FREE FOR NOW | Free for you until 15 January 2027. After that it is ₦3,000 a month to stay. You are never charged unless you choose to pay.');
   });
@@ -144,6 +145,20 @@ describe('PAID-UP-TO: the last day the paid time covers', () => {
       .format(lastPaidAt('2027-02-10T22:00:00Z', '23:00', 'Europe/London'))).toBe('9 February');
     expect(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })
       .format(lastPaidAt('2027-02-10T23:00:00Z', '23:00', 'Europe/London'))).toBe('10 February');
+  });
+  it('the due day says the hour only where the month ends at the group\u2019s lock (Reviewer, 02:05)', () => {
+    expect(dueOn(at(2, 10, 23))).toBe('at 11pm on 10 February 2027');
+    expect(dueOn(at(2, 10, 22), '22:00:00')).toBe('at 10pm on 10 February 2027');
+    expect(dueOn(at(2, 10, 22, 30), '22:30')).toBe('at 10:30pm on 10 February 2027');
+    expect(dueOn(at(2, 1, 0))).toBe('on 1 February 2027');
+    expect(dueOn(at(2, 3, 14))).toBe('on 3 February 2027');
+    expect(dueOn(at(2, 10, 23), '22:00')).toBe('on 10 February 2027');
+  });
+  it('a group that closes at 10pm: its free days say 10pm, and Paid up to counts its own close', () => {
+    const trial = has({ status: 'trialing', trial_ends_at: at(1, 10, 22) });
+    expect(membershipStatus(trial, MONTHLY, Date.parse(at(1, 8, 12)), '22:00:00').line).toMatch(/^Your first payment is due at 10pm on 10 January 2027,/);
+    expect(membershipStatus(has({ status: 'active', current_period_end: at(2, 10, 22) }), MONTHLY, Date.parse(at(1, 20, 12)), '22:00:00').line).toBe('Paid up to 10 February 2027.');
+    expect(membershipStatus(has({ status: 'active', current_period_end: at(2, 10, 22) }), MONTHLY, Date.parse(at(1, 20, 12))).line).toBe('Paid up to 9 February 2027.');
   });
   it('after free days that end at the lock, the paid month starts the next day and runs to that day a month on', () => {
     const trial = has({ status: 'trialing', trial_ends_at: at(1, 10, 23) }).subscription;

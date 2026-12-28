@@ -10,7 +10,7 @@ const short = (at: string | number, timeZone: string) =>
 const lastPaid = (periodEnd: string, timeZone: string, now: number, lock?: string) => short(Math.max(lastPaidAt(periodEnd, lock, timeZone), now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
-export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null): Fact {
+export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null, lock?: string): Fact {
   const rest = 'plan and receipts';
   if (exempt) return { fact: 'No fee', rest: 'you help run this group' };
   switch (sub?.status) {
@@ -19,7 +19,7 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
       // Past the paid time with a later date: the renewal was moved (an extension), so say when it's due.
       return Date.parse(sub.current_period_end) < now
         ? { fact: sub.next_charge_at ? `Payment due ${short(sub.next_charge_at, timeZone)}` : 'Payment due', rest, due: true }
-        : { fact: `Paid to ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
+        : { fact: `Paid to ${lastPaid(sub.current_period_end, timeZone, now, lock)}`, rest };
     case 'trialing': {
       // NEWCOMERS (891000): their free days start later, on their first counted day: "Your 10 days start 1 Jan".
       if (sub.free_from && Date.parse(`${sub.free_from}T00:00:00`) > now) {
@@ -32,7 +32,7 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
     case 'blocked':
       return { fact: 'Payment due', rest, due: true };
     case 'cancelled': {
-      if (sub.current_period_end) return { fact: `Ends ${lastPaid(sub.current_period_end, timeZone, now)}`, rest };
+      if (sub.current_period_end) return { fact: `Ends ${lastPaid(sub.current_period_end, timeZone, now, lock)}`, rest };
       return { fact: sub.trial_ends_at ? `Ends ${short(sub.trial_ends_at, timeZone)}` : 'Cancelled', rest };
     }
     default:

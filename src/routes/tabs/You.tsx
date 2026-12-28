@@ -7,6 +7,7 @@ import { needsYou, useAdminCounts } from '../../lib/adminPages';
 import { LoadError, HoldButton, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myBuddy as buddyInDay } from '../../lib/buddy';
@@ -82,7 +83,8 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const zone = day.data?.time_zone ?? 'Africa/Lagos';
   const mine = useMembershipNow(space.id, userId, !isAdmin);
-  const membership = membershipFact(mine?.subscription, isAdmin, zone, Date.now(), mine?.plan?.trial_days);
+  const lock = useSpaceRules(space.id).data?.lockTime;   // PAID-UP-TO: "Paid to" by the group's own lock
+  const membership = membershipFact(mine?.subscription, isAdmin, zone, Date.now(), mine?.plan?.trial_days, lock);
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
   const buddyDay = buddyToday(buddyInDay(day.data?.family)?.pct);

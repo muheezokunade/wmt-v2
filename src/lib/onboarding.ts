@@ -77,11 +77,7 @@ export function useSpaceRules(spaceId: string) {
     },
   });
 }
-/** "23:00:00" as "11pm", "21:30:00" as "9:30pm". */
-export function clockLabel(time: string): string {
-  const [h = 0, m = 0] = time.split(':').map(Number);
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
-}
+export { clockLabel } from './clock';
 export const rulesMessage = (error: unknown): string =>
   /failed to fetch|load failed|networkerror|fetch failed/i.test(error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? ''))
     ? 'You seem to be offline. Check your connection and try again.'
