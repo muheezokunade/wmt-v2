@@ -1,0 +1,28 @@
+-- Undo CALM-PAUSED (20270222998300), by itself: queue_due_notifications as before, the helpers and the flag gone.
+-- Run with psql -v ON_ERROR_STOP=1 -1 -f. Afterwards remove the migration's row from supabase_migrations.schema_migrations.
+do $$
+declare
+  f regprocedure := 'private.queue_due_notifications()'::regprocedure;
+  v_old text := pg_get_functiondef(f);
+  v_new text := v_old;
+begin
+  v_new := replace(v_new, E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            -- CALM-PAUSED (998300, off until the calm_paused flag is on): 8pm only when they can still clear it that evening,\n            -- and only on the first five blocked days; with words that say what to do before 11pm.\n            if not public.feature_enabled(\'calm_paused\', m.space_id) then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n                v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            elsif private.paused_evening_line(m.space_id, m.user_id, v_now) is not null\n                  and private.blocked_days_before(m.space_id, m.user_id, v_day) < 5 then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'There’s still time today\',\n                left(private.paused_evening_line(m.space_id, m.user_id, v_now), 200), v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            end if;\n          end if;', E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n              v_paused_url, \'nudge:\' || v_day);\n            v_queued := v_queued + 1;\n          end if;');
+  v_new := replace(v_new, E'        if v_item.due_at - v_now <= make_interval(hours => v_before)\n           -- CALM-PAUSED: one reminder for a voice note (an hour before), not two with the same words.\n           and not (v_before = 2 and v_item.kind <> \'donation\' and public.feature_enabled(\'calm_paused\', m.space_id)) then', E'        if v_item.due_at - v_now <= make_interval(hours => v_before) then');
+  if position('calm_paused' in v_new) > 0 then raise exception 'queue_due_notifications is not as 998300 left it'; end if;
+  execute v_new;
+end;
+$$;
+drop function private.paused_evening_line(uuid, uuid, timestamptz);
+drop function private.blocked_days_before(uuid, uuid, date);
+delete from public.feature_flags where key = 'calm_paused';
+delete from public.platform_flags where key = 'calm_paused';
+-- The flag's name off the two lists, as private.allow_feature_flag put it on.
+do $$
+declare v_list text;
+begin
+  select string_agg(quote_literal(m[1]), ', ' order by m[1]) into v_list
+    from pg_catalog.pg_constraint c, regexp_matches(pg_catalog.pg_get_constraintdef(c.oid), '''([a-z0-9_]+)''', 'g') m
+   where c.conname = 'platform_flags_key_check' and c.conrelid = 'public.platform_flags'::regclass and m[1] <> 'calm_paused';
+  execute 'alter table public.platform_flags drop constraint platform_flags_key_check, add constraint platform_flags_key_check check (key in (' || v_list || '))';
+  execute 'alter table public.feature_flags drop constraint feature_flags_key_check, add constraint feature_flags_key_check check (key in (' || v_list || '))';
+end $$;

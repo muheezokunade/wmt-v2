@@ -1,0 +1,78 @@
+-- CALM-PAUSED (Reviewer, #830 28 Dec 01:33, after FEES-JANUARY): fewer notices that say the same thing. Built switched off:
+-- nothing changes until the platform flag calm_paused is on, and Muheez sees the words first. Number to be confirmed.
+--
+-- While ticking is paused, "Ticking is still paused" came at 5:35am and again at 8:05pm with the same words, every day
+-- (26 in 13 days in FEES-JANUARY). With calm_paused on:
+--   * 5:35am, from the second blocked day: as now.
+--   * 8:05pm: only when everything overdue is something they can do that evening (an open voice note or donation proof, or the
+--     fee), so doing it before 11pm lets them tick today; and only on the first five blocked days. Its words say what to do.
+--     Nothing is sent when they're only waiting on someone (something sent and still being checked).
+--   * After five blocked days: the morning one only.
+--   * A voice note due at 9am (their reflection, or their buddy's): one reminder an hour before, not one at two hours and one at
+--     one with the same words. A donation proof keeps its six hours' notice.
+-- Undo: scripts/oneoff/2027-01-calm-paused-undo.sql.
+
+select private.allow_feature_flag('calm_paused', 'CALM-PAUSED: fewer repeated notices while ticking is paused; on after Muheez sees the words');
+
+-- The days in a row before p_day that closed as blocked (a blocked day is one ticking was paused at the lock).
+create function private.blocked_days_before(p_space uuid, p_user uuid, p_day date)
+returns integer
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select count(*)::int from (
+    select r.day, r.blocked, row_number() over (order by r.day desc) as k
+      from public.day_results r
+     where r.space_id = p_space and r.user_id = p_user and r.day < p_day and r.day >= p_day - 30) x
+   where x.blocked and x.day = p_day - x.k::int
+$$;
+revoke all on function private.blocked_days_before(uuid, uuid, date) from public, anon, authenticated;
+
+-- The evening's words when everything overdue can be done now; null when any of it is only waiting.
+create function private.paused_evening_line(p_space uuid, p_user uuid, p_at timestamptz)
+returns text
+language plpgsql
+stable security definer
+set search_path = ''
+as $$
+declare
+  i public.miss_items;
+  v_n integer := (select count(*) from private.overdue_items(p_space, p_user, p_at));
+begin
+  -- Waiting: something sent and being checked that still blocks (a note sent on WhatsApp before TICKS-WHILE-CHECKED began).
+  -- The fee's row is 'open'.
+  if v_n = 0 or exists (select 1 from private.overdue_items(p_space, p_user, p_at) o where o.status <> 'open') then
+    return null;
+  end if;
+  if v_n > 1 then
+    return format('Clear the %s things that are overdue before 11pm, and you can tick today.', v_n);
+  end if;
+  select * into i from private.overdue_items(p_space, p_user, p_at) limit 1;
+  if i.note = 'membership fee' and i.kind = 'donation' and exists (select 1 from public.subscriptions s where s.id = i.id) then
+    return (select 'Pay ' || private.money_text(p.amount_kobo, p.currency) || ' on your Membership page before 11pm, and you can tick today.'
+              from public.subscriptions s join public.member_plans p on p.id = s.plan_id where s.id = i.id);
+  end if;
+  return case i.kind
+           when 'donation' then format('Upload your donation proof for %s before 11pm, and you can tick today.', to_char(i.day, 'Dy FMDD Mon'))
+           when 'buddy_note' then format('Send your voice note to %s before 11pm, and you can tick today.',
+             coalesce((select nullif(btrim(first_name), '') from public.profiles where id = i.member_id), 'your buddy'))
+           else format('Record your voice note for %s before 11pm, and you can tick today.', to_char(i.day, 'Dy FMDD Mon')) end;
+end;
+$$;
+revoke all on function private.paused_evening_line(uuid, uuid, timestamptz) from public, anon, authenticated;
+
+do $$
+declare
+  f regprocedure := 'private.queue_due_notifications()'::regprocedure;
+  v_old text := pg_get_functiondef(f);
+  v_new text := v_old;
+begin
+  v_new := replace(v_new, E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n              v_paused_url, \'nudge:\' || v_day);\n            v_queued := v_queued + 1;\n          end if;', E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            -- CALM-PAUSED (998300, off until the calm_paused flag is on): 8pm only when they can still clear it that evening,\n            -- and only on the first five blocked days; with words that say what to do before 11pm.\n            if not public.feature_enabled(\'calm_paused\', m.space_id) then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n                v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            elsif private.paused_evening_line(m.space_id, m.user_id, v_now) is not null\n                  and private.blocked_days_before(m.space_id, m.user_id, v_day) < 5 then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'There’s still time today\',\n                left(private.paused_evening_line(m.space_id, m.user_id, v_now), 200), v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            end if;\n          end if;');
+  v_new := replace(v_new, E'        if v_item.due_at - v_now <= make_interval(hours => v_before) then', E'        if v_item.due_at - v_now <= make_interval(hours => v_before)\n           -- CALM-PAUSED: one reminder for a voice note (an hour before), not two with the same words.\n           and not (v_before = 2 and v_item.kind <> \'donation\' and public.feature_enabled(\'calm_paused\', m.space_id)) then');
+  if position('calm_paused' in v_new) = 0 or (length(v_new) - length(replace(v_new, 'calm_paused', ''))) / length('calm_paused') <> 3 then
+    raise exception 'CALM-PAUSED: private.queue_due_notifications has changed; update this migration';
+  end if;
+  execute v_new;
+end;
+$$;
