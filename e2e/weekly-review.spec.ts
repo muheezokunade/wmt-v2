@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // G-WR: the weekly goals review at 390, 820 and 1440, in Plain, Dawn and Dusk, with sample data and no

@@ -52,6 +52,10 @@ jobs:
       - name: Pretend day (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: bash scripts/pretend-day/run.sh
+      # FIRST-CLOSES (Reviewer, c697): the read-only check never ends green having checked nothing.
+      - name: The first-closes check's stops (read-only)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: bash scripts/oneoff/prayers-apart-first-closes-guard.test.sh
       # PRAYERS-APART (Reviewer, c676): the same day with the group's date set, where the update is in.
       - name: Pretend day with PRAYERS-APART switched on (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}

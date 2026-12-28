@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // #830 (24 Dec), voice notes of up to 10 minutes: a call, a closed tab and a lost microphone don't lose what was said.
 // Chrome only: it can stand in for a microphone. The sound is a beep.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // Muheez (6 Dec): Share sends a WMT ayah card. Both sizes, for a short ayah (112:1) and the longest (2:282).
 test('ayah share cards render in both sizes for a short and a long ayah', async ({ page }) => {

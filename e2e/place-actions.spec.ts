@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // PLACE-ACTIONS (Reviewer, 19 Dec): a member moved from the old app has eight "Any time" actions, which Today showed
