@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(36);
+select plan(38);
 select set_config('wmt.test_now', '2027-04-02 10:00+00', true);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('97600000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -171,11 +171,15 @@ begin
 end $$;
 select is(pg_temp.march() -> 'apart_from', 'null'::jsonb, 'no start date set: no apart_from');
 select ok((pg_temp.march() ->> 'prev_counted') is not null, 'and March is compared with February, as now');
+-- Reviewer, 02:18: one action against itself is the same across the start date, so goals.before stays filled.
+create temp table march_before as select jsonb_agg(g -> 'before' order by g ->> 'title') as b from jsonb_array_elements(pg_temp.march() -> 'goals') g;
+select ok((select exists (select 1 from jsonb_array_elements((select b from march_before)) x, jsonb_array_elements(x) y where y <> 'null'::jsonb)),
+  'March''s goals carry their earlier months (so the next check means something)');
 create function pg_temp.apart_checks() returns setof text language plpgsql as $$
 begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'space_settings'
                     and column_name = 'prayers_apart_from') then
-    return next skip('PRAYERS-APART (997500) is not in this database yet', 2);
+    return next skip('PRAYERS-APART (997500) is not in this database yet', 3);
     return;
   end if;
   -- 997500 refuses a start date once a day on or after it has closed, as here; the test lifts triggers for this one change.
@@ -185,6 +189,8 @@ begin
   return next is(pg_temp.march() ->> 'apart_from', '2027-03-01', 'the start date comes with the report');
   return next is(pg_temp.march() -> 'prev_counted', 'null'::jsonb,
     'with the start date on 1 March, March isn''t compared with February: nothing can say "up from February"');
+  return next is((select jsonb_agg(g -> 'before' order by g ->> 'title') from jsonb_array_elements(pg_temp.march() -> 'goals') g),
+    (select b from march_before), 'but each goal is still compared with itself: goals.before is the same with the start date set');
   -- Both months after it: 1 February.
   set local session_replication_role = replica;
   execute $q$ update public.space_settings set prayers_apart_from = '2027-02-01' where space_id = '97600000-0000-4000-8000-0000000000f1' $q$;
