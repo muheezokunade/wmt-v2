@@ -1,5 +1,5 @@
 // START-DAY (Muheez, 28 Dec; Reviewer, #830 16:22): in a month's last 7 days a new goal can start tomorrow or on the 1st.
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goalDraftKey, keepGoalDraft, keptNewGoalMonth } from '../../lib/goalDrafts';
@@ -141,5 +141,46 @@ describe('START-DAY: the Reviewer\'s two checks (#830 16:45)', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Your goal').value).toBe('Read the seerah');
     expect(screen.getByRole('radio', { name: '1 January' }).getAttribute('aria-checked')).toBe('true');
     expect(keptNewGoalMonth(goalDraftKey(TEST_USER.id, TEST_SPACE.id, 'new'))).toBe(JAN);
+  });
+});
+
+describe('START-DAY: a January goal saved early can be opened (Reviewer #830 17:09)', () => {
+  it('each goal in the January part opens it for January', async () => {
+    open('/goals', { [JAN]: [JAN_GOAL] });
+    const row = await screen.findByRole('link', { name: 'Finish the Arabic course' });
+    expect(row.getAttribute('href')).toBe('/goals/jan-1/edit?month=2027-01-01');
+  });
+
+  it('before noon on the 31st it opens locked, with its usual sentence', async () => {
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+    open('/goals/jan-1/edit?month=2027-01-01', { [JAN]: [JAN_GOAL] });
+    expect(await screen.findByText(/You can change this goal from noon on Thu 31 Dec\./)).toBeTruthy();
+    expect(screen.queryByLabelText('Your goal')).toBeNull();
+  });
+
+  it('from noon on the 31st it can be changed, and saved it is still January\'s; back on Goals', async () => {
+    vi.setSystemTime(new Date('2026-12-31T11:30:00Z'));   // 12:30 in Lagos
+    vi.mocked(goals.saveGoal).mockResolvedValue('jan-1');
+    const { view, user } = open('/goals/jan-1/edit?month=2027-01-01', { [JAN]: [JAN_GOAL] });
+    const title = await screen.findByLabelText<HTMLTextAreaElement>('Your goal');
+    await user.clear(title);
+    await user.type(title, 'Finish the Arabic course, book 1');
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ id: 'jan-1', month: JAN, title: 'Finish the Arabic course, book 1' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/goals'));
+  });
+
+  it('from noon on the 31st it can be deleted, and Goals reads January again', async () => {
+    vi.setSystemTime(new Date('2026-12-31T11:30:00Z'));
+    vi.mocked(goals.dropGoal).mockResolvedValue(undefined);
+    const { view, user } = open('/goals/jan-1/edit?month=2027-01-01', { [JAN]: [JAN_GOAL] });
+    const refetch = vi.spyOn(view.queryClient, 'invalidateQueries');
+    await user.click(await screen.findByRole('button', { name: 'Goal options' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }));
+    await user.click(within(screen.getByRole('dialog', { name: /^Delete “.+”\?$/ })).getByRole('button', { name: 'Delete goal' }));
+    await waitFor(() => expect(goals.dropGoal).toHaveBeenCalledWith('jan-1'));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/goals'));
+    expect(refetch).toHaveBeenCalledWith({ queryKey: ['goals'] });
   });
 });

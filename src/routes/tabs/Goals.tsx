@@ -265,8 +265,12 @@ function ComingMonth({ goals, month, today, withWindow }: { goals: Goal[]; month
       <ul className={s.comingList}>
         {goals.map((g) => (
           <li key={g.id}>
-            <span className={`${s.legendDot} ${s[`dot_${g.pillar}`]}`} aria-hidden="true" />
-            <span>{g.title}</span>
+            {/* START-DAY (Reviewer #830 28 Dec 17:09): each opens, locked until noon on the last day, then free to change. */}
+            <Link to={`/goals/${g.id}/edit?month=${month}`} className={s.comingRow}>
+              <span className={`${s.legendDot} ${s[`dot_${g.pillar}`]}`} aria-hidden="true" />
+              <span className={s.comingName}>{g.title}</span>
+              <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
+            </Link>
           </li>
         ))}
       </ul>
