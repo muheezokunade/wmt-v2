@@ -15,11 +15,18 @@ revoke all on function private.board_step(numeric) from public, anon, authentica
 
 -- The day as it stands for everyone in the group, in one go. private.tasks_on says which actions count for one member; this
 -- is the same rule for all of them, and leaderboard.test.sql holds the two together.
+-- PRAYERS-APART (Reviewer, #830): from the group's start date the open day is read as private.prayers_apart_judge reads it
+-- at the close, so the board, Today and the close agree. pct is her own actions only (all five prayers ticked and nothing
+-- of her own: 100); done and total are her own actions only, so "one more tick" never counts a prayer; finished is all
+-- five prayers and every action (the close's perfect, FIRST-PRAYERS included); started is any tick, a prayer included.
+-- Nobody else is told what is left, only the counts.
 create function private.group_day(p_space uuid, p_day date)
-returns table (user_id uuid, pct integer, done integer, total integer)
+returns table (user_id uuid, pct integer, done integer, total integer, finished boolean, started boolean)
 language sql stable security definer set search_path = ''
 as $$
-  with everyone as (
+  with apart as (
+    select private.prayers_apart_on(p_space, p_day) as on
+  ), everyone as (
     select m.user_id, private.member_time_zone(p_space, m.user_id) as tz
       from public.memberships m
      where m.space_id = p_space and m.status = 'active'
@@ -39,7 +46,7 @@ as $$
                           and l.day = p_day and l.status = 'booked')
        and private.counts_on(p_space, w.user_id, p_day)
   ), actions as (
-    select t.owner_id, t.id
+    select t.owner_id, t.id, coalesce(t.builtin in ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha'), false) as prayer
       from open_now o
       join public.tasks t on t.owner_id = o.user_id
       left join public.goals g on g.id = t.goal_id
@@ -57,19 +64,39 @@ as $$
                           and q.status = 'approved' and not q.all_actions
                           and p_day between q.effective_from and q.end_day and t.series_id = any (q.series_ids))
   ), live as (
-    select a.owner_id, count(*) as total, count(*) filter (where d.done) as done
+    select a.owner_id, count(*) as total, count(*) filter (where d.done) as done,
+           count(*) filter (where not a.prayer) as own_total, count(*) filter (where not a.prayer and d.done) as own_done,
+           -- As prayers_apart_counts: prayers aren't due on excused days.
+           case when private.is_excused(a.owner_id, p_day) then 0 else count(*) filter (where a.prayer) end as due,
+           case when private.is_excused(a.owner_id, p_day) then 0 else count(*) filter (where a.prayer and d.done) end as prayers_done,
+           (select x.on from apart x) and private.is_first_prayer_day(p_space, a.owner_id, p_day) as first_day
       from actions a
       left join public.task_days d on d.task_id = a.id and d.day = p_day
      group by a.owner_id
+  ), open_day as (
+    select l.owner_id,
+           case when not (select x.on from apart x) then floor(l.done * 100.0 / l.total)::integer
+                when l.own_total = 0 and l.due = 0 then null
+                when l.own_total > 0 then floor(l.own_done * 100.0 / l.own_total)::integer
+                when l.prayers_done = l.due then 100 else 0 end as pct,
+           case when (select x.on from apart x) then l.own_done else l.done end::integer as done,
+           case when (select x.on from apart x) then l.own_total else l.total end::integer as total,
+           case when not (select x.on from apart x) then l.done = l.total
+                when l.own_total > 0 then l.own_done = l.own_total and (l.prayers_done = l.due or l.first_day)
+                else l.due > 0 and l.prayers_done = l.due end as finished,
+           case when (select x.on from apart x) then l.own_done + l.prayers_done > 0 else l.done > 0 end as started
+      from live l
   )
   select w.user_id,
          case when w.status in ('perfect', 'met', 'missed') then w.pct::integer
-              when w.status is null then floor(l.done * 100.0 / l.total)::integer end,
+              when w.status is null then o.pct end,
          -- Today's own count, for "one more tick takes you to …": only while the day is open.
-         case when w.status is null then l.done::integer end,
-         case when w.status is null then l.total::integer end
+         case when w.status is null and o.pct is not null then o.done end,
+         case when w.status is null and o.pct is not null then o.total end,
+         case when w.status is null then o.pct is not null and o.finished else w.status = 'perfect' end,
+         case when w.status is null then o.pct is not null and o.started end
     from who w
-    left join live l on l.owner_id = w.user_id
+    left join open_day o on o.owner_id = w.user_id
 $$;
 revoke all on function private.group_day(uuid, date) from public, anon, authenticated;
 
@@ -104,7 +131,7 @@ begin
   if p_view = 'today' and p_scope = 'day' and v_day = v_today then
     return (
       with counted as (
-        select g.user_id, g.pct, g.done, g.total
+        select g.user_id, g.pct, g.done, g.total, g.finished, g.started
           from private.group_day(p_space, v_day) g
          where g.pct is not null
            and not exists (select 1 from public.pauses pz where pz.space_id = p_space and pz.user_id = g.user_id and pz.cancelled_at is null
@@ -116,8 +143,8 @@ begin
       select jsonb_build_object(
         'open', true, 'today', v_today, 'day', v_day, 'from', v_day, 'to', v_day, 'standard', v_standard,
         'counted', (select count(*) from counted),
-        'finished', (select count(*) from counted where pct = 100),
-        'started', (select count(*) from counted where pct > 0),
+        'finished', (select count(*) from counted where finished),
+        'started', (select count(*) from counted where started),
         'dots', case when (select count(*) from counted) >= 20 then (select jsonb_agg(pct order by pct) from counted) end,
         'me', (select jsonb_strip_nulls(jsonb_build_object(
                  'value', m.pct,
@@ -147,6 +174,9 @@ begin
         from public.day_results r
        where p_view = 'today' and r.space_id = p_space and r.day between v_from and least(v_to, v_today - 1)
          and r.status in ('perfect', 'met', 'missed')
+         -- PRAYERS-APART: a day missed for a compulsory prayer has no % for anyone but its member (as admin_day_pcts), so it
+         -- isn't averaged in: its own-actions % would tell the group that only a prayer was left.
+         and not private.compulsory_left(r)
        group by r.user_id
       union all
       select s.user_id, s.streak
