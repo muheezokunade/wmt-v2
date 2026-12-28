@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 /** FIRST-MINUTES (UX Auditor, 23 Dec): on a small phone the main button of joining is on the screen as each page opens. */
 const STEPS: Array<[string, RegExp]> = [

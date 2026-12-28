@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // PAY-02: the Membership screen with sample data (no sign-in, no payment is started).

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // UX-TRUTH, B-01 (UX audit, 22 Dec): with the member's reads failing, each screen says it couldn't load and offers

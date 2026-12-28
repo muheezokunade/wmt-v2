@@ -64,6 +64,10 @@ jobs:
       - name: The evening notice script (made-up members, rolled back)
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: bash scripts/oneoff/prayers-apart-eve.test.sh
+      # FIRST-CLOSES (Reviewer, c697): the read-only check never ends green having checked nothing.
+      - name: The first-closes check's stops (read-only)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: bash scripts/oneoff/prayers-apart-first-closes-guard.test.sh
       # Race tests commit synthetic fixtures, so run them last. A pgTAP
       # failure still fails the gate even when all races subsequently pass.
       - name: Every race test (expect all to pass, none missing)
