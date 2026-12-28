@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="Last updated 28 December 2026."
+      meta="Last updated 30 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -90,7 +90,7 @@ export function Component() {
       </div>
       <ul>
         <li>You can ask an admin to pause your membership for 1 to 30 days, starting tomorrow at the earliest, for all your actions or some of them. Until an admin approves, your actions count as normal.</li>
-        <li>While fully paused, your streak is frozen, no fee is charged, no XP or coins are earned, and your family seat is held. On a partial pause, the paused actions don&apos;t count, the rest count as normal, and your membership fee is still due.</li>
+        <li>While fully paused, your streak is frozen, no XP or coins are earned, and your family seat is held. On a partial pause, the paused actions don&apos;t count and the rest count as normal. From 1 January 2027, a new pause doesn&apos;t move your fee date: your membership fee is still due while you&apos;re paused. In your first 10 days, if you haven&apos;t paid yet, a full pause moves the end of those days.</li>
       </ul>
 
       <h2>Community conduct</h2>
