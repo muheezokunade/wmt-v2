@@ -26,6 +26,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
+  { path: '/dev/know/:surah?', lazy: () => import('../routes/dev/KnowASurahPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
   { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
