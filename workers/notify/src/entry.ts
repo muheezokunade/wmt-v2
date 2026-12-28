@@ -9,7 +9,7 @@ type Handler = Parameters<typeof Sentry.withSentry>[1];
 // F-08: the notify Worker as deployed (wrangler.toml main), with errors reported to Sentry when SENTRY_DSN
 // is set. index.ts is unchanged; this only wraps its handlers (workers/shared/sentry.ts says what is sent).
 // Staging only (SENTRY_TEST_ROUTE): GET /v1/debug/sentry throws one labelled error, to check reports arrive.
-const base = worker as unknown as { fetch: Fetch; scheduled?: unknown };
+const base = worker as unknown as { fetch: Fetch; scheduled?: unknown; queue?: unknown };
 const handlers = {
   ...base,
   fetch(request: Request, env: SentryEnv & { SENTRY_TEST_ROUTE?: string }, ctx: Ctx) {

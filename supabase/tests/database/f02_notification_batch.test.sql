@@ -89,7 +89,7 @@ select ok((select push_status='sent' from public.notifications where dedupe_key=
 select ok(not exists(select 1 from public.push_subscriptions where endpoint='https://push.example.test/'||pg_temp.f02_member(1002)||'/1')
  and exists(select 1 from public.push_subscriptions where endpoint='https://push.example.test/'||pg_temp.f02_member(1001)||'/1'),
  'F-02: a gone device is removed only from that notification''s member, never another member''s');
-select ok(not has_function_privilege('authenticated','public.claim_notification_batch(integer)','execute')
+select ok(not has_function_privilege('authenticated','public.claim_notification_batch(integer, boolean)','execute')
  and not has_function_privilege('anon','public.report_notifications(jsonb)','execute')
  and has_function_privilege('service_role','public.report_notifications(jsonb)','execute'),
  'F-02: only the service key can claim or report');
