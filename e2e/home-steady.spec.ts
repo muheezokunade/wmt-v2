@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 /**
  * HOME-STEADY (#830): the home page draws its buttons before it knows whether sign-ups are open and whether there's an event.

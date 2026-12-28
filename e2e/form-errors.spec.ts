@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // UX-SYSTEM, N-08 (UX audit, 22 Dec): these forms answered a mistake with the browser's own grey bubble.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // A sheet covers the tab bar, and hides what is behind it, in every look. In Dawn and Dusk, looks.css isolates <main> for its sky, which once left
 // the tab bar drawn over a sheet's last buttons at phone widths (found by #524's test, 18 Dec). Synthetic member,

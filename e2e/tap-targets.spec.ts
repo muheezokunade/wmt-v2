@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // UX-SYSTEM, M-07 (UX audit, 22 Dec): controls smaller than 44 by 44. Today's and the month plan's are A11Y-TARGET's
