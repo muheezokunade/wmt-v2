@@ -33,3 +33,27 @@ describe('UpdateBar (D-16)', () => {
     onLine.mockRestore();
   });
 });
+
+describe('BAR-OFF-WELCOME (#830 28 Dec)', () => {
+  const at = (path: string) => window.history.replaceState(null, '', path);
+  it('not on the welcome steps, sign-in or Join, where it covered the step\'s button; it shows again on the next screen', () => {
+    const listeners = new Set<() => void>();
+    const subscribePath = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
+    at('/welcome/6');
+    render(<UpdateBar subscribePath={subscribePath} />);
+    act(() => onNewVersion());
+    expect(screen.queryByText('New version ready')).toBeNull();
+    for (const path of ['/welcome/manifesto', '/signin', '/signin/code', '/join/2027']) {
+      act(() => { at(path); listeners.forEach((l) => l()); });
+      expect(screen.queryByText('New version ready'), path).toBeNull();
+    }
+    act(() => { at('/today'); listeners.forEach((l) => l()); });
+    expect(screen.getByText('New version ready')).toBeTruthy();
+    at('/');
+  });
+  it('only those: /joined or /welcomes are other pages', async () => {
+    const { BAR_HIDDEN_ON } = await import('./UpdateBar');
+    expect(['/welcome/1', '/welcome', '/signin', '/join/2027'].every((p) => BAR_HIDDEN_ON.test(p))).toBe(true);
+    expect(['/today', '/joined', '/welcomes', '/you/signin-help'].some((p) => BAR_HIDDEN_ON.test(p))).toBe(false);
+  });
+});
