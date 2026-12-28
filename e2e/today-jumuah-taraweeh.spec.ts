@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, showDone, watch } from './support';
 
 // D-19 (Dec-43): Friday and a Ramadan night on Today, without waiting for the date (sample data, no

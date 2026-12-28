@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // MISSED-DAY-PAGE (Muheez, 23 Dec): "See what happened" opens a missed day whole. Sample data, no sign-in, in Plain, Dawn

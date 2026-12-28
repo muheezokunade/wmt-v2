@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // TODAY-ROOM (Reviewer, #830 27 Dec 10:04): the parts of Today that now come after the first download never move the list.
 // Their files are held back until the page has settled, then let through; the first row must not move. The place card is

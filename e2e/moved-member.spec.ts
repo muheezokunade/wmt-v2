@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { freshCode } from './helpers/fresh-code';
 
 // D-11 (Reviewer, #27, 12 Dec): a member moved from the old app signs in for the first time.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('returns to the last ayah and manages a private bookmark separately from reading', async ({ page }) => {
   const errors: string[] = [];

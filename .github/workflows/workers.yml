@@ -54,10 +54,10 @@ on:
         options: [all, coach, coach-conversations, coach-database]
         default: all
       database:
-        description: "For coach-database: put it on staging, or take it all away"
+        description: "For coach-database: close the coach on staging after a walk that died half way. apply and undo were for before its update merged, and refuse now"
         type: choice
-        options: [apply, undo]
-        default: apply
+        options: [close, apply, undo]
+        default: close
 
 permissions:
   contents: read
@@ -470,8 +470,9 @@ jobs:
           done
           echo "::error::${url}/v1/health isn't ready (last: ${health:-none}). It needs its database update and its keys."; exit 1
 
-  # COACH: its database on staging before the pull request merges (scripts/staging/coach-database). It isn't recorded as a
-  # migration, so `supabase db push` can still apply lower numbers. Undo it before the merge: docs/runbooks/coach.md.
+  # COACH: closes the coach on staging by hand (scripts/staging/coach-database, docs/runbooks/coach.md). The walk opens it and closes
+  # it itself, so this is for one that died half way. apply and undo put its update there before the pull request merged, and
+  # refuse now that the real one is in.
   coach-database:
     name: The coach's database on staging
     if: github.event_name == 'workflow_dispatch' && inputs.only == 'coach-database' && inputs.target == 'staging'
@@ -489,7 +490,7 @@ jobs:
       WHAT: ${{ inputs.database }}
     steps:
       - uses: actions/checkout@v4
-      - name: Apply or undo, in one transaction
+      - name: Close (or apply, or undo), in one transaction
         run: |
           if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
