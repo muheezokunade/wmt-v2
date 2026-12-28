@@ -6,7 +6,7 @@ import { useOffline } from '../app/useOffline';
 import { useAuth } from '../lib/auth';
 import { clearLift, keepOff } from '../lib/clearPlace';
 import { useCoachOffered } from '../lib/coach';
-import { useCoachPanel } from '../lib/coachPanel';
+import { putAwayCoach, useCoachPanel } from '../lib/coachPanel';
 import { CoachOrb } from './CoachOrb';
 import { Button } from './ui';
 import { useAboveTabBar } from './ui/useAboveTabBar';
@@ -130,7 +130,19 @@ function TheButton({ hidden, named, news, label, onOpen }: { hidden: boolean; na
  * of the way of what they tap. Nothing at all while the coach is off, full, unread or broken.
  */
 export function CoachDock() {
-  const coach = useCoachOffered(useAuth().user?.id ?? null);
+  const userId = useAuth().user?.id;
+  // Each person has their own, from the start: another account on this screen finds nothing of the last one's.
+  return userId ? <Dock key={userId} userId={userId} /> : null;
+}
+
+function Dock({ userId }: { userId: string }) {
+  // Gone with them when they sign out. (A moment later: React runs an effect twice while developing, and that's no sign-out.)
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; const putAway = putAwayCoach(); window.setTimeout(() => { if (!here.current) putAway(); }); };
+  }, []);
+  const coach = useCoachOffered(userId);
   // With no connection the offline bar has that place, and the coach couldn't answer.
   const offline = useOffline();
   const { ask, open, close } = useCoachPanel();

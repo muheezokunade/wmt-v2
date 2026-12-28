@@ -55,7 +55,8 @@ export function CoachPanel({ ask, onClose, onAnswer }: { ask: CoachAsk | null; o
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
     if (e.key !== 'Tab' || room) return;
-    const items = [...(box.current?.querySelectorAll<HTMLElement>(':is(button, input, select, textarea):not(:disabled), a[href]') ?? [])];
+    const items = [...(box.current?.querySelectorAll<HTMLElement>(':is(button, input, select, textarea):not(:disabled), a[href]') ?? [])]
+      .filter((el) => !el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));   // one that can't be seen is no stop
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.shiftKey ? i > 0 : i > -1 && i < items.length - 1) return;
     e.preventDefault();

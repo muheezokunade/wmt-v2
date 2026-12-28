@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { safeWhileAway } from '../app/appUpdate';
 import { SpaceContext } from '../app/space';
@@ -33,6 +34,10 @@ afterEach(async () => {
   cleanup(); vi.unstubAllGlobals();
 });
 
+/** Another account on the same screen, or nobody. */
+let signIn: (who: typeof USER | null) => void = () => undefined;
+const NEXT = { id: 'u2', email: 'next@example.test' };
+
 /** `heard`: the app already has the coach's state, as after Goals. */
 function show(state: CoachState | Error, at = '/today', heard = true) {
   if (state instanceof Error) api.state.mockRejectedValue(state); else api.state.mockResolvedValue(state);
@@ -44,10 +49,15 @@ function show(state: CoachState | Error, at = '/today', heard = true) {
     element: <><main id="main"><Link to="/grow">Grow</Link><Outlet /></main><CoachDock /></>,
     children: [{ path: '/writing', element: <label>Their page<input /></label> }, { path: '/goals/coach', element: <OldAddress /> }, { path: '/goals', element: <CoachOffer /> }, { path: '*', element: <p>a page</p> }],
   }], { initialEntries: [at] });
-  render(
-    <QueryClientProvider client={client}><AuthContext.Provider value={{ status: 'signed-in', user: USER }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
+  const App = () => {
+    const [who, setWho] = useState<typeof USER | null>(USER);
+    signIn = setWho;
+    return (
+    <QueryClientProvider client={client}><AuthContext.Provider value={who ? { status: 'signed-in', user: who } : { status: 'signed-out', user: null }}><SpaceContext.Provider value={SPACE}><CoachApiContext.Provider value={api}>
       <RouterProvider router={router} />
     </CoachApiContext.Provider></SpaceContext.Provider></AuthContext.Provider></QueryClientProvider>);
+  };
+  render(<App />);
   return router;
 }
 const button = () => document.querySelector<HTMLButtonElement>('[data-coach-button]');
@@ -223,4 +233,44 @@ it('nothing about the page underneath is sent, and nothing more than before', as
     expect(ask.mock.calls[0], page).toEqual([{ spaceId: 's1', sessionId: null, turnId: expect.stringMatching(/^[0-9a-f-]{36}$/), month: expect.stringMatching(/^\d{4}-\d\d-01$/), areas: [], goalIds: [], text: 'I want to read' }]);
     cleanup();
   }
+});
+
+it('a shared computer: open in its window, they sign out, someone else signs in: no coach', async () => {
+  screenWith(true);
+  show(open);
+  await tap();
+  await act(async () => { signIn(null); });
+  expect(panel()).toBeNull();
+  await act(async () => { signIn(NEXT); });
+  expect(panel()).toBeNull();
+  // Nor for the first when they're back: they left it.
+  await act(async () => { signIn(USER); });
+  expect(panel()).toBeNull();
+});
+
+it.each([['in the window', true], ['on a phone', false]])('another account takes over %s: nothing of the first one’s is on the screen, and it’s still theirs', async (_where, room) => {
+  screenWith(room);
+  show(open);
+  await tap();
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'I want to read more' } });
+  await act(async () => { signIn(NEXT); });
+  expect(panel()).toBeNull();
+  expect(document.body.innerHTML).not.toContain('I want to read more');
+  expect(screen.queryByDisplayValue('I want to read more')).toBeNull();
+  await act(async () => { signIn(USER); });
+  if (!panel()) await tap();
+  expect(((await screen.findByRole('textbox')) as HTMLTextAreaElement).value).toBe('I want to read more');
+});
+
+it('a phone: Tab goes round what can be seen, and never out of the sheet', async () => {
+  show(open);
+  const sheet = await tap();
+  const all = [...sheet.querySelectorAll<HTMLElement>(':is(button, input, select, textarea):not(:disabled), a[href]')];
+  const last = all[all.length - 1]!;
+  const before = all[all.length - 2]!;
+  // The last one is folded away.
+  for (const el of all) el.checkVisibility = () => el !== last;
+  before.focus();
+  fireEvent.keyDown(before, { key: 'Tab' });
+  expect(document.activeElement).toBe(all[0]);
 });
