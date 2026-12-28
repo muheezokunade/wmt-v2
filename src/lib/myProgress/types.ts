@@ -54,6 +54,9 @@ export type MyProgressRows = {
   /** Each month since the first, before this one: [first of the month, % of days that counted]. */
   months: Array<[string, number]>;
   prev_counted: number | null;
+  /** PRAYERS-APART (#977, Claude 4): the group's start date, when set. From it a day's % is the member's own actions and the
+   *  five prayers stand on their own, so no month before it is compared with one after it (prev_counted is then null). */
+  apart_from?: string | null;
   since: { counted: number; best: number; pages: number };
   /** [belt, first of the month it was earned]. */
   belts: Array<[string, string]>;

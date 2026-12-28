@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, findings, monthWords } from './findings';
+import { apartDayIn, clock, findings, monthWords, spansApart } from './findings';
 import { sampleProgress } from './sample';
 
 describe('MY-PROGRESS findings, on the made-up month the approved drawing used', () => {
@@ -51,5 +51,27 @@ describe('MY-PROGRESS: too little behind a line leaves it out', () => {
   it('a hard month is flagged so page 1 leads with the days that counted', () => {
     expect(findings(sampleProgress('hard')).heavy).toBe(true);
     expect(findings(sampleProgress()).heavy).toBe(false);
+  });
+});
+
+describe('PRAYERS-APART: averages of a day’s % from the start date on (Reviewer, #830 28 Dec 00:59)', () => {
+  it('a month the date falls inside: the weekday average and the mean take only days from it', () => {
+    const r = { ...sampleProgress(), apart_from: '2027-01-15', prev_counted: null };
+    const f = findings(r), all = findings(sampleProgress());
+    const from = r.days.filter((d) => d.d >= 15 && d.pct != null);
+    expect(f.mean).toBe(Math.round(from.reduce((s, d) => s + d.pct!, 0) / from.length));
+    expect(f.week.reduce((s, w) => s + w.days, 0)).toBe(from.length);
+    expect(all.week.reduce((s, w) => s + w.days, 0)).toBeGreaterThan(from.length);
+    expect(apartDayIn(r)).toBe(15);
+  });
+  it('January starting on the date, or no date: every day, as before', () => {
+    expect(apartDayIn({ ...sampleProgress(), apart_from: '2027-01-01' })).toBeNull();
+    expect(findings({ ...sampleProgress(), apart_from: '2027-01-01' }).mean).toBe(findings(sampleProgress()).mean);
+    expect(apartDayIn(sampleProgress())).toBeNull();
+  });
+  it('the history spans the date only with a month before it and one from it', () => {
+    expect(spansApart(sampleProgress('month', true))).toBe(true);
+    expect(spansApart({ ...sampleProgress('first', true) })).toBe(false);
+    expect(spansApart(sampleProgress())).toBe(false);
   });
 });

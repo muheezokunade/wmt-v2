@@ -5,7 +5,9 @@ import type { MyProgressRows, ProgressAct, ProgressDay, ProgressGoal } from './t
 
 export type SampleKind = 'month' | 'first' | 'hard' | 'part' | 'three' | 'long';
 
-export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
+/** `apart`: the group's start date is 1 January 2027, as #977 sends it: a day's % is her own actions and last month isn't
+ *  compared (prev_counted empty). */
+export function sampleProgress(kind: SampleKind = 'month', apart = false): MyProgressRows {
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const Y = 2027, M = 1, N = kind === 'part' ? 12 : 31;
@@ -40,7 +42,8 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
       if (!a.done && a.k !== 's') a.done = true;
     }
     for (const a of acts) if (!a.done) a.at = null;
-    const n = acts.filter((a) => a.done).length, pct = Math.round(n / acts.length * 100);
+    const own = apart ? acts.filter((a) => !a.prayer) : acts;
+    const n = own.filter((a) => a.done).length, pct = Math.round(n / (own.length || 1) * 100);
     days.push({ d, wd: wd(d), pct, status: bad ? 'missed' : pct === 100 ? 'perfect' : 'met', acts });
   }
   const first = kind === 'first' || kind === 'three';
@@ -49,7 +52,8 @@ export function sampleProgress(kind: SampleKind = 'month'): MyProgressRows {
     goals: goals.map((g): ProgressGoal => ({ id: g.id, title: g.title, area: g.area, on: g.on, per: g.per, unit: g.unit, before: first ? [null, null] : g.before })),
     prayers: prayers.map((p) => p[0]),
     months: first ? [] : [['2026-08-01', 58], ['2026-09-01', 63], ['2026-10-01', 71], ['2026-11-01', 70], ['2026-12-01', 78]],
-    prev_counted: first ? null : 21,
+    prev_counted: first || apart ? null : 21,
+    apart_from: apart ? '2027-01-01' : null,
     since: first ? { counted: 24, best: 7, pages: 54 } : { counted: 113, best: 14, pages: 291 },
     belts: first ? [['White', '2027-01-01']] : [['White', '2026-08-01'], ['Yellow', '2026-10-01'], ['Green', '2027-01-01']],
     review: { worked: 'Reading straight after Fajr, before I touch my phone.', change: 'Pack my gym bag on Thursday night.' },

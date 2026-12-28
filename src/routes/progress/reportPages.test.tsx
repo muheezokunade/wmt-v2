@@ -54,3 +54,26 @@ it('MY-PROGRESS: the two streak labels (Reviewer, #830 13:29)', () => {
   expect(screen.getByText('Longest run in January')).toBeTruthy();
   expect(screen.getByText('Your longest streak')).toBeTruthy();
 });
+
+// PRAYERS-APART (Reviewer, #830 28 Dec 00:59): January's report for someone here since before the start date.
+it('MY-PROGRESS: across the start date, one line under the history and nothing set against an earlier month', () => {
+  render(<ReportPages rows={sampleProgress('month', true)} />);
+  expect(pages()).toHaveLength(6);
+  expect(screen.getByText('Since January, your % is your own actions. Your five prayers stand on their own.')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/more than December|compared with|Up from|Down from|A long way|In your first month|held or grew|gone down two months/);
+  expect(screen.getByText(/^This month, \d+% of your days counted\.$/)).toBeTruthy();
+  expect(screen.getByText('Your goals')).toBeTruthy();
+  for (const p of document.querySelectorAll('p')) expect(p.textContent!.trim()).not.toBe('');
+});
+
+it('MY-PROGRESS: someone new on 1 January sees the same report as any first month, with no line about the change', () => {
+  render(<ReportPages rows={{ ...sampleProgress('first', true) }} />);
+  expect(pages()).toHaveLength(5);
+  expect(screen.queryByText(/your % is your own actions/)).toBeNull();
+});
+
+it('MY-PROGRESS: without a start date, the history page is as before', () => {
+  render(<ReportPages rows={sampleProgress()} />);
+  expect(screen.queryByText(/your % is your own actions/)).toBeNull();
+  expect(screen.getByText(/^In your first month, \d+% of your days counted\. This month it was \d+%\.$/)).toBeTruthy();
+});

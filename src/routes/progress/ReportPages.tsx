@@ -2,7 +2,7 @@
 // member's own rows; a line with too little behind it is left out (rule 3), page 5 waits for a second month (rule 10), a hard
 // month leads with the days that counted (rule 4), and nothing anywhere says anything about excused days (rule 2).
 import logo from '../../assets/brand/wmt-mark-coloured.svg';
-import { cap, clock, findings, monthWords, plural, words, type Findings, type GoalFinding } from '../../lib/myProgress/findings';
+import { cap, clock, findings, monthWords, plural, spansApart, words, type Findings, type GoalFinding } from '../../lib/myProgress/findings';
 import type { MyProgressRows } from '../../lib/myProgress/types';
 import s from './MyProgress.module.css';
 
@@ -130,11 +130,14 @@ function GoalRow({ g, slip, compare }: { g: GoalFinding; slip: boolean; compare:
 }
 
 function Goals({ r, f, m, total }: Ctx) {
-  const best = f.goals[0], slip = f.slip, compare = !r.first_month;
-  const twoDown = slip && slip.before[0] != null && slip.before[1] != null && slip.v < slip.before[1] && slip.before[1] < slip.before[0];
+  // PRAYERS-APART (Reviewer, #830 28 Dec 00:59): when last month isn't comparable with this one (prev_counted empty across the
+  // start date), nothing says up, down, held or grew; those sentences are left out, never left empty.
+  const across = !r.first_month && r.prev_counted == null && Boolean(r.apart_from);
+  const best = f.goals[0], slip = f.slip, compare = !r.first_month && !across;
+  const twoDown = !across && slip && slip.before[0] != null && slip.before[1] != null && slip.v < slip.before[1] && slip.before[1] < slip.before[0];
   return <section className={s.page} aria-labelledby="mp-4">
     <h2 id="mp-4" className={s.heading}>{best ? `Your strongest goal: ${best.title.charAt(0).toLowerCase() + best.title.slice(1)}` : 'Your actions this month'}</h2>
-    {best && <p className={s.lead}>{slip ? (twoDown ? `${slip.title} has gone down two months in a row, so it needs a smaller step or a better day.`
+    {best && (slip || !across) && <p className={s.lead}>{slip ? (twoDown ? `${slip.title} has gone down two months in a row, so it needs a smaller step or a better day.`
       : `${slip.title} was done ${slip.n} of ${slip.of} times, so it needs a smaller step or a better day.`) : 'Every goal held or grew this month.'}</p>}
     {f.sal.length > 0 && <div className={`${s.card} ${s.sal}`}>
       <h3 className={s.cardTitle}>Salah</h3>
@@ -155,10 +158,14 @@ function Since({ r, f, m, total }: Ctx) {
   const months: Array<[string, number]> = [...r.months.map(([iso, v]): [string, number] => [m.short(iso), v]), [m.short(r.month), f.share]];
   const n = months.length, lx = (i: number) => 26 + i * (310 / Math.max(1, n - 1)), ly = (v: number) => 150 - (Math.max(40, v) - 40) / 60 * 130;
   const path = months.map(([, v], i) => `${lx(i)} ${ly(v)}`).join('L');
-  const first = months[0]![1], grew = f.share > first;
+  const first = months[0]![1];
+  // PRAYERS-APART (Reviewer, #830 28 Dec 00:59): with months from both sides of the start date, no month is set against
+  // another (no "a long way", no first-against-now), and one line under the chart says what changed.
+  const spans = spansApart(r), grew = !spans && f.share > first;
+  const since = r.apart_from ? new Date(r.apart_from + 'T00:00:00Z').toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }) : '';
   return <section className={s.page} aria-labelledby="mp-5">
     <h2 id="mp-5" className={s.heading}>{grew ? `A long way since ${m.joined}` : `Every month since ${m.joined}`}</h2>
-    <p className={s.lead}>In your first month, {first}% of your days counted. This month it was {f.share}%.</p>
+    <p className={s.lead}>{spans ? `This month, ${f.share}% of your days counted.` : `In your first month, ${first}% of your days counted. This month it was ${f.share}%.`}</p>
     <div className={s.card}>
       <h3 className={s.cardTitle}>Days that counted, month by month</h3>
       <svg viewBox="0 0 400 186" className={s.chart} role="img" aria-label={months.map(([l, v]) => `${l} ${v}%`).join(', ')}>
@@ -172,6 +179,7 @@ function Since({ r, f, m, total }: Ctx) {
         <text x={lx(0)} y={ly(first) - 12} className={s.value}>{first}%</text>
         <text x={lx(n - 1)} y={ly(f.share) - 13} className={s.value}>{f.share}%</text>
       </svg>
+      {spans && <p className={s.note}>Since {since}, your % is your own actions. Your five prayers stand on their own.</p>}
     </div>
     <div className={`${s.tiles} ${r.since.pages ? s.three : ''}`}>
       <div><strong>{r.since.counted}</strong><span>{r.since.counted === 1 ? 'day' : 'days'} counted since {m.joined}</span></div>

@@ -22,14 +22,32 @@ const timed = (a: ProgressAct): a is ProgressAct & { at: number } => a.at != nul
 export type Rate = { n: number; of: number; v: number };
 export type GoalFinding = ProgressGoal & Rate;
 
+/** PRAYERS-APART (Reviewer, #830 28 Dec 00:59): the first day of this month under the new rule, when the start date falls
+ *  inside it (not on the 1st); averages of a day's % take only days from it. Null when the month is wholly on one side. */
+export function apartDayIn(r: MyProgressRows): number | null {
+  if (!r.apart_from || r.apart_from <= r.month || r.apart_from.slice(0, 7) !== r.month.slice(0, 7)) return null;
+  return Number(r.apart_from.slice(8, 10));
+}
+
+/** PRAYERS-APART: the history shows a month before the start date and one with days from it on. */
+export function spansApart(r: MyProgressRows): boolean {
+  const from = r.apart_from;
+  if (!from) return false;
+  const lastDay = (iso: string) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
+  const all = [...r.months.map(([iso]) => iso), r.month];
+  return all.some((m) => lastDay(m) < from) && all.some((m) => lastDay(m) >= from);
+}
+
 export function findings(r: MyProgressRows) {
   const c = r.days.filter(counts), on = c.filter((d) => d.status !== 'missed'), miss = c.filter((d) => d.status === 'missed');
+  // The weekday average and the mean of a day's %: from the start date on, when it falls inside this month.
+  const from = apartDayIn(r), cPct = from == null ? c : c.filter((d) => d.d >= from), missPct = cPct.filter((d) => d.status === 'missed');
   const perfect = c.filter((d) => d.status === 'perfect');
   let run = 0, best = 0;
   for (const d of r.days) { if (d.status === 'missed') run = 0; else if (counts(d)) best = Math.max(best, ++run); }
   const week = WD.map((n, i) => {
-    const x = c.filter((d) => d.wd === i);
-    return { n, i, days: x.length, v: Math.round(avg(x.map((d) => d.pct ?? 0))), miss: miss.filter((d) => d.wd === i).length };
+    const x = cPct.filter((d) => d.wd === i);
+    return { n, i, days: x.length, v: Math.round(avg(x.map((d) => d.pct ?? 0))), miss: missPct.filter((d) => d.wd === i).length };
   });
   const rated = week.filter((x) => x.days >= 3);
   const top = [...rated].sort((a, b) => b.v - a.v)[0] ?? null, lowest = [...rated].sort((a, b) => a.v - b.v)[0] ?? null;
@@ -61,7 +79,7 @@ export function findings(r: MyProgressRows) {
     return { a, v: of ? Math.round(n / of * 100) : null, n, of };
   }).filter((x) => x.v !== null).sort((a, b) => b.v! - a.v!);
   const pages = r.quran.reduce((a, b) => a + b, 0);
-  const lowGood = lowest && top && lowest.v < top.v - 5 && lowest.miss >= 2 && lowest.miss >= miss.length / 3 ? lowest : null;
+  const lowGood = lowest && top && lowest.v < top.v - 5 && lowest.miss >= 2 && lowest.miss >= missPct.length / 3 ? lowest : null;
   return {
     c, on, miss, perfect, best, week, rated, top, low: lowGood,
     good: half(on), hard: half(miss), goals, slip,
@@ -71,7 +89,7 @@ export function findings(r: MyProgressRows) {
     areas, pages, qdays: r.quran.filter(Boolean).length,
     sal: r.prayers.map((k) => ({ k, ...rate(k) })),
     share: Math.round(on.length / (c.length || 1) * 100),
-    mean: Math.round(avg(c.map((d) => d.pct ?? 0))),
+    mean: Math.round(avg(cPct.map((d) => d.pct ?? 0))),
     heavy: on.length < c.length / 2,
   };
 }
