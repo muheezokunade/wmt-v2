@@ -16,3 +16,22 @@
 /* N-32: not on excused days: the question and its button on one line. */
 .row > span.text { font-size: var(--fs-small); }
 .row > span.text + button { min-width: 0; max-width: 100%; }
+/* LONGER-EXCUSED: Extend beside End now; the longer choice as two soft options (shades, not outlines). */
+.actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.strip .actions button { border-color: var(--ink); }
+.choice { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+.legend { margin-bottom: 6px; padding: 0; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.option { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 10px 14px; border-radius: 18px;
+  background: var(--look-post, var(--surface-muted, var(--surface))); font-size: var(--fs-body); color: var(--ink); cursor: pointer; }
+.option:has(input:checked) { background: linear-gradient(var(--tint-quran), var(--tint-quran)), var(--look-post, var(--surface)); }
+.option input { inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--accent); }
+/* Two buttons: they go under the words, so the words keep the strip's width. */
+.strip:has(.actions > :nth-child(2)) { flex-wrap: wrap; }
+.strip:has(.actions > :nth-child(2)) .text { flex-basis: 100%; }
+.strip:has(.actions > :nth-child(2)) .actions { flex: 1 1 100%; justify-content: flex-start; }
+/* Reviewer 18:51: "put back" is one box with one button, in place of the start row; "They've finished" is the quiet
+   second choice beside it. */
+.putBack { flex-wrap: wrap; gap: 8px 16px; }
+.putBack .text { flex-basis: 100%; }
+/* A real button: 44 px high, with room around it, apart from Put them back (Reviewer 19:36). */
+.putBack .quiet { display: inline-flex; align-items: center; margin-left: auto; min-height: var(--tap); padding: 0 12px; color: var(--ink-soft, var(--ink)); }

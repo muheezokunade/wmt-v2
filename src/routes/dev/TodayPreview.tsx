@@ -22,7 +22,7 @@ import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
-import { addDays } from '../../lib/excused';
+import { addDays, excusedOptionsKey } from '../../lib/excused';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -37,6 +37,7 @@ import { addDays } from '../../lib/excused';
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
+ * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
  * GOAL-REF: with ?moved, three of them show a daily target.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
@@ -105,12 +106,17 @@ function sample(): MyDay {
     yesterday: { status: 'met', pct: 88 },
     stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
     week: { on_track: 4, closed: 4 },
-    family: {
+    // SOLO: ?solo, a solo member (no family) with a buddy (&nobuddy: none yet); ?buddyout, a member of Ihsan whose buddy is solo.
+    ...(params.has('solo') || params.has('buddyout') ? {
+      solo: params.has('solo'),
+      buddy: params.has('nobuddy') ? null : { user_id: 's1', first_name: 'Sulaiman', family_name: null, same_family: false, pct: 80, must_left: null },
+    } : {}),
+    family: params.has('solo') ? null : {
       id: 'f1',
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90,
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy') && !params.has('buddyout'), pct: 90,
           must_left: params.has('familymust') ? 1 : null }, // FAMILY-MUST: ?familymust
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
@@ -122,7 +128,8 @@ function sample(): MyDay {
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
     // EXCUSED-2: ?excused (with ?sister) is a sister on excused days: back in three days, two actions set aside.
-    excused: params.has('excused') ? { ends_on: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) } : null,
+    // LONGER-EXCUSED: ?excused=lastday ends tomorrow.
+    excused: params.has('excused') ? { ends_on: new Date(Date.now() + (params.get('excused') === 'lastday' ? 1 : 3) * 86_400_000).toISOString().slice(0, 10) } : null,
     set_aside: params.has('excused')
       ? [
           { id: 'x1', title: "Read 2 pages of Qur'an from the Mushaf", anchor: 'after_fajr', at_time: null, must: false, goal_id: 'g1', pillar: 'faith' },
@@ -205,6 +212,17 @@ export function TodayPreview() {
     qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
       new URLSearchParams(window.location.search).has('moved')
         ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
+    // LONGER-EXCUSED: ?longer sets the longer choice's most days (40, for pictures only); with ?excused she can extend to
+    // 15 days from three days ago; ?reopen, not excused, her days ran out two days ago and can be put back.
+    {
+      const p = new URLSearchParams(window.location.search);
+      const ends = day.excused?.ends_on ?? null;
+      qc.setQueryData(excusedOptionsKey(USER.id), {
+        longest: p.has('longer') ? 40 : null,
+        current: ends ? { starts_on: addDays(day.day, -3), ends_on: ends, long: false, latest: addDays(day.day, 12) } : null,
+        reopen: !ends && p.has('reopen') ? { ended_on: addDays(day.day, -2), latest: addDays(day.day, 10) } : null,
+      });
+    }
     // SALAH-LOC: the sample member has no saved location (no request is made for it).
     qc.setQueryData(prayerLocationKey(USER.id), null);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
@@ -213,7 +231,19 @@ export function TodayPreview() {
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
-    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), (new URLSearchParams(window.location.search).has('trialend') ? {
+      // FEE-WORDS: ?trialend is the last days of the 10; ?trialended is the 10 days over, unpaid.
+      subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: `${new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z`, current_period_end: null, next_charge_at: null },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('trialended') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: new Date(Date.now() - 86_400_000).toISOString(), current_period_end: null, next_charge_at: null,
+                      grace_ends_at: `${new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : new URLSearchParams(window.location.search).has('feedue') ? {
+      subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+                      next_charge_at: null, grace_ends_at: `${new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)}T22:00:00Z` },
+      plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] }
+      : { subscription: null, plan: null, card: null, payments: [] }) as Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);

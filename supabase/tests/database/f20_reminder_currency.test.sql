@@ -39,13 +39,13 @@ select set_config('wmt.test_now', '2027-03-10 12:00+00', true);
 select private.trial_payments();
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('a1') and dedupe_key like 'trial-pay:%' $$,
-  $$ values ('Your free trial ends Friday 12 March',
-             'Pay ₦5,000 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
+  $$ values ('Your 10 days end Friday 12 March',
+             'If WMT is working for you, stay with us: ₦5,000 a month keeps the platform and community running. Pay now, and your month starts when your 10 days end.') $$,
   'Lagos: the trial reminder reads as before, in naira');
 select results_eq(
   $$ select title, body from public.notifications where user_id = pg_temp.u('b1') and dedupe_key like 'trial-pay:%' $$,
-  $$ values ('Your free trial ends Thursday 11 March',
-             'Pay $10.50 from Membership to keep going. You keep your free days: your paid month starts when they end.') $$,
+  $$ values ('Your 7 days end Thursday 11 March',
+             'If WMT is working for you, stay with us: $10.50 a month keeps the platform and community running. Pay now, and your month starts when your 7 days end.') $$,
   'Los Angeles: the trial reminder names dollars and cents, and the local end date');
 
 -- 2. Renewal reminders: the plan's currency, the member's local date in the dedupe key ------------
@@ -58,7 +58,7 @@ select set_config('wmt.test_now', '2027-03-11 08:00+00', true);
 select private.renewal_reminders();
 select results_eq(
   $$ select body from public.notifications where user_id = pg_temp.u('a2') and dedupe_key like 'renewal-reminder:%' $$,
-  $$ values ('Pay ₦5,000 from Membership to keep ticking.') $$,
+  $$ values ('Pay ₦5,000 from Membership by 11pm on Wednesday 17 March to keep ticking.') $$,
   'Lagos: the renewal reminder reads as before, in naira');
 select is(
   (select dedupe_key from public.notifications where user_id = pg_temp.u('a2') and dedupe_key like 'renewal-reminder:%'),
@@ -66,7 +66,7 @@ select is(
   'Lagos: the renewal reminder''s dedupe key is unchanged (12 March in Lagos)');
 select results_eq(
   $$ select body from public.notifications where user_id = pg_temp.u('b2') and dedupe_key like 'renewal-reminder:%' $$,
-  $$ values ('Pay $10.50 from Membership to keep ticking.') $$,
+  $$ values ('Pay $10.50 from Membership by 11pm on Tuesday 16 March to keep ticking.') $$,
   'Los Angeles: the renewal reminder names dollars and cents');
 select is(
   (select dedupe_key from public.notifications where user_id = pg_temp.u('b2') and dedupe_key like 'renewal-reminder:%'),

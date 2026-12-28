@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 
 /**
@@ -37,15 +38,65 @@ const MESSAGES: Record<string, string> = {
   sisters_only: 'Excused days are for sisters.',
   bad_back_date: `Choose a day from tomorrow to ${EXCUSED_MAX_DAYS} days ahead.`,
   already_excused: 'Your excused days are already on.',
+  not_excused: 'Your excused days have already ended.',
+  not_reopenable: 'These days can no longer be put back.',
+  no_longer_choice: 'The longer choice isn’t available now.',
 };
-export function excusedMessage(error: unknown): string {
+/** `lastDay`: the latest day the calendar offered, for "Choose a day up to …" (LONGER-EXCUSED). */
+export function excusedMessage(error: unknown, lastDay?: string): string {
   const text = error instanceof Error ? error.message : String(error ?? '');
   const key = Object.keys(MESSAGES).find((k) => text.includes(k));
+  if (key === 'bad_back_date' && lastDay) return `Choose a day up to ${shortDay(lastDay)}.`;
   return key ? MESSAGES[key]! : "That didn't save. Please try again.";
 }
 
-export async function startExcused(backOn: string): Promise<void> {
-  const { error } = await supabase().rpc('start_excused', { p_back_on: backOn });
+/**
+ * LONGER-EXCUSED (Reviewer, #830 27 Dec c665): what her own excused-days row needs. `longest` is the longer choice's most
+ * days, or null when Muheez hasn't set one (then there's no longer choice and no number anywhere). `current` is a period
+ * running today, with the latest day it can be extended to; `reopen`, a period that ran out in the last 7 days and can be
+ * put back once. Only she gets any of it.
+ */
+export type ExcusedOptions = {
+  longest: number | null;
+  current: { starts_on: string; ends_on: string; long: boolean; latest: string } | null;
+  /** latest can be today or earlier: then only the longer choice (from starts_on) can still put them back. */
+  reopen: { ended_on: string; latest: string; starts_on?: string; long?: boolean } | null;
+} | null;
+export const excusedOptionsKey = (userId: string | null) => ['excused-options', userId ?? 'none'] as const;
+/** Null on a database without it (before 20270222998900): the row is then exactly as before. */
+export function useExcusedOptions(userId: string | null, on = true) {
+  return useQuery({
+    queryKey: excusedOptionsKey(userId),
+    enabled: Boolean(userId) && on,
+    queryFn: async (): Promise<ExcusedOptions> => {
+      const { data, error } = await supabase().rpc('my_excused_options');
+      if (error) return null;
+      return (data as ExcusedOptions) ?? null;
+    },
+  });
+}
+
+/** `long`: the longer choice (only when `longest` is set). */
+export async function startExcused(backOn: string, long = false): Promise<void> {
+  const { error } = await supabase().rpc('start_excused', long ? { p_back_on: backOn, p_long: true } : { p_back_on: backOn });
+  if (error) throw new Error(error.message);
+}
+
+/** LONGER-EXCUSED: a later day she expects to be back, while they run; from the short choice, the longer one too. */
+export async function extendExcused(backOn: string, long = false): Promise<void> {
+  const { error } = await supabase().rpc('extend_excused', long ? { p_back_on: backOn, p_long: true } : { p_back_on: backOn });
+  if (error) throw new Error(error.message);
+}
+
+/** LONGER-EXCUSED: they ran out and she hadn't finished: once, the end put back over the days since. */
+export async function reopenExcused(backOn: string, long = false): Promise<void> {
+  const { error } = await supabase().rpc('reopen_excused', long ? { p_back_on: backOn, p_long: true } : { p_back_on: backOn });
+  if (error) throw new Error(error.message);
+}
+
+/** LONGER-EXCUSED: "They've finished": the put-back box closes for good. */
+export async function declineReopenExcused(): Promise<void> {
+  const { error } = await supabase().rpc('decline_reopen_excused');
   if (error) throw new Error(error.message);
 }
 
