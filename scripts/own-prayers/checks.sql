@@ -69,11 +69,40 @@ language sql stable as $f$
     from running r
    order by r.space_id, r.owner_id, r.series_id, r.effective_from desc $f$;
 
--- What the public file prints: three counts, and nothing else.
-create or replace function pg_temp.own_prayers_counts(p_from date) returns setof text language sql stable as $f$
-  with f as (select * from pg_temp.own_prayers(p_from))
-  select x from (
-    select 1 as n, 'members: ' || count(distinct (f.space_id, f.user_id)) as x from f
-    union all select 2, 'actions: ' || count(*) from f
-    union all select 3, 'of them a MUST: ' || count(*) filter (where f.must) from f) c
-   order by n $f$;
+-- The second part (Reviewer, 16:12): most members set January's goals on Wednesday night, and many carry December's over.
+-- One row per action of their own that is only a prayer, in force on p_today under a goal for the month before p_from
+-- (December), and whose series isn't in p_from's month yet: when the month is copied it may come with it. An action already
+-- carried over is in the first part only, never in both. One that has ended, or whose goal was dropped, is in neither.
+-- "In force" means its dates and goal, not today's weekday: a Fridays-only action counts on a Tuesday too.
+create or replace function pg_temp.own_prayers_carry(p_from date, p_today date)
+returns table (space_id uuid, user_id uuid, series_id uuid, title text, must boolean)
+language sql stable as $f$
+  select distinct on (t.space_id, t.owner_id, t.series_id) t.space_id, t.owner_id, t.series_id, t.title, t.must
+    from public.tasks t
+    join public.goals g on g.id = t.goal_id and g.space_id = t.space_id
+    join public.memberships m on m.space_id = t.space_id and m.user_id = t.owner_id and m.status = 'active'
+    join public.spaces s on s.id = t.space_id and s.status = 'active'
+   where t.builtin is null and not t.one_off
+     and g.month = (date_trunc('month', p_from) - interval '1 month')::date
+     and (g.dropped_from is null or p_today < g.dropped_from)
+     and p_today >= t.effective_from and (t.effective_to is null or p_today <= t.effective_to)
+     and pg_temp.only_a_prayer(t.title)
+     and not exists (select 1 from public.tasks n join public.goals ng on ng.id = n.goal_id
+                      where n.series_id = t.series_id and n.owner_id = t.owner_id and n.space_id = t.space_id
+                        and ng.month >= date_trunc('month', p_from)::date)
+   order by t.space_id, t.owner_id, t.series_id, t.effective_from desc $f$;
+
+-- The counts for each part: a heading, then members, actions, and how many are a MUST. The public file prints these lines
+-- and nothing else; the private file puts the names under each heading.
+create or replace function pg_temp.own_prayers_count_rows(p_from date, p_today date)
+returns table (part int, n int, line text) language sql stable as $f$
+  with a as (select 1 as part, f.* from pg_temp.own_prayers(p_from) f
+             union all select 2, c.* from pg_temp.own_prayers_carry(p_from, p_today) c),
+       parts as (select * from (values (1), (2)) p (part))
+  select p.part, 0, case p.part when 1 then to_char(p_from, 'FMMonth') || ', already set'
+                                else to_char(p_from - 1, 'FMMonth') || ', may be carried over' end from parts p
+  union all select p.part, 1, '  members: ' || count(distinct a.space_id::text || a.user_id::text) from parts p left join a on a.part = p.part group by p.part
+  union all select p.part, 2, '  actions: ' || count(a.part) from parts p left join a on a.part = p.part group by p.part
+  union all select p.part, 3, '  of them a MUST: ' || count(*) filter (where a.must) from parts p left join a on a.part = p.part group by p.part $f$;
+create or replace function pg_temp.own_prayers_counts(p_from date, p_today date) returns setof text language sql stable as $f$
+  select line from pg_temp.own_prayers_count_rows(p_from, p_today) order by part, n $f$;

@@ -2,9 +2,11 @@
 -- psql -X -v ON_ERROR_STOP=1 -f scripts/own-prayers/own-prayers.test.sql (a throwaway local database with every migration).
 -- 1. The rule, both ways, on the coach test's own names (workers/coach/src/check.test.ts on #1014, d39c57f7): every name the
 --    coach leaves out is only a prayer here, and every name it keeps is not. Copied as they are, curly quotes included.
--- 2. Which actions are found: only one of their own, in a month from January, running on a day from the 1st, for an active
+-- 2. Which actions are found in January: only one of their own, in a month from January, running on a day from the 1st, for an active
 --    member of an active Space, one row per action however often it was edited.
--- 3. Nothing it returns changes when the member is on excused days.
+-- 3. The second part (Reviewer, 16:12): December's actions that may yet be carried over. One already carried over is in
+--    January only, never in both. One that ended, or whose goal was dropped, is in neither.
+-- 4. Nothing it returns changes when the member is on excused days.
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \pset tuples_only on
@@ -13,7 +15,7 @@
 begin;
 create function pg_temp.ok(p_n int, p_ok boolean, p_what text) returns text language sql as $$
   select case when coalesce(p_ok, false) then 'ok ' else 'not ok ' end || p_n || ' - ' || p_what $$;
-select '1..12';
+select '1..15';
 
 -- 1. The names ----------------------------------------------------------------------------------------------------------
 create temp table coach_out (name text);   -- 'left out, and the rest of the plan stands' and 'the names people here use'
@@ -81,6 +83,19 @@ values
   (pg_temp.u('dc'), pg_temp.u('a2'), pg_temp.u('09'), pg_temp.u('b9'), pg_temp.u('eb'), 'Pray Fajr', false, '2027-01-01', null, 'daily', null, 1, false),
   -- 06: starts later in January: found.
   (pg_temp.u('dd'), pg_temp.u('a1'), pg_temp.u('06'), pg_temp.u('b6'), pg_temp.u('ec'), 'Say my prayers', false, '2027-01-20', null, 'daily', null, 1, false);
+-- December, on 29 December. 01's "Pray Fajr" is already carried into January (same series): January only. 03's "Pray Isha"
+-- (above) isn't in January yet: December. 04's "Pray Maghrib" was carried and renamed to more than the prayer: neither.
+-- 05's December goal was dropped from the 20th, 06's December action ended on the 27th: neither.
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit, dropped_from)
+select pg_temp.u('9' || right(x, 1)), pg_temp.u('a1'), pg_temp.u(x), '2026-12-01', 'faith', 'Pray better', 1, 'month', case x when '05' then '2026-12-20'::date end
+  from unnest(array['01','04','05','06']) x;
+insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, must, effective_from, effective_to, schedule, days, amount)
+values
+  (pg_temp.u('f1'), pg_temp.u('a1'), pg_temp.u('01'), pg_temp.u('91'), pg_temp.u('e1'), 'Pray Fajr', true, '2026-12-01', null, 'daily', null, 1),
+  (pg_temp.u('f2'), pg_temp.u('a1'), pg_temp.u('04'), pg_temp.u('94'), pg_temp.u('ef'), 'Pray Maghrib', false, '2026-12-01', null, 'daily', null, 1),
+  (pg_temp.u('f3'), pg_temp.u('a1'), pg_temp.u('04'), pg_temp.u('b4'), pg_temp.u('ef'), 'Pray Maghrib in the masjid', false, '2027-01-01', null, 'daily', null, 1),
+  (pg_temp.u('f4'), pg_temp.u('a1'), pg_temp.u('05'), pg_temp.u('95'), pg_temp.u('ed'), 'Pray Fajr', false, '2026-12-01', null, 'daily', null, 1),
+  (pg_temp.u('f5'), pg_temp.u('a1'), pg_temp.u('06'), pg_temp.u('96'), pg_temp.u('ee'), 'Pray Isha', false, '2026-12-01', '2026-12-27', 'daily', null, 1);
 -- 07: WMT's own prayers (builtin), not theirs: not found.
 insert into public.tasks (space_id, owner_id, title, builtin, effective_from, amount)
 values (pg_temp.u('a1'), pg_temp.u('07'), 'Fajr', 'fajr', '2027-01-01', 1);
@@ -97,19 +112,40 @@ select pg_temp.ok(6, not exists (select 1 from found where user_id = pg_temp.u('
 select pg_temp.ok(7, not exists (select 1 from found where user_id in (pg_temp.u('05'), pg_temp.u('07'), pg_temp.u('08'), pg_temp.u('09'))),
   'not found: a dropped goal, WMT''s own prayers, a member who left, a closed Space');
 select pg_temp.ok(8, not exists (select 1 from found where title = 'Pray Zuhr'), 'not found: an action whose only days never come');
-select pg_temp.ok(9, (select array_agg(c order by c) from pg_temp.own_prayers_counts('2027-01-01') c)
-                     = array['actions: 6', 'members: 5', 'of them a MUST: 2'],
-  'the public counts: members, actions, MUSTs, and nothing else');
+select pg_temp.ok(9, (select array_agg(c) from pg_temp.own_prayers_counts('2027-01-01', '2026-12-29') c)
+                     = array['January, already set', '  members: 5', '  actions: 6', '  of them a MUST: 2',
+                             'December, may be carried over', '  members: 1', '  actions: 1', '  of them a MUST: 1'],
+  'the public counts: members, actions, MUSTs for each part, and nothing else');
 select pg_temp.ok(10, not exists (select 1 from pg_temp.own_prayers('2027-02-01')), 'nothing from February: no February goals yet');
 
--- 3. Excused days change nothing it returns -----------------------------------------------------------------------------
-create temp table before as select * from pg_temp.own_prayers('2027-01-01');
-insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.u('02'), '2026-12-30', '2027-01-06');
-select pg_temp.ok(11, (select count(*) from (select * from before except select * from pg_temp.own_prayers('2027-01-01')
-                                            union all select * from pg_temp.own_prayers('2027-01-01') except select * from before) d) = 0,
-  'a member on excused days: the same rows, word for word');
-select pg_temp.ok(12, (select array_agg(attname::text order by attnum) from pg_attribute
+-- 3. December, may be carried over ---------------------------------------------------------------------------------------
+create temp table carry as select * from pg_temp.own_prayers_carry('2027-01-01', '2026-12-29');
+select pg_temp.ok(11, (select array_agg(title || case when must then ' (MUST)' else '' end) from carry) = array['Pray Isha (MUST)']
+                      and (select user_id from carry) = pg_temp.u('03'),
+  'December: only the action that is only a prayer, in force today, and not in January yet'
+  || ' (got: ' || coalesce((select string_agg(title, ', ' order by title) from carry), 'none') || ')');
+select pg_temp.ok(12, exists (select 1 from found where series_id = pg_temp.u('e1'))
+                      and not exists (select 1 from found f join carry c using (space_id, user_id, series_id)),
+  'already carried over: in January only, never in both');
+select pg_temp.ok(13, not exists (select 1 from carry where user_id in (pg_temp.u('04'), pg_temp.u('05'), pg_temp.u('06')))
+                      and not exists (select 1 from found where series_id in (pg_temp.u('ef'), pg_temp.u('ed'), pg_temp.u('ee'))),
+  'in neither: carried over and renamed to more than the prayer, a dropped December goal, an action that ended');
+
+-- 4. Excused days change nothing it returns -----------------------------------------------------------------------------
+create temp table before as select 1 as part, * from pg_temp.own_prayers('2027-01-01') union all select 2, * from pg_temp.own_prayers_carry('2027-01-01', '2026-12-29');
+create temp table before_counts as select * from pg_temp.own_prayers_counts('2027-01-01', '2026-12-29') c;
+insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.u('02'), '2026-12-27', '2027-01-06'), (pg_temp.u('03'), '2026-12-27', '2027-01-06');
+update public.profiles set gender = 'sister' where id = pg_temp.u('03');
+update public.tasks set excused = true where owner_id = pg_temp.u('03');
+create temp table after as select 1 as part, * from pg_temp.own_prayers('2027-01-01') union all select 2, * from pg_temp.own_prayers_carry('2027-01-01', '2026-12-29');
+select pg_temp.ok(14, (select count(*) from (select * from before except select * from after union all select * from after except select * from before) d) = 0
+                      and (select array_agg(c) from pg_temp.own_prayers_counts('2027-01-01', '2026-12-29') c) = (select array_agg(c) from before_counts),
+  'members on excused days, in both parts: the same rows and counts, word for word');
+select pg_temp.ok(15, (select array_agg(attname::text order by attnum) from pg_attribute
                         where attrelid = 'pg_temp.found'::regclass and attnum > 0 and not attisdropped)
+                      = array['space_id', 'user_id', 'series_id', 'title', 'must']
+                      and (select array_agg(attname::text order by attnum) from pg_attribute
+                            where attrelid = 'pg_temp.carry'::regclass and attnum > 0 and not attisdropped)
                       = array['space_id', 'user_id', 'series_id', 'title', 'must'],
-  'it returns the member, the action and MUST: no dates, no status, no ticks');
+  'both parts return the member, the action and MUST: no dates, no status, no ticks');
 rollback;
