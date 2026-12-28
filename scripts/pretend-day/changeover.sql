@@ -323,8 +323,14 @@ select pg_temp.closes('2027-01-02 04:05+00');                                   
 insert into seen select k, 'morning notice', (select count(*)::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'prayers-apart-day:2027-01-01')
                                              || ' at ' || coalesce((select at from morning m where m.k = kinds.k), '-')
   from kinds where k not in ('admin');
-insert into seen select k, 'morning plan', (select count(*)::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'morning:2027-01-01')
-  from kinds where k in ('lagos', 'london', 'toronto', 'auckland');
+-- Reviewer, c702: the start date's notice carries the plan, urgent, and "Your day is ready" isn't sent; on excused days both
+-- stay as before. A new member whose first day is the 1st gets only "start today", carrying the plan.
+insert into seen select k, 'morning plan',
+       case when exists (select 1 from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key in ('prayers-apart-day:2027-01-01', 'prayers-first:2027-01-01')
+                           and n.body like '%today. First up:%') then 'in the notice' else 'not in it' end
+       || coalesce(' (urgent ' || (select n.urgent::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'prayers-apart-day:2027-01-01') || ')', '')
+       || ' · Your day is ready: ' || (select count(*)::text from public.notifications n where n.user_id = pg_temp.who(k) and n.dedupe_key = 'morning:2027-01-01')
+  from kinds where k in ('lagos', 'london', 'toronto', 'auckland', 'excused', 'new');
 insert into seen select 'paused_on', 'evening notice', (select count(*)::text from public.notifications where user_id = pg_temp.who('paused_on') and dedupe_key = 'prayers-apart-eve:2026-12-31');
 select '# ' || member || ' · ' || what || ': ' || value from seen order by member, what;
 
@@ -369,9 +375,13 @@ insert into want values ('late_after', 'refused ticks 31st (the late one)', '-',
 insert into want select k, 'morning notice', '1 at ' || t, 'The morning of the start date, once, at their own morning'
   from (values ('lagos', '6am Lagos'), ('london', '6am London'), ('toronto', '6:30am Toronto'), ('auckland', '7:30am Auckland'), ('late', '6am Lagos'),
                ('late_after', '6am Lagos'), ('slept', '6am Lagos'), ('old_app', '6am Lagos'), ('excused', '6am Lagos'), ('blocked', '6am Lagos'),
-               ('returning', '6am Lagos'), ('new', '6am Lagos')) v (k, t);
-insert into want values ('paused_on', 'morning notice', '0 at -', 'Paused over the 1st: no notice.');
-insert into want select k, 'morning plan', '1', 'The ordinary morning plan still goes that morning.' from unnest(array['lagos', 'london', 'toronto', 'auckland']) k;
+               ('returning', '6am Lagos')) v (k, t);
+insert into want values ('paused_on', 'morning notice', '0 at -', 'Paused over the 1st: no notice.'),
+  ('new', 'morning notice', '0 at -', 'Her first day is the 1st: never "stand on their own", only "start today" (Reviewer, c702).');
+insert into want select k, 'morning plan', 'in the notice (urgent true) · Your day is ready: 0', 'The start date''s notice carries the plan, urgent; no "Your day is ready" (Reviewer, c702).'
+  from unnest(array['lagos', 'london', 'toronto', 'auckland']) k;
+insert into want values ('excused', 'morning plan', 'not in it (urgent false) · Your day is ready: 1', 'On excused days both stay as before, so the words give nothing away.'),
+  ('new', 'morning plan', 'in the notice · Your day is ready: 0', 'Her "start today" carries the plan; no "Your day is ready".');
 insert into want select 'paused_on', d, 'paused', 'Paused over both days' from unnest(array['31st Dec', '1st Jan']) d
  where false;   -- (the plan already has these two)
 update want set value = 'ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked,ticking_blocked',
