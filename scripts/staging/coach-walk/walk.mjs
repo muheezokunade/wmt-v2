@@ -228,6 +228,33 @@ async function walk(browser, who, width, member) {
       await page.getByText(TITLE).first().waitFor({ timeout: 20_000 });
       await picture('6-goal-in-its-month');
     });
+    await on('the round button off and on again: gone from the pages, and the chat stays', async () => {
+      const round = page.locator('[data-coach-button]');
+      const kept = () => ask(`select coach_button_hidden from public.profiles where id = '${member.id}'`);
+      const chats = count('coach_turns', member.id);
+      await page.goto('/today');
+      await round.click({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'About' }).click();
+      await page.getByRole('button', { name: /Hide the coach button/ }).click();
+      const toggle = page.getByRole('switch', { name: 'Show the coach button' });
+      await toggle.waitFor({ timeout: 20_000 });
+      must(await page.getByRole('dialog').count() === 0, 'the coach was still open over Settings');
+      await picture('6b-button-on');
+      await toggle.click();
+      await round.waitFor({ state: 'detached' });
+      await toggle.and(page.locator('[aria-checked="false"]:not([disabled])')).waitFor({ timeout: 20_000 });
+      must(kept() === 't', 'it wasn’t kept with their account');
+      await picture('6c-button-off');
+      await page.goto('/goals');
+      await page.locator('main').getByRole('button', { name: /Plan with me|Carry on with the coach/ }).waitFor({ timeout: 30_000 });
+      must(await round.count() === 0, 'the button is still on Goals');
+      must(count('coach_turns', member.id) === chats, 'their chat changed');
+      await page.goto('/you/settings');
+      await toggle.click({ timeout: 30_000 });
+      await round.waitFor({ state: 'attached' });
+      await toggle.and(page.locator('[aria-checked="true"]:not([disabled])')).waitFor({ timeout: 20_000 });
+      must(kept() === 'f', 'turning it on wasn’t kept');
+    });
     await on('Stop: the chats are gone, and the goal stays', async () => {
       must(count('coach_turns', member.id) >= 2, 'there was no chat to delete');
       await page.goto('/you/settings');

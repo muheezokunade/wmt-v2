@@ -84,7 +84,7 @@ const live = {
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
   /** Whether they've turned the coach's button off. Null: this database has no such setting yet. */
   buttonOff: async (userId: string): Promise<boolean | null> => {
-    const { data, error } = await supabase().from('profiles').select('coach_button_hidden').eq('id', userId).single();
+    const { data, error } = await supabase().from('profiles').select('coach_button_hidden').eq('id', userId as string).single();
     if (error?.code === '42703') return null;
     if (error) throw error;
     return data.coach_button_hidden === true;
