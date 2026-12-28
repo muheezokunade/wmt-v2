@@ -1,5 +1,5 @@
 -- PAUSE-FEE (Muheez, 28 Dec): "Pausing does not extend your payment date." It replaces PAY-04's "no fee while paused"
--- (20270220103000): from here on, a pause of all actions leaves the fee date, the paid period and the end of the free days
+-- (20270220103000): from here on (or from the date set just below), a pause of all actions leaves the fee date, the paid period and the end of the free days
 -- where they are, whoever makes it and however it ends.
 --   * NOBODY'S DATE CHANGES WHEN THIS RUNS. A pause that already moved a fee date keeps what it moved.
 --   * Cancelling such a pause takes back exactly the days that same pause added (the audit log has them), and ending it early
@@ -8,7 +8,28 @@
 --     as now ("The paid time they had left is kept for when they come back."), a day away inside a pause included.
 -- Safe to run again after its undo (scripts/oneoff/2026-12-pause-fee-undo.sql).
 
--- The days a pause has added to a membership and not given back: 0 for a pause made from here on.
+-- THE START DATE, in this one place. As it is (null, empty) the rule holds from the minute this runs, for every new pause.
+-- To set one, change the line marked THE DATE before the release. For pauses made from 1 January 2027 on:
+--     select date '2027-01-01'
+--   * A pause made before that day (Lagos) still moves the fee date, and its free days, as the old rule did, and cancelling or
+--     ending it, even after that day, gives back only what it added. A pause made on that day or later moves nothing.
+--     A date already past is the same as empty.
+--   * "Made" is when the pause itself is saved (pauses.created_at). For a request that's when an admin approves it, not when it
+--     was asked for: until then there's no pause and the days count as normal. Asked for on 31 December and approved on
+--     1 January is a pause made on 1 January.
+--   * Once this has run somewhere, don't edit it here: create or replace this function in a new migration. Changing the date
+--     never moves a fee date; it only decides for pauses made after the change.
+create or replace function private.pause_fee_rule_from()
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select null::date   -- THE DATE
+$$;
+revoke all on function private.pause_fee_rule_from() from public, anon, authenticated;
+
+-- The days a pause has added to a membership and not given back: 0 for a pause the rule holds for.
 create or replace function private.pause_fee_days(p_space uuid, p_sub uuid, p_pause uuid)
 returns integer
 language sql
@@ -36,6 +57,7 @@ declare
   -- private.end_pause_steps: an admin is ending a pause early. It cancels the pause, then puts back the days that stay paused.
   v_ending boolean := coalesce(current_setting('wmt.pause_kept_until', true), '') <> '';
   v_away boolean := coalesce(current_setting('wmt.days_away', true), '') = 'on';   -- public.reactivate_member
+  v_moves boolean;   -- does this new pause move the date?
 begin
   if tg_op = 'INSERT' then
     if new.cancelled_at is not null then return null; end if;
@@ -48,9 +70,12 @@ begin
    order by created_at desc limit 1
    for update;
   if v_sub.id is null then return null; end if;
-  -- The rule: a new pause moves nothing, free days included. (For free days to wait for a pause again, as they did before,
-  -- the one change is here: not (v_ending or v_away or v_sub.status = 'trialing').)
-  if tg_op = 'INSERT' and not (v_ending or v_away) then return null; end if;
+  -- The rule: a new pause moves nothing, unless it was made before the start date (private.pause_fee_rule_from).
+  v_moves := coalesce((new.created_at at time zone 'Africa/Lagos')::date < private.pause_fee_rule_from(), false);
+  -- FREE DAYS, whatever the date: they don't wait for a pause either. For them to wait again, as before, take the -- off this line:
+  -- v_moves := v_moves or v_sub.status = 'trialing';
+  -- The days put back when a pause ends early keep that pause's own share, and days away always move the date.
+  if tg_op = 'INSERT' and not (v_ending or v_away or v_moves) then return null; end if;
 
   if tg_op = 'UPDATE' then
     v_days := private.pause_fee_days(new.space_id, v_sub.id, new.id);   -- only what this same pause added
@@ -88,7 +113,7 @@ $$;
 revoke all on function private.pause_moves_fee() from public, anon, authenticated;
 
 -- Back after being deactivated: the days away become pauses, and those move the date. A day away that was already inside a
--- pause gets no new one: if that pause moved the date (before 28 December), the day is counted; if not, it's added here.
+-- pause gets no new one: if that pause moved the date (one from before the rule), the day is counted; if not, it's added here.
 create or replace function private.away_days_keep_fee(p_space uuid, p_user uuid, p_from date, p_until date, p_deactivation uuid)
 returns void
 language plpgsql
