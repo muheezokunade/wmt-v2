@@ -407,7 +407,6 @@ function Start({ areas, onAreas, goals, included, onIncluded }: {
 /** `onUnsure`: the answer to Stop was lost, so it may have worked. */
 function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStopped: () => void; onUnsure: () => void }) {
   const api = useContext(CoachApiContext);
-  const { side, swap } = useContext(CoachFrame);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
   async function stop() {
@@ -427,7 +426,6 @@ function About({ onClose, onStopped, onUnsure }: { onClose: () => void; onStoppe
       <Button variant="secondary" block className={g.deleteButton} disabled={busy} onClick={() => void stop()}>{busy ? 'Stopping…' : 'Stop and delete my chats'}</Button>
       {bad && <p className={g.errors} role="alert">We couldn’t check that it went through. Try again.</p>}
       <p className={s.stopNote}>One tap. Goals you saved stay.</p>
-      {swap && <button type="button" className={s.soft} onClick={swap}>Move the coach’s button to the {side === 'right' ? 'left' : 'right'}</button>}
       <WhatIsSent />
     </div></Sheet>
   );

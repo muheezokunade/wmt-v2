@@ -6,7 +6,7 @@ import { dayPart } from '../../lib/coachPlan';
 import s from './Coach.module.css';
 
 /** COACH-BUTTON: the sheet or window the coach is in. */
-export const CoachFrame = createContext<{ shown: boolean; close: () => void; answered: () => void; side?: 'left' | 'right'; swap?: () => void }>({ shown: true, close: () => undefined, answered: () => undefined });
+export const CoachFrame = createContext<{ shown: boolean; close: () => void; answered: () => void }>({ shown: true, close: () => undefined, answered: () => undefined });
 
 /** The pieces its screens share. They load only when the coach is opened. */
 const PATHS = {

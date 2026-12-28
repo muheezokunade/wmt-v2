@@ -10,7 +10,7 @@ import s from './CoachPanel.module.css';
  * COACH-BUTTON: the coach over the page they're on. A tall sheet on a phone; a small window beside the page where there's
  * room, and there the page still works. Put away, it's only hidden: their words and an answer on its way are kept.
  */
-export function CoachPanel({ ask, onClose, onAnswer, side, onSide }: { ask: CoachAsk | null; onClose: () => void; onAnswer: () => void; side: 'left' | 'right'; onSide: () => void }) {
+export function CoachPanel({ ask, onClose, onAnswer }: { ask: CoachAsk | null; onClose: () => void; onAnswer: () => void }) {
   const room = useRoom();
   const box = useRef<HTMLDivElement>(null);
   const shown = ask !== null;
@@ -63,13 +63,13 @@ export function CoachPanel({ ask, onClose, onAnswer, side, onSide }: { ask: Coac
   }
   // Put away it's no dialog: the app takes a new version by itself only while none is open (appUpdate.ts).
   return createPortal(
-    <div className={room ? s.beside : s.over} data-coach-panel="" data-side={side} hidden={!shown} onClick={room ? undefined : onClose}>
+    <div className={room ? s.beside : s.over} data-coach-panel="" hidden={!shown} onClick={room ? undefined : onClose}>
       <div ref={box} className={s.box} role={shown ? 'dialog' : undefined} aria-modal={(shown && !room) || undefined} aria-label="Plan with me" tabIndex={-1} onClick={(e) => {
         e.stopPropagation();
         // A way out of the coach, to the goal editor or Goals: the page they went to is what they want to see.
         if (room && (e.target as Element).closest('a[href^="/"]')) onClose();
       }} onKeyDown={onKeyDown}>
-        <CoachFrame.Provider value={{ shown, close: onClose, answered: onAnswer, side, swap: onSide }}>
+        <CoachFrame.Provider value={{ shown, close: onClose, answered: onAnswer }}>
           <Coach month={last.current.month} plan={last.current.plan} />
         </CoachFrame.Provider>
       </div>

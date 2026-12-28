@@ -143,14 +143,24 @@ it('not one of the people it’s open to: the address by hand goes to Goals, and
   expect(document.body.textContent).not.toMatch(/coach|plan with me/i);
 });
 
-it('they can move the button to the other side, and it stays there', async () => {
+it('its words are beside it until they’ve opened it twice, then only the picture', async () => {
+  for (const words of [true, true, false]) {
+    show(open);
+    expect(button()!.textContent).toBe(words ? 'Plan with me' : '');
+    expect(button()!.getAttribute('aria-label')).toBe('Plan with me');
+    await tap();
+    fireEvent.click(screen.getByRole('button', { name: 'Close the coach' }));
+    await waitFor(() => expect(panel()).toBeNull());
+    cleanup();
+  }
+});
+
+it('while the page scrolls it’s out of the way, and it comes back when the page is still', async () => {
   show(open);
-  await tap();
-  fireEvent.click(screen.getByRole('button', { name: 'About' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Move the coach’s button to the left' }));
-  cleanup();
-  show(open);
-  expect(button()!.dataset.side).toBe('left');
+  expect(button()!.dataset.away).toBeUndefined();
+  act(() => { window.dispatchEvent(new Event('scroll')); });
+  expect(button()!.dataset.away).toBe('true');
+  await waitFor(() => expect(button()!.dataset.away).toBeUndefined());
 });
 
 it('the database is asked for the button at most once a day, and Goals’ own answer counts', async () => {
