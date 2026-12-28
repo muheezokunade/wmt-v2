@@ -1,4 +1,4 @@
--- LONGER-EXCUSED (20270222997600). Made-up members; PRAYERS-APART from Wed 10 March 2027; rolled back.
+-- LONGER-EXCUSED (20270222998900). Made-up members; PRAYERS-APART from Wed 10 March 2027; rolled back.
 --   s1: a sister in Spaces A and B (A first), five own actions.   s2: another sister.   b1: a brother.   a9: A's owner.
 -- The longer choice's most days: 40 here, in this test only. Shipped, the setting is empty.
 begin;

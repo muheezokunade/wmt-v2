@@ -1,7 +1,7 @@
--- Undo LONGER-EXCUSED (20270222997600) by itself, after its app code is reverted. Run as a one-off.
+-- Undo LONGER-EXCUSED (20270222998900) by itself, after its app code is reverted. Run as a one-off.
 -- It refuses, changing nothing, if any period runs longer than 15 days (they were made with the longer choice): end or
 -- shorten those first, with the member. Periods whose end was put back keep their days; only the flag goes.
--- Afterwards the functions (set_task_done included), grants, the table's check and the notice sweep are as before 997600.
+-- Afterwards the functions (set_task_done included), grants, the table's check and the notice sweep are as before 998900.
 \set ON_ERROR_STOP on
 begin;
 do $$

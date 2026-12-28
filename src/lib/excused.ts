@@ -63,7 +63,7 @@ export type ExcusedOptions = {
   reopen: { ended_on: string; latest: string; starts_on?: string; long?: boolean } | null;
 } | null;
 export const excusedOptionsKey = (userId: string | null) => ['excused-options', userId ?? 'none'] as const;
-/** Null on a database without it (before 20270222997600): the row is then exactly as before. */
+/** Null on a database without it (before 20270222998900): the row is then exactly as before. */
 export function useExcusedOptions(userId: string | null, on = true) {
   return useQuery({
     queryKey: excusedOptionsKey(userId),
