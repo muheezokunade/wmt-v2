@@ -21,7 +21,7 @@
 begin transaction read only;
 set local statement_timeout = '30s';
 select 'FEE-WATCH ' || to_char(private.rules_now() at time zone 'Africa/Lagos', 'YYYY-MM-DD HH24:MI') || ' Lagos, from ' || :'from';
-select pg_temp.fee_watch_looked(private.rules_now(), (:'from'::date)::timestamp at time zone 'Africa/Lagos');
+select 'looked at: ' || pg_temp.fee_watch_members() || ' members';
 with found as (select * from pg_temp.fee_watch(private.rules_now(), (:'from'::date)::timestamp at time zone 'Africa/Lagos', :'same_from'::timestamptz))
 select k || ': ' || (select count(*) from found f where f.kind = k) from pg_temp.fee_watch_kinds() k
 union all

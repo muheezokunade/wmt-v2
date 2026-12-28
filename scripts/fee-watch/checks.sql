@@ -195,6 +195,8 @@ begin
 end $$;
 
 -- Every kind, so a count of 0 is printed too.
+create or replace function pg_temp.fee_watch_members() returns bigint language sql stable as $$
+  select count(*) from public.memberships m join public.spaces s on s.id = m.space_id where m.status = 'active' and m.role = 'member' and s.status = 'active' $$;
 create or replace function pg_temp.fee_watch_kinds() returns setof text language sql immutable as $$
   select unnest(array['paid but blocked', 'should be blocked', 'no fee but billed', 'free days not ended', 'due but not asked for',
     'too little time to pay', 'a new pause moved the date', 'not told it was due', 'not told the last day', 'not told ticking paused',
@@ -202,7 +204,8 @@ create or replace function pg_temp.fee_watch_kinds() returns setof text language
     'late payment moved the date', 'late payment, date not known', 'period with nothing behind it', 'ticking and fee disagree',
     'no membership at all', 'month over, nothing due']) $$;
 
--- What it looked at, counts only: members, paying, fee-free, in free days, past due, blocked, payments since the first day.
+-- What it looked at: members, paying, fee-free, in free days, paid, past due, blocked, payments since the first day. These
+-- would show the group's income, so only fee-watch.private.sql prints them; the public file says how many members.
 create or replace function pg_temp.fee_watch_looked(p_now timestamptz, p_from timestamptz) returns text language sql stable as $$
   with members as (
     select m.space_id, m.user_id, private.pays_no_fee(m.space_id, m.user_id) as free from public.memberships m join public.spaces s on s.id = m.space_id
