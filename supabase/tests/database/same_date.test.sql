@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(36);
+select plan(40);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('96500000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '96500000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -28,14 +28,14 @@ end $$;
 
 select pg_temp.at('2026-12-01 09:00+00');
 insert into auth.users (id, email) select pg_temp.u(x), 'sd-' || x || '@example.test'
-  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35']) x;
+  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x;
 update public.profiles set first_name = 'Made-up ' || right(id::text, 2), time_zone = 'Africa/Lagos'
- where id in (select pg_temp.u(x) from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35']) x);
+ where id in (select pg_temp.u(x) from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x);
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'sd-space', 'Made-up group');
 insert into public.space_settings (space_id) values (pg_temp.s());
 insert into public.memberships (space_id, user_id, role)
 select pg_temp.s(), pg_temp.u(x), (case x when '01' then 'owner' else 'member' end)::public.space_role
-  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35']) x;
+  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x;
 insert into public.member_plans (id, space_id, name, amount_kobo, interval_months, trial_days) values
   ('96500000-0000-4000-8000-0000000000b1', pg_temp.s(), 'Monthly', 500000, 1, 10),
   ('96500000-0000-4000-8000-0000000000b3', pg_temp.s(), '3 months', 1400000, 3, 10),
@@ -152,6 +152,21 @@ select is((pg_temp.sub('30')).current_period_end, '2027-05-31 22:00+00'::timesta
 select pg_temp.at('2027-02-25 11:00+00');
 select pg_temp.pay('31');
 select is((pg_temp.sub('31')).current_period_end, '2027-04-03 22:00+00'::timestamptz, 'a date moved by days: a month from where it is');
+
+-- Midnight in Lagos is 11pm the day before in the database's clock: due at 00:00 on 1 January and paid early each month
+-- to April, every due date still reads the 1st in Lagos (it would drift to the 28th after February without the anchor).
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values (pg_temp.s(), pg_temp.u('36'), '96500000-0000-4000-8000-0000000000b1', 'active', '2026-11-30 23:00+00', '2026-12-31 23:00+00', '2026-12-31 23:00+00');
+create function pg_temp.lagos_due(p text) returns text language sql as $$
+  select to_char((pg_temp.sub(p)).current_period_end at time zone 'Africa/Lagos', 'DD Mon HH24:MI') $$;
+select pg_temp.at('2026-12-28 09:00+00'); select pg_temp.pay('36');
+select is(pg_temp.lagos_due('36'), '01 Feb 00:00', 'midnight Lagos: due 1 February');
+select pg_temp.at('2027-01-28 09:00+00'); select pg_temp.pay('36');
+select is(pg_temp.lagos_due('36'), '01 Mar 00:00', 'midnight Lagos: due 1 March, after February');
+select pg_temp.at('2027-02-25 09:00+00'); select pg_temp.pay('36');
+select is(pg_temp.lagos_due('36'), '01 Apr 00:00', 'midnight Lagos: due 1 April');
+select pg_temp.at('2027-03-28 09:00+00'); select pg_temp.pay('36');
+select is(pg_temp.lagos_due('36'), '01 May 00:00', 'midnight Lagos: due 1 May');
 
 -- Dates already given don't move: 33 made no payment and is as it was.
 select is(array[(pg_temp.sub('33')).current_period_end, (pg_temp.sub('33')).same_date_from],
