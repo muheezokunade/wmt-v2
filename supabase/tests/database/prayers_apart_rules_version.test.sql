@@ -1,10 +1,11 @@
 -- PRAYERS-APART: the rules version from the start date (Reviewer, #830 27 Dec 17:32). Made-up people; rolls back.
---   a agrees on 31 December (Lagos) and finishes setting up on 1 January. b agrees on 1 January. c lives in London and
---   agrees at 23:30 on 31 December there, already 1 January in Lagos. d is in a Space with no date set.
+--   By the member's first day, their date plus one, as Welcome shows the words (Reviewer, c704). a agrees on 30 December
+--   (Lagos) and finishes setting up on 1 January. b agrees on 31 December, f on 1 January. c lives in London and agrees at
+--   23:30 on 30 December there, already 31 December in Lagos. d is in a Space with no date set.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(8);
+select plan(10);
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('9e110000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.agree(p_user uuid, p_space uuid, p_at text) returns text language plpgsql as $$
 begin
@@ -15,24 +16,26 @@ begin
   reset role;
   return (select version from public.covenant_acceptances where user_id = p_user and space_id = p_space order by accepted_at desc limit 1);
 end $$;
-insert into auth.users (id, email) select pg_temp.u(x), 'rv-' || x || '@example.test' from unnest(array['0a','0b','0c','0d']) x;
+insert into auth.users (id, email) select pg_temp.u(x), 'rv-' || x || '@example.test' from unnest(array['0a','0b','0c','0d','0f']) x;
 update public.profiles set first_name = 'Made-up', gender = 'brother', adult_confirmed_at = '2026-12-01', family_visibility_at = '2026-12-01',
        time_zone = case when id = pg_temp.u('0c') then 'Europe/London' else 'Africa/Lagos' end
- where id in (select pg_temp.u(x) from unnest(array['0a','0b','0c','0d']) x);
+ where id in (select pg_temp.u(x) from unnest(array['0a','0b','0c','0d','0f']) x);
 insert into public.spaces (id, slug, name) values ('9e110000-0000-4000-8000-0000000000f1', 'rv-space', 'Made-up group'),
                                                   ('9e110000-0000-4000-8000-0000000000f2', 'rv-other', 'Another made-up group');
 insert into public.space_settings (space_id) values ('9e110000-0000-4000-8000-0000000000f1'), ('9e110000-0000-4000-8000-0000000000f2');
 insert into public.memberships (space_id, user_id, role)
-select '9e110000-0000-4000-8000-0000000000f1', pg_temp.u(x), 'member' from unnest(array['0a','0b','0c']) x;
+select '9e110000-0000-4000-8000-0000000000f1', pg_temp.u(x), 'member' from unnest(array['0a','0b','0c','0f']) x;
 insert into public.memberships (space_id, user_id, role) values ('9e110000-0000-4000-8000-0000000000f2', pg_temp.u('0d'), 'member');
-update public.memberships set family_visibility_at = '2026-12-01' where user_id in (select pg_temp.u(x) from unnest(array['0a','0b','0c','0d']) x);
+update public.memberships set family_visibility_at = '2026-12-01' where user_id in (select pg_temp.u(x) from unnest(array['0a','0b','0c','0d','0f']) x);
 select set_config('wmt.test_now', '2026-12-29 10:00+00', true);
 update public.space_settings set prayers_apart_from = '2027-01-01' where space_id = '9e110000-0000-4000-8000-0000000000f1';
 
-select is(pg_temp.agree(pg_temp.u('0a'), '9e110000-0000-4000-8000-0000000000f1', '2026-12-31 12:00+00'), '2026-12', 'agreed on 31 December: the version as now');
-select is(pg_temp.agree(pg_temp.u('0b'), '9e110000-0000-4000-8000-0000000000f1', '2027-01-01 06:00+00'), '2027-01', 'agreed on 1 January: the new version');
-select is(pg_temp.agree(pg_temp.u('0c'), '9e110000-0000-4000-8000-0000000000f1', '2026-12-31 23:30+00'), '2026-12',
-  'on their own calendar: 23:30 on 31 December in London is still the old version, though it is 1 January in Lagos');
+select is(pg_temp.agree(pg_temp.u('0a'), '9e110000-0000-4000-8000-0000000000f1', '2026-12-30 12:00+00'), '2026-12', 'agreed on 30 December: the version as now');
+select is(pg_temp.agree(pg_temp.u('0b'), '9e110000-0000-4000-8000-0000000000f1', '2026-12-31 12:00+00'), '2027-01',
+  'agreed on 31 December, when Welcome already shows the new words (their first day is the 1st): the new version');
+select is(pg_temp.agree(pg_temp.u('0f'), '9e110000-0000-4000-8000-0000000000f1', '2027-01-01 06:00+00'), '2027-01', 'agreed on 1 January: the new version');
+select is(pg_temp.agree(pg_temp.u('0c'), '9e110000-0000-4000-8000-0000000000f1', '2026-12-30 23:30+00'), '2026-12',
+  'on their own calendar: 23:30 on 30 December in London is still the old version, though it is 31 December in Lagos');
 select is(pg_temp.agree(pg_temp.u('0d'), '9e110000-0000-4000-8000-0000000000f2', '2027-03-01 12:00+00'), '2026-12', 'no date set in that Space: as now, whenever');
 
 -- Setting up on 1 January with the 31 December agreement: carries on, not asked again.
@@ -52,5 +55,9 @@ set local role authenticated;
 select throws_ok($$ select public.complete_onboarding('9e110000-0000-4000-8000-0000000000f1') $$, 'P0001', 'covenant_needed', 'never agreed: still asked');
 reset role;
 select is(has_function_privilege('authenticated', 'private.covenant_version(uuid, uuid)', 'execute'), false, 'the version is worked out on the server only');
+-- Welcome (#988, Welcome.tsx's rules step) shows the new words from the member's first day, their date plus one. This must
+-- use the same day: if either changes, change both (Welcome's test names this file).
+select is(position('::date + 1 >= s.prayers_apart_from' in pg_get_functiondef('private.covenant_version(uuid,uuid)'::regprocedure)) > 0, true,
+  'the same day as Welcome.tsx''s rules step: the member''s date plus one (change both together)');
 select * from finish();
 rollback;

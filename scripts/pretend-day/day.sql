@@ -499,7 +499,7 @@ update want set value = 'missed 80%', rule = 'A MUST left undone makes the day m
  where member = 'missed_must' and what = 'day' and pg_temp.apart_in();
 update want set value = 'buddy at 33%, family: -', rule = 'Solo buddies see each other''s day, own actions only (PRAYERS-APART), and nothing names a family.'
  where member = 'solo_buddy_b' and what = '12:00 buddy' and pg_temp.apart_in();
-update want set value = 'Your day is ready | Your five daily prayers start today', rule = 'One notice that morning: the prayers "start", since "count" would read as the 80% (SAYS-OTHERWISE 2); none in the evening.'
+update want set value = 'Your five daily prayers start today', rule = 'One notice that morning, carrying the plan (Reviewer, c702): the prayers "start", since "count" would read as the 80%; no "Your day is ready"; none in the evening.'
  where member = 'prayers_first_day' and what = 'told' and pg_temp.apart_in();
 -- FEE-DEADLINE: "Ticking is still paused" is only for the days after the first; on the day it starts, "Ticking is paused" once.
 update want set value = 'Ticking is paused', rule = 'They''re told why: "Ticking is paused" once on the first day; "still paused" only on later days (FEE-DEADLINE).'
