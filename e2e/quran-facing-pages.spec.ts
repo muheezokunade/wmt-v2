@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('faces pages right to left on desktop and tablet landscape', async ({ page }) => {
   const errors: string[] = [];

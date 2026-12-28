@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // UX-TODAY part 2 (M-28, N-19, N-20, N-28, N-31): the weekly story's first card, an empty week, the month review's
