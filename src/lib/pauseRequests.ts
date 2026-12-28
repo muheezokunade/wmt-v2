@@ -65,6 +65,19 @@ export type AdminPauseRequest = {
 export const MAX_PAUSE_DAYS = 30;
 export const MIN_REASON = 20;
 
+/**
+ * PAUSE-FEE (Muheez, 28 Dec): a pause made from this day on (Lagos) doesn't move the fee date; one made before it does. The
+ * words follow it. The same date as the database's private.pause_fee_rule_from (20270222996000): change both together.
+ * In the free days a pause goes on moving their end, whatever the date.
+ */
+export const PAUSE_FEE_RULE_FROM = '2027-01-01';
+
+/** Whether a pause made at this moment (now, unless it says) moves the fee date. Made is when it's approved, or an admin adds it. */
+export function pauseMovesFee(made?: string | null): boolean {
+  const at = made ? new Date(made) : new Date();
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at) < PAUSE_FEE_RULE_FROM;
+}
+
 /** PAUSE-PRAYERS (words approved by Muheez, #830 06:30): a pause of every action of the member's own pauses the prayers too. */
 export const PRAYERS_TOO = 'The app won’t count your five daily prayers on those days either.';
 export const PRAYERS_TOO_ADMIN = 'The app won’t count their five daily prayers on those days either.';
@@ -102,7 +115,7 @@ export function useAdminPauseRequests(spaceId: string, enabled: boolean) {
 }
 
 /** A pause she booked herself before PAUSE-REQUEST: no request stands behind it. */
-export type BookedPause = { id: string; start_day: string; end_day: string };
+export type BookedPause = { id: string; start_day: string; end_day: string; created_at: string };
 export const bookedPausesKey = (spaceId: string) => ['pause-requests', 'booked', spaceId] as const;
 
 /** Her booked pauses that aren't over. RLS shows a member her own rows; an admin sees everyone's, so ask by member. */
@@ -113,7 +126,7 @@ export function useBookedPauses(spaceId: string, userId: string | null, today: s
     queryFn: async () => {
       const db = supabase();
       const [pauses, asked] = await Promise.all([
-        db.from('pauses').select('id, start_day, end_day').eq('space_id', spaceId).eq('user_id', userId as string)
+        db.from('pauses').select('id, start_day, end_day, created_at').eq('space_id', spaceId).eq('user_id', userId as string)
           .is('cancelled_at', null).gte('end_day', today).order('start_day'),
         db.from('pause_requests').select('pause_id').eq('space_id', spaceId).eq('user_id', userId as string).not('pause_id', 'is', null),
       ]);
@@ -228,11 +241,12 @@ export function pauseLength(start: string, end: string): number {
 
 /**
  * What cancelling a pause of all her actions does to her fee, as private.pause_moves_fee does it: an active
- * membership's next charge, or a trial's end, comes back by the pause's length. Nothing else moves.
+ * membership's next charge, if the pause was made before PAUSE_FEE_RULE_FROM, or a trial's end, comes back by the pause's
+ * length. Nothing else moves.
  */
 /** NEWCOMERS (891000): when the free days start later than the first tick (free_from), only a pause's days from then on
  *  move their end, as in private.pause_moves_fee. How many count, and, until that day, the words for when they start. */
-type Waiting = { start?: string; end?: string; trialDays?: number | null };
+type Waiting = { start?: string; end?: string; trialDays?: number | null; /** When the pause was made; now, if it's still to be. */ made?: string | null };
 function waiting(sub: Subscription | null | undefined, days: number, w: Waiting | undefined, now = Date.now()) {
   if (sub?.status !== 'trialing' || !sub.free_from) return null;
   const from = sub.free_from;
@@ -248,7 +262,7 @@ export function feeMoveLine(sub: Subscription | null | undefined, days: number, 
   if (later?.starts && !later.counted) return ` ${later.starts}.`;
   if (later) days = later.counted;
   if (!days) return '';
-  const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' && pauseMovesFee(w?.made) ? sub.next_charge_at : null;
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
@@ -263,7 +277,7 @@ export function feePausedLine(sub: Subscription | null | undefined, days: number
   if (notYet?.starts && !notYet.counted) return `${notYet.starts}.`;
   if (notYet) days = notYet.counted;
   if (!days) return '';
-  const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' && pauseMovesFee(w?.made) ? sub.next_charge_at : null;
   if (!at) return '';
   const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
   const [now, later] = [day(Date.parse(at)), day(Date.parse(at) + days * 86_400_000)];

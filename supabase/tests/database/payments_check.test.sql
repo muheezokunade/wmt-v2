@@ -5,6 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(44);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2999-01-01' $r$;  -- PAUSE-FEE: made before the start date: a pause moves the fee date
 
 create function pg_temp.sp() returns uuid language sql as $$ select '15a00000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('15a00000-0000-4000-8000-0000000000e' || n)::uuid $$;
