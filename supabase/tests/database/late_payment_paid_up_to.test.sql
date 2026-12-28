@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(12);
+select plan(15);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('8d000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s(p text) returns uuid language sql as $$ select ('8d000000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -56,6 +56,23 @@ select is((select count(*)::int from public.notifications where dedupe_key = 'pa
   'still within 30 minutes: no notice, as before');
 select is((select count(*)::int from public.notifications where space_id = pg_temp.s('a0') and (title || ' ' || body) ilike '%9 February%'), 0,
   'nobody is told 9 February');
+
+-- Reviewer, #830 28 Dec 07:57: the notice can never undo the payment. Here working out the date fails (a stand-in for any
+-- error in it), and a payment that arrives late is still applied, with only a warning and no notice.
+insert into public.member_plans (id, space_id, name, amount_kobo) values ('8d000000-0000-4000-8000-0000000000b1', pg_temp.s('a0'), 'Monthly', 500000);
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values (pg_temp.s('a0'), pg_temp.u('12'), '8d000000-0000-4000-8000-0000000000b1', 'past_due', '2026-12-10 22:00+00', '2027-01-10 22:00+00', '2027-01-10 22:00+00');
+insert into public.payments (space_id, user_id, reference, amount_kobo, plan_id, created_at)
+values (pg_temp.s('a0'), pg_temp.u('12'), 'wmt_r_pu_fail', 500000, '8d000000-0000-4000-8000-0000000000b1', '2027-01-10 12:00+00');
+create or replace function private.last_paid_day(p_space uuid, p_user uuid, p_until timestamptz) returns date
+  language plpgsql as $$ begin raise exception 'a stand-in fault'; end $$;
+select is(public.apply_payment_success('wmt_r_pu_fail', jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
+            'channel', 'bank_transfer', 'paid_at', '2027-01-10T15:00:00Z')), 'applied',
+  'working out the date fails: the payment is still applied');
+select ok((select current_period_end > '2027-01-10 22:00+00' from public.subscriptions where user_id = pg_temp.u('12')),
+  'and the month it paid for is there');
+select is((select count(*)::int from public.notifications where user_id = pg_temp.u('12') and dedupe_key like 'payment-late:%'), 0,
+  'with no notice (only a warning in the log)');
 
 select * from finish();
 rollback;

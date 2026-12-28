@@ -29,10 +29,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  -- The last day they've paid for, as Membership says it (paidUpTo in src/lib/membershipWords.ts).
-  v_last date := private.last_paid_day(p_payment.space_id, p_payment.user_id, p_until);
+  v_last date;
 begin
   if private.rules_now() - p_payment.created_at <= interval '30 minutes' then return; end if;
+  -- The last day they've paid for, as Membership says it (paidUpTo in src/lib/membershipWords.ts). Worked out here, not in
+  -- declare, so an error in it is caught below and never undoes the payment (Reviewer, #830 28 Dec 07:57).
+  v_last := private.last_paid_day(p_payment.space_id, p_payment.user_id, p_until);
   perform private.queue_notification(p_payment.space_id, p_payment.user_id, 'system', 'Your payment arrived',
     'You''re paid up to ' || to_char(v_last, case when p_until > private.rules_now() + interval '11 months' then 'FMDD FMMonth YYYY' else 'FMDD FMMonth' end) || '.',
     '/you/membership', 'payment-late:' || p_payment.id);
