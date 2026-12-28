@@ -1,6 +1,6 @@
 # Goal Simulator and the Qur'an module: architectural assessment
 
-**29 December 2026. Read before anything is built.** Checked on `main` at `ff43782a`, and on the drafts #919 (tonight's recitation), #923 (challenges), #931 (a plan to finish the Qur'an) and #980 (questions that come back).
+**28 December 2026. Read before anything is built.** Checked on `main` at `ff43782a`, and on the drafts #919 (tonight's recitation), #923 (challenges), #931 (a plan to finish the Qur'an) and #980 (questions that come back).
 
 ## In short
 
