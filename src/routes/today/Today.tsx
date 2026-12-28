@@ -459,6 +459,13 @@ export function Component() {
   // F-16 review: an open MUST fails the day (engine rule), so the screen must not call it on track.
   const mustLeft = own.filter((t) => t.must && !t.done).length;
   const prayersLeft = apart?.compulsory ? prayerTasks.filter((t) => !t.done).length : 0;
+  // SALAH-ALERTS: "Salah alerts are on…" (the card asks the flag itself, once Today has painted). Where it goes is below.
+  const salahAlerts = userId && later && (tasks.some((t) => t.builtin) || window.location.pathname.startsWith('/dev/')) ? (
+    <Suspense fallback={null}>
+      <SalahAlertsToday spaceId={space.id} builtin={tasks.some((t) => t.builtin)} userId={userId}
+        place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3} day={data.day} />
+    </Suspense>
+  ) : null;
   const prayersAll = prayerTasks.length > 0 && prayerTasks.every((t) => t.done);
   const own0 = score(done, total, data.standard_pct, mustLeft, mustRule.data ?? true);
   // With no own actions the prayers decide it (perfect when all five are ticked), as the close does.
@@ -1009,6 +1016,9 @@ export function Component() {
                   }}
                 />
               )}
+              {/* SALAH-ALERTS (Reviewer, #830 28 Dec 11:14): about the prayers, so when they stand apart it sits straight under them,
+                  above Today's actions, open or folded. Without the date it stays inside the list, as before. */}
+              {apart && salahAlerts}
               <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 <span style={{ flex: 1 }}>
                   <span className={s.listTitle}>Today&apos;s actions</span>
@@ -1024,12 +1034,7 @@ export function Component() {
                 {chevron(open)}
               </button>
               {/* SALAH-ALERTS: the card asks the flag itself, once Today has painted. */}
-              {open && userId && later && (tasks.some((t) => t.builtin) || window.location.pathname.startsWith('/dev/')) && (
-                <Suspense fallback={null}>
-                  <SalahAlertsToday spaceId={space.id} builtin={tasks.some((t) => t.builtin)} userId={userId}
-                    place={place ? (place.city || 'near you') : null} method={profile.data?.prayer_method ?? 3} day={data.day} />
-                </Suspense>
-              )}
+              {!apart && open && salahAlerts}
               {open && placeOpen && userId && (
                 <PlaceActionsCard
                   actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
