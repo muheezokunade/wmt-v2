@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import type { ShareCard } from './shareCard';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -87,7 +88,7 @@ export function ordinal(n: number): string {
 
 /** Today (YYYY-MM-DD) on the member's own clock. */
 export function todayIn(timeZone?: string | null): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return dayKey(new Date(), timeZone ?? undefined);
 }
 
 /** The finisher's card (G-02, CARD-02): their points and place in the season. */
