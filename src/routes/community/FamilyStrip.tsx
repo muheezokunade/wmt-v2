@@ -42,7 +42,9 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
     <section className={wide ? `${s.strip} ${s.card}` : s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
         <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? (apart
-          ? <> · <span className={s.nowrap}>{familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}</span></>
+          // STRIP-DOT (Reviewer, #830 28 Dec 10:06): from the start date, no dot after the name, and the count on its own line
+          // at every width; the hidden comma keeps a pause between the two when it's read aloud.
+          ? <><span className={s.srOnly}>, </span><span className={s.count}>{familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}</span></>
           : ` · ${familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}`) : ''}</h2>
         <Link to={to}>Open family</Link>
       </div>
