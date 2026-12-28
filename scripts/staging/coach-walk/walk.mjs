@@ -57,6 +57,7 @@ async function person(tag, listed) {
   const user = await auth('/auth/v1/admin/users', { body: { email, email_confirm: true } });
   made.push(user.id);
   psql('-v', `email=${email}`, '-v', `name=Coach walk ${letters(run)} ${tag}`, '-v', `listed=${listed}`, '-f', 'scripts/staging/coach-walk/people.sql');
+  must((ask(`select count(*) from private.coach_people where user_id = '${user.id}'`) === '1') === listed, `the coach is closed on this site: a made-up member is ${listed ? 'not ' : ''}on the list`);
   const session = await retryStep('Made-up member', async () => {
     const link = await auth('/auth/v1/admin/generate_link', { body: { type: 'magiclink', email } });
     return auth('/auth/v1/verify', { key: anon, body: { type: 'magiclink', token_hash: link.hashed_token ?? link.properties?.hashed_token } });
@@ -66,6 +67,7 @@ async function person(tag, listed) {
 }
 
 const rows = [];
+const failed = [];
 /** Where a page was when a step failed, in the app's own words only: the coach's page may show a chat, so there it's just the path. */
 const state = (page) => Promise.race([
   page.evaluate(() => {
@@ -90,6 +92,12 @@ async function step(who, name, work, page) {
     await page?.screenshot({ path: `${out}/${who.replace(/\W+/g, '-')}-FAILED.png`, fullPage: true, timeout: 10_000 }).catch(() => undefined);
     throw error;
   }
+}
+/** A step that needs something an earlier one never got to: said as it is, and never counted as passed. */
+function notTried(who, name, why) {
+  rows.push([who, name, `not tried: ${why}`, 0]);
+  failed.push(`${who}: ${name}: not tried`);
+  console.log(`----  ${who}: ${name}: not tried: ${why}`);
 }
 const must = (yes, why) => { if (!yes) throw new Error(why); };
 
@@ -313,6 +321,12 @@ async function others(browser) {
       }, page);
     } finally { await close(); }
   }
+  if (!worker) {
+    const why = 'no screen got as far as a message, so the Worker’s address isn’t known';
+    notTried(nobody, 'gets nothing by asking directly', why);
+    notTried('a second member', 'sees none of the first one’s chat', why);
+    return;
+  }
   await step(nobody, 'gets nothing by asking directly', async () => {
     const agreed = await rest(outside.token, 'rpc/coach_agree', { p_version: version, p_adult: true });
     must(agreed.status >= 400 && agreed.data?.message === 'closed', `agreeing answered ${agreed.status}`);
@@ -335,10 +349,38 @@ async function others(browser) {
 
 // COACH-REPORT has its own switch: while it's off, or not there yet, the walk goes on without it.
 const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
-const failed = [];
+
+function summary() {
+  writeFileSync(`${out}/summary.md`, `## The coach, start to end on staging\n\n| Who | Step | Result | Seconds |\n| --- | --- | --- | --- |\n${rows.map(([who, name, result, ms]) => `| ${who} | ${name} | ${result.replace(/\|/g, '/')} | ${(ms / 1000).toFixed(1)} |`).join('\n')}\n\n${failed.length ? `**Failed:** ${failed.join('; ')}` : '**All of it passed.**'}\n`);
+}
+
+/** Why Goals would offer the coach to nobody here, asked before a browser starts. Empty: it's open. */
+function closed() {
+  if (ask(`select to_regclass('private.coach_people') is null`) === 't') return ['its database update isn’t there'];
+  const version = /COACH_VERSION = '([\d-]+)'/.exec(readFileSync('src/lib/coachWords.ts', 'utf8'))[1];
+  const [calls, flag, agreement, places, left] = ask(`select calls_on, coalesce(public.feature_enabled('coach', (select id from public.spaces where slug = 'wmt')), false), consent_version,
+    max_members - (select count(*) from public.coach_consents where stopped_at is null),
+    budget_micros - (select coalesce(sum(coalesce(cost_micros, reserved_micros)), 0) from private.coach_calls where s.budget_period = 'ever' or started_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC')
+    from private.coach_settings s`).split('|');
+  return [
+    calls !== 't' && 'the switch for calls is off',
+    flag !== 't' && 'the flag is off',
+    agreement !== version && `the database asks for the agreement of ${agreement}, and this app has ${version}`,
+    Number(places) < 12 && `it has room for ${places} more people, and the walk may need 12`,
+    Number(left) < 500_000 && 'less than 50 cents is left in the testing pot',
+  ].filter(Boolean);
+}
+
 let nth = 0;
 // Anybody a cancelled run left behind goes first. Runs take turns (the workflow's queue), so none is in use.
 for (const id of ask(`select id from auth.users where email ~ '^qa-coach\\+\\d+[a-z]\\d*@example\\.test$'`).split('\n').filter(Boolean)) await auth(`/auth/v1/admin/users/${id}`, { method: 'DELETE' });
+const why = closed();
+if (why.length) {
+  failed.push(`The coach is closed on this site: ${why.join('; ')}. docs/runbooks/coach.md, "Closed on staging between walks"`);
+  summary();
+  console.log(`::error::${failed[0]}`);
+  process.exit(1);
+}
 try {
   for (const [engine, name] of [[chromium, 'Chromium'], [webkit, 'Safari']].filter(([, n]) => !process.env.WALK_ONLY || process.env.WALK_ONLY === n)) {
     const browser = await engine.launch(engine === chromium && process.env.LOOKS_CHROMIUM ? { executablePath: process.env.LOOKS_CHROMIUM } : {});
@@ -360,7 +402,7 @@ try {
     + (select count(*) from public.coach_consents where user_id in (${made.map((id) => `'${id}'`).join()})) + (select count(*) from private.coach_people where user_id in (${made.map((id) => `'${id}'`).join()}))`) : '0';
   if (left !== '0') failed.push('Something of the made-up members was left behind');
   console.log(`${made.length} made-up members deleted; left behind: ${left}.`);
-  writeFileSync(`${out}/summary.md`, `## The coach, start to end on staging\n\n| Who | Step | Result | Seconds |\n| --- | --- | --- | --- |\n${rows.map(([who, name, result, ms]) => `| ${who} | ${name} | ${result.replace(/\|/g, '/')} | ${(ms / 1000).toFixed(1)} |`).join('\n')}\n\n${failed.length ? `**Failed:** ${failed.join('; ')}` : '**All of it passed.**'}\n`);
+  summary();
 }
 if (failed.length) { console.log(`::error::${failed.join('; ')}`); process.exit(1); }
 console.log('All of it passed.');

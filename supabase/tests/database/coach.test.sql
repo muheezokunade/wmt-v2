@@ -47,9 +47,18 @@ create temporary table kept (name text primary key, v jsonb);
 grant all on kept to authenticated, service_role;
 
 -- Off by default --------------------------------------------------------------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'coach'), false, 'the flag is off by default');
-select is((select calls_on from private.coach_settings), false, 'and so is the switch for calls');
-select is((select budget_period || ' ' || budget_micros || ' ' || max_members from private.coach_settings), 'ever 15000000 35', 'testing: $15 in all, and 35 members');
+-- This runs on copies of staging and production too, where somebody may have opened it, a walk may be using it, and calls are
+-- counted for good. So: what the update sets by itself is read from the columns, and then the test starts from nothing.
+select ok((select not f.enabled or s.calls_on from public.platform_flags f, private.coach_settings s where f.key = 'coach'), 'the flag is off by default: on only where somebody turned the calls on as well');
+select is((select column_default from information_schema.columns where table_schema = 'private' and table_name = 'coach_settings' and column_name = 'calls_on'), 'false', 'and so is the switch for calls');
+select is((select string_agg(split_part(column_default, '::', 1), ' ' order by column_name) from information_schema.columns
+            where table_schema = 'private' and table_name = 'coach_settings' and column_name in ('budget_micros', 'budget_period', 'max_members')), '15000000 ''ever'' 35', 'testing: $15 in all, and 35 members');
+delete from public.coach_sessions;
+delete from public.coach_consents;
+delete from private.coach_people;
+delete from private.coach_calls;
+update private.coach_settings set calls_on = default, budget_micros = default, budget_period = default, max_members = default;
+update public.platform_flags set enabled = false where key = 'coach';
 select throws_ok('update private.coach_settings set budget_micros = 85000001', '23514', null, 'nobody can set more than $85');
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
 select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'a member is told it is closed');
@@ -62,7 +71,6 @@ update public.platform_flags set enabled = true where key = 'coach';
 update private.coach_settings set calls_on = true;
 
 -- The list: the flag alone opens it to nobody ----------------------------------------------------------------------------
-select is((select count(*)::int from private.coach_people), 0, 'the list starts empty');
 select pg_temp.act_as('c0ac0000-0000-4000-8000-0000000000e1');
 select is(public.my_coach(), '{"open":false,"shut":false,"agreed":null,"full":false,"session":null}'::jsonb, 'flag and calls on, nobody on the list: closed for everyone');
 select pg_temp.as_postgres();
