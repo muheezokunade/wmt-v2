@@ -140,14 +140,28 @@ begin
    where a.period_start < b.period_end and b.period_start < a.period_end
   union all
   -- 12. SAME-DATE: a renewal paid less than a whole month late keeps its date; its month doesn't start on the day they pay.
-  select 'late payment moved the date', q.space_id, q.user_id, 'due ' || prev.period_end || ', paid ' || q.paid_at
+  --     The date it fell due: their last paid invoice's end, or, for those with no invoice (everyone who came from the old app),
+  --     the day the database recorded it falling due, in its "due today" or "didn't go through" notice (kept 30 days).
+  --     Cut off at the start of that day a month on, so a payment on the edge's own day is never called late.
+  select case when d.due is null then 'late payment, date not known' else 'late payment moved the date' end, q.space_id, q.user_id,
+         'paid ' || q.paid_at || coalesce(', due ' || d.due, '')
     from paid q
-    cross join lateral (select max(i.period_end) as period_end from public.invoices i join public.payments x on x.invoice_id = i.id
-                         where x.space_id = q.space_id and x.user_id = q.user_id and x.status = 'success' and x.id <> q.id
-                           and i.period_end <= q.paid_at and i.period_end is not null) prev
-   where v_same and q.paid_at >= coalesce(p_same_from, '-infinity') and prev.period_end is not null
-     and abs(extract(epoch from q.period_start - q.paid_at)) < 300
-     and q.paid_at < ((prev.period_end at time zone 'Africa/Lagos') + interval '1 month') at time zone 'Africa/Lagos'
+    cross join lateral (
+      select max(x) as due from (
+        select i.period_end as x from public.invoices i join public.payments y on y.invoice_id = i.id
+         where y.space_id = q.space_id and y.user_id = q.user_id and y.status = 'success' and y.id <> q.id and i.period_end <= q.paid_at
+        union all
+        select (split_part(n.dedupe_key, ':', 3)::date)::timestamp at time zone 'Africa/Lagos' from public.notifications n
+         where n.space_id = q.space_id and n.user_id = q.user_id and n.dedupe_key ~ '^(renew-link|renewal-failed):[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}$'
+           and split_part(n.dedupe_key, ':', 2) = coalesce(q.subscription_id::text, split_part(n.dedupe_key, ':', 2))
+           and n.send_after <= q.paid_at) z) d
+   where v_same and q.paid_at >= coalesce(p_same_from, '-infinity')
+     and abs(extract(epoch from q.period_start - q.paid_at)) < 300   -- the month started on the day they paid
+     -- a first month (after free days, or a first payment) is meant to: told the free days ended, or never due before
+     and not exists (select 1 from public.notifications n where n.space_id = q.space_id and n.user_id = q.user_id
+                        and (n.dedupe_key like 'trial-ended:%' or n.dedupe_key like 'trial-pay:%'))
+     and (d.due is null or q.paid_at < ((d.due at time zone 'Africa/Lagos')::date + interval '1 month')::timestamp at time zone 'Africa/Lagos')
+     and (d.due is not null or exists (select 1 from public.subscriptions s where s.id = q.subscription_id and s.created_at < q.paid_at - interval '1 day'))
   union all
   -- 13. A month that started in the window with nothing behind it: no payment, no owner's mark (both make an invoice), and
   --     nothing recorded on the membership (a pause, days away, a refund).
@@ -162,7 +176,22 @@ begin
   select 'ticking and fee disagree', s.space_id, s.user_id, 'status ' || s.status || ', last moment ' || coalesce(s.grace_ends_at::text, '-')
     from subs s
    where exists (select 1 from private.overdue_items(s.space_id, s.user_id, p_now) o where o.id = s.id)
-         <> (s.status in ('past_due', 'blocked') and s.grace_ends_at is not null and s.grace_ends_at < p_now);
+         <> (s.status in ('past_due', 'blocked') and s.grace_ends_at is not null and s.grace_ends_at < p_now)
+  union all
+  -- 15. A paying member with days that counted and no membership at all (it starts with their first counted day).
+  select 'no membership at all', mm.space_id, mm.user_id, 'counted days, no membership'
+    from members mm
+   where not private.pays_no_fee(mm.space_id, mm.user_id)
+     and not exists (select 1 from public.subscriptions s where s.space_id = mm.space_id and s.user_id = mm.user_id and s.status not in ('cancelled', 'ended'))
+     and exists (select 1 from public.day_results r where r.space_id = mm.space_id and r.user_id = mm.user_id and r.status <> 'no_tasks')
+  union all
+  -- 16. Active, its month over, and nothing due: no next date, or one after the month ended (unless an owner gave more time).
+  select 'month over, nothing due', s.space_id, s.user_id, 'ended ' || s.current_period_end || ', next ' || coalesce(s.next_charge_at::text, 'none')
+    from subs s
+   where s.status = 'active' and not s.cancel_at_period_end and s.current_period_end < p_now - interval '70 minutes'
+     and (s.next_charge_at is null or s.next_charge_at > s.current_period_end)
+     and not private.pays_no_fee(s.space_id, s.user_id)
+     and not exists (select 1 from public.extension_requests e where e.subscription_id = s.id and e.status = 'approved' and e.new_due_at >= p_now);
 end $$;
 
 -- Every kind, so a count of 0 is printed too.
@@ -170,4 +199,22 @@ create or replace function pg_temp.fee_watch_kinds() returns setof text language
   select unnest(array['paid but blocked', 'should be blocked', 'no fee but billed', 'free days not ended', 'due but not asked for',
     'too little time to pay', 'a new pause moved the date', 'not told it was due', 'not told the last day', 'not told ticking paused',
     'told twice', 'told after paying', 'payment gave no period', 'payment gave the wrong length', 'two payments for one period',
-    'late payment moved the date', 'period with nothing behind it', 'ticking and fee disagree']) $$;
+    'late payment moved the date', 'late payment, date not known', 'period with nothing behind it', 'ticking and fee disagree',
+    'no membership at all', 'month over, nothing due']) $$;
+
+-- What it looked at, counts only: members, paying, fee-free, in free days, past due, blocked, payments since the first day.
+create or replace function pg_temp.fee_watch_looked(p_now timestamptz, p_from timestamptz) returns text language sql stable as $$
+  with members as (
+    select m.space_id, m.user_id, private.pays_no_fee(m.space_id, m.user_id) as free from public.memberships m join public.spaces s on s.id = m.space_id
+     where m.status = 'active' and m.role = 'member' and s.status = 'active'
+  ), subs as (
+    select x.status from members mm
+    cross join lateral (select * from public.subscriptions s where s.space_id = mm.space_id and s.user_id = mm.user_id
+                          and s.status not in ('cancelled', 'ended') order by s.created_at desc limit 1) x
+  )
+  select 'looked at: ' || (select count(*) from members) || ' members (' || (select count(*) filter (where not free) from members) || ' paying, '
+      || (select count(*) filter (where free) from members) || ' fee-free); ' || (select count(*) filter (where status = 'trialing') from subs) || ' in free days, '
+      || (select count(*) filter (where status = 'active') from subs) || ' paid, ' || (select count(*) filter (where status = 'past_due') from subs) || ' past due, '
+      || (select count(*) filter (where status = 'blocked') from subs) || ' blocked; '
+      || (select count(*) from public.payments p where p.kind = 'membership' and p.status = 'success' and p.paid_at >= p_from and p.paid_at <= p_now)
+      || ' payments since the first day' $$;

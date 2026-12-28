@@ -1,6 +1,6 @@
 -- FEE-WATCH's own test (Reviewer, #830 28 Dec 14:45): a small made-up group runs through 1 to 10 January on the jobs as they
 -- run live (the notice sweep, free days, lapsed fees and renewals, reminders), so everything in it is as the rules say:
--- the watch finds nothing. Then thirteen things are broken one at a time, and each must be caught. Rolls back. Prints TAP.
+-- the watch finds nothing. Then sixteen things are broken one at a time, and each must be caught. Rolls back. Prints TAP.
 -- psql -X -v ON_ERROR_STOP=1 -f scripts/fee-watch/fee-watch.test.sql (a throwaway local database with every migration).
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -98,12 +98,9 @@ insert into breaks values
    $b$update public.subscriptions set next_charge_at = private.rules_now() - interval '3 hours' where user_id = pg_temp.u('11')$b$),
   (9, 'less than five days to pay', 'too little time to pay',
    $b$update public.subscriptions set grace_ends_at = unpaid_since + interval '2 days' where user_id = pg_temp.u('12')$b$),
+  -- 16 came from before (no invoice, like everyone from the old app): the date comes from its "due today" notice.
   (10, 'a late payment that moved the date', 'late payment moved the date',
-   $b$insert into public.invoices (space_id, user_id, subscription_id, kind, amount_kobo, currency, status, due_at, paid_at, period_start, period_end)
-      select space_id, user_id, id, 'membership', 500000, 'NGN', 'paid', '2026-12-01 10:00+00', '2026-12-01 10:00+00', '2026-12-01 10:00+00', '2027-01-01 10:00+00' from public.subscriptions where user_id = pg_temp.u('16');
-      insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, currency, kind, status, paid_at, verified_at, recorded_manually)
-      select space_id, user_id, id, 'wmt_fw_test_old', 500000, 'NGN', 'membership', 'success', '2026-12-01 10:00+00', '2026-12-01 10:00+00', true from public.invoices where user_id = pg_temp.u('16') and period_start = '2026-12-01 10:00+00';
-      update public.invoices i set period_start = p.paid_at, period_end = p.paid_at + interval '1 month' from public.payments p where p.invoice_id = i.id and p.user_id = pg_temp.u('16') and p.paid_at > '2027-01-01'$b$),
+   $b$update public.invoices i set period_start = p.paid_at, period_end = p.paid_at + interval '1 month' from public.payments p where p.invoice_id = i.id and p.user_id = pg_temp.u('16')$b$),
   (11, 'a new pause that moved the date', 'a new pause moved the date',
    $b$insert into public.pauses (id, space_id, user_id, start_day, end_day, created_at) values (pg_temp.u('c1'), pg_temp.s(), pg_temp.u('11'), '2027-01-12', '2027-01-14', '2027-01-09 09:00+00');
       insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details, created_at)
@@ -112,7 +109,15 @@ insert into breaks values
   (12, 'the blocking job missed someone', 'should be blocked',
    $b$update public.subscriptions set status = 'past_due' where user_id = pg_temp.u('13')$b$),
   (13, 'a month with nothing behind it', 'period with nothing behind it',
-   $b$update public.subscriptions set current_period_start = '2027-01-06 10:00+00', current_period_end = '2027-02-06 10:00+00', next_charge_at = '2027-02-06 10:00+00' where user_id = pg_temp.u('17')$b$);
+   $b$update public.subscriptions set current_period_start = '2027-01-06 10:00+00', current_period_end = '2027-02-06 10:00+00', next_charge_at = '2027-02-06 10:00+00' where user_id = pg_temp.u('17')$b$),
+  (14, 'a late payment whose date can''t be found', 'late payment, date not known',
+   $b$delete from public.notifications where user_id = pg_temp.u('16') and (dedupe_key like 'renew-link:%' or dedupe_key like 'renewal-failed:%');
+      update public.invoices i set period_start = p.paid_at, period_end = p.paid_at + interval '1 month' from public.payments p where p.invoice_id = i.id and p.user_id = pg_temp.u('16')$b$),
+  (15, 'a paying member with no membership', 'no membership at all',
+   $b$insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked) values (pg_temp.s(), pg_temp.u('11'), '2027-01-09', 'met', 5, 4, 80, false, false);
+      update public.subscriptions set status = 'ended' where user_id = pg_temp.u('11')$b$),
+  (16, 'a month over with nothing due', 'month over, nothing due',
+   $b$update public.subscriptions set current_period_end = private.rules_now() - interval '3 hours', next_charge_at = null where user_id = pg_temp.u('11')$b$);
 create function pg_temp.try_break(p_n int) returns text language plpgsql as $$
 declare v text;
 begin
@@ -128,7 +133,7 @@ select 'break ' || b.n || ': ' || b.what || ' is caught', position(b.want in c) 
 -- And PAUSE-FEE's kind only where PAUSE-FEE is in.
 update checks set ok = true, detail = detail || ' (PAUSE-FEE not in this database)' where name like 'break 11:%' and to_regproc('private.pause_fee_rule_from') is null;
 -- SAME-DATE's kind only where SAME-DATE is in.
-update checks set ok = true, detail = detail || ' (SAME-DATE not in this database)' where name like 'break 10:%' and to_regproc('private.same_date_period') is null;
+update checks set ok = true, detail = detail || ' (SAME-DATE not in this database)' where (name like 'break 10:%' or name like 'break 14:%') and to_regproc('private.same_date_period') is null;
 select '1..' || count(*) from checks;
 select case when ok then 'ok ' else 'not ok ' end || n || ' - ' || name || case when ok then '' else E'\n#   ' || coalesce(detail, '') end from checks order by n;
 rollback;

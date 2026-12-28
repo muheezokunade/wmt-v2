@@ -12,7 +12,7 @@
 \else
   \set same_from '2026-12-30 22:10+00'
 \endif
-\ir checks.sql
+\ir ../fee-watch/checks.sql
 begin transaction read only;
 set local statement_timeout = '30s';
 select f.kind || ' · ' || coalesce(p.first_name, '?') || ' · ' || coalesce(u.email, '?') || ' · ' || coalesce(s.slug, '?') || ' · ' || f.detail
