@@ -5,6 +5,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select no_plan();
 
+-- As coach.test.sql: on a copy of staging or production somebody may have opened it, and there may be reports. So what the
+-- update sets by itself is looked at first, and then the test starts from nothing.
+select ok((select not f.enabled or s.calls_on or exists (select 1 from private.coach_people) or exists (select 1 from private.coach_calls) or exists (select 1 from public.coach_consents)
+             from public.platform_flags f, private.coach_settings s where f.key = 'coach_report'), 'its flag is off by default: on only where the coach has been opened');
+delete from public.coach_reports;
+delete from public.coach_sessions;
+delete from public.coach_consents;
+delete from private.coach_people;
+update private.coach_settings set calls_on = false;
+update public.platform_flags set enabled = false where key in ('coach', 'coach_report');
+
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('c0ae0000-0000-4000-8000-0000000000' || p)::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(x), 'report-' || x || '@example.test' from unnest(array['e1','e2','e3','e4','e5']) x;
 insert into public.spaces (id, slug, name) values (pg_temp.u('a1'), 'report-one', 'One'), (pg_temp.u('a2'), 'report-two', 'Two');
@@ -32,7 +43,6 @@ insert into public.coach_turns (id, session_id, space_id, user_id, said, reply) 
   (pg_temp.u('d4'), pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('e2'), 'Words of another member', '{"kind":"plan","say":"Here","plan":{}}');
 
 -- Off by default --------------------------------------------------------------------------------------------------------
-select is((select enabled from public.platform_flags where key = 'coach_report'), false, 'its flag is off by default');
 update public.platform_flags set enabled = true where key = 'coach';
 select pg_temp.act_as('e1');
 select ok(not public.my_coach() ? 'report', 'a member isn''t even told about it');
