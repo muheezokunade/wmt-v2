@@ -7,6 +7,8 @@ import { needsYou, useAdminCounts } from '../../lib/adminPages';
 import { LoadError, HoldButton, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
+import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
+import { isoDate } from '../../lib/goals';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myBuddy as buddyInDay } from '../../lib/buddy';
@@ -88,7 +90,7 @@ export function Component() {
   const membership = membershipFact(mine?.subscription, isAdmin, zone, Date.now(), mine?.plan?.trial_days, feeStatus === 'no_fee');
   const leave = leaveFact(useLeaveLeft(space.id, userId).data);
   const medals = medalsFact(useMyCertificates(userId).data?.filter((c) => !c.revoked_at).length);
-  const buddyDay = buddyToday(myBuddy?.pct);
+  const buddyDay = buddyToday(myBuddy?.pct, apartOn(usePrayersApartFrom(space.id).data, isoDate(new Date())));
   const coins = shop.data?.open ? coinsLine(shop.data.coins) : day.data ? coinsLine(day.data.stats.coins) : undefined;
   const name = profile.data ? profile.data.first_name?.trim() || 'Your name' : '\u00a0';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';

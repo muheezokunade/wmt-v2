@@ -21,13 +21,15 @@ import { useShareCard } from '../../components/useShareCard';
 import { STREAK_MILESTONES } from '../../lib/streaks';
 import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, sendTicksOnClose, unsavedFor, waitingBefore, waitingFor, waitingToSend, type PendingTick, type SentDay } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
+import { FIRST_PRAYERS_APART_LINE, FIRST_PRAYERS_LINE, clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
 import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
+import { PrayersRow } from './PrayersRow';
+import { familyCountWords, isPrayerKey, prayersLeftWords, reachedWord } from '../../lib/prayersApartDay';
 import { BuddyCard } from './BuddyCard';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
@@ -417,11 +419,25 @@ export function Component() {
     );
   }
 
-  const total = tasks.length;
-  const done = tasks.filter((t) => t.done).length;
+  // PRAYERS-APART: from the start date (my_day.prayers) the five prayers stand on their own, and the 80% is her own
+  // actions. The server sends an unticked prayer as a MUST for yesterday's app; here a prayer's MUST is never counted.
+  const apart = data.prayers ?? null;
+  const prayerTasks = apart ? tasks.filter((t) => isPrayerKey(t.builtin)) : [];
+  const own = apart ? tasks.filter((t) => !isPrayerKey(t.builtin)) : tasks;
+  const listed = tasks.length;
+  const total = own.length;
+  const done = own.filter((t) => t.done).length;
   // F-16 review: an open MUST fails the day (engine rule), so the screen must not call it on track.
-  const mustLeft = tasks.filter((t) => t.must && !t.done).length;
-  const sc = score(done, total, data.standard_pct, mustLeft, mustRule.data ?? true);
+  const mustLeft = own.filter((t) => t.must && !t.done).length;
+  const prayersLeft = apart?.compulsory ? prayerTasks.filter((t) => !t.done).length : 0;
+  const prayersAll = prayerTasks.length > 0 && prayerTasks.every((t) => t.done);
+  const own0 = score(done, total, data.standard_pct, mustLeft, mustRule.data ?? true);
+  // With no own actions the prayers decide it (perfect when all five are ticked), as the close does.
+  const sc = !apart ? own0 : total === 0
+    ? { pct: prayerTasks.length ? Math.floor((prayerTasks.filter((t) => t.done).length * 100) / prayerTasks.length) : 0,
+        perfect: prayersAll, met: prayersAll || (prayerTasks.length > 0 && !apart.compulsory && prayerTasks.some((t) => t.done)), need: 0, mustOpen: false }
+    : { ...own0, met: own0.met && prayersLeft === 0, perfect: own0.perfect && (prayersAll || !apart.compulsory) };
+  const prayersWord = `${prayersLeft} prayer${prayersLeft === 1 ? '' : 's'}`;
   const mustOnly = sc.mustOpen && sc.need === 0;
   const xpNow = liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met });
   const mustWords = mustLeft === 1 ? 'action' : 'actions';
@@ -429,7 +445,7 @@ export function Component() {
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
   // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing closes.
-  const noFirstDay = Boolean(data.rules_first) && total === 0;
+  const noFirstDay = Boolean(data.rules_first) && listed === 0;
   // NEWCOMERS: their first counted day is more than a day away (the season's first day): they practise until then. As in
   // lib/firstDay.ts, written here so Today takes no shared chunk for it (the 212 KB limit).
   const nextDay = new Date(`${data.day}T12:00:00Z`);
@@ -440,7 +456,7 @@ export function Component() {
   // NEWCOMERS (Reviewer, #830 25 Dec): any day before the first counted one, the eve included, says so, not "4 more for 80%" or "Lock".
   const practiceDay = Boolean(data.first_day && data.first_day > data.day);
   const preview =
-    total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
+    listed === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
@@ -464,22 +480,22 @@ export function Component() {
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
   // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes". DAY-ONE: the same once
   // the day has closed, moments after the lock: its result is only that there was nothing to do (no_tasks).
-  const nothingToCount = total === 0 && !closedAs;
+  const nothingToCount = listed === 0 && !closedAs;
   const dayOff = locked ? data.result?.status : data.day_off;
   if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
   else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
-  else if (practiceDay && total > 0) subline = 'of today · Practice day';
+  else if (practiceDay && listed > 0) subline = 'of today · Practice day';
   else if (locked && !nothingToCount) {
     // TODAY-BACK (Reviewer, 24 Dec): the old dial's words.
     const r = closedAs?.status;
     // P-08: the coins are said once, in "Today counted" under the dial, with how many they now have.
     subline = r === 'perfect' ? 'Perfect day · +20 XP'
       : r === 'met' ? 'The day counted · +10 XP'
-        : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct)
+        : r === 'missed' && closedAs ? missedLine(closedAs, data.standard_pct, apart?.left.length ? prayersLeftWords(apart.left, data.day) : undefined)
           : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (noFirstDay) subline = 'Nothing counts yet.';
-  else if (total === 0) {
+  else if (listed === 0) {
     subline = preview
       ? `action${preview.length === 1 ? '' : 's'} tomorrow`
       : data.has_goals
@@ -487,8 +503,9 @@ export function Component() {
         : 'No actions today yet.';
   } else if (sc.perfect) subline = 'Perfect day · +20 XP';
   else if (sc.met) subline = 'The day counts · +10 XP';
-  else if (mustOnly) subline = `of today · tick your MUST ${mustWords} for the day to count`;
-  else subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
+  else if (apart && prayersLeft > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
+  else if (mustOnly) subline = `of ${apart ? 'actions' : 'today'} · tick your MUST ${mustWords} for the day to count`;
+  else subline = `of ${apart ? 'actions' : 'today'} · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
@@ -565,11 +582,13 @@ export function Component() {
   // RULES-FIRST: or, if they put the welcome off before the rules, when Day 1 comes.
   const welcoming = Boolean(data.rules_first || (preview && tmr?.first_day && (!locked || nothingToCount)));
   const withWelcome = welcoming ? cards.length : Infinity;
-  if (!locked && !practiceDay && total > 0 && minsLeft <= 60 && !sc.perfect) {
+  if (!locked && !practiceDay && listed > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
-      text: sc.met
-        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done} more for a perfect day.`
+      text: apart && prayersLeft > 0
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${apart.left.length ? prayersLeftWords(apart.left, data.day) : 'A prayer isn’t'} ticked yet.`
+        : sc.met
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done + prayerTasks.filter((t) => !t.done).length} more for a perfect day.`
         : mustOnly
           ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. Your MUST ${mustWords} ${mustLeft === 1 ? 'is' : 'are'} still open.`
           : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
@@ -577,7 +596,7 @@ export function Component() {
     });
   }
   // Evening close (C4): from 8pm, until the day is closed or locked.
-  if (!locked && total > 0 && evening && closedToday.data === false) {
+  if (!locked && listed > 0 && evening && closedToday.data === false) {
     cards.push({ id: 'close', text: 'Close your day in 60 seconds.', action: { label: 'Close my day', to: '/today/close' } });
   }
   if (data.plan_month) {
@@ -610,8 +629,11 @@ export function Component() {
     }
   // CARD-02: something worth sharing, as a card for WhatsApp status.
   // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
-  if (data.result ? data.result.status === 'perfect' : sc.perfect) {
-    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(async () => (await shareCards()).perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
+  // SAYS-OTHERWISE 6: from the start date, with none of her own the card is the five prayers; with neither (excused, no
+  // actions) there's nothing to show, so no card.
+  const cardPrayers = apart && total === 0 && prayersAll ? prayerTasks.length : 0;
+  if ((data.result ? data.result.status === 'perfect' : sc.perfect) && (!apart || total > 0 || cardPrayers > 0)) {
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(async () => (await shareCards()).perfectDayCard(data.day, apart ? done : done || total, { streak: data.stats.streak, xp: data.stats.xp }, cardPrayers)) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
     cards.push({
@@ -722,7 +744,7 @@ export function Component() {
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
   // My own % is the one on the dial: live while the day is open, then how it closed.
-  const myPct = (theirs: number | null) => (closedAs ? (closedAs.pct ?? theirs) : total > 0 ? sc.pct : theirs);
+  const myPct = (theirs: number | null) => (closedAs ? (closedAs.pct ?? theirs) : listed > 0 ? sc.pct : theirs);
   // Me, my buddy, then the rest by name: the same order as Community.
   const rank = (m: { me: boolean; buddy: boolean }) => (m.me ? 0 : m.buddy ? 1 : 2);
   const circles = [...(family?.members ?? [])].sort((a, b) => rank(a) - rank(b) || (a.first_name ?? '').localeCompare(b.first_name ?? '')).slice(0, 5);
@@ -731,7 +753,7 @@ export function Component() {
   // Only my buddy has one left, and the buddy card already says it. (After a missed day that card says the miss instead.)
   const buddySaysIt = mustOpen.length === 1 && mustOpen[0]!.buddy && !buddyDue?.missed;
   // My own circle follows the same rule (Reviewer, 23 Dec): a MUST still open, or my day closed as missed, isn't on track.
-  const myMustLeft = closedAs ? (closedAs.status === 'missed' ? 1 : 0) : (mustRule.data ?? true) ? mustLeft : 0;
+  const myMustLeft = closedAs ? (closedAs.status === 'missed' ? 1 : 0) : ((mustRule.data ?? true) ? mustLeft : 0) + prayersLeft;
   const onTrack = (family?.members ?? []).filter((m) => !mustOpen.includes(m) && !(m.me && myMustLeft) && ((m.me ? myPct(m.pct) : m.pct) ?? -1) >= data.standard_pct).length;
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key] })) : [];
@@ -745,11 +767,11 @@ export function Component() {
   // more) at a moment no thumb could see coming, so a tap meant for the next action landed on another one. The line under
   // the actions says how many are still waiting.
   const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
-  const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  const finished = [...own, ...bonus].filter((t) => !isOpen(t));
   // TICK-STILL: of those, how many are still on their way to the server (about 5 seconds and more).
   const sendingDone = finished.filter((t) => waiting.has(t.id)).length;
   const openBonus = bonus.filter(isOpen);
-  const groups = groupTasks(tasks.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
+  const groups = groupTasks(own.filter(isOpen), { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] });
   // Prayers are named first, as on the live page.
   const doneNames = [...finished.filter((t) => t.builtin), ...finished.filter((t) => !t.builtin)].map((t) => nameOf(t, remember).title);
   const doneLine = doneNames.length > 3 ? `${doneNames.slice(0, 2).join(', ')} and ${doneNames.length - 2} more`
@@ -757,10 +779,12 @@ export function Component() {
   // TODAY-BACK: the old list heading.
   const headStatus = locked && !nothingToCount ? 'Locked'
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
-      : total === 0 || noFirstDay ? null
+      : listed === 0 || noFirstDay ? null
         : sc.met ? 'On track'
-          : mustOnly ? 'MUST open'
-            : `${sc.need} to go`;
+          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320.
+          : apart && prayersLeft > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
+            : mustOnly ? 'MUST open'
+              : `${sc.need + prayersLeft} to go`;
   const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
     : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done')
       : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}`;
@@ -804,7 +828,7 @@ export function Component() {
       />
       <div className={s.body} data-tablet="" data-laptop="">
         {/* TODAY-BACK (Muheez, 24 Dec): Today as it was before #789, with everything fixed since. */}
-        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={total === 0 ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
+        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={listed === 0 ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -814,7 +838,8 @@ export function Component() {
             figure={preview ? preview.length : (closedAs?.pct ?? sc.pct)}
             unit={preview ? undefined : '%'}
             subline={subline}
-            closes={total === 0 || practiceDay ? undefined : lockLabel}
+            narrow={Boolean(apart)}
+            closes={listed === 0 || practiceDay ? undefined : lockLabel}
           />
           {themed && prayerNote}
           {zoneMismatch && (
@@ -870,7 +895,7 @@ export function Component() {
             <p className={s.familySoonText}>You&apos;ll be placed {practise ? 'before your first day' : 'within 24 hours'}. We&apos;ll tell you when they&apos;re ready.</p>
           </section>
         ) : (
-          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue} apart={Boolean(apart)}
             asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
 
@@ -901,7 +926,7 @@ export function Component() {
         {missUp && nextStep}
 
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
-        {closedAs && total > 0 && (
+        {closedAs && listed > 0 && (
           <section className={s.closed} aria-label="How today closed">
             <h2 className={s.closedLabel}>{closedAs.status === 'missed' ? 'Today didn’t count' : closedAs.status === 'perfect' ? 'Perfect day' : 'Today counted'}</h2>
             {/* A missed day's reason is on the dial. */}
@@ -942,10 +967,23 @@ export function Component() {
             </>
           ) : (
             <>
+              {/* PRAYERS-APART: the five prayers as their own small group, above her own actions. */}
+              {apart && prayerTasks.length > 0 && (
+                <PrayersRow
+                  tasks={prayerTasks.map((t) => ({ id: t.id, key: t.builtin as string, title: nameOf(t, remember).title, spoken: t.title, when: taskWhen(t, prayers), done: t.done }))}
+                  remember={remember}
+                  inactive={locked || blocked}
+                  onTick={(id, isDone) => {
+                    const last = justTicked.current;
+                    if (isDone && last?.id === id && Date.now() - last.at < UNTICK_PAUSE_MS) return;
+                    setConfirm({ id, done: isDone });
+                  }}
+                />
+              )}
               <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 <span style={{ flex: 1 }}>
                   <span className={s.listTitle}>Today&apos;s actions</span>
-                  <span className={s.listSub}>{total > 0 ? listSub : noFirstDay ? 'From your first day' : 'None today'}</span>
+                  <span className={s.listSub}>{total > 0 ? listSub : apart && listed > 0 ? 'None of your own today' : noFirstDay ? 'From your first day' : 'None today'}</span>
                 </span>
                 {/* TH-01: the designs' progress ring, in Dawn and Dusk (the line above says the same in words). */}
                 <svg className={s.listRing} width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
@@ -968,9 +1006,9 @@ export function Component() {
               )}
               {/* FIRST-PRAYERS: the morning the prayers first count, one quiet line above them, that day only. */}
               {open && !closedAs && data.prayers_first && tasks.some((t) => t.builtin) && (
-                <p className={s.empty}>{FIRST_PRAYERS_LINE}</p>
+                <p className={s.empty}>{apart ? FIRST_PRAYERS_APART_LINE : FIRST_PRAYERS_LINE}</p>
               )}
-              {open && total === 0 && (
+              {open && listed === 0 && (
                 <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
               )}
               {open && finished.length > 0 && (
@@ -1019,10 +1057,11 @@ export function Component() {
               {open && tasks.some((t) => t.builtin) && (
                 <div className={s.salah}>
                   <div className={s.salahHead}>
-                    <span className={s.salahLabel}>{!locked && profile.data && !place ? <Link to="/you/settings">Set your city to see prayer times</Link> : 'Fajr, Dhuhr, Asr, Maghrib and Isha are built in.'}</span>
+                    <span className={s.salahLabel}>{!locked && profile.data && !place ? <Link to="/you/settings">Set your city to see prayer times</Link> : apart?.compulsory ? 'The five prayers don’t count towards the 80%. Leave one and the day is missed.' : apart ? 'The five prayers don’t count towards the 80%.' : 'Fajr, Dhuhr, Asr, Maghrib and Isha are built in.'}</span>
                     <HelpButton about="the five prayers">
-                      They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
-                      they count toward your day like any action. To make one MUST, use Settings.
+                      They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed{apart ? '.' : ';'}
+                      {apart?.compulsory ? ' They don’t count towards the 80%, but leave one unticked and the day is missed.'
+                        : apart ? ' They don’t count towards the 80%.' : ' they count toward your day like any action. To make one MUST, use Settings.'}
                       {sister ? ` ${SISTER_LINE}` : ''}
                       {/* P-07: the word on the list, explained where the list is. */}
                       {tasks.some((t) => t.must) && ' Missing an action marked MUST means the day counts as missed.'}
@@ -1054,7 +1093,7 @@ export function Component() {
           ))}
 
           {/* After closing: tomorrow, with its plan a tap away. */}
-          {closedAs && total > 0 && !preview && (
+          {closedAs && listed > 0 && !preview && (
             <section className={s.tomorrow} aria-label="Tomorrow">
               <h3 className={s.groupHead}>{tomorrowTitle.toUpperCase()}</h3>
               <p className={s.tomorrowAt}>
@@ -1070,7 +1109,7 @@ export function Component() {
             <Link to="/community/family" className={s.family}>
               <span className={s.familyHead}>
                 <span className={s.familyName}>{familyTitle(family.name)}</span>{' '}
-                <span className={s.familyCount}>{onTrack} of {family.members.length} on track</span>
+                <span className={s.familyCount}>{familyCountWords(onTrack, family.members.length, data.standard_pct, Boolean(apart))}</span>
               </span>
               {/* FAMILY-MUST: who is at 80% or more with a MUST action still open. */}
               {mustOpen.length > 0 && !buddySaysIt && (
@@ -1098,7 +1137,8 @@ export function Component() {
                   return (
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
                     <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
-                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined} />
+                      status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined}
+                      {...(apart && !ended ? { onTrackWord: reachedWord(data.standard_pct) } : {})} />
                   );
                 })}
               </span>
@@ -1123,6 +1163,7 @@ export function Component() {
                 mode={confirm.done ? 'untick' : 'tick'}
                 title={t.title}
                 excusedPrayer={t.builtin && remember ? t.title : null}
+                apartPrayer={apart && isPrayerKey(t.builtin) && !remember ? (apart.compulsory ? 'compulsory' : 'open') : null}
                 onYes={() => {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);

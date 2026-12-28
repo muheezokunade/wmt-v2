@@ -144,6 +144,11 @@ test('a tick, then two more taps on the same spot: it stays ticked', async ({ pa
   await page.goto('/dev/today?at=12:00');
   const doneLine = page.getByRole('button', { name: /^\d+ done/ });
   await doneLine.click();
+  // A person's pause (Reviewer, #830 28 Dec 15:20). On the iPhone project's short screen (390 x 664) Playwright scrolls the
+  // done line and then the first open tile to the middle before pressing, so both land on the same point about 120 ms apart:
+  // the double-tap guard then rightly ignores the second as the same tap twice, and the tick never happens. A member has to
+  // scroll between those two taps, so they never meet it; the guard stays as it is.
+  await page.waitForTimeout(PERSON);
   const checkedNames = () => page.$$eval('[role=checkbox][aria-checked=true]', (els) => els.map((e) => e.getAttribute('aria-label')!.split(',')[0]));
   const before = await checkedNames();
   const open = page.getByRole('checkbox', { checked: false }).first();
