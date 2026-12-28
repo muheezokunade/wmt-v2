@@ -243,6 +243,22 @@ describe('MEMBERS-FILTERS: New, Paused, Nothing to tick, and the owner\'s number
     expect(row('Setting')).toBeNull();
   });
 
+  // ADMIN-QUIET (998200): away all day today shows no chip in place of "Quiet 5 days"; the row's pause words stay.
+  it('ADMIN-QUIET: someone away all day shows no chip, and keeps their pause words', async () => {
+    vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: [
+      { ...base, user_id: 'p', first_name: 'Rahma', status: 'paused', quiet_days: 0, paused_until: when(4).slice(0, 10), nothing_to_tick: null },
+      { ...base, user_id: 'q', first_name: 'Quietened', status: 'paused', quiet_days: 0, nothing_to_tick: { why: 'paused' } },
+      { ...base, user_id: 'z', first_name: 'Zainab', status: 'quiet', quiet_days: 5, nothing_to_tick: null },
+    ], isPending: false, isError: false } as never);
+    renderApp('/admin/members', asAdmin);
+    expect((await screen.findByText('Rahma')).closest('button')?.textContent).toMatch(/Paused to/);
+    expect(row('Rahma')?.textContent).not.toMatch(/Quiet|On track|New\b/);
+    expect(row('Quietened')?.textContent).toContain('All actions paused');
+    expect(row('Quietened')?.textContent).not.toMatch(/Quiet \d|On track/);
+    expect(row('Zainab')?.textContent).toContain('Quiet 5 days');
+    expect(screen.getByText(/Quiet = no tick for 3 days or more\. Paused days don’t count\./)).toBeTruthy();
+  });
+
   it('the filters come in the order Muheez looks for them, for admins too', async () => {
     renderApp('/admin/members', asAdmin);
     const group = await screen.findByRole('group', { name: 'Show' });

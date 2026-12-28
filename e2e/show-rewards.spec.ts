@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // SHOW-REWARDS (#27, Reviewer 19 Dec): You › Medals and certificates, every belt and streak still to earn, and the

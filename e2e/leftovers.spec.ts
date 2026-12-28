@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // What was left of the UX audit (#27, 23 Dec): the parts only a browser can show.
 const LOOKS = ['plain', 'dawn', 'dusk'] as const;

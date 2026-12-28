@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // PLANS-01: 3, 6 and 12-month plans, at 390, 820 and 1440 in Plain, Dawn and Dusk. A synthetic member (and owner); every

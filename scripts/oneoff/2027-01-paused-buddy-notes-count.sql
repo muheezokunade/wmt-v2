@@ -1,6 +1,6 @@
 -- PAUSED-BY-ACTIONS: how many open buddy notes are owed by someone who was paused all day on the day each is due, by an
 -- admin's pause or by every action of theirs (private.prayers_paused, 897000). Read-only, counts only: no names, no ids.
--- Works before and after 20270222998100. Run with psql -f.
+-- Works before and after 20270222998100 (it doesn't need the update). Run with psql -f, or through go-live's oneoff.
 begin transaction read only;
 select count(*)                                                         as open_notes_owner_paused,
        count(*) filter (where i.due_at <= now())                        as overdue_now,

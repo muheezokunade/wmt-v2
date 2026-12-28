@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // Live test, 4 Dec: on Muheez's iPhone the Qur'an tab scrolled sideways once "Pages read today"
 // was open. iPhone Safari zooms into any field under 16px when it gets focus, so on a touch

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './helpers/test';
 import { checkFocusSession, checkFocusTimer } from './helpers/quran-focus';
 
 test.skip(({ browserName }) => browserName !== 'webkit', 'Use the iPhone WebKit project');

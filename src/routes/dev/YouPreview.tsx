@@ -209,7 +209,16 @@ export function YouPreview() {
         member('n2', 'Sodiq', 'brother', { family_id: null, family_name: null, avg7: null, set_up: false, joined_at: ahead(-1) + 'T09:00:00Z', subscription_status: null }),
       ] : []),
     ]);
-    qc.setQueryData(['admin-members', SPACE.id], sampleMembers);
+    // ADMIN-QUIET (998200): ?away=old or ?away=new, four made-up members as the database gives them before and after: one
+    // on a full pause, one with every action paused, one truly quiet, one back yesterday.
+    const away = params.get('away');
+    const awayMembers = away === 'old' || away === 'new' ? asAdmin([
+      member('fa', 'Faridah', 'sister', { avg7: null, paused_until: ahead(4), ...(away === 'new' ? { status: 'paused', quiet_days: 0 } : { status: 'quiet', quiet_days: 12 }) }),
+      member('su', 'Sumayyah', 'sister', { family_id: 'fam-4', family_name: 'Noor', avg7: null, nothing_to_tick: { why: 'paused' }, ...(away === 'new' ? { status: 'paused', quiet_days: 0 } : { status: 'quiet', quiet_days: 9 }) }),
+      member('bi', 'Bilal', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: null, status: 'quiet', quiet_days: 16 }),
+      member('kh', 'Khadijah', 'sister', { family_id: 'fam-3', family_name: 'Sabr', avg7: 72, ...(away === 'new' ? { status: 'on_track', quiet_days: 1 } : { status: 'quiet', quiet_days: 11 }) }),
+    ]) : null;
+    qc.setQueryData(['admin-members', SPACE.id], awayMembers ?? sampleMembers);
     qc.setQueryData(['admin-members', SPACE.id, 'numbers'], sampleMembers.map((r) => ({ ...r, whatsapp: NUMBERS[String((r as Record<string, unknown>).user_id)] ?? null })));
     // OWNER-ONLY: a made-up number for "Show WhatsApp number" (no database in a sample).
     setSampleNumber({ whatsapp: '+234 800 000 0011', leftToday: params.has('admin') ? 19 : null });

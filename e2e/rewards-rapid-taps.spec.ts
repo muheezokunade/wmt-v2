@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { answerSheet, canTick, hasMember, showDone, signIn } from './support';
 
 // G-03 strict standard (#27, 12 Dec): "rapid tapping in the app (20 ticks/unticks in 2 s) holding the daily

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // STAR-NOTE (Reviewer, 22 Dec): on Community > Voice notes, her own note has a Star that keeps it past 90 days.
