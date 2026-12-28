@@ -51,6 +51,8 @@ type VoiceRecorderProps = {
    * so a screen with its own Save (Close my day) can send it first instead of losing it.
    */
   onState?: (state: { recording: boolean; unsent: Recording | null }) => void;
+  /** RECITE-TO: the screen has its own Send for the recording and the rest together (with `onState`), so this one is left out. */
+  noSend?: boolean;
 };
 
 const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
@@ -66,7 +68,7 @@ const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
  * TEN-MINUTES (#830, 24 Dec): a call pauses it and they carry on in the same note, the screen stays on, and with
  * `keepAs` a note that wasn't sent is here when they come back.
  */
-export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState }: VoiceRecorderProps) {
+export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, keepAs, keepOnSend = false, sendError, onState, noSend = false }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
@@ -93,6 +95,15 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   // A phone that locks takes the microphone, and stops a long note on its way.
   useWakeLock(phase === 'recording' || phase === 'finishing' || phase === 'sending');
   useEffect(() => (busy ? holdUpdates() : undefined), [busy]);
+  // RECITE-TO (Reviewer, 26 Dec): tapping the round button swaps it for Stop, a new button, so focus fell to the page.
+  // After a tap that starts or carries on recording, focus goes to Stop, where the finger and the screen reader already are.
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (phase === 'starting') return;
+    if (phase === 'recording' && tapped.current) stopRef.current?.focus();
+    tapped.current = false;
+  }, [phase]);
   useEffect(() => {
     onState?.({
       recording: phase === 'starting' || phase === 'recording' || phase === 'paused' || phase === 'finishing',
@@ -488,7 +499,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           Redo
         </button>
         {phase === 'recording' ? (
-          <button type="button" className={s.big} aria-label="Stop recording" onClick={stop}>
+          <button ref={stopRef} type="button" className={s.big} aria-label="Stop recording" onClick={stop}>
             <span className={s.square} />
           </button>
         ) : phase === 'recorded' || phase === 'sending' || phase === 'finishing' ? (
@@ -498,14 +509,14 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         ) : (
           <span className={s.bigWrap}>
             <button type="button" className={s.big} aria-label={phase === 'paused' ? 'Carry on recording' : 'Start recording'}
-              onClick={() => void (phase === 'paused' ? carryOn() : start())} disabled={phase === 'starting' || looking}>
+              onClick={() => { tapped.current = true; void (phase === 'paused' ? carryOn() : start()); }} disabled={phase === 'starting' || looking}>
               <span className={s.dot} />
             </button>
             {/* N-30: the red button says what it does. */}
             <span className={s.bigLabel} aria-hidden="true">{phase === 'paused' ? 'Tap to carry on' : 'Tap to record'}</span>
           </span>
         )}
-        <button
+        {noSend ? <span className={s.side} aria-hidden="true" style={{ visibility: 'hidden' }} /> : <button
           type="button"
           className={`${s.side} ${s.send}`}
           onClick={onSendClick}
@@ -513,7 +524,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7-7-1z" /></svg>
           {phase === 'sending' || (phase === 'finishing' && sendAfterStop.current) ? 'Sending…' : 'Send'}
-        </button>
+        </button>}
       </div>
 
       {phase === 'paused' && !micOff && <p className={s.message} role="status">Recording paused. What you&apos;ve said is kept.</p>}
