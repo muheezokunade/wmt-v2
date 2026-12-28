@@ -33,7 +33,8 @@ import { setSampleNumber } from '../../lib/memberWhatsapp';
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
  * YOU-LOOK: /dev/you?week&member&paid (a member with a week behind them); ?new&member&nobuddy&trial&zero (their first evening).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
- * PAID-UP-TO: /dev/you/membership?paidlast (paid on their last free day: paid up to the 10 February lock).
+ * PAID-UP-TO: /dev/you/membership?paidlast (paid on their last free day: paid up to the 10 February lock); ?freelast (free
+ *   days to the 11pm lock on 10 January: what paying now buys).
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
@@ -133,6 +134,8 @@ export function YouPreview() {
         ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(params.has('trial') ? 7 : 3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
         ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
+        : params.has('freelast')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('paidlast')
         ? {
             // PAID-UP-TO: paid at 3pm on their last free day (10 January); the month runs to the 10 February lock, 11pm.

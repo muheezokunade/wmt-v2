@@ -1,12 +1,13 @@
 import type { Subscription } from './membership';
+import { lastPaidAt } from './membershipWords';
 
 /** YOU-LOOK (approved by Muheez, 22 Dec): each row on You leads with its live fact. Nothing is claimed that isn't known. */
 export type Fact = { fact?: string; rest: string; due?: boolean };
 
 const short = (at: string | number, timeZone: string) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(new Date(at));
-/** The last paid day, as Membership says it ("Paid up to"): the day before the period ends, and never a day that has passed. */
-const lastPaid = (periodEnd: string, timeZone: string, now: number) => short(Math.max(Date.parse(periodEnd) - 86_400_000, now), timeZone);
+/** The last paid day, as Membership says it ("Paid up to", lastPaidAt), in their own time zone, and never a day that has passed. */
+const lastPaid = (periodEnd: string, timeZone: string, now: number, lock?: string) => short(Math.max(lastPaidAt(periodEnd, lock, timeZone), now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
 export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null): Fact {

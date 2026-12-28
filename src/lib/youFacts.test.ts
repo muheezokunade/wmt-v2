@@ -10,6 +10,8 @@ describe('the facts on You (YOU-LOOK)', () => {
   it('membership: where it stands, on the member’s own calendar', () => {
     // The last paid day, as Membership says it ("Paid up to 13 January"): the next payment is on the 14th, 00:30 in Lagos.
     expect(fact({ current_period_end: '2027-01-13T23:30:00Z' }).fact).toBe('Paid to 13 Jan');
+    // PAID-UP-TO: a month that ends at the 11pm lock (after free days) covers that day itself, as Membership says.
+    expect(fact({ current_period_end: '2027-02-10T22:00:00Z' }).fact).toBe('Paid to 10 Feb');
     expect(fact({ current_period_end: '2026-12-22T15:00:00Z' }).fact).toBe('Paid to 22 Dec'); // ends later today: never a day that has passed
     expect(fact({ current_period_end: '2026-12-20T09:00:00Z', next_charge_at: '2026-12-28T09:00:00Z' })).toMatchObject({ fact: 'Payment due 28 Dec', due: true });
     expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free trial to 31 Dec');

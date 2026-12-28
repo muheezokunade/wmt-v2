@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { accessToken } from './auth';
+import { lastPaidAt } from './membershipWords';
 import { supabase } from './supabase';
 
 export type PaymentMember = {
@@ -264,10 +265,11 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   return [...items.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent));
 }
 
-/** The last paid day, as the member's own page says it ("Paid up to"). Never a day that has passed while they still have access. */
-export function paidTo(until: string, now = Date.now()): string {
+/** The last paid day, as the member's own page says it ("Paid up to", lastPaidAt). Never a day that has passed while they still
+ *  have access. */
+export function paidTo(until: string, now = Date.now(), lock?: string): string {
   const end = Date.parse(until);
-  return new Date(end > now ? Math.max(end - 86_400_000, now) : end - 86_400_000).toISOString();
+  return new Date(end > now ? Math.max(lastPaidAt(end, lock), now) : lastPaidAt(end, lock)).toISOString();
 }
 
 /** NO-EXIT-CHARGE: leaving is free. Only a charge from before that, or notes still owed, is worth showing. */

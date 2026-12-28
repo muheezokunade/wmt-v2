@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Membership, Subscription } from './membership';
-import { accessTo, cardExpiry, firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
+import { accessTo, cardExpiry, firstPaymentTerms, lastPaidAt, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo, waitingLine } from './membershipWords';
 
 const NOW = Date.parse('2026-12-22T10:00:00Z');
 const MONTHLY = { months: 1, amount_kobo: 500000 };
@@ -112,8 +112,10 @@ describe('M-51: the day access ends is the same day everywhere', () => {
   });
 });
 
-// PAID-UP-TO (FEES-JANUARY, Reviewer #830 28 Dec 01:33): the last paid day is the last day whose lock (11pm) the paid time
-// reaches. Times are built in the machine's own zone, as longDate writes them, so these hold anywhere.
+// PAID-UP-TO (FEES-JANUARY, Reviewer #830 28 Dec 01:33 and 01:43): the last paid day is the last day whose lock (11pm unless the
+// group says otherwise) the paid time reaches. The notice says the same with private.last_paid_day: its test,
+// supabase/tests/database/late_payment_paid_up_to.test.sql, has these cases too; change both together.
+// Times are built in the machine's own zone, as longDate writes them, so these hold anywhere.
 describe('PAID-UP-TO: the last day the paid time covers', () => {
   const at = (m: number, d: number, h: number, min = 0) => new Date(2027, m - 1, d, h, min).toISOString();
   it('a month ending at midnight covers the day before', () => {
@@ -129,5 +131,23 @@ describe('PAID-UP-TO: the last day the paid time covers', () => {
   it('a group with another lock time goes by its own', () => {
     expect(paidUpTo(at(2, 10, 22, 30), '22:30')).toBe('10 February 2027');
     expect(paidUpTo(at(2, 10, 22, 30))).toBe('9 February 2027');
+    expect(paidUpTo(at(2, 10, 22, 29), '22:30')).toBe('9 February 2027');
+  });
+  it('a group that closes after midnight: 12:30am on the 11th is the 10th\u2019s close', () => {
+    expect(paidUpTo(at(2, 11, 0, 30), '00:30:00')).toBe('10 February 2027');
+    expect(paidUpTo(at(2, 11, 0, 0), '00:30:00')).toBe('9 February 2027');
+    expect(paidUpTo(at(2, 10, 23, 30), '00:30')).toBe('9 February 2027');
+  });
+  it('in the member\u2019s own time zone: 10pm UTC is the lock in Lagos and before it in London', () => {
+    expect(longDate(lastPaidAt('2027-02-10T22:00:00Z', '23:00', 'Africa/Lagos'))).toBe(longDate(Date.parse(at(2, 10, 12))));
+    expect(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })
+      .format(lastPaidAt('2027-02-10T22:00:00Z', '23:00', 'Europe/London'))).toBe('9 February');
+    expect(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })
+      .format(lastPaidAt('2027-02-10T23:00:00Z', '23:00', 'Europe/London'))).toBe('10 February');
+  });
+  it('after free days that end at the lock, the paid month starts the next day and runs to that day a month on', () => {
+    const trial = has({ status: 'trialing', trial_ends_at: at(1, 10, 23) }).subscription;
+    expect(firstPaymentTerms(MONTHLY, trial, new Date(at(1, 9, 12)))[1]).toBe(
+      'Pay \u20a65,000 today and your month starts on 11 January 2027 and runs to 10 February 2027. This payment can\u2019t be refunded if you leave early.');
   });
 });

@@ -3,14 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LeftNote } from '../../app/LeftNote';
 import { useSpace } from '../../app/space';
 import { Button, ButtonLink, HoldButton, Sheet, TextButton } from '../../components/ui';
-import { longDate } from '../../lib/membershipWords';
+import { lastPaidAt, longDate } from '../../lib/membershipWords';
 import { leaveMessage, leaveSpace, leavingKey, useLeaving } from '../../lib/leaveSpace';
 import { openGroup } from '../../lib/openGroup';
 import { mySpacesKey, type MySpace } from '../../lib/spaces';
 import s from './You.module.css';
 
 /** As Membership says it: a paid month shows its last paid day, a free trial the day it ends, and never a day that has passed. */
-const day = (iso: string, trial = false) => (trial ? longDate(iso) : longDate(Math.max(Date.parse(iso) - 86_400_000, Date.now())));
+const day = (iso: string, trial = false) => (trial ? longDate(iso) : longDate(Math.max(lastPaidAt(iso), Date.now())));
 
 /** Settings › Your groups, for someone in more than one: open another, or leave one (SPACES-EXIT). */
 export function YourGroups({ userId, groups }: { userId: string; groups: MySpace[] }) {
