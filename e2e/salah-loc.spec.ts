@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // SALAH-LOC (Muheez, 18 Dec): prayer times from the phone's location, in Settings → Prayer times, at 390 px in Plain,

@@ -22,4 +22,17 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // NO-REAL-ALADHAN (Reviewer, #830 28 Dec 07:04): browser tests take `test` from e2e/helpers/test.ts, which answers
+    // api.aladhan.com with fixed times, so no spec depends on the real service.
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/helpers/test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{
+        name: '@playwright/test',
+        importNames: ['test'],
+        message: "Import test (and expect) from './helpers/test' (or './test' inside helpers): it answers aladhan with fixed times.",
+      }] }],
+    },
+  },
 );

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './helpers/test';
 import { checkFocusSession, checkFocusTimer } from './helpers/quran-focus';
 
 test('Finish ten verses and resume between cards', async ({ page }) => checkFocusSession(page));
