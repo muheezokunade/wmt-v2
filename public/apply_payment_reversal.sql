@@ -8,6 +8,7 @@
 --   20270221570000_plans01_long_plans.sql
 --   20270221770000_pay_beta_1_refund_card.sql
 --   20270221990000_refund_days.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION public.apply_payment_reversal(p_reference text, p_kind text, p_amount_kobo bigint, p_refund_id bigint DEFAULT NULL::bigint)
  RETURNS text
@@ -89,7 +90,8 @@ begin
           -- Nothing left paid: past due with the usual grace, so they can pay again.
           if v_end <= private.rules_now() then
             update public.subscriptions
-               set status = 'past_due', grace_ends_at = private.rules_now() + interval '5 days', failed_attempts = 0
+               set status = 'past_due', unpaid_since = private.rules_now(),
+                   grace_ends_at = private.fee_deadline(space_id, user_id, private.rules_now()), failed_attempts = 0
              where id = v_sub.id and status in ('active', 'past_due');
           end if;
         end if;

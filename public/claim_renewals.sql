@@ -10,6 +10,9 @@
 --   20270222166000_deactivate_member.sql
 --   20270222640000_refund_told.sql
 --   20270222730000_notices_wait.sql
+--   20270222930000_no_fee.sql
+--   20270222940000_fee_deadline.sql
+--   20270222950000_fee_words.sql
 
 CREATE OR REPLACE FUNCTION public.claim_renewals(p_limit integer DEFAULT 20)
  RETURNS TABLE(subscription_id uuid, reference text, amount_kobo bigint, currency text, email text, authorization_code text)
@@ -36,6 +39,8 @@ begin
        and not exists (select 1 from public.memberships ms where ms.space_id = s.space_id and ms.user_id = s.user_id and ms.status = 'deactivated')
        -- CLOSED-GROUP: only an open group's members are renewed.
        and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
+       -- NO-FEE (930000): never for someone who pays no fee.
+       and not private.pays_no_fee(s.space_id, s.user_id)
        -- PAYMENTS-CHECK: only someone who is in the group.
        and exists (select 1 from public.memberships am where am.space_id = s.space_id and am.user_id = s.user_id and am.status = 'active')
        and s.next_charge_at is not null and s.next_charge_at <= private.rules_now()
@@ -60,8 +65,12 @@ begin
       -- for a member with no card (never "didn't go through" when nothing was charged).
       -- REFUND-TOLD: not to someone who has just had their money back; Membership says what to do if they want to stay.
       if r.refunded_kobo is null then
-        perform private.queue_notification_by_day(r.space_id, r.user_id, 'system', 'Your membership is due',
-          'Pay ' || private.money_text(r.amount_kobo, r.currency) || ' from Membership within 5 days to keep ticking.',
+        perform private.queue_notification_by_day(r.space_id, r.user_id, 'system', 'Your membership is due today',
+          private.money_text(r.amount_kobo, r.currency) || ' keeps the platform and community running. Pay from Membership by '
+            || private.deadline_words(r.space_id, r.user_id, private.fee_deadline(r.space_id, r.user_id,
+                 (select case when x.status = 'past_due' then coalesce(x.unpaid_since, x.next_charge_at, private.rules_now())
+                              else coalesce(x.next_charge_at, private.rules_now()) end from public.subscriptions x where x.id = r.id)))
+            || case when private.paused_by_more_than_fee(r.space_id, r.user_id) then '.' else ' to keep ticking.' end,
           '/you/membership', 'renew-link:' || r.id || ':' || (r.current_period_end at time zone 'Africa/Lagos')::date, true);
       end if;
       perform private.renewal_missed(r.id, 'no reusable card: renew link sent');

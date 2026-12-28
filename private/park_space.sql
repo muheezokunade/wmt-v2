@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222270000_close_group.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION private.park_space(p_space uuid)
  RETURNS void
@@ -19,7 +20,7 @@ begin
     v_report := private.process_day_close_batch(private.rules_now(), 500, p_space);
     exit when (v_report ->> 'closed')::int + (v_report ->> 'failed')::int + (v_report ->> 'skipped')::int = 0;
   end loop;
-  update public.subscriptions set trial_ends_at = trial_ends_at + c_park, next_charge_at = next_charge_at + c_park, grace_ends_at = grace_ends_at + c_park
+  update public.subscriptions set trial_ends_at = trial_ends_at + c_park, next_charge_at = next_charge_at + c_park, grace_ends_at = grace_ends_at + c_park, unpaid_since = unpaid_since + c_park
    where space_id = p_space and status not in ('ended', 'blocked');
   update public.membership_exits set access_until = access_until + c_park where space_id = p_space and ended_at is null;
   update public.extension_requests set deadline = deadline + c_park where space_id = p_space and status = 'pending';

@@ -3,6 +3,8 @@
 -- Trigger: memberships_priced_space on memberships
 -- Migrations that create or patch it:
 --   20270221540000_mt05_platform_console.sql
+--   20270222940000_fee_deadline.sql
+--   20270222950000_fee_words.sql
 
 CREATE OR REPLACE FUNCTION private.joined_priced_space()
  RETURNS trigger
@@ -25,9 +27,9 @@ begin
   if v_plan.id is null or v_plan.amount_kobo = 0 then return null; end if;
   if v_plan.trial_days > 0 and not exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.user_id) then return null; end if;
   insert into public.subscriptions (space_id, user_id, plan_id, status, grace_ends_at)
-  values (new.space_id, new.user_id, v_plan.id, 'past_due', private.rules_now()) returning id into v_id;
-  perform private.queue_notification(new.space_id, new.user_id, 'system', 'Pay to get started',
-    (select name from public.spaces where id = new.space_id) || ' is ' || private.money_text(v_plan.amount_kobo, v_plan.currency) || ' a month. Pay from Membership to start ticking.',
+  values (new.space_id, new.user_id, v_plan.id, 'past_due', private.rules_now() - interval '1 millisecond') returning id into v_id;
+  perform private.queue_notification(new.space_id, new.user_id, 'system', 'Welcome to ' || (select name from public.spaces where id = new.space_id),
+    'There’s an administrative fee of ' || private.money_text(v_plan.amount_kobo, v_plan.currency) || ' a month to keep the platform and community running. Pay from Membership to start ticking.',
     '/you/membership', 'join-pay:' || v_id);
   return null;
 end;

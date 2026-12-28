@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20261205090000_buddy_families.sql
 --   20270222390000_family_turns.sql
+--   20270222920000_solo.sql
 
 CREATE OR REPLACE FUNCTION public.set_buddy_pair(p_family uuid, p_one uuid, p_two uuid, p_kind text DEFAULT 'buddy'::text, p_ends uuid[] DEFAULT NULL::uuid[])
  RETURNS uuid
@@ -23,6 +24,7 @@ begin
   if v_space is null then raise exception 'family_not_found'; end if;
   perform private.require_admin(v_space);
   perform pg_advisory_xact_lock(hashtextextended('family-places:' || p_family, 0));   -- FAMILY-TURNS
+  perform pg_advisory_xact_lock(hashtextextended('buddy-pairs:' || v_space, 0));   -- SOLO: one buddy each, across the group
   if p_kind not in ('buddy', 'support') then raise exception 'bad_kind'; end if;
   if v_a = v_b then raise exception 'same_person'; end if;
   if (select count(*) from public.buddy_family_members
@@ -39,12 +41,12 @@ begin
     -- FAMILY-TURNS: never end a pair the admin wasn't shown.
     if p_ends is not null and exists (
       select 1 from public.buddy_pairs
-       where family_id = p_family and kind = 'buddy' and ended_on is null
+       where space_id = v_space and kind = 'buddy' and ended_on is null
          and (member_a in (v_a, v_b) or member_b in (v_a, v_b)) and id <> all (p_ends)) then
       raise exception 'pair_changed' using errcode = 'P0001';
     end if;
     update public.buddy_pairs set ended_on = v_today
-     where family_id = p_family and kind = 'buddy' and ended_on is null
+     where space_id = v_space and kind = 'buddy' and ended_on is null
        and (member_a in (v_a, v_b) or member_b in (v_a, v_b));
   end if;
   insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on)

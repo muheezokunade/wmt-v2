@@ -9,6 +9,8 @@
 --   20270221580000_aud2_03_whatsapp_late.sql
 --   20270222060000_undo_missed_day.sql
 --   20270222600000_ticks_while_checked.sql
+--   20270222940000_fee_deadline.sql
+--   20270222960000_donation_day.sql
 
 CREATE OR REPLACE FUNCTION private.overdue_items(p_space uuid, p_user uuid, p_at timestamp with time zone)
  RETURNS SETOF miss_items
@@ -20,7 +22,8 @@ AS $function$
    where i.space_id = p_space and i.owner_id = p_user and i.status <> 'void'
      -- TICKS-WHILE-CHECKED: by the deadline it had at that moment.
      and coalesce((select q.due_before from private.deadlines_moved q where q.item_id = i.id and q.moved_at > p_at
-                    order by q.moved_at limit 1), i.due_at) <= p_at
+                    order by q.moved_at limit 1), i.due_at) < p_at + case when i.kind = 'donation' then interval '0' else interval '1 microsecond' end
+     -- DONATION-DAY: a donation is overdue after its deadline, not at it (it falls on a lock); a voice note, at its 9am as before
      -- UNDO-MISS: what an undone day asked for never blocked anything.
      and not exists (select 1 from public.missed_day_undos m
                       where m.space_id = i.space_id and m.user_id = i.member_id and m.day = i.day)
@@ -50,5 +53,5 @@ AS $function$
            'status', 'open', 'note', 'membership fee'))).*
     from public.subscriptions s
    where s.space_id = p_space and s.user_id = p_user
-     and s.status in ('past_due', 'blocked') and s.grace_ends_at is not null and s.grace_ends_at <= p_at
+     and s.status in ('past_due', 'blocked') and s.grace_ends_at is not null and s.grace_ends_at < p_at  -- FEE-DEADLINE: after the close of the 5th day, not at it
 $function$;

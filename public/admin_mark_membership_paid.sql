@@ -5,6 +5,7 @@
 --   20270221570000_plans01_long_plans.sql
 --   20270222255000_free_days.sql
 --   20270222285000_money_after_stopping.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION public.admin_mark_membership_paid(p_space uuid, p_user uuid, p_reference text, p_expected_kobo bigint DEFAULT NULL::bigint)
  RETURNS void
@@ -62,7 +63,7 @@ begin
     values (p_space, p_user, v_invoice, v_reference, v_plan.amount_kobo, v_plan.currency, 'success', 'other', v_now, v_now, true, v_plan.id)
     returning * into v_payment;
   update public.subscriptions set status = 'active', current_period_start = v_start, current_period_end = v_end,
-    next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_now then v_start else free_until end,
+    next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, unpaid_since = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_now then v_start else free_until end,
     plan_id = v_plan.id, next_plan_id = case when next_plan_id = v_plan.id then null else next_plan_id end where id = v_sub.id;
 
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)

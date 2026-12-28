@@ -7,6 +7,8 @@
 --   20270222890000_first_day.sql
 --   20270222891000_free_days_from_first_day.sql
 --   20270222897600_members_filters.sql
+--   20270222920000_solo.sql
+--   20270222930000_no_fee.sql
 
 CREATE OR REPLACE FUNCTION public.admin_members(p_space uuid, p_numbers boolean DEFAULT false)
  RETURNS jsonb
@@ -25,7 +27,7 @@ begin
       from (
         select m.user_id, p.first_name, p.gender, case when v_owner then u.email end as email, m.role, /* OWNER-ONLY */ m.status as membership_status,
                m.created_at as joined_at, p.time_zone,
-               f.id as family_id, f.name as family_name,
+               f.id as family_id, f.name as family_name, m.solo_since is not null as solo, /* SOLO */
                b.id as buddy_id, b.first_name as buddy_name,
                r.avg7, r.missed7, blk.blocked, q.quiet_days,
                coalesce(st.xp, 0) as xp, coalesce(st.coins, 0) as coins, coalesce(st.streak, 0) as streak,
@@ -34,6 +36,7 @@ begin
                case when v_owner then sub.current_period_end end as current_period_end,
                case when v_owner then sub.grace_ends_at end as grace_ends_at,
                exists (select 1 from public.pardon_reviewers pr where pr.space_id = p_space and pr.user_id = m.user_id and pr.active) as pardon_reviewer,
+               exists (select 1 from private.fee_free ff where ff.space_id = p_space and ff.user_id = m.user_id) as fee_free,
                private.on_full_pause(p_space, m.user_id) as paused,
                -- MEMBERS-FILTERS: the last day of today's full pause; why there's nothing to tick today; the owner's numbers.
                (select max(pz.end_day) from public.pauses pz

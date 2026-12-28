@@ -12,6 +12,7 @@
 --   20270222150000_closed_group_renewals.sql
 --   20270222410000_late_payments.sql
 --   20270222720000_due_day.sql
+--   20270222950000_fee_words.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_reminders()
  RETURNS integer
@@ -43,8 +44,9 @@ begin
         v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || case when r.card_over then ', but it has expired. Change it in Membership.' else '. To use another card, change it in Membership.' end,
         '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     else
-      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due on ' || to_char(r.next_charge_at at time zone r.tz, 'FMDay FMDD FMMonth'),
-        'Pay ' || v_fee || ' from Membership to keep ticking.',
+      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your next month starts ' || to_char(r.next_charge_at at time zone r.tz, 'FMDay FMDD FMMonth'),
+        'Pay ' || v_fee || ' from Membership by ' || private.deadline_words(r.space_id, r.user_id, private.fee_deadline(r.space_id, r.user_id, r.next_charge_at))
+          || ' to keep ticking.',
         '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     end if;
     n := n + 1;
@@ -76,8 +78,9 @@ begin
         '/you/membership', 'renewal-week:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     else
       perform private.queue_notification(r.space_id, r.user_id, 'system',
-        'Your ' || r.interval_months || '-month membership is due in 7 days',
-        'Pay ' || v_fee || ' from Membership by ' || to_char(r.next_charge_at at time zone r.tz, 'FMDD Mon') || ' to keep ticking.',
+        'Your ' || r.interval_months || ' months renew on ' || to_char(r.next_charge_at at time zone r.tz, 'FMDay FMDD FMMonth'),
+        'Pay ' || v_fee || ' from Membership by ' || private.deadline_words(r.space_id, r.user_id, private.fee_deadline(r.space_id, r.user_id, r.next_charge_at))
+          || ' to keep ticking.',
         '/you/membership', 'renewal-week:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
     end if;
     n := n + 1;

@@ -7,6 +7,7 @@
 --   20270221280000_a05_one_checkout.sql
 --   20270221570000_plans01_long_plans.sql
 --   20270222285000_money_after_stopping.sql
+--   20270222930000_no_fee.sql
 
 CREATE OR REPLACE FUNCTION public.begin_membership_payment(p_space uuid, p_user uuid, p_email text, p_plan uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -29,7 +30,7 @@ begin
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   -- Dec-46: owners and admins never pay a membership fee.
-  if exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and role in ('owner', 'admin')) then
+  if private.pays_no_fee(p_space, p_user) then  -- NO-FEE (930000): owners, admins and members made free
     raise exception 'exempt' using errcode = 'P0001';
   end if;
   if private.leaving_for_good(p_user) then raise exception 'not_allowed' using errcode = '42501'; end if;
@@ -72,6 +73,8 @@ begin
   -- A-05: one checkout at a time per member and Space. Two starts at once queue on this lock, so the
   -- second sees the first one's pending payment instead of opening another Paystack transaction.
   perform pg_advisory_xact_lock(hashtextextended('a05_checkout:' || p_space::text || ':' || p_user::text, 0));
+  -- NO-FEE (930000): asked again under the lock, in case the owner took the fee off while this one waited.
+  if private.pays_no_fee(p_space, p_user) then raise exception 'exempt' using errcode = 'P0001'; end if;
 
   -- A card renewal (wmt_r…) is already being charged: paying by hand now would pay twice.
   if exists (select 1 from public.payments

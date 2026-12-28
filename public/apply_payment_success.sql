@@ -10,6 +10,8 @@
 --   20270222255000_free_days.sql
 --   20270222285000_money_after_stopping.sql
 --   20270222540000_late_payment_arrived.sql
+--   20270222930000_no_fee.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION public.apply_payment_success(p_reference text, p_verified jsonb)
  RETURNS text
@@ -105,7 +107,7 @@ begin
          and s.cancelled_at is not null and s.cancelled_at >= p.created_at
        order by s.cancelled_at desc limit 1;
     end if;
-    if v_sub.id is null and (v_cancelled.id is not null or private.leaving_for_good(p.user_id)
+    if v_sub.id is null and (v_cancelled.id is not null or private.leaving_for_good(p.user_id) or private.pays_no_fee(p.space_id, p.user_id)
          -- They've left the group since they started paying.
          or not exists (select 1 from public.memberships where space_id = p.space_id and user_id = p.user_id and status in ('active', 'deactivated'))) then
       insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
@@ -150,7 +152,7 @@ begin
          set status = 'active', current_period_start = v_start,
              current_period_end = v_start + make_interval(months => v_months),
              next_charge_at = v_start + make_interval(months => v_months),
-             failed_attempts = 0, grace_ends_at = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_paid_at then v_start else free_until end,
+             failed_attempts = 0, grace_ends_at = null, unpaid_since = null, trial_ends_at = null, free_until = case when private.trial_end(v_sub) > v_paid_at then v_start else free_until end,
              payment_method_id = coalesce(v_method, payment_method_id),
              -- PLANS-01: from this payment she is on the plan it paid for; a move it carried out is done.
              plan_id = case when p.plan_id is not null then v_plan.id else plan_id end,
@@ -158,6 +160,12 @@ begin
        where id = v_sub.id;
       -- PAY-LATE: it took long enough that they've left the page.
       perform private.say_late_payment(p, v_start + make_interval(months => v_months));
+      if v_sub.failed_attempts > 0 and private.rules_now() - p.created_at <= interval '30 minutes' then
+        perform private.queue_notification(p.space_id, p.user_id, 'system', 'Your payment arrived',
+          'You''re paid up to ' || to_char((v_start + make_interval(months => v_months)) at time zone private.member_time_zone(p.space_id, p.user_id)
+                                        - interval '1 day', 'FMDD FMMonth') || '.',
+          '/you/membership', 'payment-late:' || p.id);
+      end if;
       if p.invoice_id is not null then
         -- F18-09: record the period this payment bought on its invoice, whether or not the invoice
         -- already named the subscription (checkout during a trial, card renewals).

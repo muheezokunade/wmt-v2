@@ -2,6 +2,7 @@
 -- Can run it: only other database functions
 -- Migrations that create or patch it:
 --   20270222270000_close_group.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION private.unpark_space(p_space uuid)
  RETURNS jsonb
@@ -33,7 +34,7 @@ begin
 
   select coalesce(array_agg(id), '{}') into v_requests from public.extension_requests where space_id = p_space and status = 'pending';
   update public.subscriptions
-     set trial_ends_at = private.unpark(trial_ends_at, v_closed), next_charge_at = private.unpark(next_charge_at, v_closed), grace_ends_at = private.unpark(grace_ends_at, v_closed),
+     set trial_ends_at = private.unpark(trial_ends_at, v_closed), next_charge_at = private.unpark(next_charge_at, v_closed), grace_ends_at = private.unpark(grace_ends_at, v_closed), unpaid_since = private.unpark(unpaid_since, v_closed),
          current_period_end = current_period_end + v_closed, free_until = free_until + v_closed
    where space_id = p_space and status not in ('ended', 'blocked');
   update public.membership_exits set access_until = private.unpark(access_until, v_closed) where space_id = p_space and ended_at is null;

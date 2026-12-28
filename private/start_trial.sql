@@ -5,6 +5,7 @@
 --   20270203090000_trial.sql
 --   20270222255000_free_days.sql
 --   20270222891000_free_days_from_first_day.sql
+--   20270222930000_no_fee.sql
 
 CREATE OR REPLACE FUNCTION private.start_trial()
  RETURNS trigger
@@ -36,6 +37,8 @@ begin
                     and status = 'active' and role = 'member') then
     return new;
   end if;
+  -- NO-FEE (930000): a member made free never starts a trial (and so is never blocked when one would have ended).
+  if private.pays_no_fee(new.space_id, new.owner_id) then return new; end if;
   -- Moved from the old app (MG-01): their membership comes with them, never a new trial.
   if exists (select 1 from migration.id_map where old_table = 'users' and new_id = new.owner_id) then return new; end if;
   -- A live tick (today or yesterday's open day), not history.

@@ -4,6 +4,8 @@
 --   20270222166000_deactivate_member.sql
 --   20270222420000_goals_carry_on.sql
 --   20270222800000_owner_only.sql
+--   20270222920000_solo.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION public.reactivate_member(p_space uuid, p_user uuid, p_family uuid DEFAULT NULL::uuid)
  RETURNS void
@@ -48,7 +50,7 @@ begin
                        else status end
    where id = x.subscription_id and status in ('paused', 'blocked');
   update public.subscriptions
-     set grace_ends_at = grace_ends_at + v_shift, next_charge_at = next_charge_at + v_shift
+     set grace_ends_at = grace_ends_at + v_shift, next_charge_at = next_charge_at + v_shift, unpaid_since = unpaid_since + v_shift
    where id = x.subscription_id and status = 'past_due';
 
   update public.memberships set status = 'active' where space_id = p_space and user_id = p_user;
@@ -78,6 +80,7 @@ begin
 
   if p_family is not null then
     insert into public.buddy_family_members (space_id, family_id, user_id, joined_on) values (p_space, p_family, p_user, v_until + 1);
+    update public.memberships set solo_since = null where space_id = p_space and user_id = p_user and solo_since is not null; -- SOLO
     perform private.family_audit(p_space, 'family.add_member', p_family, jsonb_build_object('user_id', p_user, 'reactivated', true));
   end if;
 

@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270222790000_admin_waiting.sql
 --   20270222890000_first_day.sql
+--   20270222920000_solo.sql
 
 CREATE OR REPLACE FUNCTION private.admin_waiting(p_space uuid, p_user uuid)
  RETURNS jsonb
@@ -40,7 +41,7 @@ AS $function$
                                      and private.current_family(m.user_id, p_space) is not null)
                       then (select count(*) from public.memberships m where m.space_id = p_space and m.status = 'active'
                               and m.role not in ('owner', 'admin') and private.current_family(m.user_id, p_space) is null
-                              and private.set_up(p_space, m.user_id))   -- NEWCOMERS
+                              and private.set_up(p_space, m.user_id) and m.solo_since is null)   -- NEWCOMERS; SOLO
                       else 0 end,
     'not_set_up', (select count(*) from public.memberships m where m.space_id = p_space and m.status = 'active'
                      and m.role not in ('owner', 'admin') and not private.set_up(p_space, m.user_id)),   -- NEWCOMERS

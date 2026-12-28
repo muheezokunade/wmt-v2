@@ -12,6 +12,7 @@
 --   20270222890000_first_day.sql
 --   20270222898000_first_prayers.sql
 --   20270222899000_end_pause.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION private.queue_due_notifications()
  RETURNS integer
@@ -66,13 +67,24 @@ begin
                         and v_day between start_day and end_day) then
       -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
       if v_paused is not null then
-        if v_local::time >= time '05:30' and v_local::time < time '09:00' then
+        -- FEE-DEADLINE (A): "Ticking is paused" first and once, from 5:30am to 9pm; "still paused" only on later days.
+        if private.paused_started_before_today(m.space_id, m.user_id, v_day) then
+          if v_local::time >= time '05:30' and v_local::time < time '09:00' then
+            perform private.queue_notification(m.space_id, m.user_id, 'morning', 'Ticking is still paused', left(v_paused, 200),
+              v_paused_url, 'morning:' || v_day);
+            v_queued := v_queued + 1;
+          elsif v_local::time >= time '20:00' and v_local::time < time '21:00' then
+            perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Ticking is still paused', left(v_paused, 200),
+              v_paused_url, 'nudge:' || v_day);
+            v_queued := v_queued + 1;
+          end if;
+        elsif v_local::time >= time '05:30' and v_local::time < time '21:00'
+              and not exists (select 1 from public.notifications n where n.space_id = m.space_id and n.user_id = m.user_id
+                                 and n.title = 'Ticking is paused'
+                                 and n.created_at >= (select min(o.due_at) from private.overdue_items(m.space_id, m.user_id, v_now) o)) then
+          -- Its own key: "Your day is ready" may already hold the morning key for today.
           perform private.queue_notification(m.space_id, m.user_id, 'morning', 'Ticking is paused', left(v_paused, 200),
-            v_paused_url, 'morning:' || v_day);
-          v_queued := v_queued + 1;
-        elsif v_local::time >= time '20:00' and v_local::time < time '21:00' then
-          perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Ticking is still paused', left(v_paused, 200),
-            v_paused_url, 'nudge:' || v_day);
+            v_paused_url, 'paused:' || v_day);
           v_queued := v_queued + 1;
         end if;
       elsif v_local::time >= time '05:30' and v_local::time < time '09:00' then

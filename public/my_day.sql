@@ -14,6 +14,7 @@
 --   20270222420000_goals_carry_on.sql
 --   20270222890000_first_day.sql
 --   20270222898000_first_prayers.sql
+--   20270222920000_solo.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -110,6 +111,9 @@ begin
               where r.space_id = p_space and r.user_id = v_user
                 and r.day >= v_day - (extract(isodow from v_day)::int - 1) and r.day < v_day),
     'family', v_family,
+    -- SOLO: the buddy wherever they are, and whether she's solo (860000).
+    'solo', coalesce((select m.solo_since is not null from public.memberships m where m.space_id = p_space and m.user_id = v_user), false),
+    'buddy', private.buddy_card(p_space, v_user, true),
     'rules_first', not private.shows_on(p_space, v_user, v_day + 1),
     'first_day', private.first_counted_day(p_space, v_user),   -- NEWCOMERS
     'prayers_first', private.is_first_prayer_day(p_space, v_user, v_day),   -- FIRST-PRAYERS

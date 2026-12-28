@@ -3,6 +3,7 @@
 -- Migrations that create or patch it:
 --   20270220097000_extension_requests.sql
 --   20270221453000_d20_request_follows_item.sql
+--   20270222940000_fee_deadline.sql
 
 CREATE OR REPLACE FUNCTION public.decide_extension(p_request uuid, p_approve boolean, p_new_date date DEFAULT NULL::date, p_note text DEFAULT NULL::text)
  RETURNS jsonb
@@ -55,7 +56,7 @@ begin
       select * into sub from public.subscriptions where id = r.subscription_id for update;
       if sub.status = 'past_due' then
         -- Back to a renewal due on the new date: no grace running, the retry count starts again.
-        update public.subscriptions set status = 'active', failed_attempts = 0, grace_ends_at = null,
+        update public.subscriptions set status = 'active', failed_attempts = 0, grace_ends_at = null, unpaid_since = null,
                next_charge_at = v_new, updated_at = now()
          where id = sub.id;
       elsif sub.status = 'active' and not sub.cancel_at_period_end then
@@ -73,7 +74,9 @@ begin
     update public.extension_requests set status = 'declined', note = v_note, decided_by = v_user, decided_at = v_now
      where id = r.id;
     perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your request for more time was declined',
-      left('Your ' || private.extension_label(r.kind) || ' is still due ' || private.extension_day(r.deadline, r.user_id) || '.'
+      left(case when r.kind = 'renewal' then 'Your ' || private.extension_label(r.kind) || ' is still due: pay by '
+                     || private.deadline_words(r.space_id, r.user_id, r.deadline) || '.'
+                else 'Your ' || private.extension_label(r.kind) || ' is still due ' || private.extension_day(r.deadline, r.user_id) || '.' end
            || coalesce(' ' || v_note, ''), 200),
       case r.kind when 'donation' then '/today/item/' || r.miss_item_id else '/you/membership' end, 'extension-decided:' || r.id, true);
   end if;
