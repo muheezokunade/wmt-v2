@@ -682,7 +682,8 @@ export function Component() {
           missing={!accepted && 'Tick the box to continue.'}
           onClick={() =>
             void run(async () => {
-              await acceptCovenant(space.id);
+              // SHOWN: the version of the words on this screen, from the same `apart` that chose them, not the date again.
+              await acceptCovenant(space.id, apart ? '2027-01' : '2026-12');
               readingRulesFor = null;
               await saveOnboarding(space.id, 6);
             }, 6)

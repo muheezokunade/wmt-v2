@@ -667,7 +667,28 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByText('Your first day starts the day after you accept. Until then, nothing counts against you.')).toBeTruthy();
     await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
     await user.click(commit);
-    await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
+    await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id, expect.stringMatching(/^(2026-12|2027-01)$/)));
+  });
+
+  // SHOWN (Reviewer, #830 28 Dec 12:59): "I commit" says which rules were on the screen, from the words themselves.
+  it('SHOWN: step 5 sends the version of the rules it showed, the old words before the start date and the new ones from it', async () => {
+    const commitWith = async (now: string) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+      const user = userEvent.setup();
+      const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+      await screen.findByRole('button', { name: 'I commit, bi’idhnillah' });
+      const words = screen.queryByText(/^All five prayers and/) ? 'new' : 'old';
+      await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
+      await user.click(screen.getByRole('button', { name: 'I commit, bi’idhnillah' }));
+      await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalled());
+      const sent = vi.mocked(onb.acceptCovenant).mock.calls.at(-1);
+      view.unmount();
+      vi.useRealTimers();
+      vi.mocked(onb.acceptCovenant).mockClear();
+      return [words, sent?.[1]];
+    };
+    expect(await commitWith('2026-12-30T12:00:00Z')).toEqual(['old', '2026-12']);   // their first day: 31 December
+    expect(await commitWith('2026-12-31T12:00:00Z')).toEqual(['new', '2027-01']);   // their first day: 1 January
   });
 
   it('step 5 keeps the tick while they read the full rulebook', async () => {
