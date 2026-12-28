@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(38);
+select plan(42);
 select set_config('wmt.test_now', '2027-04-02 10:00+00', true);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('97600000-0000-4000-8000-0000000000' || p)::uuid $$;
@@ -161,6 +161,14 @@ select is((select g - 'id' from ra, jsonb_array_elements(r -> 'goals') g where g
 select is((select (r ->> 'first_month')::boolean from ra), true, 'February is her first month: no comparisons');
 
 -- PRAYERS-APART (Reviewer, #830 28 Dec 00:59): never compared across the start date ----------------------------------------
+create function pg_temp.march_b() returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.as_user(pg_temp.u('0b'));
+  v := public.my_progress('97600000-0000-4000-8000-0000000000f1', '2027-03-01');
+  reset role;
+  return v;
+end $$;
 create function pg_temp.march() returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
@@ -175,11 +183,23 @@ select ok((pg_temp.march() ->> 'prev_counted') is not null, 'and March is compar
 create temp table march_before as select jsonb_agg(g -> 'before' order by g ->> 'title') as b from jsonb_array_elements(pg_temp.march() -> 'goals') g;
 select ok((select exists (select 1 from jsonb_array_elements((select b from march_before)) x, jsonb_array_elements(x) y where y <> 'null'::jsonb)),
   'March''s goals carry their earlier months (so the next check means something)');
+-- Reviewer, 28 Dec 09:57: a is on excused days from 2 to 6 March, with Dhuhr and Asr not ticked on the 3rd and the 4th.
+insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.u('0a'), '2027-03-02', '2027-03-07');   -- back on the 7th: the 2nd to the 6th
+set local session_replication_role = replica;
+delete from public.task_days d using public.tasks t
+ where d.task_id = t.id and t.owner_id = pg_temp.u('0a') and t.builtin in ('dhuhr', 'asr') and d.day in ('2027-03-03', '2027-03-04');
+set local session_replication_role = origin;
+create function pg_temp.prayers_on(p_r jsonb, p_day int) returns text language sql as $$
+  select string_agg(a ->> 'k' || '=' || (a ->> 'done') || '@' || coalesce(a ->> 'at', '-'), ' ' order by a ->> 'k')
+    from jsonb_array_elements(p_r #> array['days', (p_day - 1)::text, 'acts']) a where (a ->> 'prayer')::boolean $$;
+select is(pg_temp.prayers_on(pg_temp.march(), 4),
+  'Asr=false@- Dhuhr=false@- Fajr=true@5.50 Isha=true@20.25 Maghrib=true@18.75',
+  'no start date: her excused days'' prayers come from the real ticks, as before');
 create function pg_temp.apart_checks() returns setof text language plpgsql as $$
 begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'space_settings'
                     and column_name = 'prayers_apart_from') then
-    return next skip('PRAYERS-APART (997500) is not in this database yet', 3);
+    return next skip('PRAYERS-APART (997500) is not in this database yet', 6);
     return;
   end if;
   -- 997500 refuses a start date once a day on or after it has closed, as here; the test lifts triggers for this one change.
@@ -191,6 +211,19 @@ begin
     'with the start date on 1 March, March isn''t compared with February: nothing can say "up from February"');
   return next is((select jsonb_agg(g -> 'before' order by g ->> 'title') from jsonb_array_elements(pg_temp.march() -> 'goals') g),
     (select b from march_before), 'but each goal is still compared with itself: goals.before is the same with the start date set');
+  -- Reviewer, 28 Dec 09:57: the start date on 4 March, inside her excused days.
+  set local session_replication_role = replica;
+  execute $q$ update public.space_settings set prayers_apart_from = '2027-03-04' where space_id = '97600000-0000-4000-8000-0000000000f1' $q$;
+  set local session_replication_role = origin;
+  return next is(pg_temp.prayers_on(pg_temp.march(), 3),
+    'Asr=false@- Dhuhr=false@- Fajr=true@5.50 Isha=true@20.25 Maghrib=true@18.75',
+    'before the start date, an excused day''s prayers are as ticked, as before');
+  return next is((select string_agg(pg_temp.prayers_on(pg_temp.march(), d), ' | ' order by d) from generate_series(4, 6) d),
+    'Asr=true@- Dhuhr=true@- Fajr=true@- Isha=true@- Maghrib=true@- | Asr=true@- Dhuhr=true@- Fajr=true@- Isha=true@- Maghrib=true@- | Asr=true@- Dhuhr=true@- Fajr=true@- Isha=true@- Maghrib=true@-',
+    'from the start date, every prayer on her excused days is done with no time, ticked or not');
+  return next is((select string_agg(regexp_replace(pg_temp.prayers_on(pg_temp.march(), d), '@[^ ]*', '', 'g'), ' | ' order by d) from generate_series(4, 6) d),
+    (select string_agg(regexp_replace(pg_temp.prayers_on(pg_temp.march_b(), d), '@[^ ]*', '', 'g'), ' | ' order by d) from generate_series(4, 6) d),
+    'and leaves no trace: without the times, the same as b, who wasn''t excused');
   -- Both months after it: 1 February.
   set local session_replication_role = replica;
   execute $q$ update public.space_settings set prayers_apart_from = '2027-02-01' where space_id = '97600000-0000-4000-8000-0000000000f1' $q$;

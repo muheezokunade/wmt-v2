@@ -58,17 +58,24 @@ declare
   v_partial boolean := exists (select 1 from public.pause_requests r
                                 where r.space_id = p_space and r.user_id = p_user and r.status = 'approved' and not r.all_actions
                                   and p_day between r.effective_from and r.end_day);
+  -- PRAYERS-APART (Reviewer, #830 28 Dec 09:57): from the group's start date, no prayer is due on her excused days
+  -- (prayers_apart_counts: due 0). Read through to_jsonb, so it works with or without 997500, as my_progress's v_apart does.
+  v_apart boolean := coalesce((select (to_jsonb(ss) ->> 'prayers_apart_from')::date <= p_day
+                                 from public.space_settings ss where ss.space_id = p_space), false);
 begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object('k', a.k, 'prayer', a.prayer, 'must', a.must, 'done', a.done, 'at', a.at)
                               order by a.prayer desc, a.k), '[]'::jsonb)
       from (
         select coalesce(initcap(t.builtin), t.series_id::text) as k, t.builtin is not null as prayer, t.must,
-               -- The prayers count every day, so they come from the real ticks, as the day's own pct and status do. An action her
-               -- own excused days set aside comes out as done, with no time (never a made-up one). Reviewer, 13:03 and 13:36.
-               case when s.aside = 'excused' then true else td.ticked_at is not null end as done,
+               -- The prayers come from the real ticks, as the day's own pct and status do. An action her own excused days set
+               -- aside comes out as done, with no time (never a made-up one). Reviewer, 13:03 and 13:36. From the start date a
+               -- prayer on her excused days is the same: nothing was asked of her, ticked or not (09:57). Before it, as before.
+               case when s.aside = 'excused' or (t.builtin is not null and v_excused and v_apart) then true
+                    else td.ticked_at is not null end as done,
                -- Hours from the start of that day, so 00:30 before the lock is 24.5 (Claude 5, 13:26).
-               case when td.ticked_at is null then null
+               case when t.builtin is not null and v_excused and v_apart then null
+                    when td.ticked_at is null then null
                     else round((extract(epoch from ((td.ticked_at at time zone p_tz) - p_day::timestamp)) / 3600)::numeric, 2) end as at
           from public.tasks t
           left join public.goals g on g.id = t.goal_id
