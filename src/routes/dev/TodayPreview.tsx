@@ -202,6 +202,8 @@ export function TodayPreview() {
     const firstToday = new URLSearchParams(window.location.search).has('firstday');
     const day = practise ? { ...plain, first_day: plain.day < '2026-12-31' ? '2027-01-01' : fourOn.toISOString().slice(0, 10), family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } }
       : firstToday ? { ...plain, first_day: plain.day, family: null, yesterday: { status: 'no_tasks' as const, pct: 0 }, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : plain;
+    const drawn = new URLSearchParams(window.location.search).get('streak'); // DRAWING ONLY
+    if (drawn !== null) day.stats = { ...day.stats, streak: Number(drawn) };
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // SPACES-EXIT: one group, so nothing to switch. /dev/today?groups is someone in two: the name under the date switches.
     const two = new URLSearchParams(window.location.search).has('groups');

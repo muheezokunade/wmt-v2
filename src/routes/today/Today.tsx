@@ -10,6 +10,7 @@ import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useAfterPaint } from '../../lib/afterPaint';
 import { useClosedToday } from '../../lib/closedToday';
+import { ComeBack, type ComeBackState } from './ComeBack';
 import { missCard, useMyMissItems, RECORD_MISS_NOTES } from '../../lib/missed';
 import { useSleptOff } from '../../lib/sleptOff';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
@@ -643,6 +644,7 @@ export function Component() {
   // B-02 (UX audit; Reviewer, #830 26 Dec 09:30): a missed day's deadline goes where the overdue card goes, above Today's
   // actions, with the same words and buttons. Once only: it's no longer at the bottom.
   const missUp = Boolean(isMiss && !urgent);
+  const comeBack = new URLSearchParams(window.location.search).get('comeback') as ComeBackState | null; // DRAWING ONLY
   const nextStep = card && !urgent && (
     <section className={missUp ? `${s.card} ${s.cardUp}` : s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
@@ -898,7 +900,10 @@ export function Component() {
           </section>
         )}
 
-        {missUp && nextStep}
+        {comeBack ? (
+          <ComeBack state={comeBack} today={data.day} buddy="Abdullah" start={[...tasks].find((t) => t.title.startsWith('Read 2 pages'))}
+            note={card?.action?.to ? { to: card.action.to, due: '9:00am tomorrow' } : null} see={card?.see ?? null} />
+        ) : missUp && nextStep}
 
         {/* After closing: how the day closed, in one slim box above the list (the words since #789). */}
         {closedAs && total > 0 && (
@@ -1107,7 +1112,7 @@ export function Component() {
         </div>
 
         {/* The one card that can wait: a fee, a review (a missed day is above the list, B-02). */}
-        {!missUp && nextStep}
+        {!missUp && !comeBack && nextStep}
         </div>
 
         {/* 07 C1 / D-15: your week, the four round buttons and the install card, after the first screen. */}

@@ -1,0 +1,21 @@
+.card { margin: 16px 0 14px; padding: 18px 16px 16px; border-radius: var(--look-card-radius, 4px); background: var(--surface); box-shadow: var(--look-card-shadow, 0 0 transparent); }
+.title { margin: 0; font-size: 1.125rem; line-height: 1.5rem; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.text { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-muted); text-wrap: pretty; }
+.days { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; }
+.days::before { content: ''; position: absolute; top: 19px; left: 16.6%; right: 16.6%; height: 2px; background: var(--line); }
+.day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.dot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 0.9375rem; font-weight: 600; background: var(--surface); background-image: linear-gradient(var(--come-soft), var(--come-soft)); color: var(--ink-muted); }
+.card { --come-soft: color-mix(in srgb, var(--ink) 7%, transparent); }
+.today { color: var(--ink); font-weight: 700; }
+.today .dot { background: var(--look-orange, var(--accent)); color: #1b2130; }
+.kept .dot { background: var(--look-accent-text, var(--accent)); color: #fff; }
+.small { margin: 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.rule { margin: 12px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); text-align: center; }
+.start { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--come-soft); }
+.startTitle { margin: 2px 0 0; font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
+.why { margin: 4px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.actions { margin-top: 14px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.actions > * { padding-inline: 8px; text-align: center; }
+.foot { margin: 12px 0 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--ink-muted); text-align: center; }
+.foot a { display: block; width: fit-content; margin: 2px auto 0; padding: 4px 8px; color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+:global(:root[data-look='dusk']) .kept .dot { color: #10201d; }
