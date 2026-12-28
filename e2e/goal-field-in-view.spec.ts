@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // #27, 23 Dec: on a laptop, a field reached with Tab could sit under New goal's pinned Save bar.
 test('New goal: nothing reached with Tab is under the Save bar', async ({ page }) => {

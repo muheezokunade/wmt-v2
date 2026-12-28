@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { answerSheet, canTick, hasMember, showDone, signIn } from './support';
 
 // D-14 Done when (Dec-36), on real Today for the staging test member: the five prayers are there without

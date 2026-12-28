@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { freshCode } from './helpers/fresh-code';
 
 // Queue item 7 (#27, 12 Dec): a brand-new member signs up on staging and reaches the welcome screen,
