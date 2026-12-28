@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // Live bug (6 Dec, Muheez's iPhone): Close your day scrolled sideways with a voice-note entry.
 // Long real-world content (a pasted link, a long action, a long name), in both modes and after closing.

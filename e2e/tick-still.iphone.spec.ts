@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { answerPrayerTimes } from './prayerTimes';
 
 // The app's service worker would fetch the prayer times itself, past the test's answer (page.route doesn't see its

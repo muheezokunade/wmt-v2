@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from './helpers/test';
 
 // The admin's long sheets, with sample data (no sign-in): both buttons are on the screen as the sheet opens, and still
 // there with the reason after a save fails, on a small phone too. (UX Auditor's Mediums 13 and 14, 23 Dec.)

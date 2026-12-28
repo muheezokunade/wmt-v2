@@ -6,14 +6,15 @@ import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { adminName, useFamiliesAdmin } from './families';
 
-const COLUMNS = ['id', 'space_id', 'user_id', 'role', 'status', 'created_at', 'updated_at', 'family_visibility_at'];
+// SOLO: solo_since comes with 20270222920000_solo.sql, in the same release as this loader.
+const COLUMNS = ['id', 'space_id', 'user_id', 'role', 'status', 'created_at', 'updated_at', 'family_visibility_at', 'solo_since'];
 
 vi.mock('./supabase', () => ({
   supabase: () => ({
-    rpc: () => Promise.resolve({ data: [{ id: 'u1', first_name: null, gender: null }], error: null }), // the names
+    rpc: () => Promise.resolve({ data: [{ id: 'u1', first_name: null, gender: null }, { id: 'u2', first_name: 'Solo', gender: 'sister' }], error: null }), // the names
     from: (table: string) => {
       let asked: string[] = [];
-      const rows: Record<string, unknown[]> = { memberships: [{ user_id: 'u1', created_at: '2026-12-19T09:00:00Z' }] };
+      const rows: Record<string, unknown[]> = { memberships: [{ user_id: 'u1', created_at: '2026-12-19T09:00:00Z' }, { user_id: 'u2', created_at: '2026-12-01T09:00:00Z', solo_since: '2026-12-20' }] };
       const query = {
         select: (columns: string) => { asked = columns.split(',').map((c) => c.trim()); return query; },
         eq: () => query, is: () => query, in: () => query, order: () => query,
@@ -35,4 +36,6 @@ it('loads the members with no family, with the day each one joined', async () =>
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   expect(result.current.error).toBeNull();
   expect(result.current.data?.unassigned.map(adminName)).toEqual(['No name yet, joined 19 Dec']);
+  // SOLO: a solo member isn't waiting for a family.
+  expect(result.current.data?.solo.map(adminName)).toEqual(['Solo']);
 });

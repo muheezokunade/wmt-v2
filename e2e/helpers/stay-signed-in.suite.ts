@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { Account, DAY, Member } from './stay-signed-in';
 
 /** SESS-01 (Muheez, 15 Dec): members stay signed in until they sign out, "like Instagram". Run in Chromium and in Safari's engine. */

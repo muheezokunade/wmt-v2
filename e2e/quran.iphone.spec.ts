@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './helpers/test';
 import { checkLargeReaderSettings } from './helpers/quran-reader';
 
 test('Qur’an reading settings fit on iPhone without field zoom', async ({ page }, info) => {

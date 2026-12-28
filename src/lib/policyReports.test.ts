@@ -26,3 +26,12 @@ it.each([
 ])('AUD-07: leaves out %s', (_, over) => {
   expect(blockedSite(event(over) as SecurityPolicyViolationEvent)).toBeNull();
 });
+
+it('a script from a site we never use (Facebook, put in by another app’s browser) is left out; anything else is still reported', () => {
+  const site = (over: Partial<SecurityPolicyViolationEvent>) => blockedSite(event(over) as SecurityPolicyViolationEvent);
+  expect(site({ effectiveDirective: 'script-src-elem', blockedURI: 'https://connect.facebook.net/en_US/fbevents.js' })).toBeNull();
+  expect(site({ effectiveDirective: 'script-src', blockedURI: 'https://connect.facebook.net/sdk.js' })).toBeNull();
+  // The same site in another rule, and another script site, are still reported.
+  expect(site({ effectiveDirective: 'connect-src', blockedURI: 'https://connect.facebook.net/tr' })).toBe('https://connect.facebook.net');
+  expect(site({ effectiveDirective: 'script-src-elem', blockedURI: 'https://cdn.example.test/x.js' })).toBe('https://cdn.example.test');
+});

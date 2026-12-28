@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // #27, 23 Dec: with 8 moved actions, Set times opened with its Save and Cancel about 1,000px below the screen.
 test('Set times: Save and Cancel are on the screen as it opens, and every action can be reached', async ({ page }) => {
