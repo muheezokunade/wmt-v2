@@ -15,9 +15,11 @@ insert into public.member_plans (id, space_id, name, amount_kobo) values ('af600
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at) values
   ('af600000-0000-4000-8000-0000000000a1', 'af600000-0000-4000-8000-0000000000e1', 'af600000-0000-4000-8000-0000000000b1', 'active', '2027-03-01', '2027-04-01', '2027-04-01');
 -- c1 booked for later, c2 running, c3 from an approved request.
+select set_config('wmt.days_away', 'on', true);  -- PAUSE-FEE: as a pause made before 28 December did, it moves the fee date (and says so in the log)
 insert into public.pauses (id, space_id, user_id, start_day, end_day)
 select ('af600000-0000-4000-8000-0000000000c' || n)::uuid, 'af600000-0000-4000-8000-0000000000a1', 'af600000-0000-4000-8000-0000000000e1', d, d + 6
   from (values (1, '2027-03-20'::date), (2, '2027-03-08'), (3, '2027-04-01')) v (n, d);
+select set_config('wmt.days_away', '', true);
 insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason, status, effective_from, pause_id) values
   ('af600000-0000-4000-8000-0000000000a1', 'af600000-0000-4000-8000-0000000000e1', '2027-04-01', '2027-04-07', true, 'Travelling for a family emergency.', 'approved', '2027-04-01', 'af600000-0000-4000-8000-0000000000c3');
 insert into public.files (id, space_id, owner_id, kind, r2_key, mime, size_bytes)

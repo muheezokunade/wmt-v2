@@ -19,7 +19,7 @@ const actionsWord = (n: number) => (n === 1 ? '1 action' : `${n} actions`);
  * as the list shows it, family, the dates and what it does. If they ticked something today or yesterday, that's the best
  * sign of a wrong name, so it says so (counts only). "Choose someone else" goes back with the dates and reason kept.
  */
-export function ConfirmPauseSheet({ name, label, details, similar, already, gender, start, end, feeDate, ticks, busy, error, onPause, onChooseAgain }: {
+export function ConfirmPauseSheet({ name, label, details, similar, already, gender, start, end, ticks, busy, error, onPause, onChooseAgain }: {
   name: string | null;
   /** The name as the list shows it: first name · family (· email when two are alike). */
   label: string;
@@ -33,8 +33,6 @@ export function ConfirmPauseSheet({ name, label, details, similar, already, gend
    */
   already: { kind: 'covered' | 'refused' | 'replaces'; dates: string } | null;
   gender: Gender; start: string; end: string;
-  /** Their next fee date, if they pay one now; it moves by the pause's days. */
-  feeDate: string | null;
   /** How many actions they ticked today and yesterday; null until it's known. */
   ticks: MemberTicks | null;
   busy: boolean; error: string | null;
@@ -58,10 +56,7 @@ export function ConfirmPauseSheet({ name, label, details, similar, already, gend
       {similar && <p className={s.sheetWarn}>{similar}</p>}
       {ticked && <p className={s.sheetWarn} role="alert">{name ?? 'They'} ticked {ticked}. Are you sure this is the right person?</p>}
       <p className={s.sheetLine}>All {p.possessive} actions, {pauseDates(start, end)} ({daysWord(days)}). {prayersTooFor(p.possessive)}</p>
-      {/* Nothing will be added when they're already paused, or the app won't add another: no fee or notice line then. */}
-      {(!already || already.kind === 'replaces') && feeDate && (
-        <p className={s.sheetLine}>{capital(p.possessive)} fee date moves {daysWord(days)} later, from {date(feeDate)} to {date(addDays(feeDate, days))}.</p>
-      )}
+      {/* Nothing will be added when they're already paused, or the app won't add another: no notice line then. */}
       {(!already || already.kind === 'replaces') && <p className={s.sheetLine}>{capital(p.subject)}{p.subject === 'they' ? '’re' : '’s'} told at once.</p>}
       {already?.kind === 'covered' && <p className={s.sheetWarn}>{name ?? 'They'} {p.subject === 'they' ? 'are' : 'is'} already paused on all of these days.</p>}
       {already?.kind === 'refused' && (

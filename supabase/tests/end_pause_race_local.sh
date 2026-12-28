@@ -23,6 +23,7 @@ insert into public.subscriptions (id, space_id, user_id, plan_id, status, curren
 values ('$S', '$sp', '$A', '$P', 'active', '2027-03-09 10:00+00', '2027-04-09 10:00+00', '2027-04-09 10:00+00');
 select set_config('wmt.test_now', '2027-03-12 08:00+00', true) is null;
 select set_config('request.jwt.claims', '{"sub":"$O1","role":"authenticated"}', true) is null;
+select set_config('wmt.days_away', 'on', true) is null;  -- PAUSE-FEE: a pause from before 28 December, which had moved the fee date
 set local role authenticated;
 select public.admin_create_pause('$sp', '$A', '2027-03-12', '2027-03-18', true, '{}', 'Raised on WhatsApp: a family emergency.') is null;
 SQL

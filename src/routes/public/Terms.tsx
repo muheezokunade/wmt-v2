@@ -90,7 +90,7 @@ export function Component() {
       </div>
       <ul>
         <li>You can ask an admin to pause your membership for 1 to 30 days, starting tomorrow at the earliest, for all your actions or some of them. Until an admin approves, your actions count as normal.</li>
-        <li>While fully paused, your streak is frozen, no fee is charged, no XP or coins are earned, and your family seat is held. On a partial pause, the paused actions don&apos;t count, the rest count as normal, and your membership fee is still due.</li>
+        <li>While fully paused, your streak is frozen, no XP or coins are earned, and your family seat is held. On a partial pause, the paused actions don&apos;t count and the rest count as normal. Your membership fee is still due during a pause.</li>
       </ul>
 
       <h2>Community conduct</h2>

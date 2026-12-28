@@ -88,15 +88,17 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
--- Leave booked first, then an admin pauses Aisha from the 12th to the 18th: the fee moves 7 days, the leave is given back.
--- Leave booked first, then an admin pauses Aisha from the 12th to the 18th: the fee moves 7 days, the leave is given back.
+-- Leave booked first, then an admin pauses Aisha from the 12th to the 18th, before the rule changed: the fee moves 7 days, the
+-- leave is given back.
 select pg_temp.at('2027-03-11 09:00+00');
 insert into public.leave_days (space_id, user_id, day) values
   ('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', '2027-03-16'),
   ('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1', '2027-03-17');
 select pg_temp.at('2027-03-12 08:00+00');
+select set_config('wmt.days_away', 'on', true);  -- PAUSE-FEE: as a pause made before 28 December did, it moves the fee date (and says so in the log)
 select pg_temp.pause_as('e1', '2027-03-12', '2027-03-18');
-select is(pg_temp.fee(), '2027-04-16', 'EP-1: the pause moved the fee 7 days, as before');
+select set_config('wmt.days_away', '', true);
+select is(pg_temp.fee(), '2027-04-16', 'EP-1: a pause from before the rule changed had moved the fee 7 days');
 select is((select count(*)::int from public.leave_days where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and status = 'booked'), 0,
   'EP-2: and gave the leave days back, as before');
 select pg_temp.at('2027-03-13 22:30+00');
@@ -180,7 +182,7 @@ select is(pg_temp.actions('2027-03-21') || ',' || pg_temp.actions('2027-03-22') 
 -- the 29th. On the 30th Omar says it was a mistake.
 select pg_temp.at('2027-03-26 09:00+00');
 select pg_temp.pause_as('e1', '2027-03-27', '2027-03-31');
-select is(pg_temp.fee(), '2027-04-17', 'EP-30: the pause moved the fee 5 days');
+select is(pg_temp.fee(), '2027-04-12', 'EP-30: a pause made from now on leaves the fee date alone');
 select pg_temp.at('2027-03-27 12:00+00'); select pg_temp.tick('2027-03-27', 1, 2, 3);
 select pg_temp.at('2027-03-28 12:00+00'); select pg_temp.tick('2027-03-28', 1, 2);
 select pg_temp.at('2027-03-29 12:00+00'); select pg_temp.tick('2027-03-29', 1, 2, 3);
@@ -191,14 +193,14 @@ select pg_temp.act_as('e4');
 select is(public.admin_member_ticks('e9d00000-0000-4000-8000-0000000000a1', 'e9d00000-0000-4000-8000-0000000000e1'), '{"today": 0, "yesterday": 3}'::jsonb,
   'EP-31: the check before a pause counts her ticks today and yesterday, counts only');
 reset role;
-select is(pg_temp.preview(pg_temp.req('e1')) -> 'mistake', '{"kept": 1, "counted": 2, "started": true, "fee_after": "2027-04-14"}'::jsonb,
+select is(pg_temp.preview(pg_temp.req('e1')) -> 'mistake', '{"kept": 1, "counted": 2, "started": true, "fee_after": "2027-04-12"}'::jsonb,
   'EP-32: "2 days will count. 1 stays paused."');
 select is(pg_temp.end_as('e4', pg_temp.req('e1'), true, 'Meant for another member.'), '{"kept": 1, "counted": 2, "started": true}'::jsonb,
   'EP-33: "It was a mistake: count the days too"');
 select is(pg_temp.result('2027-03-27') || ',' || pg_temp.result('2027-03-28') || ',' || pg_temp.result('2027-03-29'), 'perfect,paused,perfect',
   'EP-34: each past day closed again from her ticks; the one that would be missed stays paused');
 select is(pg_temp.live('e1'), '2027-03-12>2027-03-14,2027-03-28>2027-03-28,2027-03-30>2027-03-30', 'EP-35: and so do the 28th and today, as pauses');
-select is(pg_temp.fee(), '2027-04-14', 'EP-36: the fee date: moved for the 2 days still paused, no more');
+select is(pg_temp.fee(), '2027-04-12', 'EP-36: and ending it, 2 days still paused, leaves it alone too');
 select is((select count(*)::int from public.miss_items where member_id = 'e9d00000-0000-4000-8000-0000000000e1' and day between '2027-03-27' and '2027-03-30'), 0,
   'EP-37: she owes nothing because of an admin''s mistake');
 select is((select body from public.notifications where user_id = 'e9d00000-0000-4000-8000-0000000000e1' and dedupe_key = 'pause-ended:' || pg_temp.req('e1')),

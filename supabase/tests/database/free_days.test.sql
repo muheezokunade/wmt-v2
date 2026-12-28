@@ -97,12 +97,12 @@ select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.u(0), 
 select public.admin_mark_membership_paid(pg_temp.sp(), pg_temp.u(9), 'transfer-fd-9', 500000);
 select is(pg_temp.period(9), (select array[ends, ends + interval '1 month', ends + interval '1 month'] from e), 'a transfer the owner records keeps the free days too');
 
--- A pause booked after paying moves the whole of it ----------------------------------------------------------------------------
+-- A pause booked after paying leaves the date alone (PAUSE-FEE) ----------------------------------------------------------------------------
 select pg_temp.pay(10);
 insert into public.pauses (space_id, user_id, start_day, end_day) values (pg_temp.sp(), pg_temp.u(10), '2027-03-20', '2027-03-26');
-select is((pg_temp.sub(10)).next_charge_at, (select ends + interval '1 month 7 days' from e), 'a pause still moves the next charge by its length');
+select is((pg_temp.sub(10)).next_charge_at, (select ends + interval '1 month' from e), 'a pause leaves the next charge where it is');
 update public.pauses set cancelled_at = private.rules_now() where user_id = pg_temp.u(10);
-select is((pg_temp.sub(10)).status::text || ' ' || ((pg_temp.sub(10)).next_charge_at = (select ends + interval '1 month' from e))::text, 'active true', 'and cancelling it moves it back');
+select is((pg_temp.sub(10)).status::text || ' ' || ((pg_temp.sub(10)).next_charge_at = (select ends + interval '1 month' from e))::text, 'active true', 'and so does cancelling it');
 
 -- While the Space is paused its dates are parked far ahead (MT-05) --------------------------------------------------------------
 create temp table late as select pg_temp.checkout(11) as reference;

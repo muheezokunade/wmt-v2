@@ -46,8 +46,10 @@ end $$;
 
 -- January: five days' pause, a full refund, time away, one removed, one gone.
 select pg_temp.at('2027-01-10 09:00+00'), pg_temp.act_as(0);
-select lives_ok($$ select public.admin_create_pause(pg_temp.sp(), pg_temp.u(2), '2027-01-12', '2027-01-16', true, '{}', 'Synthetic: five days away.') $$, 'an admin pauses one of them for 5 days');
-select is(pg_temp.due(2), '2027-02-06 09:00', 'their renewal moves 5 days, to 6 February');
+select set_config('wmt.days_away', 'on', true);  -- PAUSE-FEE: as a pause made before 28 December did, it moves the fee date (and says so in the log)
+select lives_ok($$ select public.admin_create_pause(pg_temp.sp(), pg_temp.u(2), '2027-01-12', '2027-01-16', true, '{}', 'Synthetic: five days away.') $$, 'an admin pauses one of them for 5 days, under the rule before 28 December');
+select set_config('wmt.days_away', '', true);
+select is(pg_temp.due(2), '2027-02-06 09:00', 'which had moved their renewal 5 days, to 6 February');
 select is(public.apply_payment_reversal((select ref from paid where n = 3), 'refund', 500000, 915001), 'applied', 'another is refunded in full');
 select is(public.apply_payment_reversal((select ref from paid where n = 3), 'refund', 500000, 915001), 'already', 'the refund message again changes nothing');
 select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id where p.user_id = pg_temp.u(3)), 1, 'one refund on record');

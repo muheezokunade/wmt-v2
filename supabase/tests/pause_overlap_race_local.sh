@@ -47,8 +47,8 @@ SQL
   both admin "$O" "$pause" "$O" "$pause"
   rows=$(run -c "select count(*) from public.pauses where user_id = '$M' and cancelled_at is null")
   moved=$(run -c "select (next_charge_at at time zone 'UTC')::date - date '2030-02-01' from public.subscriptions where user_id = '$M'")
-  echo "# run $i: admins: $(said "$one") / $(said "$two"); pauses: $rows of 1; her next charge moved $moved of 7 days"
-  if [ "$rows" != 1 ] || [ "$moved" != 7 ] || ! grep -q overlaps_pause <<<"$two"; then bad[0]=$((bad[0]+1)); fi
+  echo "# run $i: admins: $(said "$one") / $(said "$two"); pauses: $rows of 1; her next charge moved $moved of 0 days (PAUSE-FEE)"
+  if [ "$rows" != 1 ] || [ "$moved" != 0 ] || ! grep -q overlaps_pause <<<"$two"; then bad[0]=$((bad[0]+1)); fi
 
   # She sends the same request twice.
   ask="public.request_pause('$sp', '2030-01-20', '2030-01-22', true, '{}', '$why')"
@@ -66,7 +66,7 @@ SQL
 done
 echo "1..3"; rc=0
 say() { if [ "${bad[$1]}" -eq 0 ]; then echo "ok $(($1+1)) - PAUSE-OVERLAP: $2, in $tries of $tries runs"; else echo "not ok $(($1+1)) - PAUSE-OVERLAP: $2: failed in ${bad[$1]} of $tries runs"; rc=1; fi; }
-say 0 "two admin pauses at once: one pause, and her next charge moves once"
+say 0 "two admin pauses at once: one pause, and her next charge stays where it is"
 say 1 "two requests at once: one waits, the other is refused"
 say 2 "a request during an admin's overlapping pause is refused"
 exit $rc

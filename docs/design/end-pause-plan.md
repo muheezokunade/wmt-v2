@@ -5,6 +5,8 @@
 
 # End this pause: one-page plan (Claude 4, 27 Dec)
 
+**PAUSE-FEE (Muheez, 28 Dec; 20270222996000): a pause no longer moves the fee date.** What this plan says about the fee date holds only for a pause made before that, and only for the days that same pause had added.
+
 For the Reviewer (#830, 26 Dec 23:21). Pictures are on `c4-pictures` in `end-pause/`, beside the Requests page as it is now. No database change until the plan is read and a number given.
 
 ## The gap

@@ -129,7 +129,7 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     expect(await screen.findByText('Pause cancelled.')).toBeTruthy();
   });
 
-  it('PAUSE-FOLLOWUPS-UI-5: an approved pause asks too, and says when the fee moves back to', async () => {
+  it('PAUSE-FOLLOWUPS-UI-5: an approved pause asks too, and says nothing about the fee (PAUSE-FEE)', async () => {
     const user = userEvent.setup();
     const start = pauses.addDays(today, 3);
     const view = openPause([mine({ status: 'approved', effective_from: start })]); // 3 days, all her actions
@@ -139,18 +139,22 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     });
     await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
     const ask = within(screen.getByRole('dialog', { name: 'Cancel this pause?' }));
-    expect(ask.getByText('To pause again, you’ll need to ask an admin. Your next fee moves back from Sat 20 Mar to Wed 17 Mar.')).toBeTruthy();
+    expect(ask.getByText('To pause again, you’ll need to ask an admin.')).toBeTruthy();
     await user.click(ask.getByRole('button', { name: 'Cancel the pause' }));
     await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
   });
 
-  it('PAUSE-FOLLOWUPS-UI-6: the fee isn’t mentioned when it won’t move', () => {
-    const sub = (over: object) => ({ id: 's1', status: 'active' as const, trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z', ...over });
-    expect(pauses.feeMoveLine(null, 3)).toBe('');
-    expect(pauses.feeMoveLine(sub({ status: 'past_due' }), 3)).toBe('');
-    expect(pauses.feeMoveLine(sub({ status: 'cancelled' }), 3)).toBe('');
-    expect(pauses.feeMoveLine(sub({ next_charge_at: null }), 3)).toBe('');
-    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free days end on Wed 17 Mar instead of Sat 20 Mar.');
+  it('PAUSE-FEE-UI-1: with a fee due, asking for a pause says nothing about it', async () => {
+    const user = userEvent.setup();
+    const view = openPause([]);
+    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), {
+      subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z' },
+      plan: null, card: null, payments: [],
+    });
+    expect(await screen.findByText(/^Your pause ends on .+ You start again on [^.]+\.$/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bfee\b|free days/);
+    await user.click(screen.getByText('Some actions'));
+    expect(document.body.textContent).not.toMatch(/\bfee\b|free days/);
   });
 
   it('PAUSE-FOLLOWUPS-UI-2: once it has started it only shows', async () => {
@@ -371,7 +375,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     const pausing = within(await screen.findByRole('region', { name: 'Pause a member' }));
-    expect(pausing.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions and moves their fee. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
+    expect(pausing.getByText(`For an emergency raised another way, like on WhatsApp. It pauses all their actions. ${pauses.PRAYERS_TOO_ADMIN}`)).toBeTruthy();
   });
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {
