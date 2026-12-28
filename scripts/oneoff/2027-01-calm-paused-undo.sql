@@ -1,17 +1,27 @@
--- Undo CALM-PAUSED (20270222998300), by itself: queue_due_notifications as before, the helpers and the flag gone.
+-- Undo CALM-PAUSED (20270222998500), by itself: queue_due_notifications as before, the helpers and the flag gone.
 -- Run with psql -v ON_ERROR_STOP=1 -1 -f. Afterwards remove the migration's row from supabase_migrations.schema_migrations.
-do $$
+create function pg_temp.calm_patch(p_fn regprocedure, p_old text, p_new text)
+returns void
+language plpgsql
+as $$
 declare
-  f regprocedure := 'private.queue_due_notifications()'::regprocedure;
-  v_old text := pg_get_functiondef(f);
-  v_new text := v_old;
+  v_def text := pg_get_functiondef(p_fn);
+  v_n integer := (length(v_def) - length(replace(v_def, p_old, ''))) / greatest(length(p_old), 1);
 begin
-  v_new := replace(v_new, E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            -- CALM-PAUSED (998300, off until the calm_paused flag is on): 8pm only when they can still clear it that evening,\n            -- and only on the first five blocked days; with words that say what to do before 11pm.\n            if not public.feature_enabled(\'calm_paused\', m.space_id) then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n                v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            elsif private.paused_evening_line(m.space_id, m.user_id, v_now) is not null\n                  and private.blocked_days_before(m.space_id, m.user_id, v_day) < 5 then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'There’s still time today\',\n                left(private.paused_evening_line(m.space_id, m.user_id, v_now), 200), v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            end if;\n          end if;', E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n              v_paused_url, \'nudge:\' || v_day);\n            v_queued := v_queued + 1;\n          end if;');
-  v_new := replace(v_new, E'        if v_item.due_at - v_now <= make_interval(hours => v_before)\n           -- CALM-PAUSED: one reminder for a voice note (an hour before), not two with the same words.\n           and not (v_before = 2 and v_item.kind <> \'donation\' and public.feature_enabled(\'calm_paused\', m.space_id)) then', E'        if v_item.due_at - v_now <= make_interval(hours => v_before) then');
-  if position('calm_paused' in v_new) > 0 then raise exception 'queue_due_notifications is not as 998300 left it'; end if;
-  execute v_new;
+  if v_n <> 1 then
+    raise exception 'CALM-PAUSED undo: % is not as 998500 left it (found % times): %', p_fn, v_n, left(p_old, 80);
+  end if;
+  execute replace(v_def, p_old, p_new);
 end;
 $$;
+-- Only 998500's two pieces go back; anything else in the function stays as it is.
+select pg_temp.calm_patch('private.queue_due_notifications()',
+E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            -- CALM-PAUSED (998500, off until the calm_paused flag is on): 8pm only when they can still clear it that evening,\n            -- and only on the first five blocked days; with words that say what to do before 11pm.\n            if not public.feature_enabled(\'calm_paused\', m.space_id) then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n                v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            elsif private.paused_evening_line(m.space_id, m.user_id, v_now) is not null\n                  and private.blocked_days_before(m.space_id, m.user_id, v_day) < 5 then\n              perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'There’s still time today\',\n                left(private.paused_evening_line(m.space_id, m.user_id, v_now), 200), v_paused_url, \'nudge:\' || v_day);\n              v_queued := v_queued + 1;\n            end if;\n          end if;',
+E'          elsif v_local::time >= time \'20:00\' and v_local::time < time \'21:00\' then\n            perform private.queue_notification(m.space_id, m.user_id, \'nudge\', \'Ticking is still paused\', left(v_paused, 200),\n              v_paused_url, \'nudge:\' || v_day);\n            v_queued := v_queued + 1;\n          end if;');
+select pg_temp.calm_patch('private.queue_due_notifications()',
+E'        if v_item.due_at - v_now <= make_interval(hours => v_before)\n           -- CALM-PAUSED: one reminder for a voice note (an hour before), not two with the same words.\n           and not (v_before = 2 and v_item.kind <> \'donation\' and public.feature_enabled(\'calm_paused\', m.space_id)) then',
+E'        if v_item.due_at - v_now <= make_interval(hours => v_before) then');
+drop function pg_temp.calm_patch(regprocedure, text, text);
 drop function private.paused_evening_line(uuid, uuid, timestamptz);
 drop function private.blocked_days_before(uuid, uuid, date);
 delete from public.feature_flags where key = 'calm_paused';

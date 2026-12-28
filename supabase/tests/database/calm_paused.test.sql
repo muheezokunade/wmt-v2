@@ -1,10 +1,12 @@
--- CALM-PAUSED (998300): fewer notices that say the same thing while ticking is paused. Off: as before. On: 5:35am as now;
+-- CALM-PAUSED (998500): fewer notices that say the same thing while ticking is paused. Off: as before. On: 5:35am as now;
 -- 8:05pm only when they can still clear it that evening, and only on the first five blocked days, with words that say what to do;
--- one reminder an hour before a voice note is due, not two. Made-up people only; rolls back.
+-- one reminder an hour before a voice note is due, not two. With PRAYERS-APART (#987, 997500; those checks skip without it):
+-- someone blocked over the start date hears nothing that contradicts "Your five prayers stand on their own from today", and
+-- someone who clears what's overdue after 8pm still gets the 22:05 last call if a prayer is left. Made-up people only; rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(17);
+select plan(23);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('8c000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '8c000000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -108,6 +110,68 @@ select pg_temp.at('2027-01-10 07:05+00');
 select is(pg_temp.titles('16', 'Your reflection is due'),
   '{"Your reflection is due item:8c000000-0000-4000-8000-0000000000d6:1h","Your reflection is due item:8c000000-0000-4000-8000-0000000000d6:2h"}',
   'off: two, as before');
+
+-- PRAYERS-APART together (Reviewer, #830 28 Dec 01:50, point 3). A group of its own with the five prayers built in, starting
+-- on Friday 8 January. 21 is blocked over the start date; 22 clears what's overdue at 8:30pm on the 9th, with Isha left.
+create function pg_temp.r() returns uuid language sql as $$ select '8c000000-0000-4000-8000-0000000000a1'::uuid $$;
+create function pg_temp.apart() returns boolean language sql as $$
+  select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'space_settings' and column_name = 'prayers_apart_from') $$;
+select pg_temp.calm(true);
+select set_config('wmt.test_now', '2026-12-30 12:00+00', true);
+insert into auth.users (id, email) select pg_temp.u(x), 'cp-' || x || '@example.test' from unnest(array['21','22']) x;
+update public.profiles set first_name = 'Made-up ' || right(id::text, 2), time_zone = 'Africa/Lagos' where id in (pg_temp.u('21'), pg_temp.u('22'));
+insert into public.spaces (id, slug, name) values (pg_temp.r(), 'cp-prayers', 'Made-up group');
+insert into public.space_settings (space_id, salah_built_in, blocked_day_is_missed, miss_reflection_note, miss_buddy_note)
+values (pg_temp.r(), true, false, false, false);
+insert into public.memberships (space_id, user_id, role) select pg_temp.r(), pg_temp.u(x), 'member' from unnest(array['21','22']) x;
+insert into public.member_plans (id, space_id, name, amount_kobo) values ('8c000000-0000-4000-8000-0000000000b2', pg_temp.r(), 'Monthly', 500000);
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+select ('8c000000-0000-4000-8000-0000000000e' || right(x, 1))::uuid, pg_temp.r(), pg_temp.u(x), date '2027-01-01', 'faith', 'Made-up goal', 10, 'times'
+  from unnest(array['21','22']) x;
+insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
+select pg_temp.r(), pg_temp.u(x), ('8c000000-0000-4000-8000-0000000000e' || right(x, 1))::uuid, 'Made-up action', date '2027-01-01'
+  from unnest(array['21','22']) x;
+update public.tasks set effective_from = date '2027-01-01' where space_id = pg_temp.r() and builtin is not null;
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+select pg_temp.r(), pg_temp.u(x), '8c000000-0000-4000-8000-0000000000b2', 'active', '2026-11-30 23:00+00', '2026-12-31 23:00+00', '2026-12-31 23:00+00'
+  from unnest(array['21','22']) x;
+do $$ begin
+  if pg_temp.apart() then execute $u$update public.space_settings set prayers_apart_from = '2027-01-08' where space_id = '8c000000-0000-4000-8000-0000000000a1'$u$; end if;
+end $$;
+select set_config('wmt.test_now', '2027-01-01 08:00+00', true);
+select private.renewal_missed(id, 'no reusable card: renew link sent') from public.subscriptions where space_id = pg_temp.r();
+select set_config('wmt.test_now', '2027-01-07 07:00+00', true);
+select private.block_lapsed_memberships();
+select pg_temp.at('2027-01-07 07:00+00');
+-- The start date: 5:35am and 8:05pm.
+select pg_temp.at('2027-01-08 04:35+00');
+select pg_temp.at('2027-01-08 19:05+00');
+select case when pg_temp.apart()
+  then is((select count(*)::int from public.notifications where user_id = pg_temp.u('21') and title = 'Your five prayers stand on their own from today'), 1,
+          'blocked over the start date: told the prayers stand on their own')
+  else skip('no PRAYERS-APART here (997500)', 1) end;
+select is((select coalesce(array_agg(title || ': ' || body order by dedupe_key)::text, '{}') from public.notifications
+            where user_id = pg_temp.u('21') and dedupe_key like '%2027-01-08' and title <> 'Your five prayers stand on their own from today'
+              and (title || ' ' || body) ~* '(%|prayer|salah|counts)'), '{}',
+  'and nothing else that day speaks of the 80%, the prayers or what counts');
+select is((select body from public.notifications where user_id = pg_temp.u('21') and dedupe_key = 'nudge:2027-01-08'),
+  'Pay ₦5,000 on your Membership page before 11pm, and you can tick today.', 'the evening line only says what to do');
+-- The 9th: 22 is told at 8:05pm, pays at 8:30pm, and at 10:05pm Isha (and the rest) are still unticked.
+select pg_temp.at('2027-01-09 19:05+00');
+select ok(exists (select 1 from public.notifications where user_id = pg_temp.u('22') and dedupe_key = 'nudge:2027-01-09' and title = 'There’s still time today'),
+  'the 9th, 8:05pm: there is still time');
+select set_config('wmt.test_now', '2027-01-09 19:30+00', true);
+insert into public.payments (space_id, user_id, kind, status, amount_kobo, currency, reference, created_at)
+values (pg_temp.r(), pg_temp.u('22'), 'membership', 'pending', 500000, 'NGN', 'wmt_r_cp22', '2027-01-09 19:30+00');
+select public.apply_payment_success('wmt_r_cp22', jsonb_build_object('status', 'success', 'amount', 500000, 'currency', 'NGN',
+  'channel', 'bank_transfer', 'paid_at', '2027-01-09T19:30:00Z', 'id', 8800000022));
+select pg_temp.at('2027-01-09 21:05+00');
+select ok(exists (select 1 from public.notifications where user_id = pg_temp.u('22') and dedupe_key = 'lastcall:2027-01-09'),
+  'paid at 8:30pm: the last call still comes at 10:05pm');
+select case when pg_temp.apart()
+  then ok((select body from public.notifications where user_id = pg_temp.u('22') and dedupe_key = 'lastcall:2027-01-09') like '%Isha%still unticked%',
+          'and it names the prayers left, Isha among them')
+  else skip('no PRAYERS-APART here (997500)', 1) end;
 
 select * from finish();
 rollback;
