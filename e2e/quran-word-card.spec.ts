@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('word-by-word opens the grid and cards render at both sizes', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== '390', 'Card pixel sizes are independent of viewport width');

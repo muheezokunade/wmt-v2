@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // TICK-STORAGE (second audit, High): the phone's storage is full. The tap used to vanish. Now it stays ticked with

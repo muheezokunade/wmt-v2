@@ -91,7 +91,9 @@ export function AppGate() {
   const inWelcome = location.pathname.startsWith('/welcome');
   const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at && !finishedJustNow(space.id, userId);
   if (unfinished && !inWelcome && !location.pathname.startsWith('/goals/new') && !finishingLater(space.id)) {
-    return <Navigate to={`/welcome/${onboarding.data?.step ?? 1}`} replace />;
+    // JOIN-BLANK (#830 28 Dec): keyed to the address, so a navigation that lands meanwhile (NoSpace's own to /today, just
+    // after joining) can't leave it mounted, spent and showing nothing: each new location sends her on again.
+    return <Navigate key={location.key} to={`/welcome/${onboarding.data?.step ?? 1}`} replace />;
   }
   if (inWelcome) {
     return (

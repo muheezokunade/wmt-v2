@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
 // Loaded with page.evaluate, not addScriptTag: an inserted inline script is refused by the
