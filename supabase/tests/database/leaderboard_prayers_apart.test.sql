@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(22);
+select plan(25);
 
 create function pg_temp.u(n bigint) returns uuid language sql immutable as $$ select ('72000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 set local session_replication_role = replica;
@@ -100,11 +100,12 @@ select is((select board -> 'me' ->> 'next' from got where who = 6), null, 'APART
 select ok(not exists (select 1 from got, jsonb_each(board) e where e.key in ('rows', 'dots') and e.value::text ~ 'Isha|prayer|fajr'),
   'APART-BOARD-19: no board names a prayer');
 
--- The next day: 1 January has closed. Bisi's day was missed for Isha, at 100% of her own actions; Chioma's for being under.
+-- The next day: 1 January has closed. Bisi's day was missed for Isha, at 100% of her own actions; Dami's for an own MUST
+-- action (50%); Chioma's for being under (50%).
 set local session_replication_role = replica;
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed)
   select pg_temp.u(101), pg_temp.u(o), '2027-01-01', status::public.day_status, 2, 2, pct, mm from (values
-    (1, 'perfect', 100, false), (2, 'missed', 100, true), (3, 'missed', 50, false)) v(o, status, pct, mm);
+    (1, 'perfect', 100, false), (2, 'missed', 100, true), (3, 'missed', 50, false), (4, 'missed', 50, true)) v(o, status, pct, mm);
 set local session_replication_role = origin;
 select set_config('wmt.test_now', '2027-01-02 17:00+00', true);
 select pg_temp.act(pg_temp.u(1));
@@ -118,6 +119,14 @@ select is((select array_agg((r ->> 'name') || ' ' || (r ->> 'value') order by r 
   'APART-BOARD-21: nor averaged into her week: her 30 December alone (85, so 80), where Amina''s two days make 90');
 select ok((select bool_or(r ->> 'name' = 'Bisi') from closed, jsonb_array_elements(m -> 'rows') r),
   'APART-BOARD-22: the day still counts as missed on the misses list, with no reason');
+-- Reviewer, c715: an absence must never point to a prayer. A day missed for an own MUST action comes out exactly the same.
+create function pg_temp.line(p_board jsonb, p_name text) returns jsonb language sql as $$
+  select coalesce((select r - 'name' from jsonb_array_elements(p_board -> 'rows') r where r ->> 'name' = p_name), 'null'::jsonb) $$;
+select is((select array[pg_temp.line(b, 'Dami'), pg_temp.line(w, 'Dami'), pg_temp.line(m, 'Dami')] from closed),
+          (select array[pg_temp.line(b, 'Bisi'), pg_temp.line(w, 'Bisi'), pg_temp.line(m, 'Bisi')] from closed),
+  'APART-BOARD-23: Dami (an own MUST) and Bisi (Isha) read the same on the day, the week and the misses list');
+select is((select pg_temp.line(b, 'Dami') from closed), 'null'::jsonb, 'APART-BOARD-24: neither has a % on the day');
+select is((select pg_temp.line(b, 'Chioma') ->> 'value' from closed), '50', 'APART-BOARD-25: a day missed for being under keeps its %, as before');
 
 select * from finish();
 rollback;
