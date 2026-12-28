@@ -5,7 +5,9 @@ import { saveGoal, type GoalDraft } from './goals';
 import { readKept, writeKept } from './goalDrafts';
 import { supabase } from './supabase';
 import { timeLimit } from './timeLimit';
+import { appVersion } from './problems';
 import type { CoachReply } from './coachPlan';
+import type { ReportReason } from './coachReport';
 
 /** COACH: "Plan with me". The database says whether it's open and holds the chat; the coach Worker talks to the model. */
 export type CoachTurn = { id: string; said: string; reply: CoachReply };
@@ -18,6 +20,8 @@ export type CoachState = {
   full: boolean;
   /** They said twice that they're under 18: closed for them until somebody checks. */
   shut?: boolean;
+  /** COACH-REPORT: whether they can tell the owner that an answer isn't right. Not there when it isn't offered. */
+  report?: boolean;
   session: CoachSession | null;
 };
 export type CoachAsk = { spaceId: string; sessionId: string | null; turnId: string; month: string; areas: string[]; goalIds: string[]; text: string };
@@ -37,34 +41,63 @@ export class CoachError extends Error {
   }
 }
 
+/** COACH-REPORT: `line` as they typed it, and `answer` exactly as the sheet showed it, or null when they didn't tick it. */
+export type CoachReport = { spaceId: string; turnId: string; reason: ReportReason; line: string | null; answer: string | null };
+/** `today`: ten already. `gone`: that chat isn't there any more. `changed`: the app is older than the Worker, so the two texts differ. */
+export type ReportFailure = 'network' | 'server' | 'not_signed_in' | 'today' | 'gone' | 'changed';
+export class ReportError extends Error {
+  readonly reason: ReportFailure;
+  constructor(reason: ReportFailure) {
+    super(reason);
+    this.reason = reason;
+    this.name = 'ReportError';
+  }
+}
+
 const coachUrl = import.meta.env.VITE_COACH_URL;
+/** COACH-REPORT: only a build whose Privacy page says so offers it (deploy.yml: every build with the coach, unless COACH_REPORT_OFF). The database has its own switch. */
+export const REPORT_BUILT = import.meta.env.VITE_COACH_REPORT === 'true';
 /** A little longer than the Worker's own 20 seconds, so its answer wins over ours. */
 const WAIT_MS = 25_000;
 const ANSWERS: readonly CoachFailure[] = ['slow', 'today', 'resting', 'closed', 'not_agreed', 'ended', 'not_signed_in'];
 
-async function ask(turn: CoachAsk): Promise<CoachAnswer> {
-  if (!coachUrl) throw new CoachError('closed');
+/** To the Worker with their sign-in, and once more with a fresh one. */
+async function post(path: string, message: unknown): Promise<Response> {
   const token = await accessToken();
   if (!token) throw new CoachError('not_signed_in');
-  const send = (bearer: string) => fetch(`${coachUrl}/v1/turn`, {
+  const send = (bearer: string) => fetch(`${coachUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
-    body: JSON.stringify({ space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, text: turn.text }),
+    body: JSON.stringify(message),
     signal: timeLimit(WAIT_MS),
   });
-  let response: Response;
   try {
-    response = await send(token);
+    const response = await send(token);
     if (response.status === 401) {
       const fresh = await freshAccessToken();
-      if (fresh && fresh !== token) response = await send(fresh);
+      if (fresh && fresh !== token) return await send(fresh);
     }
+    return response;
   } catch {
     throw new CoachError('network');
   }
+}
+
+async function ask(turn: CoachAsk): Promise<CoachAnswer> {
+  if (!coachUrl) throw new CoachError('closed');
+  const response = await post('/v1/turn', { space: turn.spaceId, session: turn.sessionId, turn: turn.turnId, month: turn.month, areas: turn.areas, goals: turn.goalIds, text: turn.text });
   const body = (await response.json().catch(() => null)) as (CoachAnswer & { error?: string }) | null;
   if (response.ok && body?.reply) return body;
   throw new CoachError(ANSWERS.find((a) => a === body?.error) ?? 'server');
+}
+
+const REPORT_ANSWERS: readonly ReportFailure[] = ['not_signed_in', 'today', 'gone', 'changed'];
+async function report({ spaceId, turnId, reason, line, answer }: CoachReport): Promise<'sent' | 'distress' | 'minor'> {
+  const response = await post('/v1/report', { space: spaceId, turn: turnId, reason, line, answer, version: appVersion() })
+    .catch((error: unknown) => { throw new ReportError(error instanceof CoachError && error.reason === 'not_signed_in' ? 'not_signed_in' : 'network'); });
+  const body = (await response.json().catch(() => null)) as { result?: 'sent' | 'distress' | 'minor'; error?: string } | null;
+  if (response.ok && body?.result) return body.result;
+  throw new ReportError(REPORT_ANSWERS.find((a) => a === body?.error) ?? 'server');
 }
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -81,6 +114,7 @@ const live = {
   /** This chat is over: put away, or its plan saved as this goal. */
   finish: (session: string, saved: boolean) => call<void>('coach_finish', { p_session: session, p_saved: saved }),
   ask,
+  report,
   save: (spaceId: string, draft: GoalDraft) => saveGoal(spaceId, draft),
   /** Whether they've turned the coach's button off. Null: this database has no such setting yet. */
   buttonOff: async (userId: string): Promise<boolean | null> => {
@@ -107,7 +141,7 @@ export function useCoach(userId: string | null) {
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
     queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
-    select: (state) => (built ? state : { ...state, open: false }),
+    select: (state) => ({ ...state, open: built && state.open, report: REPORT_BUILT || api !== live ? state.report : undefined }),
   });
 }
 

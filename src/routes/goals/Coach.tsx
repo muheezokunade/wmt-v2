@@ -7,7 +7,7 @@ import { ChevronIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { cleaned, distressed, underage } from '../../lib/coachText';
-import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState } from '../../lib/coach';
+import { CoachApiContext, CoachError, coachKey, keepWords, keptWords, REPORT_BUILT, useCoach, useCoachButton, type CoachFailure, type CoachSession, type CoachState, type CoachTurn } from '../../lib/coach';
 import { coachMonth, type CoachPlan, type CoachReply } from '../../lib/coachPlan';
 import { COACH_VERSION, DISTRESS_CONTACT, privateWords, QUIET, REFER, REFUSED_CONTACT, STUCK, unreadWords } from '../../lib/coachWords';
 import { goalChange, monthName, monthStart, shortDay, useGoals, withCommas, type Goal } from '../../lib/goals';
@@ -19,6 +19,7 @@ import { newId } from '../../lib/ticks';
 import { useProfile } from '../../lib/you';
 import { CoachPlanEditor } from './CoachPlan';
 import { Bubble, CoachFrame, CoachIcon, Fact, Page, areaIcon } from './CoachParts';
+import { ReportAnswer } from './CoachReport';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -65,7 +66,7 @@ export function Coach({ month: asked, plan: fromPlan = false }: { month?: string
       : <Agreement editor={editor} onAgreed={() => change({ agreed: COACH_VERSION })} />;
   }
   return (
-    <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor}
+    <Chat key={state.session?.id ?? 'new'} userId={userId} spaceId={space.id} month={state.session?.month ?? month} session={state.session} editor={editor} report={state.report === true}
       onUnsure={() => setUnsure(true)}
       onStop={() => { keepWords(userId, ''); setStopped(true); change({ agreed: null, session: null }); }}
       onYoung={(how) => { keepWords(userId, ''); setYoung(how); if (how.deleted) change({ agreed: null, session: null, shut: how.shut, ...(how.shut ? { open: false } : {}) }); }}
@@ -136,7 +137,7 @@ function WhatIsSent() {
       <dt>What WMT never adds</dt>
       <dd>Your name, email or phone number, your family or buddy, payments, missed or excused days, rants, voice notes or reflections. If you type any of these, we take out the emails, phone numbers and links we recognise. A name you type is sent. Please don’t type names or private health details.</dd>
       <dt>Who can read it in WMT</dt>
-      <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.</dd>
+      <dd>Only you see it in WMT. Your group’s owner and admins can’t open it in the app. We delete each chat after 30 days.{REPORT_BUILT && ' If you tap “This answer isn’t right”, only your group’s owner can read what you send there, without your name. We delete that after 30 days too, or when you stop.'}</dd>
       <dt>How to stop</dt>
       <dd>Tap About, then Stop, or go to You › Settings. We delete your chats at once and keep only the version you agreed to, and the dates you agreed and stopped. Copies in our encrypted backups go within 30 days. Goals you saved stay.</dd>
     </dl>
@@ -151,8 +152,8 @@ const FAILED: Record<Exclude<CoachFailure, 'today' | 'resting' | 'closed' | 'not
   not_signed_in: 'Your sign-in has run out. Please sign in again. What you typed is still here.',
 };
 
-function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYoung, onSession, onSaved }: {
-  userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string;
+function Chat({ userId, spaceId, month, session, editor, report, onStop, onUnsure, onYoung, onSession, onSaved }: {
+  userId: string; spaceId: string; month: string; session: CoachSession | null; editor: string; report: boolean;
   onStop: () => void; onUnsure: () => void; onYoung: (how: { deleted: boolean; shut: boolean }) => void; onSession: (session: CoachSession | null) => void; onSaved: (month: string, goal: string) => void;
 }) {
   const api = useContext(CoachApiContext);
@@ -171,6 +172,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
   // Seen on this phone, before anything is sent: words of distress, or only private things.
   const [hurting, setHurting] = useState(false);
   const [aside, setAside] = useState('');
+  const [told, setTold] = useState<string[]>([]);
   const goals = useGoals(spaceId, userId, monthStart(new Date()));
   const nextGoals = useGoals(spaceId, userId, month, month !== monthStart(new Date()));
   const mine = month === monthStart(new Date()) ? goals.data ?? [] : [...(nextGoals.data ?? []), ...(goals.data ?? []).filter((a) => !nextGoals.data?.some((b) => b.title === a.title))];
@@ -267,6 +269,9 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
     setHurting(false);
   }
 
+  const reportOn = (turn: CoachTurn) => report && (
+    <ReportAnswer turn={turn} spaceId={spaceId} sent={told.includes(turn.id)} onSent={() => setTold([...told, turn.id])} onHurting={() => setHurting(true)} onYoung={() => void tooYoung()} />
+  );
   const sheet = about && <About onClose={() => setAbout(false)} onStopped={onStop} onUnsure={onUnsure} />;
   const onAbout = () => setAbout(true);
 
@@ -278,7 +283,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
     return (
       <><CoachPlanEditor onAbout={onAbout} key={planAt} plan={plan} say={planned?.kind === 'plan' ? planned.say : ''} changed={turns.slice(0, planAt).some((turn) => turn.reply.kind === 'plan')} month={month} userId={userId} spaceId={spaceId} sessionId={session.id} turn={planAt + 1}
         already={(month === monthStart(new Date()) ? goals.data : nextGoals.data)?.flatMap((goal) => goal.actions.map((a) => a.title)) ?? []}
-        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} />{sheet}</>
+        canTalk={session.turns_left > 0} onTalk={() => { setBack(false); setTalking(true); }} onDrop={() => void leave()} onSaved={(goal) => onSaved(month, goal)} report={reportOn(turns[planAt]!)} />{sheet}</>
     );
   }
 
@@ -331,6 +336,7 @@ function Chat({ userId, spaceId, month, session, editor, onStop, onUnsure, onYou
                 <p>{replyWords(turn.reply)}</p>
                 {turn.reply.kind === 'refer' && turn.reply.about === 'refused' && <div className={s.unsafe}><Danger /><p>{REFUSED_CONTACT}</p><Contact /></div>}
               </Bubble>
+              {reportOn(turn)}
             </li>
           ))}
           {sending && (
