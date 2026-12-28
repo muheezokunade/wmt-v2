@@ -93,3 +93,29 @@ for (const small of [false, true]) {
     }
   });
 }
+
+test('turned off in Settings it’s gone from Today and Goals, where the coach still opens; on again, it’s back', async ({ page }) => {
+  test.setTimeout(90_000);
+  const settings = async () => { await page.goto('/dev/you/settings?coach=chat'); return page.getByRole('switch', { name: 'Show the coach button' }); };
+  const pages = [['/dev/today?moved&at=12:00&coach=chat', 'main'], ['/dev/goals?coach=chat', 'main']] as const;
+  let toggle = await settings();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator(BUTTON)).toHaveCount(1);
+  await toggle.click();
+  await expect(page.locator(BUTTON)).toHaveCount(0);
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  for (const [path, there] of pages) {
+    await page.goto(path);
+    await expect(page.locator(there).first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.locator(BUTTON), path).toHaveCount(0);
+  }
+  await page.locator('main').getByRole('button', { name: /Plan with me|Carry on with the coach/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Plan with me' })).toBeVisible();
+  toggle = await settings();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toBeEnabled();
+  for (const [path] of pages) { await page.goto(path); await expect(page.locator(BUTTON), path).toBeVisible(); }
+});

@@ -60,8 +60,8 @@ export function pretend(state: string): CoachApi {
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended' };
   let sent = TURNS[state]?.length ?? 0;
-  // ?button=off: they've turned the round button off.
-  let off = new URLSearchParams(window.location.search).get('button') === 'off';
+  // ?button=off: they've turned the round button off. The pretend account keeps it from one preview to the next.
+  let off = (new URLSearchParams(window.location.search).get('button') ?? sessionStorage.getItem('dev.coach-button')) === 'off';
   return {
     state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session, ...(reporting === null ? {} : { report: true }) }),
     report: async () => { await wait(300); if (reporting === 'offline') throw new ReportError('network'); return 'sent'; },
@@ -70,7 +70,7 @@ export function pretend(state: string): CoachApi {
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
     buttonOff: async () => off,
-    setButtonOff: async (_user, next) => { await wait(300); off = next; },
+    setButtonOff: async (_user, next) => { await wait(300); off = next; sessionStorage.setItem('dev.coach-button', off ? 'off' : 'on'); },
     ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();
