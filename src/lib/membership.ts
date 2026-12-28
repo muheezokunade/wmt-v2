@@ -38,6 +38,8 @@ export type PaymentRow = {
 };
 export type Membership = {
   subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
+  /** NO-FEE (930000): the owner has made this membership free. She stays an ordinary member. Missing on a database without it. */
+  noFee?: boolean;
   /** They had a membership here that has ended: there's no second free trial. */
   ended?: boolean;
   /** FREE-DAYS: before their first check-in, when their free days would end if they started today. */
@@ -96,9 +98,11 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   ]);
   for (const r of [payments, ended, open, failed]) if (r.error) throw r.error;
   // Before the first check-in only. A database without this yet, or a slip, just leaves the line out.
-  const [free, twice] = await Promise.all([
+  const [free, twice, fee] = await Promise.all([
     now.subscription ? null : db.rpc('my_free_days', { p_space: spaceId }),
     (payments.data?.length ?? 0) > 1 ? db.rpc('my_double_payments', { p_space: spaceId }) : null,
+    // NO-FEE: asked of the server, not worked out from the role. Without a subscription only (making it free ends it).
+    now.subscription ? null : fetchFeeStatus(spaceId),
   ]);
   return {
     ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length),
@@ -106,7 +110,25 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
     twice: twice && !twice.error ? (twice.data as string[] | null) ?? [] : [],
     refused: Boolean(now.card?.id && failed.data?.[0]?.payment_method_id === now.card.id),
     freeUntil: free && !free.error ? (free.data as string | null) : null,
+    noFee: fee === 'no_fee',
   };
+}
+
+/** NO-FEE (930000): why she pays no fee, if she doesn't: 'staff' (owner or admin), 'no_fee' (the owner made it free), or null.
+ * A database without the function says null: the page is as it was. Any other failure throws (Reviewer, #830 08:42): on a bad
+ * line a member made free must never be shown ₦5,000 and Pay, so Membership says it couldn't load and You claims nothing. */
+export async function fetchFeeStatus(spaceId: string): Promise<'staff' | 'no_fee' | null> {
+  const { data, error, status } = await supabase().rpc('my_fee_status', { p_space: spaceId });
+  if (error) {
+    const code = (error as { code?: string }).code ?? '';
+    if (code === 'PGRST202' || code === '42883' || status === 404) return null;
+    throw error;
+  }
+  return (data as { why?: 'staff' | 'no_fee' | null } | null)?.why ?? null;
+}
+
+export function useFeeStatus(spaceId: string, userId: string | null, enabled = true) {
+  return useQuery({ queryKey: ['fee-status', spaceId, userId ?? 'none'], queryFn: () => fetchFeeStatus(spaceId), enabled: Boolean(userId) && enabled });
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
@@ -400,4 +422,13 @@ export async function fetchPlanHistory(spaceId: string): Promise<PlanChange[]> {
   const { data, error } = await supabase().rpc('member_plan_history', { p_space: spaceId });
   if (error) throw error;
   return (data as PlanChange[] | null) ?? [];
+}
+
+// In this file rather than its own (#908's size, 27 Dec): Today already loads it, so the words cost no extra file.
+/** FEE-DEADLINE (Reviewer, #830 25 Dec): a deadline always comes with its hour, in the member's zone: "11pm on Wednesday 6 January". */
+export function deadlineWords(at: string | number | Date, timeZone = 'Africa/Lagos') {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, weekday: 'long', day: 'numeric', month: 'long', timeZone })
+    .formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+  const hour = `${Number(parts.hour)}${parts.minute === '00' ? '' : `:${parts.minute}`}${String(parts.dayPeriod).toLowerCase().replace(/[^apm]/g, '')}`;
+  return `${hour} on ${parts.weekday} ${parts.day} ${parts.month}`;
 }

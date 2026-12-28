@@ -13,19 +13,24 @@ describe('the facts on You (YOU-LOOK)', () => {
     // PAID-UP-TO: a month that ends at the 11pm lock (after free days) covers that day itself, as Membership says.
     expect(fact({ current_period_end: '2027-02-10T22:00:00Z' }).fact).toBe('Paid to 10 Feb');
     // A group that closes at 10pm: its own close (Reviewer, 02:05).
-    expect(membershipFact(sub({ current_period_end: '2027-02-10T21:00:00Z' }), false, 'Africa/Lagos', NOW, null, '22:00:00').fact).toBe('Paid to 10 Feb');
+    expect(membershipFact(sub({ current_period_end: '2027-02-10T21:00:00Z' }), false, 'Africa/Lagos', NOW, null, false, '22:00:00').fact).toBe('Paid to 10 Feb');
     expect(membershipFact(sub({ current_period_end: '2027-02-10T21:00:00Z' }), false, 'Africa/Lagos', NOW).fact).toBe('Paid to 9 Feb');
     expect(fact({ current_period_end: '2026-12-22T15:00:00Z' }).fact).toBe('Paid to 22 Dec'); // ends later today: never a day that has passed
     expect(fact({ current_period_end: '2026-12-20T09:00:00Z', next_charge_at: '2026-12-28T09:00:00Z' })).toMatchObject({ fact: 'Payment due 28 Dec', due: true });
-    expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free trial to 31 Dec');
+    expect(fact({ status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Your free days, to 31 Dec');
+    // FEE-WORDS: the group's number of days; FIRST-DAY: not started yet, the day they start.
+    expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2026-12-31T21:59:00Z', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-22T12:00:00Z'), 10).fact).toBe('Your 10 days, to 31 Dec');
+    expect(membershipFact({ id: 's', status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01', current_period_end: null, next_charge_at: null }, false, 'Africa/Lagos', Date.parse('2026-12-28T12:00:00Z'), 10).fact).toBe('Your 10 days start 1 Jan');
     expect(fact({ status: 'trialing', under_notice: true, trial_ends_at: '2026-12-31T21:59:00Z' }).fact).toBe('Free to 31 Dec');
     // NEWCOMERS: a practice tick before 1 January: when the 10 days start; from that day, as before.
     expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', NOW, 10).fact).toBe('Your 10 days start 1 Jan');
-    expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', Date.parse('2027-01-02T12:00:00Z'), 10).fact).toBe('Free trial to 10 Jan');
+    expect(membershipFact(sub({ status: 'trialing', trial_ends_at: '2027-01-10T22:00:00Z', free_from: '2027-01-01' }), false, 'Africa/Lagos', Date.parse('2027-01-02T12:00:00Z'), 10).fact).toBe('Your 10 days, to 10 Jan');
     for (const status of ['past_due', 'blocked'] as const) expect(fact({ status })).toMatchObject({ fact: 'Payment due', due: true });
     expect(fact({ status: 'cancelled', current_period_end: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 13 Jan');
     expect(fact({ status: 'cancelled', trial_ends_at: '2027-01-14T09:00:00Z' }).fact).toBe('Ends 14 Jan'); // a free trial: the day it ends
     expect(fact({ status: 'active' }, true)).toEqual({ fact: 'No fee', rest: 'you help run this group' });
+    // NO-FEE: an ordinary member the owner has made free.
+    expect(membershipFact(null, false, 'Africa/Lagos', NOW, undefined, true)).toEqual({ fact: 'No fee', rest: 'set by the owner' });
   });
 
   it('claims nothing it doesn’t know', () => {

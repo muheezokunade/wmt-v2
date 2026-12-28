@@ -10,9 +10,11 @@ const short = (at: string | number, timeZone: string) =>
 const lastPaid = (periodEnd: string, timeZone: string, now: number, lock?: string) => short(Math.max(lastPaidAt(periodEnd, lock, timeZone), now), timeZone);
 
 /** "Paid to 14 Jan". `undefined` while it's loading or when it couldn't be read: then the row only says what's inside. */
-export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null, lock?: string): Fact {
+export function membershipFact(sub: Subscription | null | undefined, exempt: boolean, timeZone: string, now = Date.now(), trialDays?: number | null, noFee = false, lock?: string): Fact {
   const rest = 'plan and receipts';
   if (exempt) return { fact: 'No fee', rest: 'you help run this group' };
+  // NO-FEE (930000): an ordinary member the owner has made free.
+  if (noFee) return { fact: 'No fee', rest: 'set by the owner' };
   switch (sub?.status) {
     case 'active':
       if (!sub.current_period_end) return { fact: 'Active', rest };
@@ -26,7 +28,9 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
         return { fact: `Your ${trialDays ? `${trialDays} days` : 'free days'} start ${short(`${sub.free_from}T12:00:00Z`, 'UTC')}`, rest: 'plan and payments' };
       }
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
-      return { fact: sub.under_notice ? `Free${until}` : `Free trial${until}`, rest: 'plan and payments' };
+      // FEE-WORDS: "Your 10 days", from the group's number; FIRST-DAY: not started yet, the day they start.
+      const days = trialDays ? `${trialDays} days` : 'free days';
+      return { fact: sub.under_notice ? `Free${until}` : `Your ${days}${until.replace(/^ to /, ', to ')}`, rest: 'plan and payments' };
     }
     case 'past_due':
     case 'blocked':
