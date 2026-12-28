@@ -14,6 +14,7 @@ import { missItemsKey, type MissItem } from '../../lib/missed';
 import { moveKey, moveOpenKey } from '../../lib/move';
 import type { Money } from '../../lib/money';
 import { familyConsentKey, onboardingKey, spaceRulesKey, type Onboarding, type SpaceRules } from '../../lib/onboarding';
+import { coachAnswersKey, type CoachAnswerReport } from '../../lib/coachAnswers';
 import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -149,6 +150,13 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     report('p1', long ? LONG_TEXT : "I ticked Fajr, but it wasn't ticked after I opened the app again.", false),
     report('p2', 'The page was blank for a moment.', false), report('p3', 'Fixed already.', true),
   ]);
+  // COACH-REPORT: problems?coach, for the owner.
+  if (params.has('coach')) qc.setQueryData(coachAnswersKey(SPACE_ID), [
+    { id: 'r1', reason: 'wrong', line: 'I said I work nights, so mornings don’t suit me.', version: 'local', day: '2026-12-30', handled: false,
+      answer: 'Here’s a small start around the bus.\nGoal: Read more this month\n1. Read for 10 minutes on the bus (Weekdays, in the morning). You said the bus is quiet.' },
+    { id: 'r2', reason: 'religion', line: null, answer: null, version: 'local', day: '2026-12-29', handled: false },
+    { id: 'r3', reason: 'unkind', line: 'It felt cold.', answer: null, version: 'local', day: '2026-12-28', handled: true },
+  ] satisfies CoachAnswerReport[]);
 
   const miss = (id: string, extra: Partial<MissItem>) => qc.setQueryData(['miss-item', id], {
     id, space_id: SPACE_ID, owner_id: USER.id, member_id: USER.id, day: date(-1), kind: 'donation', due_at: iso(2), min_seconds: null,
