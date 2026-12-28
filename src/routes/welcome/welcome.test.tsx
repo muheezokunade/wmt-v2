@@ -312,6 +312,25 @@ describe('First 10 days (D-11)', () => {
     vi.useRealTimers();
   });
 
+  // PRAYERS-APART: Welcome's first day is the member's own date + 1, by their profile's time zone. That's the rule
+  // private.covenant_version uses (997550) to record which rules they accepted, so the words they read and the version
+  // recorded agree. If this fails, change covenant_version with it (Claude 5's test names Welcome's rules step).
+  it('PRAYERS-APART: the new words go by the member\'s own date + 1, as private.covenant_version does', async () => {
+    // 11:30pm on 30 December in London (already 12:30am on the 31st in Lagos): still the 30th for them, so the old words.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T23:30:00Z') });
+    const london = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
+    london.unmount();
+    // The same moment in Lagos is the 31st: their first day is 1 January, so the new words.
+    const lagos = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Africa/Lagos' });
+    expect(await screen.findByText('All five prayers and 80% of your actions by 11pm? You’re good.')).toBeTruthy();
+    lagos.unmount();
+    // Step 4 goes by the same day.
+    open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null }, { ...PROFILE, time_zone: 'Europe/London' });
+    expect(await screen.findByText('Your five prayers count from your first day too. These are extra.')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
   it('QA-1a: step 4 reads Tomorrow\'s plan afresh, so Today shows the new actions at once', async () => {
     const user = userEvent.setup();

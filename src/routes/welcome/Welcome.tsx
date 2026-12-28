@@ -28,7 +28,7 @@ import { lastStepUrl } from '../../lib/whatsappLastStep';
 import { buttonClass } from '../../components/ui/buttonClass';
 import { warmToday } from './warmToday';
 import s from './Welcome.module.css';
-import { prayersApartNow } from '../../lib/prayersApart';
+import { prayersApartOn } from '../../lib/prayersApart';
 
 /**
  * The first 10 days (D-11; 07 C20; canvas First 10 days 1 to 6): six short steps after joining.
@@ -266,6 +266,10 @@ export function Component() {
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
   const dayIn = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(at);
   const dayOneTomorrow = !fromOldApp && Boolean(acceptedAt.data) && dayIn(new Date(acceptedAt.data!)) === dayIn(new Date());
+  // PRAYERS-APART: their first counted day is tomorrow, by their own date. private.covenant_version goes by the same rule
+  // (the member's date + 1, 997550), so the words shown and the rules version recorded always agree: change both together.
+  const firstDay = new Date(Date.parse(`${dayIn(new Date())}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const apartFromFirstDay = prayersApartOn(firstDay);
   // NEWCOMERS: a first counted day more than a day away (the season's first day): they practise until then.
   const firstCounted = useFirstCountedDay(space.id, userId);
   const practise = fromOldApp ? null : laterFirstDay(firstCounted.data, dayIn(new Date()));
@@ -544,7 +548,7 @@ export function Component() {
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
         {/* PRAYERS-APART: their first counted day is tomorrow, so the new words come the day before the start date. */}
-        <p className={s.note}>{prayersApartNow(new Date(Date.now() + 86_400_000))
+        <p className={s.note}>{apartFromFirstDay
           ? 'Your five prayers come first, and all five must be ticked. These are extra: 80% of them counts the day.'
           : 'Your five prayers count from your first day too. These are extra.'}</p>
         <div className={s.plan}>
@@ -635,9 +639,9 @@ export function Component() {
       r.reflectionMinutes > 0 && <><b>a {r.reflectionMinutes}-minute voice note</b> by {clockLabel(r.notesDue)} the next morning</>,
       r.pledgeKobo > 0 && <><b>{naira(r.pledgeKobo)}</b> to a charity you choose, with proof within {r.pledgeHours} hours</>,
     ].filter(Boolean);
-    // PRAYERS-APART (SAYS-OTHERWISE 9, Reviewer c692): from the start date, by their first day (tomorrow), the day also needs
-    // all five prayers. Before it, the two lines read as they do now.
-    const apart = prayersApartNow(new Date(Date.now() + 86_400_000));
+    // PRAYERS-APART (SAYS-OTHERWISE 9, Reviewer c692): from the start date, by their first day (tomorrow, their own date), the
+    // day also needs all five prayers. Before it, the two lines read as they do now.
+    const apart = apartFromFirstDay;
     const list: Array<[string, ReactNode]> = [
       [apart ? `All five prayers and ${r.standard}% of your actions by ${lock}? You’re good.` : `${r.standard}% by ${lock}? You’re good.`,
         <>100% is a perfect day.{r.mustFails && ' Miss a MUST action and the day is missed, however much you ticked.'}</>],
