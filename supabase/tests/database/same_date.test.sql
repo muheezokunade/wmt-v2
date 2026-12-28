@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(40);
+select plan(54);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('96500000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.s() returns uuid language sql as $$ select '96500000-0000-4000-8000-0000000000a0'::uuid $$;
@@ -28,14 +28,14 @@ end $$;
 
 select pg_temp.at('2026-12-01 09:00+00');
 insert into auth.users (id, email) select pg_temp.u(x), 'sd-' || x || '@example.test'
-  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x;
+  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','40','41','42','43','44','45','46','47','48']) x;
 update public.profiles set first_name = 'Made-up ' || right(id::text, 2), time_zone = 'Africa/Lagos'
- where id in (select pg_temp.u(x) from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x);
+ where id in (select pg_temp.u(x) from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','40','41','42','43','44','45','46','47','48']) x);
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'sd-space', 'Made-up group');
 insert into public.space_settings (space_id) values (pg_temp.s());
 insert into public.memberships (space_id, user_id, role)
 select pg_temp.s(), pg_temp.u(x), (case x when '01' then 'owner' else 'member' end)::public.space_role
-  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36']) x;
+  from unnest(array['01','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','40','41','42','43','44','45','46','47','48']) x;
 insert into public.member_plans (id, space_id, name, amount_kobo, interval_months, trial_days) values
   ('96500000-0000-4000-8000-0000000000b1', pg_temp.s(), 'Monthly', 500000, 1, 10),
   ('96500000-0000-4000-8000-0000000000b3', pg_temp.s(), '3 months', 1400000, 3, 10),
@@ -111,13 +111,13 @@ select pg_temp.at('2027-01-06 21:59+00');
 select is(pg_temp.pay('34'), 'applied', '34 paid at 10:59pm on the 6th');
 select is((pg_temp.sub('34')).current_period_end, '2027-02-01 10:00+00'::timestamptz, 'the last minute: due again on 1 February');
 
--- AFTER-THE-LAST-DAY (not decided yet): 29 pays at 12:56 on the 8th, once ticking has paused: as before, from that day.
+-- After the last day, less than a whole month late (Muheez, 28 Dec): 29 pays at 12:56 on the 8th, once ticking has paused: the date stays.
 select pg_temp.at('2027-01-06 22:10+00');
 select private.block_lapsed_memberships();
 select pg_temp.at('2027-01-08 11:56+00');
 select is(pg_temp.pay('29'), 'applied', '29 paid after the last day');
-select is((pg_temp.sub('29')).current_period_start, '2027-01-08 11:56+00'::timestamptz, 'AFTER-THE-LAST-DAY: as before, the month starts the day they pay');
-select is((pg_temp.sub('29')).current_period_end, '2027-02-08 11:56+00'::timestamptz, 'AFTER-THE-LAST-DAY: paid up to 7 February, as before');
+select is((pg_temp.sub('29')).current_period_start, '2027-01-01 10:00+00'::timestamptz, 'paid after the last day: the month still starts on its date');
+select is((pg_temp.sub('29')).current_period_end, '2027-02-01 10:00+00'::timestamptz, 'paid after the last day: paid to 31 January, due again 1 February');
 
 -- 13 January: 28's free days ended on the 10th; their first month starts the day they pay (the Terms).
 select pg_temp.at('2027-01-10 22:10+00');
@@ -167,6 +167,48 @@ select pg_temp.at('2027-02-25 09:00+00'); select pg_temp.pay('36');
 select is(pg_temp.lagos_due('36'), '01 Apr 00:00', 'midnight Lagos: due 1 April');
 select pg_temp.at('2027-03-28 09:00+00'); select pg_temp.pay('36');
 select is(pg_temp.lagos_due('36'), '01 May 00:00', 'midnight Lagos: due 1 May');
+
+-- A whole period late (Muheez, 28 Dec): paid at or after the moment the month they'd be paying for would have ended, a new
+-- month starts the day they pay. The edge is that moment itself in Lagos time: one second before keeps the date; on it doesn't.
+-- 40/41: due on the 31st (00:00 on 31 January, Lagos), so that month ends at 00:00 on 28 February.
+-- 42/43: due on 28 February (00:00 Lagos), so it ends at 00:00 on 28 March.
+-- 44/45: a 3-month plan due 1 January (00:00 Lagos): "a whole month" is still one month, to 00:00 on 1 February.
+-- 46/47: a 12-month plan, the same.
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+select pg_temp.s(), pg_temp.u(x), case when x in ('44','45') then '96500000-0000-4000-8000-0000000000b3' when x in ('46','47') then '96500000-0000-4000-8000-0000000000bc'
+                                      else '96500000-0000-4000-8000-0000000000b1' end::uuid, 'blocked',
+       e - interval '1 month', e, e
+  from (values ('40', '2027-01-30 23:00+00'::timestamptz), ('41', '2027-01-30 23:00+00'), ('42', '2027-02-27 23:00+00'), ('43', '2027-02-27 23:00+00'),
+               ('44', '2026-12-31 23:00+00'), ('45', '2026-12-31 23:00+00'), ('46', '2026-12-31 23:00+00'), ('47', '2026-12-31 23:00+00'),
+               ('48', '2027-01-30 23:00+00')) v (x, e);
+select pg_temp.at('2027-02-27 22:59:59+00'); select pg_temp.pay('40');
+select is((pg_temp.sub('40')).current_period_start, '2027-01-30 23:00+00'::timestamptz, 'due on the 31st, paid a second before 28 February: the date stays');
+select is((pg_temp.sub('40')).current_period_end, '2027-02-27 23:00+00'::timestamptz, 'the month it pays for ends on 28 February, the next date');
+select pg_temp.at('2027-02-27 23:00+00'); select pg_temp.pay('41');
+select is((pg_temp.sub('41')).current_period_start, '2027-02-27 23:00+00'::timestamptz, 'paid on the moment the month would have ended: a new month from then');
+select is((pg_temp.sub('41')).current_period_end, '2027-03-27 23:00+00'::timestamptz, 'to 28 March, its new date');
+select is((pg_temp.sub('41')).same_date_from, '2027-02-27 23:00+00'::timestamptz, 'and that day is where their dates count from');
+select pg_temp.at('2027-03-27 22:59:59+00'); select pg_temp.pay('42');
+select is((pg_temp.sub('42')).current_period_start, '2027-02-27 23:00+00'::timestamptz, 'due 28 February, paid a second before 28 March: the date stays');
+select pg_temp.at('2027-03-27 23:00+00'); select pg_temp.pay('43');
+select is((pg_temp.sub('43')).current_period_start, '2027-03-27 23:00+00'::timestamptz, 'paid on 28 March itself: a new month from then');
+select pg_temp.at('2027-01-31 22:59:59+00'); select pg_temp.pay('44', '96500000-0000-4000-8000-0000000000b3');
+select is((pg_temp.sub('44')).current_period_start, '2026-12-31 23:00+00'::timestamptz, '3 months, paid a second before 1 February: the date stays');
+select is((pg_temp.sub('44')).current_period_end, '2027-03-31 23:00+00'::timestamptz, 'three months on from 1 January: 1 April');
+select pg_temp.at('2027-01-31 23:00+00'); select pg_temp.pay('45', '96500000-0000-4000-8000-0000000000b3');
+select is((pg_temp.sub('45')).current_period_start, '2027-01-31 23:00+00'::timestamptz, '3 months, paid on 1 February itself: one month is a whole period here too');
+select is((pg_temp.sub('45')).current_period_end, '2027-04-30 23:00+00'::timestamptz, 'and three months from then: 1 May');
+select pg_temp.at('2027-01-31 22:59:59+00'); select pg_temp.pay('46', '96500000-0000-4000-8000-0000000000bc');
+select is((pg_temp.sub('46')).current_period_end, '2027-12-31 23:00+00'::timestamptz, '12 months, a second before: due again 1 January 2028');
+select pg_temp.at('2027-01-31 23:00+00'); select pg_temp.pay('47', '96500000-0000-4000-8000-0000000000bc');
+select is((pg_temp.sub('47')).current_period_start, '2027-01-31 23:00+00'::timestamptz, '12 months, on the moment: a new year from 1 February');
+-- An owner recording a payment by hand follows the same edge.
+select pg_temp.at('2027-02-27 23:00+00');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u('01'), 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.admin_mark_membership_paid(pg_temp.s(), pg_temp.u('48'), 'CASH-sd-0048', null);
+reset role;
+select is((pg_temp.sub('48')).current_period_start, '2027-02-27 23:00+00'::timestamptz, 'recorded by hand on the moment: a new month from then, the same rule');
 
 -- Dates already given don't move: 33 made no payment and is as it was.
 select is(array[(pg_temp.sub('33')).current_period_end, (pg_temp.sub('33')).same_date_from],
