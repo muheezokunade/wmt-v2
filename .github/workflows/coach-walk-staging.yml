@@ -3,6 +3,7 @@ name: Coach walk on staging
 # real Worker and the real model. scripts/staging/coach-walk/walk.mjs says what it proves. It costs a few cents of the testing
 # pot, so it never runs on a push: put the label coach-walk on the pull request. STAGING ONLY: production is refused here and in
 # the script. The log has the steps, never a word from a chat, and every made-up member is deleted at the end.
+# The coach is closed on staging between walks: this opens it (within staging's part of the testing pot) and always closes it.
 on:
   pull_request:
     types: [labeled]
@@ -79,11 +80,21 @@ jobs:
             echo "SUPABASE_SERVICE_KEY=${service}"
             echo "SUPABASE_ANON_KEY=${anon}"
           } >> "$GITHUB_ENV"
+      # Last thing before the walk, so it's open for as short a time as can be.
+      - name: Open the coach on staging, for this walk
+        id: open
+        timeout-minutes: 3
+        run: bash scripts/staging/coach-database/run.sh open
       - name: The walk
         timeout-minutes: 25
         env:
           RUN_ID: ${{ github.run_id }}${{ github.run_attempt }}
         run: node scripts/staging/coach-walk/walk.mjs
+      # Failed, cancelled or out of time: it still closes. If the runner itself dies: docs/runbooks/coach.md.
+      - name: Close the coach on staging again
+        if: always() && steps.open.outcome != 'skipped'
+        timeout-minutes: 3
+        run: bash scripts/staging/coach-database/run.sh close
       - name: Table
         if: always()
         run: cat test-results/coach-walk/summary.md >> "$GITHUB_STEP_SUMMARY" || true
