@@ -1,0 +1,146 @@
+[
+  {
+    "state": "never chose, opened at 12:00",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "never chose, opened at 21:00",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "picked Plain, opened at 12:00",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "picked Plain, opened at 21:00",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Fajr passes while the app is open",
+    "width": 390,
+    "look": "dusk to dawn",
+    "problems": []
+  },
+  {
+    "state": "Fajr passes while the app is open, Reduce motion",
+    "width": 390,
+    "look": "dusk to dawn",
+    "problems": []
+  },
+  {
+    "state": "Maghrib passes while the app is open",
+    "width": 390,
+    "look": "dawn to dusk",
+    "problems": []
+  },
+  {
+    "state": "Maghrib passes while the app is open, Reduce motion",
+    "width": 390,
+    "look": "dawn to dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:59, no saved times",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 06:01, no saved times",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:33, Fajr saved as 05:34",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:34, Fajr saved as 05:34",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "never chose, opened at 12:00",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "never chose, opened at 21:00",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "picked Plain, opened at 12:00",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "picked Plain, opened at 21:00",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Fajr passes while the app is open",
+    "width": 1440,
+    "look": "dusk to dawn",
+    "problems": []
+  },
+  {
+    "state": "Fajr passes while the app is open, Reduce motion",
+    "width": 1440,
+    "look": "dusk to dawn",
+    "problems": []
+  },
+  {
+    "state": "Maghrib passes while the app is open",
+    "width": 1440,
+    "look": "dawn to dusk",
+    "problems": []
+  },
+  {
+    "state": "Maghrib passes while the app is open, Reduce motion",
+    "width": 1440,
+    "look": "dawn to dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:59, no saved times",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 06:01, no saved times",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:33, Fajr saved as 05:34",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "first frame of a reload at 05:34, Fajr saved as 05:34",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  }
+]
