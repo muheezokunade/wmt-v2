@@ -4,11 +4,12 @@
 --     What they typed to the coach is never copied here.
 --   * Only the owner reads them, through a function that never says who sent one. Admins can't.
 --   * They go after 30 days, when the member stops the coach, and with the account.
+-- It can go in again after its undo (scripts/oneoff/2026-12-30-coach-reports-undo.sql), which leaves the table and its rows.
 select private.allow_feature_flag('coach_report', 'COACH-REPORT: off until Muheez lets members report an answer');
 insert into private.rate_limit_rules (name, max_hits, period_seconds, note) values
-  ('coach_report', 10, 86400, 'COACH-REPORT: answers reported, per member per day');
+  ('coach_report', 10, 86400, 'COACH-REPORT: answers reported, per member per day') on conflict (name) do nothing;
 
-create table public.coach_reports (
+create table if not exists public.coach_reports (
   id           uuid primary key default gen_random_uuid(),
   space_id     uuid not null references public.spaces (id) on delete cascade,
   -- For deleting and Download my data only. The owner's screen is never given it.
@@ -22,12 +23,19 @@ create table public.coach_reports (
   created_at   timestamptz not null default now(),
   handled_at   timestamptz
 );
-create index coach_reports_space on public.coach_reports (space_id, created_at desc);
-create index coach_reports_user on public.coach_reports (user_id);
+create index if not exists coach_reports_space on public.coach_reports (space_id, created_at desc);
+create index if not exists coach_reports_user on public.coach_reports (user_id);
 alter table public.coach_reports enable row level security;
 revoke all on public.coach_reports from public, anon, authenticated, service_role;
 grant select on public.coach_reports to authenticated;
+drop policy if exists coach_reports_own on public.coach_reports;
 create policy coach_reports_own on public.coach_reports for select to authenticated using (user_id = (select private.current_user_id()));
+-- Going in again: nothing took these away while it was undone. They go now for anyone who stopped the coach since they sent them.
+-- (A new version of the agreement also closes the old one, at the moment the new one opens. That isn't stopping.)
+delete from public.coach_reports r
+ where exists (select 1 from public.coach_consents c
+                where c.user_id = r.user_id and c.stopped_at >= r.created_at
+                  and not exists (select 1 from public.coach_consents n where n.user_id = c.user_id and n.id <> c.id and n.agreed_at = c.stopped_at));
 
 -- What the Worker asks for (service role only) ------------------------------------------------------------------------
 -- The coach's own answer, if it's this member's and it's one the model wrote. It doesn't need the calls to be on, or any budget.
