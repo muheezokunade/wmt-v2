@@ -157,6 +157,10 @@ describe('COACH: the five daily prayers are in WMT already', () => {
   it.each(['Pray Maghrib in the masjid', 'Go to the masjid for Fajr', 'Walk to the mosque for Jumu’ah', 'Pray Isha in jama’ah', 'Pray Maghrib with my children', 'Pray Fajr early', 'Pray Asr as soon as it starts', 'Pray Asr at first chance', 'Pray Fajr on time',
     'Pray all five on time', 'Pray witr', 'Pray witr after Isha', 'Pray Isha and witr', 'Pray tahajjud', 'Pray Duha', 'Pray extra prayers after Maghrib', 'Wake up for Fajr', 'Make wudu before Asr', 'Read after Fajr', 'Pray Fajr, then read a page', 'Fajr adhkar', 'Dhikr after each prayer',
     'Pray for my parents', 'Put my prayer mat out before bed'])('their own habit, and it stays: %s', (name) => expect(titles([name])).toEqual([name.replace(/’/g, "'")]));
+  it.each(['Kirun Subhi', 'Kírun Súbhi', 'Ki irun Zuhr', 'Kirun Asri lojoojumo', 'Kirun Ishai', 'Yi sallar Asuba', 'Sallar Asuba', 'Yi sallar La’asar kullum', 'Yi sallar Magariba', 'Yi sallar Isha’i', 'Subhi', 'Pray Subhi', 'Pray Zuhri at work', 'Pray Asri', 'Pray Magrib', 'Pray Ishai every day'])(
+    'the names people here use, in Yoruba and Hausa too: %s', (name) => expect(titles([name, 'Set an alarm for Subhi'])).toEqual(['Set an alarm for Subhi']));
+  it.each(['Kirun Subhi ni mosalasi', 'Yi sallar Asuba a masallaci', 'Yi salla akan lokaci', 'Yi wutiri', 'Kirun oru', 'Ka Qur’an lojoojumo', 'Yi karatu kullum', 'Yi azumi', 'Tashi da asuba', 'Ji ni kutukutu', 'Read da asuba', 'Kirun'])(
+    'more than the prayer, or a word we aren’t sure of: it stays: %s', (name) => expect(titles([name])).toEqual([name.replace(/’/g, "'")]));
   it('sunnah prayers stay when they named them', () => expect(titles(['Pray the sunnah before Fajr', 'Pray Fajr'], 'I want to pray my sunnah')).toEqual(['Pray the sunnah before Fajr']));
   it('nothing else in the plan: the coach is told, and tries once more', () => expect(titles(['Pray Fajr', 'Pray Isha'])).toBe('built_in'));
   it('the goal may still be about the prayer', () => expect(why(plan([action({ title: 'Set an alarm for Fajr' })], { goal: 'Pray Fajr every day', pillar: 'faith' }))).toBe('ok'));
