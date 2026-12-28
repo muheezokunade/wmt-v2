@@ -12,7 +12,7 @@ import { profileKey } from '../../lib/you';
 import { LAST_STEP_WHATSAPP } from '../../lib/whatsappLastStep';
 import { CoachOffer } from '../../components/CoachOffer';
 import { CoachStop } from '../you/CoachStop';
-import { Component as Coach } from './Coach';
+import { Coach } from './Coach';
 
 // COACH: what a member sees and does, with the database and the coach Worker standing in.
 const USER = { id: 'u1', email: 'member@example.test' };
@@ -171,11 +171,6 @@ it('Anthropic wouldn’t answer: our words, and who to contact if they aren’t 
   expect(screen.getByText(/If you’re not safe, or you’re thinking of hurting yourself, please contact:/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Message Muheez on WhatsApp' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Call Muheez' })).toBeTruthy();
-});
-
-it('not one of the people it’s open to: the address by hand goes back to Goals, and says nothing about a coach', () => {
-  show({ open: false, shut: false, agreed: null, full: false, session: null });
-  expect(document.body.textContent).toBe('elsewhere');
 });
 
 it('excused days: not sent, not shown back, and only the rest goes', async () => {

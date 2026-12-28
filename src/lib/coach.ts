@@ -88,13 +88,13 @@ export type CoachApi = typeof live;
 export const CoachApiContext = createContext<CoachApi>(live);
 
 export const coachKey = (userId: string) => ['coach', userId] as const;
-/** Asked only on Goals, New goal, Plan the month and Settings: never on Today. A failure reads as closed. */
-export function useCoach(userId: string | null) {
+/** A failure reads as closed. `quiet`: the button on every page asks once, and not each time they come back to the app. */
+export function useCoach(userId: string | null, quiet = false) {
   const api = useContext(CoachApiContext);
   // A build without the coach's address never offers it, whatever the database says. Settings can still stop and delete.
   const built = api !== live || Boolean(coachUrl);
   return useQuery({
-    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: 60_000, retry: false, queryFn: () => api.state(),
+    queryKey: coachKey(userId ?? ''), enabled: Boolean(userId), staleTime: quiet ? Infinity : 60_000, retry: false, queryFn: () => api.state(),
     select: (state) => (built ? state : { ...state, open: false }),
   });
 }

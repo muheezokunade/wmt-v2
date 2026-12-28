@@ -69,7 +69,7 @@ const rows = [];
 /** Where a page was when a step failed, in the app's own words only: the coach's page may show a chat, so there it's just the path. */
 const state = (page) => Promise.race([
   page.evaluate(() => {
-    const talks = location.pathname.startsWith('/goals/coach');
+    const talks = Boolean(document.querySelector('[data-coach-panel]:not([hidden])'));
     const heads = talks ? [] : [...document.querySelectorAll('h1')].map((h) => h.textContent.trim().slice(0, 60));
     return `at ${location.pathname.replace(/[0-9a-f-]{36}/g, ':id')}, ${heads.length ? `"${heads.join('", "')}"` : talks ? 'the coach' : 'no heading'}, ${navigator.onLine ? 'online' : 'OFFLINE'}, sign-in ${localStorage.getItem('wmt-auth') ? 'saved' : 'NOT saved'}, service worker ${navigator.serviceWorker?.controller ? 'on' : 'off'}`;
   }).catch(() => 'the page could not be read'),
@@ -151,9 +151,9 @@ async function walk(browser, who, width, member) {
   try {
     await on('signed in, Goals offers the coach', async () => {
       await page.goto('/goals');
-      await page.getByRole('link', { name: /Plan with me/ }).waitFor({ timeout: 30_000 });
+      await page.locator('main').getByRole('button', { name: /Plan with me/ }).waitFor({ timeout: 30_000 });
       await picture('1-goals');
-      await page.getByRole('link', { name: /Plan with me/ }).click();
+      await page.locator('main').getByRole('button', { name: /Plan with me/ }).click();
     });
     await on('the first screen: nothing starts before both ticks', async () => {
       const start = page.getByRole('button', { name: 'Agree and start' });

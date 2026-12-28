@@ -1,0 +1,26 @@
+.button { position: fixed; z-index: 9; bottom: calc(var(--tab-bar, 0px) + 14px); display: flex; align-items: center; min-width: 60px; height: 60px; padding: 4px; box-sizing: border-box; border: 0; border-radius: 30px;
+  background: var(--look-post, #fff); color: var(--ink); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 30, 50, .10), 0 10px 28px -6px rgba(20, 30, 50, .34); transition: transform .28s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
+.button[hidden] { display: none; }
+/* The edge of the phone column, or of the screen when there's room beside it. */
+.button[data-side='right'] { right: max(14px, calc((100vw - 600px) / 2 - 70px)); }
+.button[data-side='left'] { left: max(14px, calc((100vw - 600px) / 2 - 70px)); }
+.name { padding: 0 16px 0 10px; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
+.button[data-side='left'] { flex-direction: row; }
+.news { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--look-orange, var(--danger)); box-shadow: 0 0 0 3px var(--look-post, #fff); }
+/* Out of the way of what they're reading or ticking, with enough of it left to tap. */
+.button[data-tucked][data-side='right'] { transform: translateX(calc(100% - 16px)); }
+.button[data-tucked][data-side='left'] { transform: translateX(calc(-100% + 16px)); }
+.button:focus-visible { transform: none; outline: 3px solid var(--accent); outline-offset: 3px; }
+.button:active { transform: scale(.94); }
+/* The last thing on a page can always be scrolled out from under it. */
+:global(#main):has(~ .button:not([hidden])) { padding-bottom: 88px; }
+/* While they type on the page, the keyboard takes that room. */
+:global(html):has(:global(#main) :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'])):focus) .button { opacity: 0; pointer-events: none; }
+@media (min-width: 1024px) { .button { bottom: 24px; } .button[data-side='right'] { right: 24px; } .button[data-side='left'] { left: 264px; } }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+@media print { .button { display: none; } }
+:global(html[data-look='dusk']) .button { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 12px 30px -4px rgba(0, 0, 0, .7); }
+.late { position: fixed; z-index: 45; left: 14px; right: 14px; bottom: calc(var(--tab-bar, 66px) + 14px); max-width: 420px; margin-inline: auto; padding: 16px; box-sizing: border-box; border-radius: 20px; background: var(--look-post, #fff); color: var(--ink); box-shadow: 0 16px 48px rgba(20, 30, 50, .3); }
+.late p { margin: 0 0 12px; }
+.late div { display: flex; gap: 10px; }

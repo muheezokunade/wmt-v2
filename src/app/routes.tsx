@@ -61,7 +61,7 @@ const pages: RouteObject[] = [
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       // CHANGE-REQUEST: ask to change or delete an action outside the month-end window.
       { handle: { title: "Request a change · Goals" }, path: '/goals/:goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') },
-      { handle: { title: "Plan with me" }, path: '/goals/coach', lazy: () => import('../routes/goals/Coach') }, // COACH
+      { handle: { title: "Plan with me" }, path: '/goals/coach', lazy: () => import('../routes/goals/CoachOpen') }, // COACH
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },

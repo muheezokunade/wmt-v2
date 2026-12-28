@@ -8,7 +8,7 @@ import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptNewGoal } from '../../l
 import { TARGET_TOP, GoalError, draftProblems, goalChange, monthName, shortDay, wholeNumber, withCommas, withOwnId, type Action, type GoalDraft } from '../../lib/goals';
 import { useProfile } from '../../lib/you';
 import { ActionEditor } from './GoalEditor';
-import { Bubble, CoachIcon, Sky, partIcon } from './CoachParts';
+import { Bubble, CoachIcon, Page, partIcon } from './CoachParts';
 import g from './Goals.module.css';
 import s from './Coach.module.css';
 
@@ -24,9 +24,9 @@ const WHY: Partial<Record<GoalError['reason'], string>> = {
  * COACH: the plan, to change and save. It's an ordinary goal from here on: each action opens in the goal editor's own
  * fields, the target is counted by the app, and it saves with the goal editor's own save. Nothing is saved without the tap.
  */
-export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved }: {
+export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, sessionId, turn, already, canTalk, onTalk, onDrop, onSaved, onAbout }: {
   plan: CoachPlan; say: string; /** Not the first plan in this chat, so what the coach says about the change is shown. */ changed: boolean; month: string; userId: string; spaceId: string; sessionId: string; turn: number;
-  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: (goal: string) => void;
+  already: string[]; canTalk: boolean; onTalk: () => void; onDrop: () => void; onSaved: (goal: string) => void; onAbout?: () => void;
 }) {
   const api = useContext(CoachApiContext);
   const queryClient = useQueryClient();
@@ -76,14 +76,22 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
 
   const inMonth = monthName(month);
   return (
-    <div className={`${g.body} ${s.stack}`}>
-      <Sky headingRef={heading} title={draft.title.trim() || 'Give your goal a name'} onChange={{ label: 'Change your goal and why it matters', open: () => setSheet('goal') }}>
+    <Page title="Your plan" onAbout={onAbout}
+      sky={<div className={s.goal}>
+        <h2 ref={heading} tabIndex={-1}>{draft.title.trim() || 'Give your goal a name'}</h2>
         <p className={s.whyLine}>{draft.why?.trim() ? `“${draft.why.trim()}”` : 'Tap to say why it matters to you.'}</p>
-      </Sky>
+        <button type="button" className={s.cover} aria-label="Change your goal and why it matters" onClick={() => setSheet('goal')}><span><CoachIcon name="pen" /></span></button>
+      </div>}
+      foot={<>
+        {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+        <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
+        {canTalk && <button type="button" className={s.ask} onClick={onTalk}>Ask the coach to change it</button>}
+      </>}>
+      <div className={s.stack}>
       {changed && say && <Bubble><p>{say}</p></Bubble>}
 
       <h3 className={s.label}>Your day</h3>
-      <div className={s.card}>
+      <div>
         {draft.actions.length === 0 && <p className={s.note}>Add at least one action.</p>}
         <ol className={s.steps}>
           {draft.actions.map((action, index) => (open === index ? (
@@ -123,11 +131,9 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
         <div className={s.cell}><strong>{shortDay(starts).replace(',', '')}</strong><span>the day it starts</span></div>
       </div>
 
-      {problems.length > 0 && <div className={g.errors} role="alert"><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-      <Button block disabled={busy} progress={busy ? 'busy' : undefined} onClick={() => void save()}>{busy ? 'Saving…' : `Save to ${inMonth}`}</Button>
-      {canTalk && <button type="button" className={s.soft} onClick={onTalk}>Ask the coach to change it</button>}
       <p className={s.note}>Tap anything to change it. None of these is a MUST unless you make it one.</p>
       <p className={s.under}><TextButton className={s.quiet} onClick={() => { dropGoalDraft(keepAs); onDrop(); }}>Throw it away</TextButton></p>
+      </div>
 
       {sheet === 'goal' && (
         <Sheet title="Change your goal" closeLabel="Done" closeRow onClose={() => setSheet(null)}><div className={s.look}>
@@ -150,6 +156,6 @@ export function CoachPlanEditor({ plan, say, changed, month, userId, spaceId, se
           <p className={g.example}>{draft.ownTarget ? 'Your own target.' : 'The app counted this from the days your actions fall on.'}</p>
         </div></Sheet>
       )}
-    </div>
+    </Page>
   );
 }
