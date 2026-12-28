@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { hasMember, signIn } from './support';
 
 // N-02 (UX audit, 22 Dec): in Plain, some dropdowns lost their arrow and looked like text boxes.

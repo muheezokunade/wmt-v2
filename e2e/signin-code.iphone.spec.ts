@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 // D-15 (Muheez's iPhone, 4 Dec): the sign-in code is one plain, visible field, so iPhone's own
 // press-and-hold → Paste works. Runs in WebKit as an iPhone 13 (390 wide). No email is sent:

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page } from './test';
 
 /** Quran Foundation's fonts: the Mushaf's page fonts, the Hafs text font and IndoPak. */
 export const FONT_HOST = 'https://verses.quran.foundation/**';

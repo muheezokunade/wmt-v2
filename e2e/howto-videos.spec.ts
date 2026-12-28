@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // HOWTO-VIDEOS (#27, Reviewer 19 Dec): You › How-to videos, a contextual "Watch how", admin-only videos and the
