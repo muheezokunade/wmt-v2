@@ -144,6 +144,8 @@ const pages: RouteObject[] = [
       // INVITE-1: Invite a friend.
       { handle: { title: "Invite a friend" }, path: '/you/invite', lazy: () => import('../routes/you/InviteFriend') },
       // FINISH-YOU: every day since she joined.
+      // MY-PROGRESS: switched off (VITE_MY_PROGRESS); while off, it goes back to You.
+      { handle: { title: "My progress" }, path: '/you/progress/:month?', lazy: () => import('../routes/progress/MyProgress') },
       { handle: { title: "History and insights" }, path: '/you/history', lazy: () => import('../routes/you/History') },
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.
