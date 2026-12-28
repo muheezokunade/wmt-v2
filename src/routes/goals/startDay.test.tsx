@@ -159,7 +159,7 @@ describe('START-DAY: a January goal saved early can be opened (Reviewer #830 17:
   });
 
   it('from noon on the 31st it can be changed, and saved it is still January\'s; back on Goals', async () => {
-    vi.setSystemTime(new Date('2026-12-31T11:30:00Z'));   // 12:30 in Lagos
+    vi.setSystemTime(new Date('2026-12-31T12:30:00Z'));   // after noon on the 31st in Lagos and in UTC (CI's clock)
     vi.mocked(goals.saveGoal).mockResolvedValue('jan-1');
     const { view, user } = open('/goals/jan-1/edit?month=2027-01-01', { [JAN]: [JAN_GOAL] });
     const title = await screen.findByLabelText<HTMLTextAreaElement>('Your goal');
@@ -172,7 +172,7 @@ describe('START-DAY: a January goal saved early can be opened (Reviewer #830 17:
   });
 
   it('from noon on the 31st it can be deleted, and Goals reads January again', async () => {
-    vi.setSystemTime(new Date('2026-12-31T11:30:00Z'));
+    vi.setSystemTime(new Date('2026-12-31T12:30:00Z'));
     vi.mocked(goals.dropGoal).mockResolvedValue(undefined);
     const { view, user } = open('/goals/jan-1/edit?month=2027-01-01', { [JAN]: [JAN_GOAL] });
     const refetch = vi.spyOn(view.queryClient, 'invalidateQueries');
