@@ -1,10 +1,9 @@
--- One-off, second try (Muheez, 27 Dec, 23:25 and 23:50). The first (2026-12-28-away-member.sql) stopped itself at its own
--- check and changed nothing: after an undo, a day hadn't closed as "pardoned", or something was still owed. This one first
--- prints how those days stand and what decides how they close again, then does the same, with one check changed: a day may
--- close as anything but missed (paused, nothing to do, ...), and what it asked for must be cancelled. Its messages say which
--- day and what it was. Private: the output is encrypted to the Reviewer. It names nobody (md5 of v2's own id).
--- All or nothing. Run on Monday 28 December, before the 11pm lock. If the first try was finished some other way, the check
--- "a day is not as described" stops it.
+-- One-off, second try (Muheez, 27 Dec, 23:50: undo one member's Thursday, Friday and Sunday). The
+-- first (2026-12-28-away-member.sql) stopped itself at its own check and changed nothing, because an admin had
+-- already paused the member from the 27th to the 31st: the 27th closes again as paused, not as pardoned. So there is no pause to
+-- make. This undoes the three days the app's own way (private.undo_day), after checking that pause is there. It first prints how
+-- the days stand and what decides how they close again. Private: the output is encrypted to the Reviewer. All or nothing.
+-- Run on Monday 28 December, before the 11pm lock.
 \pset pager off
 \pset null '-'
 -- What stands now.
@@ -43,13 +42,14 @@ declare
   v_batch uuid := gen_random_uuid();
   v_owed uuid[];
   v_now text;
-  r public.pause_requests;
 begin
   select m.user_id into strict v_member from public.memberships m
    where m.space_id = v_space and m.status = 'active' and md5(m.user_id::text) = 'b41c7c9bc1d03a2b5368eaa4ca6a12d5' for update of m;
   if private.member_date(v_space, v_member) <> date '2026-12-28' then raise exception 'it is not Monday 28 December for them: nothing changed'; end if;
 
-  -- 1. The three days.
+  if (select count(*) from public.pauses where space_id = v_space and user_id = v_member and cancelled_at is null
+        and start_day = '2026-12-27' and end_day = '2026-12-31') <> 1 then raise exception 'the pause is not as described: nothing changed'; end if;
+
   select coalesce(array_agg(id), '{}') into v_owed from public.miss_items
    where space_id = v_space and member_id = v_member and owner_id <> v_member and status = 'open'
      and day in ('2026-12-24', '2026-12-25', '2026-12-27');
@@ -59,7 +59,7 @@ begin
                                                      and status = 'missed' and not blocked and tasks_done = 0 and tasks_total = 8)
        or exists (select 1 from public.pardon_requests where space_id = v_space and member_id = v_member and day = v_day and status = 'open') then
       raise exception '% is not as described: nothing changed', v_day; end if;
-    perform private.undo_day(v_space, v_member, v_day, 'Owner''s decision, 27 Dec: they were away and the pause was never saved', null, v_batch, false);
+    perform private.undo_day(v_space, v_member, v_day, 'Owner''s decision, 27 Dec: they were away', null, v_batch, false);
     select x.status::text into v_now from public.day_results x where x.space_id = v_space and x.user_id = v_member and x.day = v_day;
     raise notice '% now closes as %', v_day, v_now;
     if coalesce(v_now, 'missed') = 'missed'
@@ -74,22 +74,7 @@ begin
     'You no longer owe it. It was for your buddy''s missed day.', '/today', 'miss-undone-note:' || v_batch || ':' || i.owner_id || ':' || i.day)
     from public.miss_items i where i.id = any (v_owed) and i.status = 'void' and i.submitted_at is null;
 
-  -- 2. The pause.
-  perform private.lock_pauses(v_space, v_member);
-  if private.pause_overlaps(v_space, v_member, '2026-12-28', '2026-12-31') then raise exception 'overlaps a pause: nothing changed'; end if;
-
-  insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason)
-  values (v_space, v_member, '2026-12-28', '2026-12-31', true, 'Paused by the owner until 1 January')
-  returning * into r;
-  r := private.apply_pause_request(r.id, '2026-12-28', null, null);
-  perform private.queue_notification(v_space, v_member, 'system', 'An admin paused you',
-    'Paused ' || private.pause_dates(r.effective_from, r.end_day) || '. Your streak is safe.', '/you/grace/pause', 'pause-decided:' || r.id);
-  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
-  values (v_space, null, 'pause.created_by_admin', 'pause_requests', r.id,
-          jsonb_build_object('member', v_member, 'from', r.effective_from, 'end', r.end_day, 'all_actions', true, 'why', 'Owner''s decision, 27 Dec'));
-  if (select count(*) from public.pauses where space_id = v_space and user_id = v_member and cancelled_at is null
-        and start_day = '2026-12-28' and end_day = '2026-12-31') <> 1 then raise exception 'the pause was not made: nothing changed'; end if;
-  raise notice 'DONE: 3 missed days undone, 1 pause, 28 to 31 December';
+  raise notice 'DONE: 3 missed days undone; the pause to 31 December is as it was';
 end;
 $$;
 commit;
