@@ -1,34 +1,30 @@
 import { expect, it } from 'vitest';
-import { clearPlace, type Box } from './clearPlace';
+import { clearLift, keepOff, type Box } from './clearPlace';
 
-const at = { right: { left: 322, top: 700, right: 376, bottom: 754 }, left: { left: 14, top: 700, right: 68, bottom: 754 } };
-const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, right: left + width, bottom: top + height });
+const right = { left: 322, top: 700, right: 376, bottom: 754 };
+const left = { left: 14, top: 700, right: 68, bottom: 754 };
+const box = (x: number, y: number, width: number, height: number): Box => ({ left: x, top: y, right: x + width, bottom: y + height });
 const WIDE = 234;
+const rows = (tick: boolean) => keepOff(Array.from({ length: 14 }, (_, i) => ({ box: box(30, 60 + i * 52, 330, 52), tick })), WIDE);
 
-it('nothing under it: the bottom right corner', () => {
-  expect(clearPlace(at, [box(30, 100, 330, 52)], WIDE)).toEqual({ side: 'right', lift: 0 });
+it('nothing under it: the foot of the page', () => expect(clearLift(right, [])).toBe(0));
+it('rows with ticks all the way down: over their names, never their ticks', () => {
+  expect(clearLift(left, rows(true))).toBe(0);
+  expect(clearLift(right, rows(true))).toBeNull();
 });
-it('rows all the way down: the left, over their words and never their ticks', () => {
-  const rows = Array.from({ length: 14 }, (_, i) => box(30, 60 + i * 52, 330, 52));
-  expect(clearPlace(at, rows, WIDE)?.side).toBe('left');
+it('rows that open something: over one end, the rest is there to tap', () => expect(clearLift(right, rows(false))).toBe(0));
+it('a small button there: only as high as it must', () => {
+  const small = keepOff([{ box: box(338, 730, 44, 44), tick: false }], WIDE);
+  expect(clearLift(right, small)).toBe(24);
 });
-it('a small button in the corner: a little higher, or the other side', () => {
-  expect(clearPlace(at, [box(338, 710, 44, 44)], WIDE)).toEqual({ side: 'left', lift: 0 });
-  expect(clearPlace(at, [box(338, 710, 44, 44), box(30, 710, 102, 46)], WIDE)).toEqual({ side: 'right', lift: 48 });
+it('never higher than about itself: not shown at that stop', () => {
+  expect(clearLift(right, [box(338, 660, 44, 94)])).toBeNull();
 });
-it('it stays where it is while that’s clear, and moves when it isn’t', () => {
-  expect(clearPlace(at, [], WIDE, { side: 'left', lift: 24 })).toEqual({ side: 'left', lift: 24 });
-  expect(clearPlace(at, [box(20, 690, 60, 44)], WIDE, { side: 'left', lift: 24 })).toEqual({ side: 'right', lift: 0 });
-});
-it('small buttons everywhere: nowhere', () => {
-  expect(clearPlace(at, Array.from({ length: 80 }, (_, i) => box((i % 5) * 80, Math.floor(i / 5) * 50, 78, 48)), WIDE)).toBeNull();
+it('it keeps its height while that’s clear, and moves when it isn’t', () => {
+  expect(clearLift(right, [], 24)).toBe(24);
+  expect(clearLift(right, [box(338, 670, 44, 20)], 24)).toBe(0);
 });
 it('a box from the browser, whose edges aren’t its own properties', () => {
   class Rect { get left() { return 30; } get right() { return 360; } get top() { return 700; } get bottom() { return 752; } }
-  expect(clearPlace(at, [new Rect()], WIDE)?.side === 'right' && clearPlace(at, [new Rect()], WIDE)?.lift === 0).toBe(false);
-});
-it('a little higher or the other side, rather than on words they’re reading', () => {
-  const line = box(300, 745, 60, 20);
-  expect(clearPlace(at, [], WIDE, null, [line])).toEqual({ side: 'left', lift: 0 });
-  expect(clearPlace(at, [], WIDE, null, [line, box(20, 700, 40, 50)])).toEqual({ side: 'right', lift: 12 });
+  expect(clearLift({ ...right, top: 640, bottom: 760 }, keepOff([{ box: new Rect(), tick: true }], WIDE))).toBeNull();
 });

@@ -2,8 +2,8 @@ import { expect, test, type Page } from './helpers/test';
 
 /**
  * COACH-BUTTON (Reviewer, 28 Dec): ticking is the one thing nobody may ever miss, so the coach's button never rests over a
- * tick, a row's end, or a small button, wherever the page stops: at 320 px, at the usual widths, and with text at 200%.
- * On the iPhone's own engine too. Sample data only.
+ * tick or a small button, wherever the page stops: at 320 px, at the usual widths, and with text at 200%. It has one corner
+ * on each page, and its words show only where they cover nothing. On the iPhone's own engine too. Sample data only.
  */
 const BUTTON = '[data-coach-button]';
 
@@ -12,7 +12,7 @@ const stopAt = async (page: Page, y: number) => {
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
   await page.waitForTimeout(500);
 };
-/** What a finger may be aiming for that has the button on it. A wide row's tick or arrow is at its end; the rest is words. */
+/** What the button is on that it mustn't be: a small button, a tick's end of its row, and with its words beside it, anything. */
 const covered = (page: Page) => page.evaluate((selector) => {
   const button = document.querySelector<HTMLElement>(selector)!;
   if (button.hidden || Number(getComputedStyle(button).opacity) < 1) return [];
@@ -21,7 +21,9 @@ const covered = (page: Page) => page.evaluate((selector) => {
   return [...main.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, label')].filter((el) => {
     if (!el.checkVisibility()) return false;   // folded away
     const r = el.getBoundingClientRect();
-    const left = r.width >= main.clientWidth * 0.6 ? r.right - 64 : r.left;
+    const row = r.width >= main.clientWidth * 0.6 && button.dataset.plain !== undefined;
+    if (row && !el.matches('[role="checkbox"], [role="switch"], [role="radio"], input, label')) return false;
+    const left = row ? r.right - 64 : r.left;
     return r.width > 0 && a.left < r.right && a.right > left && a.top < r.bottom && a.bottom > r.top;
   }).map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40));
 }, BUTTON);
@@ -43,13 +45,20 @@ for (const [where, path] of [['Today', '/dev/today?moved&at=12:00&coach=chat'], 
       const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       const step = Math.max(61, Math.ceil(end / 16));
       let seen = 0;
+      const places = new Set<string>();
       for (let y = 0; ; y = Math.min(end, y + step)) {
         await stopAt(page, y);
         expect(await covered(page), `stopped at ${y} of ${end}`).toEqual([]);
-        if (await page.locator(BUTTON).evaluate((el) => getComputedStyle(el).opacity === '1')) seen += 1;
+        const at = await page.locator(BUTTON).evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return { there: getComputedStyle(el).opacity === '1', edge: Math.round(el.dataset.side === 'left' ? box.left : window.innerWidth - box.right), side: el.dataset.side, lift: parseFloat(el.style.getPropertyValue('--lift')) };
+        });
+        if (at.there) { seen += 1; places.add(`${at.side} ${at.edge}`); expect(at.lift, 'never higher than about itself').toBeLessThanOrEqual(56); }
         if (y >= end) break;
       }
       expect(seen, 'and it’s there to tap').toBeGreaterThan(0);
+      expect(places.size, 'one corner for the page').toBe(1);
+      expect([...places][0]).toContain(where === 'Today' ? 'left' : 'right');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   }
