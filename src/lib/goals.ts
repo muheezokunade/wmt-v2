@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { newId } from './ticks';
@@ -162,7 +163,7 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
  * next one. Tomorrow in the member's own time zone, not the phone's or UTC (audit, 6 Dec).
  */
 export function newGoalMonth(timeZone: string | null | undefined): string {
-  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
+  const tomorrow = dayKey(Date.now() + 86_400_000, timeZone ?? 'Africa/Lagos');
   return `${tomorrow.slice(0, 7)}-01`;
 }
 
@@ -475,7 +476,7 @@ function toGoalError(error: { message: string; code?: string }, status: number):
  * too, since what was chosen before today is still in it until it carries on at noon.
  */
 export function startingGoalMonths(timeZone: string | null | undefined): string[] {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'Africa/Lagos' }).format(new Date());
+  const today = dayKey(new Date(), timeZone ?? 'Africa/Lagos');
   return [...new Set([`${today.slice(0, 7)}-01`, newGoalMonth(timeZone)])];
 }
 

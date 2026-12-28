@@ -1,3 +1,4 @@
+import { dayKey } from '../lib/dayKey';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { LOOK_CHANGED_EVENT, looksEnabled, readLookChoice, rememberLookClock } from '../lib/looks';
 import { inZone, usePrayerTimes } from '../lib/prayer';
@@ -20,9 +21,7 @@ export function useLookChoice() {
 
 function dayIn(now: Date, zone?: string): string {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(now);
+    return dayKey(now, zone);
   } catch {
     return now.toISOString().slice(0, 10);
   }
