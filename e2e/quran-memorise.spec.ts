@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('practises one ayah or word at a time from the revision bank and circle', async ({ page }) => {
   const errors: string[] = [];

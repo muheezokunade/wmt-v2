@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // A11Y-TARGET (#27, 22 Dec): on Today nothing she tabs to hides under the tab bar (a laptop has none) and "···" is easy to hit; in the

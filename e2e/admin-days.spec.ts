@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // M-64, N-113, N-114, N-115, N-123, P-43 and P-45, with sample data (no sign-in), at 390, 820 and 1440, in Plain,
