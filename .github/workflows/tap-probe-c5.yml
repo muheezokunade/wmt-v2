@@ -8,17 +8,21 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: Tap probe, ${{ matrix.project }}
+    name: Tap probe, ${{ matrix.project }}, ${{ matrix.tree }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         project: [iphone]
+        tree: ['8fe4a074e6df4e66dbf328deccfd58f78c1b0532', '31c46af9']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: The app and tests at ${{ matrix.tree }} (main, or #992's head)
+        run: git checkout --quiet ${{ matrix.tree }} -- . ':!.github'
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -29,10 +33,16 @@ jobs:
           VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY=local-test npx vite build --logLevel warn
           nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done; cat preview.log; exit 1
-      - name: second-tap, 10 times
+      - name: "second-tap: the three-taps test, 30 times"
         env:
           PREVIEW_URL: http://127.0.0.1:4173
-        run: npx playwright test e2e/second-tap.iphone.spec.ts --project=${{ matrix.project }} --repeat-each=10 --workers=3 --retries=0 --reporter=line
+        run: npx playwright test e2e/second-tap.iphone.spec.ts -g 'two more taps on the same spot' --project=${{ matrix.project }} --repeat-each=30 --workers=3 --retries=0 --reporter=line --trace=retain-on-failure
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: traces-${{ matrix.tree }}
+          path: test-results/
+          retention-days: 3
       - name: What the page looked like at each failure
         if: failure()
         run: for f in $(find test-results -name error-context.md | head -8); do echo "=== $f"; head -c 6000 "$f"; echo; done
