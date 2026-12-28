@@ -304,3 +304,5 @@
 .endChoice input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
 .sheetDetails { margin: 2px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .sheetFoot { margin-top: 20px; }
+/* NO-FEE-DOWNLOAD: the line under the reason box keeps the same room above the button as the box had. */
+.underBox { margin: 6px 0 12px; }

@@ -75,8 +75,11 @@ export function MemberFee({ member: m, spaceId, owner, onChanged }: { member: Ad
                 {d.fee_block && <li>Their ticking, paused for the unpaid fee, starts again now.</li>}
                 <li>Nothing else changes: {name} gets no admin right, and everything else is as for every member.</li>
               </ul>
-              <label className={s.label} htmlFor="no-fee-reason">Why (only you can read it)</label>
-              <textarea id="no-fee-reason" className={s.textarea} maxLength={200} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <label className={s.label} htmlFor="no-fee-reason">Why (only you see it here)</label>
+              <textarea id="no-fee-reason" className={s.textarea} maxLength={200} rows={2} value={reason} onChange={(e) => setReason(e.target.value)}
+                aria-describedby="no-fee-reason-hint" />
+              {/* NO-FEE-DOWNLOAD (20270223013000): the reason is in their Download my data. Words for Muheez to approve. */}
+              <p id="no-fee-reason-hint" className={`${s.hint} ${s.underBox}`}>They can read this if they download their data.</p>
             </>
           )}
           {error && <p className={s.errors} role="alert">{error}</p>}
