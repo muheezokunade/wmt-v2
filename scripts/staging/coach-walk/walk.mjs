@@ -186,6 +186,35 @@ async function walk(browser, who, width, member) {
       const calls = ask(`select count(*) from private.coach_calls where started_at > now() - interval '10 minutes' and result = 'ok' and cost_micros > 0 and model like 'claude-%'`);
       must(local || Number(calls) >= 2, 'the answers did not come from the real model');
     });
+    if (reports) await on('this answer isn’t right: the answer goes only with the tick, and never what they typed', async () => {
+      const tell = async (reason, tick) => {
+        await page.getByRole('button', { name: 'This answer isn’t right' }).last().click();
+        const sheet = page.getByRole('dialog', { name: 'What’s wrong with it?' });
+        await sheet.getByRole('radio', { name: reason }).check();
+        must(!(await sheet.getByRole('checkbox').isChecked()), 'the box was ticked before they touched it');
+        must((await sheet.locator('blockquote').count()) === 0, 'the answer shows as if it goes, before the tick');
+        if (tick) await sheet.getByRole('checkbox').check();
+        const shown = tick ? await sheet.locator('blockquote').textContent() : null;
+        await picture(tick ? '4b-report-ticked' : '4a-report');
+        await sheet.getByRole('button', { name: 'Send' }).click();
+        const thanks = page.getByRole('dialog', { name: 'Thank you' });
+        await thanks.waitFor({ timeout: 20_000 });
+        // As a person would: a second tap on the same spot within 0.4 seconds does nothing (src/lib/secondTap.ts).
+        await page.waitForTimeout(600);
+        await thanks.getByRole('button', { name: 'Close' }).click();
+        await thanks.waitFor({ state: 'hidden', timeout: 5_000 });
+        return shown;
+      };
+      const kept = () => JSON.parse(ask(`select coalesce(json_agg(json_build_object('reason', reason, 'answer', answer)), '[]') from public.coach_reports where user_id = '${member.id}'`));
+      await tell('It wasn’t kind', false);
+      must(kept().length === 1 && kept()[0].answer === null && kept()[0].reason === 'unkind', 'the answer went without the tick');
+      await page.reload();
+      await plan.waitFor({ timeout: 20_000 });
+      const shown = await tell('It’s wrong', true);
+      must(kept().length === 1 && kept()[0].answer === shown && kept()[0].reason === 'wrong', 'what was kept is not what the sheet showed');
+      must(!SAY.some((words) => shown.includes(words)), 'their own message was in it');
+      must((await rest(member.token, 'rpc/coach_reports_for_owner', { p_space: ask(`select id from public.spaces where slug = 'wmt'`) })).status >= 400, 'a member can read the owner’s list');
+    });
     await on('changes one action, and saves', async () => {
       await page.getByRole('listitem').getByRole('button').first().click();
       await page.locator('#action-title').fill(TITLE);
@@ -215,6 +244,7 @@ async function walk(browser, who, width, member) {
       await page.getByText('Stopped. Your chats are deleted').waitFor({ timeout: 20_000 });
       await picture('7-stopped');
       must(count('coach_turns', member.id) + count('coach_sessions', member.id) === 0, 'a chat was left behind');
+      must(!reports || count('coach_reports', member.id) === 0, 'what they reported was left behind');
       must(ask(`select count(*) from public.coach_consents where user_id = '${member.id}' and stopped_at is null`) === '0', 'the agreement still stands');
       must(ask(`select count(*) from public.goals where id = '${goal.id}'`) === '1', 'the saved goal went too');
     });
@@ -303,6 +333,8 @@ async function others(browser) {
   });
 }
 
+// COACH-REPORT has its own switch: while it's off, or not there yet, the walk goes on without it.
+const reports = ask(`select enabled from public.platform_flags where key = 'coach_report'`) === 't';
 const failed = [];
 let nth = 0;
 // Anybody a cancelled run left behind goes first. Runs take turns (the workflow's queue), so none is in use.
