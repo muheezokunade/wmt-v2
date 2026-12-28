@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, SegmentedControl, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { CoachOffer } from '../../components/CoachOffer';
@@ -9,7 +9,7 @@ import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
-import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
+import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, keptNewGoalMonth, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
@@ -30,6 +30,7 @@ import {
   monthName,
   monthStart,
   newGoalMonth,
+  startChoiceMonth,
   saveGoal,
   goalChange,
   goalWindow,
@@ -95,7 +96,13 @@ export function Component() {
   // PLAN-KEEPS: a goal added from Plan the month goes back to the plan, which still has to be confirmed.
   const from = params.get('from');
   const out = from === 'welcome' ? '/welcome/4' : from === 'plan' ? '/goals/plan' : '/goals';
-  const month = params.get('month') ?? (id ? monthStart(today) : newGoalMonth(profile?.time_zone));
+  // START-DAY (Reviewer, #830 28 Dec 16:22): in a month's last 7 days a new goal of their own can start tomorrow or on the 1st
+  // of next month. Not for an edit, a goal from Plan the month or Welcome, or one opened for a given month.
+  const nextFirst = !id && !params.get('month') && from !== 'plan' && from !== 'welcome' ? startChoiceMonth(profile?.time_zone) : null;
+  const keepKey = auth.user ? goalDraftKey(auth.user.id, space.id, id ?? (GOAL_TEMPLATES.some((t) => t.key === params.get('template')) ? `new:${params.get('template')}` : 'new')) : null;
+  // What they'd started for next month opens on next month again.
+  const [startNext, setStartNext] = useState(() => Boolean(nextFirst && keepKey && keptNewGoalMonth(keepKey) === nextFirst));
+  const month = params.get('month') ?? (id ? monthStart(today) : nextFirst && startNext ? nextFirst : newGoalMonth(profile?.time_zone));
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
@@ -114,7 +121,8 @@ export function Component() {
   const [restored, setRestored] = useState(before !== null);
   const [written, setDraft] = useState<GoalDraft | null>(() => (id ? null : before ?? blank()));
   // Their time zone can arrive after the page opens, and midnight can pass while it's open.
-  if (!id && written && written.month !== month) setDraft({ ...written, month });
+  // START-DAY: switching between tomorrow and the 1st keeps what they typed; for another month it's another goal (OWN-IDS).
+  if (!id && written && written.month !== month) setDraft({ ...written, month, new_id: undefined });
   const heading = useRef<HTMLHeadingElement>(null);
   const finished = useRef(false);
   // Only what they changed here is theirs to keep: the goal can also change under an open page, from another phone.
@@ -303,7 +311,9 @@ export function Component() {
         tick.flash();
         await new Promise((done) => window.setTimeout(done, 450));
       }
-      navigate(out, { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` } : null });
+      navigate(out, { replace: true, state: adding && addFrom ? { said: `Added. ${added.length === 1 ? 'It starts' : 'They start'} ${shortDay(addFrom)}.` }
+        // START-DAY: saved for next month, so it isn't on this month's list yet; Goals says where it went.
+        : !draft.id && nextFirst && draft.month === nextFirst ? { said: `Saved for ${monthName(nextFirst)}, in shaa Allaah. It starts on ${shortDay(starts)}.` } : null });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
       if (err instanceof GoalError && err.reason === 'already_there') {
@@ -570,6 +580,13 @@ export function Component() {
           />
         )}
 
+        {!locked && nextFirst && (
+          <div className={s.startChoice}>
+            <span className={s.capsLabel} aria-hidden="true">Starts</span>
+            <SegmentedControl label="Starts" value={startNext ? 'next' : 'tomorrow'} onChange={(v) => setStartNext(v === 'next')}
+              options={[{ id: 'tomorrow', name: 'Tomorrow' }, { id: 'next', name: `1 ${monthName(nextFirst)}` }]} />
+          </div>
+        )}
         {!locked && (
           <div className={s.windowCard}>
             <CalendarIcon />

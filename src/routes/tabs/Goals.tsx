@@ -167,6 +167,13 @@ function ThisMonth({
   // month have any to bring?
   const onThe1st = win.open && win.month === month;
   const nextGoals = useGoals(spaceId, userId, win.month, win.open && !onThe1st);
+  // START-DAY (Reviewer, #830 28 Dec 16:22): in the month's last 7 days, goals already saved for next month show in their own
+  // small part until it begins, so one saved for the 1st never seems lost.
+  const upcoming = nextMonthStart(today);
+  const upcomingGoals = useGoals(spaceId, userId, upcoming, left < 7);
+  const coming = left < 7 && upcomingGoals.data?.length ? upcomingGoals.data : null;
+  // With this month's goals the sentence about changing them is already said below them; with none, the part says it.
+  const comingPart = coming && <ComingMonth goals={coming} month={upcoming} today={today} withWindow={!goals?.length} />;
   const lastMonth = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const lastGoals = useGoals(spaceId, userId, lastMonth, onThe1st && !loading && !goals?.length);
   const planned = win.open && (onThe1st || keptPlan(userId, spaceId, win.month).confirmed || nextGoals.data?.some((g) => g.kept_from));
@@ -191,6 +198,7 @@ function ThisMonth({
             Add a goal
           </ButtonLink>
         </div>
+        {comingPart}
         <CoachOffer />
       </div>
     );
@@ -230,6 +238,7 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
+      {comingPart}
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
@@ -242,6 +251,26 @@ function ThisMonth({
       </Link>
       <CoachOffer />
     </>
+  );
+}
+
+/** START-DAY: next month's goals, saved already, before the month begins: what they are, and when they can change. */
+function ComingMonth({ goals, month, today, withWindow }: { goals: Goal[]; month: string; today: Date; withWindow: boolean }) {
+  const first = new Date(`${month}T12:00:00`);
+  const win = goalWindow(today);
+  return (
+    <section className={s.coming} aria-labelledby="coming-month">
+      <h2 id="coming-month" className={s.comingTitle}>{monthName(month)} · starts {shortDay(first)}</h2>
+      <ul className={s.comingList}>
+        {goals.map((g) => (
+          <li key={g.id}>
+            <span className={`${s.legendDot} ${s[`dot_${g.pillar}`]}`} aria-hidden="true" />
+            <span>{g.title}</span>
+          </li>
+        ))}
+      </ul>
+      {withWindow && !win.open && <p className={s.windowLine}>{windowSentence(win)}</p>}
+    </section>
   );
 }
 

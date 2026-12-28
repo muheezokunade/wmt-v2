@@ -24,6 +24,7 @@ import { STARTER_PLAN } from '../../lib/starterPlan';
  * MOVED-ACTIONS: ?moved is a made-up member moved on the 15th: her actions end on the month's last day, as the move
  * left them, and one was changed on the 21st. They go through the same step as the real loader (goalsWithActions).
  * COACH: ?coach shows "Plan with me" as if the coach were open.
+ * START-DAY: ?coming has a goal saved for next month already.
  * BIG-NUMBERS: ?big gives the first two goals large targets, part way there; the walk's tick counts as 10,000 steps.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
@@ -128,7 +129,11 @@ export function GoalsPreview() {
       id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
-    qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    // START-DAY: ?coming has one goal saved for next month already (in the month's last 7 days, Goals shows it apart).
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), new URLSearchParams(window.location.search).has('coming') ? [{
+      id: 'n1', month: nextMonthStart(today), pillar: 'learning', title: 'Read the seerah', why: null, target_value: 30, target_unit: 'days', position: 0, dropped_from: null,
+      actions: [{ id: 'n1a', title: 'Read 5 pages', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false }],
+    }] : []);
     if (new URLSearchParams(window.location.search).has('coach')) qc.setQueryData(coachKey(USER.id), { open: true, agreed: null, full: false, session: null } satisfies CoachState);
     qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
