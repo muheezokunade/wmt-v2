@@ -2,7 +2,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { goalDraftKey, keepGoalDraft } from '../../lib/goalDrafts';
+import { goalDraftKey, keepGoalDraft, keptNewGoalMonth } from '../../lib/goalDrafts';
 import * as goals from '../../lib/goals';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -113,5 +113,33 @@ describe('START-DAY: Goals', () => {
     open('/goals', { '2026-11-01': [], [JAN]: [JAN_GOAL], [DEC]: [JAN_GOAL] });
     await screen.findByText('Your month starts with one goal.');
     expect(screen.queryByRole('heading', { name: /starts Tue 1 Dec/ })).toBeNull();
+  });
+});
+
+describe('START-DAY: the Reviewer\'s two checks (#830 16:45)', () => {
+  it('Goals: the add button names no month while New goal asks which', async () => {
+    open('/goals', { [DEC]: [{ ...JAN_GOAL, id: 'd1', month: DEC }] });
+    expect((await screen.findByRole('link', { name: '+ Add a goal' })).getAttribute('href')).toBe('/goals/new');
+  });
+
+  it('the January part lists every goal saved for it, a very long title in full', async () => {
+    const long = 'Memorise Surah al-Mulk, with its meaning, and recite it every night before sleeping, as the Prophet ﷺ did, all month long';
+    const many = ['Read the seerah', 'Walk 8,000 steps', 'One Arabic lesson', long, 'Call my mother'].map((title, i) => ({ ...JAN_GOAL, id: `j${i}`, title, position: i }));
+    open('/goals', { [JAN]: many });
+    await screen.findByRole('heading', { name: 'January · starts Fri 1 Jan' });
+    for (const g of many) expect(screen.getByText(g.title)).toBeTruthy();
+  });
+
+  it('saved with no connection: the page stays, with what was typed and "1 January", and it is kept for January', async () => {
+    vi.mocked(goals.saveGoal).mockRejectedValue(new TypeError('Failed to fetch'));
+    const { view, user } = open('/goals/new');
+    await fill(user);
+    await user.click(screen.getByRole('radio', { name: '1 January' }));
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(view.router.state.location.pathname).toBe('/goals/new');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Your goal').value).toBe('Read the seerah');
+    expect(screen.getByRole('radio', { name: '1 January' }).getAttribute('aria-checked')).toBe('true');
+    expect(keptNewGoalMonth(goalDraftKey(TEST_USER.id, TEST_SPACE.id, 'new'))).toBe(JAN);
   });
 });

@@ -714,3 +714,4 @@ textarea.input,
 .comingList { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .comingList li { display: flex; align-items: baseline; gap: 2px; font-size: var(--fs-body, 1rem); line-height: 1.375rem; color: var(--ink); overflow-wrap: anywhere; }
 .coming .windowLine { margin-top: 10px; }
+.comingList .legendDot { flex: none; }

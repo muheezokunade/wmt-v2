@@ -247,7 +247,8 @@ function ThisMonth({
       {!usual ? null : left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
-        + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
+        {/* START-DAY: in the last 7 days New goal asks which month, so the button doesn't name one. */}
+        {left >= 1 && left < 7 ? '+ Add a goal' : `+ Add a goal for ${monthName(left === 0 ? nextMonthStart(today) : month)}`}
       </Link>
       <CoachOffer />
     </>
