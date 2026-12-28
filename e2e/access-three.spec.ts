@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // ACCESS-3 (#27, 23 Dec): what the long look checks found on tomorrow's version. Sample data, in Dawn and Dusk.
 async function show(page: Page, look: string, path: string) {

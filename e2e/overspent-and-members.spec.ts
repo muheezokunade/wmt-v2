@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // UX Auditor, 22 Dec: B-03 (an overspent month looked like money left) and B-04 (Admin › Members printed its columns on
 // top of each other on a laptop). Made-up money and members, no sign-in.

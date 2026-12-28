@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // M-21, with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk: the app asks, in its own sheet,

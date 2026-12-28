@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // FIRST-NIGHT in a browser (Reviewer, #27 22 Dec): someone joins on launch night at 8:30pm, 10:59pm, 11:20pm or 12:30am

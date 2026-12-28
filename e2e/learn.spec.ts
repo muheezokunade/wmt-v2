@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 test('Learn preview opens the course and shows its next lesson without sideways scroll', async ({ page }) => {
   const errors: string[] = [];
