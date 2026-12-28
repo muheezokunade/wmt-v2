@@ -1,9 +1,9 @@
 -- COACH, staging only: opens the coach for one walk. Only .github/workflows/coach-walk-staging.yml runs it (through run.sh, in one
 -- transaction), and closes it again afterwards whatever happens. It adds nobody to the list: the walk adds its own made-up
 -- members and deletes them.
--- Staging's part of the testing pot is $8, and about $1 of it went before the real update, which counts from nothing: so $7,
--- for every walk together. private.coach_calls keeps the count, so nothing here or in close.sql deletes from it.
-\set pot 7000000
+-- Staging's part of the testing pot is $8. Its made-up conversations come out of it too, and this database doesn't count those. So
+-- walks get $2 of it, for all of them together. private.coach_calls keeps the count, so nothing here or in close.sql deletes from it.
+\set pot 2000000
 set local lock_timeout = '5s';
 
 -- What's wrong is said with \echo: private-log.sh keeps the words of a database error out of the public log.
@@ -28,7 +28,7 @@ select coalesce(sum(coalesce(cost_micros, reserved_micros)), 0) as used, 'Spent 
        coalesce(sum(coalesce(cost_micros, reserved_micros)), 0) > :pot - 500000 as empty from private.coach_calls \gset
 \echo :spent
 \if :empty
-  \echo 'Not opened: less than 50 cents of staging''s part is left.'
+  \echo 'Not opened: less than 50 cents of the walks'' part is left.'
   do $$ begin raise exception 'The testing pot is empty' using errcode = '55000'; end $$;
 \endif
 
