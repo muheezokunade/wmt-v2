@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 
 /** #830: on a 360 phone "Opens 30 Dec" (now 26) pushed Menu to a second row when the answer came, and a tap on Menu landed on Sign in. */
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
 
 // Under Reduce motion base.css gives every element a 0.01ms transition. MushafLines measures the
 // page at full size before it scales the type, and a transition handed it the old size, so the

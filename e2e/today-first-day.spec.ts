@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/test';
 import { checkScreen, watch } from './support';
 
 // D-16: a brand-new member's first day previews tomorrow instead of a bare 0% (sample data, no sign-in).
