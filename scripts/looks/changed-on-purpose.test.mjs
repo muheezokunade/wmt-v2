@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { changedOnPurpose, plainOk } from './changed-on-purpose.mjs';
 import { areas } from './states/states.mjs';
@@ -20,6 +21,18 @@ describe('Plain, changed on purpose', () => {
     const wide = [{ pr: 7, states: ['820 a goal', '1440 a goal', 'a post'], pages: [] }];
     const at = (name, width) => changedOnPurpose('states', name, 'refs/pull/7/merge', wide, width);
     expect([at('a goal', 390), at('a goal', 820), at('a goal', 1440), at('a post', 390)]).toEqual([false, true, true, true]);
+  });
+  it('admin screens count by name alone or by name at one width (Reviewer, #830 26 Dec)', () => {
+    const agreed = [{ pr: 7, admin: ['Members, one open', '1440 Members, no match'] }];
+    const at = (name, width) => changedOnPurpose('admin', name, 'refs/pull/7/merge', agreed, width);
+    expect([390, 820, 1440].map((w) => at('Members, one open', w))).toEqual([true, true, true]);
+    expect([390, 820, 1440].map((w) => at('Members, no match', w))).toEqual([false, false, true]);
+    expect(at('Members', 1440)).toBe(false);
+    expect(changedOnPurpose('admin', 'Members, one open', 'refs/pull/8/merge', agreed, 390)).toBe(false);
+  });
+  it('states/admin.mjs gives the name and the width separately, as check.mjs and run.mjs do', () => {
+    const src = readFileSync('scripts/looks/states/admin.mjs', 'utf8');
+    expect(src).toContain("changedOnPurpose('admin', name, undefined, undefined, width)");
   });
   it('#636 names real states', () => {
     const names = new Set(Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`)));

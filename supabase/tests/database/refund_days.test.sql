@@ -153,8 +153,8 @@ select pg_temp.pay('only', 'only-1', '2027-01-31 10:00+00');
 select pg_temp.at('2027-02-10 10:00+00');
 select pg_temp.back('only-1');
 select is(pg_temp.period('only'), '2027-01-31 10:00 > 2027-02-10 10:00 past_due', 'REFUND-DAYS-22: her only month is refunded: due now');
-select is((select grace_ends_at from public.subscriptions where user_id = pg_temp.uid('only')), '2027-02-15 10:00+00'::timestamptz,
-  'REFUND-DAYS-23: with 5 days to pay again');
+select is((select grace_ends_at from public.subscriptions where user_id = pg_temp.uid('only')), '2027-02-15 22:00+00'::timestamptz,
+  'REFUND-DAYS-23: until 11pm on the 5th day to pay again (FEE-DEADLINE)');
 
 -- 7. The fallback, for payments whose period was never recorded (no invoice).
 select pg_temp.member('legacy'), pg_temp.member('legacy2');
