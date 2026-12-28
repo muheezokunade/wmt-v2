@@ -210,6 +210,7 @@ jobs:
           # Go-live (docs/runbooks/go-live.md): production Workers the main build may use, once the Go live
           # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+          COACH_REPORT_OFF: ${{ vars.COACH_REPORT_OFF }}
           STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
           sub=""
@@ -241,12 +242,16 @@ jobs:
             echo "VITE_NOTIFY_URL=https://wmt-notify-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
             # COACH: "Plan with me". The database keeps it closed until it's turned on.
             echo "VITE_COACH_URL=https://wmt-coach-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",notify,"* ]]; then echo "VITE_NOTIFY_URL=https://wmt-notify-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",coach,"* ]]; then echo "VITE_COACH_URL=https://wmt-coach-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            # COACH-REPORT: "This answer isn't right", and the lines on Privacy that say so, are in every build that has the coach.
+            # The repository variable COACH_REPORT_OFF set to true takes them out of production. The database flag decides who sees it.
+            if [[ "$live" == *",coach,"* && "$COACH_REPORT_OFF" != "true" ]]; then echo "VITE_COACH_REPORT=true" >> "$GITHUB_ENV"; fi
             if [[ "$live" == *",registration,"* ]]; then
               echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
             elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then

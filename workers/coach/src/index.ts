@@ -2,6 +2,7 @@
  * The coach Worker (COACH): "Plan with me".
  *
  *   POST /v1/turn    { space, session, turn, month, areas, goals, text }  -> 200 { session_id, said, reply, turns_left } or { error }
+ *   POST /v1/report  { space, turn, reason, line, answer, version }          -> 200 { result } or { error }  (COACH-REPORT)
  *   GET  /v1/health                                                       -> 200, true or false only
  *
  * The order of a turn matters:
@@ -15,6 +16,7 @@
  * Nothing a member typed, and nothing the coach said, is ever logged, or put in an error.
  */
 import { AREAS as FOCUS, LONGEST, type CoachReply } from '../../../src/lib/coachShape';
+import { LINE_LONGEST, REPORT_REASONS, reportText } from '../../../src/lib/coachReport';
 import { cleaned, distressed, underage } from '../../../src/lib/coachText';
 import { COACH_VERSION } from '../../../src/lib/coachWords';
 import { isSpaceOrigin } from '../../shared/spaceHost';
@@ -178,6 +180,46 @@ async function turn(request: Request, env: Env, origin: string | null, pick: (en
   return json(200, { session_id: begun.session_id, said: words.text, reply: out.reply, turns_left: ended.turns_left ?? 0 }, origin);
 }
 
+/**
+ * COACH-REPORT: "This answer isn't right". No model and no budget, so it works while the coach is resting. `answer` is the text they
+ * ticked to send, as their screen showed it: it goes only if it's the same as what we make from their own chat. The day, the reason
+ * and their line are kept with it, and the owner never sees who sent it.
+ */
+async function report(request: Request, env: Env, origin: string | null): Promise<Response> {
+  const body = await request.text().catch(() => '');
+  if (body.length > MOST_BYTES) return json(413, { error: 'too_long' }, origin);
+  let b: Record<string, unknown> = {};
+  try {
+    b = (JSON.parse(body) ?? {}) as Record<string, unknown>;
+  } catch { /* refused below */ }
+  // As in a chat: before the sign-in and every switch, and nothing is kept.
+  if (typeof b.line === 'string' && distressed(b.line)) return json(200, { result: 'distress' }, origin);
+  if (typeof b.line === 'string' && underage(b.line)) return json(200, { result: 'minor' }, origin);
+  const { space, turn: about, reason, line, answer, version } = b;
+  if (typeof space !== 'string' || !UUID.test(space) || typeof about !== 'string' || !UUID.test(about) || !REPORT_REASONS.some((r) => r.id === reason)
+    || !(line === null || (typeof line === 'string' && line.length <= LINE_LONGEST)) || !(answer === null || typeof answer === 'string')
+    || typeof version !== 'string' || !/^[\w.-]{1,64}$/.test(version)) return json(400, { error: 'bad_request' }, origin);
+
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return json(401, { error: 'not_signed_in' }, origin);
+  const user = await memberOf(env, token);
+  if (user === 'down') return json(502, { error: 'server' }, origin);
+  if (!user) return json(401, { error: 'not_signed_in' }, origin);
+
+  if (answer !== null) {
+    const theirs = await rpc<{ error?: string; reply?: CoachReply }>(env, 'coach_report_answer', { p_user: user, p_space: space, p_turn: about });
+    if (!theirs) return json(502, { error: 'server' }, origin);
+    if (!theirs.reply) return json(409, { error: 'gone' }, origin);
+    if (!answer || reportText(theirs.reply) !== answer) return json(409, { error: 'changed' }, origin);
+  }
+  const saved = await rpc<{ error?: string }>(env, 'coach_report_save', {
+    p_user: user, p_space: space, p_turn: about, p_reason: reason, p_line: line === null ? null : cleaned(line).text || null, p_answer: answer, p_version: version,
+  });
+  if (!saved) return json(502, { error: 'server' }, origin);
+  if (saved.error) return json(saved.error === 'today' ? 429 : 409, { error: saved.error }, origin);
+  return json(200, { result: 'sent' }, origin);
+}
+
 async function health(env: Env, origin: string | null): Promise<Response> {
   const ready = env.SUPABASE_SERVICE_KEY ? await rpc<{ calls_on: boolean; consent_version: string }>(env, 'coach_ready', {}) : null;
   return json(200, {
@@ -192,6 +234,7 @@ export async function handle(request: Request, env: Env, pick = modelFor): Promi
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
   if (request.method === 'GET' && url.pathname === '/v1/health') return health(env, origin);
   if (request.method === 'POST' && url.pathname === '/v1/turn') return turn(request, env, origin, pick);
+  if (request.method === 'POST' && url.pathname === '/v1/report') return report(request, env, origin);
   return json(404, { error: 'not_found' }, origin);
 }
 
