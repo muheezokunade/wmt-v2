@@ -348,6 +348,8 @@ it('QURAN-105: a tafsir passage that starts in another surah is not served for t
   const call = (path: string) => handle(new Request('https://worker.example.test' + path, {
     headers: { Origin: 'https://app.wemovetomorrow.com', Authorization: 'Bearer app-token' },
   }), env, { waitUntil: vi.fn() }, cache);
+  // Kept the day before the fix, under the old version: it isn't served any more.
+  entries.set('https://worker.example.test/cache/v1/v1/ayah/105:1/tafsir/ibn-kathir', Response.json({ text: '<p>Another surah.</p>' }));
   for (const ayah of ['105:1', '105:3']) {
     const refused = await call(`/v1/ayah/${ayah}/tafsir/ibn-kathir`);
     expect([ayah, refused.status, refused.headers.get('X-Reader-Error')]).toEqual([ayah, 404, 'not_available:tafsir']);
