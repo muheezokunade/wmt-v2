@@ -1,4 +1,4 @@
--- PARDON-NO-PANEL (20270222997700): whether a pardon can be asked for, and nothing about who is on the panel. It agrees
+-- PARDON-NO-PANEL (20270222998800): whether a pardon can be asked for, and nothing about who is on the panel. It agrees
 -- with request_pardon's own rule. Made-up members; rolled back.
 --   e1 missed a day; e2 is her buddy. c1 and c2 are on the panel; c3 is on it but has left the Space; c4 joins it later.
 begin;
