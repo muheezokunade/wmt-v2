@@ -1,5 +1,7 @@
 -- PRAYERS-APART undo (20270222997500, with Claude 4's rules version 20270222997550 that reads its date), by itself. Staging first; on production only with Muheez.
--- Revert src/lib/history.ts and src/lib/adminMissed.ts with it: they call my_day_results and admin_day_pcts.
+-- Revert src/lib/history.ts and src/lib/adminMissed.ts FIRST, before this runs: they call my_day_results and admin_day_pcts,
+-- which this drops. Welcome from #988 needs nothing: it sends p_shown to accept_covenant, and on the one-argument function
+-- this brings back it gets PGRST202 and calls again with p_space alone, so "I commit" works either way.
 -- Undo 20270222997900 first if it was applied.
 -- Each patched function goes back to its body before the update: every patch is reversed from the live body, and refuses
 -- if the body has changed since. Then the new functions, the trigger, the table and the two settings go.
