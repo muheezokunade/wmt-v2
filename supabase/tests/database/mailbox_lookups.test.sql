@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(10);
+select plan(12);
 
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('1f000000-0000-4000-8000-0000000000' || p)::uuid $$;
 create function pg_temp.as_user(p_user uuid) returns void language plpgsql as $$
@@ -72,6 +72,15 @@ grant execute on function pg_temp.signups() to authenticated;
 select is((select jsonb_object_agg(x->>'email', x->'joined') from jsonb_array_elements(pg_temp.signups()) x),
   jsonb_build_object('zz.wmt.lookup.one@gmail.com', true, 'zz.wmt.lookup.two@gmail.com', true, 'zz.wmt.lookup.three@example.test', false),
   'Sign-ups: a place saved with dots shows as joined for the other spelling; outside Gmail the dots count');
+
+-- Reviewer 16:12: the mailbox index runs private.mailbox as whoever saves, and service_role may save places directly.
+set local role service_role;
+select lives_ok($$ insert into public.website_registrations (space_id, season, first_name, email, whatsapp, focus)
+  values ('1f000000-0000-4000-8000-0000000000a0', 'zz', 'Made-up', 'zz.wmt.lookup.four@gmail.com', '0804 444 4444', '{faith}') $$,
+  'service_role saves a place');
+select lives_ok($$ update public.website_registrations set email = 'zz.wmt.lookup.five@gmail.com' where email = 'zz.wmt.lookup.four@gmail.com' $$,
+  'and changes its email');
+reset role;
 
 select * from finish();
 rollback;

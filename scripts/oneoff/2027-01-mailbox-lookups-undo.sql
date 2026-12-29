@@ -27,5 +27,6 @@ begin
   end loop;
 end $$;
 drop index public.website_registrations_space_mailbox;
+revoke execute on function private.mailbox(text) from service_role;
 drop function private.place_matches(text, text);
 commit;

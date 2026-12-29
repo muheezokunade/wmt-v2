@@ -44,6 +44,9 @@ revoke all on function private.place_matches(text, text) from public, anon, auth
 -- The lookups by one person (admin_members, member_whatsapp) find her places through this, as the exact spelling uses
 -- website_registrations_space_email_lower today.
 create index website_registrations_space_mailbox on public.website_registrations (space_id, private.mailbox(email));
+-- The index runs private.mailbox on every insert and update, as whoever saves the row. service_role may save places
+-- directly (a script or a Worker), so it may run it too (Reviewer, #830 16:12). It only reshapes text: nothing is read.
+grant execute on function private.mailbox(text) to service_role;
 
 do $$
 declare
