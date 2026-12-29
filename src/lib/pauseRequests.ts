@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { dayKey } from './dayKey';
 import { uploadFile } from './files';
 import type { Subscription } from './membership';
 import { supabase } from './supabase';
@@ -75,7 +76,7 @@ export const PAUSE_FEE_RULE_FROM = '2027-01-01';
 /** Whether a pause made at this moment (now, unless it says) moves the fee date. Made is when it's approved, or an admin adds it. */
 export function pauseMovesFee(made?: string | null): boolean {
   const at = made ? new Date(made) : new Date();
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at) < PAUSE_FEE_RULE_FROM;
+  return dayKey(at, 'Africa/Lagos') < PAUSE_FEE_RULE_FROM;
 }
 
 /** PAUSE-PRAYERS (words approved by Muheez, #830 06:30): a pause of every action of the member's own pauses the prayers too. */
