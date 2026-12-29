@@ -3,15 +3,15 @@
 // Printed: path, status, how many, and the spread in milliseconds. Never an address, a person, an IP or a time of day.
 import { pathToFileURL } from 'node:url';
 
-export const SQL = `select r.path as path, res.status_code as status, count(*) as n,
-  approx_quantiles(res.origin_time, 100)[offset(50)] as p50,
-  approx_quantiles(res.origin_time, 100)[offset(90)] as p90,
-  max(res.origin_time) as slowest
-from edge_logs
-cross join unnest(metadata) as m
-cross join unnest(m.request) as r
-cross join unnest(m.response) as res
-where r.method = 'POST' and r.path in ('/auth/v1/otp', '/auth/v1/verify', '/auth/v1/token')
+// Supabase's unified logs (ClickHouse). origin_time: milliseconds until Auth answered, mail hand-over included.
+export const SQL = `select log_attributes['request.path'] as path, log_attributes['response.status_code'] as status, count() as n,
+  countIf(log_attributes['response.origin_time'] = '') as untimed,
+  quantile(0.5)(toFloat64OrZero(log_attributes['response.origin_time'])) as p50,
+  quantile(0.9)(toFloat64OrZero(log_attributes['response.origin_time'])) as p90,
+  max(toFloat64OrZero(log_attributes['response.origin_time'])) as slowest
+from logs
+where source = 'edge_logs' and log_attributes['request.method'] = 'POST'
+  and log_attributes['request.path'] in ('/auth/v1/otp', '/auth/v1/verify', '/auth/v1/token')
 group by path, status order by path, status`;
 
 /** One line for each path and status; anything that isn't one of the three paths or a number is left out. */
@@ -19,7 +19,7 @@ export function lines(rows) {
   const ms = (v) => (Number.isFinite(Number(v)) ? `${Math.round(Number(v))} ms` : '?');
   return (rows ?? [])
     .filter((r) => /^\/auth\/v1\/(otp|verify|token)$/.test(String(r.path)) && Number.isInteger(Number(r.status)))
-    .map((r) => `${r.path} ${Number(r.status)}: ${Number(r.n)} · half within ${ms(r.p50)} · nine in ten within ${ms(r.p90)} · slowest ${ms(r.slowest)}`);
+    .map((r) => `${r.path} ${Number(r.status)}: ${Number(r.n)} · half within ${ms(r.p50)} · nine in ten within ${ms(r.p90)} · slowest ${ms(r.slowest)}${Number(r.untimed) ? ` · ${Number(r.untimed)} without a time` : ''}`);
 }
 
 async function main() {
@@ -29,12 +29,13 @@ async function main() {
   const end = new Date();
   const start = new Date(end.getTime() - hours * 3600e3);
   const q = new URLSearchParams({ sql: SQL, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() });
-  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs.all?${q}`, {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/analytics/endpoints/logs?${q}`, {
     headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) throw new Error(`The log answered HTTP ${res.status}`);
   const body = await res.json();
-  if (body.error) throw new Error('The log refused the question');
+  // Our own SQL and column names only: no log line is in an error.
+  if (body.error) throw new Error(`The log refused the question: ${JSON.stringify(body.error).slice(0, 300)}`);
   const out = lines(body.result);
   console.log(`The last ${hours} hours:`);
   console.log(out.length ? out.join('\n') : 'No sign-in requests in the log.');

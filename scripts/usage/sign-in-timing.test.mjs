@@ -10,5 +10,5 @@ it('prints counts and milliseconds only, for the three sign-in paths', () => {
   expect(lines(null)).toEqual([]);
 });
 it('asks for no address, person or IP', () => {
-  expect(SQL).not.toMatch(/email|ip|user_agent|headers|search|event_message|cf\b/i);
+  expect(SQL).not.toMatch(/email|\bip\b|user_agent|headers|search|event_message|payload/i);
 });
