@@ -316,14 +316,16 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
-          {goalSimulatorEnabled && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
-            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink} style={{ display: 'block', marginBottom: 4 }}>
-              Simulate my future
+          <div className={s.simLinks}>
+            <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
+              Edit goal
             </Link>
-          )}
-          <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
-            Edit goal
-          </Link>
+            {goalSimulatorEnabled && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
+              <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink}>
+                Simulate my future
+              </Link>
+            )}
+          </div>
         </div>
       )}
     </article>

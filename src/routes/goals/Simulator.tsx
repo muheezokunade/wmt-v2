@@ -51,7 +51,9 @@ export function Component() {
   const period: SimPeriod = span === '365' ? { kind: 'calendar', unit: 'year', count: 1 } : span === '1825' ? { kind: 'calendar', unit: 'year', count: 5 }
     : span === '90' ? { kind: 'calendar', unit: 'month', count: 3 } : { kind: 'days', count: span === 'custom' ? custom : Number(span) };
   const r = project({ amount, schedule, start, period }, keep / 10);
-  const real = outcome(r.total, unit, { bookPages: book });
+  // Qur'an reading has its own extension (1b): never books, never a second sum.
+  const quran = /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''} ${unit}`);
+  const real = quran ? null : outcome(r.total, unit, { bookPages: book });
   const spanWords = span === '365' ? 'in a year' : span === '1825' ? 'in five years' : span === '90' ? 'in three months' : `in ${shown(r.days)} days`;
   const save = savableAmount(amount);
   const leads = action ? applyLeadsTo({ existingAction: true, canChangeGoal: goalWindow(today).open }) : 'save';
@@ -111,7 +113,7 @@ export function Component() {
           <input aria-label="Days ahead" className={s.input} type="number" min={1} max={36_525} value={custom} onChange={(e) => setCustom(Math.max(1, Number(e.target.value) || 1))} />
         )}
 
-        {unit.trim().toLowerCase().startsWith('page') && (
+        {!quran && unit.trim().toLowerCase().startsWith('page') && (
           <>
             <label className={s.label} htmlFor="sim-book">Pages in a book</label>
             <input id="sim-book" className={s.input} type="number" min={20} max={2000} value={book} onChange={(e) => setBook(Number(e.target.value) || BOOK_PAGES)} />
