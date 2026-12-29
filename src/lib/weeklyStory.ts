@@ -13,8 +13,6 @@ export type WeeklyStory = {
   family_average: number | null;
   has_family: boolean;
   best_moment: string | null;
-  /** From the prayers' start date: the story's days are closed days only (Sunday to Saturday), and the prayers aren't actions. */
-  prayers_apart?: boolean;
 };
 
 export function useWeeklyStory(spaceId: string, userId: string | undefined, enabled = true) {
@@ -42,9 +40,4 @@ const dayNumber = new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: '
 const dayAndMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 export const storyWeek = (first: string, last: string) =>
   `${(first.slice(0, 7) === last.slice(0, 7) ? dayNumber : dayAndMonth).format(date(first))} to ${dayAndMonth.format(date(last))}`;
-/** The story's days, first to last: seven, or six the first week from the prayers' start date (Monday to Saturday). */
-export const storyDays = (first: string, last: string) => {
-  const n = Math.max(1, Math.round((Date.parse(`${last}T12:00:00Z`) - Date.parse(`${first}T12:00:00Z`)) / 86_400_000) + 1);
-  return Array.from({ length: n }, (_, i) => new Date(Date.parse(`${first}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
-};
 export const weekday = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date(day));

@@ -7,9 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
 import { wrappedCard } from '../../lib/shareCard';
-import { count, onTrackOnly, perfectMeans } from '../../lib/monthReview';
-import { apartOn, usePrayersApartFrom } from '../../lib/prayersApartDay';
-import { useProfile } from '../../lib/you';
+import { count, onTrackOnly } from '../../lib/monthReview';
 import { useMustRule } from '../../lib/today';
 import { useWrapped, type Wrapped } from '../../lib/wrapped';
 import story from '../story/Story.module.css';
@@ -21,12 +19,12 @@ const belt = (name: string) => name[0]!.toUpperCase() + name.slice(1);
 type Slide = { label: string; value: string; line: string; detail?: string };
 
 /** One number to a slide, ending on the belt. A run, perfect days or XP of nothing gets no slide. */
-function slides(w: Wrapped, mustRule: boolean, apart = false, sister = false): Slide[] {
+function slides(w: Wrapped, mustRule: boolean): Slide[] {
   const top = w.belts[w.belts.length - 1];
   return [
-    { label: 'Your year', value: n(w.days_on_track), line: `of ${count(w.days_counted, 'day')} on track`, detail: onTrackOnly(mustRule, apart, sister) },
+    { label: 'Your year', value: n(w.days_on_track), line: `of ${count(w.days_counted, 'day')} on track`, detail: onTrackOnly(mustRule) },
     ...(w.best_streak ? [{ label: 'Your longest run', value: n(w.best_streak), line: `${w.best_streak === 1 ? 'day' : 'days'} on track in a row` }] : []),
-    ...(w.perfect_days ? [{ label: 'Your perfect days', value: n(w.perfect_days), line: `perfect ${w.perfect_days === 1 ? 'day' : 'days'}`, detail: perfectMeans(apart) }] : []),
+    ...(w.perfect_days ? [{ label: 'Your perfect days', value: n(w.perfect_days), line: `perfect ${w.perfect_days === 1 ? 'day' : 'days'}`, detail: 'Perfect: you did all of your actions that day.' }] : []),
     ...(w.goals_set ? [{ label: 'Your goals', value: n(w.goals_hit), line: `of ${count(w.goals_set, 'goal')} hit` }] : []),
     ...(w.xp ? [{ label: 'Your XP', value: n(w.xp), line: 'XP earned' }] : []),
     ...(top ? [{ label: w.belts.length === 1 ? 'Your belt' : 'Your belts', value: belt(top), line: 'belt reached',
@@ -84,16 +82,13 @@ export function Component() {
   const query = useWrapped(space.id, userId, year);
   const w = query.data;
   const mustRule = useMustRule(space.id).data ?? true;
-  // SAYS-OTHERWISE 4 and 5: a whole year under the prayers' rule gets its words.
-  const apart = apartOn(usePrayersApartFrom(space.id).data, `${year}-01-01`);
-  const sister = useProfile(userId).data?.gender === 'sister';
   const { share, sheet } = useShareCard();
 
   if (w && w.days_counted > 0) {
     const top = w.belts[w.belts.length - 1];
     return (
       <>
-        <Slides year={year} all={slides(w, mustRule, apart, sister)} onShare={() => share(async () =>
+        <Slides year={year} all={slides(w, mustRule)} onShare={() => share(async () =>
           wrappedCard({ year, onTrack: w.days_on_track, counted: w.days_counted, bestStreak: w.best_streak, perfect: w.perfect_days,
             ...(top ? { belt: belt(top) } : {}) }, await myDays(space.id, userId, `${year}-01-01`, `${year}-12-31`)))} />
         {sheet}

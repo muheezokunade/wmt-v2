@@ -3,9 +3,6 @@ import { STORY_WORD, Skeleton, StoryCircle, storyStatus } from '../../components
 import { buddyOf, familyTitle, initials, type Family } from '../../lib/families';
 import { QUIET_DAYS, type FamilySpaceData } from '../../lib/familySpace';
 import { useWide } from './useWide';
-import { familyCountWords, reachedWord } from '../../lib/prayersApartDay';
-
-const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 import s from './FamilyStrip.module.css';
 
 /** Today's status of one member, the same rule on the feed, in the Family tab and on Today: the group's own daily standard. */
@@ -19,7 +16,7 @@ export const onTrackCount = (family: Family, live: FamilySpaceData | null | unde
   family.members.filter((m) => statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user, standard) === 'onTrack').length;
 
 /** The top of the feed: the family's day at a glance, and the way into the Family tab. */
-export function FamilyStrip({ family, live, loading, user, to, missed, standard, buddyId, apart = false }: {
+export function FamilyStrip({ family, live, loading, user, to, missed, standard, buddyId }: {
   family: Family | null | undefined; live: FamilySpaceData | null | undefined; loading: boolean; user: string | null; to: string;
   /** The group's daily standard, in %. */
   standard?: number;
@@ -27,8 +24,6 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
   missed?: string | null;
   /** SOLO: my buddy from the one source (useMyBuddy). Left out, the family's own pair says (an older caller). */
   buddyId?: string | null;
-  /** SAYS-OTHERWISE 8: the prayers stand apart today, so "reached 80%", never "on track". */
-  apart?: boolean;
 }) {
   // On a laptop it stands beside the feed, as a list.
   const wide = useWide();
@@ -41,11 +36,7 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
   return (
     <section className={wide ? `${s.strip} ${s.card}` : s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
-        <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? (apart
-          // STRIP-DOT (Reviewer, #830 28 Dec 10:06): from the start date, no dot after the name, and the count on its own line
-          // at every width; the hidden comma keeps a pause between the two when it's read aloud.
-          ? <><span className={s.srOnly}>, </span><span className={s.count}>{familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}</span></>
-          : ` · ${familyCountWords(onTrackCount(family, live, user, standard), family.members.length, standard, apart)}`) : ''}</h2>
+        <h2>{family ? familyTitle(family.name) : 'Your family'}{ready && live ? ` · ${onTrackCount(family, live, user, standard)} of ${family.members.length} on track` : ''}</h2>
         <Link to={to}>Open family</Link>
       </div>
       {wide && ready ? (
@@ -57,7 +48,7 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
                 <Link to={to}>
                   <span aria-hidden="true"><StoryCircle name="" face={initials(m.firstName)} status={status} size="xs" showName={false} me={m.userId === user} /></span>
                   <strong>{m.userId === user ? 'You' : (m.firstName ?? 'Member')}</strong>{' '}
-                  <span className={status === 'onTrack' ? s.good : status === 'missed' ? s.bad : undefined}>{capital(status === 'onTrack' && apart ? reachedWord(standard) : STORY_WORD[status])}</span>
+                  <span className={status === 'onTrack' ? s.good : status === 'missed' ? s.bad : undefined}>{STORY_WORD[status][0]!.toUpperCase() + STORY_WORD[status].slice(1)}</span>
                 </Link>
               </li>
             );
@@ -67,7 +58,7 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
         {ready
           ? faces.map((m) => (
               <StoryCircle key={m.userId} size="sm" me={m.userId === user} name={m.userId === user ? 'You' : (m.firstName ?? 'Member')} face={initials(m.firstName)}
-                status={faceStatus(m.userId)} to={to} {...(apart ? { onTrackWord: reachedWord(standard) } : {})} />
+                status={faceStatus(m.userId)} to={to} />
             ))
           : Array.from({ length: 5 }, (_, i) => (
               <span key={i} className={s.skeleton} aria-hidden="true"><Skeleton className={s.skeletonFace} /><Skeleton className={s.skeletonLine} /></span>

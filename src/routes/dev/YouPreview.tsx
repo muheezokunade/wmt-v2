@@ -1,4 +1,3 @@
-import { prayersApartKey } from '../../lib/prayersApartDay';
 import { noFeeKey } from '../../lib/noFee';
 import { coachKey, type CoachState } from '../../lib/coach';
 import { COACH_VERSION } from '../../lib/coachWords';
@@ -77,8 +76,6 @@ export function YouPreview() {
     : params.has('member') ? { ...SPACE, role: 'member' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
-    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
     qc.setQueryData(profileKey(USER.id), PROFILE);
     // SOLO: ?solo, the member is solo (Settings says who sees her day); on Members, Sumayyah is solo with Safiya as her buddy.
     if (params.has('solo')) qc.setQueryData(myBuddyKey(SPACE.id, USER.id), { solo: true, buddy: { userId: 'so', firstName: 'Sumayyah', familyName: '', pct: 80, mustLeft: null } });

@@ -90,19 +90,7 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}
 }
 export const saveOnboarding = (spaceId: string, step: number, focus?: string[], blockers?: string[]): Promise<void> =>
   rpc<void>('save_onboarding', { p_space: spaceId, p_step: step, p_focus: focus ?? null, p_blockers: blockers ?? null });
-/** The rules versions, as covenant_acceptances keeps them: before the prayers stand apart, and from then. */
-export type RulesShown = '2026-12' | '2027-01';
-/**
- * SHOWN (Reviewer, #830 28 Dec 12:59): "I commit" says which rules were on the screen, so what's kept is what she read.
- * The server keeps '2027-01' only when the app says so and the date agrees. A database without the two-argument
- * version (before 997550, or after its undo) answers PGRST202, and then it's called as before, so a tap never fails.
- */
-export async function acceptCovenant(spaceId: string, shown: RulesShown): Promise<string> {
-  const { data, error } = await supabase().rpc('accept_covenant', { p_space: spaceId, p_shown: shown });
-  if (!error) return data as string;
-  if (error.code === 'PGRST202') return rpc<string>('accept_covenant', { p_space: spaceId });
-  throw new Error(error.message);
-}
+export const acceptCovenant = (spaceId: string) => rpc<string>('accept_covenant', { p_space: spaceId });
 /**
  * A-02 (#332): the family consent is for one Space. A database older than the A-02 migration has
  * only the no-argument version (one consent for every Space), so a build a migration ahead still

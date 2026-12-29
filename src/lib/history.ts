@@ -57,8 +57,8 @@ export function useMyHistory(spaceId: string, userId: string | null) {
       const db = supabase();
       const uid = userId as string;
       const [days, slept, xp, coins, stats] = await Promise.all([
-        // PRAYERS-APART: pct is no longer read from the table by members; my_day_results gives her own.
-        everyRow<HistoryDay>((from, to) => db.rpc('my_day_results', { p_space: spaceId }).order('day').range(from, to)),
+        everyRow<HistoryDay>((from, to) => db.from('day_results').select('day, status, pct')
+          .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
         everyRow<{ day: string }>((from, to) => db.from('slept_off_uses').select('day')
           .eq('space_id', spaceId).eq('user_id', uid).order('day').range(from, to)),
         everyRow<LedgerRow>((from, to) => db.from('xp_ledger').select('amount, key, day, created_at')

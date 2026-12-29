@@ -10,14 +10,9 @@
 \else
   \set no_skips 0
 \endif
-\if :{?apart}
-\else
-  \set apart 0
-\endif
 begin;
 set local search_path = public, extensions;
 select set_config('pretend.no_skips', :'no_skips', true) is null;
-select set_config('pretend.apart', :'apart', true) is null;
 
 create temp table seen (member text, what text, value text) on commit drop;
 create temp table told_before (id uuid) on commit drop;
@@ -46,10 +41,7 @@ insert into kinds values
   ('no_fee', 21, 'sister', 'pays no fee (the owner''s choice, Monday''s update); a fee date passes; ticks everything'),
   ('solo_no_fee', 22, 'sister', 'solo and pays no fee (Monday''s update); ticks everything'),
   ('fee_last_day', 23, 'brother', 'the fee''s last day is today, unpaid (FEE-DEADLINE, Monday''s update); ticks everything'),
-  ('owner', 24, 'sister', 'the group''s owner, who chooses who pays no fee'),
-  ('prayer_left', 25, 'brother', 'ticks all three actions and four prayers; Isha left (PRAYERS-APART)'),
-  ('only_prayers', 26, 'sister', 'no actions of her own; ticks the five prayers (PRAYERS-APART)'),
-  ('excused_nothing', 27, 'sister', 'on her excused days with no action of her own: nothing to tick (PRAYERS-APART)');
+  ('owner', 24, 'sister', 'the group''s owner, who chooses who pays no fee');
 
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('fd000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.who(p_k text) returns uuid language sql as $$ select pg_temp.u(n) from kinds where k = p_k $$;
@@ -65,40 +57,21 @@ create function pg_temp.members() returns setof kinds language sql as $$ select 
 create function pg_temp.solo_in() returns boolean language sql as $$ select to_regproc('public.set_member_solo') is not null $$;
 create function pg_temp.no_fee_in() returns boolean language sql as $$ select to_regproc('public.set_fee_free') is not null $$;
 create function pg_temp.deadline_in() returns boolean language sql as $$ select to_regproc('private.fee_deadline') is not null $$;
--- PRAYERS-APART (20270222997500): asleep by default, as it goes live (no date set), and then every answer is as before.
--- With psql variable apart=1 (PRETEND_APART=1) and the update in, the group's prayers stand apart from 12 January (the day
--- before), as WMT's do from 1 January; without either, its kinds are skipped.
-create function pg_temp.apart_in() returns boolean language sql as $$
-  select to_regproc('private.prayers_apart_judge') is not null and current_setting('pretend.apart') = '1' $$;
 
 -- The group: WMT's rules (built-in prayers, 80% by 11pm, voice notes by 9am, a donation, ticking paused by anything overdue).
 select pg_temp.at('2026-12-01 09:00+00');
 insert into public.spaces (id, slug, name) values (pg_temp.s(), 'pretend-day', 'Pretend day');
 insert into public.space_settings (space_id, salah_built_in, miss_reflection_note, miss_buddy_note, miss_pledge_kobo, blocked_day_is_missed, miss_notes_whatsapp)
 values (pg_temp.s(), true, true, true, 500000, true, true);
-do $$ begin
-  if pg_temp.apart_in() then
-    execute 'update public.space_settings set prayers_apart_from = date ''2027-01-12'' where space_id = $1' using pg_temp.s();
-  end if;
-end $$;
 insert into auth.users (id, email) select pg_temp.u(n), 'pretend-' || n || '@example.test' from kinds where k <> 'new_today';
 update public.profiles p set first_name = 'Member', gender = k.gender, time_zone = 'Africa/Lagos' from kinds k where p.id = pg_temp.u(k.n);
 insert into public.memberships (space_id, user_id, created_at, role)
 select pg_temp.s(), pg_temp.u(n), '2026-12-01 09:00+00', (case when k in ('admin', 'owner') then k else 'member' end)::public.space_role
   from kinds where k <> 'new_today';
--- They were told on the morning of the 12th (the start date's notice), so nobody is told again on the 13th as if back
--- from a pause (Reviewer, c695).
-do $$ begin
-  if pg_temp.apart_in() then
-    execute 'insert into private.prayers_apart_told (space_id, user_id, told_on) select $1, user_id, date ''2027-01-12'' from public.memberships where space_id = $1'
-      using pg_temp.s();
-  end if;
-end $$;
 update public.tasks set effective_from = case when owner_id = pg_temp.who('prayers_first_day') then date '2027-01-13' else date '2026-12-02' end
  where space_id = pg_temp.s() and builtin is not null;
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
-select gen_random_uuid(), pg_temp.s(), pg_temp.u(n), date '2027-01-01', 'faith'::public.pillar, 'Goal', 30, 'days' from kinds
- where k not in ('new_today', 'admin', 'owner', 'only_prayers', 'excused_nothing');
+select gen_random_uuid(), pg_temp.s(), pg_temp.u(n), date '2027-01-01', 'faith'::public.pillar, 'Goal', 30, 'days' from kinds where k not in ('new_today', 'admin', 'owner');
 insert into public.tasks (space_id, owner_id, goal_id, title, effective_from, excused, must)
 select g.space_id, g.owner_id, g.id, 'Action ' || x, date '2027-01-01', g.owner_id = pg_temp.who('excused') and x = 1,
        g.owner_id = pg_temp.who('missed_must') and x = 1
@@ -167,8 +140,7 @@ end $$;
 select pg_temp.ticked_then('ended_as_mistake', '2027-01-11');
 select pg_temp.ticked_then('ended_as_mistake', '2027-01-12');
 -- Excused days, 12 to 15 January. A fee past due, its grace ended yesterday.
-insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.who('excused'), '2027-01-12', '2027-01-16'),
-  (pg_temp.who('excused_nothing'), '2027-01-12', '2027-01-16');
+insert into public.excused_periods (user_id, starts_on, ends_on) values (pg_temp.who('excused'), '2027-01-12', '2027-01-16');
 insert into public.member_plans (id, space_id, name, amount_kobo) values ('fd000000-0000-4000-8000-0000000000ab', pg_temp.s(), 'Monthly', 500000);
 insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at, grace_ends_at)
 values (pg_temp.s(), pg_temp.who('fee_due'), 'fd000000-0000-4000-8000-0000000000ab', 'past_due', '2026-12-10 10:00+00', '2027-01-10 10:00+00',
@@ -299,20 +271,7 @@ select pg_temp.note('returning', 'refused ticks', pg_temp.tick('returning', arra
 select pg_temp.note('solo', 'refused ticks', pg_temp.tick('solo', array['Action 1']));
 select pg_temp.note('solo_buddy_a', 'refused ticks', pg_temp.tick('solo_buddy_a', array['Action 1']));
 select pg_temp.note(k, 'refused ticks', pg_temp.tick(k, array['everything'])) from kinds where k in ('solo_buddy_b', 'no_fee', 'solo_no_fee', 'fee_last_day');
-select pg_temp.note('prayer_left', 'refused ticks', pg_temp.tick('prayer_left', array['Action 1', 'Action 2', 'Action 3', 'Fajr', 'Dhuhr', 'Asr', 'Maghrib']));
-select pg_temp.note('only_prayers', 'refused ticks', pg_temp.tick('only_prayers', array['prayers']));
 select pg_temp.look(k, '12:00') from pg_temp.members();
--- PRAYERS-APART: what her family sees of prayer_left at noon (her own actions are all done; Isha isn't due yet).
-create function pg_temp.family_sees(p_k text, p_of text) returns text language plpgsql as $$
-declare d jsonb;
-begin
-  perform pg_temp.as_member(p_k);
-  d := public.my_day(pg_temp.s());
-  execute 'reset role';
-  return (select coalesce(m ->> 'pct', '-') || '%, MUSTs left: ' || coalesce(m ->> 'must_left', '-')
-            from jsonb_array_elements(d -> 'family' -> 'members') m where m ->> 'user_id' = pg_temp.who(p_of)::text);
-end $$;
-select pg_temp.note('prayer_left', '12:00 family sees', pg_temp.family_sees('ordinary', 'prayer_left'));
 -- 12:00: what each solo buddy sees of the other, and whether Today names a family (SOLO's my_buddy, where it's in the release).
 create function pg_temp.buddy_seen(p_k text) returns text language plpgsql as $$
 declare b jsonb; d jsonb;
@@ -342,19 +301,6 @@ select pg_temp.note(k, 'day', pg_temp.day(k)) from pg_temp.members();
 select pg_temp.note(k, 'owes', pg_temp.owes(k)) from pg_temp.members();
 select pg_temp.note(k, 'streak', (select streak::text from public.member_stats where space_id = pg_temp.s() and user_id = pg_temp.u(n))) from pg_temp.members();
 select pg_temp.note(k, 'told', pg_temp.told(k)) from pg_temp.members();
-select pg_temp.note('prayer_left', 'last call', (select body from public.notifications where space_id = pg_temp.s()
-                                                  and user_id = pg_temp.who('prayer_left') and dedupe_key = 'lastcall:2027-01-13'));
--- What an admin sees of her missed day: one form for anything compulsory, with no %, counts, list or prayer.
-create function pg_temp.admin_sees(p_k text) returns text language plpgsql as $$
-declare p jsonb;
-begin
-  perform pg_temp.as_member('admin');
-  p := public.missed_day_page(pg_temp.s(), '2027-01-13', pg_temp.who(p_k));
-  execute 'reset role';
-  return (p ->> 'reason') || ', shown: '
-      || coalesce((select string_agg(k, ',' order by k) from jsonb_object_keys(p) k where k in ('pct', 'done', 'total', 'tasks', 'prayers')), 'none');
-end $$;
-select pg_temp.note('prayer_left', 'admin sees', pg_temp.admin_sees('prayer_left'));
 select pg_temp.note('ended_as_mistake', '11th and 12th', pg_temp.day('ended_as_mistake', '2027-01-11') || ', ' || pg_temp.day('ended_as_mistake', '2027-01-12'));
 insert into told_before select id from public.notifications where space_id = pg_temp.s();
 
@@ -473,34 +419,7 @@ insert into want values
   ('fee_last_day', 'refused ticks', '-', 'On the fee''s last day, ticks count until 11pm.'),
   ('fee_last_day', 'day', 'perfect 100%', 'That day closes from what was ticked.'),
   ('fee_last_day', 'owes', '-', 'Not missed, so nothing owed.'),
-  ('fee_last_day', 'next 08:00 refused ticks', 'ticking_blocked', 'After 11pm the fee is overdue, so ticking pauses.'),
-  ('prayer_left', 'refused ticks', '-', 'Ticks before the lock always count.'),
-  ('prayer_left', '12:00 family sees', '100%, MUSTs left: -', 'PRAYERS-APART: family sees her own actions only, and nothing of a prayer.'),
-  ('prayer_left', 'day', 'missed 100%', 'PRAYERS-APART: one due prayer left makes the day missed, even with every own action done.'),
-  ('prayer_left', 'owes', 'donation,reflection_note', 'A missed day asks for a voice note and the donation, whatever the reason.'),
-  ('prayer_left', 'streak', '0', 'A missed day takes the streak back to nothing.'),
-  ('prayer_left', 'told', 'One hour to the lock | Your day is ready', 'Own actions done by noon, so no nudge; Isha unticked in the last hour, so the last call.'),
-  ('prayer_left', 'last call', 'Isha still unticked.', 'The last call names the prayer still unticked, to her alone.'),
-  ('prayer_left', 'admin sees', 'must, shown: done,pct,tasks,total', 'An admin reads it as a MUST left, with her own actions and never a prayer (the one "compulsory" form comes with 20270222997900).'),
-  ('only_prayers', 'refused ticks', '-', 'Ticks before the lock always count.'),
-  ('only_prayers', '04:30 list', '5 to tick, 0 set aside', 'No actions of her own: the five prayers are her day.'),
-  ('only_prayers', 'day', 'perfect 100%', 'PRAYERS-APART: with no own actions the prayers decide it; all five is perfect.'),
-  ('only_prayers', 'owes', '-', 'Not missed, so nothing owed.'),
-  ('only_prayers', 'streak', '8', 'It counts like any perfect day.'),
-  ('excused_nothing', '04:30 list', '5 to tick, 0 set aside', 'On her excused days the prayers stay on Today, as Remember Allaah.'),
-  ('excused_nothing', 'day', 'perfect 100%', 'PRAYERS-APART: no prayer is due and nothing of her own: the same as a day with no own action and all five prayers.'),
-  ('excused_nothing', 'owes', '-', 'Not missed, so nothing owed.'),
-  ('excused_nothing', 'streak', '8', 'It counts like any day that counted, so nobody can tell.'),
-  ('excused_nothing', 'told', 'Your day is ready', 'The morning plan only: no prayer is due, so no last call.');
--- PRAYERS-APART: from its start date the % is the member's own actions (three, or five for missed_must), not eight or ten.
-update want set value = 'missed 33%', rule = 'One of her three own actions is under 80% (PRAYERS-APART: the prayers aren''t in the %).'
- where member in ('misses_with_buddy', 'no_buddy', 'solo', 'solo_buddy_a') and what = 'day' and pg_temp.apart_in();
-update want set value = 'missed 80%', rule = 'A MUST left undone makes the day missed, even at 80% of own actions (PRAYERS-APART).'
- where member = 'missed_must' and what = 'day' and pg_temp.apart_in();
-update want set value = 'buddy at 33%, family: -', rule = 'Solo buddies see each other''s day, own actions only (PRAYERS-APART), and nothing names a family.'
- where member = 'solo_buddy_b' and what = '12:00 buddy' and pg_temp.apart_in();
-update want set value = 'Your five daily prayers start today', rule = 'One notice that morning, carrying the plan (Reviewer, c702): the prayers "start", since "count" would read as the 80%; no "Your day is ready"; none in the evening.'
- where member = 'prayers_first_day' and what = 'told' and pg_temp.apart_in();
+  ('fee_last_day', 'next 08:00 refused ticks', 'ticking_blocked', 'After 11pm the fee is overdue, so ticking pauses.');
 -- FEE-DEADLINE: "Ticking is still paused" is only for the days after the first; on the day it starts, "Ticking is paused" once.
 update want set value = 'Ticking is paused', rule = 'They''re told why: "Ticking is paused" once on the first day; "still paused" only on later days (FEE-DEADLINE).'
  where member = 'fee_due' and what = 'told' and to_regproc('private.paused_started_before_today') is not null;
@@ -513,8 +432,6 @@ insert into skip select k, 'SOLO (20270222920000) is not in this release' from k
 insert into skip select k, 'NO-FEE (20270222930000) is not in this release' from kinds where k in ('no_fee', 'solo_no_fee') and not pg_temp.no_fee_in();
 insert into skip select 'solo_no_fee', 'SOLO (20270222920000) is not in this release' where not pg_temp.solo_in() and pg_temp.no_fee_in();
 insert into skip select 'fee_last_day', 'FEE-DEADLINE (20270222940000) is not in this release' where not pg_temp.deadline_in();
-insert into skip select k, 'PRAYERS-APART is asleep (no date set) or not in this release: PRETEND_APART=1 switches it on' from kinds
- where k in ('prayer_left', 'only_prayers', 'excused_nothing') and not pg_temp.apart_in();
 delete from skip where current_setting('pretend.no_skips') = '1';
 
 select '1..' || count(*) from want;

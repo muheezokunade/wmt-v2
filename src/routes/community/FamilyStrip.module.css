@@ -20,8 +20,3 @@
 .list a > span:last-child { color: var(--ink-muted); font-size: .8125rem; line-height: 1.125rem; font-weight: 600; }
 .list a > .good:last-child { color: var(--look-accent-text, var(--accent)); }
 .list a > .bad:last-child { color: var(--danger); }
-
-/* SAYS-OTHERWISE 8: "2 of 5 have reached 80%" moves to the next line as one, never leaving "80%" alone. */
-/* STRIP-DOT: the count under the family's name, from the start date. */
-.count { display: block; }
-.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

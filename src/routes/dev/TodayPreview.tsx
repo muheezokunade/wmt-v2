@@ -1,4 +1,3 @@
-import { prayersApartKey } from '../../lib/prayersApartDay';
 import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,8 +56,6 @@ const MISSED: Record<string, { undone: string[]; pct: number }> = {
   must: { undone: ['t4', 't5'], pct: 80 },
   overdue: { undone: [], pct: 100 },
   under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
-  // PRAYERS-APART: ?apart&locked=prayer, every own action done and Isha left.
-  prayer: { undone: ['salah-isha'], pct: 100 },
 };
 function closedAsMissed(data: MyDay): MyDay {
   const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
@@ -92,7 +89,7 @@ function sample(): MyDay {
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
         id: `salah-${k}`,
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
-        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: !params.has('nonedone') && (i < Number(params.get('prayers') ?? 2) || params.has('alldone')), builtin: k, // ?prayers=N: the first N ticked
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: !params.has('nonedone') && (i < 2 || params.has('alldone')), builtin: k,
       })),
       // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
       ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),
@@ -188,30 +185,10 @@ function missItems(): MissItem[] {
   ];
 }
 
-/**
- * PRAYERS-APART: ?apart is a day from the start date: the server's prayers block, worked out from the sample as my_day
- * does (prayers apart, her own actions in the %). With ?apart&locked=prayer the day closed missed with the prayers left.
- */
-function withPrayersApart(d: MyDay): MyDay {
-  const params = new URLSearchParams(window.location.search);
-  if (!params.has('apart')) return d;
-  const prayers = d.tasks.filter((t) => t.builtin && t.builtin !== 'taraweeh');
-  const own = d.tasks.filter((t) => !t.builtin);
-  const excused = Boolean(d.excused);
-  const left = excused ? [] : prayers.filter((t) => !t.done).map((t) => t.builtin as string);
-  const block = { due: excused ? 0 : prayers.length, done: excused ? 0 : prayers.filter((t) => t.done).length, left,
-    compulsory: !excused && !d.prayers_first && prayers.length > 0, own_total: own.length, own_done: own.filter((t) => t.done).length };
-  // As the server sends it, for yesterday's app: an unticked compulsory prayer is a MUST (today's app ignores it).
-  const tasks = d.tasks.map((t) => (t.builtin && block.compulsory && !t.done ? { ...t, must: true } : t));
-  return { ...d, tasks, prayers: block };
-}
-
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    // SAYS-OTHERWISE: ?apart, the prayers stand apart (a start date in the past).
-    if (new URLSearchParams(window.location.search).has('apart')) qc.setQueryData(prayersApartKey(SPACE.id), '2026-01-01');
-    const sampled = withPrayersApart(closedAsMissed(sample()));
+    const sampled = closedAsMissed(sample());
     // PAUSE-PRAYERS: ?pausedall is a day inside a pause of every action: the five prayers are paused with them.
     const first = new URLSearchParams(window.location.search).has('pausedall')
       ? { ...sampled, tasks: [], set_aside: sampled.tasks.map(({ id, title, anchor, at_time, must, goal_id, pillar, builtin }) => ({ id, title, anchor, at_time, must, goal_id, pillar, builtin, why: 'paused' as const })) }

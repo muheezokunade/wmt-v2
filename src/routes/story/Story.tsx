@@ -5,7 +5,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
-import { storyDays, storyWeek, useWeeklyStory, weekday, type WeeklyStory } from '../../lib/weeklyStory';
+import { storyWeek, useWeeklyStory, weekday, type WeeklyStory } from '../../lib/weeklyStory';
 import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
 import type { CardPerson } from '../../lib/cardCanvas';
 import { onTrack, type CardDay } from '../../lib/shareCard';
@@ -63,8 +63,7 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
     }
   }
 
-  // STORY-APART: from the prayers' start date they aren't actions.
-  const prayerSummary = story.prayers_total > 0 ? `${story.prayers_done} of ${story.prayers_total} ${story.prayers_apart ? 'prayers' : 'prayer actions'} ticked` : '';
+  const prayerSummary = story.prayers_total > 0 ? `${story.prayers_done} of ${story.prayers_total} prayer actions ticked` : '';
   const stepSummary = story.steps === undefined ? '' : `walked ${story.steps.toLocaleString('en-GB')} steps`;
   const range = storyWeek(story.week_start, story.week_end);
   // N-19: a week with no tracked day has no average.
@@ -119,7 +118,7 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
               {/* TEN-DAYS: out of the days that counted. Someone who started on Thursday has done 3 of 4, not 3 of 7. */}
               <p className={s.stat}><strong>{story.days_on_track}</strong> {tracked ? `of ${tracked} ` : ''}{(tracked || story.days_on_track) === 1 ? 'day' : 'days'} on track</p>
               {story.best_day && <p className={s.headline}>Your best day was {weekday(story.best_day)}.</p>}
-              {weekDays && <WeekDots days={weekDays} start={story.week_start} end={story.week_end} />}
+              {weekDays && <WeekDots days={weekDays} start={story.week_start} />}
               {story.average !== null && <p className={s.detail}>{story.average}% average across your tracked days.</p>}
               {(prayerSummary || stepSummary) && <p className={s.detail}>{[prayerSummary, stepSummary].filter(Boolean).join(' · ')}.</p>}
             </>
@@ -177,14 +176,13 @@ export function Component() {
     loadDays={() => myDays(space.id, user ?? null, story.week_start, story.week_end)} />;
 }
 
-/** N-28: the week's days as dots (seven; six the first week from the prayers' start date): filled on track, a ring for a missed
- * day, faint for the rest. */
-function WeekDots({ days, start, end }: { days: CardDay[]; start: string; end: string }) {
+/** N-28: the week's seven days as dots: filled on track, a ring for a missed day, faint for the rest. */
+function WeekDots({ days, start }: { days: CardDay[]; start: string }) {
   const byDay = new Map(days.map((d) => [d.day, d.status]));
-  const seven = storyDays(start, end);
+  const seven = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${start}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
   const word = (status: string | undefined) => (status && onTrack(status) ? 'on track' : status === 'missed' ? 'missed' : 'not tracked');
   return (
-    <ul className={s.dots} aria-label={`Your ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][seven.length] ?? seven.length} days`}>
+    <ul className={s.dots} aria-label="Your seven days">
       {seven.map((day) => {
         const status = byDay.get(day);
         const kind = status && onTrack(status) ? 'on' : status === 'missed' ? 'missed' : 'off';
