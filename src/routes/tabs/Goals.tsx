@@ -320,7 +320,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
           </Link>
           {/* GOAL-SIM: left out of the build while the switch is off, so Goals and Today don't grow. */}
           {import.meta.env.VITE_GOAL_SIMULATOR === 'true' && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
-            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink} style={{ marginLeft: 20 }}>
+            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink}>
               Simulate my future
             </Link>
           )}
