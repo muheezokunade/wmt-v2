@@ -33,32 +33,41 @@ describe('MEMORISE-PLACES switched off (as in production)', () => {
 describe('MEMORISE-PLACES switched on', () => {
   beforeEach(() => { vi.stubEnv('VITE_MEMORISE_PLACES', 'true'); });
 
-  it('the portion’s words suggest a place, but nothing is filled in or saved until they tap Use', async () => {
+  it('the portion’s words suggest a place, but nothing is filled in or saved until they tap Use; From and To wait behind one row', async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => undefined);
     render(<MemoryRouter><LogMemorisation progress={progress} save={save} /></MemoryRouter>);
+    expect(screen.queryByLabelText('From: surah')).toBeNull(); // the form stays four boxes
+    expect(screen.getByRole('button', { name: /Surah and verses \(optional\)/ })).toBeTruthy();
     await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 1-30');
     expect(screen.getByText('Surah Al-Mulk, verses 1 to 30?')).toBeTruthy();
-    expect((screen.getByLabelText('From: surah') as HTMLSelectElement).value).toBe('');
     await user.type(screen.getByLabelText('Amount in ayat'), '30');
     await user.click(screen.getByRole('button', { name: 'Save memorisation' }));
     expect(save).toHaveBeenCalledTimes(1); // the portion only: no place was chosen
     expect((save.mock.calls[0] as unknown[])[0]).toBe('log_quran_hifdh');
   });
 
-  it('after Use, saving sends the portion and then its place', async () => {
+  it('after Use, the row names the place with Change, the amount is filled, and saving sends the portion and then its place', async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => undefined);
     render(<MemoryRouter><LogMemorisation progress={progress} save={save} /></MemoryRouter>);
-    await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 1-30');
+    await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 13-30');
     await user.click(screen.getByRole('button', { name: 'Use' }));
-    expect((screen.getByLabelText('From: surah') as HTMLSelectElement).value).toBe('67');
-    expect((screen.getByLabelText('To: verse') as HTMLInputElement).value).toBe('30');
-    await user.type(screen.getByLabelText('Amount in ayat'), '30');
+    expect(screen.getByRole('button', { name: /Surah Al-Mulk, verses 13 to 30.*Change/ })).toBeTruthy();
+    expect((screen.getByLabelText('Amount in ayat') as HTMLInputElement).value).toBe('18');
     await user.click(screen.getByRole('button', { name: 'Save memorisation' }));
     expect(save.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['log_quran_hifdh', 'set_quran_hifdh_place']);
-    const id = (save.mock.calls[0] as unknown[])[1] as { p_id: string };
-    expect((save.mock.calls[1] as unknown[])[1]).toEqual({ p_id: id.p_id, p_first: '67:1', p_last: '67:30' });
+    const args = (save.mock.calls[0] as unknown[])[1] as { p_id: string; p_units: number };
+    expect(args.p_units).toBe(18);
+    expect((save.mock.calls[1] as unknown[])[1]).toEqual({ p_id: args.p_id, p_first: '67:13', p_last: '67:30' });
+  });
+
+  it('the amount isn’t filled when it’s counted in something else', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><LogMemorisation progress={{ ...progress, unit: 'lines' }} save={vi.fn()} /></MemoryRouter>);
+    await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 13-30');
+    await user.click(screen.getByRole('button', { name: 'Use' }));
+    expect((screen.getByLabelText('Amount in lines') as HTMLInputElement).value).toBe('');
   });
 
   it('if the place doesn’t save (offline after the portion did), the portion stays saved and they aren’t told it all failed', async () => {
@@ -67,7 +76,6 @@ describe('MEMORISE-PLACES switched on', () => {
     render(<MemoryRouter><LogMemorisation progress={progress} save={save} /></MemoryRouter>);
     await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk 1-30');
     await user.click(screen.getByRole('button', { name: 'Use' }));
-    await user.type(screen.getByLabelText('Amount in ayat'), '30');
     await user.click(screen.getByRole('button', { name: 'Save memorisation' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Saved.')).toBeTruthy();
@@ -83,49 +91,62 @@ describe('MEMORISE-PLACES switched on', () => {
     await expect(saveWithPlace(halfway, { p_id: 'x' }, null)).resolves.toBeNull();
   });
 
-  it('From after To is said plainly and not sent', async () => {
+  it('the row opens a sheet with From and To (focus on its title, as every sheet); From after To is said plainly and not kept', async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => undefined);
     render(<MemoryRouter><LogMemorisation progress={progress} save={save} /></MemoryRouter>);
-    await user.selectOptions(screen.getByLabelText('From: surah'), '67');
-    await user.clear(screen.getByLabelText('From: verse'));
-    await user.type(screen.getByLabelText('From: verse'), '20');
-    await user.selectOptions(screen.getByLabelText('To: surah'), '67');
-    await user.clear(screen.getByLabelText('To: verse'));
-    await user.type(screen.getByLabelText('To: verse'), '5');
-    expect(screen.getByRole('alert').textContent).toMatch(/comes after/);
+    await user.click(screen.getByRole('button', { name: /Surah and verses \(optional\)/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Surah and verses' }));
+    expect(screen.getByRole('dialog', { name: 'Surah and verses' }).contains(document.activeElement)).toBe(true);
+    await user.selectOptions(sheet.getByLabelText('From: surah'), '67');
+    await user.clear(sheet.getByLabelText('From: verse'));
+    await user.type(sheet.getByLabelText('From: verse'), '20');
+    await user.selectOptions(sheet.getByLabelText('To: surah'), '67');
+    await user.clear(sheet.getByLabelText('To: verse'));
+    await user.type(sheet.getByLabelText('To: verse'), '5');
+    expect(sheet.getByRole('alert').textContent).toMatch(/comes after/);
+    await user.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: /Surah and verses \(optional\)/ })).toBeTruthy();
     await user.type(screen.getByLabelText('Portion memorised'), 'Al-Mulk');
     await user.type(screen.getByLabelText('Amount in ayat'), '5');
     await user.click(screen.getByRole('button', { name: 'Save memorisation' }));
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('Revision asks once about an old portion it can read; Yes saves exactly that place', async () => {
+  it('Revision asks one question at a time, at the top; Yes saves exactly that place and the next one comes', async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => undefined);
-    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={save} logs={[log({}), log({ id: 'r', revises: 'a', day: '2027-01-06', firmness: 4 })]} /></MemoryRouter>);
+    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={save}
+      logs={[log({}), log({ id: 'r', revises: 'a', day: '2027-01-06', firmness: 4 }), log({ id: 'b', portion: 'The first half', day: '2027-01-04' })]} /></MemoryRouter>);
     const asks = document.querySelectorAll('[data-place-question]');
-    expect(asks).toHaveLength(1); // the revision shares its portion's place: no second question
+    expect(asks).toHaveLength(1); // one at a time; the revision shares its portion's place
     const box = within(asks[0] as HTMLElement);
-    expect(box.getByText(/Is this/).textContent).toBe('Is this Surah Al-Mulk, verses 1 to 30?');
+    expect(box.getByText('2 portions to add')).toBeTruthy();
+    expect(box.getByText(/is this/).textContent).toBe('“Al-Mulk 1-30”: is this Surah Al-Mulk, verses 1 to 30?');
     await user.click(box.getByRole('button', { name: 'Yes' }));
     expect(save).toHaveBeenCalledWith('set_quran_hifdh_place', { p_id: 'a', p_first: '67:1', p_last: '67:30' });
-  });
-
-  it('an old portion it can’t read is never guessed: it offers to add the place', () => {
-    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({ portion: 'The first half' })]} /></MemoryRouter>);
-    expect(screen.getByText('Which surah and verses is “The first half”?')).toBeTruthy();
+    // An old portion it can't read is never guessed: it asks which surah and verses.
+    expect(await screen.findByText('Which surah and verses is “The first half”?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add them' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
   });
 
-  it('Not now hides the question for that portion on this device, and a placed portion is never asked about', async () => {
+  it('Not quite puts the focus on From, not back at the top of the page', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({})]} /></MemoryRouter>);
+    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({})]} /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Not quite' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('From: surah'));
+  });
+
+  it('Not now moves on and hides that one on this device; a placed portion is never asked about', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({}), log({ id: 'b', portion: 'The first half' })]} /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.getByText('Which surah and verses is “The first half”?')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(document.querySelector('[data-place-question]')).toBeNull();
     unmount();
-    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({}), log({ id: 'b', first_ayah: '78:1', last_ayah: '78:40', portion: 'An-Naba' })]} /></MemoryRouter>);
+    render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[log({}), log({ id: 'c', first_ayah: '78:1', last_ayah: '78:40', portion: 'An-Naba' })]} /></MemoryRouter>);
     expect(document.querySelector('[data-place-question]')).toBeNull();
   });
 

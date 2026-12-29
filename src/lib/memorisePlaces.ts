@@ -1,4 +1,5 @@
 import { practicePortion } from './quranMemorise';
+import { ayahNumber } from './memorised';
 import { SURAH_NAMES } from './surahNames';
 import type { QuranWrite } from './quran';
 
@@ -55,3 +56,6 @@ export function notNow(): Set<string> {
 export function setNotNow(id: string) {
   try { localStorage.setItem(NOT_NOW, JSON.stringify([...notNow(), id].slice(-200))); } catch { /* storage blocked: it asks again */ }
 }
+
+/** How many verses a place holds, for filling the amount when it's counted in ayat. */
+export const versesIn = (p: Place) => (ayahNumber(p.last) ?? 0) - (ayahNumber(p.first) ?? 0) + 1;

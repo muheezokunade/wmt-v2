@@ -12,8 +12,8 @@ import type { CardPerson } from '../../lib/cardCanvas';
 import { khatmCard } from '../../lib/shareCard';
 import type { MyShareCards } from '../../lib/shareCards';
 import { Field, QuranForm, Rating } from './QuranForms';
-import { MemorisedRow, PlaceFields } from './Places';
-import { placesOn, saveWithPlace, type Place } from '../../lib/memorisePlaces';
+import { MemorisedRow, PlaceRow } from './Places';
+import { placesOn, saveWithPlace, versesIn, type Place } from '../../lib/memorisePlaces';
 import './quranFont.css';
 import s from './Quran.module.css';
 
@@ -33,6 +33,10 @@ export function LogMemorisation({ progress, save }: { progress: QuranProgress; s
   const places = placesOn();
   const [portion, setPortion] = useState('');
   const [place, setPlace] = useState<Place | null>(null);
+  const [count, setCount] = useState('');
+  // After a place, the amount is filled when it's counted in ayat (Reviewer 06:06); they can still change it.
+  const inAyat = /^(ayat|ayahs?|aayaat|verses?)$/i.test(progress.unit.trim());
+  const choosePlace = (p: Place | null) => { setPlace(p); if (p && inAyat) setCount(String(versesIn(p))); };
   const [placeLost, setPlaceLost] = useState(false);
   const start = quranDay(progress.today, -30);
   return <>
@@ -44,13 +48,14 @@ export function LogMemorisation({ progress, save }: { progress: QuranProgress; s
       if (places) setPlaceLost((await saveWithPlace(save, args, place)) === false);
       else await save('log_quran_hifdh', args);
       setHifdhId(crypto.randomUUID());
+      if (places) { setPortion(''); setPlace(null); setCount(''); }
     }}>
       <Field label="Portion memorised" help="Name the surah and the verses or pages you memorised. This adds the portion to your revision bank.">
         {(id) => <input id={id} name="portion" required maxLength={120} {...(places ? { value: portion, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPortion(e.target.value) } : {})} />}
       </Field>
-      {places && <PlaceFields key={hifdhId} portion={portion} place={place} onChange={setPlace} />}
+      {places && <PlaceRow key={hifdhId} portion={portion} place={place} onChange={choosePlace} />}
       <Field label={'Amount in ' + progress.unit} help="Record the amount using your chosen memorisation unit.">
-        {(id) => <input id={id} name="count" type="number" min={1} max={10000} required />}
+        {(id) => <input id={id} name="count" type="number" min={1} max={10000} required {...(places ? { value: count, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCount(e.target.value) } : {})} />}
       </Field>
       <Field label="Practice date" help="Use the day you memorised the portion. You can log the previous 30 days.">
         {(id) => <input id={id} name="day" type="date" min={start} max={progress.today} defaultValue={progress.today} required />}

@@ -5,7 +5,7 @@ import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { ayahName } from '../../lib/surahNames';
 import { LogMemorisation } from './Personal';
 import { Field } from './QuranForms';
-import { PlaceQuestion } from './Places';
+import { PlaceQuestions } from './Places';
 import { placesOn } from '../../lib/memorisePlaces';
 import s from './Quran.module.css';
 
@@ -84,12 +84,9 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   const portion = (log: (typeof portions)[number]) => {
     const to = practiceLink(log.portion, log.id);
     const isDue = dueOn(log) <= today;
-    const row = <Row key={log.id} title={log.portion} {...(to ? { to } : { onClick: () => setLogging(log) })}
+    return <Row key={log.id} title={log.portion} {...(to ? { to } : { onClick: () => setLogging(log) })}
       subline={log.units + ' ' + log.unit + ' · Strength ' + log.lastFirmness + ' of 5' + (isDue ? '' : ' · Next ' + shortDay(dueOn(log)))}
       value={isDue ? <span className={s.chip}>Due today</span> : undefined} />;
-    // MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): an old portion without a place asks once where it is.
-    return places && !log.first_ayah ? <div key={log.id}>{row}<PlaceQuestion log={log}
-      save={async (place) => { await save('set_quran_hifdh_place', { p_id: log.id, p_first: place?.first ?? null, p_last: place?.last ?? null }); }} /></div> : row;
   };
   const first = due[0];
   const firstTo = first && practiceLink(first.portion, first.id);
@@ -110,6 +107,8 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
       </Hero>
     </div>
     {logged && <p role="status">{logged}</p>}
+    {/* MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): one old portion's place at a time, at the top. */}
+    {places && <PlaceQuestions logs={logs} save={async (id, place) => { await save('set_quran_hifdh_place', { p_id: id, p_first: place.first, p_last: place.last }); }} />}
     {empty && <section className={s.block}>
       <p>Log what you’ve memorised and it will come back here for revision.</p>
       <Button block variant={none ? 'primary' : 'secondary'} onClick={() => setAdding(true)}>Log memorisation</Button>

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Row, SegmentedControl, SubHeader, LoadError } from '../../components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Row, SegmentedControl, Sheet, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useQuran, type HifdhLog } from '../../lib/quran';
 import { byJuz, bySurah, memorisedCount, memorisedRanges, partLine } from '../../lib/memorised';
@@ -13,12 +13,15 @@ import s from './Quran.module.css';
  * they've memorised by surah and by juz. Only while VITE_MEMORISE_PLACES is on; the callers check.
  */
 
-function AyahPicker({ legend, value, onChange }: { legend: string; value: { surah: number; ayah: number } | null; onChange: (v: { surah: number; ayah: number } | null) => void }) {
+function AyahPicker({ legend, value, onChange, autoFocus = false }: { legend: string; value: { surah: number; ayah: number } | null; onChange: (v: { surah: number; ayah: number } | null) => void; autoFocus?: boolean }) {
   const surah = value?.surah ?? 0;
   const max = surah ? mushafAyah(surah, 1)!.total : 286;
+  const first = useRef<HTMLSelectElement>(null);
+  // "Not quite" opens these: the focus goes to From, not back to the top of the page (Reviewer, #830 29 Dec 06:06).
+  useEffect(() => { if (autoFocus) first.current?.focus(); }, [autoFocus]);
   return <fieldset className={s.placePick}>
     <legend>{legend}</legend>
-    <select aria-label={`${legend}: surah`} value={surah || ''} onChange={(e) => {
+    <select ref={first} aria-label={`${legend}: surah`} value={surah || ''} onChange={(e) => {
       const next = Number(e.target.value);
       onChange(next ? { surah: next, ayah: Math.min(value?.ayah ?? 1, mushafAyah(next, 1)!.total) } : null);
     }}>
@@ -33,30 +36,19 @@ function AyahPicker({ legend, value, onChange }: { legend: string; value: { sura
 const split = (key: string) => { const [surah, ayah] = key.split(':').map(Number); return { surah: surah!, ayah: ayah! }; };
 const join = (v: { surah: number; ayah: number }) => `${v.surah}:${v.ayah}`;
 
-/**
- * From and To, both optional, under Portion memorised. The portion's words can suggest a place, shown as a question with
- * Use: nothing is filled in or saved until they tap it.
- */
-export function PlaceFields({ portion, place, onChange }: { portion: string; place: Place | null; onChange: (p: Place | null) => void }) {
+/** From and To. A place is passed up only when both are there and From doesn't come after To. */
+export function PlacePickers({ place, onChange, focusFirst = false }: { place: Place | null; onChange: (p: Place | null) => void; focusFirst?: boolean }) {
   const [from, setFrom] = useState<{ surah: number; ayah: number } | null>(place ? split(place.first) : null);
   const [to, setTo] = useState<{ surah: number; ayah: number } | null>(place ? split(place.last) : null);
-  const suggestion = suggestedPlace(portion);
   const set = (f: typeof from, t: typeof to) => {
     setFrom(f); setTo(t);
-    const first = f && join(f); const last = t && join(t);
     const ok = f && t && mushafAyah(f.surah, f.ayah)!.ordinal <= mushafAyah(t.surah, t.ayah)!.ordinal;
-    onChange(ok ? { first: first!, last: last! } : null);
+    onChange(ok ? { first: join(f), last: join(t) } : null);
   };
-  const same = suggestion && place && suggestion.first === place.first && suggestion.last === place.last;
   const backwards = from && to && mushafAyah(from.surah, from.ayah)!.ordinal > mushafAyah(to.surah, to.ayah)!.ordinal;
   return <div className={s.placeFields} data-places="">
-    <p className={s.muted}>Which surah and verses? (optional) It lets us count each verse once.</p>
-    {suggestion && !same && <p className={s.placeSuggest}>
-      <span>{placeName(suggestion)}?</span>
-      <Button variant="secondary" onClick={() => set(split(suggestion.first), split(suggestion.last))}>Use</Button>
-    </p>}
     <div className={s.placePair}>
-      <AyahPicker legend="From" value={from} onChange={(v) => set(v, to)} />
+      <AyahPicker legend="From" value={from} onChange={(v) => set(v, to)} autoFocus={focusFirst} />
       <AyahPicker legend="To" value={to} onChange={(v) => set(from, v)} />
     </div>
     {backwards && <small role="alert">“From” comes after “To”. Swap them, or change one.</small>}
@@ -64,25 +56,60 @@ export function PlaceFields({ portion, place, onChange }: { portion: string; pla
 }
 
 /**
- * On Revision, once per old portion without a place: its words read as one surah's ayat → "Is this Al-Mulk 1–30?"
- * with Yes and Not quite; words that don't → "Which surah and verses is “…”?" with Add them. Never guessed, never filled in silently.
+ * In Log memorisation: one row, "Surah and verses (optional)", that opens a bottom sheet with From and To (Reviewer,
+ * #830 29 Dec 06:06: the form stays four boxes). The portion's words can suggest a place, shown as a question with Use:
+ * nothing is filled in or saved until they tap it. Once there's a place, the row says it, with Change.
  */
-export function PlaceQuestion({ log, save }: { log: HifdhLog; save: (place: Place | null) => Promise<void> }) {
-  const [hidden, setHidden] = useState(() => notNow().has(log.id));
+export function PlaceRow({ portion, place, onChange }: { portion: string; place: Place | null; onChange: (p: Place | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Place | null>(place);
+  const suggestion = suggestedPlace(portion);
+  const same = suggestion && place && suggestion.first === place.first && suggestion.last === place.last;
+  return <div className={s.placeFields} data-place-row="">
+    {suggestion && !place && !same && <p className={s.placeSuggest}>
+      <span>{placeName(suggestion)}?</span>
+      <Button variant="secondary" onClick={() => onChange(suggestion)}>Use</Button>
+    </p>}
+    {place
+      ? <Row title={placeName(place)} value="Change" onClick={() => { setDraft(place); setOpen(true); }} />
+      : <Row title="Surah and verses (optional)" subline="So each verse counts once" chevron onClick={() => { setDraft(null); setOpen(true); }} />}
+    {open && <Sheet title="Surah and verses" closeLabel="Done" onClose={() => { if (draft) onChange(draft); setOpen(false); }}>
+      <PlacePickers place={draft} onChange={setDraft} />
+    </Sheet>}
+  </div>;
+}
+
+/**
+ * On Revision, at the top, one old portion without a place at a time (Reviewer 06:06: 40 old portions mustn't mean
+ * 40 cards). Its words read as one surah's verses -> "Is this Surah Al-Mulk, verses 1 to 9?" with Yes and Not quite;
+ * words that don't -> "Which surah and verses is “…”?" with Add them. Never guessed, never filled in silently. After an
+ * answer (or Not now, on this device only) the next one comes.
+ */
+export function PlaceQuestions({ logs, save }: { logs: HifdhLog[]; save: (id: string, place: Place) => Promise<void> }) {
+  const [done, setDone] = useState<Set<string>>(() => notNow());
+  const waiting = logs.filter((l) => !l.revises && !l.first_ayah && !done.has(l.id));
+  const next = waiting[0];
+  if (!next) return null;
+  const finish = (id: string, later: boolean) => { if (later) setNotNow(id); setDone((d) => new Set([...d, id])); };
+  return <section className={s.placeQuestion} aria-label="Where your portions are" data-place-question={next.id}>
+    <PlaceQuestion key={next.id} log={next} left={waiting.length} save={(p) => save(next.id, p)} onDone={(later) => finish(next.id, later)} />
+  </section>;
+}
+
+function PlaceQuestion({ log, left, save, onDone }: { log: HifdhLog; left: number; save: (place: Place) => Promise<void>; onDone: (later: boolean) => void }) {
   const [editing, setEditing] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  if (hidden || log.revises || log.first_ayah) return null;
+  const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle');
   const suggestion = suggestedPlace(log.portion);
   const send = async (p: Place) => {
     setState('saving');
-    try { await save(p); setState('saved'); } catch { setState('error'); }
+    try { await save(p); onDone(false); } catch { setState('error'); }
   };
-  if (state === 'saved') return <p role="status" className={s.muted}>Saved where {log.portion} is.</p>;
-  return <div className={s.placeQuestion} data-place-question={log.id}>
+  return <>
+    {left > 1 && <p className={s.muted}>{left} portions to add</p>}
     {!editing && suggestion
       ? <>
-        <p>Is this <strong>{placeName(suggestion)}</strong>?</p>
+        <p>“{log.portion}”: is this <strong>{placeName(suggestion)}</strong>?</p>
         <div className={s.pair}>
           <Button disabled={state === 'saving'} onClick={() => void send(suggestion)}>Yes</Button>
           <Button variant="secondary" onClick={() => setEditing(true)}>Not quite</Button>
@@ -94,12 +121,13 @@ export function PlaceQuestion({ log, save }: { log: HifdhLog; save: (place: Plac
           <div><Button variant="secondary" onClick={() => setEditing(true)}>Add them</Button></div>
         </>
         : <>
-          <PlaceFields portion="" place={null} onChange={setPlace} />
-          <Button disabled={!place || state === 'saving'} onClick={() => place && void send(place)}>Save where it is</Button>
+          <p>Which surah and verses is “{log.portion}”?</p>
+          <PlacePickers place={null} onChange={setPlace} focusFirst />
+          <Button disabled={!place || state === 'saving'} onClick={() => place && void send(place)}>Save</Button>
         </>}
-    <button type="button" className={s.notNow} onClick={() => { setNotNow(log.id); setHidden(true); }}>Not now</button>
+    <button type="button" className={s.notNow} onClick={() => onDone(true)}>Not now</button>
     {state === 'error' && <p role="alert">We couldn’t save it. Check your connection and try again.</p>}
-  </div>;
+  </>;
 }
 
 /** The one row under the memorisation total on the Qur'an tab. */
