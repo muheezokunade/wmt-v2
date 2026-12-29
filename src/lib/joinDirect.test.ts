@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // JOIN-DIRECT (#27, 22 Dec): the wish to join is kept on the device; joining maps the database's refusals to plain words.
 const rpc = vi.fn();
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
-const { JOIN_DIRECT_WHY, JoinDirectError, clearJoinIntent, joinOpenSeason, keepJoinIntent, readJoinIntent } = await import('./joinDirect');
+const { JOIN_DIRECT_WHY, JoinDirectError, clearJoinIntent, joinOpenSeason, keepJoinIntent, readJoinIntent, sameMailbox } = await import('./joinDirect');
 const { keepFriendCode, readFriendCode } = await import('./friendCode');
 
 afterEach(() => { window.localStorage.clear(); rpc.mockReset(); });
@@ -43,5 +43,14 @@ describe('JOIN-DIRECT: joining', () => {
     expect(JOIN_DIRECT_WHY[reason]).toBeTruthy();
     // A refusal keeps the wish, so saving the place and coming back still joins.
     expect(readJoinIntent()).toBe('2027');
+  });
+});
+
+describe('one mailbox, two spellings', () => {
+  it('Gmail ignores dots and capitals, and googlemail.com is gmail.com; nobody else’s dots are ignored', () => {
+    expect(sameMailbox('Amina.Bello@gmail.com', 'aminabello@googlemail.com ')).toBe(true);
+    expect(sameMailbox('aminabello@gmail.com', 'amina.belo@gmail.com')).toBe(false);
+    expect(sameMailbox('amina.bello@yahoo.com', 'aminabello@yahoo.com')).toBe(false);
+    expect(sameMailbox('Amina@example.test', 'amina@example.test')).toBe(true);
   });
 });

@@ -226,3 +226,51 @@ describe('EMAIL-LIMIT: the day\'s sign-in emails have run out', () => {
     expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true);
   });
 });
+
+// GOOGLE-FIRST (Muheez, 29 Dec): 150 people in 15 minutes. A code that fails or is late says so, with Google beside it.
+describe('GOOGLE-FIRST: a code that fails or is late', () => {
+  const googleHere = () => screen.queryByRole('button', { name: 'Continue with Google' });
+  const LATE = 'Code not here yet? It can take a few minutes, and it may be in Spam.';
+  const sentAgo = (seconds: number) => {
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@gmail.com');
+    window.sessionStorage.setItem('wmt.signin.sent_at', String(Date.now() - seconds * 1000));
+    window.sessionStorage.setItem('wmt.signin.sends', '1');
+    renderApp('/signin/code', { auth: signedOut });
+  };
+
+  it('a code just sent: neither the message nor the button', async () => {
+    sentAgo(5);
+    expect(await screen.findByLabelText('8-digit code')).toBeTruthy();
+    expect(screen.queryByText(LATE)).toBeNull();
+    expect(googleHere()).toBeNull();
+  });
+
+  it('a minute later: says where to look and offers Google, opened on the same address', async () => {
+    const user = userEvent.setup();
+    sentAgo(61);
+    expect(await screen.findByText(LATE)).toBeTruthy();
+    expect(screen.getByText('Or use the Google account with this same email. It needs no code.')).toBeTruthy();
+    await user.click(googleHere()!);
+    expect(auth.signInWithGoogle).toHaveBeenCalledWith('amina@gmail.com');
+  });
+
+  it.each([['bad-code', 'Token has expired or is invalid'], ['rate-limited', 'too many requests'], ['network', 'Failed to fetch'], ['unknown', 'Bad Gateway']])(
+    'a code that fails (%s): the message, and Google', async (kind, message) => {
+      const user = userEvent.setup();
+      vi.mocked(auth.verifyCode).mockRejectedValue(failure(kind, message));
+      sentAgo(5);
+      await user.type(await screen.findByLabelText('8-digit code'), '12345678');
+      expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+      expect(googleHere()).toBeTruthy();
+      expect(screen.queryByText(LATE)).toBeNull();
+    });
+
+  it('a new code that can\'t be sent: the message, and Google', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('unknown', 'Gateway Timeout'));
+    sentAgo(61);
+    await user.click(await screen.findByRole('button', { name: 'Send it again' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(SEND_FAILED);
+    expect(googleHere()).toBeTruthy();
+  });
+});

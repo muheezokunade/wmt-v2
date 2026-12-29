@@ -1,0 +1,45 @@
+/* OPEN-OUTSIDE: on the sign-in photo, the morning sky and the dark Join page alike, so the words and the shade behind them
+   take the colour around them. A quiet card, not a headline: the page under it is what she came for. */
+.box {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #8080801f;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.box p { margin: 0; }
+.box .lead { font-size: 1rem; line-height: 1.375rem; font-weight: 600; letter-spacing: -0.01em; }
+.box .why { margin-top: 2px; opacity: 0.86; }
+.steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; counter-increment: step; }
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #80808033;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 600;
+}
+.steps li > span { padding-top: 1px; }
+.dots { display: inline-block; padding: 0 2px; font-weight: 700; letter-spacing: 0.06em; }
+.copy {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: #80808033;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.address { font-weight: 600; overflow-wrap: anywhere; }
