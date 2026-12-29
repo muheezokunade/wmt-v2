@@ -64,6 +64,25 @@ describe('SIGNUP-NEXT: "Your place is saved" comes back the same day', () => {
     expect(screen.getByText('the email you saved your place with')).toBeTruthy();
   });
 
+  it('after a restart, a Yahoo or work address: the code first, with "the email you saved your place with" (c844, 1)', async () => {
+    await save('example@yahoo.example');
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, gmail: false });
+    cleanup();
+    window.sessionStorage.clear();
+    join();
+    await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
+    expect(screen.getByText('the email you saved your place with')).toBeTruthy();
+    expect(screen.getByText(/We’ll send a code to/)).toBeTruthy();
+    expect(order()).toEqual(['Get a code by email', 'Continue with Google']);
+  });
+
+  it('a saved place kept before the flag existed: Google first, as now', async () => {
+    window.localStorage.setItem('wmt.join-intent', JSON.stringify({ season: '2027', at: NIGHT, saved: true }));
+    join();
+    await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
+    expect(order()).toEqual(['Continue with Google', 'Get a code by email']);
+  });
+
   it('the next day in Lagos (from midnight): the form again', async () => {
     await save('example@gmail.com');
     cleanup();
@@ -84,7 +103,7 @@ describe('SIGNUP-NEXT: "Your place is saved" comes back the same day', () => {
 
   it('nothing more is kept than before: the wish to join with "saved", and the email in this tab only', async () => {
     await save('Example@Gmail.com');
-    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true });
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, gmail: true });
     expect(window.localStorage.getItem('wmt.place-email')).toBeNull();
     expect(window.sessionStorage.getItem('wmt.place-email')).toBe('example@gmail.com');
   });

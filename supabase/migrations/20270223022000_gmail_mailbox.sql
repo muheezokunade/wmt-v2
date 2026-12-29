@@ -5,9 +5,12 @@
 --     trimmed, and for gmail.com and googlemail.com the dots taken out of the name and the host made gmail.com. Every other
 --     address is only lower-cased and trimmed. Nothing else (a "+tag" stays as it is).
 --   * join_open_season finds the place by mailbox, not by spelling.
---   * Never two memberships for one mailbox: if another account with the same mailbox (another spelling, signed in with a
---     code) is already a member of that group, joining is refused with 'other_account', and the app says to sign in with
---     the email they joined with. Someone already a member is still told 'already', as before.
+--   * Never two memberships for one mailbox. If another account with the same mailbox (another spelling, signed in with a
+--     code) is in that group, the answer is the one its own spelling would get (Reviewer c844, 2):
+--       - active: refused with 'other_account', and the app says to sign in with the email they joined with;
+--       - switched off: 'deactivated'; removed: 'removed', as today;
+--       - left: nothing refuses it, as rejoining after leaving is allowed today.
+--     Someone already a member is still told 'already' first, so two accounts that are both members already change nothing.
 --   * fill_from_place (JOIN-ANSWERS) finds the place by mailbox too, the newest first, so the welcome starts filled in.
 -- Nothing is stored or changed in any row. Undo: scripts/oneoff/2027-01-gmail-mailbox-undo.sql.
 
@@ -36,6 +39,7 @@ declare
   v_space uuid;
   v_email text;
   v_box text;
+  v_other text;
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if exists (select 1 from public.profiles where id = v_user and deletion_requested_at is not null) then
@@ -50,13 +54,19 @@ begin
   -- Her place on the Join page, for the mailbox she signed in with: it holds the WhatsApp number her family uses.
   select lower(btrim(email)) into v_email from auth.users where id = v_user;
   v_box := private.mailbox(v_email);
+  -- SIGNUP-NEXT: another account with this mailbox in the group, the strongest status first.
+  select m.status into v_other
+    from public.memberships m join auth.users u on u.id = m.user_id
+   where m.space_id = v_space and m.user_id <> v_user and m.status <> 'left' and private.mailbox(u.email) = v_box
+   order by case m.status when 'active' then 0 when 'removed' then 1 else 2 end
+   limit 1;
   perform private.join_membership(v_space, v_user, 'member',
     jsonb_build_object('via', 'season', 'season', p_season), p_friend,
     case
-      -- SIGNUP-NEXT: one membership for one mailbox. Someone already in the group is told 'already' before this is read.
-      when exists (select 1 from public.memberships m join auth.users u on u.id = m.user_id
-                    where m.space_id = v_space and m.user_id <> v_user and m.status <> 'left'
-                      and private.mailbox(u.email) = v_box) then 'other_account'
+      -- One membership for one mailbox, with the answer its own spelling would get. Someone already in the group is told
+      -- 'already' before this is read.
+      when v_other = 'active' then 'other_account'
+      when v_other in ('removed', 'deactivated') then v_other
       when not exists (select 1 from public.website_registrations r
                         where r.space_id = v_space and r.season = p_season and private.mailbox(r.email) = v_box) then 'place_needed'
     end);
