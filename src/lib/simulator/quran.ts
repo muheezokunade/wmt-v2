@@ -3,7 +3,7 @@
  * simulation, and the core never imports it. Reading, memorising, revising, listening and understanding are never added
  * together. No reward is counted or mentioned. Pages follow the 604-page Mushaf the reader uses (quranIndex.ts).
  */
-import { finishDate, type SimSchedule, type SimSpan } from './core';
+import { addMonths, finishDate, type SimSchedule, type SimSpan } from './core';
 
 export const MUSHAF_PAGES = 604;
 
@@ -53,4 +53,35 @@ export function readingsWords(pages: number): string {
  */
 export function memorisationCap(projected: number, alreadyMemorised: number): number {
   return Math.max(0, Math.min(projected, MUSHAF_PAGES - Math.max(0, alreadyMemorised)));
+}
+
+/**
+ * A pace is either their own, from what they've logged (the last 30 days ÷ 30, so the days they missed are already in it),
+ * or a plan they type. Their own pace never goes through "how often you read" (Reviewer #830 07:16): it would count the
+ * missed days twice.
+ */
+export type ReadingPace = { kind: 'own'; perDay: number } | { kind: 'plan'; perDay: number; keep: number };
+
+/** The rate to keep a pace at: 1 for their own, the chosen rate for a plan. */
+export const keepFor = (pace: ReadingPace) => (pace.kind === 'own' ? 1 : pace.keep);
+
+/** When this reading finishes at a pace, from their place. */
+export function readingFinish(place: number, pace: ReadingPace, start: string): string | null {
+  return khatmDate(place, { perDay: pace.perDay, start }, keepFor(pace));
+}
+
+/**
+ * A period's pages as they are: "about 1,168 pages. That's 1 full reading and 564 pages of the next." Under 604 pages,
+ * only the pages (#830 07:16). Whole pages, rounded down.
+ */
+export function readingsSplit(pages: number): { pages: number; full: number; next: number } {
+  const whole = Math.floor(Math.max(0, pages) + 1e-9);
+  return { pages: whole, full: Math.floor(whole / MUSHAF_PAGES), next: whole % MUSHAF_PAGES };
+}
+
+/** "18 May", with the year when it's more than 11 months after `from`. */
+export function aboutDate(day: string, from: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  const far = day > addMonths(from, 11);
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(d);
 }

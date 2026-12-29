@@ -1,6 +1,6 @@
 // GOAL-SIM 1b: Qur'an reading. Readings begin again at page 1; memorisation stops at the end; activities never mix.
 import { describe, expect, it } from 'vitest';
-import { canAdd, khatmDate, memorisationCap, readingsFinished, readingsWords } from './quran';
+import { aboutDate, canAdd, keepFor, khatmDate, memorisationCap, readingFinish, readingsFinished, readingsSplit, readingsWords } from './quran';
 
 describe('GOAL-SIM Qur\'an: reading', () => {
   it('the khatm date from their place and pace', () => {
@@ -40,5 +40,28 @@ describe('GOAL-SIM Qur\'an: memorisation and the five activities', () => {
     expect(canAdd('reading', 'reading')).toBe(true);
     expect(canAdd('reading', 'memorising')).toBe(false);
     expect(canAdd('revising', 'memorising')).toBe(false);
+  });
+});
+
+describe('GOAL-SIM Qur\'an: their own pace or a plan (Reviewer #830 07:16)', () => {
+  it('their own pace never goes through how often they read: the missed days are already in it', () => {
+    expect(keepFor({ kind: 'own', perDay: 4.3 })).toBe(1);
+    expect(keepFor({ kind: 'plan', perDay: 4.3, keep: 0.8 })).toBe(0.8);
+    // From page 120 at their own 4.3 a day: 484 left, 113 days.
+    expect(readingFinish(120, { kind: 'own', perDay: 4.3 }, '2026-12-29')).toBe(readingFinish(120, { kind: 'plan', perDay: 4.3, keep: 1 }, '2026-12-29'));
+    expect(readingFinish(120, { kind: 'own', perDay: 4.3 }, '2026-12-29')).toBe('2027-04-20');
+    expect(readingFinish(120, { kind: 'plan', perDay: 4.3, keep: 0.8 }, '2026-12-29')).toBe('2027-05-18');
+  });
+
+  it('a period\'s pages as they are: full readings and the pages of the next', () => {
+    expect(readingsSplit(1168.7)).toEqual({ pages: 1168, full: 1, next: 564 });
+    expect(readingsSplit(603)).toEqual({ pages: 603, full: 0, next: 603 });
+    expect(readingsSplit(1208)).toEqual({ pages: 1208, full: 2, next: 0 });
+  });
+
+  it('"About 18 May", with the year only past 11 months', () => {
+    expect(aboutDate('2027-05-18', '2026-12-29')).toBe('18 May');
+    expect(aboutDate('2027-11-28', '2026-12-29')).toBe('28 Nov');
+    expect(aboutDate('2027-12-01', '2026-12-29')).toBe('1 Dec 2027');
   });
 });
