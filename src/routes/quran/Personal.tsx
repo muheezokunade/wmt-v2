@@ -57,7 +57,7 @@ export function LogMemorisation({ progress, save }: { progress: QuranProgress; s
       </Field>
       <Rating />
     </QuranForm>
-    {placeLost && <p role="status" className={s.muted}>Saved. Where it is didn’t save this time; we’ll ask again on Revision.</p>}
+    {placeLost && <p role="status" className={s.muted}>Saved. The surah and verses didn’t save, so we’ll ask for them again on Revision.</p>}
   </>;
 }
 

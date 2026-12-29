@@ -74,8 +74,8 @@ describe('MEMORISE-PLACES: each ayah counted once, from the portions the member 
 
 describe('a place in words, never "67:1"', () => {
   it('one surah, one ayah, and across surahs', () => {
-    expect(placeName({ first: '67:1', last: '67:30' })).toBe('Surah Al-Mulk, ayat 1 to 30');
-    expect(placeName({ first: '2:255', last: '2:255' })).toBe('Surah Al-Baqarah, ayah 255');
-    expect(placeName({ first: '78:1', last: '80:42' })).toBe("Surah An-Naba ayah 1 to Surah 'Abasa ayah 42");
+    expect(placeName({ first: '67:1', last: '67:30' })).toBe('Surah Al-Mulk, verses 1 to 30');
+    expect(placeName({ first: '2:255', last: '2:255' })).toBe('Surah Al-Baqarah, verse 255');
+    expect(placeName({ first: '78:1', last: '80:42' })).toBe("Surah An-Naba verse 1 to Surah 'Abasa verse 42");
   });
 });

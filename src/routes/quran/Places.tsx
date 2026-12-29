@@ -25,7 +25,7 @@ function AyahPicker({ legend, value, onChange }: { legend: string; value: { sura
       <option value="">Surah</option>
       {SURAH_NAMES.map((name, i) => <option key={name} value={i + 1}>{i + 1}. {name}</option>)}
     </select>
-    <input aria-label={`${legend}: ayah`} type="number" inputMode="numeric" min={1} max={max} placeholder="Ayah" disabled={!surah}
+    <input aria-label={`${legend}: verse`} type="number" inputMode="numeric" min={1} max={max} placeholder="Verse" disabled={!surah}
       value={surah ? value?.ayah ?? '' : ''} onChange={(e) => surah && onChange({ surah, ayah: Math.max(1, Math.min(max, Number(e.target.value) || 1)) })} />
   </fieldset>;
 }
@@ -50,7 +50,7 @@ export function PlaceFields({ portion, place, onChange }: { portion: string; pla
   const same = suggestion && place && suggestion.first === place.first && suggestion.last === place.last;
   const backwards = from && to && mushafAyah(from.surah, from.ayah)!.ordinal > mushafAyah(to.surah, to.ayah)!.ordinal;
   return <div className={s.placeFields} data-places="">
-    <p className={s.muted}>Where is it? (optional) It lets us count each ayah once.</p>
+    <p className={s.muted}>Which surah and verses? (optional) It lets us count each verse once.</p>
     {suggestion && !same && <p className={s.placeSuggest}>
       <span>{placeName(suggestion)}?</span>
       <Button variant="secondary" onClick={() => set(split(suggestion.first), split(suggestion.last))}>Use</Button>
@@ -65,7 +65,7 @@ export function PlaceFields({ portion, place, onChange }: { portion: string; pla
 
 /**
  * On Revision, once per old portion without a place: its words read as one surah's ayat → "Is this Al-Mulk 1–30?"
- * with Yes and Not quite; words that don't → "Add where this is". Never guessed, never filled in silently.
+ * with Yes and Not quite; words that don't → "Which surah and verses is “…”?" with Add them. Never guessed, never filled in silently.
  */
 export function PlaceQuestion({ log, save }: { log: HifdhLog; save: (place: Place | null) => Promise<void> }) {
   const [hidden, setHidden] = useState(() => notNow().has(log.id));
@@ -89,7 +89,10 @@ export function PlaceQuestion({ log, save }: { log: HifdhLog; save: (place: Plac
         </div>
       </>
       : !editing
-        ? <Button variant="secondary" onClick={() => setEditing(true)}>Add where {log.portion} is</Button>
+        ? <>
+          <p>Which surah and verses is “{log.portion}”?</p>
+          <div><Button variant="secondary" onClick={() => setEditing(true)}>Add them</Button></div>
+        </>
         : <>
           <PlaceFields portion="" place={null} onChange={setPlace} />
           <Button disabled={!place || state === 'saving'} onClick={() => place && void send(place)}>Save where it is</Button>
@@ -105,7 +108,7 @@ export function MemorisedRow({ logs, to }: { logs: HifdhLog[]; to: string }) {
   const count = memorisedCount(memorisedRanges(originals));
   const unplaced = originals.filter((l) => !l.first_ayah).length;
   return <Row title="By surah and juz" to={to} chevron
-    subline={count ? `${count} ${count === 1 ? 'ayah' : 'ayat'}, counted once` : unplaced ? 'Add where your portions are' : 'Nothing placed yet'} />;
+    subline={count ? `${count} ${count === 1 ? 'verse' : 'verses'}, counted once` : unplaced ? 'Add the surah and verses on Revision' : 'Nothing added yet'} />;
 }
 
 /** The page it opens: By surah and By juz, for the member alone. A whole surah reads "all 30": no badge, no share. */
@@ -120,16 +123,16 @@ export function MemorisedPage({ logs, backTo = '/grow/quran', revisionTo = '/gro
     <SubHeader title="What you’ve memorised" backTo={backTo} />
     <div className={s.body} data-memorised-page="">
       <section className={s.lookPanel}>
-        <p className={s.memorisedTotal}><strong>{count}</strong> {count === 1 ? 'ayah' : 'ayat'}</p>
+        <p className={s.memorisedTotal}><strong>{count}</strong> {count === 1 ? 'verse' : 'verses'}</p>
         <p className={s.muted}>{COUNTED_ONCE}</p>
       </section>
       <SegmentedControl label="Show" value={view} onChange={setView} options={[{ id: 'surah', name: 'By surah' }, { id: 'juz', name: 'By juz' }]} />
       <section className={`${s.lookPanel} ${s.lookRows}`} aria-label={view === 'surah' ? 'By surah' : 'By juz'}>
         {parts.length ? parts.map((p) => <Row key={p.n} title={partLine(p)} />)
-          : <p className={s.muted}>Nothing placed yet. Add where a portion is when you log it, or on Revision.</p>}
+          : <p className={s.muted}>Nothing here yet. Add the surah and verses when you log a portion, or on Revision.</p>}
       </section>
-      {unplaced > 0 && <Row title={`${unplaced} ${unplaced === 1 ? 'portion' : 'portions'} without a place`}
-        subline="Not counted here until you add where they are" to={revisionTo} chevron />}
+      {unplaced > 0 && <Row title={`${unplaced} ${unplaced === 1 ? 'portion' : 'portions'} without a surah and verse`}
+        subline="Add them on Revision to count them here." to={revisionTo} chevron />}
     </div>
   </>;
 }

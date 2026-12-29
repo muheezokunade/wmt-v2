@@ -20,7 +20,7 @@ it('MEMORISE-PLACES: the page says how it counts, lists by surah and by juz, and
   expect(document.querySelector('[data-memorised-page] strong')?.textContent).toBe('40');
   expect(screen.getByText('Al-Mulk: all 30')).toBeTruthy();
   expect(screen.getByText('Al-Qalam: 10 of 52')).toBeTruthy();
-  expect(screen.getByRole('link', { name: /1 portion without a place/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /1 portion without a surah and verse.*Add them on Revision to count them here\./ })).toBeTruthy();
   await user.click(screen.getByRole('radio', { name: 'By juz' }));
   expect(screen.getByText('Juz 29: 40 of 431')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/%|badge|coins|share/i);
