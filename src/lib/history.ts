@@ -1,3 +1,4 @@
+import { dayKey } from './dayKey';
 import { useQuery } from '@tanstack/react-query';
 import type { DayStatus } from './today';
 import { everyRow } from './everyRow';
@@ -88,7 +89,7 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const monthOf = (day: string) => day.slice(0, 7);
 /** A ledger row's month: its day, else when it was written (Lagos). */
-const lagosDay = (at: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(at));
+const lagosDay = (at: string) => dayKey(new Date(at), 'Africa/Lagos');
 const rowMonth = (r: LedgerRow) => monthOf(r.day ?? lagosDay(r.created_at));
 
 export type Insights = {

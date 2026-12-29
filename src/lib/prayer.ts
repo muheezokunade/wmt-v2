@@ -100,6 +100,25 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
   }
 }
 
+/** Which place a set of times belongs to (city or position, and the method). */
+export const prayerPlaceKey = (place: PrayerPlace | null): string | null => (place ? placeKey(place) : null);
+
+/**
+ * PRAYER-STILL (Reviewer, #830 27 Dec): the last times this phone had for this same place, from any day. Today uses them
+ * only to put its list in order before today's arrive (they move by a minute or two a day); they are never shown as
+ * today's. Another place's times are never used.
+ */
+export function lastKnownTimes(place: PrayerPlace | null): PrayerTimes | null {
+  return lastKnownTimesFor(prayerPlaceKey(place));
+}
+
+/** The same, by the place's key (a remembered place, before the location has loaded). */
+export function lastKnownTimesFor(key: string | null): PrayerTimes | null {
+  if (!key) return null;
+  const known = readCache()[key];
+  return known?.fajr && known.isha ? { ...known, stale: true } : null;
+}
+
 /** The member's times for a day, or null when they haven't set a city. */
 export function usePrayerTimes(place: PrayerPlace | null, day: string | null) {
   return useQuery({
