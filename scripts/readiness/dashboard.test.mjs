@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   BOT,
   MARKER,
+  REQUIRED,
   TITLE,
   changed,
   collect,
@@ -48,6 +49,8 @@ const CI = {
     { name: 'End-to-end', conclusion: 'failure', html_url: 'https://github.com/o/r/actions/runs/9/job/2' },
   ],
 };
+
+const GATE = { name: 'Database gate', run: { head_sha: '1234567890', updated_at: '2026-12-13T14:20:05Z' }, job: { conclusion: 'failure', html_url: 'https://github.com/o/r/actions/runs/11/job/1' } };
 
 const SCHEDULED = [
   { name: 'Backups', file: 'backups.yml', run: { conclusion: 'failure', html_url: 'https://github.com/o/r/actions/runs/7', updated_at: '2026-12-13T03:00:00Z' } },
@@ -98,6 +101,20 @@ describe('AP-01: the issue body', () => {
     expect(text).toContain('| Backups | [❌ failure](https://github.com/o/r/actions/runs/7) | 2026-12-13 03:00 UTC |');
     expect(text).toContain('| Retention | ⏳ no finished run yet |  |');
     expect(text).toContain('The 10 domain scores from the audit are not all set yet.');
+  });
+
+  test('AP-01: every required check has its own row, with the commit it ran on, and a missing one says so', () => {
+    const text = body({ ci: { ...CI, required: [GATE, { name: 'Another gate', run: null, job: null }] } });
+    expect(text).toContain('| Check | Result | Commit | When |');
+    expect(text).toContain('| Type check, lint, test, build | [✅ success](https://github.com/o/r/actions/runs/9/job/1) | `abcdef1` | 2026-12-13 14:00 UTC |');
+    expect(text).toContain('| Database gate | [❌ failure](https://github.com/o/r/actions/runs/11/job/1) | `1234567` | 2026-12-13 14:20 UTC |');
+    expect(text).toContain('| Another gate | ⏳ no finished run yet |  |  |');
+  });
+
+  test('AP-01: a required check still shows when CI itself has no finished run', () => {
+    const text = body({ ci: { run: null, jobs: [], required: [GATE] } });
+    expect(text).toContain('No finished CI run on main yet.');
+    expect(text).toContain('| Database gate | [❌ failure]');
   });
 
   test('AP-01: domain scores appear only as the Reviewer wrote them', () => {
@@ -180,6 +197,31 @@ describe('AP-01: GitHub reads and the one write', () => {
     expect(data.scheduled).toEqual([{ name: 'Backups', file: 'backups.yml', run: null }, { name: 'New', file: 'new.yml', run: null }]);
     expect(api.calls.filter(([method]) => method !== 'GET' && method !== 'ALL')).toEqual([]);
     expect(api.calls.map(([, path]) => path)).toContain('/repos/o/r/actions/workflows/backups.yml/runs?branch=main&status=completed&per_page=1');
+  });
+
+  test('AP-01: the required checks outside CI are read from their own workflow on main', async () => {
+    const api = fakeApi({
+      all: () => ISSUES,
+      get: (path) => {
+        if (path.includes('race-tests.yml')) return { workflow_runs: [{ id: 11, head_sha: '1234567890', updated_at: '2026-12-13T14:20:05Z' }] };
+        if (path.includes('/runs/11/jobs')) return { jobs: [{ name: 'Something else', conclusion: 'success' }, { name: 'Database gate', ...GATE.job }] };
+        return path.includes('/jobs') ? { jobs: CI.jobs } : path.includes('ci.yml') ? { workflow_runs: [CI.run] } : { workflow_runs: [] };
+      },
+    });
+    const { ci } = await collect(api, []);
+    expect(ci.required).toHaveLength(1);
+    expect(ci.required[0]).toMatchObject(GATE);
+    expect(api.calls.map(([, path]) => path)).toContain('/repos/o/r/actions/workflows/race-tests.yml/runs?branch=main&status=completed&per_page=1');
+  });
+
+  test('AP-01: each required check is a job in the workflow it is read from, and that workflow refreshes this page', () => {
+    expect(REQUIRED.map((check) => check.name)).toEqual(['Type check, lint, test, build', 'Database gate']);
+    const refresh = readFileSync('.github/workflows/readiness.yml', 'utf8').match(/workflows:\s*\[(.+)\]/)[1].split(',').map((name) => name.trim());
+    for (const { file, name } of REQUIRED) {
+      const text = readFileSync(join('.github/workflows', file), 'utf8');
+      expect(text, `${file} has the job`).toContain(`\n    name: ${name}\n`);
+      expect(refresh, `readiness.yml listens to ${file}`).toContain(text.match(/^name:\s*(.+)$/m)[1].trim());
+    }
   });
 
   test('AP-01: only the bot’s own open issue is rewritten, never a look-alike', () => {

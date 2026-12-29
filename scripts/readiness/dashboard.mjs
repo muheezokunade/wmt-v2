@@ -3,7 +3,7 @@
 //
 // One pinned issue whose body this script rewrites. Objective numbers come from GitHub itself:
 // issues labelled `hardening` (by severity, beta-gate, ga-blocker, verified), open `check-failure`
-// issues, the latest CI run on main and the latest run of every scheduled workflow. Judgement comes
+// issues, the latest CI run and every other required check on main, and the latest run of every scheduled workflow. Judgement comes
 // only from docs/engineering/readiness.json, which the Reviewer changes in a PR; nothing here
 // computes a score.
 //
@@ -19,6 +19,14 @@ import { pathToFileURL } from 'node:url';
 export const TITLE = 'WMT Engineering Readiness';
 export const MARKER = '<!-- wmt-readiness:v1 -->';
 export const BOT = 'github-actions[bot]';
+/**
+ * The checks the `main` ruleset requires before a merge (AP-04, #278; docs/runbooks/go-live.md, step 11), and the
+ * workflow each one is a job of. readiness.yml listens to both. Changing the ruleset means changing this list.
+ */
+export const REQUIRED = [
+  { file: 'ci.yml', name: 'Type check, lint, test, build' },
+  { file: 'race-tests.yml', name: 'Database gate' },
+];
 const SEVERITIES = ['P0', 'P1', 'P2'];
 const UPDATED_PREFIX = '_Updated ';
 
@@ -155,9 +163,18 @@ export function render({ judgement, summary, ci, scheduled, updatedAt, runUrl })
     lines.push('No finished CI run on main yet.');
   } else {
     lines.push(`${link(`Latest run`, ci.run.html_url)} on \`${String(ci.run.head_sha ?? '').slice(0, 7)}\`, ${day(ci.run.updated_at)}: ${icon(ci.run.conclusion)}`, '');
-    if (ci.jobs.length) {
-      lines.push('| Check | Result |', '|---|---|');
-      for (const job of ci.jobs) lines.push(`| ${md(job.name)} | ${link(icon(job.conclusion), job.html_url)} |`);
+  }
+  // The other required checks have runs of their own, which can be on another commit than CI's latest.
+  const checks = [
+    ...(ci?.run ? ci.jobs.map((job) => ({ name: job.name, run: ci.run, job })) : []),
+    ...(ci?.required ?? []),
+  ];
+  if (checks.length) {
+    if (!ci?.run) lines.push('');
+    lines.push('| Check | Result | Commit | When |', '|---|---|---|---|');
+    for (const { name, run, job } of checks) {
+      const commit = run?.head_sha ? `\`${String(run.head_sha).slice(0, 7)}\`` : '';
+      lines.push(`| ${md(name)} | ${link(icon(job?.conclusion), job?.html_url)} | ${commit} | ${day(run?.updated_at)} |`);
     }
   }
   lines.push('');
@@ -238,9 +255,17 @@ export async function collect(api, workflows) {
   const r = `/repos/${api.repo}`;
   const all = await api.all(`${r}/issues?state=all`);
   const issues = all.filter((issue) => !issue.pull_request);
-  const ciRuns = await api.get(`${r}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=1`);
-  const run = ciRuns.workflow_runs?.[0] ?? null;
-  const jobs = run ? (await api.get(`${r}/actions/runs/${run.id}/jobs?per_page=100`)).jobs ?? [] : [];
+  const latest = async (file) => {
+    const runs = await api.get(`${r}/actions/workflows/${file}/runs?branch=main&status=completed&per_page=1`);
+    const run = runs.workflow_runs?.[0] ?? null;
+    return { run, jobs: run ? (await api.get(`${r}/actions/runs/${run.id}/jobs?per_page=100`)).jobs ?? [] : [] };
+  };
+  const { run, jobs } = await latest('ci.yml');
+  const required = [];
+  for (const { file, name } of REQUIRED.filter((check) => check.file !== 'ci.yml')) {
+    const other = await latest(file);
+    required.push({ name, run: other.run, job: other.jobs.find((job) => job.name === name) ?? null });
+  }
   const scheduled = [];
   for (const workflow of workflows) {
     // A workflow that isn't on main yet (a new one in a PR) answers 404: it has no run to show.
@@ -249,7 +274,7 @@ export async function collect(api, workflows) {
       .catch((error) => (/: 404\b/.test(error.message) ? { workflow_runs: [] } : Promise.reject(error)));
     scheduled.push({ ...workflow, run: runs.workflow_runs?.[0] ?? null });
   }
-  return { issues, summary: summarize(issues), ci: { run, jobs }, scheduled };
+  return { issues, summary: summarize(issues), ci: { run, jobs, required }, scheduled };
 }
 
 /** Find the dashboard issue: open, our title and marker, opened by the Actions bot. */
