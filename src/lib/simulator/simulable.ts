@@ -7,19 +7,44 @@
 export type SimAction = { title: string; builtin?: string | null };
 
 /**
- * GOAL-SIM (Claude 4's read, 2; Reviewer 13:44: "a prayer must never look like an amount to raise or lower"): an action of the
- * member's own that is one of the five prayers, however it's worded. The coach has no shared list of prayer titles on main
- * to take, so this is the simulator's own, and it errs on the safe side: a prayer's name is enough, unless it only says when
- * something else is done ("Read 2 pages after Fajr"). "The five prayers" and praying them on time count too.
+ * GOAL-SIM (Claude 4's read, 2; Reviewer 13:44 and 14:18): an action of the member's own that is one of the five prayers,
+ * however it's worded, so a prayer never looks like an amount to raise or lower. When in doubt it's a prayer: a missing
+ * simulator line costs nothing.
+ *   * A prayer's name (with the coach's Yoruba and Hausa spellings, workers/coach/src/check.ts on #1035), unless it only says
+ *     when something else is done ("Read 2 pages after Fajr"). "at" and "by" don't excuse a title that begins with pray.
+ *   * A name straight after Al-, Surah, Surat or Suratul is the surah ("Read Surah Al-Asr"); "Salatul Asr" is the prayer.
+ *   * Salah, solah, salat, salawat, namaz, "prayer" or "pray", unless a voluntary prayer is named (tahajjud, witr, duha,
+ *     sunnah…) or the word only says when ("Dhikr after salah").
+ * Accents and curly quotes are taken off first, as the coach does. The coach's rule is narrower on purpose, so it isn't
+ * shared: a test checks that every title the coach catches is caught here too.
  */
-const PRAYER_NAME = /\b(?:fajr|fajar|subh|subuh|dhuhr|duhr|zuhr|zuhur|dhuhur|zohr|zohar|jumu['’]?ah|jumm?ah?|jumuah|asr|asar|maghrib|magrib|isha|isha['’]?a|ishai)\b/gi;
-const WHEN = /\b(?:after|before|following|until|till|by|at|around|from|since|between|near|close to)\s*$/i;
-const FIVE = /\b(?:five|5)\s+(?:daily\s+)?(?:prayers?|salah|salat|solat|solah|swalat)\b|\b(?:pray|prayers?|salah|salat|solat|solah)\b[^.]{0,20}\bon time\b|\bobligatory prayers?\b|\bfard\b/i;
+const NAME = "(?:fajr|fajar|subhi?|subuh|asuba|dhuhr|dhur|duhr|zuhri?|zuhur|dhuhur|thuhr|zohr|zohar|azahar|asri?|asar|la'?asar|maghrib|maghreb|magh?riba?|magariba|isha'?[ai]?|ishai|esha|jumu'?ah|jum'?ah|jumm?ah|juma)";
+const PRAYER_NAME = new RegExp(`\\b${NAME}\\b`, 'g');
+const PRAYER_WORD = /\b(?:salahs?|salaat|salats?|salawat|salawaat|solah|solat|swalat|sallah|salla[rh]?|namaz|namaaz|prayers?|pray(?:s|ing|ed)?|irun|kirun)\b/g;
+const VOLUNTARY = /\b(?:tahajjud|qiyam|qiyaam|qiyamul|witr|wit[ir]|duha|dhuha|sunnah|sunna|sunan|nafl|nafila|nawafil|voluntary|optional|taraweeh|tarawih|istikhara|istikhaarah|istikharah|ishraq|awwabin|rawatib|tahiyyat|janazah?|eid)\b/;
+const FARD = /\b(?:fard|fardh|obligatory|compulsory)\b/;
+const WHEN = /\b(?:after|before|following|until|till|between|near|around|from|since|close to)\s+(?:the\s+|my\s+|your\s+)?$/;
+const AT_BY = /\b(?:at|by)\s+(?:the\s+)?$/;
+const SURAH = /(?:\bal-?\s*'?|\bsurah\s+|\bsurat\s+|\bsuratul\s+|\bsurat[- ]ul\s+)$/;
+const plainText = (title: string) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘`ʿʾ]/g, "'").replace(/\s+/g, ' ').trim();
 
 export function isPrayerTitle(title: string): boolean {
-  if (FIVE.test(title)) return true;
-  for (const m of title.matchAll(PRAYER_NAME)) {
-    if (!WHEN.test(title.slice(0, m.index))) return true;
+  const text = plainText(title);
+  if (VOLUNTARY.test(text) && !FARD.test(text)) return false;
+  const praying = /^(?:pray|salah|salat|solah|perform|observe|offer)\b/.test(text);
+  // "Five times", as the coach reads it: the whole title, with or without a word for doing it.
+  if (/^(?:(?:pray|ki ?run|ki irun|yi salla[rh]?|yi|perform|observe|offer|say|do|keep|keep up|complete|tick|don't miss|do not miss|never miss) )?(?:(?:all|the|my) )*(?:five|5) times\b/.test(text)) return true;
+  for (const m of text.matchAll(PRAYER_WORD)) {
+    if (!WHEN.test(text.slice(0, m.index))) return true;
+  }
+  for (const m of text.matchAll(PRAYER_NAME)) {
+    const before = text.slice(0, m.index);
+    if (SURAH.test(before)) continue;
+    if (WHEN.test(before)) continue;
+    // "between Maghrib and Isha": the second name only says when, as the first does.
+    if (/\band\s+$/.test(before) && /\bbetween\b/.test(before)) continue;
+    if (AT_BY.test(before) && !praying) continue;
+    return true;
   }
   return false;
 }
