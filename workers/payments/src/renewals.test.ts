@@ -46,6 +46,33 @@ describe('renewals (PAY-04)', () => {
     expect(calls.filter((c) => c.url.endsWith('/rpc/renewal_failed')).map((c) => c.body.p_reference)).toEqual(['wmt_r3']);
   });
 
+  it('RENEWAL-OUTAGE: Paystack busy (429) or down (500, 502), with or without a body, leaves it pending and tells nobody', async () => {
+    const answers: Record<string, Response> = {
+      wmt_o1: new Response(JSON.stringify({ status: false, message: 'Too many requests' }), { status: 429 }),
+      wmt_o2: new Response(JSON.stringify({ status: false, message: 'Internal server error' }), { status: 500 }),
+      wmt_o3: new Response('<html>Bad gateway</html>', { status: 502 }),
+      wmt_o4: new Response(null, { status: 502 }),
+      wmt_o5: new Response(null, { status: 429 }),
+      wmt_o6: new Response('', { status: 503 }),
+    };
+    const calls = fakes(Object.keys(answers).map(due), (ref) => answers[ref]!);
+    expect(await chargeRenewals(ENV)).toEqual(['pending', 'pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(calls.some((c) => c.url.endsWith('/rpc/renewal_failed'))).toBe(false);
+  });
+
+  it('RENEWAL-OUTAGE: a real refusal is still counted, once, even when it comes with a 5xx', async () => {
+    const calls = fakes([due('wmt_o7'), due('wmt_o8')], (ref) =>
+      ref === 'wmt_o7'
+        ? new Response(JSON.stringify({ status: true, data: { status: 'failed', gateway_response: 'Declined' } }), { status: 502 })
+        : new Response(JSON.stringify({ status: true, data: { status: 'failed', gateway_response: 'Insufficient Funds' } })),
+    );
+    expect(await chargeRenewals(ENV)).toEqual(['failed', 'failed']);
+    expect(calls.filter((c) => c.url.endsWith('/rpc/renewal_failed')).map((c) => c.body)).toEqual([
+      { p_reference: 'wmt_o7', p_reason: 'Declined' },
+      { p_reference: 'wmt_o8', p_reason: 'Insufficient Funds' },
+    ]);
+  });
+
   it('a bank that wants an OTP (or PIN, or approval) is recorded at once, so the member renews from Membership (PAY-08)', async () => {
     const calls = fakes([due('wmt_r6'), due('wmt_r7'), due('wmt_r8')], (ref) =>
       new Response(JSON.stringify({ status: true, data: { status: ref === 'wmt_r6' ? 'send_otp' : ref === 'wmt_r7' ? 'send_pin' : 'open_url' } })),

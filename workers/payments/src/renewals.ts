@@ -40,6 +40,7 @@ export async function chargeRenewals(env: Env): Promise<RenewalOutcome[]> {
   for (const r of due) {
     let reply: ChargeReply = {};
     let ok = false;
+    let code = 0;
     try {
       const response = await fetch('https://api.paystack.co/transaction/charge_authorization', {
         method: 'POST',
@@ -54,6 +55,7 @@ export async function chargeRenewals(env: Env): Promise<RenewalOutcome[]> {
         }),
       });
       ok = response.ok;
+      code = response.status;
       reply = (await response.json().catch(() => ({}))) as ChargeReply;
     } catch {
       // The network failed before Paystack answered: leave it pending; the webhook or the next
@@ -62,6 +64,12 @@ export async function chargeRenewals(env: Env): Promise<RenewalOutcome[]> {
       continue;
     }
     const status = reply.data?.status;
+    // RENEWAL-OUTAGE (audit, 25 Dec): Paystack busy (429) or down (5xx) with no charge status says nothing about the card. Like a
+    // network failure, it stays pending: the webhook or the next day's claim settles it, and nobody is told their payment failed.
+    if (!status && (code === 429 || code >= 500)) {
+      outcomes.push('pending');
+      continue;
+    }
     if (status === 'success') {
       outcomes.push('charged');
     } else if (status && NEEDS_MEMBER[status]) {
