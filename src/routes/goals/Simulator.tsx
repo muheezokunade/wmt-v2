@@ -8,6 +8,7 @@ import { goalWindow, monthStart, useGoals, WEEKDAYS } from '../../lib/goals';
 import { project, todayFor, type SimPeriod, type SimSchedule } from '../../lib/simulator/core';
 import { outcome, shown, BOOK_PAGES } from '../../lib/simulator/general';
 import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simulable';
+import { PAUSES_NOTE } from '../../lib/simulator/words';
 import { everyWords, keepWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import { useReadingRecord } from '../../lib/quranSimRecord';
@@ -95,6 +96,8 @@ export function Component() {
           <p className={sim.simLine}>{spanWords} if you keep {keepWords(keep / 10)}.</p>
           {keep < 10 && <p className={sim.simLine}>{shown(r.totalIfAll)} if you keep {everyWords(how === 'daily')}.</p>}
           {real && <p className={sim.simNote}>That’s about {real.text}.</p>}
+          {/* Claude 4's read, smaller point; the Reviewer's words. */}
+          <p className={sim.simNote}>{PAUSES_NOTE}</p>
         </section>
 
         <label className={s.label} htmlFor="sim-keep">How often you keep it</label>

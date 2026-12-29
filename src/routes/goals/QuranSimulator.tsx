@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Chip, ChipGroup } from '../../components/ui';
 import { project } from '../../lib/simulator/core';
 import { shown } from '../../lib/simulator/general';
+import { PAUSES_NOTE } from '../../lib/simulator/words';
 import { aboutDate, keepFor, MUSHAF_PAGES, readingFinish, readingsFrom, readingsFromWords, type ReadingPace } from '../../lib/simulator/quran';
 import { keepWords } from '../../lib/simulator/words';
 import s from './Goals.module.css';
@@ -51,6 +52,7 @@ export function QuranSimulator({ start, place: logged, pace: real, unread = fals
           : <p className={sim.simLine}>if you read {readWords(keep / 10)}.{finishAll && keep < 10 ? ` ${aboutDate(finishAll, start)} if you read every day.` : ''}</p>}
         <p className={sim.simNote}>{unread ? 'Your reading couldn’t be read just now, so this is from the start of a reading. Type the pages a day you’d read.'
           : place > 0 ? `From page ${shown(place)} of ${MUSHAF_PAGES}, what you’ve logged.` : 'From the start of a new reading.'}</p>
+        <p className={sim.simNote}>{PAUSES_NOTE}</p>
       </section>
 
       {pace.kind === 'plan' && (

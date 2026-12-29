@@ -26,3 +26,6 @@ export function editorLine(p: GoalProjection | null, keep = 0.8, daily = true): 
   if (keep >= 1 || Math.abs(p.total - all) < 1e-9) return `About ${shown(all)} ${unit} in a year if you keep ${everyWords(daily)}.`;
   return `About ${shown(p.total)} ${unit} in a year if you keep ${keepWords(keep)}. ${shown(all)} if you keep ${everyWords(daily)}.`;
 }
+
+/** GOAL-SIM (Reviewer 13:44): until pauses are counted, the screens say so, in these words. */
+export const PAUSES_NOTE = 'Pauses and excused days aren’t counted here.';
