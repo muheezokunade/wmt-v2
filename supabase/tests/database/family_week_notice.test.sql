@@ -73,10 +73,10 @@ insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at,
 set local session_replication_role = origin;
 select is((pg_temp.member_view('2027-01-02 07:00+00') ->> 'pct')::int, 0, 'Fajr ticked, 0 of 3 actions: the family sees 0 (own actions only)');
 select is(pg_temp.member_view('2027-01-02 07:00+00') - 'quiet_days', (select v from before_fajr) - 'quiet_days', 'and the same as before Fajr was ticked, but for quiet days');
--- Known gap (Question for Reviewer, #830 29 Dec): private.quiet_days counts any tick, a prayer's too, so a member who ticks
--- only prayers is never "Quiet for N days", and one who ticks nothing is. Marked todo until it's decided.
-select todo('quiet_days counts a prayer''s tick (question on #830)', 1);
-select is((pg_temp.member_view('2027-01-02 07:00+00') ->> 'quiet_days')::int, ((select v from before_fajr) ->> 'quiet_days')::int, 'quiet days don''t change when only a prayer is ticked');
+-- Quiet days (Reviewer, #830 29 Dec 20:26): "quiet" means someone hasn't been here, and ticking a prayer is being here. So it
+-- ends "Quiet", and nothing the family gets says it was a prayer.
+select is(((select v from before_fajr) ->> 'quiet_days')::int > 0 and (pg_temp.member_view('2027-01-02 07:00+00') ->> 'quiet_days')::int = 0, true,
+  'ticking a prayer ends "Quiet" (quiet days back to 0), and the line above shows nothing names it');
 select ok(pg_temp.member_view('2027-01-02 07:00+00')::text !~* 'fajr|prayer', 'and nothing in it names a prayer');
 
 -- FAMILY-NOTICE
