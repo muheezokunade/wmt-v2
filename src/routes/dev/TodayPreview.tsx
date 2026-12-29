@@ -23,6 +23,8 @@ import { monthRecapKey, reviewMonthFor } from '../../lib/monthReview';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey, todayIn } from '../../lib/prayerLocation';
+import { salahFlagKey } from '../../lib/salahAlerts';
+import { notificationSettingsKey } from '../../lib/notificationTopics';
 import { addDays } from '../../lib/excused';
 
 /**
@@ -243,6 +245,11 @@ export function TodayPreview() {
     if (located === 'late') {
       void qc.fetchQuery({ queryKey: prayerLocationKey(USER.id), queryFn: () => new Promise((done) => { window.setTimeout(() => done(DEV_LOCATION), 1500); }) });
     } else qc.setQueryData(prayerLocationKey(USER.id), located === null ? null : DEV_LOCATION);
+    // SALAH-ALERTS (Reviewer #830 28 Dec 17:12): the flag is seeded like everything else, so nobody signed out asks for it (a 401).
+    // Off, or on with ?salah=on.
+    qc.setQueryData(salahFlagKey(SPACE.id), new URLSearchParams(window.location.search).get('salah') === 'on');
+    // With the card drawn (?salah=on, off or blocked), no topic is turned off: it asks for none.
+    qc.setQueryData(notificationSettingsKey(USER.id), new Set<string>());
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
