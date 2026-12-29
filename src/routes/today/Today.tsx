@@ -30,7 +30,7 @@ import type { HowToId } from '../../lib/howto';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { PrayersRow } from './PrayersRow';
-import { familyCountWords, isPrayerKey, prayersLeftWords, reachedWord } from '../../lib/prayersApartDay';
+import { familyCountWords, isPrayerKey, NO_ACTIONS_YET, prayersLeftWords, reachedWord } from '../../lib/prayersApartDay';
 import { BuddyCard } from './BuddyCard';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
@@ -811,8 +811,10 @@ export function Component() {
     : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
       : listed === 0 || noFirstDay ? null
         : sc.met ? 'On track'
-          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320.
-          : apart && prayersToGo > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
+          // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320. "5 to go", as on every
+          // other day: "5 prayers left" under the % says what they are (Reviewer, #830 29 Dec 19:42; "· 5 prayers to go"
+          // broke onto a second line at 390).
+          : apart && prayersToGo > 0 && (own0.met || total === 0) ? `${prayersToGo} to go`
             : mustOnly ? 'MUST open'
               : `${sc.need + prayersLeft} to go`;
   const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
@@ -1156,7 +1158,8 @@ export function Component() {
                 {circles.map((m) => {
                   const pct = m.me ? myPct(m.pct) : m.pct;
                   const status = storyStatus({
-                    pct,
+                    // FAMILY-FIRST-TICK: 0% is nothing ticked yet, as on the family page.
+                    pct: pct === 0 ? null : pct,
                     target: data.standard_pct,
                     quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                     quietAfter: QUIET_DAYS,
@@ -1171,7 +1174,7 @@ export function Component() {
                     // TODAY-BACK (Reviewer, 24 Dec): the old words under each face ("on track", "not yet"); the % is on the family page.
                     <StoryCircle key={m.user_id} size="sm" me={m.me && (ended?.status ?? status) !== 'onTrack'} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
                       status={ended?.status ?? status} word={ended && 'word' in ended ? ended.word : undefined}
-                      {...(apart && !ended ? { onTrackWord: reachedWord(data.standard_pct) } : {})} />
+                      {...(apart && !ended ? { onTrackWord: reachedWord(data.standard_pct), noneWord: NO_ACTIONS_YET } : {})} />
                   );
                 })}
               </span>

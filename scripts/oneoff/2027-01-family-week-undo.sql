@@ -1,5 +1,6 @@
 -- Undo FAMILY-WEEK (20270222997620): the Family page's week goes back to Monday to yesterday, whatever the date. No row is
--- touched. Run as one transaction.
+-- touched. Run as one transaction, and BEFORE #1026's way back (undo-wednesday.sql): that drops
+-- space_settings.prayers_apart_from, which this update makes family_space read.
 begin;
 do $$
 declare

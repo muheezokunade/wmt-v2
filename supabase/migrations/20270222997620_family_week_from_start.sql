@@ -3,7 +3,8 @@
 -- so on Friday 1 January the line showed December's 100% under "0 of 3 have reached 80%". Now, on 1 January there is no
 -- line (no counted day yet this week), from Saturday it is 1 January's days, and from Monday 4 January it is as before.
 -- A space without the date, and every day before it, is unchanged. family_space is changed in place: the one line, checked to be there once.
--- Undo: scripts/oneoff/2027-01-family-week-undo.sql.
+-- Undo: scripts/oneoff/2027-01-family-week-undo.sql. Its undo comes BEFORE #1026's way back (undo-wednesday.sql, solah or
+-- everything): that drops space_settings.prayers_apart_from, which family_space then reads (Reviewer, #830 29 Dec 19:46).
 do $$
 declare
   v_old text := pg_get_functiondef('public.family_space(uuid)'::regprocedure);

@@ -75,6 +75,54 @@ describe('Family space (D-07)', () => {
     expect(screen.queryByText(/this week\. The family target/)).toBeNull();
   });
 
+  it('FAMILY-FIRST-TICK (Reviewer #830 19:42): on days the prayers stand apart, Fajr ticked and 0 of 3 actions reads "No actions ticked yet", and nothing tells the family whether a prayer was ticked', async () => {
+    const { prayersApartKey } = await import('../../lib/prayersApartDay');
+    const render = async (fajrTicked: boolean) => {
+      const view = renderApp('/community/family');
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+      view.queryClient.setQueryData(prayersApartKey(TEST_SPACE.id), '2026-01-01');
+      const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+      // The server's % is the member's own actions only from the start date: 0 of 3 is 0, whether or not Fajr was ticked.
+      void fajrTicked;
+      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+        id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: null,
+        members: [
+          { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 0, quiet_days: null },
+          { user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 0, quiet_days: 0 },
+          { user_id: others[1]!.userId, first_name: 'Yusuf', me: false, buddy: false, pct: null, quiet_days: 0 },
+        ],
+      });
+      view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+      const list = await screen.findByRole('list', { name: 'Family members' });
+      const text = list.textContent ?? '';
+      view.unmount();
+      return text;
+    };
+    const withFajr = await render(true);
+    const without = await render(false);
+    expect(withFajr).toContain('No actions ticked yet');
+    expect(withFajr).not.toMatch(/No ticks yet|0%/);
+    expect(withFajr.match(/No actions ticked yet/g)).toHaveLength(FAMILY.members.length);   // 0% and no % alike
+    // Nothing on the page differs with Fajr ticked or not, and no prayer is named.
+    expect(withFajr).toBe(without);
+    expect(withFajr).not.toMatch(/\b(Fajr|Dhuhr|Asr|Maghrib|Isha)\b|prayer/i);
+  });
+
+  it('FAMILY-FIRST-TICK: before the prayers stand apart, "No ticks yet" as before', async () => {
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    view.queryClient.setQueryData((await import('../../lib/prayersApartDay')).prayersApartKey(TEST_SPACE.id), null);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: null,
+      members: [{ user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 0, quiet_days: 0 }],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+    const list = await screen.findByRole('list', { name: 'Family members' });
+    expect(within(list).getAllByText('No ticks yet').length).toBeGreaterThan(0);
+    expect(list.textContent).not.toContain('No actions ticked yet');
+  });
+
   it('FAMILY-MUST: at 80% or more with a MUST action open, the % says so, with a Nudge', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');

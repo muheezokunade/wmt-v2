@@ -4,7 +4,7 @@ import { myDayKey, type MyDay } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 // FIRST-PRAYER-DAY (Reviewer, #830 29 Dec 18:10, item 3): on a first prayer day the prayers aren't compulsory yet. With no
-// actions of her own they are all there is to do: the header says "5 prayers to go", never "0 to go", and nothing says
+// actions of her own they are all there is to do: the header says "5 to go", never "0 to go", and nothing says
 // "0 more for 80%".
 const prayer = (key: string, title: string, done: boolean) =>
   ({ id: key, title, anchor: 'at_time', at_time: null, must: false, goal_id: null, pillar: 'faith', done, builtin: key });
@@ -24,10 +24,11 @@ function day(done: number, own: boolean, compulsory = false): MyDay {
 const header = () => document.querySelector('header')?.textContent ?? document.body.textContent ?? '';
 
 describe('FIRST-PRAYER-DAY: no actions of her own, the prayers not yet compulsory', () => {
-  it('nothing ticked: "5 prayers to go" and "5 prayers left", never "0 to go" or "0 more for 80%"', async () => {
+  it('nothing ticked: "5 to go" in the header and "5 prayers left", never "0 to go" or "0 more for 80%"', async () => {
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), day(0, false));
-    expect(await screen.findByText(/5 prayers to go/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText('5 to go', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/prayers to go/)).toBeNull();
     expect(screen.getByText('5 prayers left')).toBeTruthy();
     expect(header()).not.toMatch(/0 to go/);
     expect(document.body.textContent).not.toMatch(/0 more for 80%/);
@@ -37,7 +38,7 @@ describe('FIRST-PRAYER-DAY: no actions of her own, the prayers not yet compulsor
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), day(1, false));
     expect(await screen.findByText('On track', {}, { timeout: 3000 })).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/prayers? to go|0 more for 80%/);
+    expect(document.body.textContent).not.toMatch(/[0-9] to go|0 more for 80%/);
   });
 
   it('with an action of her own, as before: the 80% is her actions', async () => {
@@ -46,9 +47,10 @@ describe('FIRST-PRAYER-DAY: no actions of her own, the prayers not yet compulsor
     expect(await screen.findByText(/of actions · 1 more for 80%/, {}, { timeout: 3000 })).toBeTruthy();
   });
 
-  it('after the first day (compulsory), as before: "5 prayers to go"', async () => {
+  it('after the first day (compulsory): "5 to go" too, and "5 prayers left"', async () => {
     const view = renderApp('/today');
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), day(0, false, true));
-    expect(await screen.findByText(/5 prayers to go/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText('5 to go', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('5 prayers left')).toBeTruthy();
   });
 });

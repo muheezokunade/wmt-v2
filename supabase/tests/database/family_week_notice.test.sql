@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(12);
+select plan(16);
 
 create function pg_temp.u(n integer) returns uuid language sql immutable as $$ select ('7e000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 insert into auth.users (id, email) select pg_temp.u(n), 'fw-' || n || '@example.test' from generate_series(1, 4) n;
@@ -43,6 +43,41 @@ select is(pg_temp.week(pg_temp.u(1), pg_temp.u(101), '2027-01-02 06:00+00'), 70,
 select is(pg_temp.week(pg_temp.u(1), pg_temp.u(101), '2026-12-31 12:00+00'), 100, 'before the date: Monday to yesterday, as before');
 select is(pg_temp.week(pg_temp.u(3), pg_temp.u(102), '2027-01-02 06:00+00'), 94, 'a space without the date: Monday to yesterday, as before (4 x 100 and 70)');
 select ok(position('prayers_apart_from' in pg_get_functiondef('public.family_space(uuid)'::regprocedure)) > 0, 'the update is in');
+
+-- FAMILY-FIRST-TICK (Reviewer 19:42): from the start date the family's % is the member's own actions only. Ticking Fajr with
+-- 0 of 3 actions leaves it at 0, the same as ticking nothing, and the page's data names no prayer.
+set local session_replication_role = replica;
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
+  values (pg_temp.u(301), pg_temp.u(101), pg_temp.u(2), '2027-01-01', 'health', 'Made-up goal', 30, 'days');
+insert into public.tasks (id, space_id, owner_id, goal_id, series_id, title, schedule, anchor, amount, effective_from)
+  select pg_temp.u(310 + k), pg_temp.u(101), pg_temp.u(2), pg_temp.u(301), pg_temp.u(310 + k), 'Action ' || k, 'daily', 'any_time', 1, '2027-01-01'
+    from generate_series(1, 3) k;
+insert into public.tasks (id, space_id, owner_id, series_id, title, schedule, anchor, builtin, amount, effective_from)
+  values (pg_temp.u(320), pg_temp.u(101), pg_temp.u(2), pg_temp.u(320), 'Fajr', 'daily', 'any_time', 'fajr', 1, '2027-01-01');
+set local session_replication_role = origin;
+create function pg_temp.member_view(p_now text) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform set_config('wmt.test_now', p_now, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(1), 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  v := (select m from jsonb_array_elements(public.family_space(pg_temp.u(101)) -> 'members') m where m ->> 'user_id' = pg_temp.u(2)::text);
+  execute 'reset role';
+  return v;
+end $$;
+grant execute on function pg_temp.member_view(text) to authenticated;
+create temp table before_fajr as select pg_temp.member_view('2027-01-02 07:00+00') as v;
+set local session_replication_role = replica;
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  values (pg_temp.u(101), pg_temp.u(320), pg_temp.u(2), '2027-01-02', true, '2027-01-02 06:00+00', gen_random_uuid());
+set local session_replication_role = origin;
+select is((pg_temp.member_view('2027-01-02 07:00+00') ->> 'pct')::int, 0, 'Fajr ticked, 0 of 3 actions: the family sees 0 (own actions only)');
+select is(pg_temp.member_view('2027-01-02 07:00+00') - 'quiet_days', (select v from before_fajr) - 'quiet_days', 'and the same as before Fajr was ticked, but for quiet days');
+-- Known gap (Question for Reviewer, #830 29 Dec): private.quiet_days counts any tick, a prayer's too, so a member who ticks
+-- only prayers is never "Quiet for N days", and one who ticks nothing is. Marked todo until it's decided.
+select todo('quiet_days counts a prayer''s tick (question on #830)', 1);
+select is((pg_temp.member_view('2027-01-02 07:00+00') ->> 'quiet_days')::int, ((select v from before_fajr) ->> 'quiet_days')::int, 'quiet days don''t change when only a prayer is ticked');
+select ok(pg_temp.member_view('2027-01-02 07:00+00')::text !~* 'fajr|prayer', 'and nothing in it names a prayer');
 
 -- FAMILY-NOTICE
 select is(private.family_title('Ihsan'), 'Ihsan family', '"Ihsan": "Ihsan family"');
