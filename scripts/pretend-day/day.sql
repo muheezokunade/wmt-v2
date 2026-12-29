@@ -492,6 +492,9 @@ insert into want values
   ('excused_nothing', 'owes', '-', 'Not missed, so nothing owed.'),
   ('excused_nothing', 'streak', '8', 'It counts like any day that counted, so nobody can tell.'),
   ('excused_nothing', 'told', 'Your day is ready', 'The morning plan only: no prayer is due, so no last call.');
+-- PRAYERS-APART part 2 (20270222997900): where members can't read pct from the table, an admin sees one "compulsory" form.
+update want set value = 'compulsory, shown: none', rule = 'An admin reads "a compulsory action was left undone", with no %, counts, list or prayer (20270222997900).'
+ where member = 'prayer_left' and what = 'admin sees' and not has_column_privilege('authenticated', 'public.day_results', 'pct', 'select');
 -- PRAYERS-APART: from its start date the % is the member's own actions (three, or five for missed_must), not eight or ten.
 update want set value = 'missed 33%', rule = 'One of her three own actions is under 80% (PRAYERS-APART: the prayers aren''t in the %).'
  where member in ('misses_with_buddy', 'no_buddy', 'solo', 'solo_buddy_a') and what = 'day' and pg_temp.apart_in();
