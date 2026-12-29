@@ -5,6 +5,8 @@ import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { ayahName } from '../../lib/surahNames';
 import { LogMemorisation } from './Personal';
 import { Field } from './QuranForms';
+import { PlaceQuestion } from './Places';
+import { placesOn } from '../../lib/memorisePlaces';
 import s from './Quran.module.css';
 
 const shortDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
@@ -60,6 +62,7 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   const [adding, setAdding] = useState(false);
   const [logged, setLogged] = useState('');
   const { today } = progress;
+  const places = placesOn();
   const bank = revisionBank(logs, today);
   const latestChecks = new Map([...checks.filter((check) => check.member_id === user)].reverse().map((check) => [check.portion.toLowerCase(), check]));
   const dueOn = (log: { portion: string; due: string; lastDay: string }) => {
@@ -81,9 +84,12 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   const portion = (log: (typeof portions)[number]) => {
     const to = practiceLink(log.portion, log.id);
     const isDue = dueOn(log) <= today;
-    return <Row key={log.id} title={log.portion} {...(to ? { to } : { onClick: () => setLogging(log) })}
+    const row = <Row key={log.id} title={log.portion} {...(to ? { to } : { onClick: () => setLogging(log) })}
       subline={log.units + ' ' + log.unit + ' · Strength ' + log.lastFirmness + ' of 5' + (isDue ? '' : ' · Next ' + shortDay(dueOn(log)))}
       value={isDue ? <span className={s.chip}>Due today</span> : undefined} />;
+    // MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): an old portion without a place asks once where it is.
+    return places && !log.first_ayah ? <div key={log.id}>{row}<PlaceQuestion log={log}
+      save={async (place) => { await save('set_quran_hifdh_place', { p_id: log.id, p_first: place?.first ?? null, p_last: place?.last ?? null }); }} /></div> : row;
   };
   const first = due[0];
   const firstTo = first && practiceLink(first.portion, first.id);

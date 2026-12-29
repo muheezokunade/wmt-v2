@@ -12,6 +12,8 @@ import type { CardPerson } from '../../lib/cardCanvas';
 import { khatmCard } from '../../lib/shareCard';
 import type { MyShareCards } from '../../lib/shareCards';
 import { Field, QuranForm, Rating } from './QuranForms';
+import { MemorisedRow, PlaceFields } from './Places';
+import { placesOn, saveWithPlace, type Place } from '../../lib/memorisePlaces';
 import './quranFont.css';
 import s from './Quran.module.css';
 
@@ -27,17 +29,26 @@ const longDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeri
 /** Adds a portion to the revision bank. On the Qur'an tab, and on Revision when the bank is empty (N-71). */
 export function LogMemorisation({ progress, save }: { progress: QuranProgress; save: QuranWrite }) {
   const [hifdhId, setHifdhId] = useState(() => crypto.randomUUID());
+  // MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): the portion's place, chosen by them; nothing guessed.
+  const places = placesOn();
+  const [portion, setPortion] = useState('');
+  const [place, setPlace] = useState<Place | null>(null);
+  const [placeLost, setPlaceLost] = useState(false);
   const start = quranDay(progress.today, -30);
-  return <QuranForm button="Save memorisation" save={async (data) => {
-      await save('log_quran_hifdh', {
+  return <>
+    <QuranForm button="Save memorisation" save={async (data) => {
+      const args = {
         p_id: hifdhId, p_day: readForm(data, 'day'), p_portion: readForm(data, 'portion'),
         p_units: Number(readForm(data, 'count')), p_unit: progress.unit, p_firmness: Number(readForm(data, 'rating')),
-      });
+      };
+      if (places) setPlaceLost((await saveWithPlace(save, args, place)) === false);
+      else await save('log_quran_hifdh', args);
       setHifdhId(crypto.randomUUID());
     }}>
       <Field label="Portion memorised" help="Name the surah and the verses or pages you memorised. This adds the portion to your revision bank.">
-        {(id) => <input id={id} name="portion" required maxLength={120} />}
+        {(id) => <input id={id} name="portion" required maxLength={120} {...(places ? { value: portion, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPortion(e.target.value) } : {})} />}
       </Field>
+      {places && <PlaceFields key={hifdhId} portion={portion} place={place} onChange={setPlace} />}
       <Field label={'Amount in ' + progress.unit} help="Record the amount using your chosen memorisation unit.">
         {(id) => <input id={id} name="count" type="number" min={1} max={10000} required />}
       </Field>
@@ -45,7 +56,9 @@ export function LogMemorisation({ progress, save }: { progress: QuranProgress; s
         {(id) => <input id={id} name="day" type="date" min={start} max={progress.today} defaultValue={progress.today} required />}
       </Field>
       <Rating />
-    </QuranForm>;
+    </QuranForm>
+    {placeLost && <p role="status" className={s.muted}>Saved. Where it is didn’t save this time; we’ll ask again on Revision.</p>}
+  </>;
 }
 
 /** UX-GROW (Qur'an home): a bookmark by its surah's name, "Al-Baqarah, verse 255 · page 42", never "2:255". */
@@ -192,6 +205,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         {/* Finding 15: a list row with a chevron, not an underlined link. */}
         <Row title="Revision" subline={due ? `${due} ${due === 1 ? 'portion' : 'portions'} due today` : 'Nothing due today'}
           value={due ? <span className={s.due}>DUE</span> : undefined} chevron to={revisionTo} />
+        {placesOn() && <MemorisedRow logs={logs} to="/grow/quran/memorised" />}
         <Row title="Goals" subline={`${progress.monthly_goal} pages a month${progress.focus ? ' · ' + (focusSurah(progress.focus)?.name ?? progress.focus) : ''}`}
           onClick={() => setGoals(!goals)} expanded={goals} controls="quran-goals-form" />
         {goals && <div id="quran-goals-form">

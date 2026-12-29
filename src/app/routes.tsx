@@ -123,6 +123,8 @@ const pages: RouteObject[] = [
       },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
+      // MEMORISE-PLACES: only while it's switched on.
+      ...(import.meta.env.VITE_MEMORISE_PLACES === 'true' ? [{ handle: { title: "What you've memorised · Grow" }, path: '/grow/quran/memorised', lazy: () => import('../routes/quran/Places') }] : []),
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
       // Not ".../index": Cloudflare sends any address that ends so to its folder, and a reload landed on the Qur'an's home.
       { path: '/grow/quran/index', loader: ({ request }) => redirect('/grow/quran/find' + new URL(request.url).search) },

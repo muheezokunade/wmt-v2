@@ -1,3 +1,4 @@
+import { placesOn } from './memorisePlaces';
 import { useQuery } from '@tanstack/react-query';
 import { useSpace } from '../app/space';
 import { useAuth } from './auth';
@@ -9,7 +10,9 @@ export type QuranProgress = {
   today: string; start_page: number; page: number; today_pages: number; month_pages: number; monthly_goal: number;
   focus: string; unit: string; target: number; memorised: number; streak: number;
 };
-export type HifdhLog = { id: string; day: string; portion: string; units: number; unit: string; firmness: number; revises: string | null };
+export type HifdhLog = { id: string; day: string; portion: string; units: number; unit: string; firmness: number; revises: string | null;
+  /** MEMORISE-PLACES: where the portion is, read only while it's switched on. */
+  first_ayah?: string | null; last_ayah?: string | null };
 export type CircleRole = 'facilitator' | 'deputy' | 'checker' | 'member';
 export type JoinStatus = 'pending' | 'active' | 'declined' | 'left';
 export type QuranCircle = { id: string; name: string; goal: string; status?: JoinStatus; role?: CircleRole };
@@ -81,6 +84,9 @@ export function useReadingWeek(space: string, user: string, today: string | unde
 
 export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 
+/** MEMORISE-PLACES: the logs with where each portion is, read only while it's switched on. */
+const HIFDH_WITH_PLACES: string = 'id,day,portion,units,unit,firmness,revises,first_ayah,last_ayah';
+
 export function useQuran() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
@@ -94,7 +100,7 @@ export function useQuran() {
       if (!settings.data.module_quran) return null;
       const [progress, logs, circles, memberships] = await Promise.all([
         db.rpc('my_quran_progress', { p_space: space }),
-        db.from('quran_hifdh_logs').select('id,day,portion,units,unit,firmness,revises')
+        db.from('quran_hifdh_logs').select(placesOn() ? HIFDH_WITH_PLACES : 'id,day,portion,units,unit,firmness,revises')
           .eq('space_id', space).order('day', { ascending: false }).order('created_at', { ascending: false }),
         db.from('quran_circles').select('id,name,goal').eq('space_id', space).order('name'),
         db.from('quran_circle_members').select('circle_id,status,role').eq('space_id', space).eq('user_id', user!),
@@ -103,7 +109,7 @@ export function useQuran() {
       const byCircle = new Map(memberships.data?.map((item) => [item.circle_id, item]));
       return {
         progress: progress.data as QuranProgress,
-        logs: logs.data as HifdhLog[],
+        logs: logs.data as unknown as HifdhLog[],
         circles: (circles.data ?? []).map((item): QuranCircle => ({
           ...item, status: byCircle.get(item.id)?.status, role: byCircle.get(item.id)?.role,
         })),

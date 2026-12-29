@@ -298,3 +298,20 @@
 }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
 :global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }
+
+/* MEMORISE-PLACES (switched off unless VITE_MEMORISE_PLACES): where a portion is. The app's look: shades, no outlines. */
+.placeFields { display: grid; gap: 8px; }
+.placeFields > p { margin: 0; }
+.placeSuggest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 12px; border-radius: 18px; background: var(--chip); font-weight: 600; }
+.placePair { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 400px) { .placePair { grid-template-columns: 1fr 1fr; } }
+.placePick { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.placePick legend { padding: 0 0 4px; font-size: var(--fs-meta); font-weight: 600; }
+/* The same boxes as the form's other fields, beside them. */
+.placePick select, .placePick input { min-width: 0; min-height: 48px; padding: 10px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; }
+.placeQuestion { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border-radius: 18px; background: var(--chip); }
+.placeQuestion > p { margin: 0; }
+.placeQuestion .pair { padding-bottom: 0; }
+.notNow { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
+.memorisedTotal { margin: 0; font-size: var(--fs-meta); }
+.memorisedTotal strong { font-size: 2rem; font-weight: 700; margin-right: 4px; }

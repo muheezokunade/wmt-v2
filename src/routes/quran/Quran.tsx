@@ -12,7 +12,7 @@ import { QuranPersonal } from './Personal';
 import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
-const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle']);
+const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle', 'set_quran_hifdh_place']);
 
 export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision' | 'recitation' }) {
   const quran = useQuran();
