@@ -72,13 +72,13 @@ export function Component() {
         <label className={s.label} htmlFor="sim-keep">How often you keep it</label>
         <input id="sim-keep" className={s.simSlider} type="range" min={0} max={10} step={1} value={keep}
           aria-valuetext={keepWords(keep / 10)} onChange={(e) => setKeep(Number(e.target.value))} />
-        <div className={s.simKeeps}>
+        <ChipGroup label="How often you keep it, quick choices" single>
           {KEEPS.map((k) => (
-            <button key={k} type="button" className={s.simKeep} aria-pressed={keep === k} onClick={() => setKeep(k)}>
-              {k * 10}%{k === 8 ? <span className={s.simMark}> · WMT’s 80</span> : null}
-            </button>
+            <Chip key={k} mode="radio" selected={keep === k} onClick={() => setKeep(k)}>
+              {k === 8 ? '80% · WMT’s mark' : `${k * 10}%`}
+            </Chip>
           ))}
-        </div>
+        </ChipGroup>
         <p className={s.help}>Moving this changes nothing in your goals.</p>
 
         <label className={s.label} htmlFor="sim-amount">Each time</label>

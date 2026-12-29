@@ -712,10 +712,6 @@ textarea.input,
 .simLine { margin: 4px 0 0; font-size: var(--fs-body, 1rem); line-height: 1.375rem; color: var(--ink); }
 .simNote { margin: 8px 0 0; font-size: .875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .simSlider { width: 100%; min-height: 44px; accent-color: var(--accent, currentColor); }
-.simKeeps { display: flex; flex-wrap: wrap; gap: 6px; }
-.simKeep { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--chip, var(--surface)); color: var(--ink); font: inherit; font-size: .875rem; }
-.simKeep[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-.simMark { font-weight: 700; }
 .simLink { text-decoration: none; display: block; min-height: 44px; margin-top: 8px; padding: 10px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: .875rem; line-height: 1.25rem; text-align: left; }
 .simLink strong { text-decoration: underline; text-underline-offset: 3px; }
 .simLinks { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
