@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { goalSimulatorEnabled } from '../../lib/simulator/flag';
 import { ButtonLink, EmptyState, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { keptPlan } from '../../lib/planDraft';
@@ -315,6 +316,11 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
               <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
+          {goalSimulatorEnabled && goal.actions.some((a) => (a.amount ?? 0) > 0) && (
+            <Link to={`/goals/simulate?goal=${goal.id}`} className={s.textLink} style={{ display: 'block', marginBottom: 4 }}>
+              Simulate my future
+            </Link>
+          )}
           <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
             Edit goal
           </Link>

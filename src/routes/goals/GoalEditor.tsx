@@ -9,6 +9,8 @@ import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { EXCUSED_HELP } from '../../lib/excused';
+import { goalSimulatorEnabled } from '../../lib/simulator/flag';
+import { SimulatorLine } from './SimulatorLine';
 import { dropGoalDraft, goalDraftKey, keepGoalDraft, keptGoalEdit, keptNewGoal, sameGoal } from '../../lib/goalDrafts';
 import { useProfile } from '../../lib/you';
 import {
@@ -553,6 +555,8 @@ export function Component() {
           </svg>
           <span>Add an action</span>
         </button>
+
+        {goalSimulatorEnabled && <SimulatorLine draft={draft} timeZone={profile?.time_zone} />}
 
         {timeFor !== null && draft.actions[timeFor]?.id && (
           <ActionTimeSheet
