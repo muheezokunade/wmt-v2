@@ -543,3 +543,15 @@ describe('FAMILY-MUST on the Feed strip', () => {
     expect(statusOf(at(1), true)).toBe('onTrack');
   });
 });
+
+describe('FAMILY-FIRST-TICK (Reviewer, #830 29 Dec 18:10, item 5)', () => {
+  it('0% before the first tick reads "No ticks yet", as no % does; a tick gives "not yet" as before', async () => {
+    const { statusOf } = await import('./FamilyStrip');
+    const at = (pct: number | null) => ({ user_id: 'x', first_name: 'A', me: false, buddy: false, pct, quiet_days: 0 });
+    expect(statusOf(at(0), false)).toBe('none');
+    expect(statusOf(at(0), true)).toBe('none');
+    expect(statusOf(at(null), false)).toBe('none');
+    expect(statusOf(at(33), false)).toBe('behind');
+    expect(statusOf(at(80), false)).toBe('onTrack');
+  });
+});

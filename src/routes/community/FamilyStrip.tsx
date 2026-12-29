@@ -9,8 +9,10 @@ const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 import s from './FamilyStrip.module.css';
 
 /** Today's status of one member, the same rule on the feed, in the Family tab and on Today: the group's own daily standard. */
+// FAMILY-FIRST-TICK (Reviewer, #830 29 Dec 18:10, item 5): 0% means nothing ticked yet today, so it reads as "No ticks yet"
+// like everyone else's, not "Not yet on track" at 05:30.
 export const statusOf = (stat: FamilySpaceData['members'][number] | undefined, me: boolean, standard = 80) =>
-  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
+  storyStatus({ pct: stat?.pct === 0 ? null : stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
     // FAMILY-MUST: a MUST action still open would miss the day, so it isn't on track.
     mustLeft: me ? 0 : stat?.must_left });
 

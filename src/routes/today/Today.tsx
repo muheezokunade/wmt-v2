@@ -464,7 +464,10 @@ export function Component() {
     ? { pct: prayerTasks.length ? Math.floor((prayerTasks.filter((t) => t.done).length * 100) / prayerTasks.length) : 0,
         perfect: prayersAll, met: prayersAll || (prayerTasks.length > 0 && !apart.compulsory && prayerTasks.some((t) => t.done)), need: 0, mustOpen: false }
     : { ...own0, met: own0.met && prayersLeft === 0, perfect: own0.perfect && (prayersAll || !apart.compulsory) };
-  const prayersWord = `${prayersLeft} prayer${prayersLeft === 1 ? '' : 's'}`;
+  // FIRST-PRAYER-DAY (Reviewer, #830 29 Dec 18:10): on a first prayer day the prayers aren't compulsory yet, but with no
+  // actions of her own they are all there is to do, so the header says "5 prayers to go", never "0 to go".
+  const prayersToGo = apart && total === 0 && !sc.met ? prayerTasks.filter((t) => !t.done).length : prayersLeft;
+  const prayersWord = `${prayersToGo} prayer${prayersToGo === 1 ? '' : 's'}`;
   const mustOnly = sc.mustOpen && sc.need === 0;
   const xpNow = liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met });
   const mustWords = mustLeft === 1 ? 'action' : 'actions';
@@ -530,7 +533,7 @@ export function Component() {
         : 'No actions today yet.';
   } else if (sc.perfect) subline = 'Perfect day · +20 XP';
   else if (sc.met) subline = 'The day counts · +10 XP';
-  else if (apart && prayersLeft > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
+  else if (apart && prayersToGo > 0 && (own0.met || total === 0)) subline = `${prayersWord} left`;
   else if (mustOnly) subline = `of ${apart ? 'actions' : 'today'} · tick your MUST ${mustWords} for the day to count`;
   else subline = `of ${apart ? 'actions' : 'today'} · ${sc.need} more for ${data.standard_pct}%`;
 
@@ -612,8 +615,8 @@ export function Component() {
   if (!locked && !practiceDay && listed > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
-      text: apart && prayersLeft > 0
-        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${apart.left.length ? prayersLeftWords(apart.left, data.day) : 'A prayer isn’t'} ticked yet.`
+      text: apart && prayersToGo > 0
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${apart.left.length ? prayersLeftWords(apart.left, data.day) : prayersToGo > 1 ? `${prayersWord} aren’t` : 'A prayer isn’t'} ticked yet.`
         : sc.met
         ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done + prayerTasks.filter((t) => !t.done).length} more for a perfect day.`
         : mustOnly
@@ -809,7 +812,7 @@ export function Component() {
       : listed === 0 || noFirstDay ? null
         : sc.met ? 'On track'
           // PRAYERS-APART: one number for both (Reviewer, c679), so the header keeps one line at 320.
-          : apart && prayersLeft > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
+          : apart && prayersToGo > 0 && (own0.met || total === 0) ? `${prayersWord} to go`
             : mustOnly ? 'MUST open'
               : `${sc.need + prayersLeft} to go`;
   const listSub = `${done} of ${total} done · ${practiceDay ? 'practice day' : locked ? `locked at ${lockLabel}`
