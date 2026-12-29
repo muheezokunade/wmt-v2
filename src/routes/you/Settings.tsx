@@ -13,12 +13,12 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { SALAH_TOPIC, useSalahAlertsFlag } from '../../lib/salahAlerts';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { useMySpaces } from '../../lib/spaces';
-import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
+import { METHODS, PRAYERS, placeNotFound, salahMustKey, setSalahMust, usePrayerTimes, useSalahMust } from '../../lib/prayer';
 import { everyPrayerLine, usePrayersApartFrom } from '../../lib/prayersApartDay';
 import { downloadFailure, downloadMyData } from '../../lib/downloadMyData';
 import { isNameTaken, NAME_TAKEN, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
-import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
+import { clearPrayerLocation, locationLabel, prayerLocationKey, prayerPlaceOf, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { wentWrong } from '../../lib/wentWrong';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { CoachStop } from './CoachStop';
@@ -106,6 +106,9 @@ export function Component() {
   const salahPreview = window.location.pathname.startsWith('/dev/') && new URLSearchParams(window.location.search).has('salah');
   const salahFlag = useSalahAlertsFlag(salahPreview ? null : space.id);
   const salahShown = salahPreview || salahFlag.data === true;
+  // PLACE-NOT-FOUND (Reviewer, #830 29 Dec 16:12): the same lookup as Today's, asked only while the switch shows.
+  const salahTimes = usePrayerTimes(salahShown && !salahPreview ? prayerPlaceOf(profile.data, prayerLocation.data) : null, todayIn(profile.data?.time_zone));
+  const salahLost = placeNotFound(salahTimes.error) || (salahPreview && new URLSearchParams(window.location.search).get('salah') === 'lost');
   const salahOffAsked = useRef(new URLSearchParams(window.location.search).get('salah') === 'off');
   const [salahPreviewOff, setSalahPreviewOff] = useState(false);
   // Opened from the alert, the switch and what happened are brought into view: they sit far down the page.
@@ -464,7 +467,9 @@ export function Component() {
                 <div id="salah-alerts">
                 <Toggle
                   title="Salah alerts"
-                  subline={where
+                  subline={where && salahLost
+                    ? `We can't find prayer times for ${where}, so no alerts can come. Check your city above, or use your location.`
+                    : where
                     ? `An alert at each prayer time, for ${where}. Your phone's own sound. They come on time, even in quiet hours.`
                     : 'Add your city or location above, so the times are right.'}
                   checked={!salahPreviewOff && !topicsOff.data?.has(SALAH_TOPIC) && Boolean(where)}

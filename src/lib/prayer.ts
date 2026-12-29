@@ -58,6 +58,14 @@ function writeCache(cache: Cache): void {
 
 const hhmm = (s: string) => s.slice(0, 5); // Aladhan sometimes adds " (WAT)"
 
+/**
+ * PLACE-NOT-FOUND (Reviewer, #830 29 Dec 16:12): Aladhan answered and has no times for this place (a misspelt city): a 4xx
+ * other than 408 and 429, or a JSON answer with no timings. Offline, slow or down stays an ordinary error, because then
+ * the times, and the alerts, may still come.
+ */
+export class PlaceNotFound extends Error {}
+export const placeNotFound = (error: unknown) => error instanceof PlaceNotFound;
+
 export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher: typeof fetch = fetch): Promise<PrayerTimes> {
   const url = prayerTimesUrl(place, day);
   const key = placeKey(place);
@@ -66,10 +74,11 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
   if (cached?.day === day) return { ...cached, stale: false };
   try {
     const response = await fetcher(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const status = response.status;
+    if (!response.ok) throw status >= 400 && status < 500 && status !== 408 && status !== 429 ? new PlaceNotFound() : new Error(`HTTP ${status}`);
     const json = (await response.json()) as { data?: { timings?: Record<string, string>; meta?: { timezone?: string } } };
     const t = json.data?.timings;
-    if (!t?.Fajr || !t.Isha) throw new Error('no timings');
+    if (!t?.Fajr || !t.Isha) throw new PlaceNotFound();
     const tz = json.data?.meta?.timezone;
     const times = { day, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha), ...(tz ? { tz } : {}) };
     writeCache({ ...readCache(), [key]: times });
@@ -106,7 +115,8 @@ export function usePrayerTimes(place: PrayerPlace | null, day: string | null) {
     queryKey: ['prayer-times', place ? placeKey(place) : 'none', day],
     enabled: Boolean(place && day),
     staleTime: 6 * 60 * 60 * 1000,
-    retry: 1,
+    // Once more after a failure, but not for a place the service said it doesn't know.
+    retry: (failures, error) => failures < 1 && !placeNotFound(error),
     queryFn: () => fetchPrayerTimes(place as PrayerPlace, day as string),
   });
 }

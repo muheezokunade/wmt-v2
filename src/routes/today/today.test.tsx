@@ -441,6 +441,22 @@ describe('Today (D-02)', () => {
     expect(await screen.findByText(/Prayer times from 2027-03-09: today.s couldn.t load/)).toBeTruthy();
   });
 
+  // PLACE-NOT-FOUND (Reviewer #830 16:12): a city the service can't find says so; offline keeps today's words.
+  it.each([
+    ['a city it can\'t find', () => Promise.resolve(Response.json({ code: 400, data: 'Unable to find the city.' }, { status: 400 })), /We can.t find prayer times for Lagoss\. Check your city in Settings\./],
+    ['offline', () => Promise.reject(new TypeError('Failed to fetch')), /Prayer times couldn.t load\. They.ll show when you.re back online\./],
+  ])('PLACE-NOT-FOUND: %s', async (_, answer, words) => {
+    vi.stubGlobal('fetch', (url: string) => (String(url).includes('aladhan') ? answer() : Promise.reject(new Error('not in this test'))));
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagoss', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    const note = await screen.findByText((_, el) => el?.tagName === 'P' && words.test(el.textContent ?? ''), {}, { timeout: 5000 });
+    if (String(words).includes('Settings')) expect(note.querySelector('a')?.getAttribute('href')).toBe('/you/settings');
+    vi.unstubAllGlobals();
+  }, 10_000);
+
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {
       ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });

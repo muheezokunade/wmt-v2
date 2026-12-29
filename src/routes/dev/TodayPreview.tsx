@@ -380,9 +380,17 @@ export function TodayPreview() {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       ...(new URLSearchParams(window.location.search).has('nocity')
         ? { prayer_city: null, prayer_country: null, prayer_method: null }
-        : { prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
+        : { prayer_city: params.get('prayer') === 'lost' ? 'Lagoss' : 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
+    // PLACE-NOT-FOUND: ?prayer=lost, a misspelt city that the prayer-times service doesn't know (a 400, as for a city it
+    // can't find). Only the preview's own fetch of times is answered here.
+    if (params.get('prayer') === 'lost') {
+      const real = window.fetch.bind(window);
+      window.fetch = (input, init) => (String(input instanceof Request ? input.url : input).includes('aladhan.com')
+        ? Promise.resolve(Response.json({ code: 400, status: 'BAD_REQUEST', data: 'Unable to find the city.' }, { status: 400 }))
+        : real(input, init));
+    }
     return qc;
   });
   return (

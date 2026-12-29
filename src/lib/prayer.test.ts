@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchPrayerTimes, inZone, isFriday, lastKnownTimes, prayerPlaceKey, prayersFor, toHours } from './prayer';
+import { fetchPrayerTimes, inZone, isFriday, lastKnownTimes, placeNotFound, prayerPlaceKey, prayersFor, toHours } from './prayer';
 
 beforeEach(() => window.localStorage.clear());
 
@@ -54,6 +54,22 @@ describe('prayer times (G-17)', () => {
     expect(lastKnownTimes(null)).toBeNull();
     expect(prayerPlaceKey(null)).toBeNull();
     expect(prayerPlaceKey({ ...LAGOS, lat: 6.5244, lng: 3.3792 })).toBe('@6.52,3.38|3');
+  });
+
+  // PLACE-NOT-FOUND (Reviewer #830 16:12): only an answer that says the place isn't known is "not found".
+  it.each([
+    ['a 400 (a city it can\'t find)', () => Response.json({ code: 400, status: 'BAD_REQUEST', data: 'Unable to find the city.' }, { status: 400 }), true],
+    ['a 404', () => new Response('nope', { status: 404 }), true],
+    ['an answer with no timings', () => Response.json({ code: 200, data: {} }), true],
+    ['a 408 (slow)', () => new Response('', { status: 408 }), false],
+    ['a 429 (too many)', () => new Response('', { status: 429 }), false],
+    ['a 503 (down)', () => new Response('', { status: 503 }), false],
+    ['offline', () => { throw new TypeError('Failed to fetch'); }, false],
+  ])('PLACE-NOT-FOUND: %s → not found is %s', async (_, answer, lost) => {
+    const fetcher = async () => answer();
+    const error = await fetchPrayerTimes({ city: 'Lagoss', country: 'Nigeria', method: 3 }, '2026-12-29', fetcher as unknown as typeof fetch).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(placeNotFound(error)).toBe(lost);
   });
 
   it('turns a time into hours', () => {

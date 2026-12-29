@@ -16,11 +16,13 @@ import { useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
  * Today renders this wherever the card could be. The flag is asked here, so Today itself carries none of it (Today had
  * 0.1 KB left, 27 Dec). In previews, ?salah=on, off or blocked draws it for that phone, whatever the flag.
  */
-export default function SalahAlertsToday({ spaceId, builtin, ...rest }: {
+export default function SalahAlertsToday({ spaceId, builtin, lost = false, ...rest }: {
   /** Null until Today has painted. */
   spaceId: string | null;
   /** Whether today has a built-in prayer action: only then. */
   builtin: boolean;
+  /** PLACE-NOT-FOUND: no times can be found for their city, so no card: Today's own line says what to do. */
+  lost?: boolean;
   userId: string;
   place: string | null;
   method: number;
@@ -29,7 +31,7 @@ export default function SalahAlertsToday({ spaceId, builtin, ...rest }: {
   const param = window.location.pathname.startsWith('/dev/') ? new URLSearchParams(window.location.search).get('salah') : null;
   const test: PushState | undefined = param === 'on' || param === 'off' || param === 'blocked' ? param : undefined;
   const flag = useSalahAlertsFlag(test ? null : spaceId);
-  if (!test && !(flag.data && builtin)) return null;
+  if (lost || (!test && !(flag.data && builtin))) return null;
   return <SalahAlertsBody {...rest} test={test} />;
 }
 
