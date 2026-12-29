@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as events from '../../lib/publicEvents';
-import { isGmail, JOIN_DIRECT_WHY, savedPlaceToday } from '../../lib/joinDirect';
+import * as auth from '../../lib/auth';
+import { isGmail, JOIN_DIRECT_WHY, keepJoinIntent, savedPlaceToday } from '../../lib/joinDirect';
 import { JoinSeason } from './JoinSeason';
 
 const NIGHT = Date.parse('2026-12-30T19:00:00Z');
@@ -66,7 +67,7 @@ describe('SIGNUP-NEXT: "Your place is saved" comes back the same day', () => {
 
   it('after a restart, a Yahoo or work address: the code first, with "the email you saved your place with" (c844, 1)', async () => {
     await save('example@yahoo.example');
-    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, gmail: false });
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, savedAt: NIGHT, gmail: false });
     cleanup();
     window.sessionStorage.clear();
     join();
@@ -103,9 +104,51 @@ describe('SIGNUP-NEXT: "Your place is saved" comes back the same day', () => {
 
   it('nothing more is kept than before: the wish to join with "saved", and the email in this tab only', async () => {
     await save('Example@Gmail.com');
-    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, gmail: true });
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT, saved: true, savedAt: NIGHT, gmail: true });
     expect(window.localStorage.getItem('wmt.place-email')).toBeNull();
     expect(window.sessionStorage.getItem('wmt.place-email')).toBe('example@gmail.com');
+  });
+
+  // Reviewer 14:59, 1: the sign-in buttons write the wish to join again; that must not forget the saved place.
+  it('save, tap Continue with Google, load the page afresh: "Your place is saved"', async () => {
+    const google = vi.spyOn(auth, 'signInWithGoogle').mockResolvedValue(undefined as never);
+    await save('example@gmail.com');
+    now = NIGHT + 60_000;
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(google).toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2027', at: NIGHT + 60_000, saved: true, savedAt: NIGHT, gmail: true });
+    cleanup();
+    window.sessionStorage.clear();
+    now = NIGHT + 600_000;
+    join();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your place is saved' })).toBeTruthy();
+    expect(order()).toEqual(['Continue with Google', 'Get a code by email']);
+  });
+
+  it('save, tap Get a code by email, load the page afresh: "Your place is saved", the code still first', async () => {
+    await save('example@yahoo.example');
+    fireEvent.click(screen.getByRole('link', { name: 'Get a code by email' }));
+    cleanup();
+    window.sessionStorage.clear();
+    join();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your place is saved' })).toBeTruthy();
+    expect(order()).toEqual(['Get a code by email', 'Continue with Google']);
+  });
+
+  it('the day it was saved still counts, not the day of the tap: saved at 23:30, tapped after midnight → the form', async () => {
+    now = Date.parse('2026-12-30T22:30:00Z'); // 23:30 in Lagos
+    await save('example@gmail.com');
+    now = Date.parse('2026-12-30T23:10:00Z'); // 00:10 on the 31st
+    fireEvent.click(screen.getByRole('link', { name: 'Get a code by email' }));
+    cleanup();
+    join();
+    expect(await screen.findByRole('heading', { level: 1, name: 'What do you want to change in 2027?' })).toBeTruthy();
+  });
+
+  it('another season written over it forgets the saved place', () => {
+    keepJoinIntent('2027', NIGHT, true, true);
+    keepJoinIntent('2028', NIGHT);
+    expect(JSON.parse(window.localStorage.getItem('wmt.join-intent')!)).toEqual({ season: '2028', at: NIGHT });
   });
 
   it('a wish to join with no place saved (from "Save my place" in the app) still opens the form', async () => {

@@ -12,6 +12,9 @@
 --       - left: nothing refuses it, as rejoining after leaving is allowed today.
 --     Someone already a member is still told 'already' first, so two accounts that are both members already change nothing.
 --   * fill_from_place (JOIN-ANSWERS) finds the place by mailbox too, the newest first, so the welcome starts filled in.
+--   * Not covered: an invite link goes through join_membership, which still matches by spelling, so an invited person who
+--     signs in with another spelling of a member's mailbox could get a second membership. Rare, and an admin sent the
+--     invite, so it is left as it is (Reviewer, #830 14:59, 2).
 -- Nothing is stored or changed in any row. Undo: scripts/oneoff/2027-01-gmail-mailbox-undo.sql.
 
 create function private.mailbox(p_email text)

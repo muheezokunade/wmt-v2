@@ -1,7 +1,14 @@
 -- Undo SIGNUP-NEXT's mailbox matching (20270223022000). Run as one transaction. join_open_season and fill_from_place go
 -- back to matching the exact spelling, as 20270222160000 and 20270222350000 left them, and private.mailbox goes. No row is
 -- touched: memberships made meanwhile stay as they are.
+-- If the second step (20270223023000_mailbox_lookups) is in, run its undo, scripts/oneoff/2027-01-mailbox-lookups-undo.sql,
+-- FIRST: it uses private.mailbox too, and this script drops it. This script stops if it finds that step still in.
 begin;
+do $$ begin
+  if to_regprocedure('private.place_matches(text,text)') is not null then
+    raise exception 'Run scripts/oneoff/2027-01-mailbox-lookups-undo.sql first: 20270223023000 still uses private.mailbox';
+  end if;
+end $$;
 create or replace function public.join_open_season(p_season text, p_friend text default null)
 returns uuid
 language plpgsql

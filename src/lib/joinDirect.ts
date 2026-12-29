@@ -16,8 +16,19 @@ export const JOIN_SEASON = '2027';
 export function keepJoinIntent(season = JOIN_SEASON, now = Date.now(), saved = false, gmail?: boolean) {
   try {
     // SIGNUP-NEXT: `saved` says the place was saved on this phone, and `gmail` whether its email was a Gmail address, yes or
-    // no (Reviewer c844, 1). Never the address, no name: the same record as before, two flags more.
-    window.localStorage.setItem(KEY, JSON.stringify({ season, at: now, ...(saved ? { saved: true, ...(gmail === undefined ? {} : { gmail }) } : {}) }));
+    // no (Reviewer c844, 1). Never the address, no name: the same record as before, two flags more. Writing the wish again
+    // (Continue with Google, Get a code, sign-in) keeps a place saved for the same season, with the day it was saved
+    // (Reviewer 14:59, 1); "Save my place" in the app clears it first, because there she needs the form.
+    let keep: { saved: true; savedAt: number; gmail?: boolean } | null = null;
+    if (saved) keep = { saved: true, savedAt: now, ...(gmail === undefined ? {} : { gmail }) };
+    else {
+      const before = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { season?: unknown; at?: unknown; savedAt?: unknown; saved?: unknown; gmail?: unknown } | null;
+      if (before && before.season === season && before.saved === true) {
+        const savedAt = typeof before.savedAt === 'number' ? before.savedAt : typeof before.at === 'number' ? before.at : now;
+        keep = { saved: true, savedAt, ...(typeof before.gmail === 'boolean' ? { gmail: before.gmail } : {}) };
+      }
+    }
+    window.localStorage.setItem(KEY, JSON.stringify({ season, at: now, ...(keep ?? {}) }));
   } catch {
     // Private mode: the "Join WMT 2027" button after sign-in does the same.
   }
@@ -52,9 +63,10 @@ export function savedPlace(now = Date.now()): { season: string; gmail: boolean |
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw || !readJoinIntent(now)) return null;
-    const kept = JSON.parse(raw) as { season?: string; at?: number; saved?: boolean; gmail?: unknown };
-    if (kept.saved !== true || typeof kept.at !== 'number' || typeof kept.season !== 'string') return null;
-    if (dayKey(kept.at, 'Africa/Lagos') !== dayKey(now, 'Africa/Lagos')) return null;
+    const kept = JSON.parse(raw) as { season?: string; at?: number; savedAt?: number; saved?: boolean; gmail?: unknown };
+    const savedAt = typeof kept.savedAt === 'number' ? kept.savedAt : kept.at;
+    if (kept.saved !== true || typeof savedAt !== 'number' || typeof kept.season !== 'string') return null;
+    if (dayKey(savedAt, 'Africa/Lagos') !== dayKey(now, 'Africa/Lagos')) return null;
     return { season: kept.season, gmail: typeof kept.gmail === 'boolean' ? kept.gmail : null };
   } catch {
     return null;

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signInWithGoogle, signOut, useAuth } from '../../lib/auth';
 import { nextInvite } from '../../app/next';
-import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, readPlaceEmail, sameMailbox, type JoinDirectFailure } from '../../lib/joinDirect';
+import { JOIN_DIRECT_WHY, JoinDirectError, clearJoinIntent, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, readPlaceEmail, sameMailbox, type JoinDirectFailure } from '../../lib/joinDirect';
 import { inAppBrowser } from '../../lib/inAppBrowser';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { onboardingRead } from '../../lib/onboarding';
@@ -160,14 +160,14 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
             <button type="button" className={s.button} disabled={busy} onClick={() => void toPlace()}>
               {busy ? 'One moment…' : 'Sign in with the first one'}
             </button>
-            <a className={`${s.button} ${s.glassButton}`} href="/join/2027" onClick={() => { keepJoinIntent(); if (email) keepJoinEmail(email); }}>
+            <a className={`${s.button} ${s.glassButton}`} href="/join/2027" onClick={() => { clearJoinIntent(); keepJoinIntent(); if (email) keepJoinEmail(email); }}>
               That email was a mistake
             </a>
           </>
         ) : open && failure === 'place_needed' ? (
           <>
             {/* #750 review: the Join form starts with this email filled in. */}
-            <a className={s.button} href="/join/2027" onClick={() => { keepJoinIntent(); if (auth.user?.email) keepJoinEmail(auth.user.email); }}>
+            <a className={s.button} href="/join/2027" onClick={() => { clearJoinIntent(); keepJoinIntent(); if (auth.user?.email) keepJoinEmail(auth.user.email); }}>
               Save my place
             </a>
             {/* Saved it with another email? Sign out and sign in with that one; the wish to join is kept. */}

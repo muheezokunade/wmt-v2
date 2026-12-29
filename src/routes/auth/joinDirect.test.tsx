@@ -127,6 +127,16 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     expect(window.sessionStorage.getItem('wmt.join-email')).toBe('amina@example.test');
   });
 
+  it('"Save my place" from No space forgets a place saved on this phone, so the Join page opens the form (Reviewer 14:59, 1)', async () => {
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
+    joinDirect.keepJoinIntent('2027', Date.now(), true, false);
+    renderApp('/today', { spaces: [] });
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('link', { name: 'Save my place' }));
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    expect(joinDirect.savedPlace()).toBeNull();
+  });
+
   it('saved it with another email: "Use a different account" signs out and keeps the wish to join', async () => {
     const user = userEvent.setup();
     vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
