@@ -49,7 +49,7 @@ grant all on kept to authenticated, service_role;
 -- Off by default --------------------------------------------------------------------------------------------------------
 -- This runs on copies of staging and production too, where somebody may have opened it, a walk may be using it, and calls are
 -- counted for good. So: what the update sets by itself is read from the columns, and then the test starts from nothing.
--- The emergency stop turns off the calls and leaves the flag, so calls being off doesn't mean nobody opened it.
+-- The calls can be turned off by themselves (coach.md, Stop it) with the flag left on, so calls being off doesn't mean nobody opened it.
 select ok((select not f.enabled or s.calls_on or exists (select 1 from private.coach_people) or exists (select 1 from private.coach_calls) or exists (select 1 from public.coach_consents)
              from public.platform_flags f, private.coach_settings s where f.key = 'coach'), 'the flag is off by default: on only where somebody has opened it');
 select is((select column_default from information_schema.columns where table_schema = 'private' and table_name = 'coach_settings' and column_name = 'calls_on'), 'false', 'and so is the switch for calls');
