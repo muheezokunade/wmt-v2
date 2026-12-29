@@ -40,3 +40,5 @@
 .points { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ask { display: grid; gap: .75rem; padding: 1rem; border-radius: 18px; background: var(--know-shade); }
 .endGame { justify-self: center; margin-top: .5rem; }
+/* The step they're on: the same pair as the main button in each look, so it always reads. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .steps li[data-now] { background: var(--look-primary); color: var(--look-primary-ink); }
