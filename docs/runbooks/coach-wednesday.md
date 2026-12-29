@@ -27,6 +27,7 @@ One page for the night. The Reviewer presses the buttons in steps 1 to 4, with M
 
 ## The next morning
 - [ ] `coach-spend.private.sql` again. Under a fifth left: tell Muheez before it runs out.
+- [ ] `coach-day.private.sql`, the same way: how many messages had no answer, what they cost, goals saved and reports by reason. Its last line says `look` or `fine`. Every morning until 6 January.
 - [ ] Admin → Problems → Coach answers, on the owner's account.
 
 ## What the three can expect
