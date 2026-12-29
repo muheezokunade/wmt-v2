@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, FieldHelp, ScreenSkeleton, SegmentedControl, SubHeader, TextButton } from '../../components/ui';
 import { useSpace } from '../../app/space';
+import { useSpaceRules } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import {
   adminPaymentsCsv, adminPaymentsKey, amountLabel, filterPayments, memberStanding, oldExitCharges, paidTo, isOpenDispute, markedByHand, onItsWay, sameMoney, openDispute, openDuplicate, paymentLabel, toSortOut, type PaymentFilter, startRefund, useAdminPayments, writeAdminPayment,
@@ -232,8 +233,10 @@ const FILTERS: Array<[PaymentFilter, string]> = [
 const PAGE = 20;
 const TONE = { bad: s.bad, warn: s.warn, ok: s.ok, quiet: s.quiet };
 
-export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false, testMode = false, sortOut, plans }: {
+export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false, testMode = false, sortOut, plans, lock }: {
   data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void; longPlans?: boolean;
+  /** PAID-UP-TO: the group's lock, so "Paid up to" names the same day as the member's own page. */
+  lock?: string;
   /** REFUND-UI: Paystack test keys, where the app can refund. Off (live) unless told otherwise. */
   testMode?: boolean;
   /** Last night's check with Paystack. */
@@ -272,7 +275,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
   const wanted = search.trim().toLowerCase();
   const lastPaid = new Map<string, string>();
   for (const payment of data.payments) if (payment.user && payment.status === 'success' && !lastPaid.has(payment.user)) lastPaid.set(payment.user, payment.recorded_at);
-  const standings = data.members.map((item) => ({ item, at: memberStanding(item, formatDate) }));
+  const standings = data.members.map((item) => ({ item, at: memberStanding(item, formatDate, undefined, lock) }));
   const attention = standings.filter(({ at }) => at.tone === 'bad' || at.tone === 'warn').length;
   const members = standings.filter(({ item }) => item.name.toLowerCase().includes(wanted)
     || data.payments.some((payment) => payment.user === item.id && payment.reference.toLowerCase().includes(wanted)))
@@ -292,7 +295,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       <span className={s.rowBody}><span className={s.rowName}>{item.name}</span>
         {at.fact && <span className={`${s.rowFact} ${s.narrow}`}>{at.fact}</span>}</span>
       <span className={TONE[at.tone]}>{at.word}</span>
-      <span className={s.wide}>{active && item.paid_until ? formatDate(paidTo(item.paid_until)) : '–'}</span>
+      <span className={s.wide}>{active && item.paid_until ? formatDate(paidTo(item.paid_until, undefined, lock)) : '–'}</span>
       <span className={s.wide}>{active && item.next_payment ? formatDate(item.next_payment) : '–'}</span>
       <span className={s.wide}>{last ? formatDate(last) : '–'}</span>
     </button>;
@@ -372,7 +375,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <div className={s.back}><TextButton onClick={() => navigate(-1)}>Back to the list</TextButton></div>
         <h2>{member.name}</h2>
-        {(({ word, tone, fact }) => <><p className={TONE[tone]}>{word}</p>{fact && <p>{fact}</p>}</>)(memberStanding(member, formatDate))}
+        {(({ word, tone, fact }) => <><p className={TONE[tone]}>{word}</p>{fact && <p>{fact}</p>}</>)(memberStanding(member, formatDate, undefined, lock))}
         {member.membership === 'deactivated' && member.paid_until && Date.parse(member.paid_until) > Date.now() && <p>Nothing is charged while they’re inactive. The paid time they had left is kept for when they come back.</p>}
         {paying(member) && member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} coming={onItsWay(payments)} />}
@@ -397,6 +400,7 @@ export function Component() {
   const allowed = space.role === 'owner';
   const overview = useAdminPayments(space.id, user, allowed);
   const reconciliation = useLatestReconciliation(space.id, allowed);
+  const lock = useSpaceRules(space.id).data?.lockTime;
   // PLANS-01: switched off, nothing below changes.
   const planChoices = usePlanChoices(space.id, allowed ? user ?? null : null);
   const longPlans = Boolean(planChoices.data?.on);
@@ -443,7 +447,7 @@ export function Component() {
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans}
             testMode={usesTestPayments(import.meta.env.VITE_PAYSTACK_PUBLIC_KEY)}
             sortOut={{ report: reconciliation.data, failed: reconciliation.isError, retrying: reconciliation.isFetching, onRetry: () => { void reconciliation.refetch(); } }}
-            plans={longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />} />
+            plans={longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />} lock={lock} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;
