@@ -481,7 +481,7 @@ insert into want values
   ('prayer_left', 'streak', '0', 'A missed day takes the streak back to nothing.'),
   ('prayer_left', 'told', 'One hour to the lock | Your day is ready', 'Own actions done by noon, so no nudge; Isha unticked in the last hour, so the last call.'),
   ('prayer_left', 'last call', 'Isha still unticked.', 'The last call names the prayer still unticked, to her alone.'),
-  ('prayer_left', 'admin sees', 'must, shown: done,pct,tasks,total', 'An admin reads it as a MUST left, with her own actions and never a prayer (the one "compulsory" form comes with 20270222997900).'),
+  ('prayer_left', 'admin sees', 'must, shown: done,pct,tasks,total', 'An admin reads it as a MUST left, with her own actions and never a prayer (the one "compulsory" form comes with 20270222997590).'),
   ('only_prayers', 'refused ticks', '-', 'Ticks before the lock always count.'),
   ('only_prayers', '04:30 list', '5 to tick, 0 set aside', 'No actions of her own: the five prayers are her day.'),
   ('only_prayers', 'day', 'perfect 100%', 'PRAYERS-APART: with no own actions the prayers decide it; all five is perfect.'),
@@ -492,6 +492,11 @@ insert into want values
   ('excused_nothing', 'owes', '-', 'Not missed, so nothing owed.'),
   ('excused_nothing', 'streak', '8', 'It counts like any day that counted, so nobody can tell.'),
   ('excused_nothing', 'told', 'Your day is ready', 'The morning plan only: no prayer is due, so no last call.');
+-- ADMIN-FORM (20270222997590, before 20270222997900's revoke): where its patch is in, an admin sees one "compulsory" form.
+update want set value = 'compulsory, shown: none', rule = 'An admin reads "a compulsory action was left undone", with no %, counts, list or prayer (20270222997590, ADMIN-FORM).'
+ where member = 'prayer_left' and what = 'admin sees'
+   and position('PRAYERS-APART: a day missed for a compulsory item (an own MUST or a prayer), one form'
+                in pg_get_functiondef('public.missed_day_page(uuid, date, uuid)'::regprocedure)) > 0;
 -- PRAYERS-APART: from its start date the % is the member's own actions (three, or five for missed_must), not eight or ten.
 update want set value = 'missed 33%', rule = 'One of her three own actions is under 80% (PRAYERS-APART: the prayers aren''t in the %).'
  where member in ('misses_with_buddy', 'no_buddy', 'solo', 'solo_buddy_a') and what = 'day' and pg_temp.apart_in();
