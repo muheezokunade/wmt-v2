@@ -37,6 +37,19 @@ export async function check(getContent, choice, ayat, atOnce = 6) {
 export const heldBack = (answers) => [...answers].filter(([, a]) => a === 'held back').map(([ayah]) => ayah)
   .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
+/**
+ * What the source sends for one ayah, in facts only (never the text): the fields, the ayat it says the passage covers, its
+ * length, whether it's the same text as Al-Humazah's (104:1), and how often it names the elephant and the slanderer.
+ */
+export function facts(ayah, tafsir, humazah) {
+  const text = String(tafsir?.verses?.[ayah]?.text || tafsir?.text || '');
+  const covers = Object.keys(tafsir?.verses ?? {});
+  const times = (word) => (text.match(new RegExp(word, 'gi')) ?? []).length;
+  return `${ayah}: fields ${Object.keys(tafsir ?? {}).sort().join(',') || 'none'} · covers ${covers.length ? `${covers[0]} to ${covers.at(-1)} (${covers.length})` : 'not said'}`
+    + ` · length ${text.length} · same as 104:1: ${humazah === undefined ? '-' : text === humazah ? 'yes' : 'no'}`
+    + ` · elephant ${times('elephant')} · slander ${times('slander')}`;
+}
+
 async function main() {
   const { QF_CLIENT_ID: id, QF_CLIENT_SECRET: secret, QF_CONTENT_SCOPE: scope } = process.env;
   if (!id || !secret) { console.log('::error::Quran Foundation’s production client is missing.'); process.exit(1); }
@@ -59,6 +72,13 @@ async function main() {
     }
   };
   const ayat = [...new Set([...Array.from({ length: chapterCount }, (_, i) => `${i + 1}:1`), ...FEEL])];
+  // First what the source sends, so that an answer we didn't expect can be understood.
+  let humazah;
+  for (const ayah of ['104:1', '104:9', ...FEEL, '106:1']) {
+    const tafsir = (await getContent(`/tafsirs/169/by_ayah/${ayah}`))?.tafsir;
+    console.log(`Ibn Kathir ${facts(ayah, tafsir, humazah)}`);
+    if (ayah === '104:1') humazah = String(tafsir?.verses?.[ayah]?.text || tafsir?.text || '');
+  }
   let right = true;
   for (const [choice, name, expected] of [['ibn-kathir', 'Ibn Kathir', FEEL], ['sadi', 'as-Sa’di', []]]) {
     const answers = await check(getContent, choice, ayat);
