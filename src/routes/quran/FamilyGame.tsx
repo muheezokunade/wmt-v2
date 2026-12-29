@@ -7,7 +7,7 @@
  * The game lives in this screen's memory only: a locked phone or a call comes back to where they were, and nothing is
  * stored or sent. Going back asks first. The only clocks are the 3, 2, 1 and the 60 seconds.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { Button, ButtonLink, Chip, ChipGroup, LoadError, SubHeader, TextButton } from '../../components/ui';
 import {
@@ -21,6 +21,8 @@ import { readerContent, type MushafVerse } from '../../lib/quranReader';
 import { About, Ayah, Cross, Tick, useAyaatOf } from './KnowASurah';
 import { ReportQuestion } from './ReportQuestion';
 import { onWithdrawnChange, withdrawnTexts } from '../../lib/withdrawnStore';
+import { refreshWithdrawn } from '../../lib/questionReports';
+import { SpaceContext } from '../../app/space';
 import k from './KnowASurah.module.css';
 import s from './FamilyGame.module.css';
 
@@ -195,6 +197,9 @@ export function FamilyNight({ setup, load = readerContent, language = 'en', rand
   const [ending, setEnding] = useState(false);
   // QUESTION-REPORT: a question withdrawn mid-night leaves the ones still to come.
   useEffect(() => onWithdrawnChange(() => setGame((now) => withoutWithdrawn(now, withdrawnTexts(), random))), [random]);
+  // The list is read again as each round starts, so a withdrawal made during the night reaches it within a round.
+  const space = useContext(SpaceContext)?.id;
+  useEffect(() => { if (space) void refreshWithdrawn(space); }, [space, game.phase]);
   const entry = knownSurah(setup.surah)!;
   const entries = useMemo(() => [...new Map([entry, ...game.hands.map((g) => g.entry), ...game.climb.map((g) => g.entry)].map((e) => [e.surah, e])).values()], [entry, game.hands, game.climb]);
   const { reads, bySurah } = useAyaatOf(entries, language, load);
