@@ -5,6 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(65);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2000-01-01' $r$;  -- PAUSE-FEE: made from the start date on: a pause doesn't move a fee date
 -- PAUSED-DAYS: this file needs several days owed in a row, so its days closed before that rule began.
 update private.rule_dates set starts_at = 'infinity' where rule = 'paused_days_add_nothing';
 
@@ -149,7 +150,7 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 select is((select string_agg(start_day || '/' || end_day, ' ' order by start_day) from public.pauses where user_id = pg_temp.u('e6') and cancelled_at is null),
   '2027-03-11/2027-03-11 2027-03-12/2027-03-14 2027-03-15/2027-03-15', 'DEACTIVATE-54: the pause already booked is kept as it was');
-select is((pg_temp.sub('e6')).next_charge_at, (select p_charge from before) + interval '2 days', 'DEACTIVATE-55: and its days move the renewal only once');
+select is((pg_temp.sub('e6')).next_charge_at, (select p_charge from before) + interval '5 days', 'DEACTIVATE-55: all 5 days away move the renewal, the 3 inside the pause too (PAUSE-FEE: the pause itself had moved nothing)');
 select is((pg_temp.sub('e7')).status::text || ' ' || (pg_temp.sub('e7')).grace_ends_at::date, 'past_due 2027-03-18', 'DEACTIVATE-56: someone past due keeps the days of grace they had left');
 
 -- Off and on again the same day changes nothing but the day itself ----------------------------------------------------------------
@@ -159,7 +160,7 @@ select pg_temp.off('e6');
 select pg_temp.back('e6');
 reset role;
 select set_config('request.jwt.claims', '', true);
-select is((pg_temp.sub('e6')).next_charge_at, (select p_charge from before) + interval '3 days', 'DEACTIVATE-57: off and on the same day moves it by that one day');
+select is((pg_temp.sub('e6')).next_charge_at, (select p_charge from before) + interval '6 days', 'DEACTIVATE-57: off and on the same day moves it by that one day');
 insert into auth.users (id, email) select pg_temp.u('70' || lpad(n::text, 2, '0')), 'dea-f' || n || '@example.test' from generate_series(1, 10) n;
 insert into public.buddy_families (id, space_id, name) values (pg_temp.u('f3'), pg_temp.u('a0'), 'Full');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on) select pg_temp.u('a0'), pg_temp.u('f3'), pg_temp.u('70' || lpad(n::text, 2, '0')), '2027-03-01' from generate_series(1, 10) n;

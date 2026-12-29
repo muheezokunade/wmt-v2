@@ -5,6 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(18);
+create or replace function private.pause_fee_rule_from() returns date language sql immutable set search_path = '' as $r$ select date '2999-01-01' $r$;  -- PAUSE-FEE: made before the start date: a pause moves the fee date
 
 insert into auth.users (id, email) select ('af600000-0000-4000-8000-0000000000e' || n)::uuid, 'pfu-' || n || '@example.test' from generate_series(1, 2) n;
 update public.profiles set time_zone = 'UTC' where id::text like 'af600000-%';
