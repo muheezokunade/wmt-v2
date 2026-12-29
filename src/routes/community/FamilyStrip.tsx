@@ -3,14 +3,17 @@ import { STORY_WORD, Skeleton, StoryCircle, storyStatus } from '../../components
 import { buddyOf, familyTitle, initials, type Family } from '../../lib/families';
 import { QUIET_DAYS, type FamilySpaceData } from '../../lib/familySpace';
 import { useWide } from './useWide';
-import { familyCountWords, reachedWord } from '../../lib/prayersApartDay';
+import { familyCountWords, NO_ACTIONS_YET, reachedWord } from '../../lib/prayersApartDay';
 
 const capital = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 import s from './FamilyStrip.module.css';
 
 /** Today's status of one member, the same rule on the feed, in the Family tab and on Today: the group's own daily standard. */
+// FAMILY-FIRST-TICK (Reviewer, #830 29 Dec 18:10, item 5, and 19:42): 0% means none of their actions ticked yet today, so it
+// reads like no % at all, not "Not yet on track" at 05:30. From the prayers' start date the % is their own actions only, and a
+// prayer may be ticked, so the words are "no actions ticked yet" there (NO_ACTIONS_YET); before it, "no ticks yet".
 export const statusOf = (stat: FamilySpaceData['members'][number] | undefined, me: boolean, standard = 80) =>
-  storyStatus({ pct: stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
+  storyStatus({ pct: stat?.pct === 0 ? null : stat?.pct, target: standard, quietDays: me ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS, paused: Boolean(stat?.paused),
     // FAMILY-MUST: a MUST action still open would miss the day, so it isn't on track.
     mustLeft: me ? 0 : stat?.must_left });
 
@@ -57,7 +60,7 @@ export function FamilyStrip({ family, live, loading, user, to, missed, standard,
                 <Link to={to}>
                   <span aria-hidden="true"><StoryCircle name="" face={initials(m.firstName)} status={status} size="xs" showName={false} me={m.userId === user} /></span>
                   <strong>{m.userId === user ? 'You' : (m.firstName ?? 'Member')}</strong>{' '}
-                  <span className={status === 'onTrack' ? s.good : status === 'missed' ? s.bad : undefined}>{capital(status === 'onTrack' && apart ? reachedWord(standard) : STORY_WORD[status])}</span>
+                  <span className={status === 'onTrack' ? s.good : status === 'missed' ? s.bad : undefined}>{capital(status === 'onTrack' && apart ? reachedWord(standard) : status === 'none' && apart ? NO_ACTIONS_YET : STORY_WORD[status])}</span>
                 </Link>
               </li>
             );
