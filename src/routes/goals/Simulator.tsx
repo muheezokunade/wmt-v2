@@ -10,6 +10,7 @@ import { outcome, shown, BOOK_PAGES } from '../../lib/simulator/general';
 import { applyLeadsTo, savableAmount, simulable } from '../../lib/simulator/simulable';
 import { everyWords, keepWords } from '../../lib/simulator/words';
 import { goalSimulatorEnabled } from '../../lib/simulator/flag';
+import { useReadingRecord } from '../../lib/quranSimRecord';
 import s from './Goals.module.css';
 
 const QuranSimulator = lazy(() => import('./QuranSimulator').then((m) => ({ default: m.QuranSimulator })));
@@ -47,6 +48,10 @@ export function Component() {
   const [custom, setCustom] = useState(700);
   const [keep, setKeep] = useState(8);
   const [book, setBook] = useState(BOOK_PAGES);
+  // GOAL-SIM 1b: their own place and pace, read only for a Qur'an simulation (the preview passes its own in the address).
+  const quranAsked = params.has('quran') || /qur.?an|mushaf|juz|ajza|khatm/i.test(`${goal?.title ?? ''} ${action?.title ?? ''}`);
+  const sample = params.has('place');
+  const record = useReadingRecord(space.id, auth.user?.id ?? null, quranAsked && !sample);
 
   if (!goalSimulatorEnabled && !window.location.pathname.startsWith('/dev/')) return null;
   const start = todayFor(today, profile.data?.time_zone);
@@ -61,15 +66,20 @@ export function Component() {
   const save = savableAmount(amount);
   const leads = action ? applyLeadsTo({ existingAction: true, canChangeGoal: goalWindow(today).open }) : 'save';
 
-  // GOAL-SIM 1b: Qur'an reading has its own view, loaded only then. The place and pace come in the address for now
-  // (pictures); reading them from the member's own record is the next step.
+  // GOAL-SIM 1b: Qur'an reading has its own view, loaded only then.
   if (quran || params.has('quran')) {
     return (
       <>
         <SubHeader title="Simulate my reading" subline={goal ? goal.title : 'The Qur’an, if you keep this going'} backTo={goal ? '/goals' : '/quran'} />
         <div className={s.body}>
           <Suspense fallback={<div aria-busy="true" style={{ minHeight: 320 }} />}>
-            <QuranSimulator start={start} place={Number(params.get('place') ?? 0)} pace={params.get('pace') ? Number(params.get('pace')) : null} />
+            {sample
+              ? <QuranSimulator start={start} place={Number(params.get('place') ?? 0)} pace={params.get('pace') ? Number(params.get('pace')) : null} />
+              : record.data
+                ? <QuranSimulator start={record.data.today} place={record.data.place} pace={record.data.pace} />
+                : record.isError
+                  ? <QuranSimulator start={start} place={0} pace={null} unread />
+                  : <div aria-busy="true" style={{ minHeight: 320 }}><p role="status" className={s.help}>Getting your reading…</p></div>}
           </Suspense>
         </div>
       </>

@@ -19,13 +19,15 @@ const SPANS: ReadonlyArray<{ id: Span; name: string }> = [{ id: '30', name: '30 
 const KEEPS = [5, 6, 8, 9, 10];
 const readWords = (keep: number) => (keep >= 1 ? 'every day' : keepWords(keep));
 
-export function QuranSimulator({ start, place: logged, pace: real }: {
+export function QuranSimulator({ start, place: logged, pace: real, unread = false }: {
   /** The member's today, 'YYYY-MM-DD'. */
   start: string;
   /** Pages read in this reading, from their khatm place (0 to 604). */
   place: number;
   /** Their pages a day over the last 30 days, or null before 14 days of records. */
   pace: number | null;
+  /** Their record couldn't be read: say so, and they type a number. */
+  unread?: boolean;
 }) {
   const [typed, setTyped] = useState<number | null>(null);
   const [keep, setKeep] = useState(8);
@@ -47,7 +49,8 @@ export function QuranSimulator({ start, place: logged, pace: real }: {
         {pace.kind === 'own'
           ? <p className={sim.simLine}>at your pace in the last 30 days, {shown(pace.perDay)} pages a day.</p>
           : <p className={sim.simLine}>if you read {readWords(keep / 10)}.{finishAll && keep < 10 ? ` ${aboutDate(finishAll, start)} if you read every day.` : ''}</p>}
-        <p className={sim.simNote}>{place > 0 ? `From page ${shown(place)} of ${MUSHAF_PAGES}, what you’ve logged.` : 'From the start of a new reading.'}</p>
+        <p className={sim.simNote}>{unread ? 'Your reading couldn’t be read just now, so this is from the start of a reading. Type the pages a day you’d read.'
+          : place > 0 ? `From page ${shown(place)} of ${MUSHAF_PAGES}, what you’ve logged.` : 'From the start of a new reading.'}</p>
       </section>
 
       {pace.kind === 'plan' && (
@@ -65,7 +68,7 @@ export function QuranSimulator({ start, place: logged, pace: real }: {
       <label className={s.label} htmlFor="q-pace">Pages a day</label>
       <input id="q-pace" className={s.input} inputMode="decimal" type="number" min={0} step={0.5} value={pace.perDay}
         onChange={(e) => setTyped(Math.max(0, Number(e.target.value) || 0))} />
-      {real == null && <p className={s.help} style={{ marginTop: 8 }}>From what you plan to read. Your own pace shows here after 14 days of reading.</p>}
+      {real == null && !unread && <p className={s.help} style={{ marginTop: 8 }}>From what you plan to read. Your own pace shows here after 14 days of reading.</p>}
       {real != null && typed !== null && (
         <button type="button" className={sim.simLink} onClick={() => setTyped(null)}><strong>Use my own pace</strong> ({shown(real)} pages a day)</button>
       )}
