@@ -1,4 +1,4 @@
-// FAMILY-GAME (Reviewer #830 23:05): the set-up screen.
+// FAMILY-GAME, "Family Qur'an night" (Reviewer #830 08:01): who's playing and tonight's surah.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,31 +9,26 @@ import { FamilySetup, type GameSetup } from './FamilyGame';
 afterEach(cleanup);
 
 describe('FAMILY-GAME: setting up', () => {
-  it('two teams to start; typed names or "Team N"; one surah; ten questions; nothing stored', async () => {
+  it('two names to start, up to eight; blanks become "Player N"; tonight\'s surah; nothing stored', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const got: GameSetup[] = [];
     const user = userEvent.setup();
     render(<MemoryRouter><FamilySetup onStart={(g) => got.push(g)} /></MemoryRouter>);
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
-    await user.click(screen.getByRole('radio', { name: '3 teams' }));
-    await user.type(screen.getByRole('textbox', { name: "Team 2's name" }), 'Grandma');
-    const one = shownSurahs().find((e) => e.questions.length >= 5)!;
-    await user.click(screen.getByRole('button', { name: one.name }));
-    await user.click(screen.getByRole('radio', { name: '5' }));
+    for (let i = 0; i < 6; i += 1) await user.click(screen.getByRole('button', { name: 'Add a name' }));
+    expect(screen.getAllByRole('textbox')).toHaveLength(8);
+    expect(screen.queryByRole('button', { name: 'Add a name' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Take out player 8' }));
+    await user.type(screen.getByRole('textbox', { name: "Player 1's name" }), 'Yusuf');
+    await user.type(screen.getByRole('textbox', { name: "Player 3's name" }), 'Yusuf');
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true);
+    const one = shownSurahs()[0]!;
+    await user.click(screen.getByRole('radio', { name: one.name }));
     await user.click(screen.getByRole('button', { name: 'Start' }));
-    expect(got[0]!.teams).toEqual(['Team 1', 'Grandma', 'Team 3']);
-    expect(got[0]!.questions).toHaveLength(5);
-    expect(got[0]!.questions.every((x) => x.entry.surah === one.surah)).toBe(true);
+    expect(got[0]!.surah).toBe(one.surah);
+    expect(got[0]!.players.map((p) => p.name)).toEqual(['Yusuf', 'Player 2', 'Yusuf', 'Player 4', 'Player 5', 'Player 6', 'Player 7']);
+    expect(new Set(got[0]!.players.map((p) => p.id)).size).toBe(7);
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
-  });
-
-  it('with no surah chosen, Start waits', async () => {
-    const user = userEvent.setup();
-    render(<MemoryRouter><FamilySetup onStart={() => undefined} /></MemoryRouter>);
-    const one = shownSurahs()[0]!;
-    await user.click(screen.getByRole('button', { name: one.name }));
-    await user.click(screen.getByRole('button', { name: one.name }));
-    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

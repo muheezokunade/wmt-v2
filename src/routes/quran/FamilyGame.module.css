@@ -9,3 +9,6 @@
 }
 .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .note { margin: 8px 0 0; font-size: var(--fs-small); color: var(--ink-muted); }
+.nameRow { display: flex; gap: 8px; align-items: center; }
+.nameRow .input { flex: 1; min-width: 0; }
+.add { justify-self: start; margin-top: 8px; }
