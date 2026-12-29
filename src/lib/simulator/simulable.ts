@@ -1,14 +1,31 @@
 /**
  * GOAL-SIM: what may be simulated, and what may be saved back. The five prayers are never simulated (Reviewer #830 c790,
- * rule 1): not the built-in actions, and not an action that is only one of them. The title rule is the coach's own
- * `builtIn()` (workers/coach/src/check.ts), to be shared, not copied, once it's on main (asked on #830).
+ * rule 1): not the built-in actions, and not an action that is one of them, by its title (isPrayerTitle).
  */
 
 /** An action as the simulator sees it. `builtin` is the built-in prayer's name, when it is one. */
 export type SimAction = { title: string; builtin?: string | null };
 
-export function simulable(action: SimAction, isPrayerTitle: (title: string) => boolean = () => false): boolean {
-  return !action.builtin && !isPrayerTitle(action.title);
+/**
+ * GOAL-SIM (Claude 4's read, 2; Reviewer 13:44: "a prayer must never look like an amount to raise or lower"): an action of the
+ * member's own that is one of the five prayers, however it's worded. The coach has no shared list of prayer titles on main
+ * to take, so this is the simulator's own, and it errs on the safe side: a prayer's name is enough, unless it only says when
+ * something else is done ("Read 2 pages after Fajr"). "The five prayers" and praying them on time count too.
+ */
+const PRAYER_NAME = /\b(?:fajr|fajar|subh|subuh|dhuhr|duhr|zuhr|zuhur|dhuhur|zohr|zohar|jumu['’]?ah|jumm?ah?|jumuah|asr|asar|maghrib|magrib|isha|isha['’]?a|ishai)\b/gi;
+const WHEN = /\b(?:after|before|following|until|till|by|at|around|from|since|between|near|close to)\s*$/i;
+const FIVE = /\b(?:five|5)\s+(?:daily\s+)?(?:prayers?|salah|salat|solat|solah|swalat)\b|\b(?:pray|prayers?|salah|salat|solat|solah)\b[^.]{0,20}\bon time\b|\bobligatory prayers?\b|\bfard\b/i;
+
+export function isPrayerTitle(title: string): boolean {
+  if (FIVE.test(title)) return true;
+  for (const m of title.matchAll(PRAYER_NAME)) {
+    if (!WHEN.test(title.slice(0, m.index))) return true;
+  }
+  return false;
+}
+
+export function simulable(action: SimAction, isPrayer: (title: string) => boolean = isPrayerTitle): boolean {
+  return !action.builtin && !isPrayer(action.title);
 }
 
 /** An action's amount is saved as a whole number from 1 to 1,000 (`tasks.amount`). */

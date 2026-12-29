@@ -37,7 +37,7 @@ export function Component() {
   const today = new Date();
   const goals = useGoals(space.id, auth.user?.id ?? null, monthStart(today));
   const goal = goals.data?.find((g) => g.id === params.get('goal'));
-  const action = goal?.actions.filter((a) => simulable({ title: a.title, builtin: null }))[Number(params.get('action') ?? 0)];
+  const action = goal?.actions.filter((a) => simulable({ title: a.title }))[Number(params.get('action') ?? 0)];
 
   const [amount, setAmount] = useState(() => Number(params.get('amount') ?? action?.amount ?? 1) || 1);
   const [unit, setUnit] = useState(() => params.get('unit') ?? goal?.target_unit ?? 'pages');
