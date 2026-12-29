@@ -178,12 +178,13 @@ function Climb({ game, verses, act }: { game: Game; verses: Map<number, MushafVe
 function End({ game, onAgain }: { game: Game; onAgain: () => void }) {
   return <section className={s.round} aria-labelledby="fg-end">
     <h2 id="fg-end" className={s.big}>{endWords(game.climbState.reached, knownSurah(game.surah)?.name ?? '')}</h2>
-    <section aria-labelledby="fg-points">
+    {/* c846, 2: no points unless a question of Show your hands was answered. */}
+    {game.handsDone > 0 && <section aria-labelledby="fg-points">
       <h3 id="fg-points" className={s.label}>Tonight&apos;s points</h3>
       <ol className={s.board}>
         {pointsBoard(game).map((row) => <li key={row.id}><span>{row.name}</span><span className={s.points}>{row.points}</span></li>)}
       </ol>
-    </section>
+    </section>}
     <Button block className={k.button} onClick={onAgain}>Play again</Button>
     <ButtonLink block variant="secondary" className={`${k.button} ${k.soft}`} to={HOME}>Back to Know a surah</ButtonLink>
   </section>;

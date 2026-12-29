@@ -50,6 +50,8 @@ export type Game = {
   climbState: ClimbState;
   /** Points by player id, from Show your hands only. */
   points: Record<number, number>;
+  /** Questions of Show your hands answered (Next pressed). No points are shown at the end without one (Reviewer c846, 2). */
+  handsDone: number;
 };
 
 const key = (surah: number, q: SurahQuestion) => `${surah}:${q.question}`;
@@ -95,7 +97,7 @@ export function newGame(players: Player[], surah: number, random: () => number =
   return {
     players, surah, phase: 'learn', ayah: 0, hands, climb,
     handsState: { index: 0, stage: 'question', got: [] }, climbState: freshClimb(),
-    points: Object.fromEntries(players.map((p) => [p.id, 0])),
+    points: Object.fromEntries(players.map((p) => [p.id, 0])), handsDone: 0,
   };
 }
 
@@ -169,8 +171,9 @@ export function play(game: Game, action: Action): Game {
       const points = { ...game.points };
       for (const id of game.handsState.got) points[id] = (points[id] ?? 0) + HAND_POINTS;
       const index = game.handsState.index + 1;
-      if (index < game.hands.length) return { ...game, points, handsState: { index, stage: 'question', got: [] } };
-      return { ...game, points, phase: game.climb.length ? 'climb' : 'end', handsState: { ...game.handsState, got: [] } };
+      const handsDone = game.handsDone + 1;
+      if (index < game.hands.length) return { ...game, points, handsDone, handsState: { index, stage: 'question', got: [] } };
+      return { ...game, points, handsDone, phase: game.climb.length ? 'climb' : 'end', handsState: { ...game.handsState, got: [] } };
     }
     case 'pick':
       if (game.phase !== 'climb' || c.locked || c.reached !== null || c.removed.includes(action.choice) || !g?.choices.includes(action.choice)) return game;

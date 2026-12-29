@@ -10,6 +10,7 @@ import {
 } from '../../lib/questionReports';
 import { knownSurahs, type SurahQuestion } from '../../lib/knowASurah';
 import { formatDateTimeIn } from '../../lib/time';
+import { askServer, openAfresh } from '../../lib/reload';
 import s from './Admin.module.css';
 
 const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos');
@@ -35,6 +36,9 @@ export function Component() {
       return keys.flatMap((k) => { const hit = known.get(k); return hit ? [{ key: k, surah: hit.surah, q: hit.q }] : []; });
     },
   });
+  // c846, 1: an old copy of the app hasn't the newest questions, so their reports look "no longer in the app". Clear only on
+  // the version the server has now.
+  const version = useQuery({ queryKey: ['app-version-now'], enabled: allowed, staleTime: 60_000, queryFn: () => askServer() });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +73,7 @@ export function Component() {
       {!reports.data && !notLoaded(reports) && <p className={s.empty}>Loading…</p>}
       {notLoaded(reports) && <LoadError what="the reports" reads={[reports]} />}
       {reports.data && <ReportList list={reports.data.shown} gone={reports.data.gone} withdrawn={withdrawn.data ?? []} busy={busy}
+        clear={version.data === 'same' ? 'yes' : version.data === 'new' ? 'update' : 'no'} onUpdate={() => void openAfresh()}
         onClearGone={(g) => void act('gone', async () => { for (const key of g.keys) await lookedAt(space.id, key); })}
         onLooked={(r) => void act(r.question, () => lookedAt(space.id, r.question))}
         onWithdraw={(r) => void act(r.question, () => withdraw(space.id, r.surah, r.question))}
@@ -80,10 +85,12 @@ export function Component() {
 export type Withdrawn = { key: string; surah: number; q: SurahQuestion };
 
 /** The page's list, without reading or saving anything (the preview uses it too). */
-export function ReportList({ list, gone = { keys: [], reports: 0 }, withdrawn, busy, onLooked, onWithdraw, onBringBack, onClearGone }: {
+export function ReportList({ list, gone = { keys: [], reports: 0 }, withdrawn, busy, onLooked, onWithdraw, onBringBack, onClearGone, clear = 'yes', onUpdate }: {
   list: ShownReport[]; gone?: GoneReports; withdrawn: Withdrawn[]; busy: string | null;
   onLooked: (r: ShownReport) => void; onWithdraw: (r: ShownReport) => void; onBringBack: (w: Withdrawn) => void;
   onClearGone?: (g: GoneReports) => void;
+  /** c846, 1: 'yes' on the newest app; 'update' while a newer one waits; 'no' while that isn't known yet. */
+  clear?: 'yes' | 'update' | 'no'; onUpdate?: () => void;
 }) {
   const surahName = (n: number) => knownSurahs.find((e) => e.surah === n)?.name ?? `Surah ${n}`;
   return <>
@@ -92,7 +99,8 @@ export function ReportList({ list, gone = { keys: [], reports: 0 }, withdrawn, b
     {/* c840, 1: reports about questions the app no longer has (reworded or removed), so the waiting count never sticks. */}
     {gone.reports > 0 && <div className={s.tile} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
       <p className={s.itemName} style={{ margin: 0 }}>{plural(gone.reports, 'report', 'reports')} about {gone.keys.length === 1 ? 'a question' : 'questions'} no longer in the app</p>
-      <Button variant="secondary" disabled={busy === 'gone'} onClick={() => onClearGone?.(gone)}>Clear</Button>
+      {clear === 'yes' && <Button variant="secondary" disabled={busy === 'gone'} onClick={() => onClearGone?.(gone)}>Clear</Button>}
+      {clear === 'update' && <p className={s.itemLine} style={{ margin: 0 }}>Update the app to see these. <button type="button" className={s.tapName} onClick={onUpdate}>Update</button></p>}
     </div>}
     <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
       {list.map((r) => <li key={r.question} className={s.tile}>

@@ -26,3 +26,16 @@ it('nothing at all: "Nothing to look at"', () => {
   render(<MemoryRouter><ReportList {...props} /></MemoryRouter>);
   expect(screen.getByText(/Nothing to look at/)).toBeTruthy();
 });
+
+it('c846, 1: while a newer app waits, no Clear: "Update the app to see these."', async () => {
+  const onClearGone = vi.fn();
+  const onUpdate = vi.fn();
+  render(<MemoryRouter><ReportList {...props} gone={{ keys: ['0123456789abcdef'], reports: 2 }} onClearGone={onClearGone} clear="update" onUpdate={onUpdate} /></MemoryRouter>);
+  expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+  expect(screen.getByText(/Update the app to see these\./)).toBeTruthy();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Update' }));
+  expect(onUpdate).toHaveBeenCalled();
+  cleanup();
+  render(<MemoryRouter><ReportList {...props} gone={{ keys: ['0123456789abcdef'], reports: 2 }} onClearGone={onClearGone} clear="no" /></MemoryRouter>);
+  expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+});

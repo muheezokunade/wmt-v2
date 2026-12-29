@@ -147,6 +147,9 @@ describe('FAMILY-GAME: the night', () => {
     expect(screen.getByRole('heading', { name: 'Player 1, read this one aloud' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'End game' }));
     await user.click(screen.getByRole('button', { name: 'End the game' }));
+    // c846, 2: ended before any question of Show your hands: no points at all.
+    expect(screen.queryByText('Tonight’s points')).toBeNull();
+    expect(screen.queryByText("Tonight's points")).toBeNull();
     expect(screen.getByRole('heading', { name: `You learned ${surah.name} together` })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Play again' }));
     expect(screen.getByRole('heading', { name: "Who's playing?" })).toBeTruthy();
