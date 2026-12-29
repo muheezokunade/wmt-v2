@@ -16,7 +16,7 @@ type Options = {
 };
 
 /** Renders the real routes with a signed-in (or signed-out) member, without Supabase. */
-export function renderApp(path: string, { auth = { status: 'signed-in', user: TEST_USER }, spaces = [TEST_SPACE] }: Options = {}) {
+export function renderApp(path: string | { pathname: string; search?: string; state?: unknown }, { auth = { status: 'signed-in', user: TEST_USER }, spaces = [TEST_SPACE] }: Options = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   if (auth.user && spaces) queryClient.setQueryData(mySpacesKey(auth.user.id), spaces);
   const router = createMemoryRouter(routes, { initialEntries: [path] });

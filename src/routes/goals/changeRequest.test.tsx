@@ -176,3 +176,27 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     expect(screen.getByText('She cancelled it')).toBeTruthy();
   });
 });
+
+describe('GOAL-SIM (Claude 4\'s read, 1): "Apply to my goal" brings the amount', () => {
+  it('the editor opens with the simulated amount filled in and one line saying where it came from; nothing is saved', async () => {
+    vi.setSystemTime(new Date(2027, 1, 28, 13, 0)); // 28 Feb, 13:00: March's window is open, so the action can be changed here
+    open({ pathname: '/goals/g1/edit', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    expect(await screen.findByText('From the simulator: 3 each time. Nothing changes until you tap Save.')).toBeTruthy();
+    // The action opens; "Each tick counts as" is under More options.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /More options/ }));
+    await waitFor(() => expect((document.querySelector('#action-amount') as HTMLInputElement | null)?.value).toBe('3'));
+    expect(requests.requestActionChange).not.toHaveBeenCalled();
+  });
+
+  it('a running action outside the window: the request opens with the amount filled in, and only sends on its own button', async () => {
+    open({ pathname: '/goals/g1/change/t1', search: `?month=${MARCH}`, state: { simulated: { actionId: 't1', amount: 3 } } });
+    expect(await screen.findByText('From the simulator: 3 each time. Nothing changes until an admin says yes.')).toBeTruthy();
+    expect(requests.requestActionChange).not.toHaveBeenCalled();
+  });
+
+  it('no simulated amount: the editor opens as before', async () => {
+    open(`/goals/g1/edit?month=${MARCH}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/From the simulator/)).toBeNull();
+  });
+});

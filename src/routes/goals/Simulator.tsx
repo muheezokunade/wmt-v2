@@ -151,8 +151,10 @@ export function Component() {
         {goal && action && (
           <div style={{ marginTop: 20 }}>
             {!save.exact && <p className={s.note}>Your goal saves whole numbers from 1 to 1,000, so this would be {save.amount} each time.</p>}
-            {leads === 'request' && <p className={s.note}>Changing a running action this month is a request to an admin. The editor will ask for you.</p>}
-            <Button block onClick={() => navigate(`/goals/${goal.id}/edit`, { state: { simulated: { actionId: action.id, amount: save.amount } } })}>Apply to my goal</Button>
+            {leads === 'request' && <p className={s.note}>Changing a running action this month is a request to an admin. It opens with this amount filled in.</p>}
+            {/* Claude 4's read, 1: the amount arrives filled in; nothing saves until Save, or the request is sent. */}
+            <Button block onClick={() => navigate(leads === 'request' ? `/goals/${goal.id}/change/${action.id}?month=${goal.month}` : `/goals/${goal.id}/edit`,
+              { state: { simulated: { actionId: action.id, amount: save.amount } } })}>Apply to my goal</Button>
           </div>
         )}
         {!goal && <ButtonLink to="/goals" variant="secondary" block>Back to Goals</ButtonLink>}

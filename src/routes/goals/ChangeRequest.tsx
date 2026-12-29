@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -80,6 +80,8 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // GOAL-SIM (Claude 4's read, 1): a running action outside the window: the simulated amount arrives here, in the request.
+  const simulated = (useLocation().state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated;
 
   if (!action || !goal) {
     return (
@@ -92,7 +94,8 @@ export function Component() {
     );
   }
 
-  const edited = draft ?? { ...action };
+  const fromSim = simulated?.actionId === action.id && typeof simulated.amount === 'number' ? simulated.amount : null;
+  const edited = draft ?? { ...action, ...(fromSim !== null ? { amount: fromSim } : {}) };
   const before = shapeOf(action);
   const after = shapeOf(edited);
   const diff = changes(before, after);
@@ -167,6 +170,7 @@ export function Component() {
 
             {kind === 'edit' ? (
               <>
+                {fromSim !== null && <p className={s.help} role="status">From the simulator: {fromSim} each time. Nothing changes until an admin says yes.</p>}
                 <ActionEditor action={edited} onChange={(patch) => setDraft({ ...edited, ...patch })} />
                 {diff.length > 0 ? (
                   <BeforeAfter caption="What changes" rows={diff} />

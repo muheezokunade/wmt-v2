@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldError, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
@@ -138,14 +138,27 @@ export function Component() {
   const changeRequests = useMyActionRequests(space.id, Boolean(id && auth.user));
   const motion = useMotion();
   const tick = useTick();
+  // GOAL-SIM (Claude 4's read, 1): "Apply to my goal" opens this with the simulated amount filled in. Nothing saves until Save.
+  const simulated = (useLocation().state as { simulated?: { actionId?: string; amount?: number } } | null)?.simulated;
+  const simApplied = useRef(false);
+  const [fromSim, setFromSim] = useState<number | null>(null);
 
   useEffect(() => {
     if (!existing || written) return;
     const kept = keepAs ? keptGoalEdit(keepAs, existing) : null;
     setRestored(kept !== null);
     changed.current = kept !== null;
-    setDraft(kept ?? { ...existing, actions: existing.actions.map((a) => ({ ...a })) });
-  }, [existing, written, keepAs]);
+    const start = kept ?? { ...existing, actions: existing.actions.map((a) => ({ ...a })) };
+    const at = simulated && !simApplied.current ? start.actions.findIndex((a) => a.id === simulated.actionId) : -1;
+    if (at >= 0 && typeof simulated?.amount === 'number') {
+      simApplied.current = true;
+      start.actions[at] = { ...start.actions[at]!, amount: simulated.amount };
+      changed.current = true;
+      setOpenAction(at);
+      setFromSim(simulated.amount);
+    }
+    setDraft(start);
+  }, [existing, written, keepAs, simulated]);
   useEffect(() => {
     if (!written || !keepAs || finished.current || (id && !existing)) return;
     if (!changed.current) return;
@@ -374,6 +387,9 @@ export function Component() {
             <span>We kept what you’d started.</span>
             <button type="button" onClick={startAgain}>Start again</button>
           </div>
+        )}
+        {fromSim !== null && (
+          <p className={`${s.planNote} ${s.keptNote}`} role="status">From the simulator: {withCommas(fromSim)} each time. Nothing changes until you tap Save.</p>
         )}
         {!id && !template && from !== 'welcome' && <CoachOffer month={params.get('month')} from={from} atOnce />}
         {locked && (
