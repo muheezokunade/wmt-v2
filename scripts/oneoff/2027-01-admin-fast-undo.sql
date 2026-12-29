@@ -51,6 +51,11 @@ $o$    select m.user_id, private.current_family(m.user_id, p_space) as family_id
        and private.current_buddy(p_space, m.user_id) is null
 $o$);
 select pg_temp.af_unpatch('public.admin_members(uuid, boolean)',
+$n$    select jsonb_agg(row_to_json(x)::jsonb - 'sort_key' order by x.sort_key, x.first_name nulls last, x.user_id)
+$n$,
+$o$    select jsonb_agg(row_to_json(x)::jsonb - 'sort_key' order by x.sort_key, x.first_name nulls last)
+$o$);
+select pg_temp.af_unpatch('public.admin_members(uuid, boolean)',
 $n$          -- ADMIN-FAST: each member's date, family and buddy for the whole space at once.
           join private.member_days(p_space) d on d.user_id = m.user_id
           left join private.current_families(p_space) cf on cf.user_id = m.user_id

@@ -10,7 +10,8 @@
 --      private.current_families(space)  current_family's rule, with those dates;
 --      private.current_buddies(space)   current_buddy's rule, with those dates.
 --    public.admin_members, private.admin_waiting and private.no_buddy use them, changed in place (each text checked to
---    appear exactly once), so updates waiting to change other parts of them keep theirs.
+--    appear exactly once), so updates waiting to change other parts of them keep theirs. The Members list also sorts by
+--    user id last, so people with the same first name keep one order.
 -- 2. An index on task_days (owner_id, ticked_at), for the Members list's "quiet for N days": the latest tick is one look.
 --
 -- Times (scripts/perf, 1,000 made-up members, 90 days with the five prayers, the earlier updates in, median of three):
@@ -110,6 +111,13 @@ $n$          -- ADMIN-FAST: each member's date, family and buddy for the whole s
           left join public.buddy_families f on f.id = cf.family_id
           left join private.current_buddies(p_space) cb on cb.user_id = m.user_id
           left join public.profiles b on b.id = cb.buddy_id
+$n$);
+
+-- The Members list's order: people with the same first name in a fixed order (Reviewer, 17:22), by user id last.
+select pg_temp.af_patch('public.admin_members(uuid, boolean)',
+$o$    select jsonb_agg(row_to_json(x)::jsonb - 'sort_key' order by x.sort_key, x.first_name nulls last)
+$o$,
+$n$    select jsonb_agg(row_to_json(x)::jsonb - 'sort_key' order by x.sort_key, x.first_name nulls last, x.user_id)
 $n$);
 
 -- Who has no buddy.

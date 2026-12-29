@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(14);
+select plan(15);
 
 create function pg_temp.id(x text) returns uuid language sql as $$ select ('5fa00000-0000-4000-8000-' || lpad(x, 12, '0'))::uuid $$;
 create function pg_temp.same(p_space uuid) returns table (days int, families int, buddies int, members int) language sql as $$
@@ -97,13 +97,17 @@ $$;
 select is((select string_agg(x::text, ',' order by x::text) from private.no_buddy(pg_temp.id('a1')) x),
           (select string_agg(x::text, ',' order by x::text) from pg_temp.old_no_buddy(pg_temp.id('a1')) x),
   'no_buddy: the same rows as before');
+update public.profiles set first_name = 'Twin' where id in (pg_temp.id('e10'), pg_temp.id('e11'));
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('e12'), 'role', 'authenticated')::text, true);
 set local role authenticated;
-create temp table members as select x from jsonb_array_elements(public.admin_members(pg_temp.id('a1'), false)) x;
+create temp table members as select x, n from jsonb_array_elements(public.admin_members(pg_temp.id('a1'), false)) with ordinality t(x, n);
 create temp table waiting as select public.admin_waiting(pg_temp.id('a1')) as w;
 reset role;
 select is((select x ->> 'family_name' || ' / ' || (x ->> 'buddy_name') from members where x ->> 'user_id' = pg_temp.id('e1')::text),
   'Family One / Sample e2', 'the Members list: family and buddy');
+select ok((select n from members where x ->> 'user_id' = pg_temp.id('e10')::text) + 1
+          = (select n from members where x ->> 'user_id' = pg_temp.id('e11')::text),
+  'two members with the same first name: in user id order, one after the other');
 select is((select (w ->> 'no_family')::int from waiting),
           (select count(*)::int from public.memberships m where m.space_id = pg_temp.id('a1') and m.status = 'active'
               and m.role not in ('owner', 'admin') and private.current_family(m.user_id, pg_temp.id('a1')) is null
