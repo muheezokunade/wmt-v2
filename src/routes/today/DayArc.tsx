@@ -177,14 +177,9 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, figur
             </g>
           );
         })}
-        {/* ARC-NOW in Plain: the prayer it's in, lit in the accent, and the ones ahead hollow. Only while it counts down. */}
-        {here.next && prayers.filter((p) => p.hour < endHour && nowHour !== null && (p.label === here.current || p.hour > nowHour)).map((p) => {
-          const q = pos(p.hour);
-          return p.label === here.current
-            ? <g key={p.label} data-lit=""><circle cx={q.x} cy={q.y} r="11" fill="var(--accent)" opacity="0.22" /><circle cx={q.x} cy={q.y} r="5" fill="var(--accent)" /></g>
-            : <circle key={p.label} cx={q.x} cy={q.y} r="4.5" fill="var(--surface)" stroke="var(--ink-muted)" strokeWidth="1.5" data-ahead="" />;
-        })}
-        {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={l.name === here.current ? s.arcNameHere : undefined} timeClass={l.name === here.current ? s.arcTimeHere : undefined} />)}
+        {/* ARC-NOW in Plain: Plain draws no prayer dots (its dots are actions, and the sun is already the accent), so the
+            prayer it's in is lit in its name: bold, in the accent. No hollow dots ahead, which would read as open actions. */}
+        {labels.map((l) => l.spot && <LabelText key={l.name} x={l.spot.lx} y={l.spot.ly} anchor={l.spot.anchor} name={l.name} time={l.time} className={l.name === here.current ? s.arcNamePlainHere : undefined} timeClass={l.name === here.current ? s.arcTimePlainHere : undefined} />)}
         {closes && <LabelText x={end.x} y={end.y + 22} anchor="middle" name="Lock" time={closes} />}
         {nowAt && <text x={nowAt.x} y={nowAt.y} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--look-label, var(--ink-muted))" data-now="">Now</text>}
       </svg>}

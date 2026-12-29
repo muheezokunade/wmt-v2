@@ -1,12 +1,13 @@
 import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { arcNow, inWords } from '../../lib/arcNow';
 import { DayArc } from './DayArc';
 
 const prayers = [
   ['Fajr', '05:45'], ['Dhuhr', '12:56'], ['Asr', '16:11'], ['Maghrib', '18:40'], ['Isha', '19:52'],
-].map(([label, time]) => ({ label, time, key: label.toLowerCase(), hour: Number(time.slice(0, 2)) + Number(time.slice(3)) / 60 }));
+].map(([label, time]: string[]) => ({ label: label!, time: time!, key: label!.toLowerCase(), hour: Number(time!.slice(0, 2)) + Number(time!.slice(3)) / 60 }));
 const live = { sunriseHour: 6.95 };
+afterEach(() => { delete document.documentElement.dataset.look; });
 
 describe('ARC-NOW: which prayer the day is in, and the line under the %', () => {
   it('lights the prayer whose time it is, and counts down to the next', () => {
@@ -45,8 +46,9 @@ const arc = (nowHour: number | null, now: typeof live | null, closes: string | n
   <DayArc prayers={prayers} startHour={5} endHour={23} nowHour={nowHour} tasks={[]} figure={53} unit="%" subline="of today" closes={closes ?? undefined} now={now} />,
 );
 
-describe('ARC-NOW on the arc', () => {
+describe('ARC-NOW on the arc (Dawn and Dusk draw it; Plain lights only the name)', () => {
   it('one prayer is lit and the ones after it are hollow', () => {
+    document.documentElement.dataset.look = 'dawn';
     const { container } = arc(17, live);
     expect(container.querySelectorAll('[data-lit]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-ahead]')).toHaveLength(2);
@@ -64,6 +66,14 @@ describe('ARC-NOW on the arc', () => {
     const { container } = arc(23.3, live);
     expect(container.querySelector('[data-lit]')).toBeNull();
     expect(container.querySelector('[data-arc-next]')?.textContent).toBe('');
+  });
+  it('in Plain the name is lit and no dots are added, since Plain\'s dots are actions', () => {
+    delete document.documentElement.dataset.look;
+    const { container } = arc(17, live);
+    expect(container.querySelector('[data-ahead]')).toBeNull();
+    const lit = [...container.querySelectorAll('tspan')].filter((t) => /PlainHere/.test(t.getAttribute('class') ?? ''));
+    expect(lit.map((t) => t.textContent)).toEqual(['Asr', '4:11pm']);
+    expect(container.querySelector('[data-arc-next]')?.textContent).toBe('Maghrib in 1h 40m');
   });
   it('a day with no lock (before their first day, or nothing to do) has no line at all', () => {
     const { container } = arc(17, live, null);
