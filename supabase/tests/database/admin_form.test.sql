@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(11);
+select plan(16);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 create function pg_temp.u(n int) returns uuid language sql immutable as $$ select ('f9975900-0000-4000-8000-0000000000e' || n)::uuid $$;
@@ -79,6 +79,40 @@ select pg_temp.as_user(1);
 set local role authenticated;
 select is((select public.missed_day_page(pg_temp.s(), '2027-03-10') ->> 'reason') || ' ' || (select pct from public.my_day_results(pg_temp.s()) where day = '2027-03-10'),
   'prayer 100', 'PAR-14: and she still sees the prayer and her own %');
+reset role;
+
+
+-- Members' 7-day average (Reviewer, #830 29 Dec 18:18). Rows written straight into day_results, as the close leaves them:
+--   u5: six days met at 90%, then a day missed for a prayer (own actions 100%).
+--   u6: the same six, then a day missed for an own MUST (own actions 80%).
+--   u7: the same six, then a day under the standard (60%).
+--   u8: seven days missed for a compulsory item from 10 March; and before the start date, six met and a MUST left on 9 March.
+reset role;
+insert into auth.users (id, email) select pg_temp.u(n), 'af-' || n || '@example.test' from unnest(array[5, 6, 7, 8]) n;
+update public.profiles set gender = 'brother', first_name = 'Member' where id::text like 'f9975900-%' and first_name is null;
+insert into public.memberships (space_id, user_id, role) select pg_temp.s(), pg_temp.u(n), 'member' from unnest(array[5, 6, 7, 8]) n;
+insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct, must_missed, blocked)
+select pg_temp.s(), pg_temp.u(n), d::date, 'met'::public.day_status, 10, 9, 90, false, false
+  from unnest(array[5, 6, 7]) n cross join generate_series(date '2027-03-11', date '2027-03-16', interval '1 day') d
+union all select pg_temp.s(), pg_temp.u(5), '2027-03-10', 'missed', 3, 3, 100, true, false
+union all select pg_temp.s(), pg_temp.u(6), '2027-03-10', 'missed', 5, 4, 80, true, false
+union all select pg_temp.s(), pg_temp.u(7), '2027-03-10', 'missed', 5, 3, 60, false, false
+union all select pg_temp.s(), pg_temp.u(8), d::date, 'missed', 3, 3, 100, true, false from generate_series(date '2027-03-10', date '2027-03-16', interval '1 day') d
+union all select pg_temp.s(), pg_temp.u(8), d::date, 'met'::public.day_status, 10, 9, 90, false, false from generate_series(date '2027-03-03', date '2027-03-08', interval '1 day') d
+union all select pg_temp.s(), pg_temp.u(8), '2027-03-09', 'missed', 3, 3, 100, true, false;
+create function pg_temp.week(n int) returns text language sql as $$
+  select coalesce(m ->> 'avg7', 'null') || ' ' || (m ->> 'missed7') from jsonb_array_elements(public.admin_members(pg_temp.s())) m
+   where m ->> 'user_id' = pg_temp.u(n)::text
+$$;
+select pg_temp.as_user(9);
+set local role authenticated;
+select set_config('wmt.test_now', '2027-03-17 08:00+00', true);
+select is(pg_temp.week(5), pg_temp.week(6), 'AF-1: Members: a prayer left and an own MUST left give the same average and the same missed days');
+select is(pg_temp.week(5), '90 1', 'AF-2: the compulsory day is left out of the average and still counted as missed');
+select is(pg_temp.week(7), '85 1', 'AF-3: a day under the standard still counts in the average, as before');
+select is(pg_temp.week(8), 'null 7', 'AF-4: every day missed for a compulsory item: no average ("—")');
+select set_config('wmt.test_now', '2027-03-10 08:00+00', true);
+select is(pg_temp.week(8), '91 1', 'AF-5: before the start date a MUST left counts in the average, as before');
 reset role;
 
 select * from finish();
