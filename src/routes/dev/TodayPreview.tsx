@@ -1,5 +1,8 @@
 import { seedMissedDay } from './missedDaySample';
 import { useState } from 'react';
+import { AppShell } from '../../app/AppShell';
+import { CoachApiContext, coachKey } from '../../lib/coach';
+import { pretend } from './CoachPreview';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
@@ -36,6 +39,7 @@ import { addDays } from '../../lib/excused';
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
  * MISSED-DAY-PAGE: /dev/today/missed/<yesterday>, with ?why= (see missedDaySample).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
+ * COACH-BUTTON: ?coach=<a state of /dev/coach> has the whole app frame round it, with the coach's button.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * FEE-DEADLINE: ?feedue is the fee due 2 days ago, unpaid, with its deadline (11pm Lagos) 3 days from now.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -356,13 +360,22 @@ export function TodayPreview() {
     });
     return qc;
   });
+  const [coach] = useState(() => {
+    const state = new URLSearchParams(window.location.search).get('coach');
+    if (!state) return null;
+    const made = pretend(state);
+    void made.state().then((now) => client.setQueryData(coachKey(USER.id), now));
+    return made;
+  });
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
-          </div>
+          {coach ? <CoachApiContext.Provider value={coach}><AppShell /></CoachApiContext.Provider> : (
+            <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+              <Outlet />
+            </div>
+          )}
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

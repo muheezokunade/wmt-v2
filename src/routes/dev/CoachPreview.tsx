@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { AppShell } from '../../app/AppShell';
 import { SpaceContext } from '../../app/space';
+import { CoachDock } from '../../components/CoachDock';
+import { BottomNav } from '../../components/ui';
 import { AuthContext } from '../../lib/auth';
 import { CoachApiContext, CoachError, coachKey, type CoachApi, type CoachFailure, type CoachState, type CoachTurn } from '../../lib/coach';
 import type { CoachPlan, CoachReply } from '../../lib/coachPlan';
+import { useCoachPanel } from '../../lib/coachPanel';
 import { COACH_VERSION } from '../../lib/coachWords';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { profileKey } from '../../lib/you';
@@ -49,17 +52,22 @@ function goal(id: string, month: string, title: string, pillar: Goal['pillar'], 
     actions: actions.map((a, i) => ({ id: `${id}${i}`, title: a, schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false })) };
 }
 
-function pretend(state: string): CoachApi {
+/** Also for /dev/today?coach=<state>, where the button stands on a real page. */
+export function pretend(state: string): CoachApi {
   const wait = (ms = 700) => new Promise<void>((done) => { window.setTimeout(done, ms); });
   const session: CoachState['session'] = TURNS[state] ? { id: 'dev-session', month: nextMonthStart(new Date()), turns: TURNS[state]!, turns_left: state === 'last' || state === 'after' ? 0 : 8 - TURNS[state]!.length } : null;
   const breaks: Record<string, CoachFailure> = { offline: 'network', slow: 'slow', today: 'today', resting: 'resting', off: 'closed', server: 'server', ended: 'ended' };
   let sent = TURNS[state]?.length ?? 0;
+  // ?button=off: they've turned the round button off.
+  let off = new URLSearchParams(window.location.search).get('button') === 'off';
   return {
     state: async () => ({ open: state !== 'closed' && state !== 'shut', shut: state === 'shut', agreed: state === 'agree' || state === 'full' || state === 'shut' ? null : COACH_VERSION, full: state === 'full', session }),
     agree: () => wait(300),
     stop: () => wait(300).then(() => false),
     finish: () => wait(100),
     save: async () => { await wait(300); return 'dev-goal'; },
+    buttonOff: async () => off,
+    setButtonOff: async (_user, next) => { await wait(300); off = next; },
     ask: async ({ text }) => {
       if (state === 'thinking') await new Promise(() => undefined);
       await wait();
@@ -69,6 +77,26 @@ function pretend(state: string): CoachApi {
       return { session_id: 'dev-session', said: text, reply, turns_left: 8 - sent };
     },
   };
+}
+
+/** ?coach=<state> on another preview: the coach's button over that page, with the tab bar the button stands on. */
+export function WithCoach({ client, user, bar, children }: { client: QueryClient; user: string; bar?: boolean; children: ReactNode }) {
+  const [api] = useState(() => {
+    const state = new URLSearchParams(window.location.search).get('coach');
+    if (!state) return null;
+    const made = pretend(state);
+    void made.state().then((now) => client.setQueryData(coachKey(user), now));
+    return made;
+  });
+  if (!api) return children;
+  return <CoachApiContext.Provider value={api}>{children && <main id="main">{children}</main>}{bar && <div style={{ position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div>}<CoachDock /></CoachApiContext.Provider>;
+}
+
+/** The page behind it: empty, and the coach open. */
+export function Component() {
+  const { ask, open } = useCoachPanel();
+  useEffect(() => { if (!ask) open(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 export function CoachPreview() {
@@ -97,8 +125,6 @@ export function CoachPreview() {
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
           <CoachApiContext.Provider value={api}>
-            {/* As at /goals/coach: like the goal editor, no tab bar on a phone. */}
-            <style>{'@media (max-width: 1023.98px) { div:has(> nav) { display: none } }'}</style>
             <AppShell />
           </CoachApiContext.Provider>
         </SpaceContext.Provider>

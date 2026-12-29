@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { SpaceContext } from '../../app/space';
+import { WithCoach } from './CoachPreview';
 import { BottomNav, LoadError } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
@@ -83,6 +85,7 @@ export function Component() {
   };
   const stored = useRef<Blob[]>([]);
   const [hidden, setHidden] = useState(false);
+  const qc = useQueryClient();
   const params = new URLSearchParams(window.location.search);
   // HIDE: ?admin may hide things; ?hidden is what the author of a hidden post and comment sees; ?family a reported family message.
   const mine = params.has('hidden');
@@ -112,6 +115,7 @@ export function Component() {
   };
   return (
     <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+      <div id={params.has('coach') ? 'main' : undefined}>
       {screen === 'photos' ? (
         <PhotoRantsPreview />
       ) : screen === 'voices' ? (
@@ -203,7 +207,10 @@ export function Component() {
           </CommunityHead>
         </>
       )}
-      <BottomNav />
+      </div>
+      {params.has('coach') ? <div style={{ position: 'sticky', bottom: 0, zIndex: 10 }}><BottomNav /></div> : <BottomNav />}
+      {/* COACH-BUTTON: ?coach=<state> has the coach's button here too. */}
+      {params.has('coach') && <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}><SpaceContext.Provider value={{ id: 'sample', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' }}><WithCoach client={qc} user={VOICE_USER.id}>{null}</WithCoach></SpaceContext.Provider></AuthContext.Provider>}
     </div>
   );
 }

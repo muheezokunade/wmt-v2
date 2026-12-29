@@ -71,7 +71,7 @@ const failed = [];
 /** Where a page was when a step failed, in the app's own words only: the coach's page may show a chat, so there it's just the path. */
 const state = (page) => Promise.race([
   page.evaluate(() => {
-    const talks = location.pathname.startsWith('/goals/coach');
+    const talks = Boolean(document.querySelector('[data-coach-panel]:not([hidden])'));
     const heads = talks ? [] : [...document.querySelectorAll('h1')].map((h) => h.textContent.trim().slice(0, 60));
     return `at ${location.pathname.replace(/[0-9a-f-]{36}/g, ':id')}, ${heads.length ? `"${heads.join('", "')}"` : talks ? 'the coach' : 'no heading'}, ${navigator.onLine ? 'online' : 'OFFLINE'}, sign-in ${localStorage.getItem('wmt-auth') ? 'saved' : 'NOT saved'}, service worker ${navigator.serviceWorker?.controller ? 'on' : 'off'}`;
   }).catch(() => 'the page could not be read'),
@@ -159,9 +159,21 @@ async function walk(browser, who, width, member) {
   try {
     await on('signed in, Goals offers the coach', async () => {
       await page.goto('/goals');
-      await page.getByRole('link', { name: /Plan with me/ }).waitFor({ timeout: 30_000 });
+      await page.locator('main').getByRole('button', { name: /Plan with me/ }).waitFor({ timeout: 30_000 });
       await picture('1-goals');
-      await page.getByRole('link', { name: /Plan with me/ }).click();
+      await page.locator('main').getByRole('button', { name: /Plan with me/ }).click();
+    });
+    await on('the button on Today opens it too, and closing goes back to Today', async () => {
+      await page.getByRole('button', { name: 'Close the coach' }).click();
+      await page.goto('/today');
+      await page.locator('[data-coach-button]').click({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Agree and start' }).waitFor();
+      await picture('1b-button');
+      await page.getByRole('button', { name: 'Close the coach' }).click();
+      await page.locator('[data-coach-button]').waitFor();
+      must(new URL(page.url()).pathname === '/today', 'closing left Today');
+      must(await page.locator('[data-coach-button]').evaluate((b) => b === document.activeElement), 'focus didn’t come back to the button');
+      await page.locator('[data-coach-button]').click();
     });
     await on('the first screen: nothing starts before both ticks', async () => {
       const start = page.getByRole('button', { name: 'Agree and start' });
@@ -215,6 +227,33 @@ async function walk(browser, who, width, member) {
       await page.goto(`/goals/${id}/edit?month=${month}`);
       await page.getByText(TITLE).first().waitFor({ timeout: 20_000 });
       await picture('6-goal-in-its-month');
+    });
+    await on('the round button off and on again: gone from the pages, and the chat stays', async () => {
+      const round = page.locator('[data-coach-button]');
+      const kept = () => ask(`select coach_button_hidden from public.profiles where id = '${member.id}'`);
+      const chats = count('coach_turns', member.id);
+      await page.goto('/today');
+      await round.click({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'About' }).click();
+      await page.getByRole('button', { name: /Hide the coach button/ }).click();
+      const toggle = page.getByRole('switch', { name: 'Show the coach button' });
+      await toggle.waitFor({ timeout: 20_000 });
+      must(await page.getByRole('dialog').count() === 0, 'the coach was still open over Settings');
+      await picture('6b-button-on');
+      await toggle.click();
+      await round.waitFor({ state: 'detached' });
+      await toggle.and(page.locator('[aria-checked="false"]:not([disabled])')).waitFor({ timeout: 20_000 });
+      must(kept() === 't', 'it wasn’t kept with their account');
+      await picture('6c-button-off');
+      await page.goto('/goals');
+      await page.locator('main').getByRole('button', { name: /Plan with me|Carry on with the coach/ }).waitFor({ timeout: 30_000 });
+      must(await round.count() === 0, 'the button is still on Goals');
+      must(count('coach_turns', member.id) === chats, 'their chat changed');
+      await page.goto('/you/settings');
+      await toggle.click({ timeout: 30_000 });
+      await round.waitFor({ state: 'attached' });
+      await toggle.and(page.locator('[aria-checked="true"]:not([disabled])')).waitFor({ timeout: 20_000 });
+      must(kept() === 'f', 'turning it on wasn’t kept');
     });
     await on('Stop: the chats are gone, and the goal stays', async () => {
       must(count('coach_turns', member.id) >= 2, 'there was no chat to delete');
@@ -273,8 +312,10 @@ async function others(browser) {
         const nothing = async () => must(!/coach|plan with me/i.test(await page.locator('body').innerText()), 'the coach is mentioned');
         await page.goto('/goals');
         await page.getByText('Walk every day').first().waitFor({ timeout: 30_000 });
-        await page.waitForTimeout(1500);
+        // The button comes when the page is idle, 1.2 to about 5 seconds in.
+        await page.waitForTimeout(6000);
         await nothing();
+        must(await page.locator('[data-coach-button]').count() === 0, 'the coach’s button is there');
         await picture('goals');
         await page.goto('/goals/new');
         await page.getByRole('textbox').first().waitFor();
