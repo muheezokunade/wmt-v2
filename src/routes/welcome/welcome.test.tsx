@@ -11,7 +11,7 @@ import { mySpacesKey } from '../../lib/spaces';
 import { keepWelcome, keptWelcome } from '../../lib/welcomeDraft';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 import { HELP_WORDS, helpUrl } from '../../lib/whatsappLastStep';
-import { DISTRESS_WHATSAPP } from '../../lib/coachWords';
+import { MUHEEZ_PHONE } from '../../lib/coachWords';
 import { WHATSAPP } from '../../lib/support';
 
 vi.mock('../../lib/onboarding', async (importOriginal) => {
@@ -771,16 +771,17 @@ describe('WHATSAPP-LAST-STEP: Message us on WhatsApp, after the manifesto', () =
   const words = (name: string) => `Assalamu alaykum, my WMT username is ${name}. I’ve finished my onboarding. Please add me to the community.`;
   const link = async () => (await screen.findByRole('link', { name: 'Message us on WhatsApp' }, { timeout: 5_000 })).getAttribute('href')!;
 
-  it('ONBOARDING-NOTICE: opens WhatsApp to the WMT line (support.ts), with the words exactly and the name they chose', async () => {
+  it('opens WhatsApp to WMT’s line with the words written, the name they chose and nothing else about them', async () => {
     open('/welcome/whatsapp', done, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     const href = await link();
-    expect(href).toBe(`${WHATSAPP}?text=${encodeURIComponent(words('Amina'))}`);
+    expect(href).toBe(`https://wa.me/2348060811164?text=${encodeURIComponent(words('Amina'))}`);
     expect(new URL(href).searchParams.get('text')).toBe(words('Amina'));
-    expect(screen.getByText('Message us on WhatsApp so you can be added to the WMT community, where reminders and news go out.')).toBeTruthy();
-    // Never the distress line.
-    expect(href).not.toContain(DISTRESS_WHATSAPP);
+    // WMT-LINE: the line on Contact, and never Muheez's own phone.
+    expect(href.startsWith(`${WHATSAPP}?`)).toBe(true);
+    expect(href).not.toContain(MUHEEZ_PHONE);
+    expect([...new URL(href).searchParams.keys()]).toEqual(['text']);
     expect(screen.getByRole('link', { name: 'Message us on WhatsApp' }).getAttribute('target')).toBe('_blank');
-    // The last page has no "Need help?": they're done.
+    // ONBOARDING-NOTICE: the last page has no "Need help?": they're done.
     expect(screen.queryByRole('link', { name: 'Need help? Message us on WhatsApp' })).toBeNull();
   });
 

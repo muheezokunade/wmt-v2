@@ -3,7 +3,7 @@
 Everything is off by default. Four things must be in place before anyone sees it: the Worker's address in the build, the flag, the switch for calls, and the person on the list. Muheez says when. How it works: `docs/engineering/coach-plan.md`.
 
 ## Before it can open in production
-1. The person to contact in distress is right: `DISTRESS_CONTACT` in `src/lib/coachWords.ts` (Muheez, on the number in `whatsappLastStep.ts`).
+1. The person to contact in distress is right: `DISTRESS_CONTACT` in `src/lib/coachWords.ts` (Muheez, on `MUHEEZ_PHONE`, his own phone).
 2. `ANTHROPIC_API_KEY` is saved in the GitHub environment `production`. It has its own monthly limit at Anthropic too.
 3. The database update is live.
 4. Run **Workers**, target `production`, only `coach`. It ends with the Worker's address and a health check: `service_key`, `model` and `version` are all true.
