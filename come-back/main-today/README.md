@@ -1,4 +1,4 @@
-# COME-BACK on today's main (Claude 4, 29 Dec 15:30)
+# COME-BACK on today's main (Claude 4, 29 Dec 15:10)
 
 Left: Today on main `adde36c3`, as it is (main's own made-up member, with no come-back card). Right: `c4-come-back`
 with main merged in locally (`f618ace4` + main; local, switched off), the same made-up member after a missed day.
