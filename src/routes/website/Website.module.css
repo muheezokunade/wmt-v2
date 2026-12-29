@@ -369,6 +369,9 @@
 .menuSheet {
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
   padding: env(safe-area-inset-top, 0px) max(24px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+  /* MENU-SOLID (Muheez, 29 Dec): always the plain white sheet. In Dusk (every evening on an event's page) --surface is see-through
+     and --ink is white, so the page showed through and the button at the bottom was white on white. */
+  --surface: #fff; --ink: #171a20; --line: #ececec; --accent: #0f6e62; color-scheme: light;
   background: var(--surface); color: var(--ink); text-align: left;
 }
 .menuTop { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
